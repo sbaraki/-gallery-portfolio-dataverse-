@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Seeds demo data (locations, galleries, projects, gates, RAID items, expenses) into the Gallery Portfolio tables.
+  Seeds demo data (locations, galleries, gates, projects) into the Gallery Portfolio tables.
 
 .DESCRIPTION
   Reads data/seed.json (an ordered array of tagged records), creates each record
@@ -12,9 +12,16 @@
 
   Re-running will create duplicate records; to start over run scripts\reset-schema.ps1 (drops the tables) or delete rows manually.
 #>
-param()
+param(
+  [string]$Env = "dev"
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+
+. (Join-Path $PSScriptRoot 'env.ps1')
+$targetUrl = Resolve-EnvUrl $Env
+Assert-DevOnly $targetUrl 'seed-data.ps1'
+Write-Host "Target environment: $targetUrl (DEV-only script)" -ForegroundColor Yellow
 
 Write-Host "== Gallery Portfolio demo data seeding ==" -ForegroundColor Cyan
 

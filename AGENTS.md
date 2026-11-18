@@ -41,10 +41,10 @@ Two independent tracks:
 | Verify a deployed app URL | `node app/scripts/verify-app.mjs https://your-dev-host/app` |
 | Regenerate app data from the seed | `cd app && npm run seed` |
 | Generate Dataverse Web API ops from the model | `node scripts/generate-schema.mjs` |
-| Deploy schema to DEV | `.\scripts\deploy-schema.ps1 -EnvironmentUrl https://ts-htg-project-dev.crm3.dynamics.com` (PowerShell) |
+| Deploy schema to DEV | `.\scripts\deploy-schema.ps1` (defaults to DEV via `-Env`; PROD refused) |
 | Environments | DEV `https://ts-htg-project-dev.crm3.dynamics.com` (all scripts target DEV only) · PROD `https://exhibitions.crm3.dynamics.com` (managed, ALM-only) — see `docs/deployment-guide.md#environments` |
 | Seed DEV demo data | `.\scripts\seed-data.ps1` |
-| Verify the DEV environment step by step | `.\scripts\verify-env.ps1` |
+| Verify an environment step by step | `.\scripts\verify-env.ps1` (DEV default; `-Env prod -AllowProduction` for read-only PROD) |
 | Build/push the PCF control | `pcf/GanttTimeline/README.md` (needs .NET 6 SDK + `pac`) |
 
 Requires Node.js 22+ (tests use built-in type stripping for the PCF's `.ts`; the app itself runs on
@@ -63,6 +63,8 @@ app/                       standalone Gantt app (see app/README.md)
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
 schema/model.json          single source of truth for the Dataverse schema (8 choices, 7 tables, 10 rels)
+alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
+scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script
 scripts/                   generate-schema.mjs, deploy/seed/reset/verify-env .ps1, check.mjs
 data/seed.json             ordered, tagged seed records (source for app/data/portfolio.json)
 pcf/GanttTimeline/         React PCF control (Dataverse landing page) — own package.json, needs pac/.NET

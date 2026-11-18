@@ -4,7 +4,8 @@
 
 .DESCRIPTION
   1. Ensures the Dataverse CLI (@microsoft/dataverse) is installed.
-  2. Optionally creates an auth profile:  .\deploy-schema.ps1 -EnvironmentUrl https://org.crm.dynamics.com
+  2. Optionally creates an auth profile:  .\deploy-schema.ps1 -EnvironmentUrl <url>
+     Target defaults to DEV via -Env dev|prod|<url>; PROD is refused (scripts\env.ps1).
   3. Generates Web API payloads from schema/model.json (node scripts/generate-schema.mjs).
   4. Idempotently applies each operation: GET first (skip if it exists), then POST.
   5. Publishes all customizations.
@@ -13,10 +14,16 @@
   Re-running is safe: existing choices, tables and relationships are skipped.
 #>
 param(
-  [string]$EnvironmentUrl = ""
+  [string]$EnvironmentUrl = "",
+  [string]$Env = "dev"
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+
+. (Join-Path $PSScriptRoot 'env.ps1')
+$targetUrl = if ([string]::IsNullOrWhiteSpace($EnvironmentUrl)) { Resolve-EnvUrl $Env } else { $EnvironmentUrl.Trim().TrimEnd('/') }
+Assert-DevOnly $targetUrl 'deploy-schema.ps1'
+Write-Host "Target environment: $targetUrl (DEV-only script)" -ForegroundColor Yellow
 
 Write-Host "== Gallery Portfolio schema deployment ==" -ForegroundColor Cyan
 

@@ -14,18 +14,26 @@
     6. Seed record counts match data/seed.json per table
 
   Usage:
-    .\scripts\verify-env.ps1
-    .\scripts\verify-env.ps1 -EnvironmentUrl https://your-dev-org.crm.dynamics.com   # creates auth profile first
+    .\scripts\verify-env.ps1                                  # DEV (default via -Env)
+    .\scripts\verify-env.ps1 -Env prod -AllowProduction       # read-only PROD check needs the explicit flag
+    .\scripts\verify-env.ps1 -EnvironmentUrl <url>            # creates auth profile first
 
   Tables/choices are read from schema/model.json; expected seed counts from data/seed.json,
   so this script stays correct as the model evolves.
 #>
 param(
-  [string]$EnvironmentUrl = ""
+  [string]$EnvironmentUrl = "",
+  [string]$Env = "dev",
+  [switch]$AllowProduction
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $API = '/api/data/v9.2'
+
+. (Join-Path $PSScriptRoot 'env.ps1')
+$targetUrl = if ([string]::IsNullOrWhiteSpace($EnvironmentUrl)) { Resolve-EnvUrl $Env } else { $EnvironmentUrl.Trim().TrimEnd('/') }
+Assert-VerifyTarget $targetUrl 'verify-env.ps1' -AllowProduction:$AllowProduction
+Write-Host "Verifying environment: $targetUrl (read-only)" -ForegroundColor Yellow
 $failures = 0
 
 function Check([string]$Name, [scriptblock]$Body) {

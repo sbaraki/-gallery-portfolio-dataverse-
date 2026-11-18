@@ -8,9 +8,16 @@
 
   WARNING: this deletes all data in the Gallery Portfolio tables. DEV use only.
 #>
-param()
+param(
+  [string]$Env = "dev"
+)
 $ErrorActionPreference = 'Stop'
 $API = '/api/data/v9.2'
+
+. (Join-Path $PSScriptRoot 'env.ps1')
+$targetUrl = Resolve-EnvUrl $Env
+Assert-DevOnly $targetUrl 'reset-schema.ps1'
+Write-Host "Target environment: $targetUrl (destructive, DEV-only)" -ForegroundColor Yellow
 
 Write-Host "== Gallery Portfolio schema reset ==" -ForegroundColor Cyan
 

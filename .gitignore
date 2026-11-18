@@ -6,3 +6,4 @@ schema/generated/
 pcf/*/obj/
 pcf/*/out/
 pcf/*/dist/
+alm/out/

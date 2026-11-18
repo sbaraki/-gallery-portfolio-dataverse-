@@ -9,10 +9,13 @@ One home for environment URLs (shared with the `exhibition-pmo` project):
 | DEV | https://ts-htg-project-dev.crm3.dynamics.com | All iteration: schema deploy, seed, verify, app testing |
 | PROD | https://exhibitions.crm3.dynamics.com | Managed environment; receives reviewed releases only |
 
-Rules: every script in this repo targets **DEV only** — never pass the PROD URL to `deploy-schema.ps1`,
-`seed-data.ps1` or `reset-schema.ps1` (reset is destructive and DEV-only). Before any environment
-operation, confirm the target and caller with `dataverse auth who` + a `WhoAmI` call. PROD changes go
-through ALM (solution import), never direct edits.
+Rules: every mutating script targets **DEV only** — `deploy-schema.ps1`, `seed-data.ps1` and
+`reset-schema.ps1` resolve `-Env dev|prod|<url>` (default `dev`) through `scripts/env.ps1` and
+**refuse a PROD target** (they also refuse to run while the active auth profile is PROD);
+`reset-schema.ps1` is destructive and has no PROD path at all. `verify-env.ps1` is read-only and may
+target PROD only with an explicit `-AllowProduction` flag. Before any environment operation, confirm
+the target and caller with `dataverse auth who` + a `WhoAmI` call. PROD changes go through ALM — see
+[`alm/README.md`](../alm/README.md) for settings, ledgers and the release flow.
 
 ## Prerequisites
 
