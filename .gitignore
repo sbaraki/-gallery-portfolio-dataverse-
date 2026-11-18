@@ -3,3 +3,6 @@ schema/generated/
 *.zip
 .vscode/
 .DS_Store
+pcf/*/obj/
+pcf/*/out/
+pcf/*/dist/

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<manifest>
+  <control
+    namespace="muse"
+    constructor="GanttTimeline"
+    version="0.1.0"
+    display-name-key="Gallery Portfolio Timeline"
+    description-key="Portfolio Gantt: locations, galleries and projects with a gate lane and decision due dates."
+    control-type="standard">
+
+    <external-service-usage enabled="false">
+    </external-service-usage>
+
+    <!-- Bound at configuration time (default: Galleries). The control loads the
+         full hierarchy (locations, galleries, projects, gates) via the Web API. -->
+    <data-set name="portfolio" display-name-key="Portfolio" cds-data-set="muse_galleries">
+    </data-set>
+
+    <resources>
+      <code path="index.ts" order="1" />
+      <css path="css/GanttTimeline.css" order="2" />
+    </resources>
+
+    <feature-usage>
+      <feature name="Utility" usage="featureControl" />
+      <feature name="WebAPI" usage="featureControl" />
+    </feature-usage>
+  </control>
+</manifest>

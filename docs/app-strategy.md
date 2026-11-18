@@ -1,36 +1,30 @@
-# App strategy: model-driven now, React timeline next
+# App strategy v2: the Gantt is the landing (landing-first)
 
-Answers the standing question: "Is the plan a Power Apps code app? React?"
+Revised after the product call: **the Gantt timeline is the primary landing experience for most users.** It's the heart of the app. The earlier "model app first, timeline later" sequencing becomes "model app first as the data backbone, Gantt lands on top of it as soon as the schema is proven."
 
-## The three-layer plan
+## The plan now
 
-| Layer | What | When | Why |
-|---|---|---|---|
-| 1 · Model-driven app | Generated forms, views, sitemap over the 7 tables (tomorrow's build) | Now | Zero code, validates the schema against real users, gives governance screens (gates, RAID, expenses) immediately, inherits Dataverse security |
-| 2 · PCF timeline control (React) | The Fluent 2 portfolio timeline from `design/concept.html` rebuilt as a PCF control: React + Fluent UI v9 components, fed by the tables via the framework's dataset API, embedded on a model-driven dashboard or custom page | After the DEV test round | Lives inside the model app: reuses its security, routing, and ALM; the timeline becomes another control on a form, not a separate app to secure and license |
-| 3 · Code app (optional) | A full Power Apps code app: React SPA deployed to Power Platform with Dataverse auth built in | Only if the timeline becomes the primary daily surface | Full control of UX, but you rebuild what the model app gives free (forms, security context, entity forms, ALM plumbing). Earn it with usage evidence, not enthusiasm |
+| Layer | What | Status |
+|---|---|---|
+| 1 · Model-driven app | Generated forms, views, sitemap over the 7 tables; the governance screens (gate decision form, RAID grid, expense approval form) | Tomorrow: build per the quickstart. This is the backbone the Gantt links into, not the landing |
+| 2 · GanttTimeline PCF control (React) | The Fluent 2 portfolio timeline as a custom page set as the app's landing: locations → galleries → projects bars, gate lane with readiness chips, baseline ghosts, in-bar progress, today line, quarter/month/week zoom | **In progress: scaffolded in `pcf/GanttTimeline`**, geometry ported and tested (33 assertions pass), build/push steps in its README |
+| 3 · Code app | Full React SPA on Power Platform | Optional, later. Only if the model app's shell (navigation, forms, security) proves too cramped for the timeline UX. The PCF custom page gets the same fidelity at a fraction of the ownership cost |
 
-## Why not React first
+## Why this shape
 
-- The schema is the risk, not the UI. If a column is wrong or a choice value is missing, a React front end doubles the rework. Model-driven forms surface every schema mistake cheaply.
-- The concept's value is the interaction design (gate lane, decision dialogs, readiness fills), and that lives in the DOM/CSS logic already written in `design/concept.html`. Porting it to React + Fluent UI v9 is straightforward once the data is stable.
-- Governance users (committee, finance) want grids and forms, not a Gantt. The model app is their tool; the timeline is the delivery team's.
+- **The Gantt is where users live; forms are where records get edited.** The control opens the right model-driven form when you click a bar or gate chip, so the landing-first UX costs nothing in data integrity.
+- **Model app still comes first chronologically** because the control has nothing to render without deployed tables, and because the gate/RAID/expense forms the Gantt links into must exist.
+- **PCF, not a code app, for the landing**: the custom page inherits the model app's security context, ALM, and sitemap, and the timeline is one component rather than a parallel app to secure, license, and maintain.
+- **The concept file stays the visual spec** (`design/concept.html`); the control ports its tokens, geometry, and gate-chip behavior, and fixes the audit gaps (keyboard access, ARIA labels, reduced motion, empty/error states) as it goes.
 
-## Decision gate before Phase 2
+## Landing-first consequences for tomorrow's build
 
-Start the PCF build only when the DEV test plan answers yes to all:
+1. When creating the model app, **do not polish the generated grids beyond the quickstart**; investment shifts to the Gantt page.
+2. Reserve the first sitemap area for the custom page `Portfolio Timeline` (the PCF README has the click-path). Locations/Galleries/Projects stay in a "Portfolio" area for grid-style access.
+3. The fastest path to the landing: deploy schema → seed → model app (15 min) → `pac pcf push` the control → add custom page → set landing. Realistically a second session after the first DEV test round, since the PCF build needs .NET 6 SDK and the CLI on your machine.
 
-1. The 7 tables' columns are right (no "missing column" feedback items pending).
-2. Choice values are stable (labels may change, values must not).
-3. The gate/RAID/expense flows are walked end to end and the data reads correctly in generated forms.
+## Decision gates
 
-## Phase 2 sketch (so it can be estimated)
-
-- Scaffold: `pac pcf init -n Timeline -ns muse -f react -t dataset` (Power Platform CLI, npm-installable).
-- React + Fluent UI v9 (`@fluentui/react-components`): tokens in `concept.html` map almost 1:1 to Fluent theme tokens.
-- The control's dataset: locations/galleries/projects/gates relationships flattened; zoom and today-line logic ported from the concept script (the X/timeline math is framework-agnostic).
-- Embed on a new "Portfolio Overview" custom page in the model app.
-
-## What this means for tomorrow
-
-Nothing changes: build the model-driven app per the quickstart, walk the test plan, and capture column/label feedback. Phase 2 consumes that feedback; the concept HTML is the frozen visual spec in the meantime.
+- **Schema holds**: the DEV test plan's column/label feedback lands in `schema/model.json` and redeploys in minutes; the control reads columns by name, so adding columns is additive.
+- **Choice values freeze**: the control and all flows map integers (100000000+) to labels client-side; labels may change freely, values may not. This is now doubly true with UI code in the repo.
+- **Code app trigger**: only if we outgrow embedding (e.g., the timeline needs multi-page flows, offline, or an entirely different shell), and after usage evidence says the forms are rarely opened directly.

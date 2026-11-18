@@ -1,8 +1,8 @@
 # Gallery Portfolio · Dataverse
 
-A minimum viable backend for a large museum's delivery portfolio: **Locations → Galleries → Projects**, with stage-gate governance (gates), a project RAID log, and budget & spend-approval tracking, designed for a model-driven Power App on Microsoft Dataverse.
+A museum's delivery portfolio app: **the Gantt timeline is the primary landing experience** (locations → galleries → projects with a gate lane), backed by a Dataverse schema with stage-gate governance, a project RAID log, and budget & spend-approval tracking, plus model-driven forms for record editing.
 
-Born from a Fluent 2 timeline concept ( Locations → Galleries → Projects with a gate lane, gate decision dialogs, project pages with RAID logs and expense approval flows). The concept lives in [`design/concept.html`](design/concept.html); this repo makes it real.
+Born from a Fluent 2 timeline concept (gallery portfolio Gantt, gate decision dialogs, project pages with RAID logs and expense approval flows). The concept lives in [`design/concept.html`](design/concept.html); the React port of the Gantt is underway in [`pcf/GanttTimeline`](pcf/GanttTimeline/README.md).
 
 ## Repository layout
 
@@ -13,7 +13,8 @@ scripts/deploy-schema.ps1    Idempotent schema deployment via the Dataverse CLI
 scripts/seed-data.ps1        Demo data: 3 locations, 6 galleries, 6 gates, 7 projects, 10 RAID items, 7 expenses
 scripts/reset-schema.ps1     Tears everything down (DEV only)
 data/seed.json               Ordered, tagged seed records with lookup bindings
-docs/                        Schema catalog, deployment guide, model app quickstart, test plan, roadmap
+pcf/GanttTimeline/           React PCF control: the portfolio Gantt (landing page component)
+docs/                        Schema catalog, deployment guide, app strategy, flows spec, test plan, roadmap
 design/concept.html          The Fluent 2 interface concept (self-contained HTML)
 ```
 
@@ -29,7 +30,7 @@ cd gallery-portfolio-dataverse
 .\scripts\seed-data.ps1
 ```
 
-Then build the model-driven app (15 minutes, click-by-click): [`docs/model-app-quickstart.md`](docs/model-app-quickstart.md).
+Then build the model-driven app (15 minutes, click-by-click): [`docs/model-app-quickstart.md`](docs/model-app-quickstart.md). The Gantt landing page is the next step after: [`pcf/GanttTimeline/README.md`](pcf/GanttTimeline/README.md).
 
 ## The schema in one screen
 
@@ -47,12 +48,16 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 
 ## Docs
 
+- [App strategy (the Gantt is the landing)](docs/app-strategy.md)
 - [Schema catalog & ERD](docs/schema.md)
 - [Deployment guide](docs/deployment-guide.md)
 - [Model app quickstart (click-by-click)](docs/model-app-quickstart.md)
 - [DEV test plan](docs/dev-test-plan.md)
+- [Power Automate flow specs (notifications)](docs/flows-spec.md)
+- [Connections & licensing guide](docs/connections-guide.md)
+- [Design audit of the concept](docs/design-audit.md)
 - [Roadmap: from MVP to production](docs/roadmap.md)
 
 ## Status
 
-Minimum viable schema, deployable and testable in a DEV environment. Not yet packaged as a Dataverse solution; see the roadmap for ALM, business rules, rollups, Power Automate approvals, and a PCF timeline control based on the design concept.
+Schema deployable and testable in a DEV environment (deploy scripts, seed data, model app quickstart, test plan). The React Gantt PCF control is scaffolded with tested geometry; build and push it with the Power Platform CLI after the first DEV round. Not yet packaged as a Dataverse solution; see the roadmap for ALM, business rules, rollups, and real Power Automate approvals.
