@@ -9,6 +9,63 @@
   "buildEntryPoint": "index.html",
   "localAppUrl": "http://localhost:3000",
   "logoPath": "Default",
-  "connectionReferences": {},
-  "databaseReferences": {}
+  "connectionReferences": {
+    "041a024c-97e3-f111-84ea-7ced8d35b205": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_commondataservice",
+      "displayName": "dataverse",
+      "dataSources": [
+        "muse_locations",
+        "muse_galleries",
+        "muse_projects",
+        "muse_gates",
+        "muse_raiditems",
+        "muse_expenses",
+        "muse_expenselines"
+      ],
+      "sharedConnectionId": "212561592d6441ee86e013ed9a92a450",
+      "xrmConnectionReferenceLogicalName": "ram2_dataverse"
+    }
+  },
+  "databaseReferences": {
+    "default.cds": {
+      "dataSources": {
+        "muse_locations": {
+          "entitySetName": "muse_locations",
+          "logicalName": "muse_location",
+          "isHidden": false
+        },
+        "muse_galleries": {
+          "entitySetName": "muse_galleries",
+          "logicalName": "muse_gallery",
+          "isHidden": false
+        },
+        "muse_projects": {
+          "entitySetName": "muse_projects",
+          "logicalName": "muse_project",
+          "isHidden": false
+        },
+        "muse_gates": {
+          "entitySetName": "muse_gates",
+          "logicalName": "muse_gate",
+          "isHidden": false
+        },
+        "muse_raiditems": {
+          "entitySetName": "muse_raiditems",
+          "logicalName": "muse_raiditem",
+          "isHidden": false
+        },
+        "muse_expenses": {
+          "entitySetName": "muse_expenses",
+          "logicalName": "muse_expense",
+          "isHidden": false
+        },
+        "muse_expenselines": {
+          "entitySetName": "muse_expenselines",
+          "logicalName": "muse_expenseline",
+          "isHidden": false
+        }
+      },
+      "environmentVariableName": ""
+    }
+  }
 }

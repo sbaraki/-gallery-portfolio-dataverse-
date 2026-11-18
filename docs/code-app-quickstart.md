@@ -28,10 +28,15 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
    (the initial UI; the React port happens here later). See `code-app/README.md`.
 4. Wire Dataverse via a **connection reference** in the solution (travels through ALM): portal →
    Solutions → **dataversepmo** → **New** → **Connection reference** → **Microsoft Dataverse** (current
-   environment). Then add the tables with
-   `pac code add-data-source -a shared_commondataservicefordynamics -t muse_locations -c <connectionId>`
-   (repeat for the other 6 entity sets; non-interactive mode requires `-c` — create the connection
-   interactively once in the portal first).
+   environment). This creates connection reference **`ram2_dataverse`** (component type **10169**) on
+   connector `shared_commondataservice`. Then fill `power.config.json` with
+   `npm run wire` (`scripts/wire-dataverse.mjs`) — it writes the `connectionReferences` entry
+   (keyed by the connection reference id, with `xrmConnectionReferenceLogicalName: "ram2_dataverse"`)
+   plus `databaseReferences["default.cds"]` mapping all 7 entity sets from `schema/model.json`.
+   (`pac code add-data-source -a shared_commondataservice -t <table> -c <connectionId>` demands a
+   connectivity "dataset" that the current-environment connection doesn't expose non-interactively;
+   the npm-based CLI equivalent is
+   `pa app add data-source --connector dataverse --table muse_project --connection-ref ram2_dataverse --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`.)
 5. Port the Gantt UI from `../app/src/` into the code app (landing screen = locations → galleries →
    projects bars + gate lane; click a bar/chip → record editing screen for that table).
 6. Local dev loop: `npm run serve` in `code-app/` (the app at http://localhost:8080/) or `pac code run`

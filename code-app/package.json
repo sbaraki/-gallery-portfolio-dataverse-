@@ -5,6 +5,7 @@
   "description": "Power Apps code app for the Gallery Portfolio (DEV solution: dataversepmo). power.config.json is the PAC CLI config; the Gantt UI starts as a copy of ../app and is ported to React from here.",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "wire": "node scripts/wire-dataverse.mjs",
     "serve": "node ../app/scripts/serve.mjs 8080",
     "push": "pac code push -env https://ts-htg-project-dev.crm3.dynamics.com"
   }

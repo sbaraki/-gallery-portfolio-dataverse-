@@ -34,15 +34,26 @@ connection loading; the npm-based CLI `npx power-apps ...` has the newest featur
 
 ## Wiring Dataverse data
 
-Add a **connection reference** in the solution (travels through ALM): maker portal → Solutions →
-**dataversepmo** → **New** → **Connection reference** → **Microsoft Dataverse** (current
-environment). Reference it from `power.config.json` `connectionReferences` / via
-`pac code add-data-source -a shared_commondataservicefordynamics -t <table> -c <connectionId>`
-(non-interactive mode requires `-c`; create the connection interactively once in the portal first).
+1. Add a **connection reference** in the solution (travels through ALM): maker portal → Solutions →
+   **dataversepmo** → **New** → **Connection reference** → **Microsoft Dataverse** (current
+   environment). In DEV this is connection reference **`ram2_dataverse`**
+   (`041a024c-97e3-f111-84ea-7ced8d35b205`, solution component type **10169**, connector
+   `shared_commondataservice`, connection `212561592d6441ee86e013ed9a92a450`).
+2. `npm run wire` — `scripts/wire-dataverse.mjs` fills `power.config.json`: a `connectionReferences`
+   entry keyed by the connection reference id with `xrmConnectionReferenceLogicalName: "ram2_dataverse"`
+   and `databaseReferences["default.cds"].dataSources` mapping all 7 entity sets from
+   `../schema/model.json`. (The .NET `pac code add-data-source` asks for a connectivity "dataset"
+   that the current-environment Dataverse connection doesn't expose non-interactively, so we write
+   the same structure the CLI produces — see the samples in microsoft/PowerAppsCodeApps. The
+   npm-based CLI alternative: `pa app add data-source --connector dataverse --table muse_project
+   --connection-ref ram2_dataverse --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`.)
+3. `npm run build && pac code push -env https://ts-htg-project-dev.crm3.dynamics.com` — the pushed
+   app resolves the connection reference from the solution at runtime (ALM-portable to PROD).
 
 ## Verify
 
 - `pac code list` shows **Gallery Portfolio**
-- make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type 80)
+- make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
+  next to the connection reference (type **10169**) and the 7 tables (type 1) / 8 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
 - Apps → play **Gallery Portfolio** in DEV

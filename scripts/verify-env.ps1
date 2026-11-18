@@ -142,6 +142,21 @@ Check "Solution $($script:SOLUTION_UNIQUENAME) has all $expectedComponents root 
   return "$got root components (columns/relationships are entity subcomponents)"
 }
 
+# The code app reads Dataverse through the connection reference in the solution
+# (component type 10169; created in the maker portal — see docs/code-app-quickstart.md).
+Check "Solution has the Dataverse connection reference (ram2_dataverse)" {
+  $sol = ApiGet "$API/solutions?`$filter=uniquename eq '$($script:SOLUTION_UNIQUENAME)'&`$select=solutionid"
+  $solId = ($sol | ConvertFrom-Json).value[0].solutionid
+  $r = ApiGet "$API/solutioncomponents?`$filter=_solutionid_value eq $solId and componenttype eq 10169&`$select=objectid"
+  $v = ($r | ConvertFrom-Json).value
+  if (-not $v -or $v.Count -eq 0) { throw "no connection reference in solution — add it in the maker portal (Solutions > $($script:SOLUTION_UNIQUENAME) > New > Connection reference > Microsoft Dataverse)" }
+  $cr = ApiGet "$API/connectionreferences($($v[0].objectid))?`$select=connectionreferencelogicalname,connectionreferencedisplayname,connectorid"
+  $c = $cr | ConvertFrom-Json
+  if ($c.connectionreferencelogicalname -ne 'ram2_dataverse') { throw "unexpected connection reference logical name '$($c.connectionreferencelogicalname)'" }
+  if ($c.connectorid -notmatch 'shared_commondataservice$') { throw "unexpected connector '$($c.connectorid)' (want shared_commondataservice)" }
+  return "$($c.connectionreferencedisplayname) ($($c.connectionreferencelogicalname))"
+}
+
 # --- 4. seed counts ----------------------------------------------------------------
 $expected = @{}
 foreach ($r in $seed) { $expected[$r.table] = ($expected[$r.table] ?? 0) + 1 }
