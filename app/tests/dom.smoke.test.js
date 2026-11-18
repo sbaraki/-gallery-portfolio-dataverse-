@@ -67,14 +67,22 @@ test("app renders the seeded portfolio, filters and exports", async () => {
   assert.equal(collect(root, "gt-gateline").length, 6);
   const fills = collect(root, "gt-fill");
   assert.equal(fills.length, 19);
-  assert.ok(fills.every((f) => f.attrs.role === "progressbar" && f.attrs["aria-valuenow"] !== undefined),
-    "progress fills exposed to assistive tech");
-  assert.match(textOf(collect(root, "gt-status")[0]), /3 locations · 6 galleries · 10 projects · 6 gates/);
+  assert.ok(fills.every((f) => f.attrs["aria-hidden"] === "true" && f.attrs.role === undefined),
+    "fills are decorative; progress is announced by the bar button's label (no nested interactive roles)");
+  assert.match(textOf(collect(root, "gt-summary")[0]), /3 locations · 6 galleries · 10 projects · 6 gates/);
 
   // toolbar: search box, status filter chips, export buttons
   assert.equal(collect(root, "gt-search").length, 1);
-  const chipLabels = collect(root, "gt-chipbtn").map((b) => b.textContent);
-  assert.deepEqual(chipLabels, ["All", "In progress", "Complete", "At risk", "Upcoming"]);
+  const chipLabels = collect(root, "gt-chiplabel").map((b) => b.textContent);
+  assert.deepEqual(chipLabels, ["All", "Upcoming", "In progress", "At risk", "Complete"], "lifecycle order");
+  assert.deepEqual(collect(root, "gt-count").map((c) => c.textContent).slice(0, 1), ["19"], "All chip counts rows");
+
+  // gate chips name their gallery and run in date order
+  assert.deepEqual(collect(root, "gt-chip-label").map((c) => c.textContent),
+    ["G1 · 205", "G1 · SGA", "G2 · E2-14", "G3 · E3-08", "G3 · 408", "G2 · VSG"]);
+
+  // legend explains the encodings
+  assert.equal(collect(root, "gt-legend").length, 1);
 
   // bars and chips are buttons with aria labels
   const bar = collect(root, "gt-bar")[0];
@@ -90,8 +98,17 @@ test("app renders the seeded portfolio, filters and exports", async () => {
   assert.equal(JSON.parse(app.exportJSON()).projects.length, 10);
 
   // name search narrows rows (matches + ancestors) and gates
-  app.setQuery("408");
+  // typing in the search box keeps focus on the (re-rendered) search box
+  const search = collect(root, "gt-search")[0];
+  search.focus();
+  search.dispatch("input", { target: { value: "408" } });
+  const search2 = collect(root, "gt-search")[0];
+  assert.notEqual(search2, search, "renderer rebuilt the toolbar");
+  assert.equal(search2.focused, true, "focus restored to the new search input");
+  assert.equal(globalThis.document.activeElement, search2);
   assert.equal(collect(root, "gt-row").length, 5, "loc-main + gal-408 + 2 projects + gate lane");
+  assert.match(textOf(collect(root, "gt-status")[0]), /Showing 4 of 19 rows/);
+  assert.equal(collect(root, "context").length, 1, "loc-main is context only, de-emphasised");
   assert.equal(collect(root, "gt-chip").length, 1, "only the Gallery 408 gate");
   app.clearFilters();
   assert.equal(collect(root, "gt-row").length, 20);
@@ -106,6 +123,11 @@ test("app renders the seeded portfolio, filters and exports", async () => {
   bar.dispatch("click");
   assert.equal(collect(root, "gt-drawer").length, 1);
   assert.ok(collect(root, "gt-drawer")[0].attrs["aria-modal"] === "true");
+  const drawerText = textOf(collect(root, "gt-drawer")[0]);
+  assert.ok(!drawerText.includes("__progress"), "progress renders as a meter, not a raw key");
+  assert.equal(collect(collect(root, "gt-drawer")[0], "gt-progress").length, 1);
+  assert.ok(!/npm|portfolio\.json/.test(drawerText), "no developer instructions in the UI");
+  assert.equal(collect(root, "gt-root")[0].attrs.inert, "", "background is inert while the dialog is open");
   assert.equal(collect(root, "gt-form").length, 0, "no edit form — the app is read-only");
   app.closeDrawer();
   assert.equal(collect(root, "gt-drawer").length, 0);

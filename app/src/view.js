@@ -33,13 +33,101 @@ export function applyFilters(rows, filter) {
   return rows.filter((r) => keep.has(r.id));
 }
 
-/** Status values present in the data, for the filter chips. */
-export function statusesInUse(rows) {
-  const seen = new Map();
+/**
+ * Ids of rows that match the filter themselves rather than being kept only as context.
+ * A name match covers its descendants (searching a gallery means its projects too);
+ * a status filter is judged row by row.
+ */
+export function matchingIds(rows, filter) {
+  const q = (filter.q ?? "").trim().toLowerCase();
+  const status = filter.status;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const nameHit = (r) => {
+    for (let cur = r; cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) {
+      if (cur.name.toLowerCase().includes(q)) return true;
+    }
+    return false;
+  };
+  const out = new Set();
   for (const r of rows) {
-    if (r.status !== undefined && RECORD_STATUS[r.status]) seen.set(r.status, RECORD_STATUS[r.status]);
+    if ((status === undefined || r.status === status) && (!q || nameHit(r))) out.add(r.id);
   }
-  return [...seen.entries()].map(([value, meta]) => ({ value, label: meta.label, color: meta.color, bg: meta.bg, cls: meta.cls }));
+  return out;
+}
+
+/** Lifecycle order for status chips (choice values, never labels). */
+const LIFECYCLE = [100000000, 100000004, 100000001, 100000002, 100000003];
+
+/** Status values present in the data, in lifecycle order, with row counts, for the filter chips. */
+export function statusesInUse(rows) {
+  const count = new Map();
+  for (const r of rows) {
+    if (r.status !== undefined && RECORD_STATUS[r.status]) count.set(r.status, (count.get(r.status) ?? 0) + 1);
+  }
+  const rank = (v) => { const i = LIFECYCLE.indexOf(v); return i < 0 ? LIFECYCLE.length : i; };
+  return [...count.keys()].sort((a, b) => rank(a) - rank(b) || a - b).map((value) => {
+    const meta = RECORD_STATUS[value];
+    return { value, label: meta.label, color: meta.color, bg: meta.bg, cls: meta.cls, count: count.get(value) };
+  });
+}
+
+/** Short gallery code for gate chips: "Gallery 205 · Modern" -> "205", "Study Gallery A" -> "SGA". */
+export function galleryCode(gallery) {
+  if (!gallery) return "";
+  if (gallery.code) return String(gallery.code);
+  const m = /^Gallery\s+([^\s·]+)/i.exec(gallery.name ?? "");
+  if (m) return m[1];
+  return (gallery.name ?? "").split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).join("").slice(0, 4);
+}
+
+/**
+ * Assign gate chips to tiers so chips that would overlap horizontally stack instead.
+ * @param {Array<{ id: string, x: number, w: number }>} items sorted by x
+ * @param {number} gap minimum horizontal gap in px
+ * @returns {Map<string, number>} id -> tier (0-based)
+ */
+export function stackTiers(items, gap = 4) {
+  const ends = [];
+  const out = new Map();
+  for (const it of [...items].sort((a, b) => a.x - b.x)) {
+    const left = it.x - it.w / 2;
+    let tier = ends.findIndex((e) => e + gap <= left);
+    if (tier < 0) { tier = ends.length; ends.push(0); }
+    ends[tier] = it.x + it.w / 2;
+    out.set(it.id, tier);
+  }
+  return out;
+}
+
+/**
+ * Phone agenda: gates still to decide (soonest first), at-risk rows, and decided gates (latest first).
+ * @param {{ gates: Array, galleries: Array }} data
+ * @param {Array} gates gates to consider (already filtered)
+ * @param {Array} rows rows to consider (already filtered)
+ * @param {number} todayMs UTC ms for today
+ */
+export function agenda(data, gates, rows, todayMs) {
+  const DAYMS = 86400000;
+  const dueMs = (g) => { const p = (g.due ?? "").slice(0, 10).split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); };
+  const decided = (g) => g.status === 100000002 || g.status === 100000003;
+  const withMeta = gates.filter((g) => g.due).map((g) => ({
+    gate: g,
+    gallery: data.galleries.find((x) => x.id === g.galleryId),
+    days: Math.round((dueMs(g) - todayMs) / DAYMS)
+  }));
+  return {
+    next: withMeta.filter((x) => !decided(x.gate)).sort((a, b) => a.days - b.days),
+    atRisk: rows.filter((r) => r.status === 100000002),
+    decided: withMeta.filter((x) => decided(x.gate)).sort((a, b) => b.days - a.days)
+  };
+}
+
+/** Relative due text for an agenda item; open gates past due read as overdue. */
+export function relDays(days, decided = false) {
+  const n = Math.abs(days) + (Math.abs(days) === 1 ? " day" : " days");
+  if (days === 0) return decided ? "today" : "due today";
+  if (days > 0) return "in " + n;
+  return decided ? n + " ago" : "overdue by " + n;
 }
 
 function csvCell(v) {
