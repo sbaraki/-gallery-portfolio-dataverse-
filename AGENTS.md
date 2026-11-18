@@ -1,0 +1,89 @@
+# AGENTS.md — working on this repo as an agent
+
+Entry point for AI agents (and humans) building or maintaining this repository. Read this first,
+then follow the doc links. When in doubt: run `npm run check` and keep every check green.
+
+## What this repo is
+
+Two independent tracks:
+
+1. **`app/` — the standalone Gantt roadmap app.** Plain HTML/CSS/JS ES modules, zero runtime
+   dependencies, no build step. Deploy = copy the folder to any static host. This is the primary
+   deliverable for the dev-environment demo.
+2. **The Dataverse model-driven track** — `schema/model.json`, `scripts/*.ps1`, `pcf/`,
+   `docs/`, `data/seed.json`. Deployed to a DEV environment with the PowerShell scripts.
+
+`app/` does **not** depend on the Dataverse track; don't couple them.
+
+## Golden rules (invariants — breaking these breaks seeded data, flows, and UI)
+
+- **Choice values are the contract.** The `100000000+` integers in `schema/model.json` are
+  referenced by seeds, flows, `app/src/choices.js`, and the PCF. Labels may change freely; values never.
+- **`app/src/timelineMath.js` must stay in parity with `pcf/GanttTimeline/timelineMath.ts`** —
+  `app/tests/parity.test.js` enforces it. Edit one, port to the other.
+- **`app/data/portfolio.json` is generated** from `data/seed.json` (`node app/scripts/from-seed.mjs`).
+  Never hand-edit it; regenerate instead. `npm run check` detects drift.
+- **`app/` has no build step and no npm dependencies.** Don't add any. Plain ES modules run in the
+  browser and in Node 22 tests directly.
+- **Never expose sandbox or dev resources publicly** — servers here bind loopback (127.0.0.1).
+  Never commit secrets, tokens, or environment URLs with credentials.
+- **`scripts/reset-schema.ps1` is destructive and DEV-only.** Never run it against TEST/PROD.
+- **Work on a branch and open a PR** (e.g. `vibe/<slug>-<id>`); don't push to `main`.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Full repo check (tests + schema + data sync + serve/verify roundtrip) | `npm run check` |
+| Tests only | `npm test` |
+| App test suite alone | `cd app && npm test` |
+| Run the app read-only | `cd app && npm run serve` → http://localhost:8080/ |
+| Verify a deployed app URL | `node app/scripts/verify-app.mjs https://your-dev-host/app` |
+| Regenerate app data from the seed | `cd app && npm run seed` |
+| Generate Dataverse Web API ops from the model | `node scripts/generate-schema.mjs` |
+| Deploy schema to DEV | `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` (PowerShell) |
+| Seed DEV demo data | `.\scripts\seed-data.ps1` |
+| Verify the DEV environment step by step | `.\scripts\verify-env.ps1` |
+| Build/push the PCF control | `pcf/GanttTimeline/README.md` (needs .NET 6 SDK + `pac`) |
+
+Requires Node.js 22+ (tests use built-in type stripping for the PCF's `.ts`; the app itself runs on
+any modern browser). PowerShell 7 for the Dataverse scripts.
+
+## Layout map
+
+```
+AGENTS.md                  this file — start here
+app/                       standalone Gantt app (see app/README.md)
+  src/timelineMath.js      timeline geometry (parity with pcf/.../timelineMath.ts)
+  src/model.js             pure data -> rows/range/validation
+  src/view.js              pure filters / CSV / URL state / record patching
+  src/app.js               renderer + interactions (keep DOM thin; logic in model/view)
+  data/portfolio.json      GENERATED from data/seed.json — do not hand-edit
+  scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
+  tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
+schema/model.json          single source of truth for the Dataverse schema (8 choices, 7 tables, 10 rels)
+scripts/                   generate-schema.mjs, deploy/seed/reset/verify-env .ps1, check.mjs
+data/seed.json             ordered, tagged seed records (source for app/data/portfolio.json)
+pcf/GanttTimeline/         React PCF control (Dataverse landing page) — own package.json, needs pac/.NET
+docs/                      deployment-guide, dev-test-plan, app-strategy, schema, flows, ...
+design/concept.html        the Fluent 2 visual spec the app and PCF port
+```
+
+## How to make changes
+
+- **App feature**: put pure logic in `src/model.js` / `src/view.js`, DOM in `src/app.js`; add tests
+  in `app/tests/`; run `cd app && npm test`. Features should be testable one by one after deployment —
+  `app/scripts/verify-app.mjs` and `docs/dev-test-plan.md` section 7 are the checklists.
+- **Schema change**: edit `schema/model.json` only, then `node scripts/generate-schema.mjs`,
+  deploy, `.\scripts\verify-env.ps1`. Additive columns are safe; never renumber choice values.
+- **Seed change**: edit `data/seed.json`, run `cd app && npm run seed`, commit both.
+- **Docs**: update the matching file in `docs/` and the README index in the same PR.
+
+## Testing conventions
+
+- `node --test`, zero dependencies. The DOM smoke test runs the real renderer against a minimal
+  stub (no browser, no deps).
+- `scripts/check.mjs` is the single gate: app tests, PCF timeline tests, schema generation matches
+  `model.json`, `portfolio.json` in sync with seed, and a serve→`verify-app.mjs` roundtrip on an
+  ephemeral loopback port.
+- Keep PRs focused; describe verification in the PR body (commands run + results).
