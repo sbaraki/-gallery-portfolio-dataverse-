@@ -1,0 +1,154 @@
+/* Dataverse loader: column mapping (checked against data/seed.json + schema/model.json), paging,
+ * error/timeout handling, and the built dist/ layout. No network, no host: a fake SDK client. */
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { DATA_SOURCES_INFO, QUERIES, describeError, loadPortfolio, toPortfolio, withTimeout } from "../src/dataverse.js";
+import { normalizeData, validateData, buildRows } from "../../app/src/model.js";
+
+const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
+const seed = read("../../data/seed.json");
+const model = read("../../schema/model.json");
+const portfolio = read("../../app/data/portfolio.json");
+
+/* Turn seed records into what the Web API returns: GUID primary keys, _x_value lookups. */
+function seedAsDataverse() {
+  const guid = new Map();
+  const g = (tag) => {
+    if (!guid.has(tag)) guid.set(tag, "00000000-0000-4000-8000-" + String(guid.size + 1).padStart(12, "0"));
+    return guid.get(tag);
+  };
+  const out = { locations: [], galleries: [], projects: [], gates: [] };
+  const key = { muse_locations: "locations", muse_galleries: "galleries", muse_projects: "projects", muse_gates: "gates" };
+  const pk = { muse_locations: "muse_locationid", muse_galleries: "muse_galleryid", muse_projects: "muse_projectid", muse_gates: "muse_gateid" };
+  for (const r of seed) {
+    if (!key[r.table]) continue;
+    const row = { [pk[r.table]]: g(r.tag), statecode: 0 };
+    for (const [k, v] of Object.entries(r.data)) {
+      const m = /^(muse_\w+)@odata\.bind$/.exec(k);
+      if (m) row["_" + m[1].toLowerCase() + "_value"] = g(/@([^@]+)@/.exec(v)[1]);
+      else row[k] = v;
+    }
+    out[key[r.table]].push(row);
+  }
+  return { out, guid };
+}
+
+function fakeClient(tables, { pageSize = 1000, fail } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async retrieveMultipleRecordsAsync(table, opts) {
+      calls.push({ table, opts });
+      if (fail && fail[table]) return fail[table]();
+      const k = Object.keys(QUERIES).find((x) => QUERIES[x].table === table);
+      const all = tables[k] ?? [];
+      const start = opts.nextLink ? Number(opts.nextLink.split("=")[1]) : 0;
+      const page = all.slice(start, start + pageSize);
+      const next = start + pageSize < all.length ? "https://org/api/data/v9.2/" + table + "?skip=" + (start + pageSize) : undefined;
+      return { success: true, data: page, nextLink: next };
+    }
+  };
+}
+
+test("every selected column exists in schema/model.json", () => {
+  const cols = new Map(model.tables.map((t) => [t.entitySet, new Set([
+    t.schemaName.toLowerCase() + "id", t.primaryName.schemaName.toLowerCase(),
+    ...(t.attributes ?? []).map((a) => a.schemaName.toLowerCase())
+  ])]));
+  for (const r of model.relationships) cols.get(model.tables.find((t) => t.schemaName === r.referencing).entitySet).add("_" + r.lookupLogical + "_value");
+  for (const q of Object.values(QUERIES)) {
+    assert.ok(cols.has(q.table), "unknown entity set " + q.table);
+    for (const c of q.select) assert.ok(cols.get(q.table).has(c), q.table + "." + c + " not in model.json");
+    assert.ok(DATA_SOURCES_INFO[q.table], q.table + " missing from DATA_SOURCES_INFO");
+  }
+});
+
+test("data sources match power.config.json databaseReferences", () => {
+  const cfg = read("../power.config.json");
+  const ds = cfg.databaseReferences["default.cds"].dataSources;
+  for (const t of Object.keys(DATA_SOURCES_INFO)) assert.ok(ds[t], t + " not wired in power.config.json (npm run wire)");
+  // Native Dataverse only: a connector connection here blocked the player's consent dialog.
+  assert.deepEqual(cfg.connectionReferences ?? {}, {}, "connectionReferences must stay empty for native Dataverse");
+});
+
+test("seed rows shaped like Dataverse map to the same portfolio as app/data/portfolio.json", async () => {
+  const { out, guid } = seedAsDataverse();
+  const client = fakeClient(out);
+  const data = await loadPortfolio(client);
+  assert.equal(data.dropped, 0);
+  const valid = validateData(normalizeData(data));
+  for (const k of ["locations", "galleries", "projects", "gates"]) assert.equal(valid[k].length, portfolio[k].length, k);
+  // Same field values, modulo id -> GUID translation.
+  const byTag = (tag) => guid.get(tag);
+  const exp = portfolio.galleries.find((x) => x.id === "gal-408");
+  const got = valid.galleries.find((x) => x.id === byTag("gal-408"));
+  assert.equal(got.locationId, byTag(exp.locationId));
+  assert.equal(got.baselineEnd, exp.baselineEnd);
+  assert.equal(got.progress, exp.progress);
+  const expGate = portfolio.gates[0];
+  const gotGate = valid.gates.find((x) => x.id === byTag(expGate.id));
+  for (const f of ["name", "label", "due", "status", "readiness", "decision", "forum"]) assert.equal(gotGate[f], expGate[f], "gate." + f);
+  const expPrj = portfolio.projects.find((p) => p.budget !== undefined);
+  assert.equal(valid.projects.find((x) => x.id === byTag(expPrj.id)).budget, expPrj.budget);
+  assert.ok(buildRows(valid, new Set()).length > 0);
+  // Query shape: active rows only, explicit column list.
+  for (const c of client.calls) {
+    assert.equal(c.opts.filter, "statecode eq 0");
+    assert.ok(c.opts.select.length > 0);
+  }
+});
+
+test("follows nextLink paging", async () => {
+  const { out } = seedAsDataverse();
+  const client = fakeClient(out, { pageSize: 2 });
+  const data = await loadPortfolio(client);
+  assert.equal(data.projects.length, portfolio.projects.length);
+  const prjCalls = client.calls.filter((c) => c.table === "muse_projects");
+  assert.equal(prjCalls.length, Math.ceil(portfolio.projects.length / 2));
+  assert.ok(prjCalls.slice(1).every((c) => c.opts.nextLink && !c.opts.filter));
+});
+
+test("drops orphans and undated gates instead of failing the whole load", () => {
+  const data = toPortfolio({
+    locations: [{ muse_locationid: "L1", muse_name: "Loc" }],
+    galleries: [{ muse_galleryid: "g1", muse_name: "Gal", _muse_locationid_value: "l1" },
+      { muse_galleryid: "g2", muse_name: "Orphan", _muse_locationid_value: "missing" }],
+    projects: [{ muse_projectid: "p1", muse_name: "P", _muse_galleryid_value: "g2" }],
+    gates: [{ muse_gateid: "x1", muse_name: "No date", _muse_galleryid_value: "g1" }]
+  });
+  assert.deepEqual(data.galleries.map((g) => g.id), ["g1"]);
+  assert.equal(data.projects.length, 0);
+  assert.equal(data.gates.length, 0);
+  assert.equal(data.dropped, 3);
+  assert.equal(data.locations[0].id, "l1", "GUIDs are lower-cased so lookups match");
+  validateData(normalizeData(data));
+});
+
+test("errors name the table and explain access problems", async () => {
+  const client = fakeClient({}, {
+    fail: { muse_gates: () => ({ success: false, data: [], error: Object.assign(new Error("Forbidden"), { status: 403 }) }) }
+  });
+  await assert.rejects(loadPortfolio(client), /Reading muse_gates failed: access denied \(403\)/);
+  const thrower = fakeClient({}, { fail: { muse_locations: () => { throw [{ message: "plugin rejected" }]; } } });
+  await assert.rejects(loadPortfolio(thrower), /muse_locations failed: plugin rejected/);
+  assert.equal(describeError(undefined), "unknown error");
+});
+
+test("a host that never answers times out instead of hanging", async () => {
+  const never = { retrieveMultipleRecordsAsync: () => new Promise(() => {}) };
+  await assert.rejects(loadPortfolio(never, { timeoutMs: 30 }), /timed out/);
+  assert.equal(await withTimeout(Promise.resolve(7), 1000, "x"), 7);
+});
+
+test("built dist/ boots main.js and ships the vendored SDK", { skip: !existsSync(new URL("../dist/index.html", import.meta.url)) && "run npm run build" }, () => {
+  const html = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8");
+  assert.match(html, /data-boot="external"/);
+  assert.match(html, /src="src\/main\.js"/);
+  for (const f of ["src/main.js", "src/dataverse.js", "src/app.js", "data/portfolio.json",
+    "vendor/power-apps/app/index.js", "vendor/power-apps/data/index.js"]) {
+    assert.ok(existsSync(new URL("../dist/" + f, import.meta.url)), "dist/" + f + " missing");
+  }
+  for (const f of ["tests", "scripts", "package.json"]) assert.ok(!existsSync(new URL("../dist/" + f, import.meta.url)), "dist/" + f + " should not ship");
+});

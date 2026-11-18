@@ -1,67 +1,38 @@
 #!/usr/bin/env node
-// wire-dataverse.mjs — fills the connectionReferences / databaseReferences sections of
-// power.config.json so the code app reads the live Dataverse tables through the
-// "dataverse" connection reference in the dataversepmo solution (DEV).
+// wire-dataverse.mjs — fills power.config.json databaseReferences["default.cds"] so the code app
+// reads the muse_ tables through NATIVE Dataverse (the app's own environment, signed-in user's
+// identity, security roles apply). Same structure `pa app add data-source --connector dataverse
+// --table <t>` writes.
 //
-// The .NET `pac code add-data-source` wants a connectivity "dataset" for
-// shared_commondataservice that the current-environment connection does not expose
-// non-interactively, so this writes the same structure the CLI produces (see
-// microsoft/PowerAppsCodeApps samples): a connectionReferences entry keyed by the
-// connection reference id with xrmConnectionReferenceLogicalName, plus a
-// databaseReferences["default.cds"] entry mapping each table's entity set.
+// Native Dataverse needs no connection, connection reference or dataset (Microsoft Learn, code
+// apps CLI reference). connectionReferences stays EMPTY on purpose: an earlier version pointed
+// Dataverse at a shared_commondataservice connection (ram2_dataverse) and the player's consent
+// dialog could not resolve it (Allow stayed disabled). Native Dataverse is ALM-portable as-is —
+// in PROD it reads PROD's tables. The ram2_dataverse connection reference can stay in the
+// solution for flows; the app does not use it.
 //
-// Usage: node scripts/wire-dataverse.mjs   (from code-app/)
-// Then:  npm run build && pac code push -env https://ts-htg-project-dev.crm3.dynamics.com
-'use strict';
+// Usage: node scripts/wire-dataverse.mjs   (from code-app/)  — then: npm run push
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, '..');
-
-// DEV solution dataversepmo (25cd0c4c-65e3-f111-84ea-70a8a5ab7c92), connection reference
-// added via maker portal (Solutions > dataverse-pmo > New > Connection reference > Microsoft
-// Dataverse). Resolved live via the browser bridge:
-//   solutioncomponents?$filter=componenttype eq 10169 and _solutionid_value eq '<sol>'
-//   connectionreferences(<objectid>)  ->  connectionreferencelogicalname, connectorid, connectionid
-const CONNECTION_REFERENCE_ID = '041a024c-97e3-f111-84ea-7ced8d35b205'; // ram2_dataverse
-const CONNECTION_REFERENCE_LOGICAL = 'ram2_dataverse';
-const CONNECTION_REFERENCE_DISPLAY = 'dataverse';
-const CONNECTOR_ID = '/providers/Microsoft.PowerApps/apis/shared_commondataservice';
-const SHARED_CONNECTION_ID = '212561592d6441ee86e013ed9a92a450'; // pac connection list, shared_commondataservice, Connected
-
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const model = JSON.parse(readFileSync(join(root, '..', 'schema', 'model.json'), 'utf8'));
-const tables = model.tables.map((t) => ({
-  dataSourceName: t.entitySet,
-  entitySetName: t.entitySet,
-  logicalName: t.schemaName,
-}));
+const tables = model.tables.map((t) => ({ entitySetName: t.entitySet, logicalName: t.schemaName }));
 
 const configPath = join(root, 'power.config.json');
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 
-config.connectionReferences = {
-  [CONNECTION_REFERENCE_ID]: {
-    id: CONNECTOR_ID,
-    displayName: CONNECTION_REFERENCE_DISPLAY,
-    dataSources: tables.map((t) => t.dataSourceName),
-    sharedConnectionId: SHARED_CONNECTION_ID,
-    xrmConnectionReferenceLogicalName: CONNECTION_REFERENCE_LOGICAL,
-  },
-};
+config.connectionReferences = {};
 config.databaseReferences = {
   'default.cds': {
     dataSources: Object.fromEntries(
-      tables.map((t) => [
-        t.dataSourceName,
-        { entitySetName: t.entitySetName, logicalName: t.logicalName, isHidden: false },
-      ])
+      tables.map((t) => [t.entitySetName, { entitySetName: t.entitySetName, logicalName: t.logicalName, isHidden: false }])
     ),
     environmentVariableName: '',
   },
 };
 
 writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n');
-console.log(`wired ${tables.length} tables to connection reference ${CONNECTION_REFERENCE_LOGICAL}:`);
-for (const t of tables) console.log(`  ${t.dataSourceName}  (${t.logicalName})`);
+console.log(`wired ${tables.length} tables as native Dataverse data sources (default.cds):`);
+for (const t of tables) console.log(`  ${t.entitySetName}  (${t.logicalName})`);

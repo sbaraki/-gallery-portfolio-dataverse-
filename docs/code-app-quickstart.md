@@ -24,24 +24,21 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 2. `pac code init -n "Gallery Portfolio" -env https://ts-htg-project-dev.crm3.dynamics.com`
    — creates `power.config.json` (buildPath `./dist`, entry `index.html`, environmentId = the DEV
    portal id `17188f6d-4198-eb4e-9baf-fcb9e49785f3`) and registers the app in the environment.
-3. `npm run build` — the code-app build script copies the standalone Gantt from `../app` into `./dist`
-   (the initial UI; the React port happens here later). See `code-app/README.md`.
-4. Wire Dataverse via a **connection reference** in the solution (travels through ALM): portal →
-   Solutions → **dataversepmo** → **New** → **Connection reference** → **Microsoft Dataverse** (current
-   environment). This creates connection reference **`ram2_dataverse`** (component type **10169**) on
-   connector `shared_commondataservice`. Then fill `power.config.json` with
-   `npm run wire` (`scripts/wire-dataverse.mjs`) — it writes the `connectionReferences` entry
-   (keyed by the connection reference id, with `xrmConnectionReferenceLogicalName: "ram2_dataverse"`)
-   plus `databaseReferences["default.cds"]` mapping all 7 entity sets from `schema/model.json`.
-   (`pac code add-data-source -a shared_commondataservice -t <table> -c <connectionId>` demands a
-   connectivity "dataset" that the current-environment connection doesn't expose non-interactively;
-   the npm-based CLI equivalent is
-   `pa app add data-source --connector dataverse --table muse_project --connection-ref ram2_dataverse --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`.)
-5. Port the Gantt UI from `../app/src/` into the code app (landing screen = locations → galleries →
-   projects bars + gate lane; click a bar/chip → record editing screen for that table).
-6. Local dev loop: `npm run serve` in `code-app/` (the app at http://localhost:8080/) or `pac code run`
-   for live connections; the app authenticates with your Entra ID against the DEV org and reads the
-   seeded rows.
+3. `npm install && npm run build` — builds `./dist` from `../app` (renderer + pure modules) plus
+   `code-app/src` (live Dataverse loader) and the vendored `@microsoft/power-apps` SDK. No bundler.
+   See `code-app/README.md`.
+4. Wire Dataverse as **native Dataverse** data sources: `npm run wire` (`scripts/wire-dataverse.mjs`)
+   writes `databaseReferences["default.cds"]` for all 7 entity sets from `schema/model.json` and
+   leaves `connectionReferences` empty — the same result as
+   `pa app add data-source --connector dataverse --table <t>`. Native Dataverse needs no connection
+   or connection reference: it reads the app's own environment as the signed-in user (ALM-portable).
+   Don't route Dataverse through a `shared_commondataservice` connection reference — with that
+   wiring the player's consent dialog left *Allow* disabled. (The `ram2_dataverse` connection
+   reference can stay in the solution for flows.)
+5. The live Gantt is the landing screen (locations → galleries → projects + gate lane, read-only).
+   Next: record editing screens per table.
+6. Local dev loop: `npm run serve` in `code-app/` (dist/ at http://localhost:3000/, sample data in a
+   plain tab) or `pac code run` for live connections.
 7. Publish: `pac code push -env https://ts-htg-project-dev.crm3.dynamics.com` — prints the play URL.
 8. Package into the solution (per Microsoft Learn's ALM-for-code-apps doc, the .NET pac `-s` flag
    doesn't reliably associate; use the portal or the npm CLI with the solution GUID):

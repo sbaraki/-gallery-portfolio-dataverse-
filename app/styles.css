@@ -40,6 +40,14 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 .gt-apptitle { font-size: 14px; font-weight: 600; }
 .gt-appsub { font-size: 12px; color: var(--fg2); }
+.gt-source {
+  margin-left: auto; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+  background: var(--bg4); color: var(--fg2); border: 1px solid var(--stroke);
+}
+.gt-source.live { background: var(--success-bg); color: var(--success); border-color: transparent; }
+.gt-source.sample { background: var(--warning-bg); color: var(--warning); border-color: transparent; }
+.gt-user { font-size: 12px; color: var(--fg2); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-btn[disabled] { opacity: 0.6; cursor: default; }
 
 .gt-root {
   display: flex; flex-direction: column; flex: 1; min-height: 0;

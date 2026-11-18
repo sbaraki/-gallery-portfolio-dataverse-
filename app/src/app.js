@@ -14,6 +14,21 @@ const px = (n) => n + "px";
 export function createApp(root, opts = {}) {
   const fetchImpl = opts.fetchImpl ?? ((u) => fetch(u));
   const dataUrl = opts.dataUrl ?? "./data/portfolio.json";
+  /* Pluggable data source (the code app passes a Dataverse loader). loadData() resolves to a raw
+   * portfolio payload; source carries the source-specific copy shown in the UI. */
+  const loadData = opts.loadData ?? (async () => {
+    const res = await fetchImpl(dataUrl);
+    if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "?") + " loading " + dataUrl);
+    return res.json();
+  });
+  const source = {
+    badge: undefined,
+    user: undefined,
+    errorHint: "check that " + dataUrl + " is served next to index.html.",
+    emptyHint: "Add locations, galleries and projects to " + dataUrl + ", then press Refresh.",
+    editHint: "Read-only view — to change the roadmap, edit data/portfolio.json (or data/seed.json + `npm run seed`) and press Refresh.",
+    ...(opts.source ?? {})
+  };
   const state = {
     data: EMPTY_DATA, loading: true, error: undefined,
     zoom: "quarters", collapsed: new Set(), selected: null, lastFocus: null,
@@ -39,12 +54,11 @@ export function createApp(root, opts = {}) {
     state.loading = true; state.error = undefined;
     render();
     try {
-      const res = await fetchImpl(dataUrl);
-      if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "?") + " loading " + dataUrl);
-      const data = validateData(normalizeData(await res.json()));
-      state.data = data; state.loading = false;
+      const data = validateData(normalizeData(await loadData()));
+      state.data = data; state.loading = false; state.loadedAt = Date.now();
     } catch (e) {
       state.error = String(e && e.message ? e.message : e);
+      state.errorHint = e && e.hint !== undefined ? e.hint : source.errorHint;
       state.loading = false;
     }
     render();
@@ -118,7 +132,7 @@ export function createApp(root, opts = {}) {
 
   function syncUrl() {
     if (typeof history === "undefined" || !history.replaceState || typeof location === "undefined") return;
-    const qs = encodeState({ zoom: state.zoom, q: state.q, status: state.status, collapsed: state.collapsed });
+    const qs = encodeState({ zoom: state.zoom, q: state.q, status: state.status, collapsed: state.collapsed }, location.search);
     history.replaceState(null, "", location.pathname + qs);
   }
 
@@ -162,7 +176,11 @@ export function createApp(root, opts = {}) {
         h("div", {},
           h("div", { class: "gt-apptitle", text: "Gallery Portfolio" }),
           h("div", { class: "gt-appsub", text: "Gantt roadmap" })
-        )
+        ),
+        source.badge
+          ? h("span", { class: "gt-source " + (source.badge.kind ?? ""), title: source.badge.title, text: source.badge.label })
+          : null,
+        source.user ? h("span", { class: "gt-user", title: source.user, text: source.user }) : null
       ),
       h("div", { class: "gt-root" }, buildToolbar(), buildBody()),
       buildDrawer()
@@ -183,7 +201,8 @@ export function createApp(root, opts = {}) {
     const summary = state.loading ? "Loading…"
       : state.error ? ""
       : d.locations.length + " locations · " + d.galleries.length + " galleries · " +
-        d.projects.length + " projects · " + d.gates.length + " gates";
+        d.projects.length + " projects · " + d.gates.length + " gates" +
+        (source.badge && state.loadedAt ? " · updated " + new Date(state.loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
     return h("div", { class: "gt-toolbar", role: "toolbar", "aria-label": "Timeline controls" },
       h("div", { class: "gt-seg", role: "group", "aria-label": "Zoom level" },
         Object.keys(LEVELS).map((k) =>
@@ -218,7 +237,10 @@ export function createApp(root, opts = {}) {
         )
       ),
       h("button", { class: "gt-btn", onclick: goToday, "aria-label": "Scroll to today", text: "Today" }),
-      h("button", { class: "gt-btn", onclick: load, "aria-label": "Reload portfolio data", text: "Refresh" }),
+      h("button", {
+        class: "gt-btn", onclick: load, disabled: state.loading,
+        "aria-label": "Reload portfolio data", text: state.loading ? "Loading…" : "Refresh"
+      }),
       h("button", { class: "gt-btn", onclick: () => download("portfolio.csv", exportCSV(), "text/csv"), "aria-label": "Export CSV", text: "CSV" }),
       h("button", { class: "gt-btn", onclick: () => download("portfolio.json", exportJSON(), "application/json"), "aria-label": "Export JSON", text: "JSON" }),
       h("span", { class: "gt-status", role: "status", text: summary })
@@ -243,7 +265,8 @@ export function createApp(root, opts = {}) {
     if (state.error) {
       return h("div", { class: "gt-empty", role: "alert" },
         h("div", { class: "gt-empty-title", text: "Could not load the portfolio" }),
-        h("div", { class: "gt-empty-body", text: state.error + " — check that " + dataUrl + " is served next to index.html." })
+        h("div", { class: "gt-empty-body", text: state.error + (state.errorHint ? " — " + state.errorHint : "") }),
+        h("button", { class: "gt-btn", onclick: load, disabled: state.loading, text: state.loading ? "Retrying…" : "Try again" })
       );
     }
     const allRows = buildRows(state.data, state.collapsed);
@@ -255,7 +278,7 @@ export function createApp(root, opts = {}) {
     if (!hasData) {
       return h("div", { class: "gt-empty" },
         h("div", { class: "gt-empty-title", text: "No portfolio rows yet" }),
-        h("div", { class: "gt-empty-body", text: "Add locations, galleries and projects to " + dataUrl + ", then press Refresh." })
+        h("div", { class: "gt-empty-body", text: source.emptyHint })
       );
     }
     if (rows.length === 0) {
@@ -459,7 +482,7 @@ export function createApp(root, opts = {}) {
         ),
         h("div", { class: "gt-drawer-body" },
           h("dl", {},
-            fields.map(([k, v]) => v === "__progress"
+            fields.map(([k, v]) => k === "__progress"
               ? h("div", { class: "gt-field" },
                   h("dt", { text: "Progress" }),
                   h("dd", {},
@@ -477,14 +500,14 @@ export function createApp(root, opts = {}) {
                 )
             )
           ),
-          h("div", { class: "gt-edit-hint", text: "Read-only view — to change the roadmap, edit data/portfolio.json (or data/seed.json + `npm run seed`) and press Refresh." })
+          h("div", { class: "gt-edit-hint", text: source.editHint })
         )
       )
     );
   }
 
   return {
-    state, load, render, toggle, select, closeDrawer,
+    state, source, load, render, toggle, select, closeDrawer,
     setQuery, setStatusFilter, clearFilters,
     exportCSV, exportJSON
   };
@@ -492,7 +515,8 @@ export function createApp(root, opts = {}) {
 
 if (typeof document !== "undefined" && typeof window !== "undefined") {
   const root = document.getElementById("app");
-  if (root) {
+  // data-boot="external": a host page (the code app's main.js) creates the app with its own data source.
+  if (root && root.getAttribute("data-boot") !== "external") {
     const app = createApp(root);
     app.load();
   }

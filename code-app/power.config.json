@@ -9,23 +9,7 @@
   "buildEntryPoint": "index.html",
   "localAppUrl": "http://localhost:3000",
   "logoPath": "Default",
-  "connectionReferences": {
-    "041a024c-97e3-f111-84ea-7ced8d35b205": {
-      "id": "/providers/Microsoft.PowerApps/apis/shared_commondataservice",
-      "displayName": "dataverse",
-      "dataSources": [
-        "muse_locations",
-        "muse_galleries",
-        "muse_projects",
-        "muse_gates",
-        "muse_raiditems",
-        "muse_expenses",
-        "muse_expenselines"
-      ],
-      "sharedConnectionId": "212561592d6441ee86e013ed9a92a450",
-      "xrmConnectionReferenceLogicalName": "ram2_dataverse"
-    }
-  },
+  "connectionReferences": {},
   "databaseReferences": {
     "default.cds": {
       "dataSources": {

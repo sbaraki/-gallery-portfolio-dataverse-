@@ -134,3 +134,28 @@ test("app renders the seeded portfolio, filters and exports", async () => {
   await app2.load();
   assert.match(app2.state.error, /HTTP 404/);
 });
+
+test("pluggable loadData + source copy (the code app's Dataverse path)", async () => {
+  const root = makeEl("div");
+  globalThis.document = { createElement: (t) => makeEl(t), addEventListener() {}, activeElement: null, getElementById: () => root };
+  const { createApp } = await import("../src/app.js");
+  const realJson = readFileSync(new URL("../data/portfolio.json", import.meta.url), "utf8");
+  let calls = 0;
+  const app = createApp(root, {
+    loadData: async () => { calls++; return JSON.parse(realJson); },
+    source: { badge: { label: "Live · Dataverse", kind: "live" }, user: "Test User", editHint: "Edit in Dataverse." }
+  });
+  await app.load();
+  assert.equal(calls, 1);
+  assert.equal(app.state.error, undefined);
+  assert.equal(textOf(collect(root, "gt-source")[0]), "Live · Dataverse");
+  assert.equal(textOf(collect(root, "gt-user")[0]), "Test User");
+  assert.match(textOf(collect(root, "gt-status")[0]), /3 locations .* · updated /);
+
+  const failing = createApp(makeEl("div"), {
+    loadData: async () => { throw new Error("Dataverse unreachable"); },
+    source: { errorHint: "check the ram2_dataverse connection." }
+  });
+  await failing.load();
+  assert.match(failing.state.error, /Dataverse unreachable/);
+});

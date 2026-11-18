@@ -1,12 +1,17 @@
 {
   "name": "gallery-portfolio-code-app",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Power Apps code app for the Gallery Portfolio (DEV solution: dataversepmo). power.config.json is the PAC CLI config; the Gantt UI starts as a copy of ../app and is ported to React from here.",
+  "type": "module",
+  "description": "Power Apps code app for the Gallery Portfolio (DEV solution: dataversepmo). Ships the ../app renderer with a live Dataverse loader (src/dataverse.js) via the vendored @microsoft/power-apps SDK; no bundler.",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "test": "node --test",
     "wire": "node scripts/wire-dataverse.mjs",
-    "serve": "node ../app/scripts/serve.mjs 8080",
-    "push": "pac code push -env https://ts-htg-project-dev.crm3.dynamics.com"
+    "serve": "node scripts/serve.mjs",
+    "push": "node scripts/build.mjs && pac code push -env https://ts-htg-project-dev.crm3.dynamics.com"
+  },
+  "dependencies": {
+    "@microsoft/power-apps": "1.6.0"
   }
 }

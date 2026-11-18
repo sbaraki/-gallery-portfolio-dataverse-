@@ -1,9 +1,15 @@
 # code-app — the Gallery Portfolio Power Apps code app
 
 The app UI on Power Platform, living in the **`dataversepmo`** solution ("dataverse-pmo") in DEV.
-`power.config.json` is the PAC CLI config (created by `pac code init -n "Gallery Portfolio"`).
-The initial build is a copy of the standalone Gantt in `../app` (`npm run build`); the React port
-of the timeline + record screens happens here next (see `../docs/app-strategy.md`).
+It ships the `../app` Gantt renderer with a **live Dataverse loader** — no bundler, no React yet:
+
+| File | Role |
+|---|---|
+| `src/main.js` | Entry point. Inside the Power Apps player → live Dataverse; opened directly → bundled sample data (badged **Sample data**). Override with `?source=dataverse` / `?source=sample`. |
+| `src/dataverse.js` | Reads `muse_locations/galleries/projects/gates` (active rows, explicit columns, `nextLink` paging, timeouts, readable errors) and maps them to the `portfolio.json` shape, so `app/src/model.js` renders them unchanged. |
+| `scripts/build.mjs` | `dist/` = `../app` (minus tests/scripts) + `src/` + the `@microsoft/power-apps` SDK vendored to `dist/vendor/power-apps` (zero-dependency ESM, so no bundler) + an `index.html` that boots `main.js`. |
+| `power.config.json` | PAC config. Data sources are **native Dataverse** (`databaseReferences["default.cds"]`); `connectionReferences` is intentionally empty (see Wiring). |
+| `tests/` | `node --test`: column mapping checked against `data/seed.json` + `schema/model.json`, paging, error/timeout paths, dist layout. Part of `npm run check`. |
 
 ## Prerequisites
 
@@ -16,10 +22,12 @@ of the timeline + record screens happens here next (see `../docs/app-strategy.md
 
 ```bash
 cd code-app
-npm run build     # copies ../app -> ./dist (the code app's buildPath)
-pac code push -env https://ts-htg-project-dev.crm3.dynamics.com   # publish (play URL is printed)
+npm install       # once: fetches @microsoft/power-apps (pinned) for the build to vendor
+npm test          # loader tests
+npm run build     # -> dist/ (power.config.json buildPath)
+npm run push      # build + pac code push to DEV (play URL is printed)
+npm run serve     # serve dist/ on http://localhost:3000 (localAppUrl) — sample data in a plain tab
 pac code list     # lists code apps in the active (DEV) environment
-npm run serve     # local preview of the current build at http://localhost:8080/
 ```
 
 Associating the app with the **dataversepmo** solution is a portal step (the .NET pac `-s` flag
@@ -29,26 +37,35 @@ npm-based CLI with the solution **GUID**):
 - make.powerapps.com → **Solutions** → **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
 - or with the npm-based CLI: `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92` (dataversepmo's solutionid; GUID, not the name)
 
-For local development with live data connections, use `pac code run` (serves the app locally with
-connection loading; the npm-based CLI `npx power-apps ...` has the newest features).
+For local development with live data, `npm run serve` then `pac code run` (the player loads
+`localhost:3000` with connections).
 
 ## Wiring Dataverse data
 
-1. Add a **connection reference** in the solution (travels through ALM): maker portal → Solutions →
-   **dataversepmo** → **New** → **Connection reference** → **Microsoft Dataverse** (current
-   environment). In DEV this is connection reference **`ram2_dataverse`**
-   (`041a024c-97e3-f111-84ea-7ced8d35b205`, solution component type **10169**, connector
-   `shared_commondataservice`, connection `212561592d6441ee86e013ed9a92a450`).
-2. `npm run wire` — `scripts/wire-dataverse.mjs` fills `power.config.json`: a `connectionReferences`
-   entry keyed by the connection reference id with `xrmConnectionReferenceLogicalName: "ram2_dataverse"`
-   and `databaseReferences["default.cds"].dataSources` mapping all 7 entity sets from
-   `../schema/model.json`. (The .NET `pac code add-data-source` asks for a connectivity "dataset"
-   that the current-environment Dataverse connection doesn't expose non-interactively, so we write
-   the same structure the CLI produces — see the samples in microsoft/PowerAppsCodeApps. The
-   npm-based CLI alternative: `pa app add data-source --connector dataverse --table muse_project
-   --connection-ref ram2_dataverse --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`.)
-3. `npm run build && pac code push -env https://ts-htg-project-dev.crm3.dynamics.com` — the pushed
-   app resolves the connection reference from the solution at runtime (ALM-portable to PROD).
+`npm run wire` (`scripts/wire-dataverse.mjs`) writes `databaseReferences["default.cds"].dataSources`
+for all 7 entity sets in `../schema/model.json` and sets `connectionReferences` to `{}` — the same
+structure `pa app add data-source --connector dataverse --table <t>` produces.
+
+**Native Dataverse needs no connection, connection reference, or dataset** (Microsoft Learn, code
+apps CLI reference). It reads the app's own environment as the signed-in user, so security roles
+apply and it is ALM-portable as-is (in PROD it reads PROD). An earlier wiring pointed Dataverse at
+the `ram2_dataverse` connection reference (`shared_commondataservice` connection); with that, the
+player's consent dialog showed *Allow* disabled for some sessions. `tests/dataverse.test.js` now fails
+if a connector entry reappears. The `ram2_dataverse` connection reference can stay in the solution
+for flows; the app doesn't use it.
+
+First run per user: Power Apps may ask *Allow Gallery Portfolio to access your data?* (Microsoft
+Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so; press **Try again**.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| "Could not load … Connecting to the Power Apps host timed out" | Page opened outside the player. Open it from Power Apps, or use `?source=sample`. |
+| "Reading muse_x failed: access denied (403)" | The user's security role lacks read on that table. |
+| "…the request timed out after 90s" | Usually the consent dialog waiting for **Allow**. Allow, then **Try again**. |
+| Banner "You're using an old version of this app" | Press **Refresh** in the banner after a push. |
+| Rows missing | Only active rows (`statecode eq 0`) with an active parent are shown; skipped orphans are logged to the console. |
 
 ## Verify
 
@@ -56,4 +73,4 @@ connection loading; the npm-based CLI `npx power-apps ...` has the newest featur
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
   next to the connection reference (type **10169**) and the 7 tables (type 1) / 8 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
-- Apps → play **Gallery Portfolio** in DEV
+- Apps → play **Gallery Portfolio** in DEV: badge **Live · Dataverse**, your name top-right, 3 locations · 6 galleries · 10 projects · 6 gates with the seed data; click a bar → details drawer
