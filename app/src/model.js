@@ -62,18 +62,18 @@ export function validateData(data) {
  * End dates are inclusive in the data, exclusive in pixels (+1 day), matching the PCF.
  * @returns {Array<Row>}
  * @typedef {{ kind: "location"|"gallery"|"project", id: string, name: string, depth: number,
- *   entity: string, startMs?: number, endMs?: number, baselineStartMs?: number, baselineEndMs?: number,
- *   progress?: number, status?: number, color?: string, collapsible: boolean }} Row
+ *   entity: string, parentId?: string, startMs?: number, endMs?: number, baselineStartMs?: number,
+ *   baselineEndMs?: number, progress?: number, status?: number, color?: string, collapsible: boolean }} Row
  */
 export function buildRows(data, collapsed) {
   const list = [];
   for (const loc of data.locations) {
     const gals = data.galleries.filter((g) => g.locationId === loc.id);
     const galRows = gals.map((g) => {
-      const prjRows = data.projects.filter((p) => p.galleryId === g.id).map((p) => projectRow(p));
+      const prjRows = data.projects.filter((p) => p.galleryId === g.id).map((p) => projectRow(p, g.id));
       const sp = spanOf(prjRows);
       return {
-        kind: "gallery", id: g.id, name: g.name, depth: 1, entity: "muse_gallery",
+        kind: "gallery", id: g.id, name: g.name, depth: 1, entity: "muse_gallery", parentId: loc.id,
         startMs: dt(g.start) ?? sp.start,
         endMs: dt(g.end) === undefined ? sp.end : dt(g.end) + DAY,
         baselineStartMs: dt(g.baselineStart),
@@ -83,25 +83,25 @@ export function buildRows(data, collapsed) {
     });
     const sp = spanOf(galRows);
     list.push({
-      kind: "location", id: loc.id, name: loc.name, depth: 0, entity: "muse_location",
+      kind: "location", id: loc.id, name: loc.name, depth: 0, entity: "muse_location", parentId: undefined,
       startMs: dt(loc.start) ?? sp.start,
       endMs: dt(loc.end) === undefined ? sp.end : dt(loc.end) + DAY,
-      progress: loc.progress, color: loc.color, collapsible: galRows.length > 0
+      progress: loc.progress, status: loc.status, color: loc.color, collapsible: galRows.length > 0
     });
     if (collapsed.has(loc.id)) continue;
     for (const g of galRows) {
       list.push(g);
       if (!collapsed.has(g.id)) {
-        list.push(...data.projects.filter((p) => p.galleryId === g.id).map((p) => projectRow(p)));
+        list.push(...data.projects.filter((p) => p.galleryId === g.id).map((p) => projectRow(p, g.id)));
       }
     }
   }
   return list;
 }
 
-function projectRow(p) {
+function projectRow(p, galleryId) {
   return {
-    kind: "project", id: p.id, name: p.name, depth: 2, entity: "muse_project",
+    kind: "project", id: p.id, name: p.name, depth: 2, entity: "muse_project", parentId: galleryId,
     startMs: dt(p.start),
     endMs: dt(p.end) === undefined ? undefined : dt(p.end) + DAY,
     baselineStartMs: dt(p.baselineStart),

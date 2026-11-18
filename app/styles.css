@@ -66,11 +66,44 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 }
 .gt-btn:hover { background: var(--bg3); color: var(--fg1); }
 .gt-status { color: var(--fg3); margin-left: auto; }
-.gt-toolbar button:focus-visible, .gt-bar:focus-visible, .gt-chip:focus-visible,
-.gt-chev:focus-visible, .gt-drawer button:focus-visible {
+.gt-toolbar button:focus-visible, .gt-toolbar input:focus-visible,
+.gt-bar:focus-visible, .gt-chip:focus-visible, .gt-chipbtn:focus-visible,
+.gt-chev:focus-visible, .gt-drawer button:focus-visible, .gt-drawer input:focus-visible,
+.gt-drawer select:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
+
+/* ---------- toolbar: search, filter chips, export ---------- */
+.gt-search {
+  border: 1px solid var(--stroke-strong); border-radius: 6px; background: var(--bg1);
+  font: inherit; font-size: 12px; color: var(--fg1); padding: 5px 10px; width: 180px;
+}
+.gt-search::placeholder { color: var(--fg3); }
+.gt-chips { display: flex; gap: 4px; align-items: center; }
+.gt-chipbtn {
+  border: 1px solid var(--stroke-strong); background: var(--bg1); color: var(--fg2);
+  border-radius: 12px; font-size: 11px; padding: 3px 10px; cursor: pointer; white-space: nowrap;
+}
+.gt-chipbtn:hover { background: var(--bg3); color: var(--fg1); }
+.gt-chipbtn.active { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.gt-chipbtn.active.atrisk { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+.gt-chipbtn.active.complete { background: var(--success-bg); border-color: var(--success); color: var(--success); }
+.gt-btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.gt-btn.primary:hover { background: var(--brand-hover); color: #fff; }
+
+/* ---------- drawer edit form ---------- */
+.gt-form { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--stroke); padding-top: 12px; }
+.gt-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.gt-field dt, .gt-field-label { color: var(--fg2); font-size: 11px; font-weight: 600; }
+.gt-field dd { color: var(--fg1); white-space: pre-wrap; }
+.gt-input {
+  border: 1px solid var(--stroke-strong); border-radius: 6px; background: var(--bg1);
+  font: inherit; font-size: 12px; color: var(--fg1); padding: 5px 8px;
+}
+.gt-form-actions { display: flex; align-items: center; gap: 10px; }
+.gt-form-error { color: var(--danger); font-size: 11px; }
+.gt-edit-hint { font-size: 11px; color: var(--fg3); border-top: 1px solid var(--stroke); padding-top: 12px; }
 
 /* ---------- empty / error ---------- */
 .gt-empty { padding: 48px 24px; text-align: center; color: var(--fg2); }

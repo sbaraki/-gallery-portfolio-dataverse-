@@ -43,6 +43,22 @@ OK   Publish all customizations
 Done. Created: 26, skipped (already present): 0.
 ```
 
+## Automated verification
+
+After deploy + seed, run the step-by-step verifier (one PASS/FAIL per check; exit code = number of failures, so it can gate a pipeline):
+
+```powershell
+.\scripts\verify-env.ps1                 # add -EnvironmentUrl <dev-url> to create the auth profile first
+```
+
+It checks: Dataverse CLI, active auth profile, environment reachability (WhoAmI), all 7 tables, all 8 choices with option counts, and per-table seed record counts against `data/seed.json`. Tables/choices are read from `schema/model.json`, so the checks stay correct as the model evolves.
+
+For the standalone Gantt app, verify a deployment with:
+
+```bash
+node app/scripts/verify-app.mjs http://localhost:8080     # or your deployed app URL
+```
+
 ## Verify in the maker portal
 
 1. Sign in to [make.powerapps.com](https://make.powerapps.com), select the DEV environment (bottom right).

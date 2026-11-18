@@ -4,7 +4,7 @@ A museum's delivery portfolio app: **the Gantt timeline is the primary landing e
 
 ## Standalone Gantt app (no Dataverse needed)
 
-[`app/`](app/README.md) is a fresh, minimal, dependency-free **Gantt roadmap app** — plain HTML/JS/CSS, no build step, no model-driven app, no PCF, no Dataverse connection. It renders the timeline from `app/data/portfolio.json` (generated from `data/seed.json`). Run it with any static server (`cd app && npm run serve`) and deploy the folder as-is to your dev environment. The Dataverse artifacts below remain for the model-driven track but are not required by `app/`.
+[`app/`](app/README.md) is a fresh, minimal, dependency-free **Gantt roadmap app** — plain HTML/JS/CSS, no build step, no model-driven app, no PCF, no Dataverse connection. It renders the timeline from `app/data/portfolio.json` (generated from `data/seed.json`). Run it with any static server (`cd app && npm run serve`) and deploy the folder as-is to your dev environment; `cd app && npm run api` additionally exposes a loopback-only, validated agent API (`/api/*`, see [docs/agent-access.md](docs/agent-access.md)) for agent-driven edits. Verify any deployment with `node app/scripts/verify-app.mjs <url>`, and a Dataverse DEV environment with `.\scripts\verify-env.ps1`. The Dataverse artifacts below remain for the model-driven track but are not required by `app/`.
 
 Born from a Fluent 2 timeline concept (gallery portfolio Gantt, gate decision dialogs, project pages with RAID logs and expense approval flows). The concept lives in [`design/concept.html`](design/concept.html); the React port of the Gantt is underway in [`pcf/GanttTimeline`](pcf/GanttTimeline/README.md).
 
@@ -59,6 +59,7 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 - [DEV test plan](docs/dev-test-plan.md)
 - [Power Automate flow specs (notifications)](docs/flows-spec.md)
 - [Connections & licensing guide](docs/connections-guide.md)
+- [Agent access to the standalone app (loopback API)](docs/agent-access.md)
 - [Design audit of the concept](docs/design-audit.md)
 - [Roadmap: from MVP to production](docs/roadmap.md)
 
