@@ -15,22 +15,27 @@ $ErrorActionPreference = 'Stop'
 $API = '/api/data/v9.2'
 
 . (Join-Path $PSScriptRoot 'env.ps1')
+. (Join-Path $PSScriptRoot 'api.ps1')
 $targetUrl = Resolve-EnvUrl $Env
 Assert-DevOnly $targetUrl 'reset-schema.ps1'
 Write-Host "Target environment: $targetUrl (destructive, DEV-only)" -ForegroundColor Yellow
 
 Write-Host "== Gallery Portfolio schema reset ==" -ForegroundColor Cyan
+Write-Host "Transport: $(if (Test-Bridge) { 'browser bridge (GP_BRIDGE_TOKEN set)' } else { 'Dataverse CLI' })" -ForegroundColor Yellow
 
-if (-not (Get-Command dataverse -ErrorAction SilentlyContinue)) {
-  throw "Dataverse CLI not found. Install it with: npm install -g @microsoft/dataverse"
+if (-not (Test-Bridge) -and -not (Get-Command dataverse -ErrorAction SilentlyContinue)) {
+  throw "No transport: GP_BRIDGE_TOKEN not set and Dataverse CLI not found. Install @microsoft/dataverse or run the browser bridge (tools/browser-bridge/README.md)."
 }
 
+# The dataverse-pmo solution itself is kept (it is the packaging container); deleting the tables
+# removes their solution components automatically.
 $tables = @('muse_expenseline','muse_expense','muse_raiditem','muse_gate','muse_project','muse_gallery','muse_location')
 $choices = @('muse_recordstatus','muse_gatestatus','muse_gatedecision','muse_raidtype','muse_raidstatus','muse_priority','muse_expensestatus','muse_budgetline')
 
 foreach ($t in $tables) {
-  $out = dataverse api request --target dataverse --method DELETE --path "$API/EntityDefinitions(LogicalName='$t')" 2>&1 | Out-String
-  if ($out -match 'Does Not Exist' -or $out -match 'not exist') {
+  $r = Invoke-Api DELETE "$API/EntityDefinitions(LogicalName='$t')"
+  if ($r.Status -eq 0 -or $r.Status -ge 500) { Write-Host $r.Body; throw "Failed deleting $t" }
+  if ($r.Status -eq 404 -or $r.Body -match 'Does Not Exist|not exist') {
     Write-Host "SKIP $t (not present)" -ForegroundColor DarkGray
   } else {
     Write-Host "OK   deleted $t" -ForegroundColor Green
@@ -38,8 +43,9 @@ foreach ($t in $tables) {
 }
 
 foreach ($c in $choices) {
-  $out = dataverse api request --target dataverse --method DELETE --path "$API/GlobalOptionSetDefinitions(Name='$c')" 2>&1 | Out-String
-  if ($out -match 'Does Not Exist' -or $out -match 'not exist') {
+  $r = Invoke-Api DELETE "$API/GlobalOptionSetDefinitions(Name='$c')"
+  if ($r.Status -eq 0 -or $r.Status -ge 500) { Write-Host $r.Body; throw "Failed deleting $c" }
+  if ($r.Status -eq 404 -or $r.Body -match 'Does Not Exist|not exist') {
     Write-Host "SKIP $c (not present)" -ForegroundColor DarkGray
   } else {
     Write-Host "OK   deleted $c" -ForegroundColor Green
@@ -48,6 +54,7 @@ foreach ($c in $choices) {
 
 $bodyFile = Join-Path ([System.IO.Path]::GetTempPath()) 'muse-body.json'
 [System.IO.File]::WriteAllText($bodyFile, '{"ParameterXml":"<importexportxml><entities/></importexportxml>"}')
-dataverse api request --target dataverse --method POST --path "$API/PublishXml" --body-file $bodyFile | Out-Null
+$r = Invoke-Api POST "$API/PublishXml" -BodyFile $bodyFile
+if ($r.Status -ge 400 -or $r.Status -eq 0) { Write-Host $r.Body; throw "Failed publishing after reset" }
 Write-Host "OK   published" -ForegroundColor Green
 Write-Host "Reset complete. Redeploy with scripts\deploy-schema.ps1 and reseed with scripts\seed-data.ps1." -ForegroundColor Cyan

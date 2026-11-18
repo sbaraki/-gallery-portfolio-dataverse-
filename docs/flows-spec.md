@@ -1,6 +1,6 @@
 # Power Automate flow specifications (notifications)
 
-Flows cannot be deployed by script ahead of time: they need interactively created connections and a solution context. What we CAN do in advance is remove all design decisions, so tomorrow each flow is 10 minutes of assembly, not an hour of design. Build these in the DEV environment after the schema is deployed, inside the same solution you create for the model app.
+Flows cannot be deployed by script ahead of time: they need interactively created connections and a solution context. What we CAN do in advance is remove all design decisions, so tomorrow each flow is 10 minutes of assembly, not an hour of design. Build these in the DEV environment after the schema is deployed, inside the `dataverse-pmo` solution (the same one the code app is associated with).
 
 ## Flow 1 · Expense approval chain
 

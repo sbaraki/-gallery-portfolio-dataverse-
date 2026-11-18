@@ -14,40 +14,40 @@
 
   { "tag": "gal-205", "table": "muse_galleries", "data": {
     "muse_name": "Gallery 205 · Modern & Contemporary",
-    "muse_locationid@odata.bind": "/muse_locations(@loc-main@)",
+    "muse_LocationId@odata.bind": "/muse_locations(@loc-main@)",
     "muse_status": 100000003, "muse_start": "2026-03-02", "muse_end": "2026-05-29", "muse_progress": 100
   }},
   { "tag": "gal-408", "table": "muse_galleries", "data": {
     "muse_name": "Gallery 408 · Special Exhibitions",
-    "muse_locationid@odata.bind": "/muse_locations(@loc-main@)",
+    "muse_LocationId@odata.bind": "/muse_locations(@loc-main@)",
     "muse_status": 100000001, "muse_start": "2026-09-28", "muse_end": "2027-01-29",
     "muse_baselineend": "2026-12-18", "muse_progress": 64
   }},
   { "tag": "gal-e214", "table": "muse_galleries", "data": {
     "muse_name": "Gallery E2-14 · Sculpture Court",
-    "muse_locationid@odata.bind": "/muse_locations(@loc-east@)",
+    "muse_LocationId@odata.bind": "/muse_locations(@loc-east@)",
     "muse_status": 100000003, "muse_start": "2026-04-06", "muse_end": "2026-08-14", "muse_progress": 100
   }},
   { "tag": "gal-e308", "table": "muse_galleries", "data": {
     "muse_name": "Gallery E3-08 · New Media",
-    "muse_locationid@odata.bind": "/muse_locations(@loc-east@)",
+    "muse_LocationId@odata.bind": "/muse_locations(@loc-east@)",
     "muse_status": 100000001, "muse_start": "2026-08-17", "muse_end": "2026-11-27", "muse_progress": 82
   }},
   { "tag": "gal-sga", "table": "muse_galleries", "data": {
     "muse_name": "Study Gallery A",
-    "muse_locationid@odata.bind": "/muse_locations(@loc-annex@)",
+    "muse_LocationId@odata.bind": "/muse_locations(@loc-annex@)",
     "muse_status": 100000003, "muse_start": "2026-04-20", "muse_end": "2026-07-31", "muse_progress": 100
   }},
   { "tag": "gal-vis", "table": "muse_galleries", "data": {
     "muse_name": "Visible Storage Gallery",
-    "muse_locationid@odata.bind": "/muse_locations(@loc-annex@)",
+    "muse_LocationId@odata.bind": "/muse_locations(@loc-annex@)",
     "muse_status": 100000001, "muse_start": "2026-08-03", "muse_end": "2027-02-26",
     "muse_baselineend": "2026-12-24", "muse_progress": 45
   }},
 
   { "tag": "gate-205", "table": "muse_gates", "data": {
     "muse_name": "Design development gate", "muse_label": "G1",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-205@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-205@)",
     "muse_scheduledate": "2026-05-29", "muse_gatestatus": 100000002, "muse_readiness": 100,
     "muse_gatedecision": 100000000, "muse_decisiondate": "2026-05-27",
     "muse_decisionby": "May 27, 2026 · Exhibitions committee",
@@ -56,14 +56,14 @@
   }},
   { "tag": "gate-408", "table": "muse_gates", "data": {
     "muse_name": "Installation readiness gate", "muse_label": "G3",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-408@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-408@)",
     "muse_scheduledate": "2027-01-29", "muse_gatestatus": 100000001, "muse_readiness": 68,
     "muse_forum": "Exhibitions committee · Jan 29, 2027, 09:00",
     "muse_criterianote": "Visitor pilot NPS of 45 or higher (pass, NPS 48) · Snag list: zero critical items (pending) · Operations & maintenance manual (fail, 2 of 5 sections) · Security & insurance sign-off (pass) · Gallery readiness 80% (pending, 72% today)"
   }},
   { "tag": "gate-e214", "table": "muse_gates", "data": {
     "muse_name": "Fabrication gate", "muse_label": "G2",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-e214@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e214@)",
     "muse_scheduledate": "2026-08-14", "muse_gatestatus": 100000002, "muse_readiness": 100,
     "muse_gatedecision": 100000000, "muse_decisiondate": "2026-08-12",
     "muse_decisionby": "Aug 12, 2026 · Exhibitions committee",
@@ -72,14 +72,14 @@
   }},
   { "tag": "gate-e308", "table": "muse_gates", "data": {
     "muse_name": "Opening readiness gate", "muse_label": "G3",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-e308@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e308@)",
     "muse_scheduledate": "2026-12-08", "muse_gatestatus": 100000001, "muse_readiness": 74,
     "muse_forum": "Exhibitions committee · Dec 8, 2026, 09:00",
     "muse_criterianote": "Interactive uptime 99.5% in soak tests (pending, 99.1%) · Front-of-house walkthrough complete (pass) · Media content QC 100% (pass) · Gallery readiness 80% (74% today)"
   }},
   { "tag": "gate-sga", "table": "muse_gates", "data": {
     "muse_name": "Design development gate", "muse_label": "G1",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-sga@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-sga@)",
     "muse_scheduledate": "2026-07-31", "muse_gatestatus": 100000002, "muse_readiness": 100,
     "muse_gatedecision": 100000000, "muse_decisiondate": "2026-07-29",
     "muse_decisionby": "Jul 29, 2026 · Exhibitions committee",
@@ -88,7 +88,7 @@
   }},
   { "tag": "gate-vis", "table": "muse_gates", "data": {
     "muse_name": "Build completion gate", "muse_label": "G2",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-vis@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-vis@)",
     "muse_scheduledate": "2027-02-26", "muse_gatestatus": 100000000,
     "muse_forum": "Exhibitions committee · Feb 26, 2027, 09:00",
     "muse_criterianote": "Fit-out phase 1 complete · Environmental plant commissioned · Object handling route signed off"
@@ -96,52 +96,52 @@
 
   { "tag": "prj-205-casebuild", "table": "muse_projects", "data": {
     "muse_name": "Case build & mounts",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-205@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-205@)",
     "muse_status": 100000003, "muse_start": "2026-03-02", "muse_end": "2026-05-29", "muse_progress": 100, "muse_budgetapproved": 60000
   }},
   { "tag": "prj-205-graphics", "table": "muse_projects", "data": {
     "muse_name": "Interpretation & graphics",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-205@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-205@)",
     "muse_status": 100000001, "muse_start": "2026-04-06", "muse_end": "2026-05-22", "muse_progress": 70, "muse_budgetapproved": 22000
   }},
   { "tag": "prj-408-install", "table": "muse_projects", "data": {
     "muse_name": "Install & AV integration",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-408@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-408@)",
     "muse_status": 100000001, "muse_start": "2026-09-28", "muse_end": "2026-11-27", "muse_progress": 78, "muse_budgetapproved": 142000
   }},
   { "tag": "prj-408-mockup", "table": "muse_projects", "data": {
     "muse_name": "Mock-up & lighting pilot",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-408@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-408@)",
     "muse_status": 100000002, "muse_start": "2026-10-19", "muse_end": "2026-12-18", "muse_progress": 55, "muse_budgetapproved": 96000
   }},
   { "tag": "prj-e214-court", "table": "muse_projects", "data": {
     "muse_name": "Courtyard works & mount staging",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-e214@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e214@)",
     "muse_status": 100000001, "muse_start": "2026-05-04", "muse_end": "2026-07-24", "muse_progress": 45, "muse_budgetapproved": 85000
   }},
   { "tag": "prj-e308-proto", "table": "muse_projects", "data": {
     "muse_name": "Prototype & visitor testing",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-e308@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e308@)",
     "muse_status": 100000003, "muse_start": "2026-08-17", "muse_end": "2026-10-16", "muse_progress": 100, "muse_budgetapproved": 45000
   }},
   { "tag": "prj-e308-media", "table": "muse_projects", "data": {
     "muse_name": "Media installation",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-e308@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e308@)",
     "muse_status": 100000001, "muse_start": "2026-10-19", "muse_end": "2026-11-27", "muse_progress": 70, "muse_budgetapproved": 118000
   }},
   { "tag": "prj-sga-lighting", "table": "muse_projects", "data": {
     "muse_name": "Lighting & casework",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-sga@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-sga@)",
     "muse_status": 100000004, "muse_start": "2026-05-18", "muse_end": "2026-07-17", "muse_progress": 0, "muse_budgetapproved": 31000
   }},
   { "tag": "prj-vis-mne", "table": "muse_projects", "data": {
     "muse_name": "Enabling works & M&E",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-vis@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-vis@)",
     "muse_status": 100000001, "muse_start": "2026-08-03", "muse_end": "2026-12-18", "muse_progress": 90, "muse_budgetapproved": 176000
   }},
   { "tag": "prj-vis-fitout", "table": "muse_projects", "data": {
     "muse_name": "Fit-out phase 1",
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-vis@)",
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-vis@)",
     "muse_status": 100000002, "muse_start": "2027-01-04", "muse_end": "2027-02-26", "muse_progress": 20, "muse_budgetapproved": 88000
   }}
 ]

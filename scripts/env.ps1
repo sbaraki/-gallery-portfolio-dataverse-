@@ -16,6 +16,13 @@
 $script:DEV_URL  = 'https://ts-htg-project-dev.crm3.dynamics.com'
 $script:PROD_URL = 'https://exhibitions.crm3.dynamics.com'
 
+<# The solution in DEV that packages this project (schema + the code app + flows), separate from
+   any other app in the environment. Created in the maker portal with friendly name "dataverse-pmo"
+   (uniquename `dataversepmo`, publisher ram2); ensure-solution.ps1 creates it if missing (publisher
+   from schema/model.json publisherPrefix); verify-env.ps1 checks it. pac commands take the
+   uniquename: e.g. `pac code push -s dataversepmo`. #>
+$script:SOLUTION_UNIQUENAME = 'dataversepmo'
+
 <# Resolve an alias ('dev'/'prod') or pass through a full URL. Defaults to DEV. #>
 function Resolve-EnvUrl {
   param([string]$Env = 'dev')
@@ -32,8 +39,13 @@ function Test-ProdUrl {
   return ($Url.TrimEnd('/') -eq $script:PROD_URL)
 }
 
-<# URL of the currently active `dataverse auth` profile, or $null if it cannot be parsed. #>
+<# URL of the currently active transport target: the browser-bridge origin when GP_BRIDGE_TOKEN is set
+   (GP_ENV, default dev), else the active `dataverse auth` profile, or $null if it cannot be parsed. #>
 function Get-ActiveEnvUrl {
+  if ($env:GP_BRIDGE_TOKEN) {
+    $gpEnv = if ([string]::IsNullOrWhiteSpace($env:GP_ENV)) { 'dev' } else { $env:GP_ENV }
+    return Resolve-EnvUrl $gpEnv
+  }
   $out = dataverse auth who 2>&1 | Out-String
   $m = [regex]::Match($out, 'https?://[^\s"''<>]+')
   if ($m.Success) { return $m.Value.TrimEnd('/') }
@@ -48,7 +60,7 @@ function Assert-DevOnly {
   }
   $active = Get-ActiveEnvUrl
   if ($active -and (Test-ProdUrl $active)) {
-    throw "$Command: the active auth profile points at PROD ($active). Switch to the DEV profile first (dataverse auth create --environment $script:DEV_URL)."
+    throw "${Command}: the active transport target points at PROD ($active). Switch to DEV first (dataverse auth create --environment $script:DEV_URL, or GP_ENV=dev with the browser bridge)."
   }
 }
 
@@ -56,6 +68,6 @@ function Assert-DevOnly {
 function Assert-VerifyTarget {
   param([string]$Url, [string]$Command, [switch]$AllowProduction)
   if ((Test-ProdUrl $Url) -and -not $AllowProduction) {
-    throw "$Command: targeting PROD ($script:PROD_URL) requires the explicit -AllowProduction flag. Confirm the target and caller first: dataverse auth who + WhoAmI."
+    throw "${Command}: targeting PROD ($script:PROD_URL) requires the explicit -AllowProduction flag. Confirm the target and caller first: dataverse auth who + WhoAmI."
   }
 }

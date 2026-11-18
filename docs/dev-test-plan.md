@@ -1,14 +1,16 @@
 # DEV test plan
 
-Tomorrow's session: deploy, seed, build the model app, and walk the flows the concept promised. Roughly 90 minutes end to end.
+Tomorrow's session: deploy, seed, build the code app in the `dataverse-pmo` solution, and walk the flows the concept promised. Roughly 90 minutes end to end.
 
 ## 0. Deploy and seed (15 min)
 
-- [ ] `npm install -g @microsoft/dataverse`
-- [ ] `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` — ends with `Done. Created: 26`
+Transport: Dataverse CLI, or the browser bridge when the CLI is blocked — `node tools/browser-bridge/server.cjs`, inject `tools/browser-bridge/tab.js` in a signed-in tab **on the DEV org origin** (`https://ts-htg-project-dev.crm3.dynamics.com/`, not make.powerapps.com), then `export GP_BRIDGE_TOKEN=<token>` (details: `tools/browser-bridge/README.md`, `docs/deployment-guide.md#transport-browser-bridge`).
+
+- [ ] `npm install -g @microsoft/dataverse` (CLI path only)
+- [ ] `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` — ends with `Done. Created: 26`, then `ensure-solution.ps1` packages everything into the `dataverse-pmo` solution (publisher `muse`)
 - [ ] `.\scripts\seed-data.ps1` — ends with `Done. Created 25 records`
-- [ ] Re-run deploy-schema.ps1: everything reports SKIP (idempotency check)
-- [ ] `.\scripts\verify-env.ps1` — all checks PASS (CLI, auth, WhoAmI, 7 tables, 8 choices, seed counts)
+- [ ] Re-run deploy-schema.ps1: schema operations report SKIP, exit 0 (idempotency check)
+- [ ] `.\scripts\verify-env.ps1 -ExpectOrgId <dev-env-guid>` — all checks PASS (transport, auth, WhoAmI org id, publisher, solution + component count, 7 tables, 8 choices, seed counts)
 
 ## 1. Schema verification (10 min)
 
@@ -18,13 +20,11 @@ Tomorrow's session: deploy, seed, build the model app, and walk the flows the co
 - [ ] Relationships: open a Gallery record → related Projects and Gates appear in related tabs
 - [ ] Cascade: delete a seeded test gallery → its projects/gates/RAID/expenses go with it (try on a record you create, not seed data)
 
-## 2. Model app build (15 min)
+## 2. Code app build (per [code-app-quickstart.md](code-app-quickstart.md))
 
-Follow [model-app-quickstart.md](model-app-quickstart.md). Confirm:
-
-- [ ] Navigation groups Portfolio / Governance / Finance
-- [ ] Expense form shows the Expense Lines subgrid
-- [ ] Project form shows RAID Items and Expenses subgrids
+- [ ] `pac code init` + Dataverse data sources for the 7 tables, app associated with the `dataverse-pmo` solution via `pac code push -s dataversepmo`
+- [ ] Gantt landing renders seeded locations → galleries → projects + gate lane; bar/chip click opens the record screen
+- [ ] Record editing round-trips against Dataverse (create an expense + two lines on a project)
 
 ## 3. Gate decision flow (10 min)
 
@@ -79,7 +79,7 @@ Works from any static hosting of `app/`; locally: `cd app && npm run serve`.
 - Exit criteria are a memo, not a child table; per-criterion pass/fail tracking comes later.
 - Progress and status are set by hand; rollups come later.
 - The seed does not bind the systemuser lookups (project lead, gate owner, etc.); assign a user on a few records to test those columns.
-- No solution package: this deploys directly to the environment, not via ALM.
+- Schema deploys into its own `dataverse-pmo` solution (publisher `muse`) via `ensure-solution.ps1`, so `pac solution export` gives clean ALM packages and other apps in the environment are untouched; the code app is associated with that solution (`pac code push -s dataversepmo`, code-app-quickstart.md).
 - Dataverse CLI is preview software; if a command syntax shifts, check `dataverse api request --help`.
 
 ## Feedback to capture while testing

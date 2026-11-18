@@ -36,14 +36,14 @@ for (const r of seed) {
       break;
     case "muse_galleries":
       out.galleries.push({
-        id: r.tag, name: d.muse_name, locationId: ref(d["muse_locationid@odata.bind"]),
+        id: r.tag, name: d.muse_name, locationId: ref(d["muse_LocationId@odata.bind"]),
         status: n(d.muse_status), start: s(d.muse_start), end: s(d.muse_end),
         baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend), progress: n(d.muse_progress)
       });
       break;
     case "muse_projects":
       out.projects.push({
-        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_galleryid@odata.bind"]),
+        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_GalleryId@odata.bind"]),
         status: n(d.muse_status), start: s(d.muse_start), end: s(d.muse_end),
         baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend),
         progress: n(d.muse_progress), budget: n(d.muse_budgetapproved)
@@ -51,7 +51,7 @@ for (const r of seed) {
       break;
     case "muse_gates":
       out.gates.push({
-        id: r.tag, name: d.muse_name, label: s(d.muse_label), galleryId: ref(d["muse_galleryid@odata.bind"]),
+        id: r.tag, name: d.muse_name, label: s(d.muse_label), galleryId: ref(d["muse_GalleryId@odata.bind"]),
         due: s(d.muse_scheduledate), status: n(d.muse_gatestatus), readiness: n(d.muse_readiness),
         decision: n(d.muse_gatedecision), decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby),
         forum: s(d.muse_forum), criteriaNote: s(d.muse_criterianote)

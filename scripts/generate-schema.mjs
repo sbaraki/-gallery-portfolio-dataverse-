@@ -51,7 +51,8 @@ function attributePayload(a) {
       o.FormatName = { Value: 'Text' };
       break;
     case 'choice':
-      o.OptionSet = { Name: a.optionSet };
+      // IsGlobal: true binds the attribute to the global option set of the same name
+      o.OptionSet = { Name: a.optionSet, IsGlobal: true };
       break;
     case 'date':
       o.Format = 'DateOnly';
@@ -145,8 +146,9 @@ for (const t of model.tables) {
 // 3. Relationships (lookups created via deep-insert)
 for (const r of model.relationships) {
   const cascade = r.cascade
-    ? { Cascade: { Delete: 'Cascade', Assign: 'NoCascade', Share: 'NoCascade', Unshare: 'NoCascade', RollupView: 'NoCascade', Merge: 'NoCascade', Reparent: 'NoCascade' } }
-    : { Cascade: { Delete: 'NoCascade', Assign: 'NoCascade', Share: 'NoCascade', Unshare: 'NoCascade', RollupView: 'NoCascade', Merge: 'NoCascade', Reparent: 'NoCascade' } };
+    ? { CascadeConfiguration: { Delete: 'Cascade', Assign: 'NoCascade', Share: 'NoCascade', Unshare: 'NoCascade', RollupView: 'NoCascade', Merge: 'NoCascade', Reparent: 'NoCascade' } }
+    // non-cascade: Delete must be RemoveLink (NoCascade is invalid when the referenced entity is systemuser)
+    : { CascadeConfiguration: { Delete: 'RemoveLink', Assign: 'NoCascade', Share: 'NoCascade', Unshare: 'NoCascade', RollupView: 'NoCascade', Merge: 'NoCascade', Reparent: 'NoCascade' } };
 
   ops.push({
     type: 'relationship',

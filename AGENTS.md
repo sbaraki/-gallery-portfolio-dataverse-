@@ -10,8 +10,9 @@ Two independent tracks:
 1. **`app/` — the standalone Gantt roadmap app.** Plain HTML/CSS/JS ES modules, zero runtime
    dependencies, no build step. Deploy = copy the folder to any static host. This is the primary
    deliverable for the dev-environment demo.
-2. **The Dataverse model-driven track** — `schema/model.json`, `scripts/*.ps1`, `pcf/`,
-   `docs/`, `data/seed.json`. Deployed to a DEV environment with the PowerShell scripts.
+2. **The Dataverse track** — `schema/model.json`, `scripts/*.ps1`, `pcf/` (shelved), `docs/`,
+   `data/seed.json`. Deployed to the DEV environment with the PowerShell scripts, packaged into the
+   `dataverse-pmo` solution; the UI is a Power Apps **code app** in that solution (docs/app-strategy.md).
 
 `app/` does **not** depend on the Dataverse track; don't couple them.
 
@@ -26,7 +27,8 @@ Two independent tracks:
 - **`app/` has no build step and no npm dependencies.** Don't add any. Plain ES modules run in the
   browser and in Node 22 tests directly.
 - **Never expose sandbox or dev resources publicly** — servers here bind loopback (127.0.0.1).
-  Never commit secrets, tokens, or environment URLs with credentials.
+  Never commit secrets, tokens, or environment URLs with credentials. That includes the browser
+  bridge's per-run `GP_BRIDGE_TOKEN` (see `tools/browser-bridge/README.md`).
 - **`scripts/reset-schema.ps1` is destructive and DEV-only.** Never run it against TEST/PROD.
 - **Work on a branch and open a PR** (e.g. `vibe/<slug>-<id>`); don't push to `main`.
 
@@ -41,10 +43,12 @@ Two independent tracks:
 | Verify a deployed app URL | `node app/scripts/verify-app.mjs https://your-dev-host/app` |
 | Regenerate app data from the seed | `cd app && npm run seed` |
 | Generate Dataverse Web API ops from the model | `node scripts/generate-schema.mjs` |
-| Deploy schema to DEV | `.\scripts\deploy-schema.ps1` (defaults to DEV via `-Env`; PROD refused) |
+| Deploy schema to DEV (also packages into the `dataverse-pmo` solution) | `.\scripts\deploy-schema.ps1` (defaults to DEV via `-Env`; PROD refused) |
 | Environments | DEV `https://ts-htg-project-dev.crm3.dynamics.com` (all scripts target DEV only) · PROD `https://exhibitions.crm3.dynamics.com` (managed, ALM-only) — see `docs/deployment-guide.md#environments` |
 | Seed DEV demo data | `.\scripts\seed-data.ps1` |
-| Verify an environment step by step | `.\scripts\verify-env.ps1` (DEV default; `-Env prod -AllowProduction` for read-only PROD) |
+| Verify an environment step by step | `.\scripts\verify-env.ps1` (DEV default; `-Env prod -AllowProduction` for read-only PROD; `-ExpectOrgId <guid>` pins the org) |
+| Package schema into the solution (publisher `muse` + solution `dataverse-pmo` + components) | `.\scripts\ensure-solution.ps1` (idempotent; deploy-schema.ps1 runs both phases) |
+| Start the browser bridge (when the Dataverse CLI is blocked) | `node tools/browser-bridge/server.cjs`, inject `tab.js` in a signed-in tab on the org origin, `export GP_BRIDGE_TOKEN=<token>` — see `tools/browser-bridge/README.md` |
 | Build/push the PCF control | `pcf/GanttTimeline/README.md` (needs .NET 6 SDK + `pac`) |
 
 Requires Node.js 22+ (tests use built-in type stripping for the PCF's `.ts`; the app itself runs on
@@ -65,7 +69,9 @@ app/                       standalone Gantt app (see app/README.md)
 schema/model.json          single source of truth for the Dataverse schema (8 choices, 7 tables, 10 rels)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script
-scripts/                   generate-schema.mjs, deploy/seed/reset/verify-env .ps1, check.mjs
+scripts/api.ps1            Web API transport: browser bridge when GP_BRIDGE_TOKEN is set, else the Dataverse CLI
+scripts/                   generate-schema.mjs, deploy/seed/reset/verify-env/ensure-solution .ps1, check.mjs
+tools/browser-bridge/      loopback bridge server + tab script: reach Dataverse via a signed-in browser tab (README.md)
 data/seed.json             ordered, tagged seed records (source for app/data/portfolio.json)
 pcf/GanttTimeline/         React PCF control (Dataverse landing page) — own package.json, needs pac/.NET
 docs/                      deployment-guide, dev-test-plan, app-strategy, schema, flows, ...

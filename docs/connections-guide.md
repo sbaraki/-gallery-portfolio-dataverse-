@@ -13,10 +13,10 @@ Connections are created interactively, per environment, on first use. They canno
 
 ## Licensing checkpoints (why tomorrow's test is free but PROD may not be)
 
-- **Dataverse connector in flows + model-driven app**: premium. Covered by Power Apps per-user or per-app plans. Your DEV environment with a developer plan covers building and testing solo.
+- **Dataverse connector in flows + the code app**: premium. Covered by Power Apps per-user or per-app plans. Your DEV environment with a developer plan covers building and testing solo.
 - **Approvals**: included with Office 365 (E1+) licenses for users who only respond to approvals. Makers building approval flows need Power Automate licensing (free seeded plans exist with limits).
 - **Teams adaptive cards**: users need Teams; no extra Power Platform license to receive.
-- **The real cost question for PROD**: how many museum staff need the model-driven app (per-app plan is usually cheapest for a single-app scenario) and who needs to run flows vs just respond.
+- **The real cost question for PROD**: how many museum staff need the code app (per-app plan is usually cheapest for a single-app scenario) and who needs to run flows vs just respond.
 
 ## Practical tips
 
@@ -27,6 +27,6 @@ Connections are created interactively, per environment, on first use. They canno
 
 ## Tomorrow's dependency list (do these before flows)
 
-1. Create a solution "Gallery Portfolio" in DEV, publisher `muse`, and add the 7 tables (Add existing).
-2. Build the model-driven app inside that solution (per the quickstart).
+1. The solution **`dataverse-pmo`**, publisher `muse` and the 7 tables as components are created by `scripts/ensure-solution.ps1` (deploy-schema.ps1 runs it) — verify with `scripts/verify-env.ps1`.
+2. Build the code app and associate it with that solution (docs/code-app-quickstart.md).
 3. Add flows to the same solution, in the order in [flows-spec.md](flows-spec.md).
