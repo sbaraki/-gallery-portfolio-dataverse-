@@ -41,7 +41,8 @@ Two independent tracks:
 | Verify a deployed app URL | `node app/scripts/verify-app.mjs https://your-dev-host/app` |
 | Regenerate app data from the seed | `cd app && npm run seed` |
 | Generate Dataverse Web API ops from the model | `node scripts/generate-schema.mjs` |
-| Deploy schema to DEV | `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` (PowerShell) |
+| Deploy schema to DEV | `.\scripts\deploy-schema.ps1 -EnvironmentUrl https://ts-htg-project-dev.crm3.dynamics.com` (PowerShell) |
+| Environments | DEV `https://ts-htg-project-dev.crm3.dynamics.com` (all scripts target DEV only) · PROD `https://exhibitions.crm3.dynamics.com` (managed, ALM-only) — see `docs/deployment-guide.md#environments` |
 | Seed DEV demo data | `.\scripts\seed-data.ps1` |
 | Verify the DEV environment step by step | `.\scripts\verify-env.ps1` |
 | Build/push the PCF control | `pcf/GanttTimeline/README.md` (needs .NET 6 SDK + `pac`) |

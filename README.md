@@ -25,13 +25,13 @@ design/concept.html          The Fluent 2 interface concept (self-contained HTML
 
 ## Quick start (DEV environment)
 
-Prereqs: Node.js 20+, PowerShell 7 (or Windows PowerShell 5.1), a DEV Dataverse environment URL, and a role with System Customizer permissions. Full details in [`docs/deployment-guide.md`](docs/deployment-guide.md).
+Prereqs: Node.js 22+, PowerShell 7 (or Windows PowerShell 5.1), the DEV Dataverse environment (`https://ts-htg-project-dev.crm3.dynamics.com`, see [Environments](docs/deployment-guide.md#environments)), and a role with System Customizer permissions. Full details in [`docs/deployment-guide.md`](docs/deployment-guide.md).
 
 ```powershell
 npm install -g @microsoft/dataverse           # Dataverse CLI (preview)
 
 cd gallery-portfolio-dataverse
-.\scripts\deploy-schema.ps1 -EnvironmentUrl https://your-dev-org.crm.dynamics.com
+.\scripts\deploy-schema.ps1 -EnvironmentUrl https://ts-htg-project-dev.crm3.dynamics.com
 .\scripts\seed-data.ps1
 ```
 

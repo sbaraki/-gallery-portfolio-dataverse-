@@ -1,5 +1,19 @@
 # Deployment guide
 
+## Environments
+
+One home for environment URLs (shared with the `exhibition-pmo` project):
+
+| Alias | URL | Use |
+|---|---|---|
+| DEV | https://ts-htg-project-dev.crm3.dynamics.com | All iteration: schema deploy, seed, verify, app testing |
+| PROD | https://exhibitions.crm3.dynamics.com | Managed environment; receives reviewed releases only |
+
+Rules: every script in this repo targets **DEV only** — never pass the PROD URL to `deploy-schema.ps1`,
+`seed-data.ps1` or `reset-schema.ps1` (reset is destructive and DEV-only). Before any environment
+operation, confirm the target and caller with `dataverse auth who` + a `WhoAmI` call. PROD changes go
+through ALM (solution import), never direct edits.
+
 ## Prerequisites
 
 | Requirement | Check |
@@ -7,7 +21,7 @@
 | Node.js 20+ | `node --version` |
 | PowerShell 7 (recommended) or Windows PowerShell 5.1 | `pwsh --version` |
 | Dataverse CLI (preview) | installed automatically by the script, or `npm install -g @microsoft/dataverse` |
-| DEV environment URL | `https://your-dev-org.crm.dynamics.com` (find it in the Power Platform admin center) |
+| DEV environment URL | `https://ts-htg-project-dev.crm3.dynamics.com` (see [Environments](#environments)) |
 | Security role | System Customizer or System Administrator in the DEV environment |
 | Browser access | maker portal (make.powerapps.com) for verification and the model app |
 
@@ -19,7 +33,7 @@ Note: the Dataverse CLI is in preview. If `dataverse auth` prompts, it opens a d
 cd gallery-portfolio-dataverse
 
 # First run: authenticate and deploy
-.\scripts\deploy-schema.ps1 -EnvironmentUrl https://your-dev-org.crm.dynamics.com
+.\scripts\deploy-schema.ps1 -EnvironmentUrl https://ts-htg-project-dev.crm3.dynamics.com
 
 # Later runs (auth profile already active): idempotent, skips what exists
 .\scripts\deploy-schema.ps1
