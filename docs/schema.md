@@ -1,0 +1,134 @@
+# Schema catalog
+
+Everything below is defined in [`schema/model.json`](../schema/model.json) and compiled by `scripts/generate-schema.mjs`. Publisher prefix: `muse`.
+
+## Entity relationship diagram
+
+```mermaid
+erDiagram
+    muse_location ||--o{ muse_gallery : "has"
+    muse_gallery ||--o{ muse_project : "has"
+    muse_gallery ||--o{ muse_gate : "governed by"
+    muse_project ||--o{ muse_raiditem : "logs"
+    muse_project ||--o{ muse_expense : "spends against"
+    muse_expense ||--o{ muse_expenseline : "itemizes"
+    systemuser |o--o{ muse_project : "leads"
+    systemuser |o--o{ muse_gate : "owns"
+    systemuser |o--o{ muse_raiditem : "owns"
+    systemuser |o--o{ muse_expense : "requests"
+```
+
+## Tables
+
+### muse_location — a museum site
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | Primary name |
+| muse_code | String (20) | Short code: MB, EW, NA |
+| muse_colorhex | String (7) | Timeline bar color, e.g. #3E85D6 |
+| muse_status | Choice | muse_recordstatus |
+| muse_start / muse_end | Date only | |
+| muse_progress | Whole number | 0-100 |
+
+### muse_gallery — a gallery within a location
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | Primary name, e.g. "Gallery 408 · Special Exhibitions" |
+| muse_locationid | Lookup → muse_location | Required, cascade delete |
+| muse_status | Choice | muse_recordstatus |
+| muse_start / muse_end | Date only | |
+| muse_baselinestart / muse_baselineend | Date only | Baseline ghosts in the concept |
+| muse_progress | Whole number | 0-100 |
+
+Gates hang off galleries (not projects) because a gate is the gallery's exit criterion for the whole programme of work, exactly like the concept's gate lane.
+
+### muse_project — a delivery project within a gallery
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | Primary name |
+| muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
+| muse_owner | Lookup → systemuser | Project lead |
+| muse_status | Choice | muse_recordstatus |
+| muse_start / muse_end | Date only | |
+| muse_baselinestart / muse_baselineend | Date only | |
+| muse_progress | Whole number | 0-100 |
+| muse_budgetapproved | Currency | The approved budget expenses draw down |
+
+### muse_gate — a stage-gate review on a gallery
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | e.g. "Installation readiness gate" |
+| muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
+| muse_gateowner | Lookup → systemuser | |
+| muse_label | String (10) | Gate lane label: G0, G1, G2, G3 |
+| muse_scheduledate | Date only | Decision due |
+| muse_gatestatus | Choice | Upcoming / In review / Passed / Failed |
+| muse_readiness | Whole number | 0-100, drives the gate chip fill |
+| muse_gatedecision | Choice | Approved / Conditional go / Hold / Recycle |
+| muse_decisiondate | Date only | |
+| muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
+| muse_forum | String (200) | Review forum and meeting slot |
+| muse_criterianote | Memo | Exit criteria checklist with pass/fail notes |
+
+### muse_raiditem — a RAID log entry on a project
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | Title |
+| muse_projectid | Lookup → muse_project | Required, cascade delete |
+| muse_raidowner | Lookup → systemuser | |
+| muse_raidtype | Choice | Risk / Action / Issue / Decision |
+| muse_priority | Choice | High / Medium / Low |
+| muse_raidstatus | Choice | Open / In progress / Closed |
+| muse_duedate | Date only | |
+| muse_details | Memo | |
+
+### muse_expense — a spend request against a project budget
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | Expense description |
+| muse_projectid | Lookup → muse_project | Required, cascade delete |
+| muse_requestedby | Lookup → systemuser | |
+| muse_vendor | String (100) | |
+| muse_budgetline | Choice | Fabrication & casework, AV & media, Art handling & logistics, Interpretation & graphics, Insurance, Conservation, Other |
+| muse_amount | Currency | |
+| muse_expensedate | Date only | |
+| muse_expensestatus | Choice | Submitted / In review / Approved / Returned |
+| muse_approvalstep | Whole number | 0-4. 1 Request submitted · 2 Curator review · 3 Director approval · 4 Posted to budget |
+| muse_justification | Memo | |
+
+### muse_expenseline — a line item of an expense
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | Line description |
+| muse_expenseid | Lookup → muse_expense | Required, cascade delete |
+| muse_lineamount | Currency | |
+
+## Global choices
+
+| Choice | Values |
+|---|---|
+| muse_recordstatus | Not started (100000000) · In progress (100000001) · At risk (100000002) · Complete (100000003) · Upcoming (100000004) |
+| muse_gatestatus | Upcoming · In review · Passed · Failed |
+| muse_gatedecision | Approved · Conditional go · Hold · Recycle |
+| muse_raidtype | Risk · Action · Issue · Decision |
+| muse_raidstatus | Open · In progress · Closed |
+| muse_priority | High · Medium · Low |
+| muse_expensestatus | Submitted · In review · Approved · Returned |
+| muse_budgetline | Fabrication & casework · AV & media · Art handling & logistics · Interpretation & graphics · Insurance · Conservation · Other |
+
+All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
+
+## Design rationale: concept → tables
+
+- **Timeline rows (Location / Gallery / Project)** map 1:1 to the three hierarchy tables; each carries the same status, dates, progress and baseline columns the timeline renders.
+- **The gate lane** became `muse_gate`, parented to galleries, with label, readiness, status, decision and criteria mirroring the concept's gate chips and decision dialog.
+- **The project page's RAID log** became `muse_raiditem` with the concept's four types and priority chips.
+- **The budget card and approval flow** became `muse_budgetapproved` on the project plus `muse_expense` (status + approval step 1-4) and `muse_expenseline` for the itemized table.
+- **User lookups** (project lead, gate owner, RAID owner, requested by) are optional systemuser references, NoCascade, so staff changes never disturb delivery records.
+
+## Deliberate exclusions (MVP)
+
+- No gate criteria child table yet (exit criteria are a memo on the gate; see roadmap).
+- No rollup columns yet (gallery progress could aggregate its projects).
+- No solution packaging yet (deploy is direct Web API against DEV).
+- No security roles yet (DEV testing with System Customizer).

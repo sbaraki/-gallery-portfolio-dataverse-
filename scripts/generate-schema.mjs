@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+/**
+ * generate-schema.mjs — Gallery Portfolio schema generator.
+ *
+ * Reads ../schema/model.json (single source of truth) and emits
+ * ../schema/generated/operations.json: an ordered array of Web API
+ * operations (choices -> tables -> relationships -> publish) that
+ * deploy-schema.ps1 executes against a Dataverse environment via the
+ * Dataverse CLI (`dataverse api request`).
+ *
+ * Run:  node scripts/generate-schema.mjs
+ */
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..');
+const model = JSON.parse(readFileSync(join(root, 'schema', 'model.json'), 'utf8'));
+
+const API = '/api/data/v9.2';
+const LANG = 1033;
+
+/* ---------- helpers ---------- */
+const label = (text) => ({ LocalizedLabels: [{ Label: text, LanguageCode: LANG }] });
+const requiredLevel = (value) => ({
+  Value: value,
+  CanBeChanged: true,
+  ManagedPropertyLogicalName: 'canmodifyrequirementlevelsettings'
+});
+
+const ATTRIBUTE_TYPES = {
+  string: 'Microsoft.Dynamics.CRM.StringAttributeMetadata',
+  memo: 'Microsoft.Dynamics.CRM.MemoAttributeMetadata',
+  choice: 'Microsoft.Dynamics.CRM.PicklistAttributeMetadata',
+  date: 'Microsoft.Dynamics.CRM.DateTimeAttributeMetadata',
+  int: 'Microsoft.Dynamics.CRM.IntegerAttributeMetadata',
+  money: 'Microsoft.Dynamics.CRM.MoneyAttributeMetadata'
+};
+
+function attributePayload(a) {
+  const o = { '@odata.type': ATTRIBUTE_TYPES[a.type], SchemaName: a.schemaName, DisplayName: label(a.displayName) };
+  if (a.description) o.Description = label(a.description);
+  switch (a.type) {
+    case 'string':
+      o.MaxLength = a.maxLength ?? 100;
+      o.FormatName = { Value: 'Text' };
+      break;
+    case 'memo':
+      o.MaxLength = a.maxLength ?? 2000;
+      o.FormatName = { Value: 'Text' };
+      break;
+    case 'choice':
+      o.OptionSet = { Name: a.optionSet };
+      break;
+    case 'date':
+      o.Format = 'DateOnly';
+      break;
+    case 'int':
+      o.MinValue = a.min ?? -2147483648;
+      o.MaxValue = a.max ?? 2147483647;
+      o.Format = 'None';
+      break;
+    case 'money':
+      o.MinValue = 0;
+      o.MaxValue = 922337203685477;
+      o.PrecisionSource = 2; // organization base currency precision
+      break;
+  }
+  return o;
+}
+
+function primaryIdSchemaName(tableSchemaName) {
+  // muse_expenseline -> muse_expenselineid
+  return tableSchemaName + 'id';
+}
+
+/* ---------- operations ---------- */
+const ops = [];
+
+// 1. Global choices
+for (const c of model.choices) {
+  ops.push({
+    type: 'choice',
+    label: `Choice ${c.name}`,
+    checkPath: `${API}/GlobalOptionSetDefinitions(Name='${c.name}')`,
+    checkNeedle: c.name,
+    path: `${API}/GlobalOptionSetDefinitions`,
+    body: {
+      '@odata.type': 'Microsoft.Dynamics.CRM.OptionSetMetadata',
+      Name: c.name,
+      IsGlobal: true,
+      OptionSetType: 'Picklist',
+      DisplayName: label(c.display),
+      Options: c.options.map(([value, text]) => ({
+        Value: value,
+        Label: label(text)
+      }))
+    }
+  });
+}
+
+// 2. Tables
+for (const t of model.tables) {
+  const attributes = [
+    {
+      '@odata.type': 'Microsoft.Dynamics.CRM.StringAttributeMetadata',
+      SchemaName: t.primaryName.schemaName,
+      DisplayName: label(t.primaryName.displayName),
+      IsPrimaryName: true,
+      MaxLength: 200,
+      FormatName: { Value: 'Text' },
+      RequiredLevel: requiredLevel('ApplicationRequired')
+    }
+  ];
+  for (const a of t.attributes) {
+    attributes.push(attributePayload(a));
+  }
+  ops.push({
+    type: 'table',
+    label: `Table ${t.schemaName}`,
+    checkPath: `${API}/EntityDefinitions(LogicalName='${t.schemaName}')`,
+    checkNeedle: t.schemaName,
+    path: `${API}/EntityDefinitions`,
+    body: {
+      '@odata.type': 'Microsoft.Dynamics.CRM.EntityMetadata',
+      SchemaName: t.schemaName,
+      LogicalName: t.schemaName.toLowerCase(),
+      EntitySetName: t.entitySet,
+      DisplayName: label(t.displayName),
+      DisplayCollectionName: label(t.displayCollection),
+      Description: label(t.description ?? ''),
+      OwnershipType: 'UserOwned',
+      HasActivities: false,
+      HasNotes: false,
+      IsActivity: false,
+      CanCreateForms: { Value: true, CanBeChanged: true, ManagedPropertyLogicalName: 'cancreateforms' },
+      CanCreateViews: { Value: true, CanBeChanged: true, ManagedPropertyLogicalName: 'cancreateviews' },
+      CanCreateCharts: { Value: true, CanBeChanged: true, ManagedPropertyLogicalName: 'cancreatecharts' },
+      Attributes: attributes
+    }
+  });
+}
+
+// 3. Relationships (lookups created via deep-insert)
+for (const r of model.relationships) {
+  const cascade = r.cascade
+    ? { Cascade: { Delete: 'Cascade', Assign: 'NoCascade', Share: 'NoCascade', Unshare: 'NoCascade', RollupView: 'NoCascade', Merge: 'NoCascade', Reparent: 'NoCascade' } }
+    : { Cascade: { Delete: 'NoCascade', Assign: 'NoCascade', Share: 'NoCascade', Unshare: 'NoCascade', RollupView: 'NoCascade', Merge: 'NoCascade', Reparent: 'NoCascade' } };
+
+  ops.push({
+    type: 'relationship',
+    label: `Relationship ${r.schemaName} (${r.lookupLogical} on ${r.referencing})`,
+    checkPath: `${API}/EntityDefinitions(LogicalName='${r.referencing}')/Attributes(LogicalName='${r.lookupLogical}')`,
+    checkNeedle: r.lookupLogical,
+    path: `${API}/RelationshipDefinitions`,
+    body: {
+      '@odata.type': 'Microsoft.Dynamics.CRM.OneToManyRelationshipMetadata',
+      SchemaName: r.schemaName,
+      ReferencedEntity: r.referenced,
+      ReferencedAttribute: r.referenced === 'systemuser' ? 'systemuserid' : primaryIdSchemaName(r.referenced),
+      ReferencingEntity: r.referencing,
+      AssociatedMenuConfiguration: { Behavior: 'UseCollectionName', Group: 'Details', Order: 10000 },
+      ...cascade,
+      Lookup: {
+        '@odata.type': 'Microsoft.Dynamics.CRM.LookupAttributeMetadata',
+        SchemaName: r.lookupSchemaName,
+        LogicalName: r.lookupLogical,
+        DisplayName: label(r.lookupDisplay),
+        Description: label(''),
+        AttributeTypeName: { Value: 'LookupType' },
+        RequiredLevel: requiredLevel(r.required ? 'ApplicationRequired' : 'None')
+      }
+    }
+  });
+}
+
+// 4. Publish
+ops.push({
+  type: 'publish',
+  label: 'Publish all customizations',
+  path: `${API}/PublishXml`,
+  body: { ParameterXml: '<importexportxml><entities/></importexportxml>' }
+});
+
+/* ---------- write ---------- */
+const outDir = join(root, 'schema', 'generated');
+mkdirSync(outDir, { recursive: true });
+const outPath = join(outDir, 'operations.json');
+writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), api: API, operations: ops }, null, 2));
+
+console.log(`Generated ${ops.length} operations -> ${outPath}`);
+console.log(`  choices:       ${ops.filter((o) => o.type === 'choice').length}`);
+console.log(`  tables:        ${ops.filter((o) => o.type === 'table').length}`);
+console.log(`  relationships: ${ops.filter((o) => o.type === 'relationship').length}`);
+console.log(`  publish:       ${ops.filter((o) => o.type === 'publish').length}`);

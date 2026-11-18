@@ -1,0 +1,1466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gallery Portfolio Timeline — Fluent 2 concept</title>
+<style>
+  :root{
+    /* Fluent 2 light-theme alias tokens (approximations of the published web tokens) */
+    --bg1:#FFFFFF; --bg2:#FAFAFA; --bg3:#F5F5F5; --bg4:#F0F0F0;
+    --fg1:#242424; --fg2:#616161; --fg3:#707070;
+    --stroke:#E0E0E0; --stroke-strong:#D1D1D1;
+    --brand:#0F6CBD; --brand-hover:#115EA3; --brand-tint:#EBF3FC; --brand-tint2:#F3F8FD;
+    --success:#0E700E; --success-bg:#E6F0E6;
+    --warning:#BC4B09; --warning-bg:#FDF1E8;
+    --danger:#B10E1C; --danger-bg:#FDEBEC;
+    font-family:"Segoe UI Variable Text","Segoe UI",-apple-system,"Helvetica Neue",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{background:var(--bg2); color:var(--fg1); font-size:14px; min-width:1024px; overflow:auto}
+  button{font:inherit; color:inherit; background:none; border:none; cursor:pointer}
+  svg{display:block}
+
+  /* ---------- App shell ---------- */
+  .appbar{display:flex; align-items:center; justify-content:space-between; height:48px; padding:0 16px; background:var(--bg1); border-bottom:1px solid var(--stroke)}
+  .appbar-left{display:flex; align-items:center; gap:12px}
+  .app-icon{width:28px;height:28px;border-radius:4px;display:flex;align-items:center;justify-content:center;background:var(--bg3)}
+  .breadcrumb{display:flex; align-items:center; gap:6px; color:var(--fg2); font-size:13px}
+  .breadcrumb b{color:var(--fg1); font-weight:600}
+  .chev{color:var(--fg3)}
+  .views{display:flex; gap:4px; height:48px; align-items:stretch}
+  .view-tab{padding:0 12px; font-size:13px; color:var(--fg2); border-bottom:2px solid transparent; display:flex; align-items:center}
+  .view-tab.active{color:var(--brand); border-bottom-color:var(--brand); font-weight:600}
+  .appbar-right{display:flex; align-items:center; gap:16px}
+  .avatars{display:flex}
+  .avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:#fff;border:2px solid var(--bg1);margin-left:-6px}
+  .avatar:first-child{margin-left:0}
+  .avatar.more{background:var(--bg4); color:var(--fg2)}
+
+  /* ---------- Command bar ---------- */
+  .commandbar{display:flex; align-items:center; justify-content:space-between; height:44px; padding:0 12px; background:var(--bg1); border-bottom:1px solid var(--stroke)}
+  .cmd-group{display:flex; align-items:center; gap:4px}
+  .cmd-sep{width:1px; height:20px; background:var(--stroke); margin:0 6px}
+  .cmd{display:flex; align-items:center; gap:6px; height:32px; padding:0 10px; border-radius:4px; font-size:13px; color:var(--fg1)}
+  .cmd:hover{background:var(--bg3)}
+  .cmd:active{background:var(--bg4)}
+  .cmd.primary{background:var(--brand); color:#fff; font-weight:600}
+  .cmd.primary:hover{background:var(--brand-hover)}
+  .cmd.toggle.off{color:var(--fg3)}
+  .cmd.toggle.on{color:var(--brand); background:var(--brand-tint2); font-weight:600}
+  .seg{display:flex; background:var(--bg4); border-radius:6px; padding:2px; gap:2px}
+  .seg button{height:26px; padding:0 12px; font-size:12px; color:var(--fg2); background:transparent; border-radius:4px; transition:background .12s, color .12s}
+  .seg button:hover{color:var(--fg1)}
+  .seg button.active{background:var(--bg1); color:var(--brand); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.1)}
+
+  /* ---------- Workspace ---------- */
+  .workspace{display:flex; height:calc(100vh - 48px - 44px - 32px); min-height:520px; background:var(--bg1)}
+  .left{width:310px; flex:none; display:flex; flex-direction:column; border-right:1px solid var(--stroke); background:var(--bg1)}
+  .left-top{height:56px; flex:none; display:flex; align-items:center; padding:0 14px; background:var(--bg2); border-bottom:1px solid var(--stroke); font-size:12px; font-weight:600; color:var(--fg2); letter-spacing:.3px}
+  .grid-head{flex:none; display:grid; grid-template-columns:minmax(170px,1fr) 88px 62px; align-items:center; padding-right:14px; padding-left:14px; background:var(--bg2); border-bottom:1px solid var(--stroke); font-size:11px; font-weight:600; color:var(--fg2)}
+  .grid-body{flex:1; overflow:hidden; position:relative}
+
+  .lrow{height:40px; display:grid; grid-template-columns:minmax(170px,1fr) 88px 62px; align-items:center; padding-right:14px; cursor:pointer}
+  .lrow:hover, .lrow.hover{background:var(--bg3)}
+  .lrow.selected{background:var(--brand-tint2)}
+  .lrow.depth0{background:#FBFBFB; border-top:1px solid #F0F0F0}
+  .lrow.depth0:hover, .lrow.depth0.hover{background:#F5F5F5}
+  .lrow.depth0.selected{background:var(--brand-tint2)}
+  .lrow.depth0 .lname{font-weight:700}
+  .lname{display:flex; align-items:center; gap:6px; font-size:13px; min-width:0}
+  .lname .txt{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .dot{flex:none; width:9px; height:9px; border-radius:50%}
+  .tree-chev{width:18px; height:18px; flex:none; border-radius:4px; color:var(--fg2)}
+  .tree-chev:hover{background:var(--bg4)}
+  .type-glyph{flex:none; width:14px; display:flex; justify-content:center; font-size:10px}
+  .pill{display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap}
+  .pill.complete{background:var(--success-bg); color:var(--success)}
+  .pill.inprogress{background:var(--brand-tint); color:var(--brand)}
+  .pill.atrisk{background:var(--warning-bg); color:var(--warning)}
+  .pill.notstarted, .pill.upcoming{background:var(--bg4); color:var(--fg2)}
+  .lcell-end{font-size:12px; color:var(--fg2); text-align:right; white-space:nowrap}
+
+  /* ---------- Timeline ---------- */
+  .timeline{flex:1; overflow:auto; position:relative}
+  .tl-inner{position:relative}
+  .grid-layer{position:absolute; top:0; left:0; bottom:0; z-index:0; pointer-events:none}
+  .vline{position:absolute; top:0; bottom:0; width:1px; background:#F5F5F5}
+  .vline.q{background:#EBEBEB}
+  .vline.y{background:var(--stroke-strong)}
+  .vline.today{width:2px; background:var(--brand); z-index:5}
+  .gate-line{position:absolute; top:0; bottom:0; width:0; border-left:1.5px dashed #B3B3B3; z-index:2; opacity:.55; pointer-events:none}
+
+  .gate-lane{position:sticky; top:0; height:56px; z-index:7; background:var(--bg2); border-bottom:1px solid var(--stroke)}
+  .gate-chip{position:absolute; top:8px; width:28px; height:24px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; color:#fff; cursor:pointer; transition:transform .12s}
+  .gate-chip:hover{transform:translateY(-1px)}
+  .gate-chip.passed{background:var(--success)}
+  .gate-chip.review{background:var(--warning)}
+  .gate-chip.upcoming{background:var(--bg4); color:var(--fg1); border:1px solid var(--stroke-strong)}
+  .gate-chip.selected{outline:2px solid var(--brand); outline-offset:2px}
+  .gate-date{position:absolute; top:35px; font-size:10px; color:var(--fg3); white-space:nowrap}
+  .today-flag{position:absolute; top:16px; height:20px; padding:0 8px; border-radius:10px; background:var(--brand); color:#fff; font-size:10px; font-weight:700; display:flex; align-items:center}
+
+  .time-head{position:sticky; z-index:7; background:var(--bg2); border-bottom:1px solid var(--stroke); margin-top:-1px}
+  .th-row{display:flex; height:28px; border-bottom:1px solid #F5F5F5}
+  .th-row:last-child{border-bottom:none}
+  .th-cell{flex:none; padding:0 10px; font-size:11px; color:var(--fg2); display:flex; align-items:center; border-right:1px solid #F0F0F0; overflow:hidden; white-space:nowrap; font-weight:400}
+  .th-cell.b{font-weight:600; color:var(--fg1)}
+
+  .rows{position:relative}
+  .trow{height:40px; position:relative; cursor:pointer}
+  .trow:hover, .trow.hover{background:var(--bg3)}
+  .trow.selected{background:var(--brand-tint2)}
+  .trow.project{background:#FBFBFB; border-top:1px solid #F0F0F0}
+  .trow.project:hover, .trow.project.hover{background:#F5F5F5}
+  .trow.project.selected{background:var(--brand-tint2)}
+
+  .bar{position:absolute; border-radius:999px}
+  .bar.proj{top:14px; height:12px}
+  .bar.proj .prog{position:absolute; left:0; top:0; bottom:0; background:rgba(0,0,0,.2); border-radius:999px}
+  .bar.phase{top:17px; height:7px}
+  .bar.phase .prog{position:absolute; left:0; top:0; bottom:0; background:rgba(0,0,0,.2); border-radius:999px}
+  .bar.work{top:7px; height:26px; transition:box-shadow .12s}
+  .bar.work:hover{box-shadow:0 3px 8px rgba(0,0,0,.22)}
+  .bar.work .prog{position:absolute; left:0; top:0; bottom:0; background:rgba(0,0,0,.16); border-radius:999px 0 0 999px}
+  .bar-in{position:absolute; left:11px; right:9px; top:50%; transform:translateY(-50%); color:#fff; font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none}
+  .trow.selected .bar{box-shadow:0 0 0 2px var(--brand)}
+  .trow.selected .bar.work:hover{box-shadow:0 0 0 2px var(--brand), 0 3px 8px rgba(0,0,0,.22)}
+  .bar-label{position:absolute; font-size:12px; color:var(--fg2); white-space:nowrap; pointer-events:none}
+  .base-ghost{position:absolute; border:1.5px dashed var(--fg2); border-radius:999px; opacity:.5; pointer-events:none}
+
+  .ms{position:absolute; top:12px; width:16px; height:16px; transform:rotate(45deg); border-radius:3px; box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .ms.upcoming{background:#fff; border:2px solid var(--fg2)}
+  .rv{position:absolute; top:13px; width:13px; height:13px; border-radius:50%; box-shadow:inset 0 0 0 3.5px #fff; border:1.5px solid var(--fg2)}
+  .rv.upcoming{background:#fff}
+  .trow.selected .ms, .trow.selected .rv{outline:2px solid var(--brand); outline-offset:2px}
+
+  /* ---------- Details panel ---------- */
+  .details{width:300px; flex:none; border-left:1px solid var(--stroke); background:var(--bg1); overflow-y:auto; padding:16px}
+  .dt-badge{width:34px; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:13px; flex:none}
+  .dt-head{display:flex; gap:10px; align-items:flex-start}
+  .dt-title{font-size:16px; font-weight:600; line-height:1.25}
+  .dt-sub{font-size:12px; color:var(--fg2); margin-top:2px}
+  .dt-section{margin-top:16px}
+  .dt-h{font-size:11px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; color:var(--fg3); margin-bottom:8px}
+  .kv{display:flex; justify-content:space-between; font-size:13px; padding:5px 0; border-bottom:1px solid #F5F5F5}
+  .kv .k{color:var(--fg2)}
+  .kv .v{font-weight:600; text-align:right}
+  .meter{height:6px; border-radius:3px; background:var(--bg4); overflow:hidden; margin-top:6px}
+  .meter i{display:block; height:100%; background:var(--brand); border-radius:3px}
+  .crit{display:flex; gap:10px; padding:8px 0; border-bottom:1px solid #F5F5F5; font-size:13px; align-items:flex-start}
+  .crit:last-child{border-bottom:none}
+  .crit .ic{flex:none; width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; color:#fff; margin-top:1px}
+  .crit.pass .ic{background:var(--success)}
+  .crit.fail .ic{background:var(--danger)}
+  .crit.pending .ic{background:var(--bg4); color:var(--fg2)}
+  .crit .t{flex:1}
+  .crit .note{display:block; font-size:12px; color:var(--fg2); margin-top:1px}
+  .dt-actions{display:flex; flex-direction:column; gap:8px; margin-top:16px}
+  .btn{height:32px; padding:0 16px; border-radius:4px; display:inline-flex; align-items:center; justify-content:center; gap:8px; font-size:13px; transition:background .12s}
+  .btn.primary{background:var(--brand); color:#fff; font-weight:600; border:1px solid transparent}
+  .btn.primary:hover{background:var(--brand-hover)}
+  .btn.primary:active{background:#0C3B5E}
+  .btn.secondary{background:var(--bg1); border:1px solid var(--stroke-strong); color:var(--fg1)}
+  .btn.secondary:hover{background:var(--bg3)}
+  .btn.secondary:active{background:var(--bg4)}
+  .cmd.primary:active{background:#0C3B5E}
+  .btn:focus-visible, .cmd:focus-visible, .seg button:focus-visible, .tree-chev:focus-visible{outline:2px solid var(--brand); outline-offset:1px}
+  .dt-link{font-size:12px; color:var(--brand); margin-top:12px; cursor:pointer; text-decoration:underline}
+  .prev-decision{margin-top:10px; padding:10px; background:var(--bg2); border:1px solid #F0F0F0; border-radius:6px; font-size:12px; color:var(--fg2)}
+
+  /* ---------- Status bar ---------- */
+  .statusbar{display:flex; align-items:center; justify-content:space-between; height:32px; padding:0 14px; background:var(--bg1); border-top:1px solid var(--stroke); font-size:11px; color:var(--fg2)}
+
+  /* ---------- Tooltip / modal ---------- */
+  .tooltip{position:fixed; z-index:50; background:var(--fg1); color:#fff; border-radius:4px; padding:10px 12px; font-size:12px; line-height:1.5; pointer-events:none; display:none; max-width:280px; box-shadow:0 6px 16px rgba(0,0,0,.35)}
+  .tooltip .tt-t{font-weight:600; font-size:13px; margin-bottom:2px}
+  .tooltip .tt-m{color:#D6D6D6}
+  .tt-meter{height:4px; border-radius:2px; background:rgba(255,255,255,.25); margin-top:6px; overflow:hidden}
+  .tt-meter i{display:block; height:100%; background:#fff}
+  .scrim{position:fixed; inset:0; background:rgba(0,0,0,.4); backdrop-filter:blur(2px); z-index:40; display:none; align-items:center; justify-content:center}
+  .scrim.show .dialog{animation:dlgIn .14s ease-out}
+  @keyframes dlgIn{from{transform:scale(.97); opacity:0} to{transform:scale(1); opacity:1}}
+  .dialog{width:440px; background:var(--bg1); border-radius:8px; box-shadow:0 12px 40px rgba(0,0,0,.32); padding:24px}
+  .dlg-head{display:flex; gap:12px; align-items:center}
+  .dlg-title{font-size:17px; font-weight:600; line-height:1.2}
+  .dlg-sub{font-size:12px; color:var(--fg2); margin-top:3px}
+  .dlg-sec{font-size:11px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; color:var(--fg3); margin:18px 0 6px}
+  .opt{display:flex; gap:10px; padding:9px 12px; border:1px solid var(--stroke); border-radius:6px; margin-top:6px; cursor:pointer; font-size:13px; align-items:center; transition:background .12s, border-color .12s}
+  .opt:hover{background:var(--bg2)}
+  .opt.sel{border-color:var(--brand); background:var(--brand-tint2)}
+  .opt.sel .ot{color:var(--brand)}
+  .opt input{accent-color:var(--brand); margin:0}
+  .opt .ot{font-weight:600}
+  .opt .od{display:block; font-size:12px; color:var(--fg2); margin-top:1px}
+  .opt .chk{margin-left:auto; color:var(--brand); font-weight:700; visibility:hidden}
+  .opt.sel .chk{visibility:visible}
+  .dlg-actions{display:flex; justify-content:flex-end; gap:8px; margin-top:20px}
+  textarea.dlg{width:100%; border:1px solid var(--stroke-strong); border-radius:4px; padding:8px 10px; font:inherit; font-size:13px; min-height:56px; margin-top:2px; resize:none; background:var(--bg1); color:var(--fg1); transition:border-color .12s, box-shadow .12s}
+  textarea.dlg:focus{outline:none; border-color:var(--brand); box-shadow:0 0 0 1px var(--brand)}
+  textarea.dlg::placeholder{color:var(--fg3)}
+
+  /* ---------- Project page (drill-down) ---------- */
+  .commandbar.hidden, .workspace.hidden{display:none!important}
+  .page{display:flex; flex-direction:column; height:calc(100vh - 48px - 32px); min-height:520px; background:var(--bg2)}
+  .p-head{flex:none; display:flex; align-items:center; gap:14px; height:48px; padding:0 16px; background:var(--bg1); border-bottom:1px solid var(--stroke)}
+  .p-back{display:flex; align-items:center; gap:6px; height:30px; padding:0 10px; border-radius:4px; font-size:13px; color:var(--fg2)}
+  .p-back:hover{background:var(--bg3); color:var(--fg1)}
+  .p-hero{flex:none; display:flex; align-items:flex-start; justify-content:space-between; padding:20px 24px 0; background:var(--bg1)}
+  .p-title{font-size:22px; font-weight:600; line-height:1.2}
+  .p-sub{font-size:13px; color:var(--fg2); margin-top:4px}
+  .p-hero-right{display:flex; align-items:center; gap:24px; padding-top:6px}
+  .p-tabs{flex:none; display:flex; gap:2px; padding:0 24px; margin-top:16px; background:var(--bg1); border-bottom:1px solid var(--stroke)}
+  .ftab{height:36px; padding:0 14px; font-size:13px; color:var(--fg2); border-bottom:2px solid transparent; margin-bottom:-1px}
+  .ftab:hover{color:var(--fg1)}
+  .ftab.active{color:var(--brand); border-bottom-color:var(--brand); font-weight:600}
+  .p-body{flex:1; overflow:auto; padding:20px 24px 32px}
+  .card{background:var(--bg1); border:1px solid var(--stroke); border-radius:8px; padding:16px}
+  .p-cards{display:grid; grid-template-columns:repeat(4,1fr); gap:12px}
+  .kpi-l{font-size:11px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; color:var(--fg3)}
+  .kpi-v{font-size:22px; font-weight:600; margin-top:4px}
+  .kpi-v.warn{color:var(--warning)}
+  .kpi-v.ok{color:var(--success)}
+  .kpi-s{font-size:12px; color:var(--fg2); margin-top:2px}
+  .sect{margin-top:24px}
+  .sect-h{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+  .sect-h h3{font-size:15px; font-weight:600}
+  .sect-h .note{font-size:12px; color:var(--fg2)}
+  .facts{display:grid; grid-template-columns:repeat(3,1fr); gap:16px 24px; margin-top:16px}
+  .tbl-wrap{border:1px solid var(--stroke); border-radius:8px; overflow:hidden; background:var(--bg1)}
+  .tbl{width:100%; border-collapse:collapse}
+  .tbl th{text-align:left; font-size:11px; font-weight:600; letter-spacing:.3px; text-transform:uppercase; color:var(--fg3); padding:10px 12px; background:var(--bg2); border-bottom:1px solid var(--stroke); white-space:nowrap}
+  .tbl td{font-size:13px; padding:10px 12px; border-bottom:1px solid #F0F0F0; vertical-align:middle}
+  .tbl tbody tr:last-child td{border-bottom:none}
+  .tbl tbody tr:hover{background:var(--bg2)}
+  .amt{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+  tr.total td{font-weight:600; background:var(--bg2)}
+  .chip{display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap}
+  .chip.risk{background:var(--danger-bg); color:var(--danger)}
+  .chip.action{background:var(--brand-tint); color:var(--brand)}
+  .chip.issue{background:var(--warning-bg); color:var(--warning)}
+  .chip.decision{background:#F1EDFA; color:#6B4FB8}
+  .chip.open{background:var(--bg4); color:var(--fg1)}
+  .chip.prog{background:var(--brand-tint); color:var(--brand)}
+  .chip.closed{background:var(--success-bg); color:var(--success)}
+  .chip.appr{background:var(--success-bg); color:var(--success)}
+  .chip.pend{background:var(--warning-bg); color:var(--warning)}
+  .chip.sub{background:var(--bg4); color:var(--fg2)}
+  .chip.ret{background:var(--danger-bg); color:var(--danger)}
+  .fchips{display:flex; align-items:center; gap:6px; margin-bottom:12px}
+  .fchip{height:26px; padding:0 12px; border-radius:13px; border:1px solid var(--stroke-strong); font-size:12px; color:var(--fg2); background:var(--bg1)}
+  .fchip:hover{background:var(--bg2)}
+  .fchip.active{background:var(--brand-tint); border-color:var(--brand); color:var(--brand); font-weight:600}
+  .fchip b{font-weight:600; margin-left:5px}
+  .steps{display:flex; align-items:flex-start; padding:8px 4px 0}
+  .step{flex:1; position:relative; text-align:center}
+  .step:not(:first-child)::before{content:''; position:absolute; top:13px; left:-50%; width:100%; height:1.5px; background:var(--stroke-strong)}
+  .step.done:not(:first-child)::before{background:var(--brand)}
+  .step .n{width:26px; height:26px; margin:0 auto; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; background:var(--bg4); color:var(--fg2); border:1px solid var(--stroke-strong); position:relative; z-index:1}
+  .step.done .n{background:var(--brand); border-color:var(--brand); color:#fff}
+  .step.cur .n{background:#fff; border-color:var(--brand); color:var(--brand); box-shadow:0 0 0 3px var(--brand-tint)}
+  .step .sl{font-size:12px; font-weight:600; margin-top:6px}
+  .step.cur .sl{color:var(--brand)}
+  .step .sc{font-size:11px; color:var(--fg3); margin-top:1px}
+  .btn.sm{height:26px; padding:0 10px; font-size:12px}
+  .meter2{height:8px; border-radius:4px; background:var(--bg4); overflow:hidden; display:flex; margin-top:4px}
+  .meter2 i{display:block; height:100%}
+
+  /* ---------- Gate decision screen & expense request form ---------- */
+  .gate-cols{display:grid; grid-template-columns:7fr 5fr; gap:16px; align-items:start}
+  .prow{display:flex; align-items:center; padding:9px 0; border-bottom:1px solid #F0F0F0}
+  .prow:last-child{border-bottom:none}
+  .dlg-wide{width:560px; max-height:calc(100vh - 64px); overflow:auto}
+  .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px 12px}
+  .fld label{display:block; font-size:12px; font-weight:600; color:var(--fg2); margin-bottom:4px}
+  .fld .tinp{height:32px}
+  .tinp{width:100%; height:30px; border:1px solid var(--stroke); border-radius:4px; padding:0 9px; font:inherit; font-size:13px; color:var(--fg1); background:var(--bg1); transition:border-color .12s, box-shadow .12s}
+  .tinp:focus{outline:none; border-color:var(--brand); box-shadow:0 0 0 1px var(--brand)}
+  .tinp::placeholder{color:var(--fg3)}
+  .tinp:disabled{background:var(--bg2); color:var(--fg3)}
+  .li-x{height:26px; width:26px; border-radius:4px; color:var(--fg2); font-size:12px}
+  .li-x:hover{background:var(--danger-bg); color:var(--danger)}
+  .add-line{font-size:12px; color:var(--brand); cursor:pointer}
+  .add-line:hover{text-decoration:underline}
+
+  @media (max-width:1200px){ .details{display:none} }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- App bar -->
+  <header class="appbar">
+    <div class="appbar-left">
+      <div class="app-icon" title="Apps">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="#616161"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="10" y="1" width="5" height="5" rx="1"/><rect x="1" y="10" width="5" height="5" rx="1"/><rect x="10" y="10" width="5" height="5" rx="1"/></svg>
+      </div>
+      <nav class="breadcrumb">Locations <span class="chev">›</span> Portfolio <span class="chev">›</span> <b>Timeline</b></nav>
+    </div>
+    <div class="views">
+      <button class="view-tab active">Timeline</button>
+      <button class="view-tab">Board</button>
+    </div>
+    <div class="appbar-right">
+      <div class="avatars">
+        <div class="avatar" style="background:#5B5FC7" title="Sofia Lang">SL</div>
+        <div class="avatar" style="background:#0F6CBD" title="Marco Bianchi">MB</div>
+        <div class="avatar more" title="4 more">+4</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Command bar -->
+  <div class="commandbar">
+    <div class="cmd-group">
+      <button class="cmd"><svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M8 2v12M2 8h12"/></svg>New</button>
+      <div class="cmd-sep"></div>
+      <button class="cmd primary" id="btnDecision"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg>Record gate decision</button>
+      <button class="cmd toggle" id="btnBase"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h12M2 12h6"/></svg>Baseline</button>
+    </div>
+    <div class="cmd-group">
+      <div class="seg" id="zoomSeg">
+        <button data-z="quarters" class="active">Quarters</button>
+        <button data-z="months">Months</button>
+        <button data-z="weeks">Weeks</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workspace -->
+  <div class="workspace">
+    <aside class="left">
+      <div class="left-top">PORTFOLIO VIEW</div>
+      <div class="grid-head" id="gridHead"><span>Name</span><span>Status</span><span style="text-align:right">Finish</span></div>
+      <div class="grid-body" id="gridBody"></div>
+    </aside>
+    <section class="timeline" id="tlScroll">
+      <div class="tl-inner" id="tlInner">
+        <div class="grid-layer" id="gridLayer"></div>
+        <div class="gate-lane" id="gateLane"></div>
+        <div class="time-head" id="timeHead"></div>
+        <div class="rows" id="rowsEl"></div>
+      </div>
+    </section>
+    <aside class="details" id="details"></aside>
+  </div>
+
+  <!-- Project page (drill-down: overview · RAID log · budget & spend) -->
+  <div class="page" id="pageProject" style="display:none">
+    <div class="p-head">
+      <button class="p-back" id="pBack"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3L5 8l5 5"/></svg>Portfolio</button>
+      <nav class="breadcrumb" id="pCrumb"></nav>
+    </div>
+    <div class="p-hero">
+      <div>
+        <div class="p-title" id="pTitle"></div>
+        <div class="p-sub" id="pSub"></div>
+      </div>
+      <div class="p-hero-right" id="pHeroRight"></div>
+    </div>
+    <div class="p-tabs">
+      <button class="ftab active" data-tab="overview">Overview</button>
+      <button class="ftab" data-tab="raid">RAID log</button>
+      <button class="ftab" data-tab="budget">Budget &amp; spend</button>
+    </div>
+    <div class="p-body" id="pBody"></div>
+  </div>
+
+  <!-- Gate decision screen (committee review) -->
+  <div class="page" id="pageGate" style="display:none">
+    <div class="p-head">
+      <button class="p-back" id="gBack"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 3L5 8l5 5"/></svg>Portfolio</button>
+      <nav class="breadcrumb" id="gCrumb"></nav>
+    </div>
+    <div class="p-hero">
+      <div style="display:flex;gap:14px;align-items:center">
+        <div class="dt-badge" id="gBadge">G3</div>
+        <div>
+          <div class="p-title" id="gTitle"></div>
+          <div class="p-sub" id="gSub"></div>
+        </div>
+      </div>
+      <div class="p-hero-right" id="gHeroRight"></div>
+    </div>
+    <div class="p-body" id="gBody"></div>
+  </div>
+
+  <!-- Status bar -->
+  <footer class="statusbar">
+    <div id="statusInfo">— locations · — records</div>
+    <div>Dataverse · synced 2 min ago</div>
+  </footer>
+</div>
+
+<!-- Tooltip -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- Expense approval dialog -->
+<div class="scrim" id="scrimExp">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="expTitle">
+    <div class="dlg-head">
+      <div class="dt-badge" id="expBadge" style="background:var(--warning);color:#fff">$</div>
+      <div>
+        <div class="dlg-title" id="expTitle">Expense request</div>
+        <div class="dlg-sub" id="expSub">Requested against the approved project budget</div>
+      </div>
+    </div>
+    <div class="dlg-sec">Approval</div>
+    <label class="opt sel"><input type="radio" name="expdec" value="Approved" checked><span><span class="ot">Approve</span><span class="od">Within the approved budget. Post to the project ledger.</span></span><span class="chk">✓</span></label>
+    <label class="opt"><input type="radio" name="expdec" value="In review"><span><span class="ot">Send for director review</span><span class="od">Over $5,000 routes to the Director for final sign-off.</span></span><span class="chk">✓</span></label>
+    <label class="opt"><input type="radio" name="expdec" value="Returned"><span><span class="ot">Return to requester</span><span class="od">Needs revised quotes or a different budget line.</span></span><span class="chk">✓</span></label>
+    <div class="dlg-sec">Note</div>
+    <textarea class="dlg" id="expNote" placeholder="Optional context for the approval record"></textarea>
+    <div class="dlg-actions">
+      <button class="btn secondary" id="expCancel">Cancel</button>
+      <button class="btn primary" id="expConfirm">Confirm approval</button>
+    </div>
+  </div>
+</div>
+
+<!-- Expense request form (line items) -->
+<div class="scrim" id="scrimForm">
+  <div class="dialog dlg-wide" role="dialog" aria-modal="true" aria-labelledby="frmTitle">
+    <div class="dlg-head">
+      <div class="dt-badge" style="background:var(--brand);color:#fff">+</div>
+      <div>
+        <div class="dlg-title" id="frmTitle">New expense request</div>
+        <div class="dlg-sub" id="frmSub">Submitted against the approved project budget</div>
+      </div>
+    </div>
+    <div class="dlg-sec">Request details</div>
+    <div class="form-grid">
+      <div class="fld"><label>Description</label><input class="tinp" id="fDesc" type="text" placeholder="e.g. Custom casework · vitrines"></div>
+      <div class="fld"><label>Vendor</label><input class="tinp" id="fVendor" type="text" placeholder="e.g. Muirhead & Co."></div>
+      <div class="fld"><label>Budget line</label><select class="tinp" id="fLine">
+        <option>Fabrication &amp; casework</option>
+        <option>AV &amp; media</option>
+        <option>Art handling &amp; logistics</option>
+        <option>Interpretation &amp; graphics</option>
+        <option>Insurance</option>
+        <option>Conservation</option>
+        <option>Other</option>
+      </select></div>
+      <div class="fld"><label>Requested by</label><input class="tinp" id="fBy" type="text" disabled></div>
+    </div>
+    <div class="dlg-sec">Line items</div>
+    <table class="tbl"><thead><tr><th>Line description</th><th class="amt" style="width:120px">Amount</th><th style="width:40px"></th></tr></thead><tbody id="fLines"></tbody></table>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+      <span class="add-line" id="addLine">+ Add line</span>
+      <div style="font-size:13px"><span style="color:var(--fg2)">Total</span> <b id="fTotal">$0</b></div>
+    </div>
+    <div style="font-size:12px;color:var(--fg2);margin-top:6px" id="fHint"></div>
+    <div class="dlg-sec">Justification</div>
+    <textarea class="dlg" id="fNote" placeholder="Why this spend is needed against the approved budget"></textarea>
+    <div class="dlg-actions">
+      <button class="btn secondary" id="frmCancel">Cancel</button>
+      <button class="btn primary" id="frmSubmit">Submit for approval</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================= Data model (Dataverse schema: location → gallery → project; gate per gallery) ================= */
+const DAY = 86400000;
+const START = Date.UTC(2026, 0, 1);
+const END   = Date.UTC(2027, 6, 1);           // exclusive: Jan 2026 – Jun 2027
+const TODAY = '2026-11-18';
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function dt(iso){ const p = iso.split('-'); return Date.UTC(+p[0], +p[1]-1, +p[2]); }
+function fmtD(iso, yr){ const d = new Date(dt(iso)); const s = MONTHS[d.getUTCMonth()]+' '+d.getUTCDate(); return (yr && d.getUTCFullYear()===2027) ? s+' ’27' : s; }
+function fmtFull(iso){ const d = new Date(dt(iso)); return MONTHS[d.getUTCMonth()]+' '+d.getUTCDate()+', '+d.getUTCFullYear(); }
+
+const PEOPLE = {
+  SL:{name:'Sofia Lang',     c:'#5B5FC7'},
+  MB:{name:'Marco Bianchi',  c:'#0F6CBD'},
+  AK:{name:'Aisha Khan',     c:'#8764B8'},
+  DR:{name:'Diego Reyes',    c:'#107C10'},
+  JT:{name:'Jules Turner',   c:'#038387'},
+  NP:{name:'Nadia Petrova',  c:'#CA5010'}
+};
+
+/* Portfolio: one color per location so galleries are comparable at a glance */
+const PROJECTS = [
+ {id:'pr-nw', name:'Main Building', color:'#3E85D6', owner:'MB', status:'inprogress', progress:62,
+  start:'2026-01-05', end:'2027-06-11', phases:[
+   {id:'n-p0', type:'phase', name:'Gallery 101 · Ancient Mediterranean', start:'2026-01-05', end:'2026-02-27', owner:'SL', status:'complete', progress:100,
+    gate:{id:'ng0', label:'G0', name:'Concept approval', date:'2026-02-27', status:'passed', decision:'Approved', by:'Feb 25, 2026 · Exhibitions committee', note:'Proceed to design development with allocated budget.'},
+    children:[
+      {id:'n-w1',type:'work',name:'Collection & provenance research',start:'2026-01-05',end:'2026-02-06',owner:'SL',status:'complete',progress:100},
+      {id:'n-w2',type:'work',name:'Condition survey & space study',start:'2026-01-19',end:'2026-02-20',owner:'MB',status:'complete',progress:100},
+      {id:'n-m1',type:'milestone',name:'Concept brief approved',date:'2026-02-13',owner:'SL',status:'complete'}]},
+   {id:'n-p1', type:'phase', name:'Gallery 205 · Modern & Contemporary', start:'2026-03-02', end:'2026-05-29', owner:'MB', status:'complete', progress:100,
+    gate:{id:'ng1', label:'G1', name:'Design development gate', date:'2026-05-29', status:'passed', decision:'Approved', by:'May 27, 2026 · Exhibitions committee'},
+    children:[
+      {id:'n-w3',type:'work',name:'Interpretive plan & budget',start:'2026-03-02',end:'2026-04-10',owner:'MB',status:'complete',progress:100},
+      {id:'n-w4',type:'work',name:'Case & lighting specification',start:'2026-03-16',end:'2026-05-08',owner:'AK',status:'complete',progress:100},
+      {id:'n-r1',type:'review',name:'Design review 1',date:'2026-04-24',owner:'AK',status:'complete'},
+      {id:'n-m2',type:'milestone',name:'Design approved',date:'2026-05-29',owner:'MB',status:'complete'}]},
+   {id:'n-p2', type:'phase', name:'Gallery 312 · Arts of Asia', start:'2026-06-01', end:'2026-09-25', owner:'AK', status:'complete', progress:100,
+    gate:{id:'ng2', label:'G2', name:'Fabrication gate', date:'2026-09-25', status:'passed', decision:'Approved', by:'Sep 23, 2026 · Exhibitions committee'},
+    children:[
+      {id:'n-w5',type:'work',name:'Case build & mounts',start:'2026-06-01',end:'2026-08-21',owner:'DR',status:'complete',progress:100},
+      {id:'n-r2',type:'review',name:'Design review 2',date:'2026-07-10',owner:'AK',status:'complete'},
+      {id:'n-m3',type:'milestone',name:'Mounts & casework ready',date:'2026-08-14',owner:'DR',status:'complete'},
+      {id:'n-r3',type:'review',name:'Conservation review',date:'2026-09-04',owner:'JT',status:'complete'}]},
+   {id:'n-p3', type:'phase', name:'Gallery 408 · Special Exhibitions', start:'2026-09-28', end:'2027-01-29', owner:'DR', status:'inprogress', progress:64, baseEnd:'2026-12-18',
+    gate:{id:'ng3', label:'G3', name:'Installation readiness gate', date:'2027-01-29', status:'review', readiness:68, owner:'NP',
+      forum:'Exhibitions committee · Jan 29, 2027, 09:00',
+      criteria:[
+        {t:'Visitor pilot NPS ≥ 45', s:'pass', v:'NPS 48'},
+        {t:'Snag list: zero critical items open', s:'pending'},
+        {t:'Operations & maintenance manual signed off', s:'fail', v:'2 of 5 sections complete'},
+        {t:'Security & insurance sign-off closed', s:'pass'},
+        {t:'Gallery readiness ≥ 80%', s:'pending', v:'72% today'}]},
+    children:[
+      {id:'n-w6',type:'work',name:'Install & AV integration',start:'2026-09-28',end:'2026-11-27',owner:'DR',status:'inprogress',progress:78},
+      {id:'n-w7',type:'work',name:'Mock-up & lighting pilot',start:'2026-10-19',end:'2026-12-18',owner:'JT',status:'at-risk',progress:55},
+      {id:'n-r4',type:'review',name:'Gate 3 pre-read',date:'2026-12-10',owner:'NP',status:'upcoming'},
+      {id:'n-m4',type:'milestone',name:'Install complete',date:'2026-12-18',owner:'JT',status:'upcoming'}]},
+   {id:'n-p4', type:'phase', name:'Gallery 501 · Indigenous Arts', start:'2027-02-01', end:'2027-04-30', owner:'JT', status:'notstarted', progress:0, baseStart:'2027-01-04',
+    gate:{id:'ng4', label:'G4', name:'Opening readiness gate', date:'2027-04-30', status:'upcoming'},
+    children:[
+      {id:'n-w8',type:'work',name:'Labels, media & interpretation',start:'2027-02-01',end:'2027-03-26',owner:'JT',status:'notstarted',progress:0},
+      {id:'n-w9',type:'work',name:'Docent & staff training',start:'2027-02-15',end:'2027-04-09',owner:'NP',status:'notstarted',progress:0},
+      {id:'n-m5',type:'milestone',name:'Gallery opens',date:'2027-04-30',owner:'JT',status:'upcoming'}]},
+   {id:'n-p5', type:'phase', name:'Gallery 601 · Photography & New Media', start:'2027-05-03', end:'2027-06-11', owner:'NP', status:'notstarted', progress:0,
+    gate:{id:'ng5', label:'G5', name:'Post-opening review', date:'2027-06-11', status:'upcoming'},
+    children:[
+      {id:'n-w10',type:'work',name:'Visitor analytics & flow review',start:'2027-05-03',end:'2027-06-04',owner:'NP',status:'notstarted',progress:0},
+      {id:'n-m6',type:'milestone',name:'Post-opening review',date:'2027-06-11',owner:'NP',status:'upcoming'}]}
+  ]},
+ {id:'pr-au', name:'East Wing', color:'#5FA53C', owner:'AK', status:'inprogress', progress:85,
+  start:'2026-01-05', end:'2027-01-08', phases:[
+   {id:'a-p0', type:'phase', name:'East Atrium', start:'2026-01-05', end:'2026-02-06', owner:'AK', status:'complete', progress:100,
+    gate:{id:'ag0', label:'G0', name:'Concept approval', date:'2026-02-06', status:'passed', decision:'Approved', by:'Feb 4, 2026 · Exhibitions committee'},
+    children:[
+      {id:'a-w1',type:'work',name:'Collection research',start:'2026-01-05',end:'2026-02-06',owner:'AK',status:'complete',progress:100}]},
+   {id:'a-p1', type:'phase', name:'Gallery E2-01 · Contemporary Painting', start:'2026-02-09', end:'2026-04-03', owner:'AK', status:'complete', progress:100,
+    gate:{id:'ag1', label:'G1', name:'Design development gate', date:'2026-04-03', status:'passed', decision:'Approved', by:'Apr 1, 2026 · Exhibitions committee'},
+    children:[
+      {id:'a-w2',type:'work',name:'Exhibition design & layout',start:'2026-02-09',end:'2026-04-03',owner:'SL',status:'complete',progress:100}]},
+   {id:'a-p2', type:'phase', name:'Gallery E2-14 · Sculpture Court', start:'2026-04-06', end:'2026-08-14', owner:'DR', status:'complete', progress:100,
+    gate:{id:'ag2', label:'G2', name:'Fabrication gate', date:'2026-08-14', status:'passed', decision:'Approved', by:'Aug 12, 2026 · Exhibitions committee'},
+    children:[
+      {id:'a-w3',type:'work',name:'Platform & mount build',start:'2026-04-06',end:'2026-07-31',owner:'DR',status:'complete',progress:100},
+      {id:'a-r1',type:'review',name:'Design review',date:'2026-06-19',owner:'AK',status:'complete'}]},
+   {id:'a-p3', type:'phase', name:'Gallery E3-08 · New Media', start:'2026-08-17', end:'2026-11-27', owner:'JT', status:'inprogress', progress:82,
+    gate:{id:'ag3', label:'G3', name:'Opening readiness gate', date:'2026-12-08', status:'review', readiness:74, owner:'AK',
+      forum:'Exhibitions committee · Dec 8, 2026, 09:00',
+      criteria:[
+        {t:'Member preview NPS ≥ 40', s:'pass', v:'NPS 44'},
+        {t:'Interactive uptime ≥ 99.5%', s:'pass', v:'99.6%'},
+        {t:'Accessibility audit submitted', s:'pending', v:'In review, expedited'}]},
+    children:[
+      {id:'a-w4',type:'work',name:'Prototype & visitor testing',start:'2026-08-17',end:'2026-10-16',owner:'JT',status:'complete',progress:100},
+      {id:'a-w5',type:'work',name:'Media installation',start:'2026-10-19',end:'2026-11-27',owner:'DR',status:'inprogress',progress:70},
+      {id:'a-r2',type:'review',name:'Opening readiness review',date:'2026-10-16',owner:'AK',status:'complete'},
+      {id:'a-m1',type:'milestone',name:'New Media gallery opens',date:'2026-12-11',owner:'JT',status:'upcoming'}]},
+   {id:'a-p4', type:'phase', name:'Gallery E3-22 · Works on Paper', start:'2026-11-30', end:'2027-01-08', owner:'NP', status:'notstarted', progress:0,
+    gate:{id:'ag4', label:'G4', name:'Post-opening review', date:'2027-01-08', status:'upcoming'},
+    children:[
+      {id:'a-w6',type:'work',name:'Visit analytics & review',start:'2026-11-30',end:'2027-01-08',owner:'NP',status:'notstarted',progress:0}]}
+  ]},
+ {id:'pr-at', name:'North Annex', color:'#E0695A', owner:'JT', status:'at-risk', progress:38,
+  start:'2026-03-02', end:'2027-05-28', phases:[
+   {id:'d-p0', type:'phase', name:'Annex Foyer', start:'2026-03-02', end:'2026-04-17', owner:'JT', status:'complete', progress:100,
+    gate:{id:'dg0', label:'G0', name:'Concept approval', date:'2026-04-17', status:'passed', decision:'Approved', by:'Apr 15, 2026 · Exhibitions committee'},
+    children:[
+      {id:'d-w1',type:'work',name:'Condition & site survey',start:'2026-03-02',end:'2026-04-17',owner:'JT',status:'complete',progress:100}]},
+   {id:'d-p1', type:'phase', name:'Study Gallery A', start:'2026-04-20', end:'2026-07-31', owner:'NP', status:'complete', progress:100,
+    gate:{id:'dg1', label:'G1', name:'Design development gate', date:'2026-07-31', status:'passed', decision:'Approved', by:'Jul 29, 2026 · Exhibitions committee'},
+    children:[
+      {id:'d-w2',type:'work',name:'Heritage permits & approvals',start:'2026-04-20',end:'2026-06-26',owner:'NP',status:'complete',progress:100},
+      {id:'d-r1',type:'review',name:'Design review',date:'2026-06-12',owner:'AK',status:'complete'}]},
+   {id:'d-p2', type:'phase', name:'Visible Storage Gallery', start:'2026-08-03', end:'2027-02-26', owner:'DR', status:'inprogress', progress:45, baseEnd:'2026-12-24',
+    gate:{id:'dg2', label:'G2', name:'Build completion gate', date:'2027-02-26', status:'upcoming'},
+    children:[
+      {id:'d-w3',type:'work',name:'Enabling works & M&E',start:'2026-08-03',end:'2026-12-18',owner:'DR',status:'inprogress',progress:90},
+      {id:'d-w4',type:'work',name:'Fit-out phase 1',start:'2027-01-04',end:'2027-02-26',owner:'DR',status:'at-risk',progress:20},
+      {id:'d-m1',type:'milestone',name:'Shell & core complete',date:'2027-02-26',owner:'DR',status:'upcoming'}]},
+   {id:'d-p3', type:'phase', name:'Conservation Viewing Gallery', start:'2027-03-01', end:'2027-05-28', owner:'JT', status:'notstarted', progress:0, baseStart:'2027-01-04',
+    gate:{id:'dg3', label:'G3', name:'Handover & move gate', date:'2027-05-28', status:'upcoming'},
+    children:[
+      {id:'d-w5',type:'work',name:'Casework & commissioning',start:'2027-03-01',end:'2027-04-30',owner:'DR',status:'notstarted',progress:0},
+      {id:'d-w6',type:'work',name:'Collection move & install',start:'2027-05-03',end:'2027-05-28',owner:'JT',status:'notstarted',progress:0},
+      {id:'d-m2',type:'milestone',name:'North Annex opens',date:'2027-05-28',owner:'JT',status:'upcoming'}]}
+  ]}
+];
+
+/* ================= State ================= */
+const LEVELS = {
+  quarters:{ dw:2.6, head:['year','quarter'] },
+  months:  { dw:6,   head:['year','quarter','month'] },
+  weeks:   { dw:16,  head:['month','week'] }
+};
+const state = {
+  zoom:'quarters',
+  baseline:false,
+  collapsed:new Set(),   /* prefilled below: phases collapsed except the two "live" ones */
+  selected:{type:'gate', id:'ng3'}
+};
+PROJECTS.forEach(pr => pr.phases.forEach(ph => {
+  if (ph.id !== 'n-p3' && ph.id !== 'd-p2') state.collapsed.add(ph.id);
+}));
+
+const ROW_H = 40, LANE_H = 56, HEAD_H = 28;
+const TOTAL_DAYS = Math.round((END - START) / DAY);
+
+/* ================= Gate helpers ================= */
+function eachGate(cb){
+  PROJECTS.forEach(pr => pr.phases.forEach(ph => {
+    if (ph.gate) cb(ph.gate, pr);
+  }));
+}
+function findGate(id){
+  let r = null;
+  eachGate(g => { if (g.id === id) r = g; });
+  return r;
+}
+function gatesOf(pr){
+  return pr.phases.map(ph => ph.gate).filter(Boolean);
+}
+
+/* ================= Geometry ================= */
+function DW(){ return LEVELS[state.zoom].dw; }
+function X(iso){ return (dt(iso) - START) / DAY * DW(); }
+function Wd(s, e){ return (dt(e) + DAY - dt(s)) / DAY * DW(); }
+
+function unitCells(kind){
+  const out = []; let t = START;
+  while (t < END){
+    const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth();
+    let next, label;
+    if (kind === 'year'){ next = Date.UTC(y+1,0,1); label = String(y); }
+    else if (kind === 'quarter'){ const q = Math.floor(m/3); next = Date.UTC(y, q*3+3, 1); label = 'Q'+(q+1); }
+    else if (kind === 'month'){ next = Date.UTC(y, m+1, 1); label = MONTHS[m]; }
+    else { next = Math.min(t + 7*DAY, END); const dd = new Date(t); label = MONTHS[dd.getUTCMonth()]+' '+dd.getUTCDate(); }
+    const w = Math.min(next, END) - t;
+    out.push({label, x:(t-START)/DAY*DW(), w:w/DAY*DW()});
+    t = next;
+  }
+  return out;
+}
+
+/* ================= Visible rows ================= */
+function visibleItems(){
+  const flat = [];
+  PROJECTS.forEach((pr, pi) => {
+    flat.push({ ...pr, type:'project', depth:0, pi });
+    if (state.collapsed.has(pr.id)) return;
+    pr.phases.forEach(ph => {
+      flat.push({ ...ph, type:'phase', depth:1, pi });
+      if (state.collapsed.has(ph.id)) return;
+      (ph.children || []).forEach(ch => flat.push({ ...ch, depth:2, pi }));
+    });
+  });
+  return flat;
+}
+
+/* ================= Renderers ================= */
+const tlScroll = document.getElementById('tlScroll');
+const tlInner  = document.getElementById('tlInner');
+const gridLayer = document.getElementById('gridLayer');
+const gateLane  = document.getElementById('gateLane');
+const timeHead  = document.getElementById('timeHead');
+const rowsEl    = document.getElementById('rowsEl');
+const gridBody  = document.getElementById('gridBody');
+const gridHead  = document.getElementById('gridHead');
+const details   = document.getElementById('details');
+const tooltip   = document.getElementById('tooltip');
+const statusInfo = document.getElementById('statusInfo');
+
+function pill(status){
+  const map = { complete:['Complete','complete'], inprogress:['In progress','inprogress'],
+    'at-risk':['At risk','atrisk'], notstarted:['Not started','notstarted'], upcoming:['Upcoming','upcoming'] };
+  const m = map[status] || [status,'notstarted'];
+  return '<span class="pill '+m[1]+'">'+m[0]+'</span>';
+}
+function isSel(sel, type, id){ return sel && sel.type===type && sel.id===id; }
+
+function buildGridLines(){
+  const lvl = state.zoom;
+  gridLayer.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  const add = (cells, cls) => cells.forEach(c => {
+    const d = document.createElement('div'); d.className = 'vline '+cls;
+    d.style.left = c.x + 'px'; frag.appendChild(d);
+  });
+  if (lvl === 'quarters'){ add(unitCells('quarter'),'q'); add(unitCells('year'),'y'); }
+  else if (lvl === 'months'){ add(unitCells('month'),''); add(unitCells('quarter'),'q'); add(unitCells('year'),'y'); }
+  else { add(unitCells('week'),''); add(unitCells('month'),'q'); add(unitCells('quarter'),'y'); }
+  eachGate(g => {
+    const d = document.createElement('div'); d.className = 'gate-line';
+    d.style.left = X(g.date) + 'px'; frag.appendChild(d);
+  });
+  const t = document.createElement('div'); t.className = 'vline today';
+  t.style.left = X(TODAY) + 'px'; frag.appendChild(t);
+  gridLayer.appendChild(frag);
+}
+
+function buildGateLane(){
+  gateLane.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  const sel = state.selected;
+  eachGate((g, pr) => {
+    const x = X(g.date);
+    const chip = document.createElement('div');
+    chip.className = 'gate-chip '+g.status + (isSel(sel,'gate',g.id) ? ' selected':'');
+    chip.style.left = (x - 14) + 'px';
+    chip.textContent = g.label;
+    chip.onclick = () => openGateScreen(g.id);
+    chip.onmouseenter = e => showTip(e, '<div class="tt-t">Gate '+g.label+' · '+g.name+'</div><div class="tt-m">'+pr.name+'<br>'+
+      (g.status==='passed' ? 'Decision: '+g.decision+' — '+g.by
+        : g.status==='review' ? 'In review · decision due '+fmtFull(g.date)
+        : 'Scheduled '+fmtFull(g.date))+'</div>');
+    chip.onmouseleave = hideTip;
+    frag.appendChild(chip);
+    const lab = document.createElement('div');
+    lab.className = 'gate-date'; lab.style.left = (x - 14) + 'px'; lab.style.width = '64px';
+    lab.textContent = fmtD(g.date, true);
+    frag.appendChild(lab);
+  });
+  const flag = document.createElement('div');
+  flag.className = 'today-flag'; flag.style.left = (X(TODAY) - 27) + 'px'; flag.textContent = 'Today';
+  frag.appendChild(flag);
+  gateLane.appendChild(frag);
+}
+
+function buildTimeHead(){
+  const head = LEVELS[state.zoom].head;
+  timeHead.innerHTML = '';
+  timeHead.style.height = (head.length * HEAD_H) + 'px';
+  gridHead.style.height = (head.length * HEAD_H) + 'px';
+  head.forEach(kind => {
+    const row = document.createElement('div'); row.className = 'th-row';
+    unitCells(kind).forEach(c => {
+      const cell = document.createElement('div');
+      cell.className = 'th-cell' + (kind==='year' || kind==='quarter' ? ' b' : '');
+      cell.style.width = c.w + 'px'; cell.textContent = c.label;
+      row.appendChild(cell);
+    });
+    timeHead.appendChild(row);
+  });
+}
+
+function rowGlyph(it){
+  if (it.type === 'milestone') return '<span class="type-glyph" style="color:var(--fg2)">◆</span>';
+  if (it.type === 'review')   return '<span class="type-glyph" style="color:var(--fg2)">●</span>';
+  return '';
+}
+
+function buildRows(){
+  const vis = visibleItems();
+  rowsEl.innerHTML = ''; gridBody.innerHTML = '';
+  const sel = state.selected;
+
+  vis.forEach((it, idx) => {
+    const selected = isSel(sel,'item',it.id);
+    const color = PROJECTS[it.pi].color;
+    /* ---- left grid row ---- */
+    const lr = document.createElement('div');
+    lr.className = 'lrow depth'+it.depth + (selected ? ' selected' : '');
+    lr.dataset.idx = idx;
+    const pad = 6 + it.depth * 18;
+    let lead = '<span class="dot" style="background:'+color+'"></span>';
+    if (it.type === 'project' || it.type === 'phase'){
+      const open = !state.collapsed.has(it.id);
+      lead = '<button class="tree-chev" data-toggle="'+it.id+'"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="' + (open ? 'M3 4.5l3 3 3-3' : 'M4.5 3l3 3-3 3') + '"/></svg></button>' + lead;
+    }
+    const end = (it.type==='milestone' || it.type==='review') ? fmtD(it.date, true) : fmtD(it.end, true);
+    lr.innerHTML =
+      '<div class="lname" style="padding-left:'+pad+'px">' + lead + rowGlyph(it) + '<span class="txt">'+it.name+'</span></div>' +
+      '<div>'+pill(it.status)+'</div>' +
+      '<div class="lcell-end">'+end+'</div>';
+    lr.onclick = e => { if (e.target.closest('[data-toggle]')) return; if (it.type === 'work') openProject(it.id); else select('item', it.id); };
+    gridBody.appendChild(lr);
+
+    /* ---- timeline row ---- */
+    const tr = document.createElement('div');
+    tr.className = 'trow' + (it.type==='project' ? ' project' : '') + (selected ? ' selected' : '');
+    tr.dataset.idx = idx;
+    let html = '';
+    if (it.type === 'project'){
+      const x = X(it.start), w = Wd(it.start, it.end);
+      html += '<div class="bar proj" data-bar style="left:'+x+'px;width:'+w+'px;background:'+color+'"><i class="prog" style="width:'+it.progress+'%"></i></div>';
+      html += '<span class="bar-label" style="left:'+(x+w+10)+'px;top:12px;font-weight:700;color:var(--fg1)">'+it.progress+'%</span>';
+    } else if (it.type === 'phase'){
+      const x = X(it.start), w = Wd(it.start, it.end);
+      if (state.baseline && it.baseEnd){
+        const bw = (dt(it.baseEnd)+DAY-dt(it.start))/DAY*DW();
+        html += '<div class="base-ghost" style="left:'+x+'px;width:'+bw+'px;top:16px;height:9px"></div>';
+      }
+      if (state.baseline && it.baseStart){
+        const bx = X(it.baseStart), bw2 = Wd(it.baseStart, it.end);
+        html += '<div class="base-ghost" style="left:'+bx+'px;width:'+bw2+'px;top:16px;height:9px"></div>';
+      }
+      html += '<div class="bar phase" data-bar style="left:'+x+'px;width:'+w+'px;background:'+color+'"><i class="prog" style="width:'+it.progress+'%"></i></div>';
+      html += '<span class="bar-label" style="left:'+(x+w+10)+'px;top:12px;font-weight:600;color:var(--fg2)">'+it.name+'</span>';
+    } else if (it.type === 'work'){
+      const x = X(it.start), w = Wd(it.start, it.end);
+      html += '<div class="bar work" data-bar style="left:'+x+'px;width:'+w+'px;background:'+color+'">'+
+        '<i class="prog" style="width:'+it.progress+'%"></i>' +
+        (w >= 90 ? '<span class="bar-in">'+it.name+'</span>' : '') +
+        '</div>';
+      if (w < 90) html += '<span class="bar-label" style="left:'+(x+w+8)+'px;top:11px">'+it.name+'</span>';
+    } else if (it.type === 'milestone'){
+      const x = X(it.date);
+      html += '<div class="ms'+(it.status==='upcoming'?' upcoming':'')+'" style="left:'+(x-8)+'px;background:'+color+'"></div>';
+      html += '<span class="bar-label" style="left:'+(x+14)+'px;top:11px">'+it.name+'</span>';
+    } else if (it.type === 'review'){
+      const x = X(it.date);
+      html += '<div class="rv'+(it.status==='upcoming'?' upcoming':'')+'" style="left:'+(x-7.5)+'px;border-color:'+color+';background:'+color+'"></div>';
+      html += '<span class="bar-label" style="left:'+(x+14)+'px;top:11px">'+it.name+'</span>';
+    }
+    tr.innerHTML = html;
+    tr.onclick = () => { if (it.type === 'work') openProject(it.id); else select('item', it.id); };
+    tr.onmouseenter = () => {
+      const l = document.querySelector('.lrow[data-idx="'+idx+'"]');
+      if (l) l.classList.add('hover');
+      const type = { project:'Location', phase:'Gallery', work:'Project', milestone:'Milestone', review:'Review' }[it.type];
+      let m = type + ' · ' + fmtD(it.start||it.date, true) + (it.end ? ' – ' + fmtD(it.end, true) : '');
+      m += '<br>' + PEOPLE[it.owner].name;
+      if (it.type!=='milestone' && it.type!=='review') m += '<br>'+it.progress+'% complete';
+      if (it.type==='work') m += '<br><span style="color:var(--brand)">Open project page →</span>';
+      const host = tr.querySelector('[data-bar], .ms, .rv');
+      if (host){
+        host.onmouseenter = ev => showTip(ev, '<div class="tt-t">'+it.name+'</div><div class="tt-m">'+m+'</div>' +
+          ((it.type==='project'||it.type==='phase'||it.type==='work') ? '<div class="tt-meter"><i style="width:'+it.progress+'%"></i></div>' : ''));
+        host.onmouseleave = hideTip;
+      }
+    };
+    tr.onmouseleave = () => {
+      const l = document.querySelector('.lrow[data-idx="'+idx+'"]');
+      if (l) l.classList.remove('hover');
+    };
+    rowsEl.appendChild(tr);
+  });
+
+  gridBody.querySelectorAll('.lrow').forEach(lr => {
+    const idx = lr.dataset.idx;
+    lr.onmouseenter = () => { const t = document.querySelector('.trow[data-idx="'+idx+'"]'); if (t) t.classList.add('hover'); };
+    lr.onmouseleave = () => { const t = document.querySelector('.trow[data-idx="'+idx+'"]'); if (t) t.classList.remove('hover'); };
+  });
+
+  gridBody.querySelectorAll('[data-toggle]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const id = btn.dataset.toggle;
+      if (state.collapsed.has(id)) state.collapsed.delete(id); else state.collapsed.add(id);
+      render();
+    };
+  });
+}
+
+/* ================= Details panel ================= */
+function select(type, id){
+  state.selected = {type, id};
+  render();
+}
+
+function renderDetails(){
+  const sel = state.selected;
+  if (sel.type === 'gate'){
+    const g = findGate(sel.id);
+    if (!g) return;
+    const pr = PROJECTS.find(p => p.phases.some(ph => ph.gate === g));
+    const col = g.status === 'passed' ? 'var(--success)' : g.status === 'review' ? 'var(--warning)' : 'var(--bg4)';
+    let html = '<div class="dt-head"><div class="dt-badge" style="background:'+col+';color:'+(g.status==='upcoming'?'var(--fg1)':'#fff')+'">'+g.label+'</div>' +
+      '<div><div class="dt-title">'+g.name+'</div><div class="dt-sub">Stage gate · '+pr.name+'</div></div></div>';
+    if (g.status === 'passed'){
+      html += '<div class="dt-section"><div class="dt-h">Decision</div>' +
+        '<div class="kv"><span class="k">Outcome</span><span class="v" style="color:var(--success)">'+g.decision+'</span></div>' +
+        '<div class="kv"><span class="k">Recorded</span><span class="v">'+g.by+'</span></div></div>';
+      if (g.note) html += '<div class="prev-decision">'+g.note+'</div>';
+    } else if (g.status === 'review'){
+      html += '<div class="dt-section"><div class="dt-h">Gate readiness</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--fg2)">Criteria passing</span><b>'+g.readiness+'%</b></div>' +
+        '<div class="meter"><i style="width:'+g.readiness+'%"></i></div>' +
+        '<div class="kv" style="margin-top:8px"><span class="k">Review forum</span><span class="v">'+g.forum+'</span></div>' +
+        '<div class="kv"><span class="k">Gate owner</span><span class="v">'+PEOPLE[g.owner].name+'</span></div></div>';
+      html += '<div class="dt-section"><div class="dt-h">Exit criteria</div>';
+      const ic = { pass:'✓', fail:'✕', pending:'…' };
+      g.criteria.forEach(c => {
+        html += '<div class="crit '+c.s+'"><span class="ic">'+ic[c.s]+'</span><span class="t">'+c.t +
+          (c.v ? '<span class="note">'+c.v+'</span>' : '') + '</span></div>';
+      });
+      html += '</div>';
+      html += '<div class="dt-actions"><button class="btn primary" id="dDecide">Record decision</button></div>';
+    } else {
+      html += '<div class="dt-section"><div class="kv"><span class="k">Scheduled</span><span class="v">'+fmtFull(g.date)+'</span></div>' +
+        '<div class="kv"><span class="k">Location</span><span class="v">'+pr.name+'</span></div></div>';
+    }
+    details.innerHTML = html;
+    const b = details.querySelector('#dDecide');
+    if (b) b.onclick = () => openGateScreen(g.id);
+  } else {
+    const it = findItem(sel.id);
+    if (!it) return;
+    const type = { project:'Location', phase:'Gallery', work:'Project', milestone:'Milestone', review:'Review' }[it.type];
+    const p = PEOPLE[it.owner];
+    let html = '<div class="dt-head"><div class="avatar" style="background:'+p.c+'" title="'+p.name+'">'+it.owner+'</div>' +
+      '<div><div class="dt-title">'+it.name+'</div><div class="dt-sub">'+type+' · '+it.projName+'</div></div></div>';
+    html += '<div class="dt-section">' +
+      '<div class="kv"><span class="k">Status</span><span class="v">'+pill(it.status)+'</span></div>' +
+      '<div class="kv"><span class="k">Start</span><span class="v">'+fmtFull(it.start || it.date)+'</span></div>' +
+      '<div class="kv"><span class="k">'+((it.type==='milestone'||it.type==='review')?'Date':'Finish')+'</span><span class="v">'+fmtFull(it.end || it.date)+'</span></div>' +
+      '<div class="kv"><span class="k">'+(it.type==='project'?'Location lead':'Owner')+'</span><span class="v">'+p.name+'</span></div></div>';
+    if (it.type!=='milestone' && it.type!=='review'){
+      html += '<div class="dt-section"><div class="dt-h">Progress</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:var(--fg2)">Percent complete</span><b>'+it.progress+'%</b></div>' +
+        '<div class="meter"><i style="width:'+it.progress+'%"></i></div></div>';
+    }
+    if (it.baseEnd && it.type==='phase'){
+      html += '<div class="dt-section"><div class="kv"><span class="k">Baseline finish</span><span class="v" style="color:var(--warning)">'+fmtFull(it.baseEnd)+'</span></div></div>';
+    }
+    if (it.type === 'work'){
+      const pdp = projectData(it), bb = budgetOf(pdp);
+      html += '<div class="dt-section"><div class="dt-h">Project workspace</div>' +
+        '<div class="kv"><span class="k">RAID items</span><span class="v">'+pdp.raid.filter(r=>r.st!=='Closed').length+' open</span></div>' +
+        '<div class="kv"><span class="k">Approved budget</span><span class="v">'+fmt$(pdp.approved)+'</span></div>' +
+        '<div class="kv"><span class="k">Spent to date</span><span class="v">'+fmt$(bb.spent)+'</span></div>' +
+        '<div class="dt-actions"><button class="btn primary" id="openProjBtn">Open project page</button></div></div>';
+    }
+    if (it.type === 'phase' && it.gate){
+      const g = it.gate;
+      html += '<div class="dt-section"><div class="dt-h">Gallery gate</div>' +
+        '<div class="kv"><span class="k">'+g.label+' · '+g.name+'</span><span class="v">'+fmtD(g.date, true)+'</span></div>' +
+        '<div class="dt-link" id="gotoGate">View gate details →</div></div>';
+    }
+    if (it.type === 'project'){
+      const gs = gatesOf(it);
+      const passed = gs.filter(g => g.status==='passed').length;
+      const next = gs.find(g => g.status==='review') || gs.find(g => g.status==='upcoming');
+      html += '<div class="dt-section"><div class="dt-h">Gates</div>' +
+        '<div class="kv"><span class="k">Passed</span><span class="v">'+passed+' of '+gs.length+'</span></div>';
+      if (next){
+        html += '<div class="kv"><span class="k">Next decision</span><span class="v">'+next.label+' · '+fmtD(next.date, true)+'</span></div>' +
+          '<div class="dt-link" id="gotoGate">View '+next.label+' →</div>';
+      }
+      html += '</div>';
+    }
+    details.innerHTML = html;
+    const opb = details.querySelector('#openProjBtn');
+    if (opb) opb.onclick = () => openProject(it.id);
+    const gg = details.querySelector('#gotoGate');
+    if (gg){
+      let g = null;
+      if (it.type === 'phase') g = it.gate;
+      else if (it.type === 'project') g = gatesOf(it).find(x => x.status==='review') || gatesOf(it).find(x => x.status==='upcoming');
+      if (g) gg.onclick = () => select('gate', g.id);
+    }
+  }
+}
+
+function findItem(id){
+  let r = null;
+  PROJECTS.forEach(pr => {
+    if (pr.id === id){ r = pr; r.projName = 'Museum portfolio'; }
+    pr.phases.forEach(ph => {
+      if (ph.id === id){ r = ph; r.projName = pr.name; }
+      (ph.children || []).forEach(ch => { if (ch.id === id){ r = ch; r.projName = pr.name; } });
+    });
+  });
+  return r;
+}
+
+/* ================= Tooltip ================= */
+function showTip(ev, html){
+  tooltip.innerHTML = html; tooltip.style.display = 'block';
+  const r = tooltip.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + 280 > window.innerWidth) x = ev.clientX - 294;
+  if (y + r.height > window.innerHeight - 10) y = ev.clientY - r.height - 10;
+  tooltip.style.left = x + 'px'; tooltip.style.top = y + 'px';
+}
+function hideTip(){ tooltip.style.display = 'none'; }
+
+/* ================= Gate decisions (decision screen lives in the project-page section) ================= */
+function currentDecisionGate(){
+  if (state.selected.type === 'gate'){
+    const g = findGate(state.selected.id);
+    if (g && g.status === 'review') return g;
+  }
+  let first = null;
+  eachGate(g => { if (!first && g.status === 'review') first = g; });
+  return first;
+}
+document.getElementById('btnDecision').onclick = () => {
+  const g = currentDecisionGate();
+  if (g) openGateScreen(g.id);
+};
+
+/* ================= Project page: RAID log · budget · spend approvals ================= */
+const pageProject = document.getElementById('pageProject');
+const workspaceEl = document.querySelector('.workspace');
+const commandbarEl = document.querySelector('.commandbar');
+const pBody = document.getElementById('pBody');
+let curProject = null, curTab = 'overview', curExp = null;
+
+const fmt$ = n => '$' + Math.round(n).toLocaleString('en-CA');
+function seeded(id){ let h = 0; for (let i=0;i<id.length;i++) h = (h*31 + id.charCodeAt(i)) | 0; return Math.abs(h) + 1; }
+function mkRng(id){ let s = seeded(id); return () => { s = (s*1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }
+function isoAdd(iso, n){ return new Date(dt(iso) + n*DAY).toISOString().slice(0,10); }
+const PKEYS = Object.keys(PEOPLE);
+
+/* seeded mock content so every project opens with a stable, plausible workspace */
+const RAID_POOL = {
+  Risk:[['Star-object loan agreements unsigned','High'],['Specialist fabricator availability this quarter','Medium'],['AV hardware lead times exceed the install window','High'],['Gallery environmental readings outside spec','High'],['Fundraising shortfall against approved budget','Medium'],['Courier schedule for international loans','Medium']],
+  Action:[['Confirm final object list with curator','High'],['Book conservation assessment for fragile works','Medium'],['Schedule mount review with fabricator','Low'],['Confirm insurance rider values','Medium'],['Lock interpretive text sign-off date','Medium'],['Arrange pre-install walkthrough with operations','Low']],
+  Issue:[['Humidity readings outside tolerance band','High'],['Late delivery of vitrine glass','Medium'],['Lighting plot conflicts with fire-safety clearance','Medium'],['Image rights not cleared for two works','Low']],
+  Decision:[['Mock-up relocated to Gallery 101','Low'],['Interpretive approach moved to thematic grouping','Medium'],['Mount style switched to concealed bracket','Low'],['Opening date confirmed with marketing','Low']]
+};
+const EXP_POOL = [
+  ['Custom casework · vitrines','Muirhead & Co.',28500],
+  ['AV equipment hire · projection & audio','Brightsignal AV',16400],
+  ['Mount fabrication & fitting','Atelier Mounts',9800],
+  ['Art handling & installation crew','Pace Installation Ltd',12500],
+  ['Crating & shipping · inbound loans','Fine Art Logistics',11200],
+  ['Lighting instruments & rigging','LuxStage',7400],
+  ['Label & interpretive panel printing','Northline Print',4600],
+  ['Insurance rider · loan objects','Aurum Mutual',5200],
+  ['Photography & rights clearance','Studio Meridian',3600],
+  ['Conservation treatment · three works','In-house conservation lab',8900]
+];
+
+function projectData(it){
+  if (it._pd) return it._pd;
+  const R = mkRng(it.id);
+  const days = Math.max(30, Math.round((dt(it.end) - dt(it.start)) / DAY));
+  const approved = Math.round((900*days + R()*42000) / 500) * 500;
+  const raid = [];
+  ['Risk','Risk','Action','Action','Issue','Decision'].forEach(k => {
+    const pool = RAID_POOL[k];
+    const pick = pool[Math.floor(R()*pool.length)];
+    const st = it.status === 'complete' ? 'Closed' : (R() < .5 ? 'Open' : (R() < .75 ? 'In progress' : 'Closed'));
+    raid.push({ k, t: pick[0], sev: pick[1], st,
+      due: isoAdd(it.status === 'complete' ? it.end : TODAY, Math.floor(R()*56) - 20),
+      own: PKEYS[Math.floor(R()*PKEYS.length)] });
+  });
+  const exp = [];
+  const n = 5 + Math.floor(R()*3);
+  for (let i=0;i<n;i++){
+    const line = EXP_POOL[Math.floor(R()*EXP_POOL.length)];
+    const roll = R();
+    const st = (it.status === 'complete' || roll < .45) ? 'Approved' : (roll < .78 ? 'In review' : 'Submitted');
+    exp.push({ id: it.id+'-e'+i, d: line[0], v: line[1],
+      a: Math.round(line[2] * (0.8 + R()*0.5) / 50) * 50,
+      date: isoAdd(it.start, Math.floor(R()*days*0.8)),
+      st, step: st === 'Approved' ? 4 : (st === 'In review' ? (R() < .5 ? 2 : 3) : 1),
+      by: PKEYS[Math.floor(R()*PKEYS.length)] });
+  }
+  it._pd = { approved, raid, exp };
+  return it._pd;
+}
+function budgetOf(pd){
+  const spent = pd.exp.filter(e => e.st === 'Approved').reduce((s,e) => s + e.a, 0);
+  const pend  = pd.exp.filter(e => e.st === 'In review' || e.st === 'Submitted').reduce((s,e) => s + e.a, 0);
+  return { spent, pend, remain: pd.approved - spent - pend };
+}
+function projContext(it){
+  let loc = null, gal = null;
+  PROJECTS.forEach(pr => pr.phases.forEach(ph => (ph.children||[]).forEach(ch => { if (ch.id === it.id){ loc = pr; gal = ph; } })));
+  return { loc, gal };
+}
+function kpi(label, value, sub, cls){
+  return '<div class="card"><div class="kpi-l">'+label+'</div><div class="kpi-v '+(cls||'')+'">'+value+'</div>'+(sub ? '<div class="kpi-s">'+sub+'</div>' : '')+'</div>';
+}
+function fact(k, v){ return '<div><div class="kpi-l">'+k+'</div><div style="margin-top:4px;font-size:13px">'+v+'</div></div>'; }
+
+/* ---- navigation ---- */
+function openProject(id){
+  const it = findItem(id);
+  if (!it || it.type !== 'work') return;
+  curProject = it; curTab = 'overview'; state.raidFilter = 'All';
+  state.selected = { type:'item', id: it.id };
+  if (pageGate && pageGate.style.display === 'flex'){ curGate = null; pageGate.style.display = 'none'; }
+  workspaceEl.classList.add('hidden'); commandbarEl.classList.add('hidden');
+  pageProject.style.display = 'flex';
+  renderProject();
+}
+function closeProject(){
+  pageProject.style.display = 'none';
+  workspaceEl.classList.remove('hidden'); commandbarEl.classList.remove('hidden');
+  curProject = null;
+  render();
+}
+document.getElementById('pBack').onclick = closeProject;
+document.querySelectorAll('#pageProject .ftab').forEach(b => b.onclick = () => { curTab = b.dataset.tab; renderProject(); });
+
+/* ---- tab renderers ---- */
+function overviewHtml(it, pd, ctx, b){
+  const g = ctx.gal.gate;
+  const openRaid = pd.raid.filter(r => r.st !== 'Closed').length;
+  let h = '<div class="p-cards">' +
+    kpi('Approved budget', fmt$(pd.approved), 'Gallery programme · FY26/27') +
+    kpi('Spent to date', fmt$(b.spent), Math.round(b.spent/pd.approved*100)+'% of approved') +
+    kpi('Awaiting approval', fmt$(b.pend), pd.exp.filter(e => e.st === 'In review' || e.st === 'Submitted').length+' requests in flight', 'warn') +
+    kpi('Open RAID items', openRaid, pd.raid.filter(r => r.k === 'Risk' && r.st !== 'Closed').length+' open risks') +
+    '</div>';
+  h += '<div class="sect"><div class="card">' +
+    '<div style="font-size:13px;line-height:1.55;max-width:760px">Delivery project within <b>'+ctx.gal.name+'</b>, '+ctx.loc.name+'. Tracked against the gallery’s ' +
+    (g ? '<b>'+g.name+'</b> ('+g.label+') on '+fmtFull(g.date) : 'stage gate') +
+    '. Spend is approved against the project budget; every expense routes through the approval process before it posts to the ledger.</div>' +
+    '<div class="facts">' +
+    fact('Location', ctx.loc.name) + fact('Gallery', ctx.gal.name) + fact('Project lead', PEOPLE[it.owner].name) +
+    fact('Start', fmtFull(it.start)) + fact('Finish', fmtFull(it.end)) +
+    (g ? fact('Linked gate', '<span id="pGateLink" style="color:var(--brand);cursor:pointer">'+g.label+' · '+g.name+' →</span>') : fact('Linked gate', 'None')) +
+    '</div></div></div>';
+  h += '<div class="sect"><div class="sect-h"><h3>Project workspace</h3></div><div class="p-cards" style="grid-template-columns:repeat(2,1fr)">' +
+    '<div class="card" style="cursor:pointer" id="goRaid"><b>RAID log</b><div class="kpi-s">Risks, actions, issues and decisions tracked for this project</div></div>' +
+    '<div class="card" style="cursor:pointer" id="goBudget"><b>Budget &amp; spend</b><div class="kpi-s">Approved budget, spending approval process and expense ledger</div></div>' +
+    '</div></div>';
+  return h;
+}
+
+function raidHtml(pd){
+  const F = state.raidFilter || 'All';
+  const cnt = k => pd.raid.filter(r => r.k === k).length;
+  const defs = [['All','All'],['Risk','Risks'],['Action','Actions'],['Issue','Issues'],['Decision','Decisions']];
+  let h = '<div class="fchips">' + defs.map(d =>
+    '<button class="fchip'+(F === d[0] ? ' active' : '')+'" data-f="'+d[0]+'">'+d[1]+'<b>'+(d[0] === 'All' ? pd.raid.length : cnt(d[0]))+'</b></button>').join('') +
+    '<button class="btn secondary sm" style="margin-left:auto" id="newRaid">New entry</button></div>';
+  const rows = pd.raid.filter(r => F === 'All' || r.k === F);
+  h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:88px">Type</th><th>Item</th><th style="width:150px">Owner</th><th style="width:84px">Priority</th><th style="width:90px">Due</th><th style="width:110px">Status</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    const stc = r.st === 'Open' ? 'open' : r.st === 'In progress' ? 'prog' : 'closed';
+    const sc = r.sev === 'High' ? 'var(--danger)' : r.sev === 'Medium' ? 'var(--warning)' : 'var(--fg3)';
+    h += '<tr><td><span class="chip '+r.k.toLowerCase()+'">'+r.k+'</span></td><td>'+r.t+'</td><td>'+PEOPLE[r.own].name+'</td>' +
+      '<td><b style="color:'+sc+';font-weight:600">'+r.sev+'</b></td><td style="color:var(--fg2)">'+fmtD(r.due, true)+'</td><td><span class="chip '+stc+'">'+r.st+'</span></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+
+function budgetHtml(it, pd){
+  const b = budgetOf(pd);
+  const pctS = Math.min(100, b.spent / pd.approved * 100);
+  const pctP = Math.min(100 - pctS, b.pend / pd.approved * 100);
+  let h = '<div class="p-cards">' +
+    kpi('Approved', fmt$(pd.approved), 'Signed off with the gallery gate') +
+    kpi('Spent to date', fmt$(b.spent), pd.exp.filter(e => e.st === 'Approved').length+' expenses posted') +
+    kpi('Awaiting approval', fmt$(b.pend), pd.exp.filter(e => e.st === 'In review' || e.st === 'Submitted').length+' requests in the process', 'warn') +
+    kpi('Remaining', fmt$(b.remain), b.remain < 0 ? 'Over-committed against budget' : 'Available to commit', b.remain < 0 ? 'warn' : 'ok') +
+    '</div>';
+  h += '<div class="sect"><div class="sect-h"><h3>Budget</h3><span class="note">Every expense line is approved before it posts</span></div><div class="card">' +
+    '<div class="meter2"><i style="width:'+pctS+'%;background:var(--brand)"></i><i style="width:'+pctP+'%;background:var(--warning)"></i></div>' +
+    '<div style="display:flex;gap:20px;margin-top:10px;font-size:12px;color:var(--fg2)">' +
+    '<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--brand);margin-right:6px"></i>Spent '+fmt$(b.spent)+'</span>' +
+    '<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--warning);margin-right:6px"></i>Awaiting approval '+fmt$(b.pend)+'</span>' +
+    '<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--bg4);margin-right:6px"></i>Remaining '+fmt$(b.remain)+'</span></div></div></div>';
+  const c = [pd.exp.filter(e => e.st === 'Submitted').length,
+              pd.exp.filter(e => e.st === 'In review' && e.step === 2).length,
+              pd.exp.filter(e => e.st === 'In review' && e.step === 3).length,
+              pd.exp.filter(e => e.st === 'Approved').length];
+  const first = c.findIndex((x,i) => i < 3 && x > 0);
+  const labels = ['Request submitted','Curator review','Director approval','Posted to budget'];
+  h += '<div class="sect"><div class="sect-h"><h3>Spending approval process</h3><span class="note">Up to $5,000: curator approves · above $5,000: Director sign-off</span></div>' +
+    '<div class="card"><div class="steps">';
+  labels.forEach((l,i) => {
+    const cls = first === i ? 'cur' : (first === -1 || i < first) ? 'done' : '';
+    h += '<div class="step '+cls+'"><div class="n">'+(cls === 'done' ? '✓' : i+1)+'</div><div class="sl">'+l+'</div><div class="sc">'+c[i]+(i === 3 ? ' posted' : ' in queue')+'</div></div>';
+  });
+  h += '</div></div></div>';
+  const rows = pd.exp.slice().sort((x,y) => x.date < y.date ? -1 : 1);
+  h += '<div class="sect"><div class="sect-h"><h3>Expenses against approved budget</h3><button class="btn secondary sm" id="newExp">New expense request</button></div>' +
+    '<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:86px">Date</th><th>Expense</th><th style="width:180px">Vendor</th><th class="amt" style="width:110px">Amount</th><th style="width:110px">Status</th><th style="width:110px;text-align:right">Action</th></tr></thead><tbody>';
+  rows.forEach(e => {
+    const stc = e.st === 'Approved' ? 'appr' : e.st === 'In review' ? 'pend' : e.st === 'Returned' ? 'ret' : 'sub';
+    const act = (e.st === 'Submitted' || e.st === 'In review')
+      ? '<button class="btn primary sm" data-exp="'+e.id+'">Approve…</button>'
+      : '<span style="color:var(--fg3);font-size:12px">'+(e.st === 'Approved' ? 'Posted' : 'Returned')+'</span>';
+    h += '<tr><td style="color:var(--fg2)">'+fmtD(e.date, true)+'</td><td>'+e.d+'</td><td style="color:var(--fg2)">'+e.v+'</td>' +
+      '<td class="amt"><b>'+fmt$(e.a)+'</b></td><td><span class="chip '+stc+'">'+e.st+'</span></td><td style="text-align:right">'+act+'</td></tr>';
+  });
+  const tot = rows.filter(e => e.st !== 'Returned').reduce((s,e) => s + e.a, 0);
+  h += '<tr class="total"><td colspan="3">Total against budget</td><td class="amt">'+fmt$(tot)+'</td><td colspan="2"></td></tr>';
+  h += '</tbody></table></div></div>';
+  return h;
+}
+
+function renderProject(){
+  if (!curProject) return;
+  const it = curProject, pd = projectData(it), ctx = projContext(it);
+  const p = PEOPLE[it.owner], b = budgetOf(pd);
+  document.getElementById('pCrumb').innerHTML = 'Locations <span class="chev">›</span> '+ctx.loc.name+' <span class="chev">›</span> '+ctx.gal.name;
+  document.getElementById('pTitle').textContent = it.name;
+  document.getElementById('pSub').textContent = 'Project · '+fmtFull(it.start)+' – '+fmtFull(it.end)+' · '+it.progress+'% complete';
+  document.getElementById('pHeroRight').innerHTML =
+    '<div style="text-align:right"><div class="kpi-l">Project lead</div><div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:6px"><b style="font-size:13px">'+p.name+'</b><div class="avatar" style="background:'+p.c+';margin:0">'+it.owner+'</div></div></div>' +
+    '<div>'+pill(it.status)+'</div>';
+  document.querySelectorAll('#pageProject .ftab').forEach(x => x.classList.toggle('active', x.dataset.tab === curTab));
+  statusInfo.textContent = ctx.loc.name+' · '+ctx.gal.name+' · '+pd.raid.filter(r => r.st !== 'Closed').length+' open RAID items · '+fmt$(pd.approved)+' approved';
+  pBody.innerHTML = curTab === 'raid' ? raidHtml(pd) : curTab === 'budget' ? budgetHtml(it, pd) : overviewHtml(it, pd, ctx, b);
+  pBody.scrollTop = 0;
+  pBody.querySelectorAll('.fchip').forEach(c => c.onclick = () => { state.raidFilter = c.dataset.f; renderProject(); });
+  pBody.querySelectorAll('[data-exp]').forEach(x => x.onclick = () => {
+    const e = pd.exp.find(z => z.id === x.dataset.exp); if (e) openExpDialog(e);
+  });
+  const gl = pBody.querySelector('#pGateLink');
+  if (gl) gl.onclick = () => { if (ctx.gal.gate) state.selected = { type:'gate', id: ctx.gal.gate.id }; closeProject(); };
+  const gr = pBody.querySelector('#goRaid');   if (gr) gr.onclick = () => { curTab = 'raid'; renderProject(); };
+  const gb = pBody.querySelector('#goBudget'); if (gb) gb.onclick = () => { curTab = 'budget'; renderProject(); };
+  const nr = pBody.querySelector('#newRaid');
+  if (nr) nr.onclick = () => { pd.raid.push({ k:'Action', t:'New entry · add details', sev:'Medium', st:'Open', due: isoAdd(TODAY, 14), own: it.owner }); renderProject(); };
+  const ne = pBody.querySelector('#newExp');
+  if (ne) ne.onclick = openExpForm;
+}
+
+/* ---- expense approval dialog ---- */
+const scrimExp = document.getElementById('scrimExp');
+function syncOptsExp(){ scrimExp.querySelectorAll('.opt').forEach(o => o.classList.toggle('sel', o.querySelector('input').checked)); }
+function openExpDialog(e){
+  curExp = e;
+  document.getElementById('expTitle').textContent = e.d;
+  document.getElementById('expSub').textContent = fmt$(e.a)+' · '+e.v+' · requested by '+PEOPLE[e.by].name+' on '+fmtFull(e.date);
+  scrimExp.style.display = 'flex'; scrimExp.classList.add('show');
+  syncOptsExp();
+  document.getElementById('expNote').focus();
+}
+function closeDialogExp(){ scrimExp.style.display = 'none'; scrimExp.classList.remove('show'); }
+scrimExp.querySelectorAll('.opt').forEach(o => o.addEventListener('change', syncOptsExp));
+document.getElementById('expCancel').onclick = closeDialogExp;
+scrimExp.onclick = e => { if (e.target === scrimExp) closeDialogExp(); };
+document.getElementById('expConfirm').onclick = () => {
+  if (curExp){
+    const v = scrimExp.querySelector('input[name=expdec]:checked').value;
+    curExp.st = v;
+    if (v === 'Approved') curExp.step = 4;
+    if (v === 'In review') curExp.step = 3;
+  }
+  closeDialogExp(); renderProject();
+};
+
+/* ================= Gate decision screen (committee review) ================= */
+const pageGate = document.getElementById('pageGate');
+const gBody = document.getElementById('gBody');
+let curGate = null;
+
+function gateOpt(v, t, d, sel){
+  return '<label class="opt'+(sel ? ' sel' : '')+'"><input type="radio" name="dec" value="'+v+'"'+(sel ? ' checked' : '')+'>' +
+    '<span><span class="ot">'+t+'</span><span class="od">'+d+'</span></span><span class="chk">✓</span></label>';
+}
+function openGateScreen(id){
+  const g = findGate(id);
+  if (!g) return;
+  let pr = null, gal = null;
+  PROJECTS.forEach(p => p.phases.forEach(ph => { if (ph.gate && ph.gate.id === id){ pr = p; gal = ph; } }));
+  if (!pr) return;
+  curGate = { g, pr, gal };
+  workspaceEl.classList.add('hidden'); commandbarEl.classList.add('hidden');
+  pageGate.style.display = 'flex';
+  renderGate();
+}
+function closeGateScreen(){
+  pageGate.style.display = 'none';
+  workspaceEl.classList.remove('hidden'); commandbarEl.classList.remove('hidden');
+  curGate = null;
+  render();
+}
+document.getElementById('gBack').onclick = closeGateScreen;
+
+function renderGate(){
+  const { g, pr, gal } = curGate;
+  const badge = document.getElementById('gBadge');
+  badge.textContent = g.label;
+  badge.style.background = g.status === 'passed' ? 'var(--success)' : g.status === 'review' ? 'var(--warning)' : 'var(--bg4)';
+  badge.style.color = g.status === 'upcoming' ? 'var(--fg1)' : '#fff';
+  document.getElementById('gCrumb').innerHTML = 'Locations <span class="chev">›</span> '+pr.name+' <span class="chev">›</span> '+gal.name+' <span class="chev">›</span> <b>'+g.label+' decision</b>';
+  document.getElementById('gTitle').textContent = g.name;
+  document.getElementById('gSub').textContent = 'Stage gate · '+gal.name+' · decision due '+fmtFull(g.date);
+  document.getElementById('gHeroRight').innerHTML = '<div style="text-align:right"><div class="kpi-l">Review forum</div>' +
+    '<div style="font-size:13px;margin-top:4px">'+(g.forum || 'Committee review · '+fmtFull(g.date))+'</div></div>';
+  statusInfo.textContent = pr.name+' · '+gal.name+' · gate '+g.label+' · '+g.name;
+
+  let left = '';
+  if (g.status === 'review'){
+    left += '<div class="card"><div class="sect-h" style="margin-bottom:8px"><h3>Gate readiness</h3><b style="font-size:16px">'+g.readiness+'%</b></div>' +
+      '<div class="meter"><i style="width:'+g.readiness+'%"></i></div>' +
+      '<div style="font-size:12px;color:var(--fg2);margin-top:10px">Gate owner · '+PEOPLE[g.owner].name+' · criteria passing today</div></div>';
+  }
+  if (g.status === 'passed'){
+    left += '<div class="card"><div class="sect-h" style="margin-bottom:4px"><h3>Recorded decision</h3></div>' +
+      '<div class="kv"><span class="k">Outcome</span><span class="v" style="color:var(--success)">'+g.decision+'</span></div>' +
+      '<div class="kv"><span class="k">Recorded</span><span class="v">'+g.by+'</span></div></div>';
+    if (g.note) left += '<div class="sect"><div class="prev-decision">'+g.note+'</div></div>';
+  }
+  if (g.status === 'upcoming'){
+    left += '<div class="card"><div class="kv"><span class="k">Scheduled</span><span class="v">'+fmtFull(g.date)+'</span></div>' +
+      '<div class="kv"><span class="k">Location</span><span class="v">'+pr.name+'</span></div>' +
+      '<div class="kv"><span class="k">Gallery</span><span class="v">'+gal.name+'</span></div></div>';
+  }
+  if (g.criteria){
+    left += '<div class="sect"><div class="sect-h"><h3>Exit criteria</h3></div><div class="card">';
+    const ic = { pass:'✓', fail:'✕', pending:'…' };
+    g.criteria.forEach(c => {
+      left += '<div class="crit '+c.s+'"><span class="ic">'+ic[c.s]+'</span><span class="t">'+c.t+(c.v ? '<span class="note">'+c.v+'</span>' : '')+'</span></div>';
+    });
+    left += '</div></div>';
+  }
+  /* committee briefing: RAID + budget posture of the gallery's projects */
+  const kids = gal.children || [];
+  let tApp = 0, tSpent = 0, tPend = 0, tRaid = 0, rows = '';
+  kids.forEach(ch => {
+    const pd = projectData(ch), b = budgetOf(pd);
+    const openRaid = pd.raid.filter(r => r.st !== 'Closed').length;
+    tApp += pd.approved; tSpent += b.spent; tPend += b.pend; tRaid += openRaid;
+    const sPct = Math.min(100, b.spent / pd.approved * 100);
+    const pPct = Math.min(100 - sPct, b.pend / pd.approved * 100);
+    rows += '<div class="prow"><div style="width:44%;min-width:0">' +
+      '<div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+ch.name+'</div>' +
+      '<div style="margin-top:3px">'+pill(ch.status)+' <span style="font-size:11px;color:var(--fg2);margin-left:6px">'+openRaid+' open RAID</span></div></div>' +
+      '<div style="flex:1;margin-left:16px">' +
+      '<div class="meter2"><i style="width:'+sPct+'%;background:var(--brand)"></i><i style="width:'+pPct+'%;background:var(--warning)"></i></div>' +
+      '<div style="font-size:11px;color:var(--fg3);margin-top:3px">'+fmt$(b.spent)+' spent · '+fmt$(b.pend)+' awaiting · '+fmt$(pd.approved)+' approved</div></div></div>';
+  });
+  left += '<div class="sect"><div class="sect-h"><h3>Committee briefing · '+gal.name+'</h3><span class="note">'+kids.length+' projects · '+tRaid+' open RAID items</span></div>' +
+    '<div class="card">' + rows +
+    '<div class="kv" style="border-top:1px solid var(--stroke);margin-top:4px;padding-top:10px"><span class="k">Gallery totals</span><span class="v">'+fmt$(tSpent)+' spent · '+fmt$(tPend)+' awaiting approval · '+fmt$(tApp)+' approved</span></div></div></div>';
+
+  let right = '';
+  if (g.status === 'review'){
+    right = '<div class="card"><div class="sect-h" style="margin-bottom:8px"><h3>Decision</h3></div>' +
+      gateOpt('Approved', 'Approve', 'Exit criteria met. Proceed as planned.', true) +
+      gateOpt('Conditional go', 'Conditional go', 'Proceed with named conditions and a follow-up check.') +
+      gateOpt('Hold', 'Hold', 'Stay in the current stage. Re-review within 30 days.') +
+      gateOpt('Recycle', 'Recycle', 'Return to a prior stage with a revised plan.') +
+      '<div class="dlg-sec" style="margin-top:14px">Rationale</div>' +
+      '<textarea class="dlg" id="gNote" placeholder="Optional context for the decision record"></textarea>' +
+      '<div class="dlg-actions" style="margin-top:16px"><button class="btn secondary" id="gCancel">Cancel</button><button class="btn primary" id="gConfirm">Confirm decision</button></div></div>';
+  } else {
+    right = '<div class="card"><div class="sect-h" style="margin-bottom:8px"><h3>Decision</h3></div>' +
+      '<div style="font-size:13px;color:var(--fg2);line-height:1.55">' +
+      (g.status === 'passed'
+        ? 'The decision for this gate was recorded by the Exhibitions committee: <b style="color:var(--success)">'+g.decision+'</b>.'
+        : 'The decision window opens '+fmtFull(g.date)+'. The committee records the outcome from this screen once the review is in session.') +
+      '</div></div>';
+  }
+  gBody.innerHTML = '<div class="gate-cols"><div>'+left+'</div><div>'+right+'</div></div>';
+  gBody.scrollTop = 0;
+  gBody.querySelectorAll('.opt input').forEach(r => r.addEventListener('change', () => {
+    gBody.querySelectorAll('.opt').forEach(x => x.classList.toggle('sel', x.querySelector('input').checked));
+  }));
+  const gc = gBody.querySelector('#gConfirm');
+  if (gc) gc.onclick = () => {
+    g.status = 'passed';
+    g.decision = gBody.querySelector('input[name=dec]:checked').value;
+    g.by = 'Nov 18, 2026 · Exhibitions committee';
+    const note = gBody.querySelector('#gNote').value.trim();
+    if (note) g.note = note;
+    state.selected = { type:'gate', id: g.id };
+    closeGateScreen();
+  };
+  const gx = gBody.querySelector('#gCancel');
+  if (gx) gx.onclick = closeGateScreen;
+}
+
+/* ================= Expense request form (line items) ================= */
+const scrimForm = document.getElementById('scrimForm');
+const fLines = document.getElementById('fLines');
+function liRow(){
+  return '<tr><td><input class="tinp li-d" type="text" placeholder="e.g. 4 vitrines, museum-grade glass"></td>' +
+    '<td><input class="tinp li-a" type="number" min="0" step="50" placeholder="0" style="text-align:right"></td>' +
+    '<td style="text-align:right"><button class="li-x" title="Remove line" type="button">✕</button></td></tr>';
+}
+function formTotal(){
+  let t = 0;
+  scrimForm.querySelectorAll('.li-a').forEach(i => { const v = parseFloat(i.value); if (!isNaN(v) && v > 0) t += v; });
+  return Math.round(t);
+}
+function updateFormTotal(){
+  const t = formTotal();
+  document.getElementById('fTotal').textContent = fmt$(t);
+  document.getElementById('fTotal').style.color = '';
+  const b = budgetOf(projectData(curProject));
+  const hint = document.getElementById('fHint');
+  if (t > b.remain){
+    hint.textContent = 'Exceeds the '+fmt$(b.remain)+' remaining budget · will flag for Director review';
+    hint.style.color = 'var(--danger)';
+  } else {
+    hint.textContent = 'Within the '+fmt$(b.remain)+' remaining budget · up to $5,000 curator approval, above routes to the Director';
+    hint.style.color = 'var(--fg2)';
+  }
+}
+function openExpForm(){
+  if (!curProject) return;
+  document.getElementById('frmSub').textContent = curProject.name+' · '+projContext(curProject).gal.name;
+  document.getElementById('fDesc').value = '';
+  document.getElementById('fVendor').value = '';
+  document.getElementById('fBy').value = PEOPLE[curProject.owner].name;
+  document.getElementById('fNote').value = '';
+  fLines.innerHTML = liRow() + liRow();
+  updateFormTotal();
+  scrimForm.style.display = 'flex'; scrimForm.classList.add('show');
+  document.getElementById('fDesc').focus();
+}
+function closeExpForm(){ scrimForm.style.display = 'none'; scrimForm.classList.remove('show'); }
+document.getElementById('addLine').onclick = () => fLines.insertAdjacentHTML('beforeend', liRow());
+fLines.addEventListener('input', updateFormTotal);
+fLines.addEventListener('click', e => {
+  if (e.target.classList.contains('li-x')){
+    if (fLines.querySelectorAll('tr').length > 1) e.target.closest('tr').remove();
+    updateFormTotal();
+  }
+});
+document.getElementById('frmCancel').onclick = closeExpForm;
+scrimForm.onclick = e => { if (e.target === scrimForm) closeExpForm(); };
+document.getElementById('frmSubmit').onclick = () => {
+  const t = formTotal();
+  if (t <= 0){ document.getElementById('fTotal').style.color = 'var(--danger)'; return; }
+  const pd = projectData(curProject);
+  const desc = document.getElementById('fDesc').value.trim();
+  const ven = document.getElementById('fVendor').value.trim();
+  const firstLine = fLines.querySelector('.li-d') ? fLines.querySelector('.li-d').value.trim() : '';
+  pd.exp.push({ id: curProject.id+'-e'+pd.exp.length+'-'+Math.floor(Math.random()*999),
+    d: desc || firstLine || 'New expense request',
+    v: ven || document.getElementById('fLine').value,
+    a: t, date: TODAY, st: 'Submitted', step: 1, by: curProject.owner,
+    note: document.getElementById('fNote').value.trim() || undefined });
+  closeExpForm();
+  curTab = 'budget';
+  renderProject();
+};
+
+/* Escape closes the top-most layer */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (scrimExp.style.display === 'flex') closeDialogExp();
+  else if (scrimForm.style.display === 'flex') closeExpForm();
+  else if (pageGate.style.display === 'flex') closeGateScreen();
+  else if (pageProject.style.display === 'flex') closeProject();
+});
+
+/* ================= Commands ================= */
+document.querySelectorAll('#zoomSeg button').forEach(b => {
+  b.onclick = () => { state.zoom = b.dataset.z; render(); };
+});
+const btnBase = document.getElementById('btnBase');
+btnBase.classList.add('on');
+btnBase.onclick = () => { state.baseline = !state.baseline; btnBase.classList.toggle('on', state.baseline); btnBase.classList.toggle('off', !state.baseline); render(); };
+
+/* ================= Master render ================= */
+function render(){
+  const sl = tlScroll.scrollLeft, st = tlScroll.scrollTop;
+  tlInner.style.width = TOTAL_DAYS * DW() + 'px';
+  buildGridLines();
+  buildGateLane();
+  buildTimeHead();
+  buildRows();
+  renderDetails();
+  document.querySelectorAll('#zoomSeg button').forEach(b => b.classList.toggle('active', b.dataset.z === state.zoom));
+  statusInfo.textContent = PROJECTS.length + ' locations · ' + visibleItems().length + ' records';
+  tlScroll.scrollLeft = sl; tlScroll.scrollTop = st;
+}
+
+/* vertical scroll sync: timeline drives left grid */
+tlScroll.addEventListener('scroll', () => {
+  gridBody.scrollTop = tlScroll.scrollTop;
+});
+
+/* boot */
+render();
+tlScroll.scrollLeft = Math.max(0, X(TODAY) - tlScroll.clientWidth * 0.35);
+</script>
+</body>
+</html>

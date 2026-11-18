@@ -1,0 +1,302 @@
+{
+  "publisherPrefix": "muse",
+  "choices": [
+    {
+      "name": "muse_recordstatus",
+      "display": "Record status",
+      "options": [
+        [100000000, "Not started"],
+        [100000001, "In progress"],
+        [100000002, "At risk"],
+        [100000003, "Complete"],
+        [100000004, "Upcoming"]
+      ]
+    },
+    {
+      "name": "muse_gatestatus",
+      "display": "Gate status",
+      "options": [
+        [100000000, "Upcoming"],
+        [100000001, "In review"],
+        [100000002, "Passed"],
+        [100000003, "Failed"]
+      ]
+    },
+    {
+      "name": "muse_gatedecision",
+      "display": "Gate decision",
+      "options": [
+        [100000000, "Approved"],
+        [100000001, "Conditional go"],
+        [100000002, "Hold"],
+        [100000003, "Recycle"]
+      ]
+    },
+    {
+      "name": "muse_raidtype",
+      "display": "RAID type",
+      "options": [
+        [100000000, "Risk"],
+        [100000001, "Action"],
+        [100000002, "Issue"],
+        [100000003, "Decision"]
+      ]
+    },
+    {
+      "name": "muse_raidstatus",
+      "display": "RAID status",
+      "options": [
+        [100000000, "Open"],
+        [100000001, "In progress"],
+        [100000002, "Closed"]
+      ]
+    },
+    {
+      "name": "muse_priority",
+      "display": "Priority",
+      "options": [
+        [100000000, "High"],
+        [100000001, "Medium"],
+        [100000002, "Low"]
+      ]
+    },
+    {
+      "name": "muse_expensestatus",
+      "display": "Expense status",
+      "options": [
+        [100000000, "Submitted"],
+        [100000001, "In review"],
+        [100000002, "Approved"],
+        [100000003, "Returned"]
+      ]
+    },
+    {
+      "name": "muse_budgetline",
+      "display": "Budget line",
+      "options": [
+        [100000000, "Fabrication & casework"],
+        [100000001, "AV & media"],
+        [100000002, "Art handling & logistics"],
+        [100000003, "Interpretation & graphics"],
+        [100000004, "Insurance"],
+        [100000005, "Conservation"],
+        [100000006, "Other"]
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "schemaName": "muse_location",
+      "displayName": "Location",
+      "displayCollection": "Locations",
+      "entitySet": "muse_locations",
+      "description": "A museum site (e.g. Main Building, East Wing, North Annex).",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Location" },
+      "attributes": [
+        { "schemaName": "muse_code", "displayName": "Code", "type": "string", "maxLength": 20 },
+        { "schemaName": "muse_colorhex", "displayName": "Color (hex)", "type": "string", "maxLength": 7 },
+        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" },
+        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
+        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
+        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 }
+      ]
+    },
+    {
+      "schemaName": "muse_gallery",
+      "displayName": "Gallery",
+      "displayCollection": "Galleries",
+      "entitySet": "muse_galleries",
+      "description": "A gallery within a location; carries the programme's exit gates.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Gallery" },
+      "attributes": [
+        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" },
+        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
+        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
+        { "schemaName": "muse_baselinestart", "displayName": "Baseline start", "type": "date" },
+        { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
+        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 }
+      ]
+    },
+    {
+      "schemaName": "muse_project",
+      "displayName": "Project",
+      "displayCollection": "Projects",
+      "entitySet": "muse_projects",
+      "description": "A delivery project within a gallery.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Project" },
+      "attributes": [
+        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" },
+        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
+        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
+        { "schemaName": "muse_baselinestart", "displayName": "Baseline start", "type": "date" },
+        { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
+        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 },
+        { "schemaName": "muse_budgetapproved", "displayName": "Approved budget", "type": "money" }
+      ]
+    },
+    {
+      "schemaName": "muse_gate",
+      "displayName": "Gate",
+      "displayCollection": "Gates",
+      "entitySet": "muse_gates",
+      "description": "A stage-gate review on a gallery (G1 design, G2 fabrication, G3 install/opening).",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Gate" },
+      "attributes": [
+        { "schemaName": "muse_label", "displayName": "Gate label", "type": "string", "maxLength": 10 },
+        { "schemaName": "muse_scheduledate", "displayName": "Decision due", "type": "date" },
+        { "schemaName": "muse_gatestatus", "displayName": "Status", "type": "choice", "optionSet": "muse_gatestatus" },
+        { "schemaName": "muse_readiness", "displayName": "Readiness (%)", "type": "int", "min": 0, "max": 100 },
+        { "schemaName": "muse_gatedecision", "displayName": "Decision", "type": "choice", "optionSet": "muse_gatedecision" },
+        { "schemaName": "muse_decisiondate", "displayName": "Decision date", "type": "date" },
+        { "schemaName": "muse_decisionby", "displayName": "Decision recorded by", "type": "string", "maxLength": 200 },
+        { "schemaName": "muse_forum", "displayName": "Review forum", "type": "string", "maxLength": 200 },
+        { "schemaName": "muse_criterianote", "displayName": "Exit criteria", "type": "memo", "maxLength": 2000 }
+      ]
+    },
+    {
+      "schemaName": "muse_raiditem",
+      "displayName": "RAID Item",
+      "displayCollection": "RAID Items",
+      "entitySet": "muse_raiditems",
+      "description": "A RAID log entry (Risk / Action / Issue / Decision) on a project.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "RAID item" },
+      "attributes": [
+        { "schemaName": "muse_raidtype", "displayName": "Type", "type": "choice", "optionSet": "muse_raidtype" },
+        { "schemaName": "muse_priority", "displayName": "Priority", "type": "choice", "optionSet": "muse_priority" },
+        { "schemaName": "muse_raidstatus", "displayName": "Status", "type": "choice", "optionSet": "muse_raidstatus" },
+        { "schemaName": "muse_duedate", "displayName": "Due", "type": "date" },
+        { "schemaName": "muse_details", "displayName": "Details", "type": "memo", "maxLength": 2000 }
+      ]
+    },
+    {
+      "schemaName": "muse_expense",
+      "displayName": "Expense",
+      "displayCollection": "Expenses",
+      "entitySet": "muse_expenses",
+      "description": "A spend request against a project's approved budget.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Expense" },
+      "attributes": [
+        { "schemaName": "muse_vendor", "displayName": "Vendor", "type": "string", "maxLength": 100 },
+        { "schemaName": "muse_budgetline", "displayName": "Budget line", "type": "choice", "optionSet": "muse_budgetline" },
+        { "schemaName": "muse_amount", "displayName": "Amount", "type": "money" },
+        { "schemaName": "muse_expensedate", "displayName": "Expense date", "type": "date" },
+        { "schemaName": "muse_expensestatus", "displayName": "Status", "type": "choice", "optionSet": "muse_expensestatus" },
+        { "schemaName": "muse_approvalstep", "displayName": "Approval step", "type": "int", "min": 0, "max": 4 },
+        { "schemaName": "muse_justification", "displayName": "Justification", "type": "memo", "maxLength": 2000 }
+      ]
+    },
+    {
+      "schemaName": "muse_expenseline",
+      "displayName": "Expense Line",
+      "displayCollection": "Expense Lines",
+      "entitySet": "muse_expenselines",
+      "description": "A line item of an expense request.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Expense line" },
+      "attributes": [
+        { "schemaName": "muse_lineamount", "displayName": "Line amount", "type": "money" }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "schemaName": "muse_location_galleries",
+      "referenced": "muse_location",
+      "referencing": "muse_gallery",
+      "lookupSchemaName": "muse_LocationId",
+      "lookupLogical": "muse_locationid",
+      "lookupDisplay": "Location",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_gallery_projects",
+      "referenced": "muse_gallery",
+      "referencing": "muse_project",
+      "lookupSchemaName": "muse_GalleryId",
+      "lookupLogical": "muse_galleryid",
+      "lookupDisplay": "Gallery",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_gallery_gates",
+      "referenced": "muse_gallery",
+      "referencing": "muse_gate",
+      "lookupSchemaName": "muse_GalleryId",
+      "lookupLogical": "muse_galleryid",
+      "lookupDisplay": "Gallery",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_project_raiditems",
+      "referenced": "muse_project",
+      "referencing": "muse_raiditem",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_project_expenses",
+      "referenced": "muse_project",
+      "referencing": "muse_expense",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_expense_expenselines",
+      "referenced": "muse_expense",
+      "referencing": "muse_expenseline",
+      "lookupSchemaName": "muse_ExpenseId",
+      "lookupLogical": "muse_expenseid",
+      "lookupDisplay": "Expense",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "SystemUser_muse_project_owner",
+      "referenced": "systemuser",
+      "referencing": "muse_project",
+      "lookupSchemaName": "muse_Owner",
+      "lookupLogical": "muse_owner",
+      "lookupDisplay": "Project lead",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "SystemUser_muse_gate_owner",
+      "referenced": "systemuser",
+      "referencing": "muse_gate",
+      "lookupSchemaName": "muse_GateOwner",
+      "lookupLogical": "muse_gateowner",
+      "lookupDisplay": "Gate owner",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "SystemUser_muse_raiditem_owner",
+      "referenced": "systemuser",
+      "referencing": "muse_raiditem",
+      "lookupSchemaName": "muse_RaidOwner",
+      "lookupLogical": "muse_raidowner",
+      "lookupDisplay": "Owner",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "SystemUser_muse_expense_requestedby",
+      "referenced": "systemuser",
+      "referencing": "muse_expense",
+      "lookupSchemaName": "muse_RequestedBy",
+      "lookupLogical": "muse_requestedby",
+      "lookupDisplay": "Requested by",
+      "required": false,
+      "cascade": false
+    }
+  ]
+}
