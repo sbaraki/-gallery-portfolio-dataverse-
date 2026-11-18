@@ -17,10 +17,17 @@ of the timeline + record screens happens here next (see `../docs/app-strategy.md
 ```bash
 cd code-app
 npm run build     # copies ../app -> ./dist (the code app's buildPath)
-pac code push -env https://ts-htg-project-dev.crm3.dynamics.com -s dataversepmo   # publish + associate with the solution
+pac code push -env https://ts-htg-project-dev.crm3.dynamics.com   # publish (play URL is printed)
 pac code list     # lists code apps in the active (DEV) environment
 npm run serve     # local preview of the current build at http://localhost:8080/
 ```
+
+Associating the app with the **dataversepmo** solution is a portal step (the .NET pac `-s` flag
+takes a name and does not reliably add the app; per Microsoft Learn, use the maker portal or the
+npm-based CLI with the solution **GUID**):
+
+- make.powerapps.com → **Solutions** → **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
+- or with the npm-based CLI: `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92` (dataversepmo's solutionid; GUID, not the name)
 
 For local development with live data connections, use `pac code run` (serves the app locally with
 connection loading; the npm-based CLI `npx power-apps ...` has the newest features).

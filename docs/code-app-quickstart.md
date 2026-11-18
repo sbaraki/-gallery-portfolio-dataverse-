@@ -37,14 +37,17 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 6. Local dev loop: `npm run serve` in `code-app/` (the app at http://localhost:8080/) or `pac code run`
    for live connections; the app authenticates with your Entra ID against the DEV org and reads the
    seeded rows.
-7. Publish + package: `pac code push -env https://ts-htg-project-dev.crm3.dynamics.com -s dataversepmo`
-   — the `-s` associates the code app with the **dataversepmo** solution, so the next
-   `pac solution export` includes it.
+7. Publish: `pac code push -env https://ts-htg-project-dev.crm3.dynamics.com` — prints the play URL.
+8. Package into the solution (per Microsoft Learn's ALM-for-code-apps doc, the .NET pac `-s` flag
+   doesn't reliably associate; use the portal or the npm CLI with the solution GUID):
+   - portal: Solutions → **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
+   - or npm-based CLI: `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92` (dataversepmo's solutionid)
+   After that, `pac solution export --name dataversepmo` includes the app.
 
 ## Verify
 
 - `pac code list` shows **Gallery Portfolio**
-- make.powerapps.com → DEV → **Solutions** → **dataverse-pmo**: the code app is a component (type 80)
+- make.powerapps.com → DEV → **Solutions** → **dataverse-pmo**: the code app is listed as a component
   alongside the 7 tables / 8 choices / 10 relationships.
 - `.\scripts\verify-env.ps1` still passes (schema checks are unchanged).
 - **Apps** → play **Gallery Portfolio**; sign in; the Gantt renders the seeded locations, galleries,

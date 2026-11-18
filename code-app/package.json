@@ -6,6 +6,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "serve": "node ../app/scripts/serve.mjs 8080",
-    "push": "pac code push -env https://ts-htg-project-dev.crm3.dynamics.com -s dataversepmo"
+    "push": "pac code push -env https://ts-htg-project-dev.crm3.dynamics.com"
   }
 }
