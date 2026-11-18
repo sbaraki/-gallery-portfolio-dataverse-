@@ -6,7 +6,7 @@ One home for environment URLs (shared with the `exhibition-pmo` project):
 
 | Alias | URL | Use |
 |---|---|---|
-| DEV | https://ts-htg-project-dev.crm3.dynamics.com | All iteration: schema deploy, seed, verify, app testing |
+| DEV | https://ts-htg-project-dev.crm3.dynamics.com | All iteration: schema deploy, seed, verify, app testing. Portal environment id `17188f6d-4198-eb4e-9baf-fcb9e49785f3`; WhoAmI OrganizationId `05e099db-27d9-f111-84db-6045bd5bd6f2` (pin with `-ExpectOrgId`) — same environment, two ids |
 | PROD | https://exhibitions.crm3.dynamics.com | Managed environment; receives reviewed releases only |
 
 Rules: every mutating script targets **DEV only** — `deploy-schema.ps1`, `seed-data.ps1` and

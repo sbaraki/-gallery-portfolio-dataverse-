@@ -13,10 +13,10 @@ Connections are created interactively, per environment, on first use. They canno
 
 ## Licensing checkpoints (why tomorrow's test is free but PROD may not be)
 
-- **Dataverse connector in flows + the code app**: premium. Covered by Power Apps per-user or per-app plans. Your DEV environment with a developer plan covers building and testing solo.
+- **Dataverse connector in flows + the code app**: premium. **Confirmed 2026-11-18: all users have premium licenses**, so per-user licensing covers the code app and the flows — no per-app plan needed. The DEV environment with a developer plan covers building and testing solo.
 - **Approvals**: included with Office 365 (E1+) licenses for users who only respond to approvals. Makers building approval flows need Power Automate licensing (free seeded plans exist with limits).
 - **Teams adaptive cards**: users need Teams; no extra Power Platform license to receive.
-- **The real cost question for PROD**: how many museum staff need the code app (per-app plan is usually cheapest for a single-app scenario) and who needs to run flows vs just respond.
+- **PROD cost question — answered**: premium is already assigned to all users, so PROD just reuses the same per-user licensing; no per-app plan required for the single code app.
 
 ## Practical tips
 
