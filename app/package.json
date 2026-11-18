@@ -1,0 +1,12 @@
+{
+  "name": "gallery-portfolio-gantt-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Gantt roadmap app: locations -> galleries -> projects with a gate lane. Plain HTML/JS/CSS, no Dataverse, no build step.",
+  "scripts": {
+    "serve": "node scripts/serve.mjs",
+    "seed": "node scripts/from-seed.mjs",
+    "test": "node --test"
+  }
+}

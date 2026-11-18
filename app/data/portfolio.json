@@ -1,0 +1,241 @@
+{
+  "generatedFrom": "data/seed.json",
+  "locations": [
+    {
+      "id": "loc-main",
+      "name": "Main Building",
+      "code": "MB",
+      "color": "#3E85D6",
+      "status": 100000001,
+      "start": "2026-01-05",
+      "end": "2027-06-11",
+      "progress": 62
+    },
+    {
+      "id": "loc-east",
+      "name": "East Wing",
+      "code": "EW",
+      "color": "#5FA53C",
+      "status": 100000001,
+      "start": "2026-01-05",
+      "end": "2027-01-08",
+      "progress": 85
+    },
+    {
+      "id": "loc-annex",
+      "name": "North Annex",
+      "code": "NA",
+      "color": "#E0695A",
+      "status": 100000002,
+      "start": "2026-03-02",
+      "end": "2027-05-28",
+      "progress": 38
+    }
+  ],
+  "galleries": [
+    {
+      "id": "gal-205",
+      "name": "Gallery 205 · Modern & Contemporary",
+      "locationId": "loc-main",
+      "status": 100000003,
+      "start": "2026-03-02",
+      "end": "2026-05-29",
+      "progress": 100
+    },
+    {
+      "id": "gal-408",
+      "name": "Gallery 408 · Special Exhibitions",
+      "locationId": "loc-main",
+      "status": 100000001,
+      "start": "2026-09-28",
+      "end": "2027-01-29",
+      "baselineEnd": "2026-12-18",
+      "progress": 64
+    },
+    {
+      "id": "gal-e214",
+      "name": "Gallery E2-14 · Sculpture Court",
+      "locationId": "loc-east",
+      "status": 100000003,
+      "start": "2026-04-06",
+      "end": "2026-08-14",
+      "progress": 100
+    },
+    {
+      "id": "gal-e308",
+      "name": "Gallery E3-08 · New Media",
+      "locationId": "loc-east",
+      "status": 100000001,
+      "start": "2026-08-17",
+      "end": "2026-11-27",
+      "progress": 82
+    },
+    {
+      "id": "gal-sga",
+      "name": "Study Gallery A",
+      "locationId": "loc-annex",
+      "status": 100000003,
+      "start": "2026-04-20",
+      "end": "2026-07-31",
+      "progress": 100
+    },
+    {
+      "id": "gal-vis",
+      "name": "Visible Storage Gallery",
+      "locationId": "loc-annex",
+      "status": 100000001,
+      "start": "2026-08-03",
+      "end": "2027-02-26",
+      "baselineEnd": "2026-12-24",
+      "progress": 45
+    }
+  ],
+  "projects": [
+    {
+      "id": "prj-408-install",
+      "name": "Install & AV integration",
+      "galleryId": "gal-408",
+      "status": 100000001,
+      "start": "2026-09-28",
+      "end": "2026-11-27",
+      "progress": 78,
+      "budget": 142000
+    },
+    {
+      "id": "prj-408-mockup",
+      "name": "Mock-up & lighting pilot",
+      "galleryId": "gal-408",
+      "status": 100000002,
+      "start": "2026-10-19",
+      "end": "2026-12-18",
+      "progress": 55,
+      "budget": 96000
+    },
+    {
+      "id": "prj-205-casebuild",
+      "name": "Case build & mounts",
+      "galleryId": "gal-205",
+      "status": 100000003,
+      "start": "2026-03-02",
+      "end": "2026-05-29",
+      "progress": 100,
+      "budget": 60000
+    },
+    {
+      "id": "prj-e308-media",
+      "name": "Media installation",
+      "galleryId": "gal-e308",
+      "status": 100000001,
+      "start": "2026-10-19",
+      "end": "2026-11-27",
+      "progress": 70,
+      "budget": 118000
+    },
+    {
+      "id": "prj-e308-proto",
+      "name": "Prototype & visitor testing",
+      "galleryId": "gal-e308",
+      "status": 100000003,
+      "start": "2026-08-17",
+      "end": "2026-10-16",
+      "progress": 100,
+      "budget": 45000
+    },
+    {
+      "id": "prj-vis-mne",
+      "name": "Enabling works & M&E",
+      "galleryId": "gal-vis",
+      "status": 100000001,
+      "start": "2026-08-03",
+      "end": "2026-12-18",
+      "progress": 90,
+      "budget": 176000
+    },
+    {
+      "id": "prj-vis-fitout",
+      "name": "Fit-out phase 1",
+      "galleryId": "gal-vis",
+      "status": 100000002,
+      "start": "2027-01-04",
+      "end": "2027-02-26",
+      "progress": 20,
+      "budget": 88000
+    }
+  ],
+  "gates": [
+    {
+      "id": "gate-205",
+      "name": "Design development gate",
+      "label": "G1",
+      "galleryId": "gal-205",
+      "due": "2026-05-29",
+      "status": 100000002,
+      "readiness": 100,
+      "decision": 100000000,
+      "decisionDate": "2026-05-27",
+      "decisionBy": "May 27, 2026 · Exhibitions committee",
+      "forum": "Exhibitions committee · May 29, 2026, 09:00",
+      "criteriaNote": "Concept design approved by curatorial panel · Interpretation plan signed off · Budget confirmed at $60,000"
+    },
+    {
+      "id": "gate-408",
+      "name": "Installation readiness gate",
+      "label": "G3",
+      "galleryId": "gal-408",
+      "due": "2027-01-29",
+      "status": 100000001,
+      "readiness": 68,
+      "forum": "Exhibitions committee · Jan 29, 2027, 09:00",
+      "criteriaNote": "Visitor pilot NPS of 45 or higher (pass, NPS 48) · Snag list: zero critical items (pending) · Operations & maintenance manual (fail, 2 of 5 sections) · Security & insurance sign-off (pass) · Gallery readiness 80% (pending, 72% today)"
+    },
+    {
+      "id": "gate-e214",
+      "name": "Fabrication gate",
+      "label": "G2",
+      "galleryId": "gal-e214",
+      "due": "2026-08-14",
+      "status": 100000002,
+      "readiness": 100,
+      "decision": 100000000,
+      "decisionDate": "2026-08-12",
+      "decisionBy": "Aug 12, 2026 · Exhibitions committee",
+      "forum": "Exhibitions committee · Aug 14, 2026, 09:00",
+      "criteriaNote": "All mounts fabricated and signed off by registrar · Courtyard environmental checks passed"
+    },
+    {
+      "id": "gate-e308",
+      "name": "Opening readiness gate",
+      "label": "G3",
+      "galleryId": "gal-e308",
+      "due": "2026-12-08",
+      "status": 100000001,
+      "readiness": 74,
+      "forum": "Exhibitions committee · Dec 8, 2026, 09:00",
+      "criteriaNote": "Interactive uptime 99.5% in soak tests (pending, 99.1%) · Front-of-house walkthrough complete (pass) · Media content QC 100% (pass) · Gallery readiness 80% (74% today)"
+    },
+    {
+      "id": "gate-sga",
+      "name": "Design development gate",
+      "label": "G1",
+      "galleryId": "gal-sga",
+      "due": "2026-07-31",
+      "status": 100000002,
+      "readiness": 100,
+      "decision": 100000000,
+      "decisionDate": "2026-07-29",
+      "decisionBy": "Jul 29, 2026 · Exhibitions committee",
+      "forum": "Exhibitions committee · Jul 31, 2026, 09:00",
+      "criteriaNote": "Light levels certified for works on paper · Layout approved by collections committee"
+    },
+    {
+      "id": "gate-vis",
+      "name": "Build completion gate",
+      "label": "G2",
+      "galleryId": "gal-vis",
+      "due": "2027-02-26",
+      "status": 100000000,
+      "forum": "Exhibitions committee · Feb 26, 2027, 09:00",
+      "criteriaNote": "Fit-out phase 1 complete · Environmental plant commissioned · Object handling route signed off"
+    }
+  ]
+}
