@@ -65,7 +65,7 @@ node app/scripts/verify-app.mjs http://localhost:8080     # or your deployed app
 2. **Tables**: you should see Locations, Galleries, Projects, Gates, RAID Items, Expenses, Expense Lines.
 3. Open **Galleries**: 6 records, each with a Location lookup populated.
 4. Open **Gates**: 6 records with status chips and exit criteria notes.
-5. Open **Expenses**: 7 records in various statuses and approval steps.
+5. **Expenses** starts empty (mock data covers sites/galleries/gates/projects only); create records during the test plan.
 
 ## Reset (DEV only)
 

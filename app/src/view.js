@@ -102,28 +102,3 @@ export function decodeState(search) {
   if (c) out.collapsed = new Set(c.split(",").filter(Boolean));
   return out;
 }
-
-/**
- * Return a new data object with one record patched. sel = { type: "row", id } or { type: "gate", id }.
- * changes = { status?, start?, end?, progress?, budget?, due?, readiness?, label?, name? }
- */
-export function patchRecord(data, sel, changes) {
-  const clone = {
-    locations: data.locations.map((r) => ({ ...r })),
-    galleries: data.galleries.map((r) => ({ ...r })),
-    projects: data.projects.map((r) => ({ ...r })),
-    gates: data.gates.map((r) => ({ ...r }))
-  };
-  const groups = { location: "locations", gallery: "galleries", project: "projects" };
-  if (sel.type === "gate") {
-    const g = clone.gates.find((x) => x.id === sel.id);
-    if (!g) throw new Error("gate not found: " + sel.id);
-    Object.assign(g, changes);
-    return clone;
-  }
-  const row = buildRows(data, new Set()).find((r) => r.id === sel.id);
-  if (!row) throw new Error("record not found: " + sel.id);
-  const g = clone[groups[row.kind]].find((x) => x.id === sel.id);
-  Object.assign(g, changes);
-  return clone;
-}

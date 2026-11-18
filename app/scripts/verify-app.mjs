@@ -4,8 +4,8 @@
  *   node scripts/verify-app.mjs https://your-dev-host.example.com/app
  *
  * Prints PASS/FAIL per check and exits with the number of failures, so it can gate a
- * deploy pipeline. Checks the static assets, the data file (validated with the app's own
- * model.js), and — when served by `npm run api` — the agent API. */
+ * deploy pipeline. Checks the static assets and the data file (validated with the app's
+ * own model.js). */
 
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,23 +62,6 @@ await check("GET /data/portfolio.json is valid portfolio data", async () => {
   const c = [portfolio.locations, portfolio.galleries, portfolio.projects, portfolio.gates].map((a) => a.length);
   return c.join("/") + " locations/galleries/projects/gates";
 });
-
-await check("GET /api/health (agent API mode, optional)", async () => {
-  const r = await get("/api/health");
-  if (r.status !== 200) throw new Error("agent API not enabled (serve with `npm run api`); HTTP " + r.status);
-  const j = JSON.parse(r.text);
-  assert(j.ok === true, "health.ok false");
-  return "counts " + JSON.stringify(j.counts);
-}, { optional: true });
-
-if (portfolio) {
-  await check("POST /api/validate accepts the served payload (agent API mode, optional)", async () => {
-    const r = await fetch(base + "/api/validate", { method: "POST", body: JSON.stringify(portfolio) });
-    if (r.status === 404) throw new Error("agent API not enabled; skipped");
-    const j = await r.json();
-    assert(r.status === 200 && j.ok === true, "HTTP " + r.status + " " + JSON.stringify(j.problems ?? []));
-  }, { optional: true });
-}
 
 await check("path traversal is blocked", async () => {
   const r = await get("/%2e%2e/%2e%2e/etc/passwd");

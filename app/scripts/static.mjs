@@ -1,4 +1,4 @@
-/* Shared static-file handler used by serve.mjs (static-only) and api.mjs (static + /api/*). */
+/* Shared static-file handler used by serve.mjs. */
 
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";

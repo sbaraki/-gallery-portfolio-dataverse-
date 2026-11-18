@@ -92,6 +92,26 @@
   ],
   "projects": [
     {
+      "id": "prj-205-casebuild",
+      "name": "Case build & mounts",
+      "galleryId": "gal-205",
+      "status": 100000003,
+      "start": "2026-03-02",
+      "end": "2026-05-29",
+      "progress": 100,
+      "budget": 60000
+    },
+    {
+      "id": "prj-205-graphics",
+      "name": "Interpretation & graphics",
+      "galleryId": "gal-205",
+      "status": 100000001,
+      "start": "2026-04-06",
+      "end": "2026-05-22",
+      "progress": 70,
+      "budget": 22000
+    },
+    {
       "id": "prj-408-install",
       "name": "Install & AV integration",
       "galleryId": "gal-408",
@@ -112,14 +132,24 @@
       "budget": 96000
     },
     {
-      "id": "prj-205-casebuild",
-      "name": "Case build & mounts",
-      "galleryId": "gal-205",
+      "id": "prj-e214-court",
+      "name": "Courtyard works & mount staging",
+      "galleryId": "gal-e214",
+      "status": 100000001,
+      "start": "2026-05-04",
+      "end": "2026-07-24",
+      "progress": 45,
+      "budget": 85000
+    },
+    {
+      "id": "prj-e308-proto",
+      "name": "Prototype & visitor testing",
+      "galleryId": "gal-e308",
       "status": 100000003,
-      "start": "2026-03-02",
-      "end": "2026-05-29",
+      "start": "2026-08-17",
+      "end": "2026-10-16",
       "progress": 100,
-      "budget": 60000
+      "budget": 45000
     },
     {
       "id": "prj-e308-media",
@@ -132,14 +162,14 @@
       "budget": 118000
     },
     {
-      "id": "prj-e308-proto",
-      "name": "Prototype & visitor testing",
-      "galleryId": "gal-e308",
-      "status": 100000003,
-      "start": "2026-08-17",
-      "end": "2026-10-16",
-      "progress": 100,
-      "budget": 45000
+      "id": "prj-sga-lighting",
+      "name": "Lighting & casework",
+      "galleryId": "gal-sga",
+      "status": 100000004,
+      "start": "2026-05-18",
+      "end": "2026-07-17",
+      "progress": 0,
+      "budget": 31000
     },
     {
       "id": "prj-vis-mne",

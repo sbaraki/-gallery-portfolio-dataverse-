@@ -68,8 +68,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .gt-status { color: var(--fg3); margin-left: auto; }
 .gt-toolbar button:focus-visible, .gt-toolbar input:focus-visible,
 .gt-bar:focus-visible, .gt-chip:focus-visible, .gt-chipbtn:focus-visible,
-.gt-chev:focus-visible, .gt-drawer button:focus-visible, .gt-drawer input:focus-visible,
-.gt-drawer select:focus-visible {
+.gt-chev:focus-visible, .gt-drawer button:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 1px;
 }
@@ -89,20 +88,10 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 .gt-chipbtn.active { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); font-weight: 600; }
 .gt-chipbtn.active.atrisk { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
 .gt-chipbtn.active.complete { background: var(--success-bg); border-color: var(--success); color: var(--success); }
-.gt-btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
-.gt-btn.primary:hover { background: var(--brand-hover); color: #fff; }
-
-/* ---------- drawer edit form ---------- */
-.gt-form { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--stroke); padding-top: 12px; }
+/* ---------- drawer details ---------- */
 .gt-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-.gt-field dt, .gt-field-label { color: var(--fg2); font-size: 11px; font-weight: 600; }
+.gt-field dt { color: var(--fg2); font-size: 11px; font-weight: 600; }
 .gt-field dd { color: var(--fg1); white-space: pre-wrap; }
-.gt-input {
-  border: 1px solid var(--stroke-strong); border-radius: 6px; background: var(--bg1);
-  font: inherit; font-size: 12px; color: var(--fg1); padding: 5px 8px;
-}
-.gt-form-actions { display: flex; align-items: center; gap: 10px; }
-.gt-form-error { color: var(--danger); font-size: 11px; }
 .gt-edit-hint { font-size: 11px; color: var(--fg3); border-top: 1px solid var(--stroke); padding-top: 12px; }
 
 /* ---------- empty / error ---------- */

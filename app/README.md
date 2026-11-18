@@ -11,7 +11,6 @@ Any static file server works. Zero-dependency options included:
 ```bash
 cd app
 npm run serve          # node scripts/serve.mjs -> http://localhost:8080/  (read-only)
-npm run api            # node scripts/api.mjs    -> same URL + agent/edit API at /api/* (loopback only)
 ```
 
 or with whatever you already have: `python3 -m http.server 8080`, `npx serve .`, etc.
@@ -22,17 +21,8 @@ or with whatever you already have: `python3 -m http.server 8080`, `npx serve .`,
 node scripts/verify-app.mjs http://localhost:8080    # or your deployed app URL
 ```
 
-One PASS/FAIL line per check (assets, validated data file, agent API if enabled, traversal
-blocked); exit code = number of failures, so it can gate a pipeline.
-
-## Agent access (optional)
-
-`npm run api` adds a small validated JSON API next to the static app — **loopback-only by
-default** — so an agent (or you, from the dev box) can read and safely update the roadmap:
-`GET /api/health`, `GET /api/schema`, `GET|PUT /api/portfolio` (validated, atomic, `.bak`
-kept, 422 on invalid), `POST /api/validate`. In this mode the details drawer also gets an edit
-form that saves through the API. Full contract and an example client call:
-[`docs/agent-access.md`](../docs/agent-access.md).
+One PASS/FAIL line per check (assets, validated data file, traversal blocked); exit code =
+number of failures, so it can gate a pipeline.
 
 ## Deploy it (dev environment)
 
@@ -64,7 +54,7 @@ npm run seed           # regenerates data/portfolio.json from ../data/seed.json
   and collapsed rows on load.
 - **Details drawer**: click any bar or gate chip for status, dates, baseline, progress, budget
   (projects) or decision/forum/exit criteria (gates). Escape or scrim closes it; focus is restored
-  to the invoking control. In agent API mode the drawer also has an edit form (see above).
+  to the invoking control. The drawer is read-only; change data via the JSON file (below).
 - **States**: loading, error (with the failing URL), and empty states.
 - **Accessibility**: bars/chips/chevrons are real buttons with `aria-label`s, progress uses
   `role="progressbar"`, and `prefers-reduced-motion` disables animation (fixes the P1 items from
@@ -99,9 +89,6 @@ npm test               # node --test, no install needed (Node 20+; 22.18+ also r
 - `tests/model.test.js` — row-building/collapse/range logic plus integrity checks on the real
   `data/portfolio.json` (referential integrity, counts, timeline range).
 - `tests/view.test.js` — filters, CSV escaping, URL-state roundtrip, record patching.
-- `tests/api.test.js` — spawns the real `api.mjs` on 127.0.0.1 with a temp data file: health,
-  schema, GET/PUT/validate, `.bak` + atomic write, 422-without-write, static serving, traversal,
-  and the loopback-only guard.
 - `tests/dom.smoke.test.js` — runs the actual renderer against a minimal DOM stub and asserts the
   rendered structure (rows, bars, gate chips, search/filter, exports, drawer + edit-via-API,
   collapse, zoom, error state).
@@ -120,8 +107,7 @@ app/
   data/portfolio.json      the data (generated from ../data/seed.json)
   scripts/from-seed.mjs    seed.json -> portfolio.json
   scripts/serve.mjs        zero-dep static server (read-only mode)
-  scripts/api.mjs          static + agent API (/api/*), loopback-only by default
-  scripts/static.mjs       shared static file handler
+  scripts/static.mjs       shared static file handler (used by serve.mjs)
   scripts/verify-app.mjs   post-deployment checks against any base URL
   tests/                   node:test suites (no dependencies)
 ```

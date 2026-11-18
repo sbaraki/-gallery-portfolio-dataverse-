@@ -1,6 +1,6 @@
 /* Zero-dependency static file server for local dev / smoke tests.
  * Run: node scripts/serve.mjs [port]   (from app/) — then open http://localhost:8080/
- * PORT env var also works. For agent/edit access use `npm run api` instead (api.mjs).
+ * PORT env var also works.
  * Deployment is just: copy this folder to any static host. */
 
 import { createServer } from "node:http";

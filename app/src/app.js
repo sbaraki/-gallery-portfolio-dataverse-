@@ -1,12 +1,11 @@
 /* Standalone Gantt roadmap renderer. Vanilla ES modules, no build step, no Dataverse:
- * data comes from data/portfolio.json (see scripts/from-seed.mjs). When served by
- * scripts/api.mjs (`npm run api`), an agent/editor API is available at /api/* and the
- * details drawer gains an edit form that PUTs validated changes back. */
+ * data comes from data/portfolio.json (see scripts/from-seed.mjs), read-only in the UI —
+ * to change the roadmap, edit the JSON (or the seed) and press Refresh. */
 
 import { DAY, HEAD_H, LANE_H, LEVELS, ROW_H, dt, fmtFull, unitCells, widthOf, xOf } from "./timelineMath.js";
-import { GATE_DECISION, GATE_STATUS, RECORD_STATUS, gateDecisionLabel, gateStatus, recordStatus } from "./choices.js";
+import { gateDecisionLabel, gateStatus, recordStatus } from "./choices.js";
 import { EMPTY_DATA, buildRows, computeRange, normalizeData, rowDates, validateData } from "./model.js";
-import { applyFilters, decodeState, encodeState, patchRecord, statusesInUse, toCSV } from "./view.js";
+import { applyFilters, decodeState, encodeState, statusesInUse, toCSV } from "./view.js";
 
 export const NAME_W = 300;
 const ZOOM_LABELS = { quarters: "Quarters", months: "Months", weeks: "Weeks" };
@@ -15,11 +14,10 @@ const px = (n) => n + "px";
 export function createApp(root, opts = {}) {
   const fetchImpl = opts.fetchImpl ?? ((u) => fetch(u));
   const dataUrl = opts.dataUrl ?? "./data/portfolio.json";
-  const apiUrl = opts.apiUrl ?? "./api";
   const state = {
     data: EMPTY_DATA, loading: true, error: undefined,
     zoom: "quarters", collapsed: new Set(), selected: null, lastFocus: null,
-    q: "", status: undefined, api: false
+    q: "", status: undefined
   };
   let view = null;
 
@@ -37,15 +35,6 @@ export function createApp(root, opts = {}) {
     });
   }
 
-  async function probeApi() {
-    try {
-      const res = await fetchImpl(apiUrl + "/health");
-      state.api = !!(res && res.ok);
-    } catch {
-      state.api = false;
-    }
-  }
-
   async function load() {
     state.loading = true; state.error = undefined;
     render();
@@ -58,7 +47,6 @@ export function createApp(root, opts = {}) {
       state.error = String(e && e.message ? e.message : e);
       state.loading = false;
     }
-    await probeApi();
     render();
   }
 
@@ -109,28 +97,6 @@ export function createApp(root, opts = {}) {
     a.click();
     a.remove();
     URL.revokeObjectURL(a.href);
-  }
-
-  /** Persist edits through the agent API (only when api mode is on). Returns { ok, problems? }. */
-  async function saveEdit(changes) {
-    let next;
-    try {
-      next = validateData(normalizeData(patchRecord(state.data, state.selected, changes)));
-    } catch (e) {
-      return { ok: false, problems: [String(e && e.message ? e.message : e)] };
-    }
-    const res = await fetchImpl(apiUrl + "/portfolio", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(next, null, 2)
-    });
-    const body = await res.json();
-    if (res.ok && body.ok) {
-      state.data = next;
-      render();
-      return { ok: true };
-    }
-    return { ok: false, problems: body.problems ?? [String(body)] };
   }
 
   function h(tag, props, ...kids) {
@@ -195,7 +161,7 @@ export function createApp(root, opts = {}) {
         h("div", { class: "gt-appicon", text: "G" }),
         h("div", {},
           h("div", { class: "gt-apptitle", text: "Gallery Portfolio" }),
-          h("div", { class: "gt-appsub", text: "Gantt roadmap" + (state.api ? " · agent API on" : "") })
+          h("div", { class: "gt-appsub", text: "Gantt roadmap" })
         )
       ),
       h("div", { class: "gt-root" }, buildToolbar(), buildBody()),
@@ -430,14 +396,10 @@ export function createApp(root, opts = {}) {
     );
   }
 
-  function field(label, input) {
-    return h("label", { class: "gt-field" }, h("span", { class: "gt-field-label", text: label }), input);
-  }
-
   function buildDrawer() {
     if (!state.selected) return null;
     const sel = state.selected;
-    let title, kind, fields, edit;
+    let title, kind, fields;
     if (sel.type === "gate") {
       const g = state.data.gates.find((x) => x.id === sel.id);
       if (!g) return null;
@@ -457,7 +419,6 @@ export function createApp(root, opts = {}) {
         ["Exit criteria", g.criteriaNote ?? "—"]
       ];
       if (g.readiness !== undefined) fields.push(["__progress", g.readiness]);
-      edit = gateEditForm(g);
     } else {
       const r = buildRows(state.data, new Set()).find((x) => x.id === sel.id);
       if (!r) return null;
@@ -482,7 +443,6 @@ export function createApp(root, opts = {}) {
       }
       if (r.progress !== undefined) fields.push(["__progress", r.progress]);
       if (rec && rec.budget !== undefined) fields.push(["Approved budget", "$" + rec.budget.toLocaleString("en-US")]);
-      edit = rowEditForm(r, rec);
     }
     return h("div", {},
       h("div", { class: "gt-scrim", onclick: closeDrawer }),
@@ -517,84 +477,8 @@ export function createApp(root, opts = {}) {
                 )
             )
           ),
-          edit ?? h("div", { class: "gt-edit-hint", text: "Start with `npm run api` to edit records or give an agent access (see docs/agent-access.md)." })
+          h("div", { class: "gt-edit-hint", text: "Read-only view — to change the roadmap, edit data/portfolio.json (or data/seed.json + `npm run seed`) and press Refresh." })
         )
-      )
-    );
-  }
-
-  function statusSelect(current, map) {
-    return h("select", { class: "gt-input", "aria-label": "Status" },
-      h("option", { value: "", text: "—" }),
-      Object.entries(map).map(([v, meta]) =>
-        h("option", { value: v, text: meta.label ?? meta, ...(Number(v) === current ? { selected: true } : {}) })
-      )
-    );
-  }
-
-  function rowEditForm(r, rec) {
-    if (!state.api || !rec) return null;
-    const refs = {};
-    const form = h("form", {
-      class: "gt-form",
-      onsubmit: async (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        const changes = {};
-        if (refs.name.value.trim()) changes.name = refs.name.value.trim();
-        if (refs.status.value !== "") changes.status = Number(refs.status.value);
-        if (refs.start.value) changes.start = refs.start.value;
-        if (refs.end.value) changes.end = refs.end.value;
-        if (refs.progress.value !== "") changes.progress = Number(refs.progress.value);
-        if (refs.budget && refs.budget.value !== "") changes.budget = Number(refs.budget.value);
-        const result = await saveEdit(changes);
-        if (!result.ok && view && view.drawerEl) {
-          const err = findByClass(view.drawerEl, "gt-form-error");
-          if (err) err.textContent = result.problems.join("; ");
-        }
-      }
-    },
-      field("Name", refs.name = h("input", { class: "gt-input", type: "text", value: rec.name })),
-      field("Status", refs.status = statusSelect(r.status, RECORD_STATUS)),
-      field("Start", refs.start = h("input", { class: "gt-input", type: "date", value: rec.start ?? "" })),
-      field("End", refs.end = h("input", { class: "gt-input", type: "date", value: rec.end ?? "" })),
-      field("Progress %", refs.progress = h("input", { class: "gt-input", type: "number", min: "0", max: "100", value: r.progress ?? "" })),
-      ...(r.kind === "project" ? [field("Budget", refs.budget = h("input", { class: "gt-input", type: "number", min: "0", value: rec.budget ?? "" }))] : []),
-      h("div", { class: "gt-form-actions" },
-        h("button", { class: "gt-btn primary", type: "submit", text: "Save" }),
-        h("span", { class: "gt-form-error", role: "alert" })
-      )
-    );
-    return form;
-  }
-
-  function gateEditForm(g) {
-    if (!state.api) return null;
-    const refs = {};
-    return h("form", {
-      class: "gt-form",
-      onsubmit: async (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        const changes = {};
-        if (refs.name.value.trim()) changes.name = refs.name.value.trim();
-        if (refs.label.value.trim()) changes.label = refs.label.value.trim();
-        if (refs.due.value) changes.due = refs.due.value;
-        if (refs.status.value !== "") changes.status = Number(refs.status.value);
-        if (refs.readiness.value !== "") changes.readiness = Number(refs.readiness.value);
-        const result = await saveEdit(changes);
-        if (!result.ok && view && view.drawerEl) {
-          const err = findByClass(view.drawerEl, "gt-form-error");
-          if (err) err.textContent = result.problems.join("; ");
-        }
-      }
-    },
-      field("Name", refs.name = h("input", { class: "gt-input", type: "text", value: g.name })),
-      field("Label", refs.label = h("input", { class: "gt-input", type: "text", value: g.label ?? "" })),
-      field("Decision due", refs.due = h("input", { class: "gt-input", type: "date", value: g.due })),
-      field("Status", refs.status = statusSelect(g.status, GATE_STATUS)),
-      field("Readiness %", refs.readiness = h("input", { class: "gt-input", type: "number", min: "0", max: "100", value: g.readiness ?? "" })),
-      h("div", { class: "gt-form-actions" },
-        h("button", { class: "gt-btn primary", type: "submit", text: "Save" }),
-        h("span", { class: "gt-form-error", role: "alert" })
       )
     );
   }
@@ -602,7 +486,7 @@ export function createApp(root, opts = {}) {
   return {
     state, load, render, toggle, select, closeDrawer,
     setQuery, setStatusFilter, clearFilters,
-    exportCSV, exportJSON, saveEdit
+    exportCSV, exportJSON
   };
 }
 
