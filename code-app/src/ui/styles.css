@@ -429,6 +429,7 @@ body { background: #faf9f8; }
 .gp-attn .gp-muted { margin-left: auto; font-size: 12px; white-space: nowrap; }
 
 .gp-meter { position: relative; display: flex; height: 8px; border-radius: 4px; background: var(--gp-subtle); overflow: hidden; }
+.gp-meter-spent { position: absolute; left: 0; top: 0; bottom: 0; background: var(--colorNeutralForeground1); opacity: .38; border-radius: 4px 0 0 4px; }
 .gp-meter span { display: block; height: 100%; }
 .gp-meter-committed { background: var(--gp-brand-bg); }
 .gp-meter.is-risk .gp-meter-committed { background: var(--gp-warn); }
@@ -542,3 +543,31 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 .gp-two .fui-Dropdown, .gp-three .fui-Dropdown, .gp-two .fui-Input, .gp-three .fui-Input { min-width: 0; width: 100%; }
 .gp-two > *, .gp-three > * { min-width: 0; }
+
+/* ------------------------------------------------------------ assignees */
+/* Who's on the hook, anywhere a record shows up: a person chip from the environment's directory. */
+.gp-assignee {
+  display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 7px; height: 17px;
+  border-radius: 9px; background: var(--gp-subtle); color: var(--gp-text2); font-size: 11px; font-weight: 500;
+  vertical-align: 1px; white-space: nowrap;
+}
+.gp-assignee::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gp-muted); flex: none;
+}
+.gp-queue .gp-assignee, .gp-details .gp-assignee { margin-left: 0; }
+
+/* Dialog commitment context: one quiet line under the title. */
+.gp-dialog-sub { margin: -4px 0 0; font-size: 12px; color: var(--gp-muted); }
+
+/* Figure notes (e.g. "· earmarked") stay muted and out of the number's way. */
+.gp-figs-note { font-style: normal; font-size: 11px; color: var(--gp-muted); }
+
+/* A request's spend meter inside the Commitment cell: spent against its own commitment. */
+.gp-meter-line { margin-top: 4px; width: 84px; margin-left: auto; }
+.gp-meter-line .gp-meter-committed { background: var(--colorNeutralStroke2); }
+.gp-meter-line.is-ok .gp-meter-committed { background: var(--gp-ok); opacity: .5; }
+.gp-meter-line.is-off .gp-meter-committed { background: var(--gp-bad); opacity: .55; }
+
+/* Logged-expense rows: the detail line sits under the name. */
+.gp-subrow-main { font-weight: 500; color: var(--gp-text); }
+

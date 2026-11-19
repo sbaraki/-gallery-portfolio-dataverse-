@@ -1,5 +1,5 @@
 /* Types for the plain-JS Dataverse adapter (src/dataverse.js), shared with its Node tests. */
-import type { Portfolio } from "./domain/types.ts";
+import type { Portfolio, User } from "./domain/types.ts";
 
 export interface SdkClient {
   retrieveMultipleRecordsAsync(table: string, opts: unknown): Promise<unknown>;
@@ -21,3 +21,6 @@ export const DATA_SOURCES_INFO: Record<string, unknown>;
 export function createDataverseAdapter(client: SdkClient, opts?: { timeoutMs?: number; before?: () => Promise<unknown> }): DataAdapter;
 export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T>;
 export function describeError(err: unknown): string;
+
+/** The environment's user directory (M365): who can be assigned things. */
+export function listSystemUsers(client: SdkClient, opts?: { timeoutMs?: number }): Promise<User[]>;

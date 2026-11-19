@@ -64,7 +64,7 @@ export function ticks(scale: Scale, zoom: Zoom): { top: Tick[]; bottom: Tick[] }
   return { top, bottom };
 }
 
-export interface ProjectSummary { project: Project; openRaid: number; highRaid: number; approvedSpend: number; pendingSpend: number }
+export interface ProjectSummary { project: Project; openRaid: number; highRaid: number; approvedSpend: number; pendingSpend: number; spend: number }
 
 export type Row =
   | { kind: "location"; key: string; location: Location; galleries: number }
@@ -85,18 +85,22 @@ export interface Model {
 
 export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> {
   const out = new Map<string, ProjectSummary>();
-  for (const p of data.projects) out.set(p.id, { project: p, openRaid: 0, highRaid: 0, approvedSpend: 0, pendingSpend: 0 });
+  for (const p of data.projects) out.set(p.id, { project: p, openRaid: 0, highRaid: 0, approvedSpend: 0, pendingSpend: 0, spend: 0 });
   for (const r of data.raidItems) {
     const s = out.get(r.projectId);
     if (!s || r.status === RaidStatus.Closed) continue;
     s.openRaid++;
     if (r.priority === Priority.High) s.highRaid++;
   }
+  const spentByExpense = new Map<string, number>();
+  for (const l of data.expenseLines) spentByExpense.set(l.expenseId, (spentByExpense.get(l.expenseId) ?? 0) + (l.amount ?? 0));
   for (const e of data.expenses) {
     const s = out.get(e.projectId);
     if (!s) continue;
-    if (e.status === ExpenseStatus.Approved) s.approvedSpend += e.amount ?? 0;
-    else if (e.status !== ExpenseStatus.Returned) s.pendingSpend += e.amount ?? 0;
+    if (e.status === ExpenseStatus.Approved) {
+      s.approvedSpend += e.amount ?? 0;
+      s.spend += spentByExpense.get(e.id) ?? 0; // spent lives inside approved commitments
+    } else if (e.status !== ExpenseStatus.Returned) s.pendingSpend += e.amount ?? 0;
   }
   return out;
 }

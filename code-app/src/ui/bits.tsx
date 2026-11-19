@@ -46,12 +46,17 @@ export function HealthPill({ health, label }: { health: string; label?: string }
   return <span className={"gp-pill " + HEALTH_CLASS[health]}>{label ? `${label}: ` : ""}{HEALTH_TEXT[health]}</span>;
 }
 
-/** Budget meter: committed (solid) and in approval (hatched) against the budget. */
-export function BudgetMeter({ pctCommitted, pctInApproval, health }: { pctCommitted: number; pctInApproval: number; health: string }) {
+/** Budget meter: spent (dark, inside commitments), committed (solid), in approval (hatched). */
+export function BudgetMeter({ pctCommitted, pctInApproval, pctSpent = 0, health, className }: {
+  pctCommitted: number; pctInApproval: number; pctSpent?: number; health: string; className?: string;
+}) {
   return (
-    <div className={"gp-meter is-" + health} role="img" aria-label={`${Math.round(pctCommitted)}% committed, ${Math.round(pctInApproval)}% in approval`}>
+    <div className={"gp-meter is-" + health + (className ? " " + className : "")}
+      role="img"
+      aria-label={`${Math.round(pctCommitted)}% committed, ${Math.round(pctInApproval)}% in approval, ${Math.round(pctSpent)}% spent`}>
       <span className="gp-meter-committed" style={{ width: `${pctCommitted}%` }} />
       <span className="gp-meter-pending" style={{ width: `${pctInApproval}%` }} />
+      {pctSpent > 0 && <span className="gp-meter-spent" style={{ width: `${Math.min(pctCommitted, pctSpent)}%` }} />}
     </div>
   );
 }

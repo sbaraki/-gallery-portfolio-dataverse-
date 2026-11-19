@@ -41,18 +41,34 @@ export interface Project {
   start?: ISODay; end?: ISODay; baselineStart?: ISODay; baselineEnd?: ISODay; progress?: number; budget?: number;
 }
 
+/** A user from the environment's directory (M365: Dataverse systemusers in live mode). */
+export interface User {
+  id: string;
+  name: string;
+  title?: string;
+}
+
 export interface RaidItem {
   id: string; name: string; projectId: string; type?: number; priority?: number; status?: number; due?: ISODay; details?: string;
+  /** The team member who owns this item (display name from the environment directory). */
+  assignee?: string;
 }
 
 export interface Expense {
   id: string; name: string; projectId: string; vendor?: string; budgetLine?: number; amount?: number;
   date?: ISODay; status?: number; step?: number; justification?: string;
+  /** The member who raised the request (display name from the environment directory). */
+  assignee?: string;
   /** The decision once an admin approves the request: who and when. */
   decisionDate?: ISODay; decisionBy?: string;
 }
 
-export interface ExpenseLine { id: string; name: string; expenseId: string; amount?: number }
+export interface ExpenseLine {
+  id: string; name: string; expenseId: string; amount?: number;
+  date?: ISODay; vendor?: string; reference?: string; notes?: string;
+  /** The member who recorded the expense (display name from the environment directory). */
+  assignee?: string;
+}
 
 export interface Portfolio {
   locations: Location[];

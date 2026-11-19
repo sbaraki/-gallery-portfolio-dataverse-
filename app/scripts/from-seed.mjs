@@ -88,7 +88,7 @@ for (const r of seed) {
       out.raidItems.push({
         id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]),
         type: n(d.muse_raidtype), priority: n(d.muse_priority), status: n(d.muse_raidstatus),
-        due: s(d.muse_duedate), details: s(d.muse_details)
+        due: s(d.muse_duedate), details: s(d.muse_details), assignee: s(d.muse_assignee)
       });
       break;
     case "muse_expenses":
@@ -96,13 +96,15 @@ for (const r of seed) {
         id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]),
         vendor: s(d.muse_vendor), budgetLine: n(d.muse_budgetline), amount: n(d.muse_amount),
         date: s(d.muse_expensedate), status: n(d.muse_expensestatus), step: n(d.muse_approvalstep),
-        justification: s(d.muse_justification),
+        justification: s(d.muse_justification), assignee: s(d.muse_assignee),
         decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby)
       });
       break;
     case "muse_expenselines":
       out.expenseLines.push({
-        id: r.tag, name: d.muse_name, expenseId: ref(d["muse_ExpenseId@odata.bind"]), amount: n(d.muse_lineamount)
+        id: r.tag, name: d.muse_name, expenseId: ref(d["muse_ExpenseId@odata.bind"]), amount: n(d.muse_lineamount),
+        date: s(d.muse_expensedate), vendor: s(d.muse_vendor), reference: s(d.muse_reference),
+        notes: s(d.muse_notes), assignee: s(d.muse_assignee)
       });
       break;
     default:

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { ExpenseStatus, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
-  applyApproval, approvalActions, budgetOf, canLogExpenses, isRaidAlert, projectView, saveExpense, saveLine, saveRaid, stageOf
+  applyApproval, approvalActions, budgetOf, canLogExpenses, isRaidAlert, projectView, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 import { rollup } from "../src/domain/portfolio.ts";
 
@@ -23,15 +23,19 @@ test("RAID alerts: open High risks and issues, overdue actions and decisions", (
   assert.equal(isRaidAlert({ ...base, type: RaidType.Action, priority: Priority.High, status: RaidStatus.Open, due: "2026-12-01" }, TODAY), false, "an action is an alert only when overdue");
 });
 
-test("RAID edits: closing needs a resolution; edits record only what changed", () => {
+test("RAID edits: closing needs a resolution, every item carries an assignee", () => {
   const r = data.raidItems.find((x) => x.status !== RaidStatus.Closed && x.details)!;
-  const noWhy = saveRaid(r, r.projectId, { name: r.name, type: r.type!, priority: r.priority!, status: RaidStatus.Closed, details: "" }, id);
+  const owner = r.assignee ?? "Priya Raghavan";
+  const noWhy = saveRaid(r, r.projectId, { name: r.name, type: r.type!, priority: r.priority!, status: RaidStatus.Closed, details: "", assignee: owner }, id);
   assert.equal(noWhy.ok, false);
-  const close = saveRaid(r, r.projectId, { name: r.name, type: r.type!, priority: r.priority!, status: RaidStatus.Closed, due: r.due, details: r.details }, id);
+  const noOwner = saveRaid(undefined, "prj-408-install", { name: "Unowned risk", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "  " }, id);
+  assert.equal(noOwner.ok, false, "no assignee, no item");
+  const close = saveRaid(r, r.projectId, { name: r.name, type: r.type!, priority: r.priority!, status: RaidStatus.Closed, due: r.due, details: r.details, assignee: "Tom Nakamura" }, id);
   assert.ok(close.ok);
-  assert.deepEqual(close.patches[0].set, { status: RaidStatus.Closed });
-  const add = saveRaid(undefined, "prj-408-install", { name: "  New risk ", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open }, id);
+  assert.deepEqual(close.patches[0].set, { assignee: "Tom Nakamura", status: RaidStatus.Closed }, "reassignment and the close both land in the patch");
+  const add = saveRaid(undefined, "prj-408-install", { name: "  New risk ", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb" }, id);
   assert.ok(add.ok && add.creates[0].record.name === "New risk" && add.creates[0].record.projectId === "prj-408-install");
+  assert.equal(add.creates[0].record.assignee, "Marcus Webb");
 });
 
 test("budget: committed, in approval, remaining and health", () => {
@@ -62,32 +66,65 @@ test("approval route: one admin decision per request, and approving logs it", ()
 });
 
 test("expense requests: validation, approved requests locked, returned ones resubmit on edit", () => {
-  assert.equal(saveExpense(undefined, "p", { name: "", amount: 10 }, id).ok, false);
-  assert.equal(saveExpense(undefined, "p", { name: "x", amount: 0 }, id).ok, false);
-  const created = saveExpense(undefined, "p", { name: "Lighting gels", amount: 6200 }, id);
+  assert.equal(saveExpense(undefined, "p", { name: "", amount: 10, assignee: "Avery Chen" }, id).ok, false);
+  assert.equal(saveExpense(undefined, "p", { name: "x", amount: 0, assignee: "Avery Chen" }, id).ok, false);
+  assert.equal(saveExpense(undefined, "p", { name: "x", amount: 10, assignee: " " }, id).ok, false, "a request without a requester is refused");
+  const created = saveExpense(undefined, "p", { name: "Lighting gels", amount: 6200, assignee: "Avery Chen" }, id);
   assert.ok(created.ok);
   assert.equal(created.creates[0].record.status, ExpenseStatus.Submitted);
+  assert.equal(created.creates[0].record.assignee, "Avery Chen");
   assert.match(created.summary[0], /submitted/, "created requests await one admin decision");
   const approved = data.expenses.find((e) => e.status === ExpenseStatus.Approved)!;
-  assert.equal(saveExpense(approved, approved.projectId, { name: approved.name, amount: approved.amount! + 1 }, id).ok, false);
+  assert.equal(saveExpense(approved, approved.projectId, { name: approved.name, amount: approved.amount! + 1, assignee: approved.assignee ?? "Avery Chen" }, id).ok, false);
   const returned = data.expenses.find((e) => e.status === ExpenseStatus.Returned)!;
-  const edit = saveExpense(returned, returned.projectId, { name: returned.name, amount: 5000, vendor: returned.vendor, budgetLine: returned.budgetLine, date: returned.date, justification: returned.justification }, id);
+  const edit = saveExpense(returned, returned.projectId, { name: returned.name, amount: 5000, vendor: returned.vendor, budgetLine: returned.budgetLine, date: returned.date, justification: returned.justification, assignee: returned.assignee ?? "Avery Chen" }, id);
   assert.ok(edit.ok);
   assert.equal(edit.patches[0].set.status, ExpenseStatus.Submitted);
 });
 
-test("expenses against a request: only approved ones accept lines, the team logs them", () => {
+test("expenses against a request: only approved ones accept lines; detail and owner are on record", () => {
   const approved: Expense = { id: "a", name: "Approved", projectId: "p", amount: 100, status: ExpenseStatus.Approved, step: 2 };
   const waiting: Expense = { id: "w", name: "Waiting", projectId: "p", amount: 100, status: ExpenseStatus.Submitted, step: 1 };
   assert.equal(canLogExpenses(approved), true, "an approved request accepts logged expenses");
   assert.equal(canLogExpenses(waiting), false);
-  assert.equal(saveLine(waiting, { name: "Nope", amount: 10 }, id).ok, false, "nothing is logged until the request is approved");
-  const out = saveLine({ ...approved, decisionDate: "2026-11-18", decisionBy: "N. Kapoor" }, { name: "Bolts", amount: 25 }, id);
+  assert.equal(saveLine(waiting, { name: "Nope", amount: 10, date: TODAY, assignee: "Marcus Webb" }, id).ok, false, "nothing is logged until the request is approved");
+  const out = saveLine({ ...approved, decisionDate: "2026-11-18", decisionBy: "N. Kapoor" },
+    { name: "Bolts", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231" }, id);
   assert.ok(out.ok);
-  assert.deepEqual(out.creates[0], { collection: "expenseLines", record: { id: out.creates[0].record.id, expenseId: "a", name: "Bolts", amount: 25 } });
-  assert.equal(saveLine(approved, { name: "", amount: 10 }, id).ok, false);
-  assert.equal(saveLine(approved, { name: "Bolts", amount: 0 }, id).ok, false);
-  assert.equal(saveLine(approved, { name: "Bolts", amount: 10.5 }, id).ok, false);
+  assert.deepEqual(out.creates[0], { collection: "expenseLines", record: { id: out.creates[0].record.id, expenseId: "a", name: "Bolts", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231" } });
+  assert.equal(saveLine(approved, { name: "", amount: 10, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
+  assert.equal(saveLine(approved, { name: "Bolts", amount: 0, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
+  assert.equal(saveLine(approved, { name: "Bolts", amount: 10.5, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
+  const partial = (input: Partial<import("../src/domain/project.ts").ExpenseLineInput>) => input as import("../src/domain/project.ts").ExpenseLineInput;
+  assert.equal(saveLine(approved, partial({ name: "Bolts", amount: 10 }), id).ok, false, "no date, no record");
+  assert.equal(saveLine(approved, partial({ name: "Bolts", amount: 10, date: TODAY }), id).ok, false, "no assignee, no record");
+  assert.equal(saveLine(approved, partial({ name: "Bolts", amount: 10, assignee: "Marcus Webb" }), id).ok, false, "no date, no record");
+  const edited = saveLine(approved, { name: "Bolts", amount: 30, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231" }, id,
+    { id: "l1", name: "Bolts", expenseId: "a", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231" });
+  assert.ok(edited.ok);
+  assert.deepEqual(edited.patches[0].set, { amount: 30 }, "a correction records only what changed");
+});
+
+test("spent: expenses measure what's used of each commitment, and roll up", () => {
+  const lines = [
+    { id: "l1", name: "a1", expenseId: "e1", amount: 60, date: TODAY, assignee: "x" },
+    { id: "l2", name: "a2", expenseId: "e1", amount: 40, date: TODAY, assignee: "x" },
+    { id: "l3", name: "a3", expenseId: "e2", amount: 999, date: TODAY, assignee: "x" } // e2 not approved: not spent
+  ];
+  const approved: Expense = { id: "e1", name: "Approved", projectId: "p", amount: 100, status: ExpenseStatus.Approved, step: 2 };
+  const waiting: Expense = { id: "e2", name: "Waiting", projectId: "p", amount: 500, status: ExpenseStatus.Submitted, step: 1 };
+  assert.equal(spentWithin([approved, waiting], lines), 100, "only approved requests spend");
+  assert.equal(spentWithin([approved, waiting], undefined), 0);
+  assert.deepEqual(spentOf(approved, lines), { spent: 100, over: false });
+  const overUsed: Expense = { ...approved, amount: 80 };
+  assert.deepEqual(spentOf(overUsed, lines), { spent: 100, over: true }, "spending past the commitment shows as over");
+  const b = budgetOf(1000, [approved, waiting], false, lines);
+  assert.equal(b.spent, 100);
+  assert.equal(b.unspentCommitted, 0);
+  assert.equal(b.pctSpent, 10);
+  assert.equal(b.remaining, 900);
+  const noLines = budgetOf(1000, [approved, waiting]);
+  assert.equal(noLines.spent, 0, "without lines nothing is spent");
 });
 
 test("portfolio rollup: totals, galleries, queues", () => {
@@ -95,6 +132,9 @@ test("portfolio rollup: totals, galleries, queues", () => {
   assert.equal(r.galleries.length, data.galleries.length);
   assert.equal(r.totals.budget, data.projects.reduce((s, p) => s + (p.budget ?? 0), 0));
   assert.equal(r.totals.committed, data.expenses.filter((e) => e.status === ExpenseStatus.Approved).reduce((s, e) => s + e.amount!, 0));
+  const aprovedIds = new Set(data.expenses.filter((e) => e.status === ExpenseStatus.Approved).map((e) => e.id));
+  assert.equal(r.totals.spent, data.expenseLines.filter((l) => aprovedIds.has(l.expenseId)).reduce((s, l) => s + (l.amount ?? 0), 0), "portfolio spent is the lines inside approvals");
+  assert.ok(r.galleries.every((g) => typeof g.budget.spent === "number"), "gallery budgets measure spent too");
   assert.equal(r.approvals.length, data.expenses.filter((e) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview).length);
   assert.ok(r.approvals.every((a) => stageOf(a.expense) === "submitted"), "every queued request is awaiting the same decision");
   const dates = r.approvals.map((a) => a.expense.date ?? "");

@@ -4,9 +4,9 @@
  * - opened directly (vite dev / preview): the seeded sample (app/data/portfolio.json) with edits kept in this browser.
  * Override with ?source=dataverse or ?source=sample.
  */
-import { DATA_SOURCES_INFO, createDataverseAdapter, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.js";
+import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.js";
 import samplePortfolio from "../../../app/data/portfolio.json";
-import { COLLECTIONS, normalizePortfolio, type Portfolio } from "../domain/types.ts";
+import { COLLECTIONS, normalizePortfolio, type Portfolio, type User } from "../domain/types.ts";
 
 export interface Source {
   kind: "dataverse" | "sample";
@@ -14,6 +14,8 @@ export interface Source {
   badge: { label: string; title: string };
   /** The signed-in user's display name, when the host knows it. */
   user(): Promise<string | undefined>;
+  /** The environment's user directory (M365): who can be assigned things. */
+  users(): Promise<User[]>;
 }
 
 const HOST_TIMEOUT_MS = 10_000;
@@ -58,9 +60,29 @@ function dataverseSource(): Source {
     async user() {
       const ctx = await (await ensureHost()).getContext();
       return ctx?.user?.fullName || ctx?.user?.userPrincipalName;
+    },
+    async users() {
+      try {
+        return await listSystemUsers(client);
+      } catch {
+        return []; // the systemusers data source may not be wired yet; pickers degrade to free text
+      }
     }
   };
 }
+
+/** The sample simulates the environment's M365 directory: the gallery PMO team. */
+export const SAMPLE_TEAM: User[] = [
+  { id: "u-avery", name: "Avery Chen", title: "Curatorial" },
+  { id: "u-priya", name: "Priya Raghavan", title: "Registrar" },
+  { id: "u-marcus", name: "Marcus Webb", title: "Preparator" },
+  { id: "u-elena", name: "Elena Ortiz", title: "Collection care" },
+  { id: "u-jules", name: "Jules Moreau", title: "AV & media" },
+  { id: "u-sana", name: "Sana Iqbal", title: "Finance" },
+  { id: "u-tom", name: "Tom Nakamura", title: "Operations" }
+];
+
+const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
 const SAMPLE_KEY = "gallery-portfolio.sample.v3";
 
@@ -106,6 +128,7 @@ function sampleSource(): Source {
     kind: "sample",
     adapter: createSampleAdapter(),
     badge: { label: "Sample data", title: "Not running inside Power Apps: edits are kept in this browser only" },
-    user: async () => undefined
+    user: async () => sampleUser(),
+    users: async () => SAMPLE_TEAM
   };
 }

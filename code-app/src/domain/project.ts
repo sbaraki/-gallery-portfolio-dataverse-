@@ -55,20 +55,21 @@ export function raidCounts(items: RaidItem[], today: ISODay): RaidCounts {
   };
 }
 
-export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string }
+export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string }
 
 /** Validate a RAID entry. Closing needs a resolution in Details (docs/roadmap.md §2). */
 export function checkRaid(input: RaidInput): string | undefined {
   if (!input.name.trim()) return "Give the item a title.";
   if (input.name.length > 200) return "Keep the title under 200 characters.";
   if (input.status === RaidStatus.Closed && !input.details?.trim()) return "Closing an item needs a resolution: say how it was resolved in Details.";
+  if (!input.assignee?.trim()) return "Assign an owner: RAID items need a name against them.";
   return undefined;
 }
 
 export function saveRaid(existing: RaidItem | undefined, projectId: string, input: RaidInput, newId: () => string): Outcome {
   const why = checkRaid(input);
   if (why) return { ok: false, reason: why };
-  const fields = { name: input.name.trim(), type: input.type, priority: input.priority, status: input.status, due: input.due || undefined, details: input.details?.trim() || undefined };
+  const fields = { name: input.name.trim(), type: input.type, priority: input.priority, status: input.status, due: input.due || undefined, details: input.details?.trim() || undefined, assignee: input.assignee.trim() };
   if (!existing) {
     return { ok: true, patches: [], creates: [{ collection: "raidItems", record: { id: newId(), projectId, ...fields } }], summary: [`Added “${fields.name}”.`] };
   }
@@ -101,16 +102,21 @@ export interface Budget {
   inApproval: number;
   remaining: number;
   potential: number;
+  /** Expenses recorded against approved requests: money actually out the door. */
+  spent: number;
+  /** Committed but not yet spent: still earmarked. */
+  unspentCommitted: number;
   /** Shares of the budget, 0–100, for the meter. */
   pctCommitted: number;
   pctInApproval: number;
+  pctSpent: number;
   health: Health;
 }
 
 export type Health = "done" | "ok" | "risk" | "off" | "none";
 export const HEALTH_LABEL: Record<Health, string> = { done: "Done", ok: "On track", risk: "At risk", off: "Off track", none: "Not assessed" };
 
-export function budgetOf(budget: number | undefined, expenses: Expense[], complete = false): Budget {
+export function budgetOf(budget: number | undefined, expenses: Expense[], complete = false, lines?: ExpenseLine[]): Budget {
   const sum = (pred: (e: Expense) => boolean) => expenses.filter(pred).reduce((s, e) => s + (e.amount ?? 0), 0);
   const committed = sum((e) => e.status === ExpenseStatus.Approved);
   const inApproval = sum(isAwaiting);
@@ -119,7 +125,25 @@ export function budgetOf(budget: number | undefined, expenses: Expense[], comple
   const pct = (v: number) => (b > 0 ? Math.min(100, (v / b) * 100) : 0);
   const pctCommitted = pct(committed);
   const health: Health = complete ? "done" : b <= 0 ? "none" : committed > b ? "off" : committed >= 0.9 * b || potential > b ? "risk" : "ok";
-  return { budget: b, committed, inApproval, remaining: b - committed, potential, pctCommitted, pctInApproval: Math.min(100 - pctCommitted, pct(inApproval)), health };
+  const spent = spentWithin(expenses, lines);
+  return {
+    budget: b, committed, inApproval, remaining: b - committed, potential,
+    spent, unspentCommitted: committed - spent, pctCommitted,
+    pctInApproval: Math.min(100 - pctCommitted, pct(inApproval)), pctSpent: pct(spent), health
+  };
+}
+
+/** Money measured as expenses inside approved commitments (lines on approved requests). */
+export function spentWithin(expenses: Expense[], lines?: ExpenseLine[]): number {
+  if (!lines?.length) return 0;
+  const approved = new Set(expenses.filter((e) => e.status === ExpenseStatus.Approved).map((e) => e.id));
+  return lines.filter((l) => approved.has(l.expenseId)).reduce((s, l) => s + (l.amount ?? 0), 0);
+}
+
+/** Spent against one request's commitment (over-commitment shows in the UI as a warning). */
+export function spentOf(e: Expense, lines: ExpenseLine[]): { spent: number; over: boolean } {
+  const spent = lines.filter((l) => l.expenseId === e.id).reduce((s, l) => s + (l.amount ?? 0), 0);
+  return { spent, over: spent > (e.amount ?? 0) };
 }
 
 export interface ApprovalAction { key: "approve" | "return" | "resubmit"; label: string; set: Partial<Expense> }
@@ -155,16 +179,17 @@ const patchExpense = (e: Expense, set: Partial<Expense>): Patch => ({
   collection: "expenses", id: e.id, set, prev: Object.fromEntries(Object.keys(set).map((k) => [k, (e as unknown as Record<string, unknown>)[k]]))
 });
 
-export interface ExpenseInput { name: string; vendor?: string; budgetLine?: number; amount: number; date?: ISODay; justification?: string }
+export interface ExpenseInput { name: string; vendor?: string; budgetLine?: number; amount: number; date?: ISODay; justification?: string; assignee: string }
 
 /** Create a request (Submitted, step 1) or edit one that isn't approved. */
 export function saveExpense(existing: Expense | undefined, projectId: string, input: ExpenseInput, newId: () => string): Outcome {
   if (!input.name.trim()) return { ok: false, reason: "Describe what the money is for." };
+  if (!input.assignee?.trim()) return { ok: false, reason: "Assign a requester: requests need a name against them." };
   if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
   if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "An approved request is locked. Raise a new request for additional funding." };
   if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "This request is in review. Return it before editing." };
-  const fields = { name: input.name.trim(), vendor: input.vendor?.trim() || undefined, budgetLine: input.budgetLine, amount: input.amount, date: input.date || undefined, justification: input.justification?.trim() || undefined };
+  const fields = { name: input.name.trim(), vendor: input.vendor?.trim() || undefined, budgetLine: input.budgetLine, amount: input.amount, date: input.date || undefined, justification: input.justification?.trim() || undefined, assignee: input.assignee.trim() };
   if (!existing) {
     return { ok: true, patches: [], creates: [{ collection: "expenses", record: { id: newId(), projectId, ...fields, status: ExpenseStatus.Submitted, step: 1 } }],
       summary: [`Request “${fields.name}” submitted.`] };
@@ -185,16 +210,35 @@ export const linesTotal = (lines: ExpenseLine[]) => (lines.length ? lines.reduce
 /** Expenses (lines) are logged against an approval once it is approved. */
 export const canLogExpenses = (e: Expense) => e.status === ExpenseStatus.Approved;
 
-export interface ExpenseLineInput { name: string; amount: number }
+export interface ExpenseLineInput {
+  name: string; amount: number; date: ISODay; assignee: string;
+  vendor?: string; reference?: string; notes?: string;
+}
 
-/** The team logs an expense against an approved request. */
-export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => string): Outcome {
-  if (!canLogExpenses(e)) return { ok: false, reason: "Approve the request first: expenses are logged against approved requests." };
+/** The team records an expense against an approved request; a correction edits the line. */
+export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => string, existing?: ExpenseLine): Outcome {
+  if (!existing && !canLogExpenses(e)) return { ok: false, reason: "Approve the request first: expenses are logged against approved requests." };
   if (!input.name.trim()) return { ok: false, reason: "Describe the expense." };
+  if (!input.assignee?.trim()) return { ok: false, reason: "Assign who recorded it: expenses need a name against them." };
+  if (!input.date) return { ok: false, reason: "Enter the date the expense was incurred." };
   if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
-  return { ok: true, patches: [], creates: [{ collection: "expenseLines", record: { id: newId(), expenseId: e.id, name: input.name.trim(), amount: input.amount } }],
-    summary: [`“${input.name.trim()}” logged against “${e.name}”.`] };
+  const fields = { name: input.name.trim(), amount: input.amount, date: input.date, assignee: input.assignee.trim(),
+    vendor: input.vendor?.trim() || undefined, reference: input.reference?.trim() || undefined, notes: input.notes?.trim() || undefined };
+  if (!existing) {
+    const record = { id: newId(), expenseId: e.id } as Record<string, unknown> & { id: string };
+    for (const [k, v] of Object.entries(fields)) if (v !== undefined) record[k] = v;
+    return { ok: true, patches: [], creates: [{ collection: "expenseLines", record }],
+      summary: [`${fields.name} logged against ${e.name}.`] };
+  }
+  const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    const old = (existing as unknown as Record<string, unknown>)[k];
+    if (old !== v) { set[k] = v; prev[k] = old; }
+  }
+  if (!Object.keys(set).length) return { ok: true, patches: [], creates: [], summary: [] };
+  return { ok: true, patches: [{ collection: "expenseLines", id: existing.id, set, prev }], creates: [],
+    summary: [`${fields.name} on ${e.name} updated.`] };
 }
 
 /* ---------------------------------------------------------------- health */
@@ -209,7 +253,7 @@ export interface ProjectView {
   schedule: Health;
 }
 
-export function projectView(data: Pick<Portfolio, "raidItems" | "expenses">, project: Project, today: ISODay): ProjectView {
+export function projectView(data: Pick<Portfolio, "raidItems" | "expenses" | "expenseLines">, project: Project, today: ISODay): ProjectView {
   const raid = sortRaid(data.raidItems.filter((r) => r.projectId === project.id), today);
   const expenses = data.expenses.filter((e) => e.projectId === project.id)
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.name.localeCompare(b.name));
@@ -218,5 +262,5 @@ export function projectView(data: Pick<Portfolio, "raidItems" | "expenses">, pro
   const late = !complete && !!project.end && project.end < today;
   const worst = Math.max(late ? 1 : 0, counts.alerts);
   const schedule: Health = complete ? "done" : worst >= 3 ? "off" : worst >= 1 ? "risk" : "ok";
-  return { project, raid, expenses, counts, budget: budgetOf(project.budget, expenses, complete), late, schedule };
+  return { project, raid, expenses, counts, budget: budgetOf(project.budget, expenses, complete, data.expenseLines), late, schedule };
 }

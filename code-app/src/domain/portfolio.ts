@@ -19,7 +19,7 @@ export interface GalleryRollup {
 export interface PortfolioRollup {
   galleries: GalleryRollup[];
   projects: ProjectView[];
-  totals: { budget: number; committed: number; inApproval: number; remaining: number; raidAlerts: number; openRaid: number; awaiting: number; awaitingAmount: number };
+  totals: { budget: number; committed: number; inApproval: number; remaining: number; spent: number; raidAlerts: number; openRaid: number; awaiting: number; awaitingAmount: number };
   decisions: GateAgendaItem[];
   /** Gates due within 30 days, or overdue / on hold. */
   decisionsSoon: number;
@@ -40,7 +40,8 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     const projects = byGallery.get(programme.gallery.id) ?? [];
     const exp = projects.flatMap((p) => p.expenses);
     const budgetTotal = projects.reduce((s, p) => s + (p.project.budget ?? 0), 0);
-    const budget = budgetOf(budgetTotal, exp);
+    const expIds = new Set(exp.map((e) => e.id));
+    const budget = budgetOf(budgetTotal, exp, false, data.expenseLines.filter((l) => expIds.has(l.expenseId)));
     const raidAlerts = projects.reduce((s, p) => s + p.counts.alerts, 0);
     const stage = programme.phases.find((p) => !p.assessment?.open)?.phase.name;
     const ph = toHealth(programmeHealth(programme));
@@ -64,6 +65,7 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     projects: views,
     totals: {
       budget, committed, inApproval: sum(isAwaiting), remaining: budget - committed,
+      spent: views.reduce((s, v) => s + v.budget.spent, 0),
       raidAlerts: views.reduce((s, v) => s + v.counts.alerts, 0), openRaid: views.reduce((s, v) => s + v.counts.open, 0),
       awaiting: approvals.length, awaitingAmount: approvals.reduce((s, a) => s + (a.expense.amount ?? 0), 0)
     },

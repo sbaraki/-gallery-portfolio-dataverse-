@@ -5,92 +5,206 @@
       "name": "muse_recordstatus",
       "display": "Record status",
       "options": [
-        [100000000, "Not started"],
-        [100000001, "In progress"],
-        [100000002, "At risk"],
-        [100000003, "Complete"],
-        [100000004, "Upcoming"]
+        [
+          100000000,
+          "Not started"
+        ],
+        [
+          100000001,
+          "In progress"
+        ],
+        [
+          100000002,
+          "At risk"
+        ],
+        [
+          100000003,
+          "Complete"
+        ],
+        [
+          100000004,
+          "Upcoming"
+        ]
       ]
     },
     {
       "name": "muse_gatestatus",
       "display": "Gate status",
       "options": [
-        [100000000, "Upcoming"],
-        [100000001, "In review"],
-        [100000002, "Passed"],
-        [100000003, "Failed"]
+        [
+          100000000,
+          "Upcoming"
+        ],
+        [
+          100000001,
+          "In review"
+        ],
+        [
+          100000002,
+          "Passed"
+        ],
+        [
+          100000003,
+          "Failed"
+        ]
       ]
     },
     {
       "name": "muse_gatedecision",
       "display": "Gate decision",
       "options": [
-        [100000000, "Approved"],
-        [100000001, "Conditional go"],
-        [100000002, "Hold"],
-        [100000003, "Recycle"]
+        [
+          100000000,
+          "Approved"
+        ],
+        [
+          100000001,
+          "Conditional go"
+        ],
+        [
+          100000002,
+          "Hold"
+        ],
+        [
+          100000003,
+          "Recycle"
+        ]
       ]
     },
     {
       "name": "muse_raidtype",
       "display": "RAID type",
       "options": [
-        [100000000, "Risk"],
-        [100000001, "Action"],
-        [100000002, "Issue"],
-        [100000003, "Decision"]
+        [
+          100000000,
+          "Risk"
+        ],
+        [
+          100000001,
+          "Action"
+        ],
+        [
+          100000002,
+          "Issue"
+        ],
+        [
+          100000003,
+          "Decision"
+        ]
       ]
     },
     {
       "name": "muse_raidstatus",
       "display": "RAID status",
       "options": [
-        [100000000, "Open"],
-        [100000001, "In progress"],
-        [100000002, "Closed"]
+        [
+          100000000,
+          "Open"
+        ],
+        [
+          100000001,
+          "In progress"
+        ],
+        [
+          100000002,
+          "Closed"
+        ]
       ]
     },
     {
       "name": "muse_priority",
       "display": "Priority",
       "options": [
-        [100000000, "High"],
-        [100000001, "Medium"],
-        [100000002, "Low"]
+        [
+          100000000,
+          "High"
+        ],
+        [
+          100000001,
+          "Medium"
+        ],
+        [
+          100000002,
+          "Low"
+        ]
       ]
     },
     {
       "name": "muse_expensestatus",
       "display": "Expense status",
       "options": [
-        [100000000, "Submitted"],
-        [100000001, "In review"],
-        [100000002, "Approved"],
-        [100000003, "Returned"]
+        [
+          100000000,
+          "Submitted"
+        ],
+        [
+          100000001,
+          "In review"
+        ],
+        [
+          100000002,
+          "Approved"
+        ],
+        [
+          100000003,
+          "Returned"
+        ]
       ]
     },
     {
       "name": "muse_budgetline",
       "display": "Budget line",
       "options": [
-        [100000000, "Fabrication & casework"],
-        [100000001, "AV & media"],
-        [100000002, "Art handling & logistics"],
-        [100000003, "Interpretation & graphics"],
-        [100000004, "Insurance"],
-        [100000005, "Conservation"],
-        [100000006, "Other"]
+        [
+          100000000,
+          "Fabrication & casework"
+        ],
+        [
+          100000001,
+          "AV & media"
+        ],
+        [
+          100000002,
+          "Art handling & logistics"
+        ],
+        [
+          100000003,
+          "Interpretation & graphics"
+        ],
+        [
+          100000004,
+          "Insurance"
+        ],
+        [
+          100000005,
+          "Conservation"
+        ],
+        [
+          100000006,
+          "Other"
+        ]
       ]
     },
     {
       "name": "muse_criterionstatus",
       "display": "Criterion status",
       "options": [
-        [100000000, "Pending"],
-        [100000001, "Met"],
-        [100000002, "Not met"],
-        [100000003, "Waived"]
+        [
+          100000000,
+          "Pending"
+        ],
+        [
+          100000001,
+          "Met"
+        ],
+        [
+          100000002,
+          "Not met"
+        ],
+        [
+          100000003,
+          "Waived"
+        ]
       ]
     }
   ],
@@ -101,14 +215,46 @@
       "displayCollection": "Locations",
       "entitySet": "muse_locations",
       "description": "A museum site (e.g. Main Building, East Wing, North Annex).",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Location" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Location"
+      },
       "attributes": [
-        { "schemaName": "muse_code", "displayName": "Code", "type": "string", "maxLength": 20 },
-        { "schemaName": "muse_colorhex", "displayName": "Color (hex)", "type": "string", "maxLength": 7 },
-        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" },
-        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
-        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
-        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 }
+        {
+          "schemaName": "muse_code",
+          "displayName": "Code",
+          "type": "string",
+          "maxLength": 20
+        },
+        {
+          "schemaName": "muse_colorhex",
+          "displayName": "Color (hex)",
+          "type": "string",
+          "maxLength": 7
+        },
+        {
+          "schemaName": "muse_status",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_recordstatus"
+        },
+        {
+          "schemaName": "muse_start",
+          "displayName": "Start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_end",
+          "displayName": "End",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_progress",
+          "displayName": "Progress (%)",
+          "type": "int",
+          "min": 0,
+          "max": 100
+        }
       ]
     },
     {
@@ -117,16 +263,56 @@
       "displayCollection": "Galleries",
       "entitySet": "muse_galleries",
       "description": "A gallery within a location; carries the programme's exit gates.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Gallery" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Gallery"
+      },
       "attributes": [
-        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" },
-        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
-        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
-        { "schemaName": "muse_baselinestart", "displayName": "Baseline start", "type": "date" },
-        { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
-        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 },
-        { "schemaName": "muse_opening", "displayName": "Opens to public", "type": "date", "description": "First public day of the exhibition run. The schedule never moves it: a late gate shows as a risk to it." },
-        { "schemaName": "muse_closing", "displayName": "Closes to public", "type": "date", "description": "Last public day; empty for a permanent gallery." }
+        {
+          "schemaName": "muse_status",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_recordstatus"
+        },
+        {
+          "schemaName": "muse_start",
+          "displayName": "Start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_end",
+          "displayName": "End",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_baselinestart",
+          "displayName": "Baseline start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_baselineend",
+          "displayName": "Baseline end",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_progress",
+          "displayName": "Progress (%)",
+          "type": "int",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "schemaName": "muse_opening",
+          "displayName": "Opens to public",
+          "type": "date",
+          "description": "First public day of the exhibition run. The schedule never moves it: a late gate shows as a risk to it."
+        },
+        {
+          "schemaName": "muse_closing",
+          "displayName": "Closes to public",
+          "type": "date",
+          "description": "Last public day; empty for a permanent gallery."
+        }
       ]
     },
     {
@@ -135,15 +321,49 @@
       "displayCollection": "Projects",
       "entitySet": "muse_projects",
       "description": "A delivery project within a gallery.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Project" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Project"
+      },
       "attributes": [
-        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" },
-        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
-        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
-        { "schemaName": "muse_baselinestart", "displayName": "Baseline start", "type": "date" },
-        { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
-        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 },
-        { "schemaName": "muse_budgetapproved", "displayName": "Approved budget", "type": "money" }
+        {
+          "schemaName": "muse_status",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_recordstatus"
+        },
+        {
+          "schemaName": "muse_start",
+          "displayName": "Start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_end",
+          "displayName": "End",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_baselinestart",
+          "displayName": "Baseline start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_baselineend",
+          "displayName": "Baseline end",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_progress",
+          "displayName": "Progress (%)",
+          "type": "int",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "schemaName": "muse_budgetapproved",
+          "displayName": "Approved budget",
+          "type": "money"
+        }
       ]
     },
     {
@@ -152,14 +372,44 @@
       "displayCollection": "Phases",
       "entitySet": "muse_phases",
       "description": "A stage of a gallery's programme (Design development, Fabrication, Installation). Closed by its gate; the next phase cannot start until that gate passes.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Phase" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Phase"
+      },
       "attributes": [
-        { "schemaName": "muse_sequence", "displayName": "Sequence", "type": "int", "min": 1, "max": 99 },
-        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
-        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
-        { "schemaName": "muse_baselinestart", "displayName": "Baseline start", "type": "date" },
-        { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
-        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" }
+        {
+          "schemaName": "muse_sequence",
+          "displayName": "Sequence",
+          "type": "int",
+          "min": 1,
+          "max": 99
+        },
+        {
+          "schemaName": "muse_start",
+          "displayName": "Start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_end",
+          "displayName": "End",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_baselinestart",
+          "displayName": "Baseline start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_baselineend",
+          "displayName": "Baseline end",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_status",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_recordstatus"
+        }
       ]
     },
     {
@@ -168,17 +418,64 @@
       "displayCollection": "Gates",
       "entitySet": "muse_gates",
       "description": "A stage-gate review on a gallery (G1 design, G2 fabrication, G3 install/opening).",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Gate" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Gate"
+      },
       "attributes": [
-        { "schemaName": "muse_label", "displayName": "Gate label", "type": "string", "maxLength": 10 },
-        { "schemaName": "muse_scheduledate", "displayName": "Decision due", "type": "date" },
-        { "schemaName": "muse_gatestatus", "displayName": "Status", "type": "choice", "optionSet": "muse_gatestatus" },
-        { "schemaName": "muse_readiness", "displayName": "Readiness (%)", "type": "int", "min": 0, "max": 100 },
-        { "schemaName": "muse_gatedecision", "displayName": "Decision", "type": "choice", "optionSet": "muse_gatedecision" },
-        { "schemaName": "muse_decisiondate", "displayName": "Decision date", "type": "date" },
-        { "schemaName": "muse_decisionby", "displayName": "Decision recorded by", "type": "string", "maxLength": 200 },
-        { "schemaName": "muse_forum", "displayName": "Review forum", "type": "string", "maxLength": 200 },
-        { "schemaName": "muse_criterianote", "displayName": "Exit criteria", "type": "memo", "maxLength": 2000 }
+        {
+          "schemaName": "muse_label",
+          "displayName": "Gate label",
+          "type": "string",
+          "maxLength": 10
+        },
+        {
+          "schemaName": "muse_scheduledate",
+          "displayName": "Decision due",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_gatestatus",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_gatestatus"
+        },
+        {
+          "schemaName": "muse_readiness",
+          "displayName": "Readiness (%)",
+          "type": "int",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "schemaName": "muse_gatedecision",
+          "displayName": "Decision",
+          "type": "choice",
+          "optionSet": "muse_gatedecision"
+        },
+        {
+          "schemaName": "muse_decisiondate",
+          "displayName": "Decision date",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_decisionby",
+          "displayName": "Decision recorded by",
+          "type": "string",
+          "maxLength": 200
+        },
+        {
+          "schemaName": "muse_forum",
+          "displayName": "Review forum",
+          "type": "string",
+          "maxLength": 200
+        },
+        {
+          "schemaName": "muse_criterianote",
+          "displayName": "Exit criteria",
+          "type": "memo",
+          "maxLength": 2000
+        }
       ]
     },
     {
@@ -187,13 +484,47 @@
       "displayCollection": "RAID Items",
       "entitySet": "muse_raiditems",
       "description": "A RAID log entry (Risk / Action / Issue / Decision) on a project.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "RAID item" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "RAID item"
+      },
       "attributes": [
-        { "schemaName": "muse_raidtype", "displayName": "Type", "type": "choice", "optionSet": "muse_raidtype" },
-        { "schemaName": "muse_priority", "displayName": "Priority", "type": "choice", "optionSet": "muse_priority" },
-        { "schemaName": "muse_raidstatus", "displayName": "Status", "type": "choice", "optionSet": "muse_raidstatus" },
-        { "schemaName": "muse_duedate", "displayName": "Due", "type": "date" },
-        { "schemaName": "muse_details", "displayName": "Details", "type": "memo", "maxLength": 2000 }
+        {
+          "schemaName": "muse_raidtype",
+          "displayName": "Type",
+          "type": "choice",
+          "optionSet": "muse_raidtype"
+        },
+        {
+          "schemaName": "muse_priority",
+          "displayName": "Priority",
+          "type": "choice",
+          "optionSet": "muse_priority"
+        },
+        {
+          "schemaName": "muse_raidstatus",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_raidstatus"
+        },
+        {
+          "schemaName": "muse_duedate",
+          "displayName": "Due",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_details",
+          "displayName": "Details",
+          "type": "memo",
+          "maxLength": 2000
+        },
+        {
+          "schemaName": "muse_assignee",
+          "displayName": "Assignee",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The team member who owns this item (name from the environment's M365 directory)."
+        }
       ]
     },
     {
@@ -202,17 +533,70 @@
       "displayCollection": "Expenses",
       "entitySet": "muse_expenses",
       "description": "A spend request against a project's approved budget.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Expense" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Expense"
+      },
       "attributes": [
-        { "schemaName": "muse_vendor", "displayName": "Vendor", "type": "string", "maxLength": 100 },
-        { "schemaName": "muse_budgetline", "displayName": "Budget line", "type": "choice", "optionSet": "muse_budgetline" },
-        { "schemaName": "muse_amount", "displayName": "Amount", "type": "money" },
-        { "schemaName": "muse_expensedate", "displayName": "Expense date", "type": "date" },
-        { "schemaName": "muse_expensestatus", "displayName": "Status", "type": "choice", "optionSet": "muse_expensestatus" },
-        { "schemaName": "muse_approvalstep", "displayName": "Approval step", "type": "int", "min": 0, "max": 4 },
-        { "schemaName": "muse_justification", "displayName": "Justification", "type": "memo", "maxLength": 2000 },
-        { "schemaName": "muse_decisiondate", "displayName": "Decision date", "type": "date" },
-        { "schemaName": "muse_decisionby", "displayName": "Decided by", "type": "string", "maxLength": 100 }
+        {
+          "schemaName": "muse_vendor",
+          "displayName": "Vendor",
+          "type": "string",
+          "maxLength": 100
+        },
+        {
+          "schemaName": "muse_budgetline",
+          "displayName": "Budget line",
+          "type": "choice",
+          "optionSet": "muse_budgetline"
+        },
+        {
+          "schemaName": "muse_amount",
+          "displayName": "Amount",
+          "type": "money"
+        },
+        {
+          "schemaName": "muse_expensedate",
+          "displayName": "Expense date",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_expensestatus",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_expensestatus"
+        },
+        {
+          "schemaName": "muse_approvalstep",
+          "displayName": "Approval step",
+          "type": "int",
+          "min": 0,
+          "max": 4
+        },
+        {
+          "schemaName": "muse_justification",
+          "displayName": "Justification",
+          "type": "memo",
+          "maxLength": 2000
+        },
+        {
+          "schemaName": "muse_decisiondate",
+          "displayName": "Decision date",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_decisionby",
+          "displayName": "Decided by",
+          "type": "string",
+          "maxLength": 100
+        },
+        {
+          "schemaName": "muse_assignee",
+          "displayName": "Requester",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The member who raised the request (name from the environment's M365 directory)."
+        }
       ]
     },
     {
@@ -221,9 +605,48 @@
       "displayCollection": "Expense Lines",
       "entitySet": "muse_expenselines",
       "description": "A line item of an expense request.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Expense line" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Expense line"
+      },
       "attributes": [
-        { "schemaName": "muse_lineamount", "displayName": "Line amount", "type": "money" }
+        {
+          "schemaName": "muse_lineamount",
+          "displayName": "Line amount",
+          "type": "money"
+        },
+        {
+          "schemaName": "muse_expensedate",
+          "displayName": "Date incurred",
+          "type": "date",
+          "description": "When the expense was incurred."
+        },
+        {
+          "schemaName": "muse_vendor",
+          "displayName": "Paid to",
+          "type": "string",
+          "maxLength": 150
+        },
+        {
+          "schemaName": "muse_reference",
+          "displayName": "Reference",
+          "type": "string",
+          "maxLength": 100,
+          "description": "Invoice or purchase-order number."
+        },
+        {
+          "schemaName": "muse_notes",
+          "displayName": "Notes",
+          "type": "memo",
+          "maxLength": 2000
+        },
+        {
+          "schemaName": "muse_assignee",
+          "displayName": "Recorded by",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The member who recorded the expense (name from the environment's M365 directory)."
+        }
       ]
     },
     {
@@ -232,11 +655,30 @@
       "displayCollection": "Gate criteria",
       "entitySet": "muse_gatecriterions",
       "description": "One exit criterion of a gate, with its status and evidence. Replaces the criteria memo.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Criterion" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Criterion"
+      },
       "attributes": [
-        { "schemaName": "muse_sequence", "displayName": "Sequence", "type": "int", "min": 1, "max": 99 },
-        { "schemaName": "muse_criterionstatus", "displayName": "Status", "type": "choice", "optionSet": "muse_criterionstatus" },
-        { "schemaName": "muse_evidence", "displayName": "Evidence", "type": "memo", "maxLength": 2000 }
+        {
+          "schemaName": "muse_sequence",
+          "displayName": "Sequence",
+          "type": "int",
+          "min": 1,
+          "max": 99
+        },
+        {
+          "schemaName": "muse_criterionstatus",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_criterionstatus"
+        },
+        {
+          "schemaName": "muse_evidence",
+          "displayName": "Evidence",
+          "type": "memo",
+          "maxLength": 2000
+        }
       ]
     },
     {
@@ -245,12 +687,34 @@
       "displayCollection": "Gate decisions",
       "entitySet": "muse_gatedecisionlogs",
       "description": "One recorded decision on a gate: the decision trail. Append-only by convention.",
-      "primaryName": { "schemaName": "muse_name", "displayName": "Summary" },
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Summary"
+      },
       "attributes": [
-        { "schemaName": "muse_decision", "displayName": "Decision", "type": "choice", "optionSet": "muse_gatedecision" },
-        { "schemaName": "muse_decisiondate", "displayName": "Decision date", "type": "date" },
-        { "schemaName": "muse_decidedby", "displayName": "Decided by", "type": "string", "maxLength": 200 },
-        { "schemaName": "muse_rationale", "displayName": "Rationale", "type": "memo", "maxLength": 4000 }
+        {
+          "schemaName": "muse_decision",
+          "displayName": "Decision",
+          "type": "choice",
+          "optionSet": "muse_gatedecision"
+        },
+        {
+          "schemaName": "muse_decisiondate",
+          "displayName": "Decision date",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_decidedby",
+          "displayName": "Decided by",
+          "type": "string",
+          "maxLength": 200
+        },
+        {
+          "schemaName": "muse_rationale",
+          "displayName": "Rationale",
+          "type": "memo",
+          "maxLength": 4000
+        }
       ]
     }
   ],

@@ -1,6 +1,6 @@
 /** A project: where its gallery stands in the stage-gates, its budget and requests, its RAID log. */
 import {
-  Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Input, Link, MessageBar, MessageBarBody, Tab, TabList,
+  Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Link, MessageBar, MessageBarBody, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
@@ -10,17 +10,19 @@ import {
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, linesTotal, projectView, saveLine, stageOf, STAGE_LABEL,
+  applyApproval, approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
   type ProjectView
 } from "../domain/project.ts";
 import { indexPortfolio, planGallery } from "../domain/stageGate.ts";
-import type { Expense, RaidItem } from "../domain/types.ts";
-import { tempId } from "../data/store.ts";
+import type { Expense, ExpenseLine, RaidItem } from "../domain/types.ts";
 import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
-import { ExpenseDialog, RaidDialog } from "./forms.tsx";
+import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
+
+/** A logged expense being recorded (line undefined) or corrected (line set). */
+type LineEdit = { expense: Expense; line?: ExpenseLine };
 
 export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: ProjectTab }) {
   const { data, today } = ctx;
@@ -31,6 +33,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
   const programme = useMemo(() => gallery && planGallery(gallery, indexPortfolio(data), today), [data, gallery, today]);
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
+  const [lineEdit, setLineEdit] = useState<LineEdit>();
 
   if (!project || !view || !gallery || !programme) {
     return (
@@ -92,7 +95,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
       {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} />}
       {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
-      {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} />}
+      {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} onLog={setLineEdit} />}
 
       <footer className="gp-page-foot">
         <span>{saveText(ctx.save)}</span>
@@ -100,12 +103,19 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
       </footer>
 
       {raidEdit && (
-        <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} onCancel={() => setRaidEdit(undefined)}
+        <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+          onCancel={() => setRaidEdit(undefined)}
           onSave={(l, c) => { ctx.apply(l, c, "member"); setRaidEdit(undefined); }} />
       )}
       {expEdit && (
-        <ExpenseDialog expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} remaining={view.budget.remaining - view.budget.inApproval}
+        <ExpenseDialog expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+          remaining={view.budget.remaining - view.budget.inApproval}
           onCancel={() => setExpEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setExpEdit(undefined); }} />
+      )}
+      {lineEdit && (
+        <ExpenseLineDialog expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
+          committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, data.expenseLines).spent}
+          onCancel={() => setLineEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setLineEdit(undefined); }} />
       )}
     </div>
   );
@@ -124,11 +134,12 @@ function Overview({ ctx, view, setTab, onRaid }: { ctx: Ctx; view: ProjectView; 
         <header><h2>Budget</h2><HealthPill health={b.health} /></header>
         {b.budget > 0 ? (
           <>
-            <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} health={b.health} />
+            <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
             <dl className="gp-figs">
               <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
               <div><dt>Committed</dt><dd>{money(b.committed)}</dd></div>
               <div><dt>In approval</dt><dd>{money(b.inApproval)}</dd></div>
+              <div><dt>Spent</dt><dd>{money(b.spent)}</dd></div>
               <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
             </dl>
           </>
@@ -204,7 +215,10 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
               <TableRow key={r.id} className={(alert ? "is-alert " : "") + (isOpenRaid(r) ? "" : "is-closed")} onClick={() => onEdit(r)}
                 onKeyDown={rowActivate(() => onEdit(r))} tabIndex={0} aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}>
                 <TableCell>{RAID_TYPE_LABEL[r.type ?? 100000000]}</TableCell>
-                <TableCell><span className="gp-cell-main">{r.name}</span>{r.details && <span className="gp-cell-sub">{r.details}</span>}</TableCell>
+                <TableCell>
+                  <span className="gp-cell-main">{r.name}{r.assignee && <span className="gp-assignee" title={`Owner: ${r.assignee}`}>{r.assignee}</span>}</span>
+                  {r.details && <span className="gp-cell-sub">{r.details}</span>}
+                </TableCell>
                 <TableCell><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[r.priority ?? 0] ?? "—"}</span></TableCell>
                 <TableCell>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
                 <TableCell className={isOverdueRaid(r, today) ? "gp-cell-bad" : undefined}>{fmtDay(r.due, true)}</TableCell>
@@ -220,35 +234,34 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
 
 /* ---------------------------------------------------------------- spending */
 
-function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void }) {
+function SpendingTab({ ctx, view, onEdit, onLog }: {
+  ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
+}) {
   const { data, today } = ctx;
   const b = view.budget;
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState<string>(); // request id awaiting a second click on Approve
-  const [lineDraft, setLineDraft] = useState<{ for: string; name: string; amount: string }>({ for: "", name: "", amount: "" });
   const toggleOpen = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const isAdmin = ctx.can("admin");
   const canLog = ctx.can("member");
   const decide = (e: Expense, action: ReturnType<typeof approvalActions>[number]) =>
     ctx.apply(`${e.name}: ${action.label}`, applyApproval(e, action, b, { today, by: ctx.user ?? "Admin" }), "admin");
-  const logLine = (e: Expense) => {
-    const amount = Number(lineDraft.amount.replace(/[$,\s]/g, ""));
-    const out = saveLine(e, { name: lineDraft.name, amount }, () => tempId("line"));
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply(out.summary.join(" "), out, "member");
-    setLineDraft((d) => ({ ...d, name: "", amount: "" }));
-  };
   return (
     <>
       <section className="gp-panel gp-budgetstrip">
         <div className="gp-budgetstrip-meter">
-          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} health={b.health} />
-          <span className="gp-muted gp-small">{b.budget > 0 ? `${Math.round(b.pctCommitted)}% committed · ${money(b.remaining)} remaining` : "No budget recorded"}</span>
+          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
+          <span className="gp-muted gp-small">
+            {b.budget > 0
+              ? `${Math.round(b.pctCommitted)}% committed · ${money(b.inApproval)} in approval · ${money(b.spent)} spent · ${money(b.remaining)} uncommitted`
+              : "No budget recorded"}
+          </span>
         </div>
         <dl className="gp-figs">
           <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
           <div><dt>Committed</dt><dd>{money(b.committed)}</dd></div>
           <div><dt>In approval</dt><dd>{money(b.inApproval)}</dd></div>
+          <div><dt>Spent</dt><dd>{money(b.spent)}{b.unspentCommitted > 0 && <em className="gp-figs-note"> · {money(b.unspentCommitted)} earmarked</em>}</dd></div>
           <div><dt>Health</dt><dd><HealthPill health={b.health} /></dd></div>
         </dl>
       </section>
@@ -269,12 +282,12 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
           <TableBody>
             {view.expenses.map((e) => {
               const lines = data.expenseLines.filter((l) => l.expenseId === e.id);
-              const total = linesTotal(lines);
               const st = stageOf(e);
               const isOpen = open.has(e.id);
               const actions = isAdmin ? approvalActions(e) : [];
               const editable = st === "submitted" || st === "returned";
               const logging = canLogExpenses(e) && canLog;
+              const { spent, over } = spentOf(e, data.expenseLines);
               return (
                 <Fragment key={e.id}>
                   <TableRow className={"is-" + st + (confirming === e.id ? " is-confirming" : "")}>
@@ -287,12 +300,22 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
                           </button>
                         )}
                         <span title={e.justification || undefined}>{e.name}</span>
+                        {e.assignee && <span className="gp-assignee" title={`Requested by ${e.assignee}`}>{e.assignee}</span>}
                       </span>
-                      <span className="gp-cell-sub">{[e.vendor, lines.length ? `${lines.length} ${lines.length === 1 ? "expense" : "expenses"}${total !== undefined ? ` · ${money(total)}` : ""}` : undefined].filter(Boolean).join(" · ")}</span>
+                      <span className="gp-cell-sub">
+                        {[
+                          e.vendor,
+                          lines.length ? `${lines.length} ${lines.length === 1 ? "expense" : "expenses"} · ${money(spent)} of ${money(e.amount ?? 0)} spent${over ? ` · ${money(spent - (e.amount ?? 0))} over` : ""}` : undefined
+                        ].filter(Boolean).join(" · ")}
+                        {over && <span className="gp-cell-bad"> · over its commitment</span>}
+                      </span>
                     </TableCell>
                     <TableCell>{BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "—"}</TableCell>
                     <TableCell>{fmtDay(e.date, true)}</TableCell>
-                    <TableCell className="gp-num">{money(e.amount ?? 0)}</TableCell>
+                    <TableCell className="gp-num">
+                      {money(e.amount ?? 0)}
+                      {st === "approved" && <BudgetMeter className="gp-meter-line" pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} />}
+                    </TableCell>
                     <TableCell>
                       <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                       {e.decisionDate && <span className="gp-cell-sub">{fmtDay(e.decisionDate, true)}{e.decisionBy ? ` · ${e.decisionBy}` : ""}</span>}
@@ -312,13 +335,21 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
                       ) : (
                         <Button key={a.key} size="small" appearance="secondary" onClick={() => decide(e, a)}>{a.label}</Button>
                       ))}
-                      {logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); }}>Log expense</Button>}
+                      {logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); onLog({ expense: e }); }}>Log expense</Button>}
                       {editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
                     </span></TableCell>
                   </TableRow>
                   {isOpen && lines.map((l) => (
-                    <TableRow key={l.id} className="gp-subrow">
-                      <TableCell><span className="gp-cell-sub gp-indent-sm">{l.name}</span></TableCell>
+                    <TableRow key={l.id} className="gp-subrow gp-row-link" tabIndex={0}
+                      onClick={() => onLog({ expense: e, line: l })}
+                      onKeyDown={rowActivate(() => onLog({ expense: e, line: l }))}
+                      aria-label={`${l.name}, ${money(l.amount ?? 0)}${l.assignee ? `, recorded by ${l.assignee}` : ""}`}>
+                      <TableCell>
+                        <span className="gp-cell-sub gp-indent-sm gp-subrow-main">{l.name}</span>
+                        <span className="gp-cell-sub gp-indent-sm">
+                          {[l.assignee, l.vendor, l.reference, l.date ? fmtDay(l.date, true) : undefined].filter(Boolean).join(" · ")}
+                        </span>
+                      </TableCell>
                       <TableCell /><TableCell />
                       <TableCell className="gp-num gp-cell-sub">{money(l.amount ?? 0)}</TableCell>
                       <TableCell /><TableCell />
@@ -327,13 +358,7 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
                   {isOpen && logging && (
                     <TableRow className="gp-subrow gp-addline-row" key={e.id + ":add"}>
                       <TableCell colSpan={6}>
-                        <form className="gp-addline" onSubmit={(ev) => { ev.preventDefault(); logLine(e); }}>
-                          <Input size="small" placeholder="Expense" aria-label={`Expense against ${e.name}`}
-                            value={lineDraft.for === e.id ? lineDraft.name : ""} onChange={(_, d) => setLineDraft((s) => ({ for: e.id, name: d.value, amount: s.for === e.id ? s.amount : "" }))} />
-                          <Input size="small" placeholder="Amount" aria-label="Amount" inputMode="numeric" contentBefore="$"
-                            value={lineDraft.for === e.id ? lineDraft.amount : ""} onChange={(_, d) => setLineDraft((s) => ({ for: e.id, name: s.for === e.id ? s.name : "", amount: d.value }))} />
-                          <Button size="small" appearance="primary" type="submit" icon={<Add20Regular />}>Add</Button>
-                        </form>
+                        <Button size="small" icon={<Add20Regular />} onClick={() => onLog({ expense: e })}>Record an expense</Button>
                       </TableCell>
                     </TableRow>
                   )}

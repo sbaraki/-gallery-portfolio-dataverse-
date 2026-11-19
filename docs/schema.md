@@ -121,6 +121,7 @@ an undecided gate whose date has passed is forecast for today; the opening date 
 | muse_raidstatus | Choice | Open / In progress / Closed |
 | muse_duedate | Date only | |
 | muse_details | Memo | |
+| muse_assignee | String (100) | Owner: the M365 user's display name (text mirror of the strategy's systemuser lookup; pickers list live `systemusers`) |
 
 ### muse_expense — a spend request against a project budget
 | Column | Type | Notes |
@@ -135,6 +136,7 @@ an undecided gate whose date has passed is forecast for today; the opening date 
 | muse_expensestatus | Choice | Submitted / In review / Approved / Returned |
 | muse_approvalstep | Whole number | 0 Returned · 1 Submitted · 2 Approved. (The legacy standalone app wrote a longer 0-4 curator/director route.) |
 | muse_justification | Memo | |
+| muse_assignee | String (100) | Requester: the M365 user's display name (text mirror of the strategy's systemuser lookup) |
 | muse_decisiondate | Date only | Approval decision: when an admin approved it |
 | muse_decisionby | String (100) | Approval decision: who approved it |
 
@@ -144,6 +146,15 @@ an undecided gate whose date has passed is forecast for today; the opening date 
 | muse_name | String (200) | Line description |
 | muse_expenseid | Lookup → muse_expense | Required, cascade delete |
 | muse_lineamount | Currency | |
+| muse_expensedate | Date only | When the expense was incurred |
+| muse_vendor | String (150) | Paid to (defaults from the request) |
+| muse_reference | String (100) | Invoice / purchase-order number |
+| muse_notes | Memo (2000) | |
+| muse_assignee | String (100) | Recorded by: the M365 user's display name |
+
+Spending terms: `muse_expense.amount` is the **commitment** an admin approves; the team logs
+expenses (`muse_expenseline`) only against approved requests, and every roll-up measures
+**spent of committed** (request → project → gallery → portfolio).
 
 ## Global choices
 

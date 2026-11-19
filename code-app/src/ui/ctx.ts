@@ -2,7 +2,7 @@
 import type { Source } from "../data/sources.ts";
 import type { SaveState } from "../data/store.ts";
 import type { Changes } from "../domain/stageGate.ts";
-import type { ISODay, Portfolio } from "../domain/types.ts";
+import type { ISODay, Portfolio, User } from "../domain/types.ts";
 import type { Route } from "./route.ts";
 
 export type Role = "admin" | "member";
@@ -14,6 +14,8 @@ export interface Ctx {
   today: ISODay;
   role: Role;
   user?: string;
+  /** The environment's user directory (M365): pickers list these as assignees. */
+  users: User[];
   source: Source;
   save: SaveState;
   canUndo: boolean;

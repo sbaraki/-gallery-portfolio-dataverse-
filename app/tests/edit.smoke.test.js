@@ -124,13 +124,18 @@ test("record actions: gate decision, criteria, expense approvals, RAID status, d
   await settle();
   assert.match(adapter.calls.at(-1)[3].criteriaNote, /Operations & maintenance manual \(pass, 2 of 5 sections\)/);
 
-  app.navigate({ screen: "project", id: "prj-408-install", tab: "budget" });
-  byKey(root, "exp-approve-ex-408i-cable").dispatch("click"); // $3,150: curator approval posts it
+  app.navigate({ screen: "project", id: "prj-408-mockup", tab: "budget" });
+  byKey(root, "exp-approve-ex-408m-dehum").dispatch("click"); // $2,400: under the threshold, curator approval posts it
   await settle();
-  assert.deepEqual(adapter.calls.at(-1), ["update", "expenses", "ex-408i-cable", { status: 100000002, step: 4 }]);
-  byKey(root, "exp-approve-ex-408i-rig").dispatch("click"); // $7,400: goes on to the Director
+  assert.deepEqual(adapter.calls.at(-1), ["update", "expenses", "ex-408m-dehum", { status: 100000002, step: 4 }]);
+  byKey(root, "exp-approve-ex-408m-cons").dispatch("click"); // $8,900: waiting at the Director, approve and post
   await settle();
-  assert.deepEqual(adapter.calls.at(-1), ["update", "expenses", "ex-408i-rig", { step: 3 }], "only changed fields are sent");
+  assert.deepEqual(adapter.calls.at(-1), ["update", "expenses", "ex-408m-cons", { status: 100000002, step: 4 }]);
+
+  app.navigate({ screen: "project", id: "prj-vis-mne", tab: "budget" });
+  byKey(root, "exp-approve-ex-vis-comm").dispatch("click"); // $14,200: over the threshold, goes on to the Director
+  await settle();
+  assert.deepEqual(adapter.calls.at(-1), ["update", "expenses", "ex-vis-comm", { status: 100000001, step: 3 }]);
 
   app.navigate({ screen: "project", id: "prj-408-install", tab: "raid" });
   choose(byKey(root, "raid-st-rd-408i-av"), 100000002);

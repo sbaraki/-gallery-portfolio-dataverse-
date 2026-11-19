@@ -49,3 +49,19 @@ Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** 
 - **Schema holds**: column/label feedback from the DEV test round lands in `schema/model.json` and redeploys in minutes; the code app reads columns by name, so adding columns is additive.
 - **Choice values freeze**: the app and all flows map integers (100000000+) to labels client-side; labels may change freely, values may not.
 - **Model-driven app trigger**: only if a governed forms surface is needed alongside the code app (e.g. back-office record admin) — then add a small model-driven app to the same solution; do not migrate the Gantt into it.
+
+## Assignees (M365 directory)
+
+Every RAID item, spending request and logged expense carries a person from the environment's
+user directory. In live Dataverse the pickers list `systemusers` (wired as a code-app data
+source — `pac code add-data-source systemusers`); the record stores the user's display name
+(`muse_assignee`), seeded sample data mirrors a gallery team. Rules (domain/project.ts):
+an item without an assignee refuses to save; new records default to the signed-in user.
+
+## Spending: commitment vs spend
+
+The approval flow stays one admin decision per request (submitted → approved commitment).
+Then the team records expenses against the commitment in a modal (what, amount, date, paid to,
+reference, recorded by, notes). Roll-ups measure spent of committed at every level: request
+(spent of its amount), project strip (spent + earmarked), gallery cell and portfolio totals.
+Spending past a commitment warns — recorded honestly, never blocked.

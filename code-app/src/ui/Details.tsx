@@ -298,7 +298,7 @@ function GalleryDetails({ data, programmes, selection, today, canEdit, onSelect,
             return (
               <li key={pr.id}><button onClick={() => onOpenProject(pr.id)}>
                 <b>{pr.name}</b>
-                <span className="gp-muted">{RECORD_STATUS_LABEL[pr.status ?? 0]} · {pr.progress ?? 0}% · {s.openRaid} open RAID · {money(s.approvedSpend)} approved</span>
+                <span className="gp-muted">{RECORD_STATUS_LABEL[pr.status ?? 0]} · {pr.progress ?? 0}% · {s.openRaid} open RAID · {money(s.approvedSpend)} committed</span>
               </button></li>
             );
           })}
@@ -341,7 +341,7 @@ function ProjectDetails({ data, selection, onSelect, onOpenProject }: DetailsPro
         <Fact label="Dates">{fmtRange(pr.start, pr.end)}</Fact>
         <Fact label="Status">{RECORD_STATUS_LABEL[pr.status ?? 0] ?? "—"} · {pr.progress ?? 0}%</Fact>
         <Fact label="Budget">{pr.budget !== undefined ? money(pr.budget) : "—"}</Fact>
-        <Fact label="Spending">{money(s.approvedSpend)} approved{s.pendingSpend ? ` · ${money(s.pendingSpend)} in approval` : ""}</Fact>
+        <Fact label="Spending">{money(s.approvedSpend)} committed{s.spend ? ` · ${money(s.spend)} spent` : ""}{s.pendingSpend ? ` · ${money(s.pendingSpend)} in approval` : ""}</Fact>
         <Fact label="Gallery"><button className="gp-link-btn" onClick={() => onSelect({ type: "gallery", id: pr.galleryId })}>{data.galleries.find((g) => g.id === pr.galleryId)?.name}</button></Fact>
       </dl>
       <section className="gp-sec">
@@ -350,7 +350,7 @@ function ProjectDetails({ data, selection, onSelect, onOpenProject }: DetailsPro
           {raid.slice(0, 6).map((r) => (
             <li key={r.id}>
               <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{["Risk", "Action", "Issue", "Decision"][(r.type ?? 100000000) - 100000000]}</span>
-              <span>{r.name}{r.due && <span className="gp-muted"> · {fmtDay(r.due, true)}</span>}</span>
+              <span>{r.name}{r.assignee && <span className="gp-assignee">{r.assignee}</span>}{r.due && <span className="gp-muted"> · {fmtDay(r.due, true)}</span>}</span>
             </li>
           ))}
         </ul>

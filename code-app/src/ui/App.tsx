@@ -23,16 +23,22 @@ function readRole(): Role {
   return r === "member" ? "member" : "admin";
 }
 
+import type { User } from "../domain/types.ts";
+
 export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
   const [route, go] = useRoute();
   const [role, setRole] = useState<Role>(readRole);
   const [user, setUser] = useState<string>();
+  const [users, setUsers] = useState<User[]>([]);
   const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
   const toasterId = useId("toaster");
   const { dispatchToast } = useToastController(toasterId);
 
-  useEffect(() => { source.user().then(setUser).catch(() => undefined); }, [source]);
+  useEffect(() => {
+    source.user().then(setUser).catch(() => undefined);
+    source.users().then(setUsers).catch(() => undefined);
+  }, [source]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
     dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);
@@ -74,9 +80,9 @@ export function App({ source }: { source: Source }) {
   }, []);
 
   const ctx: Ctx | undefined = useMemo(() => store.data && {
-    data: store.data, today, role, user, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
+    data: store.data, today, role, user, users, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
     undo, can, apply, toast, go
-  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, user, source, can, apply, toast, go]);
+  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, user, users, source, can, apply, toast, go]);
 
   const section = route.view === "project" ? "portfolio-project" : route.view;
   const header = (

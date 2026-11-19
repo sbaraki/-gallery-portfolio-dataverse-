@@ -54,9 +54,19 @@ test("seeded workspace data: counts, references and line totals", () => {
   assert.equal(data.raidItems.length, 16);
   assert.equal(data.expenses.length, 17);
   assert.equal(data.expenseLines.length, 14);
+  // Lines are spend logged against a commitment, not a breakdown that must total it:
+  // the seed keeps most requests partially drawn and one (ex-408m-case) overspent by $500.
+  const spendByExpense = {
+    "ex-408i-av": 48400, "ex-408i-ins": 5200, "ex-408i-rig": 7080,
+    "ex-408i-cable": 3150, "ex-408m-case": 29000, "ex-408m-cons": 8500
+  };
   for (const e of data.expenses) {
     const lines = linesOf(data, e.id);
-    if (lines.length) assert.equal(lines.reduce((s, l) => s + l.amount, 0), e.amount, "lines sum to " + e.id);
+    if (lines.length) {
+      const spent = lines.reduce((s, l) => s + l.amount, 0);
+      assert.equal(spendByExpense[e.id], spent, "lines sum to " + e.id);
+      assert.equal(spent > e.amount, e.id === "ex-408m-case", e.id + " overspent only for the case mount");
+    }
     if (e.status === 100000002) assert.equal(e.step, 4, e.id + ": approved means posted");
     if (e.status === 100000003) assert.equal(e.step, 0, e.id + ": returned leaves the process");
   }
@@ -80,11 +90,11 @@ test("budgetOf: approved draws down by posted spend and pending requests, not re
   const p = data.projects.find((x) => x.id === "prj-408-install");
   const b = budgetOf(p, expensesOf(data, p.id));
   assert.equal(b.approved, 142000);
-  assert.equal(b.spent, 48600 + 22400);
-  assert.equal(b.pending, 5200 + 7400 + 3150);
-  assert.equal(b.remaining, 142000 - 71000 - 15750);
+  assert.equal(b.spent, 48600 + 22400 + 5200 + 7400 + 3150, "all five install requests are committed");
+  assert.equal(b.pending, 0);
+  assert.equal(b.remaining, 142000 - 86750);
   assert.equal(b.overCommitted, false);
-  assert.ok(Math.abs(b.pctSpent - 50) < 0.01);
+  assert.ok(Math.abs(b.pctSpent - (86750 / 142000) * 100) < 0.01);
 
   const m = data.projects.find((x) => x.id === "prj-408-mockup");
   const bm = budgetOf(m, expensesOf(data, m.id));
@@ -101,11 +111,16 @@ test("budgetOf: approved draws down by posted spend and pending requests, not re
 test("approvalPipeline: requests per step, earliest waiting step is current", () => {
   const ex = expensesOf(data, "prj-408-install");
   const pipe = approvalPipeline(ex);
-  assert.deepEqual(pipe.steps.map((s) => s.count), [1, 1, 1, 2]);
-  assert.deepEqual(pipe.steps.map((s) => s.amount), [3150, 7400, 5200, 71000]);
-  assert.equal(pipe.current, 0);
+  assert.deepEqual(pipe.steps.map((s) => s.count), [0, 0, 0, 5], "install: every request posted");
+  assert.deepEqual(pipe.steps.map((s) => s.amount), [0, 0, 0, 86750]);
+  assert.equal(pipe.current, -1, "nothing in flight once everything is posted");
+
+  const mock = approvalPipeline(expensesOf(data, "prj-408-mockup"));
+  assert.deepEqual(mock.steps.map((s) => s.count), [1, 0, 1, 1], "dehum submitted, conservation with the Director, case posted");
+  assert.deepEqual(mock.steps.map((s) => s.amount), [2400, 0, 8900, 28500]);
+  assert.equal(mock.current, 0, "earliest waiting step is current");
   assert.equal(approvalPipeline([{ status: 100000002, amount: 1 }]).current, -1, "nothing in flight");
-  assert.deepEqual(ex.map(stepIndex), [3, 3, 2, 1, 0], "date order: posted, posted, director, curator, submitted");
+  assert.deepEqual(ex.map(stepIndex), [3, 3, 3, 3, 3], "seed approvals moved install fully to posted");
   assert.equal(stepIndex({ status: 100000003 }), -1);
 });
 

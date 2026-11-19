@@ -62,6 +62,11 @@
           "entitySetName": "muse_gatedecisionlogs",
           "logicalName": "muse_gatedecisionlog",
           "isHidden": false
+        },
+        "systemusers": {
+          "entitySetName": "systemusers",
+          "logicalName": "systemuser",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

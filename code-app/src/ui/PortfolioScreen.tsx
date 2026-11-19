@@ -54,8 +54,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         <div className="gp-kpi gp-kpi-money">
           <span className="gp-kpi-label">Committed of budget</span>
           <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
-          <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0} health="ok" />
-          <span className="gp-kpi-sub">{Math.round(pct)}% committed · {money(t.inApproval)} in approval · {money(t.remaining)} remaining</span>
+          <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
+            pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
+          <span className="gp-kpi-sub">{Math.round(pct)}% committed · {money(t.spent)} spent · {money(t.inApproval)} in approval · {money(t.remaining)} remaining</span>
         </div>
         <button className="gp-kpi" onClick={() => document.getElementById("gp-approvals")?.scrollIntoView({ behavior: "smooth" })}>
           <span className="gp-kpi-label">Awaiting approval</span>
@@ -119,7 +120,10 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                 <TableCell><span className="gp-cell-main">{v.project.name}</span></TableCell>
                 <TableCell>{shortName(data.galleries.find((g) => g.id === v.project.galleryId)?.name ?? "")}</TableCell>
                 <TableCell className="gp-num">{v.budget.budget ? money(v.budget.budget) : "—"}</TableCell>
-                <TableCell className="gp-num">{money(v.budget.committed)}</TableCell>
+                <TableCell className="gp-num">
+                  {money(v.budget.committed)}
+                  {v.budget.spent > 0 && <span className="gp-cell-sub">{money(v.budget.spent)} spent</span>}
+                </TableCell>
                 <TableCell className={"gp-num" + (v.budget.remaining < 0 ? " gp-cell-bad" : "")}>{v.budget.budget ? money(v.budget.remaining) : "—"}</TableCell>
                 <TableCell>{v.counts.open}{v.counts.alerts > 0 && <span className="gp-pill is-bad gp-ml">{v.counts.alerts}</span>}</TableCell>
                 <TableCell><span className="gp-pills"><HealthPill health={v.schedule} label="Sched" /><HealthPill health={v.budget.health} label="Budget" /></span></TableCell>
@@ -144,7 +148,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                   <div className="gp-queue-main">
                     <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                     <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "spending" })}>{e.name}</button>
-                    <span className="gp-cell-sub">{project.project.name} · {shortName(gallery)} · {fmtDay(e.date, true)}</span>
+                    <span className="gp-cell-sub">{[project.project.name, shortName(gallery), fmtDay(e.date, true), e.assignee].filter(Boolean).join(" · ")}</span>
                     {e.justification && <span className="gp-cell-sub gp-queue-why" title={e.justification}>{e.justification}</span>}
                     {confirming === e.id && <span className={"gp-cell-sub gp-impact" + (over ? " is-over" : "")}>{approveImpact(e.amount ?? 0, pb.remaining, pb.budget)}</span>}
                   </div>
@@ -188,7 +192,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                 <div className="gp-queue-main">
                   <span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{RAID_TYPE_LABEL[item.type ?? 100000000]} · {PRIORITY_LABEL[item.priority ?? 0]}</span>
                   <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "raid" })}>{item.name}</button>
-                  <span className="gp-cell-sub">{project.project.name} · {shortName(gallery)}{item.due ? ` · ${item.due < today ? relDays(daysBetween(today, item.due)) : "due " + fmtDay(item.due, true)}` : ""}</span>
+                  <span className="gp-cell-sub">
+                    {[project.project.name, shortName(gallery), item.due ? (item.due < today ? relDays(daysBetween(today, item.due)) : "due " + fmtDay(item.due, true)) : undefined, item.assignee ? `(owner: ${item.assignee})` : undefined].filter(Boolean).join(" · ")}
+                  </span>
                 </div>
               </li>
             ))}
@@ -231,8 +237,9 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
         </>) : <span className="gp-cell-sub">—</span>}
       </TableCell>
       <TableCell>
-        <BudgetMeter pctCommitted={g.budget.pctCommitted} pctInApproval={g.budget.pctInApproval} health={g.budget.health} />
-        <span className="gp-cell-sub">{money(g.budget.committed)} of {money(g.budget.budget)}</span>
+        <BudgetMeter pctCommitted={g.budget.pctCommitted} pctInApproval={g.budget.pctInApproval} pctSpent={g.budget.pctSpent} health={g.budget.health} />
+        <span className="gp-cell-sub">{money(g.budget.committed)} of {money(g.budget.budget)} committed</span>
+        {g.budget.spent > 0 && <span className="gp-cell-sub">{money(g.budget.spent)} spent of committed{g.budget.spent > g.budget.committed ? " · over" : ""}</span>}
       </TableCell>
       <TableCell>{g.openRaid}{g.raidAlerts > 0 && <span className="gp-pill is-bad gp-ml">{g.raidAlerts}</span>}</TableCell>
       <TableCell><HealthPill health={g.health} /></TableCell>

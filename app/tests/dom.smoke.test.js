@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { byKey, collect, makeEl, textOf } from "./dom-stub.js";
+import { budgetOf } from "../src/workspace.js";
 
 test("app renders the seeded portfolio, filters and exports", async () => {
   const root = makeEl("div");
@@ -194,7 +195,11 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
   assert.equal(collect(root, "gt-ledger-item").length, 5);
   assert.equal(collect(root, "gt-lines").length, 4, "expenses with line items expand to a line table");
   assert.match(textOf(collect(root, "gt-ledger-total")[0]), /\$86,750/);
-  assert.equal(collect(collect(root, "gt-budgetbar")[0], "spent")[0].style.width, "50%");
+  // spent segment: approved commitments of prj-408 drawn against its facility budget
+  const seed = JSON.parse(realJson);
+  const p408 = seed.projects.find((p) => p.id === "prj-408-install");
+  const b408 = budgetOf(p408, seed.expenses.filter((e) => e.projectId === "prj-408-install"));
+  assert.equal(collect(collect(root, "gt-budgetbar")[0], "spent")[0].style.width, b408.pctSpent + "%");
 
   // gate review: readiness, criteria checklist, committee briefing, read-only decision panel
   app.navigate({ screen: "gate", id: "gate-408" });

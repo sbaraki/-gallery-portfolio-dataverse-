@@ -17,7 +17,9 @@ export const DATA_SOURCES_INFO = {
   muse_gates: { tableId: "", version: "", primaryKey: "muse_gateid", dataSourceType: "Dataverse", apis: {} },
   muse_raiditems: { tableId: "", version: "", primaryKey: "muse_raiditemid", dataSourceType: "Dataverse", apis: {} },
   muse_expenses: { tableId: "", version: "", primaryKey: "muse_expenseid", dataSourceType: "Dataverse", apis: {} },
-  muse_expenselines: { tableId: "", version: "", primaryKey: "muse_expenselineid", dataSourceType: "Dataverse", apis: {} }
+  muse_expenselines: { tableId: "", version: "", primaryKey: "muse_expenselineid", dataSourceType: "Dataverse", apis: {} },
+  /** The environment's own user directory (M365), for assignee pickers. Add with `pac code add-data-source systemusers`. */
+  systemusers: { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }
 };
 
 const ACTIVE = "statecode eq 0";
@@ -66,19 +68,20 @@ export const QUERIES = {
   raidItems: {
     table: "muse_raiditems",
     select: ["muse_raiditemid", "muse_name", "_muse_projectid_value", "muse_raidtype", "muse_priority", "muse_raidstatus",
-      "muse_duedate", "muse_details"],
+      "muse_duedate", "muse_details", "muse_assignee"],
     orderBy: ["muse_duedate asc", "muse_name asc"]
   },
   expenses: {
     table: "muse_expenses",
     select: ["muse_expenseid", "muse_name", "_muse_projectid_value", "muse_vendor", "muse_budgetline", "muse_amount",
-      "muse_expensedate", "muse_expensestatus", "muse_approvalstep", "muse_justification", "muse_decisiondate", "muse_decisionby"],
+      "muse_expensedate", "muse_expensestatus", "muse_approvalstep", "muse_justification", "muse_assignee", "muse_decisiondate", "muse_decisionby"],
     orderBy: ["muse_expensedate asc", "muse_name asc"]
   },
   expenseLines: {
     table: "muse_expenselines",
-    select: ["muse_expenselineid", "muse_name", "_muse_expenseid_value", "muse_lineamount"],
-    orderBy: ["muse_name asc"]
+    select: ["muse_expenselineid", "muse_name", "_muse_expenseid_value", "muse_lineamount",
+      "muse_expensedate", "muse_vendor", "muse_reference", "muse_notes", "muse_assignee"],
+    orderBy: ["muse_expensedate asc", "muse_name asc"]
   }
 };
 
@@ -108,13 +111,13 @@ export const WRITE_MAP = {
     fields: { name: "muse_name", decision: "muse_decision", date: "muse_decisiondate", by: "muse_decidedby", rationale: "muse_rationale" },
     lookups: { gateId: ["muse_GateId", "muse_gates"] } },
   raidItems: { table: "muse_raiditems", pk: "muse_raiditemid",
-    fields: { name: "muse_name", type: "muse_raidtype", priority: "muse_priority", status: "muse_raidstatus", due: "muse_duedate", details: "muse_details" },
+    fields: { name: "muse_name", type: "muse_raidtype", priority: "muse_priority", status: "muse_raidstatus", due: "muse_duedate", details: "muse_details", assignee: "muse_assignee" },
     lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
   expenses: { table: "muse_expenses", pk: "muse_expenseid",
-    fields: { name: "muse_name", vendor: "muse_vendor", budgetLine: "muse_budgetline", amount: "muse_amount", date: "muse_expensedate", status: "muse_expensestatus", step: "muse_approvalstep", justification: "muse_justification", decisionDate: "muse_decisiondate", decisionBy: "muse_decisionby" },
+    fields: { name: "muse_name", vendor: "muse_vendor", budgetLine: "muse_budgetline", amount: "muse_amount", date: "muse_expensedate", status: "muse_expensestatus", step: "muse_approvalstep", justification: "muse_justification", assignee: "muse_assignee", decisionDate: "muse_decisiondate", decisionBy: "muse_decisionby" },
     lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
   expenseLines: { table: "muse_expenselines", pk: "muse_expenselineid",
-    fields: { name: "muse_name", amount: "muse_lineamount" },
+    fields: { name: "muse_name", amount: "muse_lineamount", date: "muse_expensedate", vendor: "muse_vendor", reference: "muse_reference", notes: "muse_notes", assignee: "muse_assignee" },
     lookups: { expenseId: ["muse_ExpenseId", "muse_expenses"] } }
 };
 
@@ -191,18 +194,19 @@ export function toPortfolio(raw) {
   const raidItems = (raw.raidItems ?? []).map((r) => ({
     id: id(r.muse_raiditemid), name: text(r.muse_name) ?? "(untitled item)", projectId: id(r._muse_projectid_value),
     type: int(r.muse_raidtype), priority: int(r.muse_priority), status: int(r.muse_raidstatus),
-    due: date(r.muse_duedate), details: text(r.muse_details)
+    due: date(r.muse_duedate), details: text(r.muse_details), assignee: text(r.muse_assignee)
   })).filter((r) => prjIds.has(r.projectId));
   const expenses = (raw.expenses ?? []).map((r) => ({
     id: id(r.muse_expenseid), name: text(r.muse_name) ?? "(untitled expense)", projectId: id(r._muse_projectid_value),
     vendor: text(r.muse_vendor), budgetLine: int(r.muse_budgetline), amount: int(r.muse_amount), date: date(r.muse_expensedate),
-    status: int(r.muse_expensestatus), step: int(r.muse_approvalstep), justification: text(r.muse_justification),
+    status: int(r.muse_expensestatus), step: int(r.muse_approvalstep), justification: text(r.muse_justification), assignee: text(r.muse_assignee),
     decisionDate: date(r.muse_decisiondate), decisionBy: text(r.muse_decisionby)
   })).filter((e) => prjIds.has(e.projectId));
   const expIds = new Set(expenses.map((e) => e.id));
   const expenseLines = (raw.expenseLines ?? []).map((r) => ({
     id: id(r.muse_expenselineid), name: text(r.muse_name) ?? "(untitled line)", expenseId: id(r._muse_expenseid_value),
-    amount: int(r.muse_lineamount)
+    amount: int(r.muse_lineamount), date: date(r.muse_expensedate), vendor: text(r.muse_vendor),
+    reference: text(r.muse_reference), notes: text(r.muse_notes), assignee: text(r.muse_assignee)
   })).filter((l) => expIds.has(l.expenseId));
   const dropped = (raw.galleries?.length ?? 0) - galleries.length + (raw.phases?.length ?? 0) - phases.length +
     (raw.gateCriteria?.length ?? 0) - gateCriteria.length + (raw.gateDecisions?.length ?? 0) - gateDecisions.length + (raw.projects?.length ?? 0) - projects.length +
@@ -253,6 +257,24 @@ async function readAll(client, q, timeoutMs) {
     if (!nextLink) break;
   }
   return rows;
+}
+
+/**
+ * The environment's user directory (M365 systemusers): the list assignee pickers
+ * choose from. Active interactive users only. If the systemusers data source isn't
+ * wired yet the caller treats the failure as an empty directory, not an app error.
+ */
+export async function listSystemUsers(client, { timeoutMs = 30000 } = {}) {
+  const q = {
+    table: "systemusers",
+    select: ["systemuserid", "fullname", "title", "isdisabled", "accessmode"],
+    orderBy: ["fullname asc"]
+  };
+  const rows = await readAll(client, q, timeoutMs);
+  return rows
+    .filter((r) => !(r.isdisabled ?? false) && (r.accessmode ?? 0) === 0)
+    .map((r) => ({ id: id(r.systemuserid), name: text(r.fullname) ?? "(unnamed user)", title: text(r.title) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Read every table in parallel and map them. */

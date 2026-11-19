@@ -1038,7 +1038,8 @@
       "priority": 100000000,
       "status": 100000000,
       "due": "2026-11-30",
-      "details": "Projector order confirmed for Dec 4 delivery; install window closes Nov 27."
+      "details": "Projector order confirmed for Dec 4 delivery; install window closes Nov 27.",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "rd-408i-walk",
@@ -1047,7 +1048,8 @@
       "type": 100000001,
       "priority": 100000001,
       "status": 100000001,
-      "due": "2026-11-20"
+      "due": "2026-11-20",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "rd-408i-fire",
@@ -1056,7 +1058,8 @@
       "type": 100000002,
       "priority": 100000001,
       "status": 100000000,
-      "due": "2026-11-25"
+      "due": "2026-11-25",
+      "assignee": "Tom Nakamura"
     },
     {
       "id": "rd-408i-proj",
@@ -1065,7 +1068,8 @@
       "type": 100000003,
       "priority": 100000002,
       "status": 100000002,
-      "due": "2026-10-30"
+      "due": "2026-10-30",
+      "assignee": "Avery Chen"
     },
     {
       "id": "rd-408m-fab",
@@ -1074,7 +1078,8 @@
       "type": 100000000,
       "priority": 100000000,
       "status": 100000000,
-      "due": "2026-12-04"
+      "due": "2026-12-04",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "rd-408m-hum",
@@ -1084,7 +1089,8 @@
       "priority": 100000000,
       "status": 100000001,
       "due": "2026-11-14",
-      "details": "Dehumidifier hire requested; readings logged twice daily."
+      "details": "Dehumidifier hire requested; readings logged twice daily.",
+      "assignee": "Elena Ortiz"
     },
     {
       "id": "rd-408m-cons",
@@ -1093,7 +1099,8 @@
       "type": 100000001,
       "priority": 100000001,
       "status": 100000000,
-      "due": "2026-12-01"
+      "due": "2026-12-01",
+      "assignee": "Elena Ortiz"
     },
     {
       "id": "rd-e308-up",
@@ -1102,7 +1109,8 @@
       "type": 100000000,
       "priority": 100000000,
       "status": 100000000,
-      "due": "2026-12-01"
+      "due": "2026-12-01",
+      "assignee": "Jules Moreau"
     },
     {
       "id": "rd-e308-a11y",
@@ -1111,7 +1119,8 @@
       "type": 100000001,
       "priority": 100000001,
       "status": 100000001,
-      "due": "2026-11-24"
+      "due": "2026-11-24",
+      "assignee": "Avery Chen"
     },
     {
       "id": "rd-e308-date",
@@ -1120,7 +1129,8 @@
       "type": 100000003,
       "priority": 100000002,
       "status": 100000002,
-      "due": "2026-10-23"
+      "due": "2026-10-23",
+      "assignee": "Avery Chen"
     },
     {
       "id": "rd-vis-plant",
@@ -1129,7 +1139,8 @@
       "type": 100000002,
       "priority": 100000000,
       "status": 100000000,
-      "due": "2026-11-28"
+      "due": "2026-11-28",
+      "assignee": "Tom Nakamura"
     },
     {
       "id": "rd-vis-comm",
@@ -1138,7 +1149,8 @@
       "type": 100000001,
       "priority": 100000001,
       "status": 100000001,
-      "due": "2026-12-05"
+      "due": "2026-12-05",
+      "assignee": "Avery Chen"
     },
     {
       "id": "rd-vis-start",
@@ -1147,7 +1159,8 @@
       "type": 100000000,
       "priority": 100000000,
       "status": 100000000,
-      "due": "2026-12-18"
+      "due": "2026-12-18",
+      "assignee": "Avery Chen"
     },
     {
       "id": "rd-vis-fund",
@@ -1156,7 +1169,8 @@
       "type": 100000000,
       "priority": 100000001,
       "status": 100000000,
-      "due": "2027-01-15"
+      "due": "2027-01-15",
+      "assignee": "Avery Chen"
     },
     {
       "id": "rd-205-mount",
@@ -1165,7 +1179,8 @@
       "type": 100000003,
       "priority": 100000002,
       "status": 100000002,
-      "due": "2026-04-10"
+      "due": "2026-04-10",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "rd-205-text",
@@ -1174,7 +1189,8 @@
       "type": 100000001,
       "priority": 100000001,
       "status": 100000000,
-      "due": "2026-05-15"
+      "due": "2026-05-15",
+      "assignee": "Avery Chen"
     }
   ],
   "expenses": [
@@ -1189,6 +1205,7 @@
       "status": 100000002,
       "step": 4,
       "justification": "Four laser projectors and a distributed audio system for the special exhibition.",
+      "assignee": "Jules Moreau",
       "decisionDate": "2026-10-05",
       "decisionBy": "Exhibitions committee"
     },
@@ -1202,6 +1219,7 @@
       "date": "2026-10-20",
       "status": 100000002,
       "step": 4,
+      "assignee": "Marcus Webb",
       "decisionDate": "2026-10-22",
       "decisionBy": "N. Kapoor"
     },
@@ -1213,9 +1231,12 @@
       "budgetLine": 100000004,
       "amount": 5200,
       "date": "2026-11-09",
-      "status": 100000001,
-      "step": 3,
-      "justification": "Rider for three inbound loans."
+      "status": 100000002,
+      "step": 4,
+      "justification": "Rider for three inbound loans.",
+      "assignee": "Priya Raghavan",
+      "decisionDate": "2026-11-11",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-408i-rig",
@@ -1225,8 +1246,11 @@
       "budgetLine": 100000001,
       "amount": 7400,
       "date": "2026-11-12",
-      "status": 100000001,
-      "step": 2
+      "status": 100000002,
+      "step": 4,
+      "assignee": "Marcus Webb",
+      "decisionDate": "2026-11-14",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-408i-cable",
@@ -1236,8 +1260,11 @@
       "budgetLine": 100000001,
       "amount": 3150,
       "date": "2026-11-16",
-      "status": 100000000,
-      "step": 1
+      "status": 100000002,
+      "step": 4,
+      "assignee": "Jules Moreau",
+      "decisionDate": "2026-11-17",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-408m-case",
@@ -1249,6 +1276,7 @@
       "date": "2026-10-21",
       "status": 100000002,
       "step": 4,
+      "assignee": "Marcus Webb",
       "decisionDate": "2026-10-23",
       "decisionBy": "N. Kapoor"
     },
@@ -1261,7 +1289,8 @@
       "amount": 8900,
       "date": "2026-11-03",
       "status": 100000001,
-      "step": 3
+      "step": 3,
+      "assignee": "Elena Ortiz"
     },
     {
       "id": "ex-408m-glass",
@@ -1273,7 +1302,8 @@
       "date": "2026-11-05",
       "status": 100000003,
       "step": 0,
-      "justification": "Returned: needs a second quote."
+      "justification": "Returned: needs a second quote.",
+      "assignee": "Priya Raghavan"
     },
     {
       "id": "ex-408m-dehum",
@@ -1284,7 +1314,8 @@
       "amount": 2400,
       "date": "2026-11-15",
       "status": 100000000,
-      "step": 1
+      "step": 1,
+      "assignee": "Tom Nakamura"
     },
     {
       "id": "ex-e308-hw",
@@ -1296,6 +1327,7 @@
       "date": "2026-10-22",
       "status": 100000002,
       "step": 4,
+      "assignee": "Jules Moreau",
       "decisionDate": "2026-10-26",
       "decisionBy": "Exhibitions committee"
     },
@@ -1309,6 +1341,7 @@
       "date": "2026-10-29",
       "status": 100000002,
       "step": 4,
+      "assignee": "Avery Chen",
       "decisionDate": "2026-11-02",
       "decisionBy": "N. Kapoor"
     },
@@ -1321,7 +1354,8 @@
       "amount": 4800,
       "date": "2026-11-13",
       "status": 100000001,
-      "step": 2
+      "step": 2,
+      "assignee": "Avery Chen"
     },
     {
       "id": "ex-vis-plant",
@@ -1333,6 +1367,7 @@
       "date": "2026-08-20",
       "status": 100000002,
       "step": 4,
+      "assignee": "Tom Nakamura",
       "decisionDate": "2026-08-24",
       "decisionBy": "Exhibitions committee"
     },
@@ -1346,6 +1381,7 @@
       "date": "2026-09-14",
       "status": 100000002,
       "step": 4,
+      "assignee": "Tom Nakamura",
       "decisionDate": "2026-09-16",
       "decisionBy": "N. Kapoor"
     },
@@ -1358,7 +1394,8 @@
       "amount": 14200,
       "date": "2026-11-10",
       "status": 100000000,
-      "step": 1
+      "step": 1,
+      "assignee": "Tom Nakamura"
     },
     {
       "id": "ex-205-case",
@@ -1370,6 +1407,7 @@
       "date": "2026-03-12",
       "status": 100000002,
       "step": 4,
+      "assignee": "Marcus Webb",
       "decisionDate": "2026-03-16",
       "decisionBy": "Exhibitions committee"
     },
@@ -1383,6 +1421,7 @@
       "date": "2026-04-15",
       "status": 100000002,
       "step": 4,
+      "assignee": "Marcus Webb",
       "decisionDate": "2026-04-20",
       "decisionBy": "N. Kapoor"
     }
@@ -1392,85 +1431,139 @@
       "id": "ex-408i-av-l1",
       "name": "Laser projectors (4)",
       "expenseId": "ex-408i-av",
-      "amount": 31200
+      "amount": 31200,
+      "date": "2026-10-11",
+      "vendor": "Brightsignal AV",
+      "reference": "PO-2261",
+      "assignee": "Jules Moreau"
     },
     {
       "id": "ex-408i-av-l2",
       "name": "Distributed audio system",
       "expenseId": "ex-408i-av",
-      "amount": 12400
+      "amount": 12400,
+      "date": "2026-10-15",
+      "vendor": "Brightsignal AV",
+      "reference": "PO-2261",
+      "assignee": "Jules Moreau"
     },
     {
       "id": "ex-408i-av-l3",
       "name": "Mounting & installation",
       "expenseId": "ex-408i-av",
-      "amount": 5000
+      "amount": 4800,
+      "date": "2026-10-19",
+      "vendor": "Brightsignal AV",
+      "reference": "INV-88231",
+      "assignee": "Jules Moreau"
     },
     {
       "id": "ex-408i-ins-l1",
       "name": "Rider premium",
       "expenseId": "ex-408i-ins",
-      "amount": 4700
+      "amount": 4700,
+      "date": "2026-11-17",
+      "vendor": "Aurum Mutual",
+      "reference": "POL-77120",
+      "assignee": "Priya Raghavan"
     },
     {
       "id": "ex-408i-ins-l2",
       "name": "Broker fee",
       "expenseId": "ex-408i-ins",
-      "amount": 500
+      "amount": 500,
+      "date": "2026-11-21",
+      "vendor": "Aurum Mutual",
+      "assignee": "Priya Raghavan"
     },
     {
       "id": "ex-408i-rig-l1",
       "name": "Fixtures & lamps",
       "expenseId": "ex-408i-rig",
-      "amount": 5900
+      "amount": 5900,
+      "date": "2026-11-20",
+      "vendor": "LuxStage",
+      "reference": "INV-88412",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "ex-408i-rig-l2",
       "name": "Rigging labour",
       "expenseId": "ex-408i-rig",
-      "amount": 1500
+      "amount": 1180,
+      "date": "2026-11-24",
+      "vendor": "LuxStage",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "ex-408i-cable-l1",
       "name": "Cabling",
       "expenseId": "ex-408i-cable",
-      "amount": 1950
+      "amount": 1950,
+      "date": "2026-11-23",
+      "vendor": "Northline Systems",
+      "reference": "PO-2294",
+      "notes": "Five bundles returned unused; credit pending.",
+      "assignee": "Jules Moreau"
     },
     {
       "id": "ex-408i-cable-l2",
       "name": "Rack hardware",
       "expenseId": "ex-408i-cable",
-      "amount": 1200
+      "amount": 1200,
+      "date": "2026-11-27",
+      "vendor": "Northline Systems",
+      "assignee": "Jules Moreau"
     },
     {
       "id": "ex-408m-case-l1",
       "name": "Vitrines (6)",
       "expenseId": "ex-408m-case",
-      "amount": 24000
+      "amount": 24500,
+      "date": "2026-10-29",
+      "vendor": "Muirhead & Co.",
+      "reference": "PO-2244",
+      "notes": "Fabricator's second vitrine added mid-run.",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "ex-408m-case-l2",
       "name": "Museum-grade glass",
       "expenseId": "ex-408m-case",
-      "amount": 4500
+      "amount": 4500,
+      "date": "2026-11-02",
+      "vendor": "Muirhead & Co.",
+      "reference": "PO-2244",
+      "assignee": "Marcus Webb"
     },
     {
       "id": "ex-408m-cons-l1",
       "name": "Treatment · panel painting",
       "expenseId": "ex-408m-cons",
-      "amount": 3200
+      "amount": 3200,
+      "date": "2026-11-09",
+      "vendor": "In-house conservation lab",
+      "reference": "INV-88305",
+      "assignee": "Elena Ortiz"
     },
     {
       "id": "ex-408m-cons-l2",
       "name": "Treatment · textile",
       "expenseId": "ex-408m-cons",
-      "amount": 2900
+      "amount": 2900,
+      "date": "2026-11-13",
+      "vendor": "In-house conservation lab",
+      "reference": "INV-88305",
+      "assignee": "Elena Ortiz"
     },
     {
       "id": "ex-408m-cons-l3",
       "name": "Treatment · works on paper",
       "expenseId": "ex-408m-cons",
-      "amount": 2800
+      "amount": 2400,
+      "date": "2026-11-17",
+      "vendor": "In-house conservation lab",
+      "assignee": "Elena Ortiz"
     }
   ]
 }
