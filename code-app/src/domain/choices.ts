@@ -9,6 +9,8 @@ export const RaidType = { Risk: 100000000, Action: 100000001, Issue: 100000002, 
 export const Priority = { High: 100000000, Medium: 100000001, Low: 100000002 } as const;
 export const ExpenseStatus = { Submitted: 100000000, InReview: 100000001, Approved: 100000002, Returned: 100000003 } as const;
 /** What a project is. Almost every project in the programme is an exhibition. */
+/** What a key date marks on the roadmap. */
+export const KeyDateType = { Closure: 100000000, Holiday: 100000001, SpecialEvent: 100000002, Other: 100000003 } as const;
 export const ProjectType = { Exhibition: 100000000, Permanent: 100000001 } as const;
 /** The museum's canonical phases, in order. The public run is not a phase: it is the project's opening→closing.
  *  A permanent project has no run — its single opening milestone is the last gate + the opening date. */
@@ -21,6 +23,9 @@ export const PHASE_ORDER: number[] = [
   PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall
 ];
 
+export const KEY_DATE_TYPE_LABEL: Record<number, string> = {
+  [KeyDateType.Closure]: "Closure", [KeyDateType.Holiday]: "Holiday", [KeyDateType.SpecialEvent]: "Special event", [KeyDateType.Other]: "Other"
+};
 export const RECORD_STATUS_LABEL: Record<number, string> = {
   [RecordStatus.NotStarted]: "Not started", [RecordStatus.InProgress]: "In progress", [RecordStatus.AtRisk]: "At risk",
   [RecordStatus.Complete]: "Complete", [RecordStatus.Upcoming]: "Upcoming"

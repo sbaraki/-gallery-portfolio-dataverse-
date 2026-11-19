@@ -166,6 +166,21 @@ test("errors name the table and explain access problems", async () => {
   assert.equal(describeError(undefined), "unknown error");
 });
 
+test("an environment without the key-dates table still loads (schema not yet deployed)", async () => {
+  const { out } = seedAsDataverse();
+  const warn = console.warn; const warned = [];
+  console.warn = (m) => warned.push(m);
+  try {
+    const client = fakeClient(out, { fail: { muse_keydates: () => ({ success: false, data: [], error: Object.assign(new Error("Not found"), { status: 404 }) }) } });
+    const data = await loadPortfolio(client);
+    assert.deepEqual(data.keyDates, []);
+    assert.ok(data.projects.length > 0);
+    assert.match(warned.join(" "), /muse_keydates/);
+  } finally { console.warn = warn; }
+  assert.deepEqual(toDataverse("keyDates", { name: "Gala", type: 100000002, start: "2027-04-24", end: null }),
+    { muse_name: "Gala", muse_keydatetype: 100000002, muse_start: "2027-04-24", muse_end: null });
+});
+
 test("a host that never answers times out instead of hanging", async () => {
   const never = { retrieveMultipleRecordsAsync: () => new Promise(() => {}) };
   await assert.rejects(loadPortfolio(never, { timeoutMs: 30 }), /timed out/);

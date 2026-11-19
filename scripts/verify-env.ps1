@@ -9,8 +9,8 @@
     1. Dataverse CLI installed
     2. Active auth profile (dataverse auth who)
     3. Environment reachable (WhoAmI)
-    4. All 10 tables exist (EntityDefinitions)
-    5. All 11 global choices exist (GlobalOptionSetDefinitions)
+    4. All 11 tables exist (EntityDefinitions)
+    5. All 12 global choices exist (GlobalOptionSetDefinitions)
     6. Seed record counts match data/seed.json per table
 
   Usage:
@@ -124,7 +124,7 @@ Check "Solution $($script:SOLUTION_UNIQUENAME) exists" {
   if (-not $v -or $v.Count -eq 0) { throw "solution $($script:SOLUTION_UNIQUENAME) not found — run .\\scripts\\ensure-solution.ps1" }
   return $v[0].friendlyname
 }
-# Root components are the 11 choices + 10 tables; columns and relationships ride as subcomponents
+# Root components are the 12 choices + 11 tables; columns and relationships ride as subcomponents
 # of the entity components (AddSolutionComponent includes subcomponents by default).
 $expectedComponents = $model.choices.Count + $model.tables.Count
 Check "Solution $($script:SOLUTION_UNIQUENAME) has all $expectedComponents root schema components" {

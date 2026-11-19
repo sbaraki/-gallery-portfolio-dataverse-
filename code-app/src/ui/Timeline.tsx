@@ -2,13 +2,13 @@
 import { Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { useEffect, type CSSProperties } from "react";
-import { ProjectType, RecordStatus } from "../domain/choices.ts";
+import { KEY_DATE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { runEnd, splitGalleryName, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { HealthBadge } from "./bits.tsx";
+import { HealthBadge, keyDateClass } from "./bits.tsx";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
 
@@ -112,6 +112,14 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
             <div className="gp-axis-bottom">
               {t.bottom.map((k) => <span key={k.day} className={k.major ? "is-major" : undefined} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
             </div>
+            {model.keyDates.map((m) => {
+              const label = `${m.keyDate.name} · ${KEY_DATE_TYPE_LABEL[m.keyDate.type ?? 0] ?? "Key date"} · ${m.end > m.start ? fmtRange(m.start, m.end) : fmtDay(m.start)}`;
+              return (
+                <Tooltip key={m.keyDate.id} content={label} relationship="label" positioning="below">
+                  <span className={"gp-kd-head " + keyDateClass(m.keyDate.type)} style={{ left: m.x, width: m.width }} role="img" />
+                </Tooltip>
+              );
+            })}
             <i className="gp-today gp-today-head" style={{ left: todayX }} aria-hidden="true" />
             <div className="gp-today-flag" style={{ left: todayX }}>Today</div>
           </div>
@@ -119,6 +127,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
         <div className="gp-tl-body" style={{ height }}>
           <div className="gp-grid" style={{ width: scale.width }} aria-hidden="true">
             {t.bottom.map((k) => <i key={k.day} className={k.major ? "is-major" : undefined} style={{ left: scale.x(k.day) }} />)}
+            {model.keyDates.map((m) => <span key={m.keyDate.id} className={"gp-kd-band " + keyDateClass(m.keyDate.type)} style={{ left: m.x, width: m.width }} />)}
             <b className="gp-today" style={{ left: todayX }} />
           </div>
           {rows.map((r, i) => (

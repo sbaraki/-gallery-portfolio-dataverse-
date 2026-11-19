@@ -1,4 +1,4 @@
-/* Dataverse adapter for the code app. Reads all ten muse_ tables through the Power Apps SDK
+/* Dataverse adapter for the code app. Reads all eleven muse_ tables through the Power Apps SDK
  * data client (native Dataverse, power.config.json databaseReferences["default.cds"]) and maps
  * rows to the portfolio.json shape so app/src renders live data unchanged; writes go back through
  * createRecordAsync / updateRecordAsync / deleteRecordAsync (app/src/store.js adapter contract).
@@ -18,6 +18,7 @@ export const DATA_SOURCES_INFO = {
   muse_raiditems: { tableId: "", version: "", primaryKey: "muse_raiditemid", dataSourceType: "Dataverse", apis: {} },
   muse_expenses: { tableId: "", version: "", primaryKey: "muse_expenseid", dataSourceType: "Dataverse", apis: {} },
   muse_expenselines: { tableId: "", version: "", primaryKey: "muse_expenselineid", dataSourceType: "Dataverse", apis: {} },
+  muse_keydates: { tableId: "", version: "", primaryKey: "muse_keydateid", dataSourceType: "Dataverse", apis: {} },
   /** The environment's own user directory (M365), for assignee pickers. Add with `pac code add-data-source systemusers`. */
   systemusers: { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }
 };
@@ -82,8 +83,16 @@ export const QUERIES = {
     select: ["muse_expenselineid", "muse_name", "_muse_expenseid_value", "muse_lineamount",
       "muse_expensedate", "muse_vendor", "muse_reference", "muse_notes", "muse_assignee"],
     orderBy: ["muse_expensedate asc", "muse_name asc"]
+  },
+  keyDates: {
+    table: "muse_keydates",
+    select: ["muse_keydateid", "muse_name", "muse_keydatetype", "muse_start", "muse_end"],
+    orderBy: ["muse_start asc", "muse_name asc"]
   }
 };
+
+/** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
+export const OPTIONAL_TABLES = new Set(["keyDates"]);
 
 /**
  * App field -> Dataverse column, per collection (the inverse of toPortfolio). Lookups bind through
@@ -118,7 +127,9 @@ export const WRITE_MAP = {
     lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
   expenseLines: { table: "muse_expenselines", pk: "muse_expenselineid",
     fields: { name: "muse_name", amount: "muse_lineamount", date: "muse_expensedate", vendor: "muse_vendor", reference: "muse_reference", notes: "muse_notes", assignee: "muse_assignee" },
-    lookups: { expenseId: ["muse_ExpenseId", "muse_expenses"] } }
+    lookups: { expenseId: ["muse_ExpenseId", "muse_expenses"] } },
+  keyDates: { table: "muse_keydates", pk: "muse_keydateid",
+    fields: { name: "muse_name", type: "muse_keydatetype", start: "muse_start", end: "muse_end" } }
 };
 
 /** App record/patch -> Dataverse body. Cleared fields (null) are sent as null; unknown keys are dropped. */
@@ -207,11 +218,15 @@ export function toPortfolio(raw) {
     amount: int(r.muse_lineamount), date: date(r.muse_expensedate), vendor: text(r.muse_vendor),
     reference: text(r.muse_reference), notes: text(r.muse_notes), assignee: text(r.muse_assignee)
   })).filter((l) => expIds.has(l.expenseId));
+  const keyDates = (raw.keyDates ?? []).map((r) => ({
+    id: id(r.muse_keydateid), name: text(r.muse_name) ?? "(unnamed date)", type: int(r.muse_keydatetype),
+    start: date(r.muse_start), end: date(r.muse_end)
+  }));
   const dropped = (raw.galleries?.length ?? 0) - galleries.length + (raw.phases?.length ?? 0) - phases.length +
     (raw.gateCriteria?.length ?? 0) - gateCriteria.length + (raw.gateDecisions?.length ?? 0) - gateDecisions.length + (raw.projects?.length ?? 0) - projects.length +
     (raw.gates?.length ?? 0) - gates.length + (raw.raidItems?.length ?? 0) - raidItems.length +
     (raw.expenses?.length ?? 0) - expenses.length + (raw.expenseLines?.length ?? 0) - expenseLines.length;
-  return { locations, galleries, phases, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, dropped };
+  return { locations, galleries, phases, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, keyDates, dropped };
 }
 
 /** Turn an SDK error (Error, PowerDataRuntimeHttpError, or plugin reject args) into one readable line. */
@@ -279,7 +294,11 @@ export async function listSystemUsers(client, { timeoutMs = 30000 } = {}) {
 /** Read every table in parallel and map them. */
 export async function loadPortfolio(client, { timeoutMs = 90000 } = {}) {
   const keys = Object.keys(QUERIES);
-  const results = await Promise.all(keys.map((k) => readAll(client, QUERIES[k], timeoutMs)));
+  const results = await Promise.all(keys.map((k) => readAll(client, QUERIES[k], timeoutMs).catch((err) => {
+    if (!OPTIONAL_TABLES.has(k)) throw err;
+    console.warn("[gallery-portfolio] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
+    return [];
+  })));
   const raw = Object.fromEntries(keys.map((k, i) => [k, results[i]]));
   return toPortfolio(raw);
 }

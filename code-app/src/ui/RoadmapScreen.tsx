@@ -202,6 +202,12 @@ function Legend() {
           <span><GateMark state="upcoming" readiness={40} size={14} /> Fills as criteria are met</span>
           <span><GateMark state="overdue" size={14} /> Overdue or on hold</span>
         </span>
+        <span className="gp-legend-gates">
+          <span><i className="gp-key-kd is-closure" /> Closure</span>
+          <span><i className="gp-key-kd is-holiday" /> Holiday</span>
+          <span><i className="gp-key-kd is-event" /> Special event</span>
+          <span><i className="gp-key-kd is-other" /> Other key date</span>
+        </span>
       </div>
     </details>
   );

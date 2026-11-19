@@ -76,6 +76,12 @@ export interface ExpenseLine {
   assignee?: string;
 }
 
+/** A notable museum-wide day or span — a closure, holiday or special event (the `muse_keydates` table).
+ *  Shown on the roadmap timeline; `end` is empty for a single day. */
+export interface KeyDate {
+  id: string; name: string; type?: number; start?: ISODay; end?: ISODay;
+}
+
 export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
@@ -87,11 +93,12 @@ export interface Portfolio {
   raidItems: RaidItem[];
   expenses: Expense[];
   expenseLines: ExpenseLine[];
+  keyDates: KeyDate[];
 }
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines"
+  "locations", "galleries", "phases", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

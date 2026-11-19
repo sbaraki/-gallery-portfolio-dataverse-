@@ -246,6 +246,28 @@
           "Deinstall"
         ]
       ]
+    },
+    {
+      "name": "muse_keydatetype",
+      "display": "Key date type",
+      "options": [
+        [
+          100000000,
+          "Closure"
+        ],
+        [
+          100000001,
+          "Holiday"
+        ],
+        [
+          100000002,
+          "Special event"
+        ],
+        [
+          100000003,
+          "Other"
+        ]
+      ]
     }
   ],
   "tables": [
@@ -767,6 +789,35 @@
           "displayName": "Rationale",
           "type": "memo",
           "maxLength": 4000
+        }
+      ]
+    },
+    {
+      "schemaName": "muse_keydate",
+      "displayName": "Key Date",
+      "displayCollection": "Key Dates",
+      "entitySet": "muse_keydates",
+      "description": "A notable day or span across the museum (a closure, holiday or special event), shown on the roadmap timeline.",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Key date"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_keydatetype",
+          "displayName": "Type",
+          "type": "choice",
+          "optionSet": "muse_keydatetype"
+        },
+        {
+          "schemaName": "muse_start",
+          "displayName": "Start",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_end",
+          "displayName": "End",
+          "type": "date"
         }
       ]
     }

@@ -11,10 +11,10 @@
  *   decision or approved spending on it cannot be deleted — change its status instead.
  * - Dates of an existing phase change through the reschedule rule (stageGate.ts), which pushes later phases.
  */
-import { CriterionStatus, ExpenseStatus, GateStatus, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
+import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addWorkdays, fmtDay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
 import type { Changes, NewRecord, Outcome, Patch, Removal } from "./stageGate.ts";
-import type { Gallery, Gate, GateCriterion, ISODay, Location, Phase, Portfolio, Project } from "./types.ts";
+import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
 
 /* -------------------------------------------------------------- templates */
 
@@ -493,6 +493,29 @@ export function removeGallery(gal: Gallery, data: Pick<Portfolio, "projects">): 
   const n = data.projects.filter((p) => p.galleryId === gal.id).length;
   if (n) return no(`${gal.name} has ${n} project${n === 1 ? "" : "s"}: move or delete them first.`);
   return ok([], [], [`${gal.name} deleted.`], [{ collection: "galleries", id: gal.id }]);
+}
+
+/* -------------------------------------------------------------- key dates */
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Add or edit a key date: a name, a type and a day — or a span when it has an end. A one-day span is stored as a single day. */
+export function saveKeyDate(kd: KeyDate | undefined, input: { name: string; type?: number; start?: ISODay; end?: ISODay }, newId: NewId): Outcome {
+  const name = input.name.trim();
+  const start = input.start || undefined;
+  const end = input.end && input.end !== start ? input.end : undefined;
+  if (!name) return no("Give the key date a name.");
+  if (input.type === undefined || !KEY_DATE_TYPE_LABEL[input.type]) return no("Choose what kind of date this is.");
+  if (!start || !ISO.test(start)) return no("Pick the date.");
+  if (end && !ISO.test(end)) return no("The end date isn't a valid date.");
+  if (end && end < start) return no("The end date is before the start date.");
+  const next: Partial<KeyDate> = { name, type: input.type, start, end };
+  if (!kd) return ok([], [{ collection: "keyDates", record: { id: newId("kd"), ...next } }], [`${name} added.`]);
+  return diff("keyDates", kd, next, `${name} saved.`);
+}
+
+export function removeKeyDate(kd: KeyDate): Outcome {
+  return ok([], [], [`${kd.name} deleted.`], [{ collection: "keyDates", id: kd.id }]);
 }
 
 function diff<T extends { id: string }>(collection: Patch["collection"], row: T, next: Partial<T>, label: string): Outcome {

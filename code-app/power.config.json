@@ -67,6 +67,11 @@
           "entitySetName": "systemusers",
           "logicalName": "systemuser",
           "isHidden": false
+        },
+        "muse_keydates": {
+          "entitySetName": "muse_keydates",
+          "logicalName": "muse_keydate",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

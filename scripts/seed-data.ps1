@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Seeds demo data (locations, galleries, projects, phases, gates, criteria, decision logs, RAID items, spending requests, expense lines) into the Gallery Portfolio tables.
+  Seeds demo data (locations, galleries, projects, phases, gates, criteria, decision logs, RAID items, spending requests, expense lines, key dates) into the Gallery Portfolio tables.
 
 .DESCRIPTION
   Reads data/seed.json (an ordered array of tagged records), creates each record

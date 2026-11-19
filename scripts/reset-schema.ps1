@@ -30,7 +30,7 @@ if (-not (Test-Bridge) -and -not (Get-Command dataverse -ErrorAction SilentlyCon
 # The dataverse-pmo solution itself is kept (it is the packaging container); deleting the tables
 # removes their solution components automatically.
 # Both lists are read from schema/model.json — the same single source of truth the deploy
-# compiles from — so the reset always matches the current model (10 tables, 11 choices).
+# compiles from — so the reset always matches the current model (11 tables, 12 choices).
 # Tables delete children-first (the model lists parents first), so no lookup is ever orphaned
 # and every choice is unbound before it is deleted.
 $modelPath = Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'schema') 'model.json'

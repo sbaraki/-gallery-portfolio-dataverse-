@@ -2,7 +2,7 @@
 import { ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
 import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
 import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
-import type { Gallery, ISODay, Location, Portfolio, Project } from "./types.ts";
+import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
 export type Zoom = "day" | "month" | "quarter" | "year";
 export const PX_PER_DAY: Record<Zoom, number> = { day: 20, month: 5, quarter: 1.8, year: 0.7 };
@@ -76,7 +76,26 @@ export type Row =
 
 export type Focus = "all" | "decisions" | "risk";
 
+/** A key date placed on the time scale: a band covering its whole day(s). */
+export interface KeyDateMark { keyDate: KeyDate; start: ISODay; end: ISODay; x: number; width: number }
+
+/** Key dates that fall within the scale, earliest first. A day is a band one day wide; a span covers start..end inclusive.
+ *  Key dates never widen the scale: they annotate the work, they don't set its range. */
+export function keyDateMarks(keyDates: KeyDate[], scale: Scale): KeyDateMark[] {
+  return keyDates
+    .filter((k): k is KeyDate & { start: ISODay } => !!k.start)
+    .map((k) => ({ k, start: k.start, end: k.end && k.end > k.start ? k.end : k.start }))
+    .filter(({ start, end }) => end >= scale.start && start < scale.end)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.k.name.localeCompare(b.k.name))
+    .map(({ k, start, end }) => {
+      const x = Math.max(0, scale.x(start));
+      const x2 = Math.min(scale.width, scale.x(addDays(end, 1)));
+      return { keyDate: k, start, end, x, width: Math.max(2, x2 - x) };
+    });
+}
+
 export interface Model {
+  keyDates: KeyDateMark[];
   rows: Row[];
   programmes: Programme[];
   scale: Scale;
@@ -159,7 +178,8 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
     }
   }
   for (const p of programmes) for (const d of [p.start, p.end]) if (d) dates.push(d);
-  return { rows, programmes, scale: makeScale(dates, opts.zoom), total: programmes.length, shown };
+  const scale = makeScale(dates, opts.zoom);
+  return { rows, programmes, scale, keyDates: keyDateMarks(data.keyDates, scale), total: programmes.length, shown };
 }
 
 /** The run bar's end: the exhibition's closing day — unless it is missing or inverted (before the

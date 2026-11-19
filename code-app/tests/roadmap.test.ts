@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildModel, makeScale, PX_PER_DAY, runEnd, splitGalleryName, ticks, type Zoom } from "../src/domain/roadmap.ts";
+import { buildModel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, ticks, type Zoom } from "../src/domain/roadmap.ts";
 import { ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
@@ -116,4 +116,29 @@ test("the project type, not its dates, decides run vs milestone", () => {
   assert.equal(m.rows.find((r) => r.kind === "milestone" && (r as { programme: { project: { id: string } } }).programme.project.id === "E"), undefined);
   assert.ok(ms, "a permanent draws its milestone even if a closing date snuck in");
   assert.equal(m.rows.find((r) => r.kind === "run" && (r as { programme: { project: { id: string } } }).programme.project.id === "P"), undefined);
+});
+
+test("key dates: bands cover whole days, clip to the scale, and never widen it", () => {
+  const s = scale("month"); // 2026-10-01 → 2027-02-01, 5 px/day
+  const marks = keyDateMarks([
+    { id: "a", name: "Winter closure", start: "2026-12-24", end: "2026-12-26" },
+    { id: "b", name: "Day", start: "2026-11-11" },
+    { id: "c", name: "Inverted", start: "2026-11-20", end: "2026-11-19" },
+    { id: "d", name: "Too late", start: "2027-07-01" },
+    { id: "e", name: "Straddles the start", start: "2026-09-25", end: "2026-10-02" },
+    { id: "f", name: "Undated" }
+  ], s);
+  assert.deepEqual(marks.map((m) => m.keyDate.id), ["e", "b", "c", "a"]);
+  const closure = marks.find((m) => m.keyDate.id === "a")!;
+  assert.equal(closure.x, s.x("2026-12-24"));
+  assert.equal(closure.width, 3 * s.pxPerDay);
+  assert.equal(marks.find((m) => m.keyDate.id === "b")!.width, s.pxPerDay);
+  assert.equal(marks.find((m) => m.keyDate.id === "c")!.end, "2026-11-20", "an end before the start is read as one day");
+  const straddle = marks.find((m) => m.keyDate.id === "e")!;
+  assert.equal(straddle.x, 0);
+  assert.equal(straddle.width, 2 * s.pxPerDay);
+  const m = buildModel(data, { today: TODAY, zoom: "month", collapsed: new Set(), expanded: new Set(), focus: "all" });
+  const without = buildModel({ ...data, keyDates: [] }, { today: TODAY, zoom: "month", collapsed: new Set(), expanded: new Set(), focus: "all" });
+  assert.deepEqual(m.scale.start + m.scale.end, without.scale.start + without.scale.end);
+  assert.ok(m.keyDates.length > 0 && m.keyDates.every((k) => k.end >= m.scale.start && k.start < m.scale.end));
 });

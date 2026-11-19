@@ -13,7 +13,7 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | `src/domain/portfolio.ts` | Rollups per gallery and across the portfolio: totals, decisions due, openings, the approvals queue, RAID alerts. Pure. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
 | `src/domain/{types,choices,dates}.ts` | Payload types, choice values (the 100000000+ contract), working-day arithmetic. |
-| `src/dataverse.js` | Dataverse adapter: reads the 10 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
+| `src/dataverse.js` | Dataverse adapter: reads the 11 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
 | `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`../app/data/portfolio.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
 | `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
 | `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio`, `#/project/<id>[/raid\|/spending]`, `#/?gate=<id>`), `RoadmapScreen` (timeline, decisions strip, side panel, decision dialog), `ProjectScreen`, `PortfolioScreen`, `forms.tsx` (RAID and request dialogs), styles. |
@@ -52,6 +52,9 @@ URL parameters for checking by hand: `?role=member` (read-only view), `?today=20
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
   next opening), galleries (stage and next gate, opening with float or risk, budget, RAID, health; sortable),
   projects (money and health), the approvals queue (Director first) and RAID alerts across projects.
+- **Settings → Key dates** (same page): closures, holidays and special days — a name, a type and a day or span.
+  They appear as shaded bands down the roadmap timeline with a strip on the axis (hover for the name); admins add,
+  edit and delete them. An environment whose schema predates `muse_keydate` still loads, without key dates.
 - **Settings → Sites & galleries** (gear in the header, `#/settings`; `#/setup` still works): every site with its galleries and the projects in each. Admins add, rename and
   delete sites (code, roadmap colour) and galleries, and start a project in a gallery.
 - **New project** (Roadmap, Portfolio, Settings; admins): name, gallery, kind, start, opening, closing,
@@ -107,7 +110,7 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 
 - `pac code list` shows **Gallery Portfolio**
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
-  next to the connection reference (type **10169**) and the 10 tables (type 1) / 11 choices (type 9)
+  next to the connection reference (type **10169**) and the 11 tables (type 1) / 12 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
 - Apps → play **Gallery Portfolio** in DEV: badge **Live**, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
 - Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

@@ -27,6 +27,6 @@ Connections are created interactively, per environment, on first use. They canno
 
 ## Tomorrow's dependency list (do these before flows)
 
-1. The solution **`dataverse-pmo`**, publisher `muse` and the 10 tables as components are created by `scripts/ensure-solution.ps1` (deploy-schema.ps1 runs it) — verify with `scripts/verify-env.ps1`.
+1. The solution **`dataverse-pmo`**, publisher `muse` and the 11 tables as components are created by `scripts/ensure-solution.ps1` (deploy-schema.ps1 runs it) — verify with `scripts/verify-env.ps1`.
 2. Build the code app and associate it with that solution (docs/code-app-quickstart.md).
 3. Add flows to the same solution, in the order in [flows-spec.md](flows-spec.md).

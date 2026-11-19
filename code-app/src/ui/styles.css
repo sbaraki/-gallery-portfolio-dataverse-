@@ -137,6 +137,23 @@ body { background: #faf9f8; }
 .gp-grid i.is-major { border-left-color: var(--gp-line); }
 .gp-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--gp-brand); opacity: .55; z-index: 1; }
 
+/* Key dates: a strip along the foot of the axis (hover for the name) and a light band down the chart. */
+.gp-tl-axis, .gp-grid, .gp-kd-chip { --kd: var(--colorNeutralForeground3); }
+.is-closure { --kd: var(--colorNeutralForeground3); }
+.is-holiday { --kd: var(--colorPaletteMarigoldBorderActive, #c19c00); }
+.is-event { --kd: var(--colorPaletteBerryForeground1, #c239b3); }
+.is-other { --kd: var(--colorPaletteTealForeground2, #00666d); }
+.gp-kd-head { position: absolute; bottom: 0; height: 5px; min-width: 3px; background: var(--kd); border-radius: 2px 2px 0 0; z-index: 1; cursor: default; }
+.gp-kd-head:hover { height: 8px; }
+.gp-kd-band { position: absolute; top: 0; bottom: 0; min-width: 2px; background: color-mix(in srgb, var(--kd) 18%, transparent); }
+.gp-kd-band.is-closure {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--kd) 16%, transparent) 0 4px, transparent 4px 8px);
+}
+.gp-kd-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.gp-kd-chip::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--kd); }
+.gp-settings-section { margin: 24px 0 8px; }
+.gp-table .is-past, .gp-table .is-past .gp-cell-main { color: var(--gp-muted); }
+
 .gp-row { display: flex; position: relative; box-sizing: border-box; border-bottom: 1px solid var(--gp-line-soft); }
 .gp-cell {
   position: sticky; left: 0; z-index: 3; width: var(--gp-outline); flex: none; box-sizing: border-box;
@@ -290,6 +307,7 @@ body { background: #faf9f8; }
 .gp-key-run { background: var(--gp-run); }
 .gp-legend-gates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--gp-line-soft); }
 .gp-legend-gates .gp-gatemark { flex: none; }
+.gp-key-kd { width: 14px; height: 14px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 28%, transparent); box-shadow: inset 0 -3px 0 var(--kd); }
 
 /* ---------------------------------------------------------------- drawer */
 .gp-kicker { display: block; font-size: 12px; font-weight: 400; color: var(--gp-muted); }

@@ -87,7 +87,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/setup.ts      create/shape projects, phase plans, gates, criteria, sites, galleries (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
-  src/dataverse.js         Dataverse adapter (10 muse_ tables), Node-tested with a fake SDK client
+  src/dataverse.js         Dataverse adapter (11 muse_ tables), Node-tested with a fake SDK client
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
   src/ui/                  App shell + hash routes; RoadmapScreen, ProjectScreen, PortfolioScreen; dialogs; styles.css
   tests/                   node --test (.ts runs via type stripping)
@@ -103,7 +103,7 @@ app/                       legacy standalone Gantt app, zero-dependency (see app
   data/portfolio.json      GENERATED from data/seed.json — do not hand-edit
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
-schema/model.json          single source of truth for the Dataverse schema (11 choices, 10 tables, 14 rels)
+schema/model.json          single source of truth for the Dataverse schema (12 choices, 11 tables, 14 rels)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script
 scripts/api.ps1            Web API transport: browser bridge when GP_BRIDGE_TOKEN is set, else the Dataverse CLI

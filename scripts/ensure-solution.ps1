@@ -2,7 +2,7 @@
 .SYNOPSIS
   Ensures the solution packaging for this project in DEV: publisher (prefix from schema/model.json,
   `muse`) and the unmanaged solution (scripts/env.ps1 $SOLUTION_UNIQUENAME, `dataverse-pmo`), then adds
-  every schema component from schema/model.json to the solution (11 global choices, 10 tables, their
+  every schema component from schema/model.json to the solution (12 global choices, 11 tables, their
   columns, 14 relationships) via AddSolutionComponent.
 
 .DESCRIPTION

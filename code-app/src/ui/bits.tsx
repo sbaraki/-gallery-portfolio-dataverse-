@@ -1,9 +1,14 @@
 /** Small shared pieces. */
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
+import { KeyDateType } from "../domain/choices.ts";
 import { programmeHealth, type GateAssessment, type Programme } from "../domain/stageGate.ts";
 import type { Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
+
+/** The colour class a key date wears in Settings and on the timeline. */
+export const keyDateClass = (type: number | undefined): string =>
+  type === KeyDateType.Closure ? "is-closure" : type === KeyDateType.Holiday ? "is-holiday" : type === KeyDateType.SpecialEvent ? "is-event" : "is-other";
 
 const HEALTH: Record<ReturnType<typeof programmeHealth>, { label: string; cls: string }> = {
   risk: { label: "At risk", cls: "is-bad" },

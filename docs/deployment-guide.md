@@ -77,7 +77,7 @@ cd gallery-portfolio-dataverse
 What the deploy does:
 
 1. Picks the transport: browser bridge when `GP_BRIDGE_TOKEN` is set, else installs the Dataverse CLI if missing and creates an auth profile (only when `-EnvironmentUrl` is passed) or uses the active one.
-2. `node scripts/generate-schema.mjs` compiles `schema/model.json` into Web API operations (11 choices, 10 tables, 67 columns, 14 relationships, 1 publish — 103 operations with the current model). Column operations let additive columns reach tables that already exist; each skips when present.
+2. `node scripts/generate-schema.mjs` compiles `schema/model.json` into Web API operations (12 choices, 11 tables, 70 columns, 14 relationships, 1 publish — 108 operations with the current model). Column operations let additive columns reach tables that already exist; each skips when present.
 3. Each operation is checked first (GET); existing definitions are skipped, so the script is safe to re-run.
 4. Publishes all customizations at the end.
 5. Packages everything into the **`dataverse-pmo` solution** (`scripts/ensure-solution.ps1`, phases run around the deploy): ensures publisher `muse` and the unmanaged solution exist, then adds every choice, table, column and relationship to the solution via `AddSolutionComponent`. This keeps the schema — and later the code app and flows — in their own solution, separate from any other app in the environment, and exportable for ALM.
@@ -95,7 +95,7 @@ After deploy + seed, run the step-by-step verifier (one PASS/FAIL per check; exi
 .\scripts\verify-env.ps1 -ExpectOrgId 05e099db-27d9-f111-84db-6045bd5bd6f2   # pin DEV by WhoAmI OrganizationId
 ```
 
-It checks: transport (bridge or CLI), active auth profile, environment reachability (WhoAmI, optionally pinned to an expected OrganizationId), publisher `muse`, the `dataverse-pmo` solution and its component count, all 10 tables, all 11 choices with option counts, and per-table seed record counts against `data/seed.json`. Tables/choices are read from `schema/model.json`, so the checks stay correct as the model evolves.
+It checks: transport (bridge or CLI), active auth profile, environment reachability (WhoAmI, optionally pinned to an expected OrganizationId), publisher `muse`, the `dataverse-pmo` solution and its component count, all 11 tables, all 12 choices with option counts, and per-table seed record counts against `data/seed.json`. Tables/choices are read from `schema/model.json`, so the checks stay correct as the model evolves.
 
 For the standalone Gantt app, verify a deployment with:
 
@@ -106,7 +106,7 @@ node app/scripts/verify-app.mjs http://localhost:8080     # or your deployed app
 ## Verify in the maker portal
 
 1. Sign in to [make.powerapps.com](https://make.powerapps.com), select the DEV environment (bottom right).
-2. **Solutions**: **dataverse-pmo** exists (unmanaged) with the 10 tables, 11 choices and 14 relationships as components — your other apps/solutions are untouched. (Publisher `muse` is created for the `muse_` schema prefix.)
+2. **Solutions**: **dataverse-pmo** exists (unmanaged) with the 11 tables, 12 choices and 14 relationships as components — your other apps/solutions are untouched. (Publisher `muse` is created for the `muse_` schema prefix.)
 3. **Tables**: Sites, Galleries, Projects, Phases, Gates, Gate Criteria, Gate Decision Logs, RAID Items, Expenses, Expense Lines.
 4. Open **Galleries**: 6 records, each with a Site lookup populated.
 5. Open **Gates**: 24 records, each bound to its project (and phase), with status chips.
@@ -115,7 +115,7 @@ node app/scripts/verify-app.mjs http://localhost:8080     # or your deployed app
 ## Reset (DEV only)
 
 ```powershell
-.\scripts\reset-schema.ps1   # deletes all 10 tables, the 11 choices, then publishes
+.\scripts\reset-schema.ps1   # deletes all 11 tables, the 12 choices, then publishes
 ```
 
 Then redeploy and reseed with the scripts above. This deletes all data in these tables.

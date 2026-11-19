@@ -7,15 +7,15 @@ import {
 import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL
+  KEY_DATE_TYPE_LABEL, KeyDateType, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
   DEFAULT_FORUM, addPhase, checkPlan, createProject, defaultTypes, draftPlan, gateLabel, isGated, removeProject, renamePhase,
-  saveGallery, saveGateDetails, saveLocation, saveProjectDetails, type PlanRow
+  saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, type PlanRow
 } from "../domain/setup.ts";
 import { indexPortfolio, reschedulePhase, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
-import type { Gallery, Gate, Location, Portfolio, Project } from "../domain/types.ts";
+import type { Gallery, Gate, KeyDate, Location, Portfolio, Project } from "../domain/types.ts";
 import { useReturnFocus } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Choice } from "./forms.tsx";
@@ -458,6 +458,41 @@ export function GalleryDialog({ ctx, gallery, locationId, onCancel }: { ctx: Ctx
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
               <Button appearance="primary" type="submit">{gallery ? "Save" : "Add gallery"}</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/** A key date: a closure, holiday or special event. Leave the end empty for a single day. */
+export function KeyDateDialog({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: KeyDate; onCancel(): void }) {
+  const [name, setName] = useState(keyDate?.name ?? "");
+  const [type, setType] = useState<number | undefined>(keyDate?.type ?? KeyDateType.Closure);
+  const [start, setStart] = useState(keyDate?.start ?? "");
+  const [end, setEnd] = useState(keyDate?.end ?? "");
+  const [tried, setTried] = useState(false);
+  useReturnFocus();
+  const out = saveKeyDate(keyDate, { name, type, start, end }, tempId);
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(keyDate ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
+          <DialogBody>
+            <DialogTitle>{keyDate ? "Edit key date" : "New key date"}</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus placeholder="e.g. Winter closure" /></Field>
+              <Choice label="Type" required value={type} options={KEY_DATE_TYPE_LABEL} onChange={setType} />
+              <div className="gp-two">
+                <Field label="Date" required><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
+                <Field label="Until" hint="Leave empty for a single day."><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
+              </div>
+              <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel}>Cancel</Button>
+              <Button appearance="primary" type="submit">{keyDate ? "Save" : "Add key date"}</Button>
             </DialogActions>
           </DialogBody>
         </form>

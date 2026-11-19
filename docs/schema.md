@@ -171,6 +171,16 @@ Spending terms: `muse_expense.amount` is the **commitment** an admin approves; t
 expenses (`muse_expenseline`) only against approved requests, and every roll-up measures
 **spent of committed** (request → project → gallery → portfolio).
 
+### muse_keydate — a museum-wide notable day or span
+Closures, holidays and special days, kept under **Settings → Key dates** and drawn as shaded bands on the
+roadmap timeline. Standalone: no lookups. Not yet used by the working-day arithmetic (Mon–Fri only).
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | e.g. "Winter closure" |
+| muse_keydatetype | Choice (muse_keydatetype) | Closure · Holiday · Special event · Other |
+| muse_start | Date only | The day, or the first day of a span |
+| muse_end | Date only | Last day of a span (inclusive); empty for a single day |
+
 ## Global choices
 
 | Choice | Values |
@@ -186,6 +196,7 @@ expenses (`muse_expenseline`) only against approved requests, and every roll-up 
 | muse_criterionstatus | Pending · Met · Not met · Waived |
 | muse_projecttype | Exhibition (100000000) · Permanent (100000001) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
+| muse_keydatetype | Closure (100000000) · Holiday (100000001) · Special event (100000002) · Other (100000003) |
 
 All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
 

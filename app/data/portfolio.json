@@ -1885,5 +1885,51 @@
       "vendor": "In-house conservation lab",
       "assignee": "Elena Ortiz"
     }
+  ],
+  "keyDates": [
+    {
+      "id": "kd-remembrance",
+      "name": "Remembrance Day",
+      "type": 100000001,
+      "start": "2026-11-11"
+    },
+    {
+      "id": "kd-winter",
+      "name": "Winter closure",
+      "type": 100000000,
+      "start": "2026-12-24",
+      "end": "2026-12-26"
+    },
+    {
+      "id": "kd-newyear",
+      "name": "New Year's Day",
+      "type": 100000001,
+      "start": "2027-01-01"
+    },
+    {
+      "id": "kd-maint",
+      "name": "Annual maintenance closure",
+      "type": 100000000,
+      "start": "2027-01-11",
+      "end": "2027-01-15"
+    },
+    {
+      "id": "kd-family",
+      "name": "Family Day",
+      "type": 100000001,
+      "start": "2027-02-15"
+    },
+    {
+      "id": "kd-gala",
+      "name": "Spring gala",
+      "type": 100000002,
+      "start": "2027-04-24"
+    },
+    {
+      "id": "kd-canada",
+      "name": "Canada Day",
+      "type": 100000001,
+      "start": "2027-07-01"
+    }
   ]
 }

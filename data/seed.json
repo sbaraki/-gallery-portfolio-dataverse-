@@ -187,5 +187,12 @@
   {"tag": "ex-408m-case-l2", "table": "muse_expenselines", "data": {"muse_name": "Museum-grade glass", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-case@)", "muse_lineamount": 4500, "muse_expensedate": "2026-11-02", "muse_vendor": "Muirhead & Co.", "muse_assignee": "Marcus Webb", "muse_reference": "PO-2244"}},
   {"tag": "ex-408m-cons-l1", "table": "muse_expenselines", "data": {"muse_name": "Treatment · panel painting", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-cons@)", "muse_lineamount": 3200, "muse_expensedate": "2026-11-09", "muse_vendor": "In-house conservation lab", "muse_assignee": "Elena Ortiz", "muse_reference": "INV-88305"}},
   {"tag": "ex-408m-cons-l2", "table": "muse_expenselines", "data": {"muse_name": "Treatment · textile", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-cons@)", "muse_lineamount": 2900, "muse_expensedate": "2026-11-13", "muse_vendor": "In-house conservation lab", "muse_assignee": "Elena Ortiz", "muse_reference": "INV-88305"}},
-  {"tag": "ex-408m-cons-l3", "table": "muse_expenselines", "data": {"muse_name": "Treatment · works on paper", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-cons@)", "muse_lineamount": 2400, "muse_expensedate": "2026-11-17", "muse_vendor": "In-house conservation lab", "muse_assignee": "Elena Ortiz"}}
+  {"tag": "ex-408m-cons-l3", "table": "muse_expenselines", "data": {"muse_name": "Treatment · works on paper", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-cons@)", "muse_lineamount": 2400, "muse_expensedate": "2026-11-17", "muse_vendor": "In-house conservation lab", "muse_assignee": "Elena Ortiz"}},
+  {"tag": "kd-remembrance", "table": "muse_keydates", "data": {"muse_name": "Remembrance Day", "muse_keydatetype": 100000001, "muse_start": "2026-11-11"}},
+  {"tag": "kd-winter", "table": "muse_keydates", "data": {"muse_name": "Winter closure", "muse_keydatetype": 100000000, "muse_start": "2026-12-24", "muse_end": "2026-12-26"}},
+  {"tag": "kd-newyear", "table": "muse_keydates", "data": {"muse_name": "New Year's Day", "muse_keydatetype": 100000001, "muse_start": "2027-01-01"}},
+  {"tag": "kd-maint", "table": "muse_keydates", "data": {"muse_name": "Annual maintenance closure", "muse_keydatetype": 100000000, "muse_start": "2027-01-11", "muse_end": "2027-01-15"}},
+  {"tag": "kd-family", "table": "muse_keydates", "data": {"muse_name": "Family Day", "muse_keydatetype": 100000001, "muse_start": "2027-02-15"}},
+  {"tag": "kd-gala", "table": "muse_keydates", "data": {"muse_name": "Spring gala", "muse_keydatetype": 100000002, "muse_start": "2027-04-24"}},
+  {"tag": "kd-canada", "table": "muse_keydates", "data": {"muse_name": "Canada Day", "muse_keydatetype": 100000001, "muse_start": "2027-07-01"}}
 ]

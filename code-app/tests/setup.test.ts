@@ -2,12 +2,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CriterionStatus, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
+import { CriterionStatus, GateStatus, KeyDateType, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
 import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
   addCriterion, addPhase, checkPlan, createProject, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, removeCriterion, removeGallery,
-  removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, setBaseline
+  removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
@@ -200,4 +200,19 @@ test("sites and galleries: unique names, safe deletes", () => {
   refused(removeGallery(gal, data), /has \d project/);
   const moved = must(saveGallery(gal, { name: gal.name, locationId: data.locations[2].id }, data, newId));
   assert.deepEqual(Object.keys(moved.patches[0].set), gal.locationId === data.locations[2].id ? [] : ["locationId"]);
+});
+
+test("key dates: a named day or span of a known kind; a one-day span is a day", () => {
+  refused(saveKeyDate(undefined, { name: " ", type: KeyDateType.Closure, start: "2027-01-11" }, newId), /name/);
+  refused(saveKeyDate(undefined, { name: "Gala", start: "2027-04-24" }, newId), /kind/);
+  refused(saveKeyDate(undefined, { name: "Gala", type: KeyDateType.SpecialEvent }, newId), /Pick the date/);
+  refused(saveKeyDate(undefined, { name: "Closure", type: KeyDateType.Closure, start: "2027-01-15", end: "2027-01-11" }, newId), /before the start/);
+  const day = must(saveKeyDate(undefined, { name: " Gala ", type: KeyDateType.SpecialEvent, start: "2027-04-24", end: "2027-04-24" }, newId));
+  assert.deepEqual({ ...day.creates[0].record, id: "x" }, { id: "x", name: "Gala", type: KeyDateType.SpecialEvent, start: "2027-04-24", end: undefined });
+  const kd = data.keyDates.find((k) => k.end)!;
+  const shortened = must(saveKeyDate(kd, { name: kd.name, type: kd.type, start: kd.start, end: "" }, newId));
+  assert.deepEqual(shortened.patches[0].set, { end: undefined });
+  assert.deepEqual(shortened.patches[0].prev, { end: kd.end });
+  assert.equal(must(saveKeyDate(kd, { ...kd }, newId)).patches.length, 0);
+  assert.deepEqual(must(removeKeyDate(kd)).removes, [{ collection: "keyDates", id: kd.id }]);
 });
