@@ -66,22 +66,23 @@ export function projectContext(data, projectId) {
   if (!project) return null;
   const gallery = data.galleries.find((g) => g.id === project.galleryId);
   const location = gallery ? data.locations.find((l) => l.id === gallery.locationId) : undefined;
-  const gates = gallery ? gatesOfGallery(data, gallery.id) : [];
+  const gates = gatesOfProject(data, project.id);
   return { project, gallery, location, gates, gate: currentGate(gates) };
 }
 
-/** A gate with its gallery, location and the gallery's projects. */
+/** A gate with its project, gallery and site. */
 export function gateContext(data, gateId) {
   const gate = data.gates.find((g) => g.id === gateId);
   if (!gate) return null;
-  const gallery = data.galleries.find((g) => g.id === gate.galleryId);
+  const project = data.projects.find((p) => p.id === gate.projectId);
+  const gallery = project ? data.galleries.find((g) => g.id === project.galleryId) : undefined;
   const location = gallery ? data.locations.find((l) => l.id === gallery.locationId) : undefined;
   const projects = gallery ? data.projects.filter((p) => p.galleryId === gallery.id) : [];
-  return { gate, gallery, location, projects };
+  return { gate, project, gallery, location, projects };
 }
 
-export function gatesOfGallery(data, galleryId) {
-  return data.gates.filter((g) => g.galleryId === galleryId).sort((a, b) => (dt(a.due) ?? 0) - (dt(b.due) ?? 0));
+export function gatesOfProject(data, projectId) {
+  return data.gates.filter((g) => g.projectId === projectId).sort((a, b) => (dt(a.due) ?? 0) - (dt(b.due) ?? 0));
 }
 
 export function isDecided(gate) {

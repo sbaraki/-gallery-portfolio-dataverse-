@@ -101,14 +101,15 @@ test("seed rows shaped like Dataverse map to the same portfolio as app/data/port
   const expPrj = portfolio.projects.find((p) => p.budget !== undefined);
   assert.equal(valid.projects.find((x) => x.id === byTag(expPrj.id)).budget, expPrj.budget);
   assert.ok(buildRows(valid, new Set()).length > 0);
-  // Stage-gate tables: phases, the gate's phase, criteria and the decision trail.
-  const gate408 = data.gates.find((x) => x.id === byTag("gate-408"));
+  // Stage-gate tables: phases belong to projects, gates carry their phase, criteria and the decision trail.
+  const gate408 = data.gates.find((x) => x.id === byTag("gate-408-g3"));
+  assert.ok(gate408, "gates now hang off the project");
   assert.equal(gate408.phaseId, byTag("ph-408-3"));
   const ph = data.phases.find((x) => x.id === byTag("ph-408-3"));
   const expPh = portfolio.phases.find((x) => x.id === "ph-408-3");
-  for (const f of ["name", "sequence", "start", "end", "baselineEnd", "status"]) assert.equal(ph[f], expPh[f], "phase." + f);
-  assert.equal(data.galleries.find((x) => x.id === byTag("gal-408")).opening, exp.opening);
-  assert.equal(data.gateCriteria.filter((c) => c.gateId === gate408.id).length, portfolio.gateCriteria.filter((c) => c.gateId === "gate-408").length);
+  for (const f of ["name", "type", "sequence", "start", "end", "status"]) assert.equal(ph[f], expPh[f], "phase." + f);
+  assert.equal(data.projects.find((x) => x.id === byTag("prj-408")).opening, portfolio.projects.find((p) => p.id === "prj-408").opening, "the run belongs to the project now");
+  assert.equal(data.gateCriteria.filter((c) => c.gateId === gate408.id).length, portfolio.gateCriteria.filter((c) => c.gateId === "gate-408-g3").length);
   const expLog = portfolio.gateDecisions.find((l) => l.rationale && l.rationale.startsWith("Hold"));
   const gotLog = data.gateDecisions.find((l) => l.id === byTag(expLog.id));
   for (const f of ["decision", "date", "by", "rationale"]) assert.equal(gotLog[f], expLog[f], "decision." + f);

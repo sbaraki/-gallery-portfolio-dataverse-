@@ -5,7 +5,7 @@ import {
 import { CheckmarkCircle16Filled, Circle16Regular, DismissCircle16Filled, SubtractCircle16Filled, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CRITERION_LABEL, CriterionStatus, DECISION_LABEL, RECORD_STATUS_LABEL, RecordStatus, RaidStatus, Priority
+  CRITERION_LABEL, CriterionStatus, DECISION_LABEL, PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL, RecordStatus, RaidStatus, Priority
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
@@ -42,15 +42,22 @@ export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, progr
   if (sel.type === "gate") {
     const f = findPlan(programmes, (pl) => pl.gate?.id === sel.id);
     const g = f?.plan.gate ?? data.gates.find((x) => x.id === sel.id);
-    return { kicker: f ? `Gate · ${f.programme.gallery.name}` : "Gate", title: g ? `${g.label ?? ""} ${g.name}`.trim() : "Gate" };
+    return { kicker: f ? `Gate · ${f.programme.project.name}` : "Gate", title: g ? `${g.label ?? ""} ${g.name}`.trim() : "Gate" };
   }
   if (sel.type === "phase") {
     const f = findPlan(programmes, (pl) => pl.phase.id === sel.id);
-    return { kicker: f ? `Phase ${f.plan.index + 1} · ${f.programme.gallery.name}` : "Phase", title: f?.plan.phase.name ?? "Phase" };
+    return { kicker: f ? `Phase ${f.plan.index + 1} · ${f.programme.project.name}` : "Phase", title: f?.plan.phase.name ?? "Phase" };
   }
-  if (sel.type === "gallery") return { kicker: "Gallery", title: data.galleries.find((g) => g.id === sel.id)?.name ?? "Gallery" };
+  if (sel.type === "gallery") {
+    const g = data.galleries.find((x) => x.id === sel.id);
+    const site = data.locations.find((l) => l.id === g?.locationId);
+    return { kicker: site ? `Gallery · ${site.name}` : "Gallery", title: g?.name ?? "Gallery" };
+  }
   const p = data.projects.find((x) => x.id === sel.id);
-  return { kicker: "Project · " + (data.galleries.find((g) => g.id === p?.galleryId)?.name ?? ""), title: p?.name ?? "Project" };
+  const gallery = data.galleries.find((g) => g.id === p?.galleryId);
+  const site = data.locations.find((l) => l.id === gallery?.locationId);
+  const kicker = (p?.type === ProjectType.Permanent ? "Permanent · " : "Exhibition · ") + (site ? `${site.name} · ` : "") + (gallery?.name ?? "");
+  return { kicker, title: p?.name ?? "Project" };
 }
 
 export function Details(props: DetailsProps) {
@@ -105,7 +112,7 @@ function GateDetails({ ix, programmes, selection, canEdit, onSelect, apply, onDe
         </Fact>
         <Fact label="Unlocks">
           {next ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: next.phase.id })}>{next.phase.name}</button>
-            : programme.gallery.opening ? <>Opening {fmtDay(programme.gallery.opening)}</> : "—"}
+            : programme.project.opening ? <>Opening {fmtDay(programme.project.opening)}</> : "—"}
           {!next && programme.opening && !a.open && programme.opening.floatDays !== undefined && (
             <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}> · {programme.opening.atRisk ? "at risk" : `${programme.opening.floatDays} working days float`}</span>
           )}
@@ -179,7 +186,7 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
   useEffect(() => { setStart(ph?.start ?? ""); setEnd(ph?.end ?? ""); }, [ph?.id, ph?.start, ph?.end]);
   const preview: Outcome | undefined = useMemo(() => {
     if (!found || !start || !end || (start === ph?.start && end === ph?.end)) return undefined;
-    return reschedulePhase(ix.phasesByGallery.get(found.programme.gallery.id) ?? [], ix.gateByPhase, found.plan.phase.id, start, end);
+    return reschedulePhase(ix.phasesByProject.get(found.programme.project.id) ?? [], ix.gateByPhase, found.plan.phase.id, start, end);
   }, [found, ix, start, end, ph?.start, ph?.end]);
   if (!found || !ph) return <p className="gp-muted">Phase not found.</p>;
   const { plan, programme } = found;
@@ -247,103 +254,117 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
 
 /* --------------------------------------------------------------- gallery */
 
-function GalleryDetails({ data, programmes, selection, today, canEdit, onSelect, apply, onOpenProject }: DetailsProps) {
-  const p = programmes.find((x) => x.gallery.id === selection.id);
-  const g = p?.gallery;
-  const [opening, setOpening] = useState(g?.opening ?? "");
-  const [closing, setClosing] = useState(g?.closing ?? "");
-  useEffect(() => { setOpening(g?.opening ?? ""); setClosing(g?.closing ?? ""); }, [g?.id, g?.opening, g?.closing]);
-  if (!p || !g) return <p className="gp-muted">Gallery not found.</p>;
+function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenProject }: DetailsProps) {
+  const g = data.galleries.find((x) => x.id === selection.id);
+  if (!g) return <p className="gp-muted">Gallery not found.</p>;
+  const site = data.locations.find((l) => l.id === g.locationId);
   const sums = summarizeProjects(data);
-  const projects = data.projects.filter((x) => x.galleryId === g.id);
-  const dirty = opening !== (g.opening ?? "") || closing !== (g.closing ?? "");
-  const runBad = opening && closing && closing < opening;
+  const byProject = new Map(programmes.map((p) => [p.project.id, p]));
+  const projects = data.projects.filter((x) => x.galleryId === g.id)
+    .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
   return (
     <div className="gp-details">
-      <div className="gp-verdict"><HealthBadge programme={p} /></div>
-      {p.warnings.map((w) => <MessageBar key={w} intent="warning" layout="multiline"><MessageBarBody>{w}</MessageBarBody></MessageBar>)}
-      <section className="gp-sec">
-        <h3>Stage gates</h3>
-        <ol className="gp-stepper">
-          {p.phases.map((pl) => (
-            <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === p.currentGate ? " is-now" : "")}>
-              <button className="gp-step-phase" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
-                <span className="gp-step-num">{pl.index + 1}</span>
-                <span><b>{pl.phase.name}</b><span className="gp-muted">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip ? ` · +${pl.slip}d` : ""}</span></span>
-                {pl.locked && <LockClosed16Regular className="gp-lock" />}
-              </button>
-              {pl.gate && pl.assessment && (
-                <button className="gp-step-gate" onClick={() => onSelect({ type: "gate", id: pl.gate!.id })}>
-                  <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={16} locked={pl.locked} />
-                  <span><b>{pl.gate.label}</b> {pl.gate.name}<span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {fmtDay(pl.gateForecast ?? pl.gate.due, true)}</span></span>
-                </button>
-              )}
-            </li>
-          ))}
-          {g.opening && (
-            <li className={"is-run" + (p.opening?.atRisk ? " is-risk" : "")}>
-              <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
-                <span><b>Open to public</b><span className="gp-muted">{g.closing ? fmtRange(g.opening, g.closing) : `From ${fmtDay(g.opening)} · permanent`}</span></span>
-              </span>
-            </li>
-          )}
-        </ol>
-        {!p.phases.length && <p className="gp-muted">No phases yet.</p>}
-      </section>
+      <dl className="gp-facts">
+        {site && <Fact label="Site"><span className="gp-dot" style={{ background: site.color ?? "var(--gp-muted)" }} /> {site.name}</Fact>}
+        <Fact label="Projects">{projects.length}</Fact>
+      </dl>
       <section className="gp-sec">
         <h3>Projects <span className="gp-count">{projects.length}</span></h3>
         <ul className="gp-projlist">
           {projects.map((pr) => {
             const s = sums.get(pr.id)!;
+            const plan = byProject.get(pr.id);
+            const open = pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today);
             return (
-              <li key={pr.id}><button onClick={() => onOpenProject(pr.id)}>
-                <b>{pr.name}</b>
-                <span className="gp-muted">{RECORD_STATUS_LABEL[pr.status ?? 0]} · {pr.progress ?? 0}% · {s.openRaid} open RAID · {money(s.approvedSpend)} committed</span>
+              <li key={pr.id}><button onClick={() => onSelect({ type: "project", id: pr.id })}>
+                <b>{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}</b>
+                <span className="gp-muted">
+                  {open ? "Open to public" : plan?.opening ? `Opens ${fmtDay(plan.opening.date, true)}` : RECORD_STATUS_LABEL[pr.status ?? 0]}
+                  {" · "}{s.openRaid} open RAID · {money(s.approvedSpend)} committed
+                </span>
               </button></li>
             );
           })}
         </ul>
+        {!projects.length && <p className="gp-muted">No projects in this gallery yet.</p>}
       </section>
-      {canEdit && (
-        <section className="gp-sec">
-          <h3>Public run</h3>
-          <p className="gp-muted">The opening never moves with the schedule. A late gate shows as a risk to it.</p>
-          <div className="gp-two">
-            <Field label="Opens"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
-            <Field label="Closes" hint="Empty for permanent" validationMessage={runBad ? "Closes before it opens" : undefined}>
-              <Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} />
-            </Field>
-          </div>
-          <div className="gp-actions">
-            <Button appearance="primary" disabled={!dirty || !!runBad || !opening} onClick={() => apply(`Public run for ${g.name}`, {
-              ok: true, creates: [], summary: [],
-              patches: [{ collection: "galleries", id: g.id, set: { opening: opening || undefined, closing: closing || undefined }, prev: { opening: g.opening, closing: g.closing } }]
-            })}>Save run dates</Button>
-          </div>
-        </section>
-      )}
-      <p className="gp-muted gp-small">Today is {fmtDay(today)}.</p>
+      <p className="gp-muted gp-small">Today is {fmtDay(today)}. Each project carries its own phases and gates; open one to see its stage-gate plan.</p>
+      <div className="gp-actions"><Button appearance="primary" onClick={() => projects[0] && onOpenProject(projects[0].id)}>Open {projects[0]?.name ?? "project"}</Button></div>
     </div>
   );
 }
 
 /* --------------------------------------------------------------- project */
 
-function ProjectDetails({ data, selection, onSelect, onOpenProject }: DetailsProps) {
+function ProjectDetails({ data, ix, programmes, selection, canEdit, onSelect, apply, onOpenProject }: DetailsProps) {
   const pr = data.projects.find((x) => x.id === selection.id);
+  const programme = programmes.find((p) => p.project.id === pr?.id);
+  const g = pr ? data.galleries.find((x) => x.id === pr.galleryId) : undefined;
+  const site = g ? data.locations.find((l) => l.id === g.locationId) : undefined;
+  const [opening, setOpening] = useState(pr?.opening ?? "");
+  const [closing, setClosing] = useState(pr?.closing ?? "");
+  useEffect(() => { setOpening(pr?.opening ?? ""); setClosing(pr?.closing ?? ""); }, [pr?.id, pr?.opening, pr?.closing]);
   if (!pr) return <p className="gp-muted">Project not found.</p>;
   const s = summarizeProjects(data).get(pr.id)!;
   const raid = data.raidItems.filter((r) => r.projectId === pr.id && r.status !== RaidStatus.Closed)
     .sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9) || (a.due ?? "").localeCompare(b.due ?? ""));
+  const permanent = pr.type === ProjectType.Permanent;
+  const dirty = opening !== (pr.opening ?? "") || closing !== (pr.closing ?? "");
+  const runBad = !!opening && !!closing && closing < opening;
+  const criteriaCount = programme ? programme.phases.reduce((n, pl) => n + (ix.criteriaByGate.get(pl.gate?.id ?? "")?.length ?? 0), 0) : 0;
   return (
     <div className="gp-details">
+      {programme && (
+        <div className="gp-verdict"><HealthBadge programme={programme} /></div>
+      )}
+      {programme?.warnings.map((w) => <MessageBar key={w} intent="warning" layout="multiline"><MessageBarBody>{w}</MessageBarBody></MessageBar>)}
       <dl className="gp-facts">
-        <Fact label="Dates">{fmtRange(pr.start, pr.end)}</Fact>
-        <Fact label="Status">{RECORD_STATUS_LABEL[pr.status ?? 0] ?? "—"} · {pr.progress ?? 0}%</Fact>
+        <Fact label={permanent ? "Opening milestone" : "Public run"}>
+          {pr.opening ? (pr.closing ? fmtRange(pr.opening, pr.closing) : fmtDay(pr.opening)) : "—"}
+          {programme?.opening && !programme.phases.every((pl) => pl.assessment?.open) && (
+            <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}>
+              {programme.opening.atRisk ? " · opening at risk" : programme.opening.floatDays !== undefined ? ` · ${programme.opening.floatDays} working days float` : ""}
+            </span>
+          )}
+        </Fact>
+        <Fact label="Site · gallery">{site ? `${site.name} · ` : ""}{g ? g.name : "—"}</Fact>
+        <Fact label="Status">{PROJECT_TYPE_LABEL[pr.type ?? ProjectType.Exhibition]} · {RECORD_STATUS_LABEL[pr.status ?? 0] ?? "—"} · {pr.progress ?? 0}%</Fact>
         <Fact label="Budget">{pr.budget !== undefined ? money(pr.budget) : "—"}</Fact>
         <Fact label="Spending">{money(s.approvedSpend)} committed{s.spend ? ` · ${money(s.spend)} spent` : ""}{s.pendingSpend ? ` · ${money(s.pendingSpend)} in approval` : ""}</Fact>
-        <Fact label="Gallery"><button className="gp-link-btn" onClick={() => onSelect({ type: "gallery", id: pr.galleryId })}>{data.galleries.find((g) => g.id === pr.galleryId)?.name}</button></Fact>
       </dl>
+
+      {programme && (
+        <section className="gp-sec">
+          <h3>Stage gates <span className="gp-count">{programme.phases.filter((pl) => pl.gate).length} gates · {criteriaCount} criteria</span></h3>
+          <ol className="gp-stepper">
+            {programme.phases.map((pl) => (
+              <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === programme.currentGate ? " is-now" : "")}>
+                <button className="gp-step-phase" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
+                  <span className="gp-step-num">{pl.index + 1}</span>
+                  <span><b>{pl.phase.name}</b><span className="gp-muted">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip ? ` · +${pl.slip}d` : ""}</span></span>
+                  {pl.locked && <LockClosed16Regular className="gp-lock" />}
+                </button>
+                {pl.gate && pl.assessment && (
+                  <button className="gp-step-gate" onClick={() => onSelect({ type: "gate", id: pl.gate!.id })}>
+                    <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={16} locked={pl.locked} />
+                    <span><b>{pl.gate.label}</b> {pl.gate.name}<span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {fmtDay(pl.gateForecast ?? pl.gate.due, true)}</span></span>
+                  </button>
+                )}
+              </li>
+            ))}
+            {pr.opening && (
+              <li className={"is-run" + (programme.opening?.atRisk ? " is-risk" : "")}>
+                <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
+                  <span><b>{permanent ? "Opens to public" : "Open to public"}</b>
+                    <span className="gp-muted">{pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening)} · permanent`}</span></span>
+                </span>
+              </li>
+            )}
+          </ol>
+          {!programme.phases.length && <p className="gp-muted">No phases yet.</p>}
+        </section>
+      )}
+
       <section className="gp-sec">
         <h3>Open RAID <span className="gp-count">{raid.length}</span></h3>
         <ul className="gp-raid">
@@ -353,8 +374,30 @@ function ProjectDetails({ data, selection, onSelect, onOpenProject }: DetailsPro
               <span>{r.name}{r.assignee && <span className="gp-assignee">{r.assignee}</span>}{r.due && <span className="gp-muted"> · {fmtDay(r.due, true)}</span>}</span>
             </li>
           ))}
+          {!raid.length && <li className="gp-muted">Nothing open.</li>}
         </ul>
       </section>
+
+      {canEdit && (
+        <section className="gp-sec">
+          <h3>{permanent ? "Opening milestone" : "Public run"}</h3>
+          <p className="gp-muted">The opening never moves with the schedule. A late gate shows as a risk to it.</p>
+          <div className="gp-two">
+            <Field label={permanent ? "Opens (milestone)" : "Opens"}><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
+            {!permanent && (
+              <Field label="Closes" hint="Last public day" validationMessage={runBad ? "Closes before it opens" : undefined}>
+                <Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} />
+              </Field>
+            )}
+          </div>
+          <div className="gp-actions">
+            <Button appearance="primary" disabled={!dirty || !!runBad || !opening} onClick={() => apply(`${permanent ? "Opening milestone" : "Public run"} for ${pr.name}`, {
+              ok: true, creates: [], summary: [],
+              patches: [{ collection: "projects", id: pr.id, set: { opening: opening || undefined, closing: permanent ? undefined : closing || undefined }, prev: { opening: pr.opening, closing: pr.closing } }]
+            })}>{permanent ? "Save milestone" : "Save run dates"}</Button>
+          </div>
+        </section>
+      )}
       <div className="gp-actions"><Button appearance="primary" onClick={() => onOpenProject(pr.id)}>Open project</Button></div>
     </div>
   );

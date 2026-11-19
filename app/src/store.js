@@ -15,9 +15,9 @@
 /** Collections, their parent lookup and the children that cascade on delete (as in Dataverse). */
 export const COLLECTIONS = {
   locations: { label: "Location", parent: null, children: [["galleries", "locationId"]] },
-  galleries: { label: "Gallery", parent: ["locationId", "locations"], children: [["projects", "galleryId"], ["gates", "galleryId"]] },
-  projects: { label: "Project", parent: ["galleryId", "galleries"], children: [["raidItems", "projectId"], ["expenses", "projectId"]] },
-  gates: { label: "Gate", parent: ["galleryId", "galleries"], children: [] },
+  galleries: { label: "Gallery", parent: ["locationId", "locations"], children: [["projects", "galleryId"]] },
+  projects: { label: "Project", parent: ["galleryId", "galleries"], children: [["raidItems", "projectId"], ["expenses", "projectId"], ["gates", "projectId"]] },
+  gates: { label: "Gate", parent: ["projectId", "projects"], children: [] },
   raidItems: { label: "RAID item", parent: ["projectId", "projects"], children: [] },
   expenses: { label: "Expense", parent: ["projectId", "projects"], children: [["expenseLines", "expenseId"]] },
   expenseLines: { label: "Expense line", parent: ["expenseId", "expenses"], children: [] }
@@ -35,7 +35,7 @@ export const FIELDS = {
   locations: { name: "text", code: "text", color: "color", status: "choice", start: "date", end: "date", progress: "percent" },
   galleries: { name: "text", locationId: "lookup", status: "choice", start: "date", end: "date", baselineStart: "date", baselineEnd: "date", progress: "percent" },
   projects: { name: "text", galleryId: "lookup", status: "choice", start: "date", end: "date", baselineStart: "date", baselineEnd: "date", progress: "percent", budget: "money" },
-  gates: { name: "text", label: "text", galleryId: "lookup", due: "date", status: "choice", readiness: "percent", decision: "choice", decisionDate: "date", decisionBy: "text", forum: "text", criteriaNote: "memo" },
+  gates: { name: "text", label: "text", projectId: "lookup", due: "date", status: "choice", readiness: "percent", decision: "choice", decisionDate: "date", decisionBy: "text", forum: "text", criteriaNote: "memo" },
   raidItems: { name: "text", projectId: "lookup", type: "choice", priority: "choice", status: "choice", due: "date", details: "memo" },
   expenses: { name: "text", projectId: "lookup", vendor: "text", budgetLine: "choice", amount: "money", date: "date", status: "choice", step: "int", justification: "memo" },
   expenseLines: { name: "text", expenseId: "lookup", amount: "money" }
@@ -46,7 +46,7 @@ const MAX_LEN = { name: 200, code: 20, color: 7, label: 10, decisionBy: 200, for
 
 const REQUIRED = {
   locations: ["name"], galleries: ["name", "locationId"], projects: ["name", "galleryId"],
-  gates: ["name", "galleryId", "due"], raidItems: ["name", "projectId", "type"],
+  gates: ["name", "projectId", "due"], raidItems: ["name", "projectId", "type"],
   expenses: ["name", "projectId"], expenseLines: ["name", "expenseId"]
 };
 

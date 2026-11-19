@@ -6,7 +6,7 @@ Merge the strongest parts of exhibition-pmo (the PROD model-driven app on `ram_`
 
 | Question | Decision |
 |---|---|
-| Schema | Keep `muse_`. Port exhibition-pmo ideas as additive tables/columns (done: phases, gate criteria, decision log, public run dates). PROD `ram_` is untouched. |
+| Schema | Keep `muse_`. Port exhibition-pmo ideas as additive tables/columns (done: phases, gate criteria, decision log, public run dates). **2026-11-19 re-shape (non-additive)**: operating model baked in — sites + galleries, projects are exhibitions or permanents, phases and gates re-parented to projects (see the [operating model](schema.md#operating-model)). PROD `ram_` is untouched. |
 | Stack | React + TypeScript + Fluent UI 9 + Vite in `code-app/`. The zero-dependency `app/` stays as a legacy demo. |
 | Navigation | Roadmap is home → click into a project (RAID + spending) → portfolio level holds rollups. Notifications in-app first, M365 later. |
 | Gates | Hard stage-gate: a phase can't start until the gate before it passes; slipping a gate pushes later phases. Gate clarity = readiness at a glance + gate as the phase boundary + a decision trail. |
@@ -27,7 +27,7 @@ Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** 
 
 | Layer | What | Status |
 |---|---|---|
-| 1 · Dataverse schema + seed | 7 tables, 8 choices, 10 relationships, demo data — the data backbone | Deployed to DEV via the scripts (browser bridge transport), packaged into the `dataverse-pmo` solution |
+| 1 · Dataverse schema + seed | 10 tables, 11 choices, 14 relationships, demo data — the data backbone | Deployed to DEV via the scripts (browser bridge transport), packaged into the `dataverse-pmo` solution. **Next DEV deploy is destructive**: gates/phases were re-parented, so `reset-schema.ps1` → `seed-data.ps1` (see [deployment guide](deployment-guide.md)) |
 | 2 · Code app (Power Apps, `pac code`) | Full React SPA associated with the `dataverse-pmo` solution; the Gantt timeline ported from `app/` is the landing screen, record-editing screens follow | Next: [code-app quickstart](code-app-quickstart.md) |
 | 3 · PCF control (`pcf/GanttTimeline`) | React PCF control | **Shelved** — there is no model-driven shell to embed it in; the code app renders the timeline directly. Kept in the repo (parity tests still enforce `app/src/timelineMath.js` ↔ `pcf/.../timelineMath.ts`) in case a model-driven surface is ever needed |
 
@@ -49,6 +49,18 @@ Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** 
 - **Schema holds**: column/label feedback from the DEV test round lands in `schema/model.json` and redeploys in minutes; the code app reads columns by name, so adding columns is additive.
 - **Choice values freeze**: the app and all flows map integers (100000000+) to labels client-side; labels may change freely, values may not.
 - **Model-driven app trigger**: only if a governed forms surface is needed alongside the code app (e.g. back-office record admin) — then add a small model-driven app to the same solution; do not migrate the Gantt into it.
+
+## Operating model (implemented)
+
+Projects organize around exhibitions: almost every project is an exhibition, belonging to a
+**site** and a **gallery within that site**. Each project runs through the museum's four
+development phases — idea development, content development, design development, implementation —
+and each phase's gate sits on its last day **and belongs to the project**. Exhibitions then open
+(the run, held on the project as opening/closing) and close through a small **deinstall** phase.
+**Permanent** projects skip the run: their last gate **is** the opening milestone. The roadmap
+shows this spine: site → gallery (group) → project (expandable programme lane) → phase and run
+rows; `code-app/src/domain/stageGate.ts` enforces the ladder, and opening risk reads the last
+gated phase so a post-run deinstall can never threaten an opening.
 
 ## Assignees (M365 directory)
 

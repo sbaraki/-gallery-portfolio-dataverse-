@@ -2,9 +2,9 @@
 import { Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { useEffect, type CSSProperties } from "react";
-import { RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { ProjectType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { runEnd, splitGalleryName, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { runEnd, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -19,14 +19,14 @@ interface Props {
   selection: Selection;
   onSelect(s: Selection): void;
   onToggleLocation(id: string): void;
-  onToggleGallery(id: string): void;
+  onToggleProject(id: string): void;
   collapsed: Set<string>;
   scrollRef: React.RefObject<HTMLDivElement | null>;
 }
 
-const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 52, phase: 38, run: 34, project: 32 };
+const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, run: 34, milestone: 30, project: 52 };
 
-export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleGallery, collapsed, scrollRef }: Props) {
+export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef }: Props) {
   const { scale, rows } = model;
   const t = ticks(scale, zoom);
   const height = rows.reduce((h, r) => h + ROW_H[r.kind], 0);
@@ -104,7 +104,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row">
-          <div className="gp-tl-corner" role="columnheader">Location · project · phase · gate</div>
+          <div className="gp-tl-corner" role="columnheader">Site · gallery · project · phase · gate</div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             <div className="gp-axis-top">
               {t.top.map((k) => <span key={k.day} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
@@ -123,18 +123,18 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
           </div>
           {rows.map((r, i) => (
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={selection} onSelect={onSelect}
-              onToggleLocation={onToggleLocation} onToggleGallery={onToggleGallery} collapsed={collapsed} prev={rows[i - 1]} />
+              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
-          {!rows.length && <div className="gp-empty">Nothing matches this focus. Choose All to see every gallery.</div>}
+          {!rows.length && <div className="gp-empty">Nothing matches this focus. Choose All to see every project.</div>}
         </div>
       </div>
     </div>
   );
 }
 
-function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleGallery, collapsed, prev }: {
+function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection): void;
-  onToggleLocation(id: string): void; onToggleGallery(id: string): void; collapsed: Set<string>; prev?: Row;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
 }) {
   const style: CSSProperties = { height: ROW_H[row.kind] };
   const aria = { role: "row" as const, "aria-rowindex": index + 2 };
@@ -148,7 +148,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
               <span className="gp-dot" style={{ background: row.location.color ?? "var(--gp-muted)" }} />
               <span className="gp-loc-name">{row.location.name}</span>
-              <span className="gp-meta">{row.galleries} {row.galleries === 1 ? "project" : "projects"}</span>
+              <span className="gp-meta">{row.galleries} {row.galleries === 1 ? "gallery" : "galleries"}</span>
             </button>
           </div>
           <div className="gp-chart" role="gridcell" />
@@ -156,25 +156,16 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       );
     }
     case "gallery": {
-      const p = row.programme;
-      const { gallery: room, project: title } = splitGalleryName(p.gallery.name);
-      const sel = selection?.type === "gallery" && selection.id === p.gallery.id;
+      const g = row.gallery;
       return (
-        <div className={"gp-row gp-row-gallery" + (sel ? " is-selected" : "")} style={style} {...aria}>
+        <div className="gp-row gp-row-galleryhead" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
-            <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + p.gallery.name}
-              onClick={() => onToggleGallery(p.gallery.id)}>
-              {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-            </button>
-            <button className="gp-namebtn" onClick={() => onSelect({ type: "gallery", id: p.gallery.id })}>
-              <span className="gp-gal-name">{title}</span>
-              <span className="gp-gal-sub">
-                {room !== title && <span className="gp-gal-room">{room}</span>}
-                <HealthBadge programme={p} /> {waitingText(p, today)}
-              </span>
-            </button>
+            <span className="gp-galhead">
+              <span className="gp-gal-room">{g.name}</span>
+              <span className="gp-meta">{row.projects} {row.projects === 1 ? "project" : "projects"}</span>
+            </span>
           </div>
-          <div className="gp-chart" role="gridcell"><GalleryLane p={p} scale={scale} onSelect={onSelect} selection={selection} /></div>
+          <div className="gp-chart" role="gridcell" />
         </div>
       );
     }
@@ -200,24 +191,23 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       );
     }
     case "run": {
-      const g = row.programme.gallery;
+      const project = row.programme.project;
       const o = row.programme.opening!;
-      const { project: title } = splitGalleryName(g.name);
-      const end = runEnd(g.opening!, g.closing);
-      const x1 = scale.x(g.opening!), x2 = scale.x(end);
+      const end = runEnd(project.opening!, project.closing);
+      const x1 = scale.x(project.opening!), x2 = scale.x(end);
       const barText = o.atRisk
-        ? `${title} · Opening at risk · scheduled ${fmtDay(g.opening!, true)}`
-        : `${title} · Open ${fmtDay(g.opening!, true)}${g.closing ? ` – ${fmtDay(g.closing, true)}` : " · permanent"}`;
+        ? `${project.name} · Opening at risk · scheduled ${fmtDay(project.opening!, true)}`
+        : `${project.name} · Open ${fmtDay(project.opening!, true)} – ${fmtDay(project.closing!, true)}`;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <span className="gp-indent gp-run-label">
               <span className="gp-run-swatch" />Open to public
-              <span className="gp-meta">{g.closing ? fmtRange(g.opening, g.closing) : `From ${fmtDay(g.opening)} · permanent`}</span>
+              <span className="gp-meta">{fmtRange(project.opening, project.closing)}</span>
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
-            <div className={"gp-run" + (g.closing ? "" : " is-permanent") + (o.atRisk ? " is-risk" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}>
+            <div className={"gp-run" + (o.atRisk ? " is-risk" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}>
               <span title={barText}>{barText}</span>
             </div>
             {o.lastGateForecast && !o.atRisk && o.floatDays !== undefined && o.floatDays < 15 && (
@@ -227,29 +217,50 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
         </div>
       );
     }
+    case "milestone": {
+      // A permanent project has no public run: its opening milestone is the point it opens.
+      const project = row.programme.project;
+      const o = row.programme.opening!;
+      const x = scale.x(project.opening!);
+      return (
+        <div className="gp-row gp-row-run" style={style} {...aria}>
+          <div className="gp-cell" role="rowheader">
+            <span className="gp-indent gp-run-label">
+              <span className="gp-run-swatch" />Opens to public
+              <span className="gp-meta">{fmtDay(project.opening)} · permanent</span>
+            </span>
+          </div>
+          <div className="gp-chart" role="gridcell">
+            <button className={"gp-mile is-open" + (o.atRisk ? " is-risk" : "")} style={{ left: x }}
+              onClick={() => onSelect({ type: "project", id: project.id })}
+              title={`Opens to the public ${fmtDay(project.opening!)}`} aria-label={`${project.name} opens ${fmtDay(project.opening!)}`} />
+            {o.atRisk && <span className="gp-flag" style={{ left: x + 12 }} title="Opening at risk" />}
+          </div>
+        </div>
+      );
+    }
     case "project": {
+      const p = row.programme;
       const s = row.summary;
-      const pr = s.project;
+      const pr = p.project;
       const sel = selection?.type === "project" && selection.id === pr.id;
-      const x1 = pr.start ? scale.x(pr.start) : 0, x2 = pr.end ? scale.x(pr.end) : x1;
       return (
         <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
-            <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "project", id: pr.id })}>
-              <span className="gp-proj-kicker">Project</span>
-              <span className="gp-proj-name">{pr.name}</span>
-              {s.highRaid > 0 && <span className="gp-pill is-bad">{s.highRaid} high</span>}
+            <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}
+              onClick={() => onToggleProject(pr.id)}>
+              {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+            </button>
+            <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })}>
+              <span className="gp-gal-name">{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}
+                {s.highRaid > 0 && <span className="gp-pill is-bad">{s.highRaid} high</span>}</span>
+              <span className="gp-gal-sub">
+                <span className="gp-gal-room">{row.gallery.name}</span>
+                <HealthBadge programme={p} /> {waitingText(p, today)}
+              </span>
             </button>
           </div>
-          <div className="gp-chart" role="gridcell">
-            {pr.start && pr.end && (
-              <button className={"gp-projbar" + (pr.status === RecordStatus.AtRisk ? " is-risk" : "") + (pr.status === RecordStatus.Complete ? " is-done" : "")}
-                style={{ left: x1, width: Math.max(6, x2 - x1) }} onClick={() => onSelect({ type: "project", id: pr.id })}
-                aria-label={`${pr.name}, ${fmtRange(pr.start, pr.end)}, ${RECORD_STATUS_LABEL[pr.status ?? 0] ?? ""}, ${pr.progress ?? 0}% complete`}>
-                <span className="gp-projfill" style={{ width: `${pr.progress ?? 0}%` }} />
-              </button>
-            )}
-          </div>
+          <div className="gp-chart" role="gridcell"><GalleryLane p={p} scale={scale} onSelect={onSelect} selection={selection} /></div>
         </div>
       );
     }
@@ -263,38 +274,38 @@ function waitingText(p: Programme, today: ISODay): string {
     const when = a.state === "overdue" ? relDays(a.daysToDecision!) : fmtDay(cg.gateForecast ?? cg.gate.due, true);
     return `${a.state === "hold" ? "On hold at" : "Next:"} ${cg.gate.label ?? cg.gate.name} · ${when}`;
   }
-  const g = p.gallery;
-  if (g.opening && g.opening <= today && (!g.closing || g.closing >= today)) return "Open to public";
-  if (g.opening && g.opening > today) return `All gates passed · opens ${fmtDay(g.opening, true)}`;
+  const pr = p.project;
+  if (pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today)) return "Open to public";
+  if (pr.opening && pr.opening > today) return `All gates passed · opens ${fmtDay(pr.opening, true)}`;
   return p.phases.length ? "All gates passed" : "No phases yet";
 }
 
-/** Gallery summary: phase segments, gate marks, the public run. */
+/** Project summary: phase segments, gate marks, the public run. */
 function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: Scale; onSelect(s: Selection): void; selection: Selection }) {
-  const g = p.gallery;
+  const pr = p.project;
   return (
     <div className="gp-lane">
       {p.phases.map((pl) => pl.forecastStart && pl.forecastEnd && (
         <span key={pl.phase.id} className={"gp-seg " + segClass(pl)}
           style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(pl.forecastEnd) - scale.x(pl.forecastStart)) }} />
       ))}
-      {g.opening && (
-        <span className={"gp-seg gp-seg-run" + (g.closing ? "" : " is-permanent") + (p.opening?.atRisk ? " is-risk" : "")}
-          style={{ left: scale.x(g.opening), width: Math.max(3, scale.x(runEnd(g.opening, g.closing)) - scale.x(g.opening)) }} />
+      {pr.opening && pr.closing && (
+        <span className={"gp-seg gp-seg-run" + (p.opening?.atRisk ? " is-risk" : "")}
+          style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(pr.closing) - scale.x(pr.opening)) }} />
       )}
       {p.phases.map((pl) => pl.gate && (pl.gateForecast ?? pl.gate.due) && (
         <GateButton key={pl.gate.id} pl={pl} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} />
       ))}
-      {g.opening && !p.opening?.atRisk && (
-        <button className="gp-mile" style={{ left: scale.x(g.opening) }} onClick={() => onSelect({ type: "gallery", id: g.id })}
-          title={`Opens to the public ${fmtDay(g.opening)}`} aria-label={`${splitGalleryName(g.name).project} opens ${fmtDay(g.opening)}`} />
+      {pr.opening && !p.opening?.atRisk && (
+        <button className="gp-mile" style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
+          title={`Opens to the public ${fmtDay(pr.opening)}`} aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
       )}
-      {g.closing && (
-        <button className="gp-mile is-close" style={{ left: scale.x(g.closing) }} onClick={() => onSelect({ type: "gallery", id: g.id })}
-          title={`Last public day ${fmtDay(g.closing)}`} aria-label={`Last public day ${fmtDay(g.closing)}`} />
+      {pr.closing && (
+        <button className="gp-mile is-close" style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
+          title={`Last public day ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
       )}
-      {p.opening?.atRisk && <span className="gp-flag" style={{ left: scale.x(g.opening!) }} title="Opening at risk" />}
+      {p.opening?.atRisk && <span className="gp-flag" style={{ left: scale.x(pr.opening!) }} title="Opening at risk" />}
     </div>
   );
 }

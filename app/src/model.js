@@ -26,7 +26,7 @@ export function normalizeData(raw) {
       progress: num(r.progress), budget: num(r.budget)
     })),
     gates: pick(raw?.gates, (r) => ({
-      id: String(r.id), name: String(r.name ?? ""), label: str(r.label), galleryId: str(r.galleryId) ?? "",
+      id: String(r.id), name: String(r.name ?? ""), label: str(r.label), projectId: str(r.projectId) ?? "",
       due: str(r.due) ?? "", status: num(r.status), readiness: num(r.readiness),
       decision: num(r.decision), decisionDate: str(r.decisionDate), decisionBy: str(r.decisionBy),
       forum: str(r.forum), criteriaNote: str(r.criteriaNote)
@@ -65,11 +65,11 @@ export function validateData(data) {
   }
   const locIds = new Set(data.locations.map((l) => l.id));
   const galIds = new Set(data.galleries.map((g) => g.id));
+  const prjIds = new Set(data.projects.map((p) => p.id));
   for (const g of data.galleries) if (g.locationId && !locIds.has(g.locationId)) problems.push("gallery " + g.id + " -> unknown location " + g.locationId);
   for (const p of data.projects) if (p.galleryId && !galIds.has(p.galleryId)) problems.push("project " + p.id + " -> unknown gallery " + p.galleryId);
-  for (const g of data.gates) if (g.galleryId && !galIds.has(g.galleryId)) problems.push("gate " + g.id + " -> unknown gallery " + g.galleryId);
+  for (const g of data.gates) if (g.projectId && !prjIds.has(g.projectId)) problems.push("gate " + g.id + " -> unknown project " + g.projectId);
   for (const g of data.gates) if (!g.due) problems.push("gate " + g.id + ": missing due date");
-  const prjIds = new Set(data.projects.map((p) => p.id));
   const expIds = new Set(data.expenses.map((e) => e.id));
   for (const r of data.raidItems) if (!prjIds.has(r.projectId)) problems.push("raid item " + r.id + " -> unknown project " + r.projectId);
   for (const e of data.expenses) if (!prjIds.has(e.projectId)) problems.push("expense " + e.id + " -> unknown project " + e.projectId);

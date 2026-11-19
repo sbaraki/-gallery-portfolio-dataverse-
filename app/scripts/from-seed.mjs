@@ -44,13 +44,12 @@ for (const r of seed) {
       out.galleries.push({
         id: r.tag, name: d.muse_name, locationId: ref(d["muse_LocationId@odata.bind"]),
         status: n(d.muse_status), start: s(d.muse_start), end: s(d.muse_end),
-        baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend), progress: n(d.muse_progress),
-        opening: s(d.muse_opening), closing: s(d.muse_closing)
+        baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend), progress: n(d.muse_progress)
       });
       break;
     case "muse_phases":
       out.phases.push({
-        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_GalleryId@odata.bind"]), sequence: n(d.muse_sequence),
+        id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]), type: n(d.muse_phasetype), sequence: n(d.muse_sequence),
         start: s(d.muse_start), end: s(d.muse_end), baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend),
         status: n(d.muse_status)
       });
@@ -69,15 +68,16 @@ for (const r of seed) {
       break;
     case "muse_projects":
       out.projects.push({
-        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_GalleryId@odata.bind"]),
+        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_GalleryId@odata.bind"]), type: n(d.muse_projecttype),
         status: n(d.muse_status), start: s(d.muse_start), end: s(d.muse_end),
         baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend),
-        progress: n(d.muse_progress), budget: n(d.muse_budgetapproved)
+        progress: n(d.muse_progress), budget: n(d.muse_budgetapproved),
+        opening: s(d.muse_opening), closing: s(d.muse_closing)
       });
       break;
     case "muse_gates":
       out.gates.push({
-        id: r.tag, name: d.muse_name, label: s(d.muse_label), galleryId: ref(d["muse_GalleryId@odata.bind"]),
+        id: r.tag, name: d.muse_name, label: s(d.muse_label), projectId: ref(d["muse_ProjectId@odata.bind"]),
         phaseId: ref(d["muse_PhaseId@odata.bind"]),
         due: s(d.muse_scheduledate), status: n(d.muse_gatestatus), readiness: n(d.muse_readiness),
         decision: n(d.muse_gatedecision), decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby),
@@ -114,17 +114,32 @@ for (const r of seed) {
 
 const locIds = new Set(out.locations.map((l) => l.id));
 const galIds = new Set(out.galleries.map((g) => g.id));
+const prjIds = new Set(out.projects.map((p) => p.id));
 const problems = [];
+
+// The legacy app edits the exit criteria as a memo; the seed keeps them as records.
+// Fill each gate's criteriaNote from its structured criteria in sequence order.
+const critState = (st) => (st === 100000001 ? "pass" : st === 100000002 ? "fail" : "pending");
+for (const g of out.gates) {
+  const items = out.gateCriteria.filter((c) => c.gateId === g.id)
+    .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
+  if (items.length && !g.criteriaNote) {
+    g.criteriaNote = items.map((it) => {
+      const text = it.name.replace(/\s+·\s+/g, " - ").replace(/[()]/g, "");
+      const ev = it.evidence ? ", " + it.evidence.replace(/[()]/g, "").replace(/\s+·\s+/g, " - ") : "";
+      return text + " (" + critState(it.status) + ev + ")";
+    }).join(" · ");
+  }
+}
 for (const g of out.galleries) if (!locIds.has(g.locationId)) problems.push("gallery " + g.id + " -> unknown location " + g.locationId);
 for (const p of out.projects) if (!galIds.has(p.galleryId)) problems.push("project " + p.id + " -> unknown gallery " + p.galleryId);
-for (const g of out.gates) if (!galIds.has(g.galleryId)) problems.push("gate " + g.id + " -> unknown gallery " + g.galleryId);
+for (const g of out.gates) if (!prjIds.has(g.projectId)) problems.push("gate " + g.id + " -> unknown project " + g.projectId);
 const phIds = new Set(out.phases.map((p) => p.id));
 const gateIds = new Set(out.gates.map((g) => g.id));
-for (const p of out.phases) if (!galIds.has(p.galleryId)) problems.push("phase " + p.id + " -> unknown gallery " + p.galleryId);
+for (const p of out.phases) if (!prjIds.has(p.projectId)) problems.push("phase " + p.id + " -> unknown project " + p.projectId);
 for (const g of out.gates) if (g.phaseId && !phIds.has(g.phaseId)) problems.push("gate " + g.id + " -> unknown phase " + g.phaseId);
 for (const c of out.gateCriteria) if (!gateIds.has(c.gateId)) problems.push("criterion " + c.id + " -> unknown gate " + c.gateId);
 for (const l of out.gateDecisions) if (!gateIds.has(l.gateId)) problems.push("gate decision " + l.id + " -> unknown gate " + l.gateId);
-const prjIds = new Set(out.projects.map((p) => p.id));
 const expIds = new Set(out.expenses.map((e) => e.id));
 for (const r of out.raidItems) if (!prjIds.has(r.projectId)) problems.push("raid item " + r.id + " -> unknown project " + r.projectId);
 for (const e of out.expenses) if (!prjIds.has(e.projectId)) problems.push("expense " + e.id + " -> unknown project " + e.projectId);

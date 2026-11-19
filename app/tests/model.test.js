@@ -51,18 +51,18 @@ const real = validateData(normalizeData(
 test("portfolio.json: seed counts and referential integrity", () => {
   assert.equal(real.locations.length, 3);
   assert.equal(real.galleries.length, 6);
-  assert.equal(real.projects.length, 10);
-  assert.equal(real.gates.length, 18);
+  assert.equal(real.projects.length, 6);
+  assert.equal(real.gates.length, 24);
   const rows = buildRows(real, new Set());
-  assert.equal(rows.length, 19);
+  assert.equal(rows.length, 15);
   assert.ok(rows.every((r) => r.startMs !== undefined && r.endMs !== undefined));
 });
 
-test("portfolio.json: timeline range Jan 2026 - Jul 2027", () => {
+test("portfolio.json: timeline range Jan 2026 - Oct 2027", () => {
   const range = computeRange(buildRows(real, new Set()), real.gates, Date.now());
-  assert.deepEqual(range, snapRange(dt("2026-01-05"), dt("2027-06-11") + DAY));
+  assert.deepEqual(range, snapRange(dt("2026-01-05"), dt("2027-09-10") + DAY));
   assert.equal(range.start, Date.UTC(2026, 0, 1));
-  assert.equal(range.end, Date.UTC(2027, 6, 1));
+  assert.equal(range.end, Date.UTC(2027, 9, 1));
 });
 
 test("validateData rejects dangling references", () => {

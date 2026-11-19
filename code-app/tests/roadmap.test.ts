@@ -69,21 +69,31 @@ test("runEnd: a closing day wins; a permanent run draws one year, faded", () => 
   assert.equal(runEnd("2026-10-03"), "2027-10-03");
 });
 
-test("buildModel: locations group project rows; the focus filters what is shown", () => {
+test("buildModel: sites → galleries → project programmes; the focus filters what is shown", () => {
   const all = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), focus: "all" });
   assert.equal(all.total, 6);
   assert.equal(all.shown, 6);
-  assert.ok(all.rows.some((r) => r.kind === "location"), "the outline groups by location");
+  assert.ok(all.rows.some((r) => r.kind === "location"), "the outline groups by site");
   assert.ok(all.rows.every((r) => r.kind !== "location" || r.galleries > 0));
+  assert.ok(all.rows.some((r) => r.kind === "gallery" && r.gallery.name.includes("Sculure") === false), "galleries head their project groups");
 
-  const expanded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["gal-e214"]), focus: "all" });
-  const gi = expanded.rows.findIndex((r) => r.kind === "gallery" && r.programme.gallery.id === "gal-e214");
-  assert.ok(gi >= 0, "gal-e214 is a project row on the roadmap");
-  assert.deepEqual(expanded.rows.slice(gi + 1, gi + 6).map((r) => r.kind), ["phase", "phase", "phase", "run", "project"],
-    "an expanded gallery shows phases, the public run and its projects");
+  // An exhibition expands to its canonical phases and the public run.
+  const expanded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), focus: "all" });
+  const pi = expanded.rows.findIndex((r) => r.kind === "project" && (r as { key: string }).key === "prj:prj-408");
+  assert.ok(pi >= 0, "the exhibition project is a row on the roadmap");
+  assert.deepEqual(expanded.rows.slice(pi + 1, pi + 7).map((r) => r.kind), ["phase", "phase", "phase", "phase", "phase", "run"],
+    "an expanded exhibition shows its four development phases, deinstall and the public run");
   const run = expanded.rows.find((r) => r.kind === "run")!;
-  assert.ok(run.kind === "run" && run.programme.gallery.id === "gal-e214", "run rows carry the gallery");
+  assert.ok(run.kind === "run" && run.programme.project.id === "prj-408", "run rows carry the project's public dates");
+
+  // A permanent project has no run: a single opening milestone row instead.
+  const perm = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-e214"]), focus: "all" });
+  const mi = perm.rows.findIndex((r) => r.kind === "milestone");
+  assert.ok(mi >= 0, "a permanent project draws its opening milestone");
+  assert.ok(perm.rows.every((r) => r.kind !== "run"), "no public-run bar for a permanent");
+  const ms = perm.rows[mi]!;
+  assert.ok(ms.kind === "milestone" && ms.programme.project.opening === "2026-10-03", "the milestone sits on the opening date");
 
   const due = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), focus: "decisions" });
-  assert.ok(due.shown < due.total, "the decisions focus filters galleries");
+  assert.ok(due.shown < due.total, "the decisions focus filters projects");
 });

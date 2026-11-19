@@ -206,18 +206,58 @@
           "Waived"
         ]
       ]
+    },
+    {
+      "name": "muse_projecttype",
+      "display": "Project type",
+      "options": [
+        [
+          100000000,
+          "Exhibition"
+        ],
+        [
+          100000001,
+          "Permanent"
+        ]
+      ]
+    },
+    {
+      "name": "muse_phasetype",
+      "display": "Phase type",
+      "options": [
+        [
+          100000000,
+          "Idea development"
+        ],
+        [
+          100000001,
+          "Content development"
+        ],
+        [
+          100000002,
+          "Design development"
+        ],
+        [
+          100000003,
+          "Implementation"
+        ],
+        [
+          100000004,
+          "Deinstall"
+        ]
+      ]
     }
   ],
   "tables": [
     {
       "schemaName": "muse_location",
-      "displayName": "Location",
-      "displayCollection": "Locations",
+      "displayName": "Site",
+      "displayCollection": "Sites",
       "entitySet": "muse_locations",
       "description": "A museum site (e.g. Main Building, East Wing, North Annex).",
       "primaryName": {
         "schemaName": "muse_name",
-        "displayName": "Location"
+        "displayName": "Site"
       },
       "attributes": [
         {
@@ -300,18 +340,6 @@
           "type": "int",
           "min": 0,
           "max": 100
-        },
-        {
-          "schemaName": "muse_opening",
-          "displayName": "Opens to public",
-          "type": "date",
-          "description": "First public day of the exhibition run. The schedule never moves it: a late gate shows as a risk to it."
-        },
-        {
-          "schemaName": "muse_closing",
-          "displayName": "Closes to public",
-          "type": "date",
-          "description": "Last public day; empty for a permanent gallery."
         }
       ]
     },
@@ -320,12 +348,19 @@
       "displayName": "Project",
       "displayCollection": "Projects",
       "entitySet": "muse_projects",
-      "description": "A delivery project within a gallery.",
+      "description": "A project — almost always an exhibition: a site and gallery, the canonical phases and gates, a budget, and a public run.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Project"
       },
       "attributes": [
+        {
+          "schemaName": "muse_projecttype",
+          "displayName": "Type",
+          "description": "Almost every project is an exhibition; select permanent projects open at a single milestone instead of a run.",
+          "type": "choice",
+          "optionSet": "muse_projecttype"
+        },
         {
           "schemaName": "muse_status",
           "displayName": "Status",
@@ -363,6 +398,18 @@
           "schemaName": "muse_budgetapproved",
           "displayName": "Approved budget",
           "type": "money"
+        },
+        {
+          "schemaName": "muse_opening",
+          "displayName": "Opens to public",
+          "type": "date",
+          "description": "First public day of the exhibition run, or the opening milestone for a permanent project. The schedule never moves it: a late gate shows as a risk to it."
+        },
+        {
+          "schemaName": "muse_closing",
+          "displayName": "Closes to public",
+          "type": "date",
+          "description": "Last public day of the run; empty for a permanent project."
         }
       ]
     },
@@ -371,12 +418,18 @@
       "displayName": "Phase",
       "displayCollection": "Phases",
       "entitySet": "muse_phases",
-      "description": "A stage of a gallery's programme (Design development, Fabrication, Installation). Closed by its gate; the next phase cannot start until that gate passes.",
+      "description": "One phase of a project, from the museum's canonical set: idea development, content development, design development, implementation, deinstall.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Phase"
       },
       "attributes": [
+        {
+          "schemaName": "muse_phasetype",
+          "displayName": "Phase",
+          "type": "choice",
+          "optionSet": "muse_phasetype"
+        },
         {
           "schemaName": "muse_sequence",
           "displayName": "Sequence",
@@ -740,12 +793,12 @@
       "cascade": true
     },
     {
-      "schemaName": "muse_gallery_gates",
-      "referenced": "muse_gallery",
+      "schemaName": "muse_project_gates",
+      "referenced": "muse_project",
       "referencing": "muse_gate",
-      "lookupSchemaName": "muse_GalleryId",
-      "lookupLogical": "muse_galleryid",
-      "lookupDisplay": "Gallery",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
       "required": true,
       "cascade": true
     },
@@ -820,12 +873,12 @@
       "cascade": false
     },
     {
-      "schemaName": "muse_gallery_phases",
-      "referenced": "muse_gallery",
+      "schemaName": "muse_project_phases",
+      "referenced": "muse_project",
       "referencing": "muse_phase",
-      "lookupSchemaName": "muse_GalleryId",
-      "lookupLogical": "muse_galleryid",
-      "lookupDisplay": "Gallery",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
       "required": true,
       "cascade": true
     },

@@ -1,8 +1,10 @@
 /**
- * Stage-gate rules for a gallery's programme. Pure, unit-tested (tests/stageGate.test.ts).
+ * Stage-gate rules for a project's programme. Pure, unit-tested (tests/stageGate.test.ts).
  *
- * The model (decided 2026-11-18, ported from exhibition-pmo's Schedule):
- * - A gallery runs through ordered phases (Design development → Fabrication → Installation), then its public run.
+ * The model (the museum's operating model):
+ * - A project — almost always an exhibition — belongs to a site and a gallery within it.
+ * - It runs through ordered phases from the canonical set (Idea development → Content development → Design
+ *   development → Implementation → Deinstall), then opens to the public between `opening` and `closing`.
  * - Each phase is closed by one gate, dated on the phase's last day: the gate IS the phase boundary.
  * - Hard stage-gate: phase N+1 is locked until phase N's gate passes (Approved or Conditional go). Work may not be
  *   marked started in a locked phase, and a gate cannot be decided before the gate ahead of it has passed.
@@ -10,10 +12,11 @@
  *   it (a gap is used up first). Moving a gate earlier never pulls later phases in; they gain slack.
  * - An undecided gate whose date has gone by is forecast for today: it cannot be decided in the past.
  * - The opening date never moves by itself. A last gate forecast on or after opening is an opening risk.
+ *   A permanent project has no public run: `opening` is its single opening milestone (a permanent gate set).
  */
 import { CriterionStatus, GateDecisionValue, GateStatus, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addDays, daysBetween, fmtDay, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
-import type { Collection, Gallery, Gate, GateCriterion, GateDecision, ISODay, Phase, Portfolio } from "./types.ts";
+import type { Collection, Gate, GateCriterion, GateDecision, ISODay, Phase, Portfolio, Project } from "./types.ts";
 
 /* ------------------------------------------------------------------ gates */
 
@@ -118,11 +121,11 @@ export interface PhasePlan {
 }
 
 export interface Programme {
-  gallery: Gallery;
+  project: Project;
   phases: PhasePlan[];
-  /** The first undecided gate, in phase order: what the gallery is waiting on. */
+  /** The first undecided gate, in phase order: what the project is waiting on. */
   currentGate?: PhasePlan;
-  /** The last phase's gate forecast vs opening. */
+  /** The project's opening (run start, or opening milestone for a permanent project) vs the last gate forecast. */
   opening?: { date: ISODay; lastGateForecast?: ISODay; floatDays?: number; atRisk: boolean };
   start?: ISODay;
   end?: ISODay;
@@ -130,9 +133,9 @@ export interface Programme {
 }
 
 export interface Index {
-  phasesByGallery: Map<string, Phase[]>;
+  phasesByProject: Map<string, Phase[]>;
   gateByPhase: Map<string, Gate>;
-  gatesByGallery: Map<string, Gate[]>;
+  gatesByProject: Map<string, Gate[]>;
   criteriaByGate: Map<string, GateCriterion[]>;
   decisionsByGate: Map<string, GateDecision[]>;
 }
@@ -140,27 +143,27 @@ export interface Index {
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
 
 export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCriteria" | "gateDecisions">): Index {
-  const phasesByGallery = new Map<string, Phase[]>();
-  for (const ph of p.phases) push(phasesByGallery, ph.galleryId, ph);
-  for (const list of phasesByGallery.values()) list.sort(byPhaseOrder);
+  const phasesByProject = new Map<string, Phase[]>();
+  for (const ph of p.phases) push(phasesByProject, ph.projectId, ph);
+  for (const list of phasesByProject.values()) list.sort(byPhaseOrder);
   const gateByPhase = new Map<string, Gate>();
-  const gatesByGallery = new Map<string, Gate[]>();
+  const gatesByProject = new Map<string, Gate[]>();
   for (const g of p.gates) {
-    push(gatesByGallery, g.galleryId, g);
+    push(gatesByProject, g.projectId, g);
     if (g.phaseId && !gateByPhase.has(g.phaseId)) gateByPhase.set(g.phaseId, g);
   }
   const criteriaByGate = new Map<string, GateCriterion[]>();
   for (const c of p.gateCriteria) push(criteriaByGate, c.gateId, c);
   const decisionsByGate = new Map<string, GateDecision[]>();
   for (const d of p.gateDecisions) push(decisionsByGate, d.gateId, d);
-  return { phasesByGallery, gateByPhase, gatesByGallery, criteriaByGate, decisionsByGate };
+  return { phasesByProject, gateByPhase, gatesByProject, criteriaByGate, decisionsByGate };
 }
 
 export const byPhaseOrder = (a: Phase, b: Phase): number =>
   (a.sequence ?? 99) - (b.sequence ?? 99) || (a.start ?? "").localeCompare(b.start ?? "");
 
-export function planGallery(gallery: Gallery, ix: Index, today: ISODay): Programme {
-  const phases = ix.phasesByGallery.get(gallery.id) ?? [];
+export function planProject(project: Project, ix: Index, today: ISODay): Programme {
+  const phases = ix.phasesByProject.get(project.id) ?? [];
   const out: PhasePlan[] = [];
   const warnings: string[] = [];
   let prevGateForecast: ISODay | undefined;
@@ -209,20 +212,22 @@ export function planGallery(gallery: Gallery, ix: Index, today: ISODay): Program
   });
 
   const currentGate = out.find((p) => p.gate && !p.assessment?.open);
-  const last = out[out.length - 1];
+  // The opening risk hangs on the last GATE before the public run — the deinstall phase that follows a run
+  // can close weeks after opening without threatening it.
+  const last = out.filter((p) => p.gate).pop();
   let opening: Programme["opening"];
-  if (gallery.opening) {
+  if (project.opening) {
     const lastGateForecast = last?.gateForecast ?? last?.forecastEnd;
-    const floatDays = lastGateForecast ? workdaysBetween(lastGateForecast, gallery.opening) : undefined;
-    const atRisk = !!lastGateForecast && lastGateForecast >= gallery.opening && !(last?.assessment?.open);
-    opening = { date: gallery.opening, lastGateForecast, floatDays, atRisk };
-    if (atRisk) warnings.unshift(`Opening ${fmtDay(gallery.opening)} at risk: ${last?.gate?.label ?? "the last gate"} is forecast ${fmtDay(lastGateForecast)}.`);
+    const floatDays = lastGateForecast ? workdaysBetween(lastGateForecast, project.opening) : undefined;
+    const atRisk = !!lastGateForecast && lastGateForecast >= project.opening && !(last?.assessment?.open);
+    opening = { date: project.opening, lastGateForecast, floatDays, atRisk };
+    if (atRisk) warnings.unshift(`Opening ${fmtDay(project.opening)} at risk: ${last?.gate?.label ?? "the last gate"} is forecast ${fmtDay(lastGateForecast)}.`);
   }
   const dates = [
     ...out.flatMap((p) => [p.phase.start, p.forecastEnd, p.gateForecast]),
-    gallery.opening, gallery.closing
+    project.start, project.opening, project.closing
   ].filter((d): d is ISODay => !!d).sort();
-  return { gallery, phases: out, currentGate, opening, start: dates[0], end: dates[dates.length - 1], warnings };
+  return { project, phases: out, currentGate, opening, start: dates[0], end: dates[dates.length - 1], warnings };
 }
 
 function shiftWorkdays(d: ISODay, n: number): ISODay {
@@ -342,14 +347,14 @@ export function setCriterion(c: GateCriterion, status: number, evidence?: string
 
 /* ---------------------------------------------------------- portfolio view */
 
-export interface GateAgendaItem { gallery: Gallery; plan: PhasePlan; programme: Programme }
+export interface GateAgendaItem { project: Project; plan: PhasePlan; programme: Programme }
 
-/** The gates that need a decision: every gallery's current gate, overdue and on-hold first, then soonest. */
+/** The gates that need a decision: every project's current gate, overdue and on-hold first, then soonest. */
 export function decisionsDue(programmes: Programme[]): GateAgendaItem[] {
   const rank = (s: GateState) => (s === "overdue" ? 0 : s === "hold" ? 1 : s === "due-soon" ? 2 : 3);
   return programmes
     .filter((p) => p.currentGate)
-    .map((p) => ({ gallery: p.gallery, plan: p.currentGate!, programme: p }))
+    .map((p) => ({ project: p.project, plan: p.currentGate!, programme: p }))
     .sort((a, b) => rank(a.plan.assessment!.state) - rank(b.plan.assessment!.state) ||
       (a.plan.gate!.due ?? "").localeCompare(b.plan.gate!.due ?? ""));
 }

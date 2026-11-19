@@ -448,7 +448,8 @@ export function createScreens(ctx) {
     const today = ctx.todayMs();
     const criteria = parseCriteria(g.criteriaNote, g.status);
     const cs = criteriaSummary(criteria);
-    const brief = galleryBriefing(state.data, g.galleryId, today);
+    const brief = galleryBriefing(state.data,
+      (state.data.projects.find((p) => p.id === g.projectId)?.galleryId) ?? g.projectId, today);
     const d = daysUntil(g.due, today);
     return h("div", { class: "gt-page" },
       h("div", { class: "gt-page-head" },

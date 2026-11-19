@@ -6,15 +6,16 @@ import {
 import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
 import {
-  BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
+  BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
   applyApproval, approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
   type ProjectView
 } from "../domain/project.ts";
-import { indexPortfolio, planGallery } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, RaidItem } from "../domain/types.ts";
+import { indexPortfolio, planProject } from "../domain/stageGate.ts";
+import type { Expense, ExpenseLine, Gallery, Location, RaidItem } from "../domain/types.ts";
+import type { Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
@@ -30,7 +31,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
   const view = useMemo(() => project && projectView(data, project, today), [data, project, today]);
   const gallery = project && data.galleries.find((g) => g.id === project.galleryId);
   const location = gallery && data.locations.find((l) => l.id === gallery.locationId);
-  const programme = useMemo(() => gallery && planGallery(gallery, indexPortfolio(data), today), [data, gallery, today]);
+  const programme = useMemo(() => project && planProject(project, indexPortfolio(data), today), [data, project, today]);
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
@@ -76,7 +77,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <button className={"gp-stagebar is-" + cg.assessment.state} onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } })}>
           <GateMark state={cg.assessment.state} readiness={cg.assessment.readiness} size={18} />
           <span>
-            <b>{gallery.name.split(" · ")[0]} is in {cg.phase.name}</b>, waiting on <b>{cg.gate.label} {cg.gate.name}</b> ·{" "}
+            <b>{project.name} is in {cg.phase.name}</b>, waiting on <b>{cg.gate.label} {cg.gate.name}</b> ·{" "}
             {fmtDay(cg.gateForecast ?? cg.gate.due)} ({cg.assessment.daysToDecision !== undefined ? relDays(cg.assessment.daysToDecision) : "undated"}) ·{" "}
             {cg.assessment.total ? `${cg.assessment.met + cg.assessment.waived}/${cg.assessment.total} criteria` : GATE_STATE_LABEL[cg.assessment.state]}
             {programme.opening?.atRisk && <em className="gp-card-risk"> · opening at risk</em>}
@@ -93,7 +94,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
       {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone on screen.</MessageBarBody></MessageBar>}
 
-      {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} />}
+      {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} gallery={gallery} location={location ?? undefined} />}
       {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
       {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} onLog={setLineEdit} />}
 
@@ -123,9 +124,13 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
 /* --------------------------------------------------------------- overview */
 
-function Overview({ ctx, view, setTab, onRaid }: { ctx: Ctx; view: ProjectView; setTab(t: ProjectTab): void; onRaid(r: RaidItem): void }) {
+function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
+  ctx: Ctx; view: ProjectView; setTab(t: ProjectTab): void; onRaid(r: RaidItem): void;
+  programme: Programme; gallery: Gallery; location: Location | undefined;
+}) {
   const { today } = ctx;
   const b = view.budget;
+  const project = view.project;
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
   return (
@@ -157,6 +162,21 @@ function Overview({ ctx, view, setTab, onRaid }: { ctx: Ctx; view: ProjectView; 
         </dl>
         <p className="gp-muted gp-small">Schedule health is the larger of RAID alerts and late items: none on track, 1–2 at risk, 3+ off track.</p>
         <Link as="button" className="gp-panel-link" onClick={() => setTab("raid")}>Open the RAID log</Link>
+      </section>
+
+      <section className="gp-panel">
+        <header><h2>Where · when</h2></header>
+        <dl className="gp-figs">
+          <div><dt>Site</dt><dd>{location ? location.name : "—"}</dd></div>
+          <div><dt>Gallery</dt><dd>{gallery.name}</dd></div>
+          <div><dt>{project.type === ProjectType.Permanent ? "Opening milestone" : "Public run"}</dt>
+            <dd>{project.opening ? (project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)) : "—"}
+              {project.type === ProjectType.Permanent && project.opening && <span className="gp-muted"> · permanent</span>}
+            </dd></div>
+          <div><dt>Phase in flight</dt><dd>{programme.currentGate?.phase.name ?? "All gates passed"}</dd></div>
+        </dl>
+        <p className="gp-muted gp-small">Phases end at their gates; the opening never moves by itself{project.type === ProjectType.Permanent ? " — a permanent project opens at its milestone" : ""}.</p>
+        <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Open in roadmap</Link>
       </section>
 
       <section className="gp-panel gp-panel-wide">

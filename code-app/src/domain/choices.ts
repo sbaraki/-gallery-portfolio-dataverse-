@@ -8,6 +8,18 @@ export const RaidStatus = { Open: 100000000, InProgress: 100000001, Closed: 1000
 export const RaidType = { Risk: 100000000, Action: 100000001, Issue: 100000002, Decision: 100000003 } as const;
 export const Priority = { High: 100000000, Medium: 100000001, Low: 100000002 } as const;
 export const ExpenseStatus = { Submitted: 100000000, InReview: 100000001, Approved: 100000002, Returned: 100000003 } as const;
+/** What a project is. Almost every project in the programme is an exhibition. */
+export const ProjectType = { Exhibition: 100000000, Permanent: 100000001 } as const;
+/** The museum's canonical phases, in order. The public run is not a phase: it is the project's opening→closing.
+ *  A permanent project has no run — its single opening milestone is the last gate + the opening date. */
+export const PhaseType = {
+  IdeaDevelopment: 100000000, ContentDevelopment: 100000001, DesignDevelopment: 100000002,
+  Implementation: 100000003, Deinstall: 100000004
+} as const;
+/** The canonical phase plan, in order. */
+export const PHASE_ORDER: number[] = [
+  PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall
+];
 
 export const RECORD_STATUS_LABEL: Record<number, string> = {
   [RecordStatus.NotStarted]: "Not started", [RecordStatus.InProgress]: "In progress", [RecordStatus.AtRisk]: "At risk",
@@ -35,6 +47,14 @@ export const RAID_STATUS_LABEL: Record<number, string> = {
   [RaidStatus.Open]: "Open", [RaidStatus.InProgress]: "In progress", [RaidStatus.Closed]: "Closed"
 };
 export const PRIORITY_LABEL: Record<number, string> = { [Priority.High]: "High", [Priority.Medium]: "Medium", [Priority.Low]: "Low" };
+export const PROJECT_TYPE_LABEL: Record<number, string> = {
+  [ProjectType.Exhibition]: "Exhibition", [ProjectType.Permanent]: "Permanent"
+};
+export const PHASE_TYPE_LABEL: Record<number, string> = {
+  [PhaseType.IdeaDevelopment]: "Idea development", [PhaseType.ContentDevelopment]: "Content development",
+  [PhaseType.DesignDevelopment]: "Design development", [PhaseType.Implementation]: "Implementation",
+  [PhaseType.Deinstall]: "Deinstall"
+};
 export const BUDGET_LINE_LABEL: Record<number, string> = {
   100000000: "Fabrication & casework", 100000001: "AV & media", 100000002: "Art handling & logistics",
   100000003: "Interpretation & graphics", 100000004: "Insurance", 100000005: "Conservation", 100000006: "Other"

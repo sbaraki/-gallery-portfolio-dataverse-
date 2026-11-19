@@ -11,7 +11,7 @@ import {
   agenda, applyFilters, decodeState, encodeState, galleryCode, matchingIds, relDays,
   stackTiers, statusesInUse, toCSV
 } from "./view.js";
-import { formatRoute, parseRoute, projectContext } from "./workspace.js";
+import { formatRoute, gatesOfProject, parseRoute, projectContext } from "./workspace.js";
 import { createScreens } from "./screens.js";
 import { COLLECTIONS, addDays, applyOp, createLocalAdapter, diff, inverseOp, isTempId, replaceId, tempId, todayIso } from "./store.js";
 import { createForms, formState, readForm } from "./forms.js";
@@ -518,12 +518,14 @@ export function createApp(root, opts = {}) {
     }, label);
     const r = state.route;
     const ctxProject = r.screen === "project" ? state.data.projects.find((p) => p.id === r.id) : undefined;
-    const ctxGallery = ctxProject ? ctxProject.galleryId : r.screen === "gate" ? state.data.gates.find((g) => g.id === r.id)?.galleryId : undefined;
+    const ctxGateProject = r.screen === "gate" ? state.data.projects.find((p) => p.id === state.data.gates.find((g) => g.id === r.id)?.projectId) : undefined;
+    const ctxGallery = ctxProject ? ctxProject.galleryId : ctxGateProject ? ctxGateProject.galleryId : undefined;
+    const ctxProjectForGate = ctxProject ?? ctxGateProject;
     return h("details", { class: "gt-menu gt-newmenu" },
       h("summary", { class: "gt-btn primary", "data-key": "new", "aria-label": "New" }, h("span", { class: "gt-plus", "aria-hidden": "true" }), h("span", { class: "gt-newlabel", text: "New" })),
       h("div", { class: "gt-menu-pop", role: "group", "aria-label": "Create" },
         item("Project", "projects", () => ({ galleryId: ctxGallery, status: 100000000, progress: 0, start: todayIso() })),
-        item("Gate", "gates", () => ({ galleryId: ctxGallery, status: 100000000, due: addDays(todayIso(), 30) })),
+        item("Gate", "gates", () => ({ projectId: ctxProjectForGate?.id, status: 100000000, due: addDays(todayIso(), 30) })),
         item("Gallery", "galleries", () => ({ status: 100000000, progress: 0 })),
         item("Location", "locations", () => ({ status: 100000000, progress: 0, color: "#3E85D6" })),
         ctxProject ? h("div", { class: "gt-menu-sep", role: "separator" }) : null,
@@ -671,9 +673,9 @@ export function createApp(root, opts = {}) {
   function filteredGates() {
     const q = state.q.trim().toLowerCase();
     const gates = !q ? state.data.gates : state.data.gates.filter((g) => {
-      const gal = state.data.galleries.find((x) => x.id === g.galleryId);
+      const prj = state.data.projects.find((x) => x.id === g.projectId);
       return g.name.toLowerCase().includes(q) || (g.label ?? "").toLowerCase().includes(q) ||
-        (gal ? gal.name.toLowerCase().includes(q) : false);
+        (prj ? prj.name.toLowerCase().includes(q) : false);
     });
     return [...gates].sort((a, b) => (dt(a.due) ?? 0) - (dt(b.due) ?? 0));
   }
@@ -820,9 +822,9 @@ export function createApp(root, opts = {}) {
     const items = gates.map((g) => {
       const t = dt(g.due);
       if (t === undefined) return null;
-      const gal = state.data.galleries.find((x) => x.id === g.galleryId);
-      const text = (g.label ?? "G") + " · " + galleryCode(gal);
-      return { g, gal, text, id: g.id, x: xOf(t, range.start, dw), w: text.length * 6.6 + 18 };
+      const prj = state.data.projects.find((x) => x.id === g.projectId);
+      const text = (g.label ?? "G") + " · " + (prj ? galleryCode({ name: prj.name, id: prj.id }) : "");
+      return { g, gal: prj, text, id: g.id, x: xOf(t, range.start, dw), w: text.length * 6.6 + 18 };
     }).filter(Boolean);
     const tiers = stackTiers(items, 6);
     const tierCount = Math.max(1, ...[...tiers.values()].map((t) => t + 1));
@@ -1033,11 +1035,11 @@ export function createApp(root, opts = {}) {
       const g = state.data.gates.find((x) => x.id === sel.id);
       if (!g) return null;
       const gs = gateStatus(g.status);
-      const gal = state.data.galleries.find((x) => x.id === g.galleryId);
+      const prj = state.data.projects.find((x) => x.id === g.projectId);
       title = (g.label ? g.label + " · " : "") + g.name;
       kind = "Gate decision";
       fields = [
-        ["Gallery", gal ? gal.name : g.galleryId],
+        ["Project", prj ? prj.name : g.projectId],
         ["Decision due", fmtFull(g.due)],
         ["Status", gs ? gs.label : "—"]
       ];
@@ -1083,12 +1085,14 @@ export function createApp(root, opts = {}) {
         extras.push(["Add gallery", () => openForm("galleries", { defaults: { locationId: r.id, status: 100000000, progress: 0 } })]);
       } else if (r.kind === "gallery") {
         extras.push(["Add project", () => openForm("projects", { defaults: { galleryId: r.id, status: 100000000, progress: 0, start: todayIso() } })]);
-        extras.push(["Add gate", () => openForm("gates", { defaults: { galleryId: r.id, status: 100000000, due: addDays(todayIso(), 30) } })]);
       }
       if (r.kind === "project" && projectContext(state.data, r.id)) {
         action = { route: { screen: "project", id: r.id }, label: "Open project workspace" };
+        const ps = gatesOfProject(state.data, r.id);
+        const pg = ps.find((x) => x.status !== 100000002 && x.status !== 100000003) ?? ps[ps.length - 1];
+        if (pg) extras.push(["Open " + (pg.label ? pg.label + " " : "") + "gate review", () => setRoute({ screen: "gate", id: pg.id })]);
       } else if (r.kind === "gallery") {
-        const gs = state.data.gates.filter((x) => x.galleryId === r.id);
+        const gs = state.data.projects.filter((p) => p.galleryId === r.id).flatMap((p) => gatesOfProject(state.data, p.id));
         const open = gs.find((x) => x.status !== 100000002 && x.status !== 100000003) ?? gs[gs.length - 1];
         if (open) action = { route: { screen: "gate", id: open.id }, label: "Open " + (open.label ? open.label + " " : "") + "gate review" };
       }

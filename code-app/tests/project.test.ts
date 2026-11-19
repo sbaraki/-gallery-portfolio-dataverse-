@@ -28,23 +28,23 @@ test("RAID edits: closing needs a resolution, every item carries an assignee", (
   const owner = r.assignee ?? "Priya Raghavan";
   const noWhy = saveRaid(r, r.projectId, { name: r.name, type: r.type!, priority: r.priority!, status: RaidStatus.Closed, details: "", assignee: owner }, id);
   assert.equal(noWhy.ok, false);
-  const noOwner = saveRaid(undefined, "prj-408-install", { name: "Unowned risk", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "  " }, id);
+  const noOwner = saveRaid(undefined, "prj-408", { name: "Unowned risk", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "  " }, id);
   assert.equal(noOwner.ok, false, "no assignee, no item");
   const close = saveRaid(r, r.projectId, { name: r.name, type: r.type!, priority: r.priority!, status: RaidStatus.Closed, due: r.due, details: r.details, assignee: "Tom Nakamura" }, id);
   assert.ok(close.ok);
   assert.deepEqual(close.patches[0].set, { assignee: "Tom Nakamura", status: RaidStatus.Closed }, "reassignment and the close both land in the patch");
-  const add = saveRaid(undefined, "prj-408-install", { name: "  New risk ", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb" }, id);
-  assert.ok(add.ok && add.creates[0].record.name === "New risk" && add.creates[0].record.projectId === "prj-408-install");
+  const add = saveRaid(undefined, "prj-408", { name: "  New risk ", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb" }, id);
+  assert.ok(add.ok && add.creates[0].record.name === "New risk" && add.creates[0].record.projectId === "prj-408");
   assert.equal(add.creates[0].record.assignee, "Marcus Webb");
 });
 
 test("budget: committed, in approval, remaining and health", () => {
-  const v = projectView(data, project("prj-vis-mne"), TODAY);
-  assert.equal(v.budget.budget, 176000);
+  const v = projectView(data, project("prj-vis"), TODAY);
+  assert.equal(v.budget.budget, 264000);
   assert.equal(v.budget.committed, 153500);
   assert.equal(v.budget.inApproval, 14200);
-  assert.equal(v.budget.remaining, 22500);
-  assert.equal(v.budget.health, "ok", "87% committed, potential 95%: under both thresholds");
+  assert.equal(v.budget.remaining, 110500);
+  assert.equal(v.budget.health, "ok", "58% committed, potential 64%: under both thresholds");
   assert.equal(budgetOf(0, []).health, "none");
   assert.equal(budgetOf(100, [{ id: "e", name: "e", projectId: "p", amount: 120, status: ExpenseStatus.Approved }]).health, "off");
   assert.equal(budgetOf(100, [{ id: "e", name: "e", projectId: "p", amount: 50, status: ExpenseStatus.Approved }]).health, "ok");
@@ -140,9 +140,9 @@ test("portfolio rollup: totals, galleries, queues", () => {
   const dates = r.approvals.map((a) => a.expense.date ?? "");
   assert.deepEqual([...dates].sort(), dates, "the queue is ordered by request date");
   assert.ok(r.raid[0].alert, "alerts lead the RAID list");
-  const sga = r.galleries.find((g) => g.programme.gallery.id === "gal-sga")!;
+  const sga = r.galleries.find((g) => g.gallery.id === "gal-sga")!;
   assert.equal(sga.health, "risk");
-  assert.equal(sga.stage, "Fabrication");
-  assert.equal(r.openings[0].programme.gallery.id, "gal-e308");
+  assert.equal(sga.stage, "Design development", "the in-flight phase leads the room");
+  assert.equal(r.openings[0].programme.project.id, "prj-e308");
   assert.ok(r.decisionsSoon >= 2);
 });

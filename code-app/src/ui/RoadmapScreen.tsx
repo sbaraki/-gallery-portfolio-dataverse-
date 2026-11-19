@@ -35,12 +35,12 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const [focus, setFocus] = useState<Focus>("all");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => {
-    // Galleries with an undecided gate start expanded: the work in flight is what the roadmap is for.
+    // Projects with an undecided gate start expanded: the work in flight is what the roadmap is for.
     const ix = indexPortfolio(data);
     const open = new Set<string>();
-    for (const g of data.galleries) {
-      const phases = ix.phasesByGallery.get(g.id) ?? [];
-      if (phases.some((ph) => { const gate = ix.gateByPhase.get(ph.id); return gate && gate.status !== 100000002; })) open.add(g.id);
+    for (const pr of data.projects) {
+      const phases = ix.phasesByProject.get(pr.id) ?? [];
+      if (phases.some((ph) => { const gate = ix.gateByPhase.get(ph.id); return gate && gate.status !== 100000002; })) open.add(pr.id);
     }
     return open;
   });
@@ -68,10 +68,11 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     if (s && !selectionRef.current) openerRef.current = document.activeElement as HTMLElement | null;
     selectionRef.current = s;
     setSelection(s);
-    if (s && (s.type === "phase" || s.type === "gate" || s.type === "project")) {
-      const galleryId = s.type === "project" ? data.projects.find((p) => p.id === s.id)?.galleryId
-        : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.galleryId : data.gates.find((g) => g.id === s.id)?.galleryId;
-      if (galleryId) setExpanded((e) => (e.has(galleryId) ? e : new Set([...e, galleryId])));
+    if (s) {
+      const projectId = s.type === "project" ? s.id
+        : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
+          : s.type === "gate" ? data.gates.find((g) => g.id === s.id)?.projectId : undefined;
+      if (projectId) setExpanded((e) => (e.has(projectId) ? e : new Set([...e, projectId])));
     }
   }, [data]);
   useEffect(() => {
@@ -93,7 +94,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   }, [selection, deciding, active]);
 
   const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, model.scale.x(today) - scrollRef.current.clientWidth * 0.35), behavior: "smooth" }); };
-  const allExpanded = model.programmes.every((p) => expanded.has(p.gallery.id));
+  const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
   const t = selection ? detailsTitle(selection, data, model.programmes) : undefined;
   const panel = selection && t && (
@@ -114,7 +115,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     </Drawer>
   );
 
-  const nextOpening = model.programmes.map((p) => p.gallery.opening).filter((d): d is string => !!d && d >= today).sort()[0];
+  const nextOpening = model.programmes.map((p) => p.project.opening).filter((d): d is string => !!d && d >= today).sort()[0];
 
   return (
     <div className="gp-main" hidden={!active}>
@@ -130,9 +131,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <Tooltip content={ctx.canUndo ? `Undo: ${ctx.undoLabel}` : "Nothing to undo"} relationship="label">
             <Button appearance="subtle" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
           </Tooltip>
-          <Tooltip content={allExpanded ? "Collapse all galleries" : "Expand all galleries"} relationship="label">
+          <Tooltip content={allExpanded ? "Collapse all projects" : "Expand all projects"} relationship="label">
             <Button appearance="subtle" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-              onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.gallery.id)))} />
+              onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
           </Tooltip>
           <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
           <Dropdown size="small" aria-label="Zoom" placeholder="Zoom"
@@ -149,11 +150,11 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
           collapsed={collapsed}
           onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
-          onToggleGallery={(id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
+          onToggleProject={(id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
         <footer className="gp-status" role="status">
           <span>{saveText(ctx.save)}</span>
           <UndoLink ctx={ctx} />
-          <span>{model.shown === model.total ? `${model.total} galleries` : `${model.shown} of ${model.total} galleries`}</span>
+          <span>{model.shown === model.total ? `${model.total} projects` : `${model.shown} of ${model.total} projects`}</span>
           {nextOpening && <span className="gp-status-next">Next opening {fmtDay(nextOpening)}</span>}
           <span className="gp-spacer" />
           <Legend />

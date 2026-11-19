@@ -3,27 +3,27 @@
 
 export type ISODay = string;
 
+/** A physical site of the museum (the `muse_locations` table). Exhibitions belong to a site and a gallery within it. */
 export interface Location {
   id: string; name: string; code?: string; color?: string; status?: number;
   start?: ISODay; end?: ISODay; progress?: number;
 }
 
+/** A gallery: a room within a site. The exhibition run belongs to the project, not the room. */
 export interface Gallery {
   id: string; name: string; locationId: string; status?: number;
   start?: ISODay; end?: ISODay; baselineStart?: ISODay; baselineEnd?: ISODay; progress?: number;
-  /** First public day. The schedule never moves it; a late gate shows as a risk to it. */
-  opening?: ISODay;
-  /** Last public day; empty for a permanent gallery. */
-  closing?: ISODay;
 }
 
+/** One phase of a project, from the museum's canonical set (PhaseType). */
 export interface Phase {
-  id: string; name: string; galleryId: string; sequence?: number;
+  id: string; name: string; projectId: string; type?: number; sequence?: number;
   start?: ISODay; end?: ISODay; baselineStart?: ISODay; baselineEnd?: ISODay; status?: number;
 }
 
+/** A gate closes a phase: it belongs to the project and sits on its phase's last day. */
 export interface Gate {
-  id: string; name: string; label?: string; galleryId: string; phaseId?: string;
+  id: string; name: string; label?: string; projectId: string; phaseId?: string;
   due?: ISODay; status?: number; readiness?: number; decision?: number; decisionDate?: ISODay;
   decisionBy?: string; forum?: string; criteriaNote?: string;
 }
@@ -36,9 +36,15 @@ export interface GateDecision {
   id: string; name: string; gateId: string; decision?: number; date?: ISODay; by?: string; rationale?: string;
 }
 
+/** A project — almost always an exhibition: a site + gallery, the canonical phases and gates, and a public run.
+ *  A permanent project has no run: its single opening milestone is the last gate plus `opening`. */
 export interface Project {
-  id: string; name: string; galleryId: string; status?: number;
+  id: string; name: string; galleryId: string; type?: number; status?: number;
   start?: ISODay; end?: ISODay; baselineStart?: ISODay; baselineEnd?: ISODay; progress?: number; budget?: number;
+  /** First public day: the exhibition run's start, or a permanent project's opening milestone. Never moves by itself. */
+  opening?: ISODay;
+  /** Last public day of the run; empty for a permanent project. */
+  closing?: ISODay;
 }
 
 /** A user from the environment's directory (M365: Dataverse systemusers in live mode). */

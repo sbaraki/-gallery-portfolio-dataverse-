@@ -2,12 +2,13 @@
 import { ExpenseStatus } from "./choices.ts";
 import { addDays } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, projectView, type Budget, type Health, type ProjectView } from "./project.ts";
-import { decisionsDue, indexPortfolio, planGallery, programmeHealth, type GateAgendaItem, type Programme } from "./stageGate.ts";
+import { decisionsDue, indexPortfolio, planProject, programmeHealth, type GateAgendaItem, type Programme } from "./stageGate.ts";
 import type { Expense, ISODay, Portfolio, RaidItem } from "./types.ts";
 
+/** One room's programme: the projects (exhibitions, almost always) it hosts, each with its own stage-gate plan. */
 export interface GalleryRollup {
-  programme: Programme;
-  projects: ProjectView[];
+  gallery: { id: string; name: string; siteName: string };
+  projects: (ProjectView & { programme: Programme })[];
   budget: Budget;
   raidAlerts: number;
   openRaid: number;
@@ -30,48 +31,57 @@ export interface PortfolioRollup {
 
 const toHealth = (h: ReturnType<typeof programmeHealth>): Health => (h === "risk" ? "risk" : h === "watch" ? "risk" : h === "done" ? "done" : "ok");
 
+/** A project's schedule health: its stage-gate programme and its own status. */
+const healthOf = (v: { programme: Programme; schedule: Health }): Health => {
+  const ph = toHealth(programmeHealth(v.programme));
+  return ph === "off" ? "off" : [ph, v.schedule].includes("risk") ? "risk" : ph === "done" && v.schedule === "done" ? "done" : "ok";
+};
+
 export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   const ix = indexPortfolio(data);
-  const views = data.projects.map((p) => projectView(data, p, today));
-  const byGallery = new Map<string, ProjectView[]>();
-  for (const v of views) byGallery.set(v.project.galleryId, [...(byGallery.get(v.project.galleryId) ?? []), v]);
-  const programmes = data.galleries.map((g) => planGallery(g, ix, today));
-  const galleries = programmes.map((programme): GalleryRollup => {
-    const projects = byGallery.get(programme.gallery.id) ?? [];
+  const siteName = new Map(data.locations.map((l) => [l.id, l.name]));
+  const galleryName = new Map(data.galleries.map((g) => [g.id, g.name]));
+  const all = data.projects.map((p) => projectView(data, p, today)).map((v) => ({ ...v, programme: planProject(v.project, ix, today) }));
+  const galleries = data.galleries.map((g): GalleryRollup => {
+    const projects = all.filter((v) => v.project.galleryId === g.id)
+      .sort((a, b) => (a.project.start ?? "").localeCompare(b.project.start ?? ""));
     const exp = projects.flatMap((p) => p.expenses);
     const budgetTotal = projects.reduce((s, p) => s + (p.project.budget ?? 0), 0);
     const expIds = new Set(exp.map((e) => e.id));
     const budget = budgetOf(budgetTotal, exp, false, data.expenseLines.filter((l) => expIds.has(l.expenseId)));
-    const raidAlerts = projects.reduce((s, p) => s + p.counts.alerts, 0);
-    const stage = programme.phases.find((p) => !p.assessment?.open)?.phase.name;
-    const ph = toHealth(programmeHealth(programme));
-    const worst = [ph, budget.health, ...projects.map((p) => p.schedule)];
-    const health: Health = worst.includes("off") ? "off" : worst.includes("risk") ? "risk" : ph === "done" && projects.every((p) => p.schedule === "done") ? "done" : "ok";
-    return { programme, projects, budget, raidAlerts, openRaid: projects.reduce((s, p) => s + p.counts.open, 0), stage, health };
-  });
-  const allExp = views.flatMap((v) => v.expenses);
+    const healths = projects.map((p) => healthOf(p));
+    const worst: Health = [budget.health, ...healths].includes("off") ? "off" : ["risk", ...healths].includes("risk") ? "risk" : "done";
+    return {
+      gallery: { id: g.id, name: g.name, siteName: siteName.get(g.locationId) ?? "" },
+      projects, budget,
+      raidAlerts: projects.reduce((s, p) => s + p.counts.alerts, 0),
+      openRaid: projects.reduce((s, p) => s + p.counts.open, 0),
+      stage: projects[0]?.programme.phases.find((p) => !p.assessment?.open)?.phase.name,
+      health: healths.length ? worst : "ok"
+    };
+  }).filter((g) => g.projects.length > 0);
+  const allExp = all.flatMap((v) => v.expenses);
   const sum = (pred: (e: Expense) => boolean) => allExp.filter(pred).reduce((s, e) => s + (e.amount ?? 0), 0);
-  const budget = views.reduce((s, v) => s + (v.project.budget ?? 0), 0);
+  const budget = all.reduce((s, v) => s + (v.project.budget ?? 0), 0);
   const committed = sum((e) => e.status === ExpenseStatus.Approved);
-  const galleryName = new Map(data.galleries.map((g) => [g.id, g.name]));
-  const decisions = decisionsDue(programmes);
+  const decisions = decisionsDue(all.map((v) => v.programme));
   const soon = addDays(today, 30);
-  const approvals = views.flatMap((v) => v.expenses.filter(isAwaiting).map((expense) => ({ expense, project: v, gallery: galleryName.get(v.project.galleryId) ?? "" })))
+  const approvals = all.flatMap((v) => v.expenses.filter(isAwaiting).map((expense) => ({ expense, project: v, gallery: galleryName.get(v.project.galleryId) ?? "" })))
     .sort((a, b) => (a.expense.date ?? "").localeCompare(b.expense.date ?? ""));
-  const raid = views.flatMap((v) => v.raid.filter((r) => r.status !== 100000002).map((item) => ({ item, project: v, gallery: galleryName.get(v.project.galleryId) ?? "", alert: isRaidAlert(item, today) })))
+  const raid = all.flatMap((v) => v.raid.filter((r) => r.status !== 100000002).map((item) => ({ item, project: v, gallery: galleryName.get(v.project.galleryId) ?? "", alert: isRaidAlert(item, today) })))
     .sort((a, b) => Number(b.alert) - Number(a.alert) || (a.item.due ?? "9999").localeCompare(b.item.due ?? "9999"));
   return {
     galleries,
-    projects: views,
+    projects: all,
     totals: {
       budget, committed, inApproval: sum(isAwaiting), remaining: budget - committed,
-      spent: views.reduce((s, v) => s + v.budget.spent, 0),
-      raidAlerts: views.reduce((s, v) => s + v.counts.alerts, 0), openRaid: views.reduce((s, v) => s + v.counts.open, 0),
+      spent: all.reduce((s, v) => s + v.budget.spent, 0),
+      raidAlerts: all.reduce((s, v) => s + v.counts.alerts, 0), openRaid: all.reduce((s, v) => s + v.counts.open, 0),
       awaiting: approvals.length, awaitingAmount: approvals.reduce((s, a) => s + (a.expense.amount ?? 0), 0)
     },
     decisions,
     decisionsSoon: decisions.filter((d) => ["overdue", "hold"].includes(d.plan.assessment!.state) || (d.plan.gate!.due ?? "9999") <= soon).length,
-    openings: programmes.filter((p) => p.gallery.opening && p.gallery.opening >= today).map((p) => ({ programme: p, date: p.gallery.opening! })).sort((a, b) => a.date.localeCompare(b.date)),
+    openings: all.map((v) => v.programme).filter((p) => p.project.opening && p.project.opening >= today).map((p) => ({ programme: p, date: p.project.opening! })).sort((a, b) => a.date.localeCompare(b.date)),
     approvals,
     raid
   };

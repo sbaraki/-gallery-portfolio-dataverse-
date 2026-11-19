@@ -1,7 +1,7 @@
 /** Portfolio: the rollup of every gallery and project — money, gates, openings, approvals and RAID. */
 import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Fragment, useMemo, useState } from "react";
-import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
+import { PRIORITY_LABEL, Priority, ProjectType, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
 import { applyApproval, approvalActions, budgetOf, stageOf, STAGE_LABEL, type Budget } from "../domain/project.ts";
@@ -76,7 +76,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         <div className="gp-kpi">
           <span className="gp-kpi-label">Next opening</span>
           <span className="gp-kpi-value gp-kpi-text">{nextOpening ? fmtDay(nextOpening.date, true) : "—"}</span>
-          <span className="gp-kpi-sub">{nextOpening ? `${shortName(nextOpening.programme.gallery.name)} · ${relDays(daysBetween(today, nextOpening.date))}` : "None scheduled"}</span>
+          <span className="gp-kpi-sub">{nextOpening ? `${shortName(nextOpening.programme.project.name)} · ${relDays(daysBetween(today, nextOpening.date))}` : "None scheduled"}</span>
         </div>
       </section>
 
@@ -96,7 +96,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             <TableHeaderCell className="gp-col-s"><SortHead col="health" sort={sort} dir={dir} onSort={sortBy("health")}>Health</SortHead></TableHeaderCell>
           </TableRow></TableHeader>
           <TableBody>
-            {galleries.map((g) => <GalleryRow key={g.programme.gallery.id} g={g} ctx={ctx} />)}
+            {galleries.map((g) => <GalleryRow key={g.gallery.id} g={g} ctx={ctx} />)}
           </TableBody>
         </Table>
       </section>
@@ -210,30 +210,35 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
 }
 
 function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
-  const p = g.programme;
-  const cg = p.currentGate;
-  const a = cg?.assessment;
-  const o = p.opening;
+  // The room aggregates its projects; the next gate due and the earliest opening are what a committee reads.
+  const gates = g.projects.map((p) => ({ plan: p.programme.currentGate, opening: p.programme.opening }))
+    .filter((x) => x.plan?.gate && x.plan.assessment);
+  gates.sort((a, b) => (a.plan!.gate!.due ?? "9999").localeCompare(b.plan!.gate!.due ?? "9999"));
+  const next = gates[0]?.plan;
+  const a = next?.assessment;
+  const firstProject = g.projects[0];
+  const o = gates[0]?.opening ?? firstProject?.programme.opening;
+  const permanent = firstProject && firstProject.project.type === ProjectType.Permanent;
   return (
-    <TableRow className="gp-row-link" tabIndex={0} onClick={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: p.gallery.id } })}
-      onKeyDown={rowActivate(() => ctx.go({ view: "roadmap", select: { type: "gallery", id: p.gallery.id } }))}>
+    <TableRow className="gp-row-link" tabIndex={0} onClick={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: g.gallery.id } })}
+      onKeyDown={rowActivate(() => ctx.go({ view: "roadmap", select: { type: "gallery", id: g.gallery.id } }))}>
       <TableCell>
-        <span className="gp-cell-main">{p.gallery.name}</span>
-        <span className="gp-cell-sub">{g.projects.length} project{g.projects.length === 1 ? "" : "s"}</span>
+        <span className="gp-cell-main">{shortName(g.gallery.name)}</span>
+        <span className="gp-cell-sub">{g.gallery.siteName && g.gallery.siteName !== shortName(g.gallery.name) ? g.gallery.siteName + " · " : ""}{g.projects.length} project{g.projects.length === 1 ? "" : "s"}</span>
       </TableCell>
       <TableCell>
-        {cg?.gate && a ? (
-          <button className="gp-link-btn gp-gatecell" onClick={(e) => { e.stopPropagation(); ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } }); }}>
+        {next?.gate && a ? (
+          <button className="gp-link-btn gp-gatecell" onClick={(e) => { e.stopPropagation(); ctx.go({ view: "roadmap", select: { type: "gate", id: next.gate!.id } }); }}>
             <GateMark state={a.state} readiness={a.readiness} size={14} />
-            <span><span className="gp-cell-main">{g.stage} · {cg.gate.label}</span>
-              <span className={"gp-cell-sub is-" + a.state}>{GATE_STATE_LABEL[a.state]} · {fmtDay(cg.gateForecast ?? cg.gate.due, true)}{a.total ? ` · ${a.met + a.waived}/${a.total}` : ""}</span></span>
+            <span><span className="gp-cell-main">{g.stage ?? next.phase.name} · {next.gate.label}</span>
+              <span className={"gp-cell-sub is-" + a.state}>{GATE_STATE_LABEL[a.state]} · {fmtDay(next.gateForecast ?? next.gate.due, true)}{a.total ? ` · ${a.met + a.waived}/${a.total}` : ""}</span></span>
           </button>
         ) : <span className="gp-cell-sub">All gates passed</span>}
       </TableCell>
       <TableCell>
         {o ? (<>
-          <span className={"gp-cell-main" + (o.atRisk ? " gp-cell-bad" : "")}>{fmtDay(o.date, true)}{p.gallery.closing ? "" : " · permanent"}</span>
-          <span className={"gp-cell-sub" + (o.atRisk ? " gp-cell-bad" : "")}>{o.atRisk ? "At risk" : o.date <= ctx.today ? "Open now" : o.floatDays !== undefined && cg ? `${o.floatDays} working days float` : relDays(daysBetween(ctx.today, o.date))}</span>
+          <span className={"gp-cell-main" + (o.atRisk ? " gp-cell-bad" : "")}>{fmtDay(o.date, true)}{permanent ? " · permanent" : ""}</span>
+          <span className={"gp-cell-sub" + (o.atRisk ? " gp-cell-bad" : "")}>{o.atRisk ? "At risk" : o.date <= ctx.today ? "Open now" : o.floatDays !== undefined && next ? `${o.floatDays} working days float` : relDays(daysBetween(ctx.today, o.date))}</span>
         </>) : <span className="gp-cell-sub">—</span>}
       </TableCell>
       <TableCell>
@@ -266,13 +271,18 @@ function SortHead({ col, sort, dir, onSort, children }: { col: Sort; sort: Sort;
 
 function sorter(s: Sort, dir: Dir) {
   const flip = (v: number) => (dir === "asc" ? v : -v);
+  const nextDue = (g: GalleryRollup) => {
+    const dues = g.projects.map((p) => p.programme.currentGate?.gate?.due).filter((d): d is string => !!d);
+    return dues.sort()[0] ?? "9999";
+  };
+  const opening = (g: GalleryRollup) => g.projects.map((p) => p.project.opening).filter((d): d is string => !!d).sort()[0] ?? "9999";
   return (a: GalleryRollup, b: GalleryRollup) => {
-    if (s === "name") return flip(a.programme.gallery.name.localeCompare(b.programme.gallery.name)) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
-    if (s === "opening") return flip((a.programme.gallery.opening ?? "9999").localeCompare(b.programme.gallery.opening ?? "9999")) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
-    if (s === "budget") return flip(a.budget.budget - b.budget.budget) || a.programme.gallery.name.localeCompare(b.programme.gallery.name);
+    if (s === "name") return flip(a.gallery.name.localeCompare(b.gallery.name)) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
+    if (s === "opening") return flip(opening(a).localeCompare(opening(b))) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
+    if (s === "budget") return flip(a.budget.budget - b.budget.budget) || a.gallery.name.localeCompare(b.gallery.name);
     // Health: attention first ascending; a due gate then name settle ties in both directions.
     const rank = flip(HEALTH_RANK[a.health] - HEALTH_RANK[b.health]);
-    return rank || (a.programme.currentGate?.gate?.due ?? "9999").localeCompare(b.programme.currentGate?.gate?.due ?? "9999")
-      || a.programme.gallery.name.localeCompare(b.programme.gallery.name);
+    return rank || nextDue(a).localeCompare(nextDue(b)) || a.gallery.name.localeCompare(b.gallery.name);
   };
 }
+

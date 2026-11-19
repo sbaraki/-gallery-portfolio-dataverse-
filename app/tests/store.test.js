@@ -18,21 +18,21 @@ const data = () => validateData(normalizeData(raw));
 
 test("applyOp: create, update (null clears a field), cascading delete", () => {
   let d = data();
-  d = applyOp(d, { type: "create", collection: "raidItems", record: { id: "r1", name: "New", projectId: "prj-408-install", type: 100000000 } });
+  d = applyOp(d, { type: "create", collection: "raidItems", record: { id: "r1", name: "New", projectId: "prj-408", type: 100000000 } });
   assert.ok(d.raidItems.some((r) => r.id === "r1"));
-  d = applyOp(d, { type: "update", collection: "projects", id: "prj-408-install", patch: { progress: 90, baselineEnd: null } });
-  const p = d.projects.find((x) => x.id === "prj-408-install");
+  d = applyOp(d, { type: "update", collection: "projects", id: "prj-408", patch: { progress: 90, baselineEnd: null } });
+  const p = d.projects.find((x) => x.id === "prj-408");
   assert.equal(p.progress, 90);
   assert.ok(!("baselineEnd" in p), "cleared field removed, not left as null");
 
   const gone = descendants(d, "galleries", "gal-408").map((x) => x.collection);
-  assert.ok(gone.includes("projects") && gone.includes("gates") && gone.includes("raidItems") && gone.includes("expenseLines"));
+  assert.ok(gone.includes("projects") && gone.includes("gates") && gone.includes("raidItems") && gone.includes("expenseLines"), "gates cascade through their project now");
   const before = data();
   const after = applyOp(d, { type: "delete", collection: "galleries", id: "gal-408" });
   assert.equal(after.galleries.length, before.galleries.length - 1);
   assert.ok(!after.projects.some((x) => x.galleryId === "gal-408"));
-  assert.ok(!after.gates.some((x) => x.galleryId === "gal-408"));
-  assert.ok(!after.raidItems.some((x) => x.projectId === "prj-408-install"));
+  assert.ok(!after.gates.some((x) => x.projectId === "prj-408"));
+  assert.ok(!after.raidItems.some((x) => x.projectId === "prj-408"));
   assert.ok(!after.expenseLines.some((x) => x.expenseId === "ex-408i-av"));
   validateData(after); // still referentially intact
   assert.equal(before.projects.length, data().projects.length, "inputs are not mutated");
@@ -40,14 +40,14 @@ test("applyOp: create, update (null clears a field), cascading delete", () => {
 
 test("inverseOp undoes updates and creates; replaceId swaps a temp id in children too", () => {
   const d = data();
-  const op = { type: "update", collection: "projects", id: "prj-408-install", patch: { progress: 10, baselineEnd: "2027-01-01" } };
+  const op = { type: "update", collection: "projects", id: "prj-408", patch: { progress: 10, baselineEnd: "2027-01-01" } };
   const inv = inverseOp(d, op);
-  assert.deepEqual(inv.patch, { progress: 78, baselineEnd: null });
+  assert.deepEqual(inv.patch, { progress: 64, baselineEnd: "2027-01-15" });
   const back = applyOp(applyOp(d, op), inv);
   const plain = (o) => JSON.parse(JSON.stringify(o)); // normalized records carry explicit undefined keys
-  assert.deepEqual(plain(back.projects.find((x) => x.id === "prj-408-install")), plain(d.projects.find((x) => x.id === "prj-408-install")));
+  assert.deepEqual(plain(back.projects.find((x) => x.id === "prj-408")), plain(d.projects.find((x) => x.id === "prj-408")));
   assert.deepEqual(inverseOp(d, { type: "create", collection: "gates", record: { id: "g9" } }), { type: "delete", collection: "gates", id: "g9" });
-  assert.equal(inverseOp(d, { type: "delete", collection: "gates", id: "gate-408" }), null, "deletes are confirmed, not undone");
+  assert.equal(inverseOp(d, { type: "delete", collection: "gates", id: "gate-408-g3" }), null, "deletes are confirmed, not undone");
 
   const t = tempId("projects");
   assert.ok(isTempId(t));
@@ -67,10 +67,12 @@ test("validateRecord: required, ranges, lengths, dates in order, lookups exist",
   assert.equal(e.progress, "Enter 0 to 100");
   assert.equal(e.budget, "Enter an amount of 0 or more");
   assert.equal(e.end, "Finish can't be before the start");
-  assert.equal(validateRecord("gates", { name: "G", galleryId: "gal-408", due: "2026-1-1", label: "G12345678901" }, d).due, "Use a valid date");
-  assert.match(validateRecord("gates", { name: "G", galleryId: "gal-408", due: "2026-01-01", label: "G12345678901" }, d).label, /under 10/);
+  assert.deepEqual(Object.keys(validateRecord("gates", {}, d)).sort(), ["due", "name", "projectId"], "gates hang off projects now");
+  assert.equal(validateRecord("gates", { name: "G", projectId: "nope", due: "2026-01-01" }, d).projectId, "Pick an existing project");
+  assert.equal(validateRecord("gates", { name: "G", projectId: "prj-408", due: "2026-1-1", label: "G12345678901" }, d).due, "Use a valid date");
+  assert.match(validateRecord("gates", { name: "G", projectId: "prj-408", due: "2026-01-01", label: "G12345678901" }, d).label, /under 10/);
   assert.equal(validateRecord("locations", { name: "L", color: "blue" }, d).color, "Use a colour like #3E85D6");
-  assert.deepEqual(validateRecord("raidItems", { name: "R", projectId: "prj-408-install", type: 100000000 }, d), {});
+  assert.deepEqual(validateRecord("raidItems", { name: "R", projectId: "prj-408", type: 100000000 }, d), {});
   assert.equal(noun("raidItems", 2), "RAID items");
   assert.equal(noun("galleries", 2), "galleries");
 });
@@ -91,24 +93,24 @@ test("local adapter replays its journal from storage on load and reset() forgets
   const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
   const fetchImpl = async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(raw)) });
   const a = createLocalAdapter({ fetchImpl, storage });
-  const { id } = await a.create("raidItems", { name: "Journalled", projectId: "prj-408-install", type: 100000001 });
+  const { id } = await a.create("raidItems", { name: "Journalled", projectId: "prj-408", type: 100000001 });
   assert.ok(id.startsWith("local-"));
-  await a.update("projects", "prj-408-install", { progress: 99 });
-  await a.remove("gates", "gate-205");
+  await a.update("projects", "prj-408", { progress: 99 });
+  await a.remove("gates", "gate-205-g1");
   assert.equal(a.pendingChanges, 3);
 
   const b = createLocalAdapter({ fetchImpl, storage }); // a fresh page load
   const d = validateData(normalizeData(await b.load()));
   assert.ok(d.raidItems.some((r) => r.id === id && r.name === "Journalled"));
-  assert.equal(d.projects.find((p) => p.id === "prj-408-install").progress, 99);
-  assert.ok(!d.gates.some((g) => g.id === "gate-205"));
+  assert.equal(d.projects.find((p) => p.id === "prj-408").progress, 99);
+  assert.ok(!d.gates.some((g) => g.id === "gate-205-g1"));
   b.reset();
   const c = validateData(normalizeData(await createLocalAdapter({ fetchImpl, storage }).load()));
   assert.equal(c.gates.length, raw.gates.length);
 
   const blocked = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() {} };
   const e = createLocalAdapter({ fetchImpl, storage: blocked });
-  await e.update("projects", "prj-408-install", { progress: 1 }); // degrades to memory, no throw
+  await e.update("projects", "prj-408", { progress: 1 }); // degrades to memory, no throw
   assert.equal((await e.load()).projects.length, raw.projects.length);
 });
 
@@ -117,7 +119,7 @@ test("forms: parse typed values, expenses total their lines, cascade summary", (
   assert.ok(Number.isNaN(parseValue("percent", "abc")));
   assert.equal(parseValue("date", ""), undefined);
   const d = data();
-  const dlg = formState(d, "expenses", { defaults: { projectId: "prj-408-install", status: 100000000, step: 1 } });
+  const dlg = formState(d, "expenses", { defaults: { projectId: "prj-408", status: 100000000, step: 1 } });
   dlg.values.name = "Crates";
   dlg.lines.push({ name: "Crate A", amount: 1200 }, { name: "Crate B", amount: 800 });
   const r = readForm(d, dlg);
@@ -128,8 +130,8 @@ test("forms: parse typed values, expenses total their lines, cascade summary", (
   assert.deepEqual(readForm(d, dlg).lineErrors[2], { name: "Required", amount: "Amount" });
   const edit = formState(d, "expenses", { id: "ex-408i-av" });
   assert.equal(edit.lines.length, 3, "editing an expense loads its lines");
-  assert.equal(cascadeSummary(d, "projects", "prj-408-install"), "This also deletes 4 RAID items, 9 expense lines, 5 expenses.");
-  assert.equal(cascadeSummary(d, "gates", "gate-408"), "");
+  assert.equal(cascadeSummary(d, "projects", "prj-408"), "This also deletes 7 RAID items, 14 expense lines, 9 expenses, 4 gates.");
+  assert.equal(cascadeSummary(d, "gates", "gate-408-g3"), "");
 });
 
 test("gate decision and criteria round-trip", () => {
@@ -139,12 +141,12 @@ test("gate decision and criteria round-trip", () => {
   assert.equal(decisionPatch(100000003, {}).status, 100000003, "Recycle fails the gate");
   assert.deepEqual(reopenPatch(), { decision: null, decisionDate: null, decisionBy: null, status: 100000001 });
 
-  const g = data().gates.find((x) => x.id === "gate-408");
+  const g = data().gates.find((x) => x.id === "gate-408-g4");
   const items = parseCriteria(g.criteriaNote, g.status);
   assert.deepEqual(parseCriteria(serializeCriteria(items), g.status), items, "serialize is the inverse of parse");
   const edited = serializeCriteria([{ text: "Signage (final) · installed", state: "pass" }, { text: "  ", state: "pending" }]);
   assert.equal(edited, "Signage final - installed (pass)", "separators and parens in text can't corrupt the memo");
-  assert.equal(criteriaReadiness(items), 40);
+  assert.equal(criteriaReadiness(items), 40, "2 of 5 criteria met");
 });
 
 test("expense approval actions follow the $5,000 threshold", () => {

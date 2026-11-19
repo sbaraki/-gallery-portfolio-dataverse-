@@ -26,7 +26,7 @@ export const FORM_SPECS = {
     ["progress", "Progress %"], ["budget", "Approved budget ($)"]
   ],
   gates: [
-    ["name", "Name"], ["label", "Gate label", { hint: "G0 – G5" }], ["galleryId", "Gallery"], ["due", "Decision due"],
+    ["name", "Name"], ["label", "Gate label", { hint: "G0 – G5" }], ["projectId", "Project"], ["due", "Decision due"],
     ["status", "Status", { options: opts(GATE_STATUS) }], ["readiness", "Readiness %"], ["forum", "Review forum", { wide: true }],
     ["decision", "Decision", { options: opts(GATE_DECISION) }], ["decisionDate", "Decision date"], ["decisionBy", "Decision recorded by", { wide: true }],
     ["criteriaNote", "Exit criteria", { wide: true, hint: "Separate criteria with · and add (pass), (fail) or (pending)" }]
@@ -54,6 +54,7 @@ export function lookupOptions(data, collection) {
   }
   if (parent === "projects") {
     return data.projects.map((p) => [p.id, p.name + " · " + (data.galleries.find((g) => g.id === p.galleryId)?.name ?? "")]);
+
   }
   if (parent === "expenses") return data.expenses.map((e) => [e.id, e.name]);
   return [];

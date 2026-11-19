@@ -7,9 +7,9 @@ Everything below is defined in [`schema/model.json`](../schema/model.json) and c
 ```mermaid
 erDiagram
     muse_location ||--o{ muse_gallery : "has"
-    muse_gallery ||--o{ muse_project : "has"
-    muse_gallery ||--o{ muse_gate : "governed by"
-    muse_gallery ||--o{ muse_phase : "runs through"
+    muse_gallery ||--o{ muse_project : "hosts"
+    muse_project ||--o{ muse_phase : "runs through"
+    muse_project ||--o{ muse_gate : "governed by"
     muse_phase |o--o| muse_gate : "closed by"
     muse_gate ||--o{ muse_gatecriterion : "exits on"
     muse_gate ||--o{ muse_gatedecisionlog : "decision trail"
@@ -21,6 +21,16 @@ erDiagram
     systemuser |o--o{ muse_raiditem : "owns"
     systemuser |o--o{ muse_expense : "requests"
 ```
+
+## Operating model
+
+The museum organizes around **exhibitions**: each `muse_project` is almost always an exhibition, and it
+belongs to a **site** (`muse_location`) and a **gallery within that site** (`muse_gallery`). A project runs
+through four development phases — idea development, content development, design development, implementation —
+each closed by a **gate that belongs to the project** (`muse_project_gates`). The development phases are
+followed by the **public run** (the exhibition's opening to closing dates, held on the project, not a phase),
+and exhibitions close through a small **deinstall** phase. Permanent projects skip the run: they have a
+single **opening milestone** instead, which for them is the project's last gate.
 
 ## Tables
 
@@ -34,7 +44,7 @@ erDiagram
 | muse_start / muse_end | Date only | |
 | muse_progress | Whole number | 0-100 |
 
-### muse_gallery — a gallery within a location
+### muse_gallery — a room within a site
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | Primary name, e.g. "Gallery 408 · Special Exhibitions" |
@@ -43,44 +53,49 @@ erDiagram
 | muse_start / muse_end | Date only | |
 | muse_baselinestart / muse_baselineend | Date only | Baseline ghosts in the concept |
 | muse_progress | Whole number | 0-100 |
-| muse_opening | Date only | First public day. The schedule never moves it; a late last gate shows as an opening risk |
-| muse_closing | Date only | Last public day; empty for a permanent gallery |
 
-Gates hang off galleries (not projects) because a gate is the gallery's exit criterion for the whole programme of work, exactly like the concept's gate lane.
+The public run (opening to closing) now lives on the **project**, not the gallery: each gallery hosts many
+projects over time, and each project carries its own run — or, for permanents, a single opening milestone.
 
-### muse_project — a delivery project within a gallery
+### muse_project — an exhibition (or permanent) project within a gallery
 | Column | Type | Notes |
 |---|---|---|
-| muse_name | String (200) | Primary name |
+| muse_name | String (200) | Primary name, e.g. "408 special exhibition" |
 | muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
+| muse_projecttype | Choice | Exhibition / Permanent |
 | muse_owner | Lookup → systemuser | Project lead |
 | muse_status | Choice | muse_recordstatus |
 | muse_start / muse_end | Date only | |
 | muse_baselinestart / muse_baselineend | Date only | |
 | muse_progress | Whole number | 0-100 |
 | muse_budgetapproved | Currency | The approved budget expenses draw down |
+| muse_opening | Date only | Exhibitions: first public day. Permanents: the opening milestone. The schedule never moves it; a late last gate shows as an opening risk |
+| muse_closing | Date only | Exhibitions: last public day. Empty for permanents, which run indefinitely after opening |
 
-### muse_phase — a stage of a gallery's programme
+### muse_phase — one development phase of a project
 | Column | Type | Notes |
 |---|---|---|
-| muse_name | String (200) | Design development · Fabrication · Installation |
-| muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
-| muse_sequence | Whole number | 1, 2, 3 — the stage-gate order |
+| muse_name | String (200) | Idea development · Content development · Design development · Implementation · Deinstall |
+| muse_projectid | Lookup → muse_project | Required, cascade delete |
+| muse_phasetype | Choice | Idea development / Content development / Design development / Implementation / Deinstall |
+| muse_sequence | Whole number | 1, 2, 3… — the stage-gate order |
 | muse_start / muse_end | Date only | The phase's gate is dated on its last day |
 | muse_baselinestart / muse_baselineend | Date only | |
 | muse_status | Choice | muse_recordstatus. A phase can't be started while the gate before it is undecided |
 
 Stage-gate rules (enforced in the code app, `code-app/src/domain/stageGate.ts`): phase N+1 is locked until phase N's gate
 passes (Approved or Conditional go); when a gate slips, later phases are pushed forward just enough (never pulled back);
-an undecided gate whose date has passed is forecast for today; the opening date never moves by itself.
+an undecided gate whose date has passed is forecast for today; the opening date never moves by itself. The opening-risk
+rule reads the **last gated phase**: for exhibitions the implementation gate (before the run); for permanents the
+opening milestone gate. A deinstall after the run can never threaten the opening.
 
-### muse_gate — a stage-gate review on a gallery
+### muse_gate — a stage-gate review on a project
 | Column | Type | Notes |
 |---|---|---|
-| muse_name | String (200) | e.g. "Installation readiness gate" |
-| muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
+| muse_name | String (200) | e.g. "Design development gate"; "Opening" for a permanent's milestone gate |
+| muse_projectid | Lookup → muse_project | Required, cascade delete — gates belong to projects |
 | muse_gateowner | Lookup → systemuser | |
-| muse_label | String (10) | Gate lane label: G0, G1, G2, G3 |
+| muse_label | String (10) | Gate lane label: G1… G4 |
 | muse_scheduledate | Date only | Decision due |
 | muse_gatestatus | Choice | Upcoming / In review / Passed / Failed |
 | muse_readiness | Whole number | 0-100, drives the gate chip fill |
@@ -89,7 +104,7 @@ an undecided gate whose date has passed is forecast for today; the opening date 
 | muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
 | muse_forum | String (200) | Review forum and meeting slot |
 | muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
-| muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows |
+| muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`app/scripts/from-seed.mjs` synthesizes it from criterion rows for the legacy app) |
 
 ### muse_gatecriterion — one exit criterion of a gate
 | Column | Type | Notes |
@@ -169,13 +184,16 @@ expenses (`muse_expenseline`) only against approved requests, and every roll-up 
 | muse_expensestatus | Submitted · In review · Approved · Returned |
 | muse_budgetline | Fabrication & casework · AV & media · Art handling & logistics · Interpretation & graphics · Insurance · Conservation · Other |
 | muse_criterionstatus | Pending · Met · Not met · Waived |
+| muse_projecttype | Exhibition (100000000) · Permanent (100000001) |
+| muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
 
 All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
 
 ## Design rationale: concept → tables
 
-- **Timeline rows (Location / Gallery / Project)** map 1:1 to the three hierarchy tables; each carries the same status, dates, progress and baseline columns the timeline renders.
-- **The gate lane** became `muse_gate`, parented to galleries, with label, readiness, status, decision and criteria mirroring the concept's gate chips and decision dialog.
+- **Timeline rows (Site / Gallery / Project)** map 1:1 to the three hierarchy tables; each carries the same status, dates, progress and baseline columns the timeline renders.
+- **The operating model** is expressed in the data: exhibition and permanent projects share the site → gallery → project spine; development phases and gates are re-parented to projects (`muse_project_phases`, `muse_project_gates`) so each project owns its own stage-gate ladder, while the public run (or a permanent's opening milestone) lives on the project itself. Deinstall is a phase like the others — the run isn't.
+- **The gate lane** became `muse_gate`, parented to projects, with label, readiness, status, decision and criteria mirroring the concept's gate chips and decision dialog. A permanent project's last gate **is** its opening milestone.
 - **The project page's RAID log** became `muse_raiditem` with the concept's four types and priority chips.
 - **The budget card and approval flow** became `muse_budgetapproved` on the project plus `muse_expense` (status, approval step and the logged decision on `muse_decisiondate`/`muse_decisionby`) and `muse_expenseline` for the team's expenses against an approved request.
 - **User lookups** (project lead, gate owner, RAID owner, requested by) are optional systemuser references, NoCascade, so staff changes never disturb delivery records.
@@ -183,5 +201,4 @@ All choice values start at 100000000 (the safe custom range, above Microsoft's r
 ## Deliberate exclusions (MVP)
 
 - No rollup columns yet (gallery progress could aggregate its projects).
-- No solution packaging yet (deploy is direct Web API against DEV).
 - No security roles yet (DEV testing with System Customizer).

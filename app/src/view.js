@@ -112,7 +112,7 @@ export function agenda(data, gates, rows, todayMs) {
   const decided = (g) => g.status === 100000002 || g.status === 100000003;
   const withMeta = gates.filter((g) => g.due).map((g) => ({
     gate: g,
-    gallery: data.galleries.find((x) => x.id === g.galleryId),
+    gallery: data.projects.find((x) => x.id === g.projectId),
     days: Math.round((dueMs(g) - todayMs) / DAYMS)
   }));
   return {
@@ -157,9 +157,9 @@ export function toCSV(data) {
     ].map(csvCell).join(","));
   }
   for (const g of data.gates) {
-    const gal = data.galleries.find((x) => x.id === g.galleryId);
+    const gal = data.projects.find((x) => x.id === g.projectId);
     lines.push([
-      "gate", g.name, gal ? gal.name : g.galleryId, g.status ?? "",
+      "gate", g.name, gal ? gal.name : g.projectId, g.status ?? "",
       "", "", "", "", "", "", g.due, g.readiness ?? "", g.label ?? ""
     ].map(csvCell).join(","));
   }

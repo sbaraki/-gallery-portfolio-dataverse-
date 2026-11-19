@@ -1,8 +1,8 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
 import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
-import { indexPortfolio, planGallery, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
-import type { ISODay, Location, Portfolio, Project } from "./types.ts";
+import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
+import type { Gallery, ISODay, Location, Portfolio, Project } from "./types.ts";
 
 export type Zoom = "day" | "month" | "quarter" | "year";
 export const PX_PER_DAY: Record<Zoom, number> = { day: 20, month: 5, quarter: 1.8, year: 0.7 };
@@ -68,10 +68,11 @@ export interface ProjectSummary { project: Project; openRaid: number; highRaid: 
 
 export type Row =
   | { kind: "location"; key: string; location: Location; galleries: number }
-  | { kind: "gallery"; key: string; programme: Programme; expanded: boolean; projects: number }
+  | { kind: "gallery"; key: string; gallery: Gallery; projects: number; start?: ISODay }
+  | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean }
   | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
   | { kind: "run"; key: string; programme: Programme }
-  | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme };
+  | { kind: "milestone"; key: string; programme: Programme };
 
 export type Focus = "all" | "decisions" | "risk";
 
@@ -107,8 +108,9 @@ export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> 
 
 export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; focus: Focus }): Model {
   const ix = indexPortfolio(data);
-  const programmes = data.galleries.map((g) => planGallery(g, ix, opts.today));
-  const byGallery = new Map(programmes.map((p) => [p.gallery.id, p]));
+  // A programme per project: the project — almost always an exhibition — carries the phases and gates.
+  const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
+  const byProject = new Map(programmes.map((p) => [p.project.id, p]));
   const summaries = summarizeProjects(data);
   const matches = (p: Programme) => {
     if (opts.focus === "decisions") {
@@ -120,38 +122,46 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   };
 
   const rows: Row[] = [];
+  const dates: ISODay[] = [opts.today];
   let shown = 0;
-  const locations = [...data.locations].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name));
-  for (const loc of locations) {
-    const gals = data.galleries.filter((g) => g.locationId === loc.id)
-      .map((g) => byGallery.get(g.id)!)
-      .filter(matches)
-      .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.gallery.name.localeCompare(b.gallery.name));
-    if (!gals.length) continue;
-    rows.push({ kind: "location", key: "loc:" + loc.id, location: loc, galleries: gals.length });
-    if (opts.collapsed.has(loc.id)) { shown += gals.length; continue; }
-    for (const p of gals) {
-      shown++;
-      const projects = data.projects.filter((x) => x.galleryId === p.gallery.id)
-        .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
-      const expanded = opts.expanded.has(p.gallery.id);
-      rows.push({ kind: "gallery", key: "gal:" + p.gallery.id, programme: p, expanded, projects: projects.length });
-      if (!expanded) continue;
-      for (const plan of p.phases) rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme: p });
-      if (p.gallery.opening) rows.push({ kind: "run", key: "run:" + p.gallery.id, programme: p });
-      for (const pr of projects) rows.push({ kind: "project", key: "prj:" + pr.id, summary: summaries.get(pr.id)!, programme: p });
+  const sites = [...data.locations].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name));
+  for (const site of sites) {
+    const galleries = data.galleries.filter((g) => g.locationId === site.id)
+      .map((g) => ({ gallery: g, projects: data.projects.filter((x) => x.galleryId === g.id).map((x) => byProject.get(x.id)!).filter(Boolean).filter(matches) }))
+      .filter((entry) => entry.projects.length > 0)
+      .sort((a, b) => (a.projects[0]?.start ?? "").localeCompare(b.projects[0]?.start ?? ""));
+    if (!galleries.length) continue;
+    rows.push({ kind: "location", key: "loc:" + site.id, location: site, galleries: galleries.length });
+    if (opts.collapsed.has(site.id)) { shown += galleries.reduce((s, g) => s + g.projects.length, 0); continue; }
+    for (const entry of galleries) {
+      const g = entry.gallery;
+      entry.projects.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.project.name.localeCompare(b.project.name));
+      rows.push({ kind: "gallery", key: "gal:" + g.id, gallery: g, projects: entry.projects.length, start: entry.projects[0]?.start });
+      for (const programme of entry.projects) {
+        shown++;
+        const project = programme.project;
+        const expanded = opts.expanded.has(project.id);
+        rows.push({ kind: "project", key: "prj:" + project.id, summary: summaries.get(project.id)!, programme, gallery: g, expanded });
+        for (const d of [project.start, project.end]) if (d) dates.push(d);
+        if (!expanded) continue;
+        for (const plan of programme.phases) {
+          rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme });
+          for (const d of [plan.phase.start, plan.phase.end, plan.gateForecast]) if (d) dates.push(d);
+        }
+        // The public run sits between the project's opening and closing; a permanent project has only
+        // its opening milestone.
+        if (project.opening && project.closing) rows.push({ kind: "run", key: "run:" + project.id, programme });
+        else if (project.opening) rows.push({ kind: "milestone", key: "ms:" + project.id, programme });
+        if (project.opening) dates.push(project.opening);
+        if (project.closing) dates.push(project.closing);
+      }
     }
   }
-
-  const dates: ISODay[] = [opts.today];
-  for (const p of programmes) {
-    for (const d of [p.start, p.end]) if (d) dates.push(d);
-    for (const pr of data.projects.filter((x) => x.galleryId === p.gallery.id)) for (const d of [pr.start, pr.end]) if (d) dates.push(d);
-  }
+  for (const p of programmes) for (const d of [p.start, p.end]) if (d) dates.push(d);
   return { rows, programmes, scale: makeScale(dates, opts.zoom), total: programmes.length, shown };
 }
 
-/** Closing for drawing a permanent run: a year past opening, faded. */
+/** The run bar's end: the exhibition's closing day. */
 export const runEnd = (opening: ISODay, closing?: ISODay) => closing ?? fromMs(toMs(opening) + 365 * DAY_MS);
 
 /** Gallery names follow "Gallery E2-14 · Sculpture Court": room first, project title second.

@@ -1,4 +1,4 @@
-/** "Decisions due": each gallery's current gate as a card, overdue and on-hold first. The roadmap's agenda. */
+/** "Decisions due": each project's current gate as a card, overdue and on-hold first. The roadmap's agenda. */
 import { fmtDay, relDays } from "../domain/dates.ts";
 import { splitGalleryName } from "../domain/roadmap.ts";
 import type { GateAgendaItem } from "../domain/stageGate.ts";
@@ -11,20 +11,20 @@ export function DecisionsStrip({ items, selection, onSelect }: { items: GateAgen
     <section className="gp-strip" aria-label="Gate decisions due">
       <h2 className="gp-strip-title">Decisions due <span>{items.length}</span></h2>
       <ol className="gp-strip-list">
-        {items.map(({ gallery, plan, programme }) => {
+        {items.map(({ project, plan, programme }) => {
           const g = plan.gate!;
           const a = plan.assessment!;
           const sel = selection?.type === "gate" && selection.id === g.id;
           const due = plan.gateForecast !== g.due && a.state !== "overdue" ? plan.gateForecast : g.due;
           const next = programme.phases[plan.index + 1];
-          const unlocks = next ? next.phase.name : gallery.opening ? `opening ${fmtDay(gallery.opening, true)}` : undefined;
+          const unlocks = next ? next.phase.name : project.opening ? `opening ${fmtDay(project.opening, true)}` : undefined;
           return (
             <li key={g.id}>
               <button className={"gp-card is-" + a.state + (sel ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}>
                 <span className="gp-card-head">
                   <GateMark state={a.state} readiness={a.readiness} size={16} />
                   <b>{g.label ?? "Gate"}</b>
-                  <span className="gp-card-gallery">{shortName(gallery.name)}</span>
+                  <span className="gp-card-gallery">{shortName(project.name)}</span>
                   <span className={"gp-card-when is-" + a.state}>{relDays(a.daysToDecision ?? 0)}</span>
                 </span>
                 <span className="gp-card-name">{g.name}</span>
