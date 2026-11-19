@@ -2,8 +2,8 @@
    --gp-* aliases below; nothing else hard-codes a colour except the public-run hue. */
 
 html, body, #app { height: 100%; margin: 0; }
+/* Dark mode is off for now: the background stays light even when the OS prefers dark. */
 body { background: #faf9f8; }
-@media (prefers-color-scheme: dark) { body { background: #1b1a19; } }
 
 /* Theme aliases sit on the FluentProvider class, which Fluent also copies onto portals (tooltips, menus, dialogs):
    keep this rule free of layout. Layout lives on .gp-root, a plain div inside the provider. */
@@ -37,6 +37,7 @@ body { background: #faf9f8; }
 }
 .gp-root { height: 100%; background: var(--gp-canvas); }
 #app > .fui-FluentProvider { height: 100%; }
+/* Parked: only applied when darkMode in src/main.tsx is flipped back on. */
 .gp-theme.is-dark { color-scheme: dark; --gp-run: #b39ddb; --gp-run-soft: rgba(179, 157, 219, 0.2); --gp-on-solid: #1b1a19; }
 
 .gp-app { display: flex; flex-direction: column; height: 100%; min-height: 0; }
