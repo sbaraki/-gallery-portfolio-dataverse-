@@ -4,7 +4,7 @@ Where this goes after the DEV test round. Ordered by leverage per unit of effort
 
 ## 1. ALM and solution packaging
 
-- Create a publisher (`muse`) and an unmanaged solution containing the 7 tables and 8 choices; switch deploy scripts to solution-aware flows (export/import between DEV → TEST → PROD).
+- **Done in DEV**: publisher `muse` + unmanaged solution `dataverse-pmo` with the 7 tables, 8 choices and 10 relationships as components (`scripts/ensure-solution.ps1`, run by `deploy-schema.ps1`); the code app joins the same solution via `pac code push -s dataversepmo`.
 - Move from direct Web API deployment to a checked-in solution folder with Power Platform CLI (`pac`) export/import, so environments converge by pipeline, not script.
 - The declarative `model.json` stays the design doc; the solution becomes the deployable artifact.
 
@@ -28,10 +28,10 @@ Replace the manual approval-step integer with a real approval chain:
 - Gate review scheduled → Teams/Outlook meeting and reminder to the gate owner.
 - RAID item overdue → weekly digest to project leads.
 
-## 5. Model app UX, then the timeline
+## 5. Code app UX: the timeline
 
-- Refine forms to match the Fluent 2 concept (header/body sections, status chips via choice styling).
-- Custom pages for the portfolio overview, then a PCF timeline control that renders the Gantt with the gate lane exactly like `design/concept.html`: colored location/gallery bars, in-bar progress, baseline ghosts, quarter/month/week zoom, gate chips with readiness fill, and the gate decision dialog.
+- Port the standalone Gantt (`app/`) into the code app so it renders exactly like the Fluent 2 concept: colored location/gallery bars, in-bar progress, baseline ghosts, quarter/month/week zoom, gate chips with readiness fill, and the gate decision dialog.
+- Record screens (gate decision, RAID grid, expense approval) as code-app routes over the same Dataverse tables.
 - The concept file is the spec: keep interactions in sync as the data model grows.
 
 ## 6. Model extensions (when the data asks for them)

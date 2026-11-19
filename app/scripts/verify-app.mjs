@@ -46,7 +46,7 @@ await check("GET / serves index.html with app module", async () => {
   assert(r.text.includes('href="styles.css"'), "missing stylesheet");
 });
 
-for (const f of ["styles.css", "src/app.js", "src/model.js", "src/view.js", "src/timelineMath.js", "src/choices.js", "src/workspace.js", "src/screens.js"]) {
+for (const f of ["styles.css", "src/app.js", "src/model.js", "src/view.js", "src/timelineMath.js", "src/choices.js", "src/workspace.js", "src/screens.js", "src/store.js", "src/forms.js"]) {
   await check("GET /" + f, async () => {
     const r = await get("/" + f);
     assert(r.status === 200, "HTTP " + r.status);

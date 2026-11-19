@@ -40,6 +40,13 @@ await step("app tests (app/, node --test, no deps)", async () => {
   return m ? m[1] + " passed" : "";
 });
 
+await step("code-app tests (Dataverse loader mapping, paging, errors; dist layout if built)", async () => {
+  const r = run(process.execPath, ["--test"], join(root, "code-app"));
+  assert(r.code === 0, r.out.split("\n").filter((l) => l.startsWith("not ok") || /# fail [1-9]/.test(l)).join(" | ") || "exit " + r.code);
+  const m = r.out.match(/# pass (\d+)/);
+  return m ? m[1] + " passed" : "";
+});
+
 await step("pcf timeline tests (pcf/GanttTimeline)", async () => {
   const r = run(process.execPath, ["--experimental-strip-types", join("pcf", "GanttTimeline", "tests", "timeline.test.ts")], root);
   assert(r.code === 0 && r.out.includes("ALL PASS"), r.out.trim().split("\n").slice(-3).join(" | "));

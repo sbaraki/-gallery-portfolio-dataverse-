@@ -167,8 +167,10 @@ export function toCSV(data) {
 }
 
 /** Shareable URL state: ?zoom=months&q=408&status=100000002&c=loc-main,gal-408 */
-export function encodeState(state) {
-  const p = new URLSearchParams();
+/** URL query for the view state. Params the app doesn't own (e.g. a host's, or ?source=) are kept from `base`. */
+export function encodeState(state, base) {
+  const p = new URLSearchParams(base || "");
+  for (const k of ["zoom", "q", "status", "c"]) p.delete(k);
   if (state.zoom && state.zoom !== "quarters") p.set("zoom", state.zoom);
   if (state.q) p.set("q", state.q);
   if (state.status !== undefined && state.status !== null) p.set("status", String(state.status));

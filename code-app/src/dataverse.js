@@ -1,0 +1,266 @@
+/* Dataverse adapter for the code app. Reads all seven muse_ tables through the Power Apps SDK
+ * data client (native Dataverse, power.config.json databaseReferences["default.cds"]) and maps
+ * rows to the portfolio.json shape so app/src renders live data unchanged; writes go back through
+ * createRecordAsync / updateRecordAsync / deleteRecordAsync (app/src/store.js adapter contract).
+ * Column names come from schema/model.json.
+ *
+ * Pure apart from the injected client: Node tests drive it with a fake client. */
+
+/** dataSourcesInfo for getClient(): keyed by entity set, as `pac code add-data-source` generates. */
+export const DATA_SOURCES_INFO = {
+  muse_locations: { tableId: "", version: "", primaryKey: "muse_locationid", dataSourceType: "Dataverse", apis: {} },
+  muse_galleries: { tableId: "", version: "", primaryKey: "muse_galleryid", dataSourceType: "Dataverse", apis: {} },
+  muse_projects: { tableId: "", version: "", primaryKey: "muse_projectid", dataSourceType: "Dataverse", apis: {} },
+  muse_gates: { tableId: "", version: "", primaryKey: "muse_gateid", dataSourceType: "Dataverse", apis: {} },
+  muse_raiditems: { tableId: "", version: "", primaryKey: "muse_raiditemid", dataSourceType: "Dataverse", apis: {} },
+  muse_expenses: { tableId: "", version: "", primaryKey: "muse_expenseid", dataSourceType: "Dataverse", apis: {} },
+  muse_expenselines: { tableId: "", version: "", primaryKey: "muse_expenselineid", dataSourceType: "Dataverse", apis: {} }
+};
+
+const ACTIVE = "statecode eq 0";
+
+/** One query per table: only the columns the timeline renders, active rows, stable order. */
+export const QUERIES = {
+  locations: {
+    table: "muse_locations",
+    select: ["muse_locationid", "muse_name", "muse_code", "muse_colorhex", "muse_status", "muse_start", "muse_end", "muse_progress"],
+    orderBy: ["muse_start asc", "muse_name asc"]
+  },
+  galleries: {
+    table: "muse_galleries",
+    select: ["muse_galleryid", "muse_name", "_muse_locationid_value", "muse_status", "muse_start", "muse_end",
+      "muse_baselinestart", "muse_baselineend", "muse_progress"],
+    orderBy: ["muse_start asc", "muse_name asc"]
+  },
+  projects: {
+    table: "muse_projects",
+    select: ["muse_projectid", "muse_name", "_muse_galleryid_value", "muse_status", "muse_start", "muse_end",
+      "muse_baselinestart", "muse_baselineend", "muse_progress", "muse_budgetapproved"],
+    orderBy: ["muse_start asc", "muse_name asc"]
+  },
+  gates: {
+    table: "muse_gates",
+    select: ["muse_gateid", "muse_name", "muse_label", "_muse_galleryid_value", "muse_scheduledate", "muse_gatestatus",
+      "muse_readiness", "muse_gatedecision", "muse_decisiondate", "muse_decisionby", "muse_forum", "muse_criterianote"],
+    orderBy: ["muse_scheduledate asc", "muse_name asc"]
+  },
+  raidItems: {
+    table: "muse_raiditems",
+    select: ["muse_raiditemid", "muse_name", "_muse_projectid_value", "muse_raidtype", "muse_priority", "muse_raidstatus",
+      "muse_duedate", "muse_details"],
+    orderBy: ["muse_duedate asc", "muse_name asc"]
+  },
+  expenses: {
+    table: "muse_expenses",
+    select: ["muse_expenseid", "muse_name", "_muse_projectid_value", "muse_vendor", "muse_budgetline", "muse_amount",
+      "muse_expensedate", "muse_expensestatus", "muse_approvalstep", "muse_justification"],
+    orderBy: ["muse_expensedate asc", "muse_name asc"]
+  },
+  expenseLines: {
+    table: "muse_expenselines",
+    select: ["muse_expenselineid", "muse_name", "_muse_expenseid_value", "muse_lineamount"],
+    orderBy: ["muse_name asc"]
+  }
+};
+
+/**
+ * App field -> Dataverse column, per collection (the inverse of toPortfolio). Lookups bind through
+ * the navigation property (lookupSchemaName in schema/model.json) to the parent entity set.
+ */
+export const WRITE_MAP = {
+  locations: { table: "muse_locations", pk: "muse_locationid",
+    fields: { name: "muse_name", code: "muse_code", color: "muse_colorhex", status: "muse_status", start: "muse_start", end: "muse_end", progress: "muse_progress" } },
+  galleries: { table: "muse_galleries", pk: "muse_galleryid",
+    fields: { name: "muse_name", status: "muse_status", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", progress: "muse_progress" },
+    lookups: { locationId: ["muse_LocationId", "muse_locations"] } },
+  projects: { table: "muse_projects", pk: "muse_projectid",
+    fields: { name: "muse_name", status: "muse_status", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", progress: "muse_progress", budget: "muse_budgetapproved" },
+    lookups: { galleryId: ["muse_GalleryId", "muse_galleries"] } },
+  gates: { table: "muse_gates", pk: "muse_gateid",
+    fields: { name: "muse_name", label: "muse_label", due: "muse_scheduledate", status: "muse_gatestatus", readiness: "muse_readiness", decision: "muse_gatedecision", decisionDate: "muse_decisiondate", decisionBy: "muse_decisionby", forum: "muse_forum", criteriaNote: "muse_criterianote" },
+    lookups: { galleryId: ["muse_GalleryId", "muse_galleries"] } },
+  raidItems: { table: "muse_raiditems", pk: "muse_raiditemid",
+    fields: { name: "muse_name", type: "muse_raidtype", priority: "muse_priority", status: "muse_raidstatus", due: "muse_duedate", details: "muse_details" },
+    lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
+  expenses: { table: "muse_expenses", pk: "muse_expenseid",
+    fields: { name: "muse_name", vendor: "muse_vendor", budgetLine: "muse_budgetline", amount: "muse_amount", date: "muse_expensedate", status: "muse_expensestatus", step: "muse_approvalstep", justification: "muse_justification" },
+    lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
+  expenseLines: { table: "muse_expenselines", pk: "muse_expenselineid",
+    fields: { name: "muse_name", amount: "muse_lineamount" },
+    lookups: { expenseId: ["muse_ExpenseId", "muse_expenses"] } }
+};
+
+/** App record/patch -> Dataverse body. Cleared fields (null) are sent as null; unknown keys are dropped. */
+export function toDataverse(collection, patch) {
+  const m = WRITE_MAP[collection];
+  if (!m) throw new Error("Unknown collection " + collection);
+  const body = {};
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
+    if (m.fields[k]) body[m.fields[k]] = v === "" ? null : v;
+    else if (m.lookups && m.lookups[k]) {
+      const [nav, set] = m.lookups[k];
+      if (v === null || v === "") body[nav + "@odata.bind"] = null;
+      else body[nav + "@odata.bind"] = "/" + set + "(" + v + ")";
+    }
+  }
+  return body;
+}
+
+const MAX_PAGES = 50; // 500 rows/page default -> 25k rows per table before we stop paging
+
+/* Dataverse returns DateOnly columns as "YYYY-MM-DD"; tolerate a full timestamp too. */
+const date = (v) => (typeof v === "string" && v.length >= 10 ? v.slice(0, 10) : undefined);
+const text = (v) => (typeof v === "string" && v !== "" ? v : undefined);
+const int = (v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const id = (v) => (typeof v === "string" ? v.toLowerCase() : "");
+
+/** Map raw Dataverse rows (per table) to the portfolio payload shape (see app/src/model.js). */
+export function toPortfolio(raw) {
+  // Orphaned children (parent inactive or not readable) are dropped instead of failing validation.
+  const locations = (raw.locations ?? []).map((r) => ({
+    id: id(r.muse_locationid), name: text(r.muse_name) ?? "(unnamed location)", code: text(r.muse_code),
+    color: text(r.muse_colorhex), status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
+    progress: int(r.muse_progress)
+  }));
+  const locIds = new Set(locations.map((l) => l.id));
+  const galleries = (raw.galleries ?? []).map((r) => ({
+    id: id(r.muse_galleryid), name: text(r.muse_name) ?? "(unnamed gallery)", locationId: id(r._muse_locationid_value),
+    status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
+    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), progress: int(r.muse_progress)
+  })).filter((g) => locIds.has(g.locationId));
+  const galIds = new Set(galleries.map((g) => g.id));
+  const projects = (raw.projects ?? []).map((r) => ({
+    id: id(r.muse_projectid), name: text(r.muse_name) ?? "(unnamed project)", galleryId: id(r._muse_galleryid_value),
+    status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
+    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend),
+    progress: int(r.muse_progress), budget: int(r.muse_budgetapproved)
+  })).filter((p) => galIds.has(p.galleryId));
+  const gates = (raw.gates ?? []).map((r) => ({
+    id: id(r.muse_gateid), name: text(r.muse_name) ?? "(unnamed gate)", label: text(r.muse_label),
+    galleryId: id(r._muse_galleryid_value), due: date(r.muse_scheduledate), status: int(r.muse_gatestatus),
+    readiness: int(r.muse_readiness), decision: int(r.muse_gatedecision), decisionDate: date(r.muse_decisiondate),
+    decisionBy: text(r.muse_decisionby), forum: text(r.muse_forum), criteriaNote: text(r.muse_criterianote)
+  })).filter((g) => galIds.has(g.galleryId) && g.due); // a gate without a date can't be placed
+  const prjIds = new Set(projects.map((p) => p.id));
+  const raidItems = (raw.raidItems ?? []).map((r) => ({
+    id: id(r.muse_raiditemid), name: text(r.muse_name) ?? "(untitled item)", projectId: id(r._muse_projectid_value),
+    type: int(r.muse_raidtype), priority: int(r.muse_priority), status: int(r.muse_raidstatus),
+    due: date(r.muse_duedate), details: text(r.muse_details)
+  })).filter((r) => prjIds.has(r.projectId));
+  const expenses = (raw.expenses ?? []).map((r) => ({
+    id: id(r.muse_expenseid), name: text(r.muse_name) ?? "(untitled expense)", projectId: id(r._muse_projectid_value),
+    vendor: text(r.muse_vendor), budgetLine: int(r.muse_budgetline), amount: int(r.muse_amount), date: date(r.muse_expensedate),
+    status: int(r.muse_expensestatus), step: int(r.muse_approvalstep), justification: text(r.muse_justification)
+  })).filter((e) => prjIds.has(e.projectId));
+  const expIds = new Set(expenses.map((e) => e.id));
+  const expenseLines = (raw.expenseLines ?? []).map((r) => ({
+    id: id(r.muse_expenselineid), name: text(r.muse_name) ?? "(untitled line)", expenseId: id(r._muse_expenseid_value),
+    amount: int(r.muse_lineamount)
+  })).filter((l) => expIds.has(l.expenseId));
+  const dropped = (raw.galleries?.length ?? 0) - galleries.length + (raw.projects?.length ?? 0) - projects.length +
+    (raw.gates?.length ?? 0) - gates.length + (raw.raidItems?.length ?? 0) - raidItems.length +
+    (raw.expenses?.length ?? 0) - expenses.length + (raw.expenseLines?.length ?? 0) - expenseLines.length;
+  return { locations, galleries, projects, gates, raidItems, expenses, expenseLines, dropped };
+}
+
+/** Turn an SDK error (Error, PowerDataRuntimeHttpError, or plugin reject args) into one readable line. */
+export function describeError(err) {
+  const e = Array.isArray(err) ? err[0] : err;
+  if (!e) return "unknown error";
+  const status = e.status ?? e.statusCode ?? e.response?.status;
+  const msg = e.message ?? e.error?.message ?? (typeof e === "string" ? e : JSON.stringify(e));
+  if (status === 401 || status === 403) {
+    return "access denied (" + status + ") — your account needs a security role with access to the muse_ tables";
+  }
+  return (status ? "HTTP " + status + ": " : "") + msg;
+}
+
+/** Wraps a promise with a timeout so a missing host bridge can't hang the UI forever. */
+export function withTimeout(promise, ms, what) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(what + " timed out after " + Math.round(ms / 1000) + "s")), ms); })
+  ]);
+}
+
+async function readAll(client, q, timeoutMs) {
+  const rows = [];
+  let nextLink;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const opts = nextLink ? { nextLink } : { select: q.select, filter: ACTIVE, orderBy: q.orderBy };
+    let res;
+    try {
+      res = await withTimeout(client.retrieveMultipleRecordsAsync(q.table, opts), timeoutMs, "the request");
+    } catch (err) {
+      const e = new Error("Reading " + q.table + " failed: " + describeError(err));
+      if (/timed out/.test(e.message)) {
+        e.hint = "if Power Apps asked you to allow access to Microsoft Dataverse, choose Allow, then press Try again.";
+      }
+      throw e;
+    }
+    if (!res || !res.success) throw new Error("Reading " + q.table + " failed: " + describeError(res && res.error));
+    rows.push(...(res.data ?? []));
+    nextLink = res.nextLink;
+    if (!nextLink) break;
+  }
+  return rows;
+}
+
+/** Read all four tables in parallel and map them. */
+export async function loadPortfolio(client, { timeoutMs = 90000 } = {}) {
+  const keys = Object.keys(QUERIES);
+  const results = await Promise.all(keys.map((k) => readAll(client, QUERIES[k], timeoutMs)));
+  const raw = Object.fromEntries(keys.map((k, i) => [k, results[i]]));
+  return toPortfolio(raw);
+}
+
+async function write(what, promise, timeoutMs) {
+  let res;
+  try {
+    res = await withTimeout(promise, timeoutMs, what);
+  } catch (err) {
+    throw new Error(what + " failed: " + describeError(err));
+  }
+  if (!res || res.success === false) throw new Error(what + " failed: " + describeError(res && res.error));
+  return res;
+}
+
+/**
+ * The app's data adapter (app/src/store.js contract) backed by Dataverse.
+ * @param {{ retrieveMultipleRecordsAsync: Function, createRecordAsync: Function,
+ *   updateRecordAsync: Function, deleteRecordAsync: Function }} client Power Apps SDK data client
+ */
+export function createDataverseAdapter(client, { timeoutMs = 90000, before } = {}) {
+  const ready = async () => { if (before) await before(); };
+  return {
+    kind: "dataverse",
+    label: "Live · Dataverse",
+    async load() {
+      await ready();
+      const data = await loadPortfolio(client, { timeoutMs });
+      if (data.dropped) console.warn("[gallery-portfolio] skipped " + data.dropped + " row(s) whose parent record is inactive or not readable");
+      return data;
+    },
+    async create(collection, record) {
+      await ready();
+      const m = WRITE_MAP[collection];
+      const res = await write("Creating the " + collection.replace(/s$/, ""), client.createRecordAsync(m.table, toDataverse(collection, record)), timeoutMs);
+      const newId = res.data && (res.data[m.pk] ?? res.data.id);
+      return newId ? { id: String(newId).toLowerCase() } : null;
+    },
+    async update(collection, recordId, patch) {
+      await ready();
+      const m = WRITE_MAP[collection];
+      const body = toDataverse(collection, patch);
+      if (!Object.keys(body).length) return;
+      await write("Saving the " + collection.replace(/s$/, ""), client.updateRecordAsync(m.table, recordId, body), timeoutMs);
+    },
+    async remove(collection, recordId) {
+      await ready();
+      const m = WRITE_MAP[collection];
+      await write("Deleting the " + collection.replace(/s$/, ""), client.deleteRecordAsync(m.table, recordId), timeoutMs);
+    }
+  };
+}

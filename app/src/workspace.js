@@ -282,3 +282,56 @@ export function portfolioTotals(data, todayMs) {
     gatesInReview: data.gates.filter((g) => g.status === 100000001).length
   };
 }
+
+/* ---------------- record actions (pure: return the patch the UI saves) ---------------- */
+
+/** Checklist -> exit-criteria memo, the inverse of parseCriteria. */
+export function serializeCriteria(items) {
+  return items.filter((it) => it.text && it.text.trim()).map((it) => {
+    const text = it.text.trim().replace(/\s+·\s+/g, " - ").replace(/[()]/g, "");
+    const ev = it.evidence ? ", " + String(it.evidence).replace(/[()]/g, "").replace(/\s+·\s+/g, " - ") : "";
+    return text + " (" + it.state + ev + ")";
+  }).join(" · ");
+}
+
+/** Readiness suggested by the checklist: share of criteria met, rounded. */
+export function criteriaReadiness(items) {
+  return items.length ? Math.round((items.filter((i) => i.state === "pass").length / items.length) * 100) : undefined;
+}
+
+/** Gate decision -> gate patch. Approve / Conditional go pass the gate, Hold keeps it in review, Recycle fails it. */
+export function decisionPatch(decision, { today, by } = {}) {
+  const status = decision === 100000003 ? 100000003 : decision === 100000002 ? 100000001 : 100000002;
+  return { decision, status, decisionDate: today, decisionBy: (by ?? "Exhibitions committee").slice(0, 200) };
+}
+
+/** Reopen a decided gate for review. */
+export function reopenPatch() {
+  return { decision: null, decisionDate: null, decisionBy: null, status: 100000001 };
+}
+
+/**
+ * The approval actions available on an expense, each with the patch it saves.
+ * Up to DIRECTOR_THRESHOLD the curator's approval posts it; above, it goes on to the Director.
+ */
+export function expenseActions(e) {
+  const out = [];
+  const big = (e.amount ?? 0) > DIRECTOR_THRESHOLD;
+  if (e.status === ST.submitted || (e.status === ST.review && (e.step ?? 2) <= 2)) {
+    out.push(big
+      ? { key: "approve", label: "Approve, send to Director", patch: { status: ST.review, step: 3 } }
+      : { key: "approve", label: "Approve and post", patch: { status: ST.approved, step: 4 } });
+  } else if (e.status === ST.review) {
+    out.push({ key: "approve", label: "Director approve and post", patch: { status: ST.approved, step: 4 } });
+  }
+  if (e.status === ST.submitted || e.status === ST.review) {
+    out.push({ key: "return", label: "Return to requester", patch: { status: ST.returned, step: 0 } });
+  }
+  if (e.status === ST.returned) out.push({ key: "resubmit", label: "Resubmit", patch: { status: ST.submitted, step: 1 } });
+  return out;
+}
+
+/** Total of an expense's line items, or undefined when it has none. */
+export function linesTotal(lines) {
+  return lines.length ? lines.reduce((s, l) => s + (Number(l.amount) || 0), 0) : undefined;
+}

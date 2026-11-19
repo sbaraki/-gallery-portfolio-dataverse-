@@ -103,3 +103,8 @@ test("URL state roundtrip", () => {
   assert.equal(encodeState({ zoom: "quarters", q: "", status: undefined, collapsed: new Set() }), "");
   assert.deepEqual(decodeState("?zoom=bogus&status=abc"), {});
 });
+
+test("encodeState keeps query params the app doesn't own", () => {
+  assert.equal(encodeState({ zoom: "months", q: "", collapsed: new Set() }, "?source=sample&zoom=weeks&q=old"), "?source=sample&zoom=months");
+  assert.equal(encodeState({ zoom: "quarters", collapsed: new Set() }, "?zoom=weeks"), "");
+});

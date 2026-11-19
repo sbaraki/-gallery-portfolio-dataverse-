@@ -1,8 +1,17 @@
-# Gallery Portfolio · Gantt roadmap app (standalone)
+# Gallery Portfolio app
 
-A fresh, minimal, **Gantt-roadmap-only** app. Plain HTML/CSS/JS ES modules — **no build step, no
-npm install, no Dataverse, no model-driven app, no PCF**. It renders the portfolio timeline
-(locations → galleries → projects, with the gate lane) from a single JSON file.
+The portfolio delivery app: timeline, board, project workspaces and gate reviews, with records
+created and edited in place. Plain HTML/CSS/JS ES modules — **no build step, no npm install**.
+
+Where data lives depends on the **adapter** the app is booted with (`src/store.js` contract):
+
+| Adapter | When | Data |
+|---|---|---|
+| Local (`createLocalAdapter`, default) | `npm run serve`, any static host, tests | `data/portfolio.json` sample + your edits journalled in this browser's `localStorage` (badge **Sample data**; *Export → Discard my sample edits* resets) |
+| Dataverse (`code-app/src/dataverse.js`) | Inside Power Apps as the code app | The muse_ tables in the app's environment, read and written as the signed-in user (badge **Live · Dataverse**) |
+
+Every change goes through `app.mutate()`: applied immediately, saved through the adapter, rolled
+back with an error toast if the save fails, with **Undo** on the confirmation toast.
 
 ## Run it (local dev)
 
@@ -10,7 +19,7 @@ Any static file server works. Zero-dependency options included:
 
 ```bash
 cd app
-npm run serve          # node scripts/serve.mjs -> http://localhost:8080/  (read-only)
+npm run serve          # node scripts/serve.mjs -> http://localhost:8080/  (sample data, edits stay in your browser)
 ```
 
 or with whatever you already have: `python3 -m http.server 8080`, `npx serve .`, etc.
@@ -55,7 +64,7 @@ npm run seed           # regenerates data/portfolio.json from ../data/seed.json
 - **Details drawer**: click any bar or gate chip for status, dates, baseline, progress, budget
   (projects) or decision/forum/exit criteria (gates). Escape or scrim closes it; focus is restored
   to the invoking control. Its footer opens the drill-down screens below (project workspace for a
-  project, gate review for a gallery or gate). Read-only; change data via the JSON file (below).
+  project, gate review for a gallery or gate), plus **Edit** and **Add gallery / project / gate**.
 - **States**: loading, error (with the failing URL), and empty states.
 - **Accessibility**: bars/chips/chevrons are real buttons with `aria-label`s, progress uses
   `role="progressbar"`, and `prefers-reduced-motion` disables animation (fixes the P1 items from
@@ -72,10 +81,23 @@ npm run seed           # regenerates data/portfolio.json from ../data/seed.json
 | `#/project/<id>/budget` | **Budget & spend**: spent/awaiting/remaining meter, 4-step approval process (Submitted → Curator → Director → Posted), expense ledger with expandable line items |
 | `#/gate/<id>` | **Gate review**: readiness, exit-criteria checklist (parsed from the criteria memo: `Item (pass, evidence) · Item (fail) · …`), committee briefing of the gallery's projects, recorded decision or the four possible outcomes |
 
-The screens are read-only like the timeline: gate decisions, RAID items and expense approvals are
-recorded in the model-driven app (and its approval flow), then appear here on refresh. All numbers
-come from pure functions in `src/workspace.js` (budget, approval pipeline, RAID ordering, criteria
-parsing, board grouping), covered by `tests/workspace.test.js`. Each screen moves focus to its
+All numbers come from pure functions in `src/workspace.js` (budget, approval pipeline, RAID
+ordering, criteria parsing, board grouping), covered by `tests/workspace.test.js`.
+
+## Editing
+
+| Where | What you can do |
+|---|---|
+| App bar **New** | Create a project, gate, gallery or location (on a project page also a RAID item or expense request), prefilled from where you are |
+| Timeline | Drag a bar to move it, drag its right edge to change the finish, drag a gate chip to move its date (keyboard: focus it, **Alt+←/→** a day, **Shift** a week, **Alt+[ / ]** the finish). Drawer: **Edit** (and **Delete** inside the form), **Add gallery/project/gate** |
+| Board | Drag cards between status columns (**Alt+←/→** on a focused card); **+ Add project** per column |
+| Project | Status picker and progress in the header, **Edit project**; RAID log: **New RAID item**, click an item to edit, inline priority/status; Budget: **New expense request** with line items, **Approve** (≤ $5,000 posts; above goes to the Director), **Director approve**, **Return**, **Resubmit**, **Edit** while submitted/returned |
+| Gate | **Record decision** (Approve / Conditional go → Passed, Hold → stays In review, Recycle → Failed; recorded with today's date and your name), **Reopen for review**, exit criteria: mark Met / Pending / Not met, add or remove criteria, set readiness from criteria, **Edit gate** |
+
+Forms validate before saving (required fields, 0–100 %, non-negative money, dates in order,
+lengths from `schema/model.json`). Deleting asks first and says what the delete takes with it
+(children cascade, as in Dataverse). Logic: `src/store.js` (ops, validation, undo, local adapter),
+`src/forms.js` (form specs, parsing), `src/workspace.js` (decision/approval/criteria patches). Each screen moves focus to its
 heading on navigation, has loading/error/not-found states, and reflows to one column on phones.
 
 ## Data shape (`data/portfolio.json`)
@@ -110,6 +132,11 @@ npm test               # node --test, no install needed (Node 20+; 22.18+ also r
 - `tests/model.test.js` — row-building/collapse/range logic plus integrity checks on the real
   `data/portfolio.json` (referential integrity, counts, timeline range).
 - `tests/view.test.js` — filters, CSV escaping, URL-state roundtrip, record patching.
+- `tests/store.test.js` — ops (apply, cascade delete, undo, temp-id swap), validation, the local
+  adapter's journal, form parsing, gate decision / expense approval / criteria patches.
+- `tests/edit.smoke.test.js` — editing through the real renderer with a recording adapter: create
+  via the form, inline edits, board moves, undo, rollback on a failed save, gate decision, approvals,
+  keyboard rescheduling, delete with cascade, read-only sources show no controls.
 - `tests/workspace.test.js` — routing, budget/approval maths, RAID ordering, criteria parsing,
   board grouping, and `src/choices.js` vs the `schema/model.json` choice contract.
 - `tests/dom.smoke.test.js` — runs the actual renderer against a minimal DOM stub and asserts the
@@ -128,6 +155,8 @@ app/
   src/view.js              pure filters / CSV export / URL state / record patching
   src/app.js               shell, hash router, timeline renderer + interactions (zoom, filter, export, drawer, states)
   src/screens.js           Board, Project workspace and Gate review screens (DOM only)
+  src/store.js             data layer: ops, validation, undo, local adapter (adapter contract)
+  src/forms.js             create/edit forms and delete confirmation
   src/workspace.js         pure logic behind the screens + route parse/format
   data/portfolio.json      the data (generated from ../data/seed.json)
   scripts/from-seed.mjs    seed.json -> portfolio.json

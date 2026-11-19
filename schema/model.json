@@ -259,7 +259,7 @@
       "cascade": true
     },
     {
-      "schemaName": "SystemUser_muse_project_owner",
+      "schemaName": "muse_systemuser_project_owner",
       "referenced": "systemuser",
       "referencing": "muse_project",
       "lookupSchemaName": "muse_Owner",
@@ -269,7 +269,7 @@
       "cascade": false
     },
     {
-      "schemaName": "SystemUser_muse_gate_owner",
+      "schemaName": "muse_systemuser_gate_owner",
       "referenced": "systemuser",
       "referencing": "muse_gate",
       "lookupSchemaName": "muse_GateOwner",
@@ -279,7 +279,7 @@
       "cascade": false
     },
     {
-      "schemaName": "SystemUser_muse_raiditem_owner",
+      "schemaName": "muse_systemuser_raiditem_owner",
       "referenced": "systemuser",
       "referencing": "muse_raiditem",
       "lookupSchemaName": "muse_RaidOwner",
@@ -289,7 +289,7 @@
       "cascade": false
     },
     {
-      "schemaName": "SystemUser_muse_expense_requestedby",
+      "schemaName": "muse_systemuser_expense_requestedby",
       "referenced": "systemuser",
       "referencing": "muse_expense",
       "lookupSchemaName": "muse_RequestedBy",

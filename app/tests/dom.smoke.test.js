@@ -4,41 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-
-function makeEl(tag) {
-  return {
-    tagName: String(tag).toUpperCase(),
-    className: "",
-    textContent: "",
-    value: "",
-    style: {},
-    attrs: {},
-    children: [],
-    listeners: {},
-    scrollLeft: 0,
-    scrollTop: 0,
-    clientWidth: 1200,
-    focused: false,
-    setAttribute(k, v) { this.attrs[k] = v; },
-    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
-    append(...kids) { for (const k of kids) this.children.push(k); },
-    replaceChildren(...kids) { this.children = kids; },
-    focus() { this.focused = true; if (globalThis.document) globalThis.document.activeElement = this; },
-    dispatch(type, ev = {}) { for (const fn of this.listeners[type] ?? []) fn({ target: this, ...ev }); }
-  };
-}
-
-function collect(el, cls, out = []) {
-  if (typeof el === "string") return out;
-  if (typeof el.className === "string" && el.className.split(" ").includes(cls)) out.push(el);
-  for (const c of el.children || []) collect(c, cls, out);
-  return out;
-}
-
-function textOf(el) {
-  if (typeof el === "string") return el; // text nodes appended as plain strings
-  return (el.textContent || "") + el.children.map(textOf).join(" ");
-}
+import { byKey, collect, makeEl, textOf } from "./dom-stub.js";
 
 test("app renders the seeded portfolio, filters and exports", async () => {
   const root = makeEl("div");
@@ -54,7 +20,7 @@ test("app renders the seeded portfolio, filters and exports", async () => {
     url.endsWith("data/portfolio.json")
       ? { ok: true, status: 200, json: async () => JSON.parse(realJson) }
       : { ok: false, status: 404, json: async () => ({}) };
-  const app = createApp(root, { fetchImpl });
+  const app = createApp(root, { fetchImpl, storage: null });
   await app.load();
 
   assert.equal(app.state.error, undefined);
@@ -164,7 +130,7 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
   const realJson = readFileSync(new URL("../data/portfolio.json", import.meta.url), "utf8");
   globalThis.document = { createElement: (t) => makeEl(t), addEventListener() {}, activeElement: null, getElementById: () => root };
   const { createApp } = await import("../src/app.js");
-  const app = createApp(root, { fetchImpl: async () => ({ ok: true, status: 200, json: async () => JSON.parse(realJson) }) });
+  const app = createApp(root, { storage: null, fetchImpl: async () => ({ ok: true, status: 200, json: async () => JSON.parse(realJson) }) });
   await app.load();
 
   // app bar view nav
@@ -176,12 +142,14 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
   // drawer on a project bar links to its workspace; on a gallery to its gate review
   const projBar = collect(root, "gt-bar").find((b) => b.attrs["data-key"] === "bar-prj-408-install");
   projBar.dispatch("click");
-  const open = collect(root, "gt-drawer-foot")[0].children[0];
+  const open = byKey(root, "drawer-open");
   assert.equal(open.attrs.href, "#/project/prj-408-install");
   assert.equal(open.textContent, "Open project workspace");
   app.closeDrawer();
   collect(root, "gt-bar").find((b) => b.attrs["data-key"] === "bar-gal-408").dispatch("click");
-  assert.equal(collect(root, "gt-drawer-foot")[0].children[0].attrs.href, "#/gate/gate-408");
+  assert.equal(byKey(root, "drawer-open").attrs.href, "#/gate/gate-408");
+  assert.ok(byKey(root, "drawer-edit"), "drawer offers Edit");
+  assert.deepEqual([byKey(root, "drawer-x0").children[0], byKey(root, "drawer-x1").children[0]], ["Add project", "Add gate"]);
   app.closeDrawer();
 
   // board: four lifecycle columns holding all 10 projects, KPI row, filter + empty state
@@ -234,12 +202,13 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
   assert.deepEqual(collect(root, "gt-crit-item").map((c) => c.className.split(" ")[1]), ["pass", "pending", "fail", "pass", "pending"]);
   assert.equal(collect(root, "gt-brief-row").length, 2);
   assert.equal(collect(root, "gt-brief-row")[0].attrs.href, "#/project/prj-408-install");
-  assert.equal(collect(root, "gt-options")[0].children.length, 4);
-  assert.equal(collect(root, "gt-form").length, 0, "still read-only");
+  assert.equal(collect(root, "gt-opt").length, 4, "four decision outcomes to choose from");
+  assert.ok(byKey(root, "gate-decide"), "decision can be recorded");
 
   app.navigate({ screen: "gate", id: "gate-205" });
-  assert.match(textOf(root), /Recorded decision[\s\S]*Approved/);
-  assert.equal(collect(root, "gt-options").length, 0);
+  assert.match(textOf(root), /Outcome[\s\S]*Approved/);
+  assert.equal(collect(root, "gt-opt").length, 0);
+  assert.ok(byKey(root, "gate-reopen"), "a decided gate can be reopened");
 
   // unknown ids render a not-found state, and returning to the timeline restores it
   app.navigate({ screen: "project", id: "ghost" });
