@@ -76,11 +76,13 @@ export function RaidDialog({ item, projectId, today, users, me, onCancel, onSave
                 <Choice label="Priority" value={priority} options={PRIORITY_LABEL} onChange={(v) => setPriority(v ?? Priority.Medium)} required />
                 <Choice label="Status" value={status} options={RAID_STATUS_LABEL} onChange={(v) => setStatus(v ?? RaidStatus.Open)} required />
               </div>
-              <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Owner" />
-              <Field label={type === RaidType.Action || type === RaidType.Decision ? "Due" : "Review by"}
-                hint={(type === RaidType.Action || type === RaidType.Decision) && due && due < today && !closing ? "Past due: this shows as an alert." : undefined}>
-                <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
-              </Field>
+              <div className="gp-two">
+                <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Owner" />
+                <Field label={type === RaidType.Action || type === RaidType.Decision ? "Due" : "Review by"}
+                  hint={(type === RaidType.Action || type === RaidType.Decision) && due && due < today && !closing ? "Past due: this shows as an alert." : undefined}>
+                  <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
+                </Field>
+              </div>
               <Field label={closing ? "Details and resolution" : "Details"} required={closing}
                 hint={closing ? "Say how it was resolved; it stays on the record." : undefined}>
                 <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
@@ -181,7 +183,7 @@ export function ExpenseLineDialog({ expense, line, today, committed, spent, user
             <DialogTitle>{line ? "Edit expense" : "Record an expense"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">{expense.name} · {money(committed)} committed · {money(spent)} spent</p>
-              <Field label="What it was for" required autoFocus><Input value={name} onChange={(_, d) => setName(d.value)} /></Field>
+              <Field label="What it was for" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two">
                 <Field label="Amount (CAD)" required
                   validationState={over || pastCommitment ? "warning" : undefined}

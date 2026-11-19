@@ -258,6 +258,15 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
   phase rows, run row.
 - **Pages (project, portfolio, settings):** centred, max 1180px (1320px wide variant), 12px 24px 24px padding, 14px
   vertical rhythm. Two-column panel grids collapse to one under 1000px; KPIs go 2fr + 4×1fr, then 2 columns.
+- **Forms (dialogs and drawer sections):** title → one context line (`.gp-dialog-sub`) → fields → a foot MessageBar
+  for refusals and consequences → actions. Three roles on the theme: `--gp-form-row` 12px between field rows,
+  `--gp-form-col` 12px between paired columns, `--gp-form-group` 24px before a group that stands apart (the phase-plan
+  table, the delete zone; mark it `.gp-form-group`). Containers own the rhythm with `gap`; children carry no margins.
+  Pairs (`.gp-two`, `.gp-three`) top-align so a hint under one field never drops its neighbour; content-sized pairs
+  use `.is-code-first` (120px + rest) or `.is-wide-first` (2fr + 1fr). Dates and short codes never span a dialog.
+  Context about one field is its `hint`; about the whole form, the context line. One primary button per dialog,
+  drawer section or panel. Dialogs are 560px (760px `.gp-dialog-wide`), with a 24px gutter at any height. Under
+  640px a three-up row becomes one wide field over a pair.
 - **Spacing:** a 4px base, used mostly as 4 / 6 / 8 / 10 / 12 / 14 / 16 / 24. Odd values (6, 10, 14) are common and
   deliberate for compact density.
 - **Responsive:** desktop first. Below 1000px tables let columns size themselves and the spending table's first

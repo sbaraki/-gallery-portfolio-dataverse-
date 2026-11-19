@@ -52,7 +52,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
           <DialogBody>
             <DialogTitle>Record decision · {g.label} {g.name}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-muted">{a.total ? `${a.met + a.waived} of ${a.total} criteria met or waived.` : "No exit criteria recorded."} {a.blockers.length ? `Open: ${a.blockers.map((b) => b.name).join("; ")}.` : ""}</p>
+              <p className="gp-dialog-sub">{a.total ? `${a.met + a.waived} of ${a.total} criteria met or waived.` : "No exit criteria recorded."} {a.blockers.length ? `Open: ${a.blockers.map((b) => b.name).join("; ")}.` : ""}</p>
               <Field label="Decision" required>
                 <RadioGroup value={String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
                   {[GateDecisionValue.Approved, GateDecisionValue.Conditional, GateDecisionValue.Hold, GateDecisionValue.Recycle].map((v) => (
@@ -78,7 +78,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
               )}
             </DialogContent>
             <DialogActions>
-              <Button appearance="secondary" onClick={onCancel}>Cancel</Button>
+              <Button onClick={onCancel}>Cancel</Button>
               <Button appearance="primary" type="submit">Record decision</Button>
             </DialogActions>
           </DialogBody>

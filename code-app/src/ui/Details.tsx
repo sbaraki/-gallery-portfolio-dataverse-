@@ -214,7 +214,7 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
         <Fact label="Planned">{fmtRange(ph.start, ph.end)}</Fact>
         {plan.slip > 0 && <Fact label="Forecast">{fmtRange(plan.forecastStart, plan.forecastEnd)}</Fact>}
         {ph.baselineEnd && <Fact label="Baseline">{fmtRange(ph.baselineStart, ph.baselineEnd)}{plan.baselineSlip ? <span className="gp-rel is-overdue"> · {plan.baselineSlip} days later</span> : null}</Fact>}
-        <Fact label="Status">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "—"}</Fact>
+        {!canEdit && <Fact label="Status">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "—"}</Fact>}
         {plan.gate && a && (
           <Fact label="Closed by">
             <button className="gp-link-btn gp-inline-gate" onClick={() => onSelect({ type: "gate", id: plan.gate!.id })}>
@@ -240,7 +240,12 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
             <Button appearance="primary" disabled={!preview?.ok} onClick={() => preview?.ok && apply(`Rescheduled ${ph.name}`, preview)}>Apply</Button>
             <Button disabled={!preview} onClick={() => { setStart(ph.start ?? ""); setEnd(ph.end ?? ""); }}>Reset</Button>
           </div>
-          <Field label="Status">
+        </section>
+      )}
+      {canEdit && (
+        <section className="gp-sec">
+          <h3>Status</h3>
+          <Field label="Phase status" hint="Saved as soon as you choose.">
             <Dropdown value={RECORD_STATUS_LABEL[ph.status ?? RecordStatus.NotStarted]} selectedOptions={[String(ph.status ?? RecordStatus.NotStarted)]}
               onOptionSelect={(_, d) => {
                 const out = setPhaseStatus(plan, Number(d.optionValue));
@@ -399,14 +404,14 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
             )}
           </div>
           <div className="gp-actions">
-            <Button appearance="primary" disabled={!dirty || !!runBad || !opening} onClick={() => apply(`${permanent ? "Opening milestone" : "Public run"} for ${pr.name}`, {
+            <Button appearance={dirty ? "primary" : "secondary"} disabled={!dirty || !!runBad || !opening} onClick={() => apply(`${permanent ? "Opening milestone" : "Public run"} for ${pr.name}`, {
               ok: true, creates: [], summary: [],
               patches: [{ collection: "projects", id: pr.id, set: { opening: opening || undefined, closing: permanent ? undefined : closing || undefined }, prev: { opening: pr.opening, closing: pr.closing } }]
             })}>{permanent ? "Save milestone" : "Save run dates"}</Button>
           </div>
         </section>
       )}
-      <div className="gp-actions"><Button appearance="primary" onClick={() => onOpenProject(pr.id)}>Open project</Button></div>
+      <div className="gp-actions"><Button appearance={canEdit && dirty ? "secondary" : "primary"} onClick={() => onOpenProject(pr.id)}>Open project</Button></div>
     </div>
   );
 }

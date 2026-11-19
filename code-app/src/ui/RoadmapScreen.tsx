@@ -1,7 +1,6 @@
 /** Home: the stage-gated roadmap, the decisions strip, the side panel and the decision dialog. */
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle,
-  Dropdown, Link, MessageBar, MessageBarBody, Option, Tab, TabList, Tooltip
+  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Link, MessageBar, MessageBarBody, Option, Tab, TabList, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
@@ -17,7 +16,8 @@ import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
 import { GateMark } from "./GateMark.tsx";
-import { UndoLink, useReturnFocus } from "./bits.tsx";
+import { UndoLink } from "./bits.tsx";
+import { ConfirmDialog } from "./setupForms.tsx";
 import { escapeClosesPanel } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Timeline, type Selection } from "./Timeline.tsx";
@@ -175,7 +175,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         </footer>
       </div>
       {panel}
-      {resetting && <ResetSampleDialog onCancel={() => setResetting(false)} onReset={() => {
+      {resetting && <ConfirmDialog title="Reset the sample data?" action="Reset sample"
+        body="Edits made in this browser are cleared and the seeded portfolio is loaded again. This can't be undone."
+        onCancel={() => setResetting(false)} onConfirm={() => {
         clearPersistedUndo(); // the journal holds seed-row ids: stale undo would re-edit the fresh rows
         (ctx.source.adapter as { reset?: () => void }).reset?.();
         location.reload();
@@ -191,25 +193,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           }} />
       )}
     </div>
-  );
-}
-
-/** Confirms the one destructive action on the roadmap; closing returns focus to the link that opened it. */
-function ResetSampleDialog({ onCancel, onReset }: { onCancel(): void; onReset(): void }) {
-  useReturnFocus();
-  return (
-    <Dialog open modalType="alert" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
-      <DialogSurface className="gp-dialog">
-        <DialogBody>
-          <DialogTitle>Reset the sample data?</DialogTitle>
-          <DialogContent>Edits made in this browser are cleared and the seeded portfolio is loaded again. This can't be undone.</DialogContent>
-          <DialogActions>
-            <Button appearance="secondary" onClick={onCancel}>Cancel</Button>
-            <Button className="gp-btn-danger" onClick={onReset}>Reset sample</Button>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </Dialog>
   );
 }
 
