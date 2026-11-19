@@ -40,7 +40,9 @@
       "status": 100000003,
       "start": "2026-03-02",
       "end": "2026-05-29",
-      "progress": 100
+      "progress": 100,
+      "opening": "2026-10-17",
+      "closing": "2027-04-25"
     },
     {
       "id": "gal-408",
@@ -50,7 +52,9 @@
       "start": "2026-09-28",
       "end": "2027-01-29",
       "baselineEnd": "2026-12-18",
-      "progress": 64
+      "progress": 64,
+      "opening": "2027-02-12",
+      "closing": "2027-08-29"
     },
     {
       "id": "gal-e214",
@@ -59,7 +63,8 @@
       "status": 100000003,
       "start": "2026-04-06",
       "end": "2026-08-14",
-      "progress": 100
+      "progress": 100,
+      "opening": "2026-10-03"
     },
     {
       "id": "gal-e308",
@@ -68,7 +73,9 @@
       "status": 100000001,
       "start": "2026-08-17",
       "end": "2026-11-27",
-      "progress": 82
+      "progress": 82,
+      "opening": "2026-12-12",
+      "closing": "2027-06-13"
     },
     {
       "id": "gal-sga",
@@ -77,7 +84,9 @@
       "status": 100000003,
       "start": "2026-04-20",
       "end": "2026-07-31",
-      "progress": 100
+      "progress": 100,
+      "opening": "2027-01-23",
+      "closing": "2027-07-11"
     },
     {
       "id": "gal-vis",
@@ -87,7 +96,8 @@
       "start": "2026-08-03",
       "end": "2027-02-26",
       "baselineEnd": "2026-12-24",
-      "progress": 45
+      "progress": 45,
+      "opening": "2027-06-12"
     }
   ],
   "projects": [
@@ -192,12 +202,328 @@
       "budget": 88000
     }
   ],
+  "phases": [
+    {
+      "id": "ph-205-1",
+      "name": "Design development",
+      "galleryId": "gal-205",
+      "sequence": 1,
+      "start": "2026-03-02",
+      "end": "2026-05-29",
+      "status": 100000003
+    },
+    {
+      "id": "ph-205-2",
+      "name": "Fabrication",
+      "galleryId": "gal-205",
+      "sequence": 2,
+      "start": "2026-06-01",
+      "end": "2026-08-14",
+      "status": 100000003
+    },
+    {
+      "id": "ph-205-3",
+      "name": "Installation",
+      "galleryId": "gal-205",
+      "sequence": 3,
+      "start": "2026-08-17",
+      "end": "2026-10-09",
+      "status": 100000003
+    },
+    {
+      "id": "ph-408-1",
+      "name": "Design development",
+      "galleryId": "gal-408",
+      "sequence": 1,
+      "start": "2026-04-06",
+      "end": "2026-06-26",
+      "status": 100000003
+    },
+    {
+      "id": "ph-408-2",
+      "name": "Fabrication",
+      "galleryId": "gal-408",
+      "sequence": 2,
+      "start": "2026-06-29",
+      "end": "2026-09-25",
+      "status": 100000003
+    },
+    {
+      "id": "ph-408-3",
+      "name": "Installation",
+      "galleryId": "gal-408",
+      "sequence": 3,
+      "start": "2026-09-28",
+      "end": "2027-01-29",
+      "baselineStart": "2026-09-28",
+      "baselineEnd": "2026-12-18",
+      "status": 100000001
+    },
+    {
+      "id": "ph-e214-1",
+      "name": "Design development",
+      "galleryId": "gal-e214",
+      "sequence": 1,
+      "start": "2026-02-02",
+      "end": "2026-04-03",
+      "status": 100000003
+    },
+    {
+      "id": "ph-e214-2",
+      "name": "Fabrication",
+      "galleryId": "gal-e214",
+      "sequence": 2,
+      "start": "2026-04-06",
+      "end": "2026-08-14",
+      "status": 100000003
+    },
+    {
+      "id": "ph-e214-3",
+      "name": "Installation",
+      "galleryId": "gal-e214",
+      "sequence": 3,
+      "start": "2026-08-17",
+      "end": "2026-09-25",
+      "status": 100000003
+    },
+    {
+      "id": "ph-e308-1",
+      "name": "Design development",
+      "galleryId": "gal-e308",
+      "sequence": 1,
+      "start": "2026-05-04",
+      "end": "2026-06-26",
+      "status": 100000003
+    },
+    {
+      "id": "ph-e308-2",
+      "name": "Fabrication",
+      "galleryId": "gal-e308",
+      "sequence": 2,
+      "start": "2026-06-29",
+      "end": "2026-08-14",
+      "status": 100000003
+    },
+    {
+      "id": "ph-e308-3",
+      "name": "Installation",
+      "galleryId": "gal-e308",
+      "sequence": 3,
+      "start": "2026-08-17",
+      "end": "2026-12-08",
+      "status": 100000001
+    },
+    {
+      "id": "ph-sga-1",
+      "name": "Design development",
+      "galleryId": "gal-sga",
+      "sequence": 1,
+      "start": "2026-04-20",
+      "end": "2026-07-31",
+      "status": 100000003
+    },
+    {
+      "id": "ph-sga-2",
+      "name": "Fabrication",
+      "galleryId": "gal-sga",
+      "sequence": 2,
+      "start": "2026-08-03",
+      "end": "2026-10-30",
+      "status": 100000002
+    },
+    {
+      "id": "ph-sga-3",
+      "name": "Installation",
+      "galleryId": "gal-sga",
+      "sequence": 3,
+      "start": "2026-11-02",
+      "end": "2027-01-15",
+      "status": 100000000
+    },
+    {
+      "id": "ph-vis-1",
+      "name": "Design development",
+      "galleryId": "gal-vis",
+      "sequence": 1,
+      "start": "2026-08-03",
+      "end": "2026-10-30",
+      "status": 100000003
+    },
+    {
+      "id": "ph-vis-2",
+      "name": "Fabrication",
+      "galleryId": "gal-vis",
+      "sequence": 2,
+      "start": "2026-11-02",
+      "end": "2027-02-26",
+      "baselineStart": "2026-11-02",
+      "baselineEnd": "2026-12-24",
+      "status": 100000001
+    },
+    {
+      "id": "ph-vis-3",
+      "name": "Installation",
+      "galleryId": "gal-vis",
+      "sequence": 3,
+      "start": "2027-03-01",
+      "end": "2027-05-28",
+      "status": 100000000
+    }
+  ],
   "gates": [
+    {
+      "id": "gate-205-g2",
+      "name": "Fabrication gate",
+      "label": "G2",
+      "galleryId": "gal-205",
+      "phaseId": "ph-205-2",
+      "due": "2026-08-14",
+      "status": 100000002,
+      "decision": 100000000,
+      "decisionDate": "2026-08-13",
+      "decisionBy": "2026-08-13 · Exhibitions committee",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-205-g3",
+      "name": "Opening readiness gate",
+      "label": "G3",
+      "galleryId": "gal-205",
+      "phaseId": "ph-205-3",
+      "due": "2026-10-09",
+      "status": 100000002,
+      "decision": 100000000,
+      "decisionDate": "2026-10-08",
+      "decisionBy": "2026-10-08 · Director",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-408-g1",
+      "name": "Design development gate",
+      "label": "G1",
+      "galleryId": "gal-408",
+      "phaseId": "ph-408-1",
+      "due": "2026-06-26",
+      "status": 100000002,
+      "decision": 100000000,
+      "decisionDate": "2026-06-25",
+      "decisionBy": "2026-06-25 · Exhibitions committee",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-408-g2",
+      "name": "Fabrication gate",
+      "label": "G2",
+      "galleryId": "gal-408",
+      "phaseId": "ph-408-2",
+      "due": "2026-09-25",
+      "status": 100000002,
+      "decision": 100000001,
+      "decisionDate": "2026-09-24",
+      "decisionBy": "2026-09-24 · Exhibitions committee",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-e214-g1",
+      "name": "Design development gate",
+      "label": "G1",
+      "galleryId": "gal-e214",
+      "phaseId": "ph-e214-1",
+      "due": "2026-04-03",
+      "status": 100000002,
+      "decision": 100000000,
+      "decisionDate": "2026-04-02",
+      "decisionBy": "2026-04-02 · Exhibitions committee",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-e214-g3",
+      "name": "Opening readiness gate",
+      "label": "G3",
+      "galleryId": "gal-e214",
+      "phaseId": "ph-e214-3",
+      "due": "2026-09-25",
+      "status": 100000002,
+      "decision": 100000000,
+      "decisionDate": "2026-09-24",
+      "decisionBy": "2026-09-24 · Director",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-e308-g1",
+      "name": "Design development gate",
+      "label": "G1",
+      "galleryId": "gal-e308",
+      "phaseId": "ph-e308-1",
+      "due": "2026-06-26",
+      "status": 100000002,
+      "decision": 100000000,
+      "decisionDate": "2026-06-26",
+      "decisionBy": "2026-06-26 · Exhibitions committee",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-e308-g2",
+      "name": "Fabrication gate",
+      "label": "G2",
+      "galleryId": "gal-e308",
+      "phaseId": "ph-e308-2",
+      "due": "2026-08-14",
+      "status": 100000002,
+      "decision": 100000000,
+      "decisionDate": "2026-08-14",
+      "decisionBy": "2026-08-14 · Exhibitions committee",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-sga-g2",
+      "name": "Fabrication gate",
+      "label": "G2",
+      "galleryId": "gal-sga",
+      "phaseId": "ph-sga-2",
+      "due": "2026-10-30",
+      "status": 100000001,
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-sga-g3",
+      "name": "Opening readiness gate",
+      "label": "G3",
+      "galleryId": "gal-sga",
+      "phaseId": "ph-sga-3",
+      "due": "2027-01-15",
+      "status": 100000000,
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-vis-g1",
+      "name": "Design development gate",
+      "label": "G1",
+      "galleryId": "gal-vis",
+      "phaseId": "ph-vis-1",
+      "due": "2026-10-30",
+      "status": 100000002,
+      "decision": 100000001,
+      "decisionDate": "2026-10-29",
+      "decisionBy": "2026-10-29 · Exhibitions committee",
+      "forum": "Exhibitions committee"
+    },
+    {
+      "id": "gate-vis-g3",
+      "name": "Opening readiness gate",
+      "label": "G3",
+      "galleryId": "gal-vis",
+      "phaseId": "ph-vis-3",
+      "due": "2027-05-28",
+      "status": 100000000,
+      "forum": "Exhibitions committee"
+    },
     {
       "id": "gate-205",
       "name": "Design development gate",
       "label": "G1",
       "galleryId": "gal-205",
+      "phaseId": "ph-205-1",
       "due": "2026-05-29",
       "status": 100000002,
       "readiness": 100,
@@ -212,6 +538,7 @@
       "name": "Installation readiness gate",
       "label": "G3",
       "galleryId": "gal-408",
+      "phaseId": "ph-408-3",
       "due": "2027-01-29",
       "status": 100000001,
       "readiness": 68,
@@ -223,6 +550,7 @@
       "name": "Fabrication gate",
       "label": "G2",
       "galleryId": "gal-e214",
+      "phaseId": "ph-e214-2",
       "due": "2026-08-14",
       "status": 100000002,
       "readiness": 100,
@@ -237,6 +565,7 @@
       "name": "Opening readiness gate",
       "label": "G3",
       "galleryId": "gal-e308",
+      "phaseId": "ph-e308-3",
       "due": "2026-12-08",
       "status": 100000001,
       "readiness": 74,
@@ -248,6 +577,7 @@
       "name": "Design development gate",
       "label": "G1",
       "galleryId": "gal-sga",
+      "phaseId": "ph-sga-1",
       "due": "2026-07-31",
       "status": 100000002,
       "readiness": 100,
@@ -262,10 +592,441 @@
       "name": "Build completion gate",
       "label": "G2",
       "galleryId": "gal-vis",
+      "phaseId": "ph-vis-2",
       "due": "2027-02-26",
       "status": 100000000,
       "forum": "Exhibitions committee · Feb 26, 2027, 09:00",
       "criteriaNote": "Fit-out phase 1 complete · Environmental plant commissioned · Object handling route signed off"
+    }
+  ],
+  "gateCriteria": [
+    {
+      "id": "cr-205-1",
+      "name": "Concept design approved by curatorial panel",
+      "gateId": "gate-205",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-205-2",
+      "name": "Interpretation plan signed off",
+      "gateId": "gate-205",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-205-3",
+      "name": "Budget confirmed at $60,000",
+      "gateId": "gate-205",
+      "sequence": 3,
+      "status": 100000001
+    },
+    {
+      "id": "cr-205-g2-1",
+      "name": "Casework fabricated and inspected",
+      "gateId": "gate-205-g2",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-205-g2-2",
+      "name": "Mounts signed off by registrar",
+      "gateId": "gate-205-g2",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-205-g3-1",
+      "name": "Snag list: zero critical items",
+      "gateId": "gate-205-g3",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-205-g3-2",
+      "name": "Front-of-house briefed",
+      "gateId": "gate-205-g3",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-205-g3-3",
+      "name": "Security & insurance sign-off",
+      "gateId": "gate-205-g3",
+      "sequence": 3,
+      "status": 100000001
+    },
+    {
+      "id": "cr-408-g1-1",
+      "name": "Concept design approved by curatorial panel",
+      "gateId": "gate-408-g1",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-408-g1-2",
+      "name": "Loans list confirmed",
+      "gateId": "gate-408-g1",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-408-g2-1",
+      "name": "Casework fabricated",
+      "gateId": "gate-408-g2",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-408-g2-2",
+      "name": "AV hardware ordered",
+      "gateId": "gate-408-g2",
+      "sequence": 2,
+      "status": 100000003,
+      "evidence": "Order placed; delivery date confirmed later (condition of the go)"
+    },
+    {
+      "id": "cr-408-1",
+      "name": "Visitor pilot NPS of 45 or higher",
+      "gateId": "gate-408",
+      "sequence": 1,
+      "status": 100000001,
+      "evidence": "NPS 48"
+    },
+    {
+      "id": "cr-408-2",
+      "name": "Snag list: zero critical items",
+      "gateId": "gate-408",
+      "sequence": 2,
+      "status": 100000000
+    },
+    {
+      "id": "cr-408-3",
+      "name": "Operations & maintenance manual",
+      "gateId": "gate-408",
+      "sequence": 3,
+      "status": 100000002,
+      "evidence": "2 of 5 sections"
+    },
+    {
+      "id": "cr-408-4",
+      "name": "Security & insurance sign-off",
+      "gateId": "gate-408",
+      "sequence": 4,
+      "status": 100000001
+    },
+    {
+      "id": "cr-408-5",
+      "name": "Gallery readiness 80%",
+      "gateId": "gate-408",
+      "sequence": 5,
+      "status": 100000000,
+      "evidence": "72% today"
+    },
+    {
+      "id": "cr-e214-g1-1",
+      "name": "Court layout approved",
+      "gateId": "gate-e214-g1",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e214-1",
+      "name": "All mounts fabricated and signed off by registrar",
+      "gateId": "gate-e214",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e214-2",
+      "name": "Courtyard environmental checks passed",
+      "gateId": "gate-e214",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e214-g3-1",
+      "name": "Plinths installed and levelled",
+      "gateId": "gate-e214-g3",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e214-g3-2",
+      "name": "Visitor route signed off",
+      "gateId": "gate-e214-g3",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e308-g1-1",
+      "name": "Interactive concepts tested",
+      "gateId": "gate-e308-g1",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e308-g2-1",
+      "name": "Prototype kiosks built",
+      "gateId": "gate-e308-g2",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e308-g2-2",
+      "name": "Content scripts approved",
+      "gateId": "gate-e308-g2",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e308-1",
+      "name": "Interactive uptime 99.5% in soak tests",
+      "gateId": "gate-e308",
+      "sequence": 1,
+      "status": 100000000,
+      "evidence": "99.1%"
+    },
+    {
+      "id": "cr-e308-2",
+      "name": "Front-of-house walkthrough complete",
+      "gateId": "gate-e308",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e308-3",
+      "name": "Media content QC 100%",
+      "gateId": "gate-e308",
+      "sequence": 3,
+      "status": 100000001
+    },
+    {
+      "id": "cr-e308-4",
+      "name": "Gallery readiness 80%",
+      "gateId": "gate-e308",
+      "sequence": 4,
+      "status": 100000000,
+      "evidence": "74% today"
+    },
+    {
+      "id": "cr-sga-1",
+      "name": "Light levels certified for works on paper",
+      "gateId": "gate-sga",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-sga-2",
+      "name": "Layout approved by collections committee",
+      "gateId": "gate-sga",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-sga-g2-1",
+      "name": "Casework fabricated",
+      "gateId": "gate-sga-g2",
+      "sequence": 1,
+      "status": 100000002,
+      "evidence": "Supplier in administration; re-tender issued Nov 4"
+    },
+    {
+      "id": "cr-sga-g2-2",
+      "name": "Lighting fixtures delivered",
+      "gateId": "gate-sga-g2",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "cr-sga-g2-3",
+      "name": "Environmental readings in range",
+      "gateId": "gate-sga-g2",
+      "sequence": 3,
+      "status": 100000000
+    },
+    {
+      "id": "cr-sga-g3-1",
+      "name": "Works on paper installed",
+      "gateId": "gate-sga-g3",
+      "sequence": 1,
+      "status": 100000000
+    },
+    {
+      "id": "cr-sga-g3-2",
+      "name": "Light levels certified",
+      "gateId": "gate-sga-g3",
+      "sequence": 2,
+      "status": 100000000
+    },
+    {
+      "id": "cr-vis-g1-1",
+      "name": "Storage layout approved",
+      "gateId": "gate-vis-g1",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "cr-vis-g1-2",
+      "name": "Handling route surveyed",
+      "gateId": "gate-vis-g1",
+      "sequence": 2,
+      "status": 100000003,
+      "evidence": "Re-survey is a condition of the go"
+    },
+    {
+      "id": "cr-vis-1",
+      "name": "Fit-out phase 1 complete",
+      "gateId": "gate-vis",
+      "sequence": 1,
+      "status": 100000000
+    },
+    {
+      "id": "cr-vis-2",
+      "name": "Environmental plant commissioned",
+      "gateId": "gate-vis",
+      "sequence": 2,
+      "status": 100000000
+    },
+    {
+      "id": "cr-vis-3",
+      "name": "Object handling route signed off",
+      "gateId": "gate-vis",
+      "sequence": 3,
+      "status": 100000000
+    },
+    {
+      "id": "cr-vis-g3-1",
+      "name": "Visible storage cases loaded",
+      "gateId": "gate-vis-g3",
+      "sequence": 1,
+      "status": 100000000
+    },
+    {
+      "id": "cr-vis-g3-2",
+      "name": "Visitor route signed off",
+      "gateId": "gate-vis-g3",
+      "sequence": 2,
+      "status": 100000000
+    }
+  ],
+  "gateDecisions": [
+    {
+      "id": "log-gate-205",
+      "name": "G1 approved",
+      "gateId": "gate-205",
+      "decision": 100000000,
+      "date": "2026-05-27",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-205-g2",
+      "name": "G2 approved",
+      "gateId": "gate-205-g2",
+      "decision": 100000000,
+      "date": "2026-08-13",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-205-g3",
+      "name": "G3 approved",
+      "gateId": "gate-205-g3",
+      "decision": 100000000,
+      "date": "2026-10-08",
+      "by": "Director",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-408-g1",
+      "name": "G1 approved",
+      "gateId": "gate-408-g1",
+      "decision": 100000000,
+      "date": "2026-06-25",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-408-g2",
+      "name": "G2 conditional go",
+      "gateId": "gate-408-g2",
+      "decision": 100000001,
+      "date": "2026-09-24",
+      "by": "Exhibitions committee",
+      "rationale": "Go, on condition that AV hardware lead times are confirmed before installation starts."
+    },
+    {
+      "id": "log-gate-e214-g1",
+      "name": "G1 approved",
+      "gateId": "gate-e214-g1",
+      "decision": 100000000,
+      "date": "2026-04-02",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-e214",
+      "name": "G2 approved",
+      "gateId": "gate-e214",
+      "decision": 100000000,
+      "date": "2026-08-12",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-e214-g3",
+      "name": "G3 approved",
+      "gateId": "gate-e214-g3",
+      "decision": 100000000,
+      "date": "2026-09-24",
+      "by": "Director",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-e308-g1",
+      "name": "G1 approved",
+      "gateId": "gate-e308-g1",
+      "decision": 100000000,
+      "date": "2026-06-26",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-e308-g2",
+      "name": "G2 approved",
+      "gateId": "gate-e308-g2",
+      "decision": 100000000,
+      "date": "2026-08-14",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-sga",
+      "name": "G1 approved",
+      "gateId": "gate-sga",
+      "decision": 100000000,
+      "date": "2026-07-29",
+      "by": "Exhibitions committee",
+      "rationale": "All exit criteria met."
+    },
+    {
+      "id": "log-gate-sga-g2",
+      "name": "G2 hold",
+      "gateId": "gate-sga-g2",
+      "decision": 100000002,
+      "date": "2026-10-30",
+      "by": "Exhibitions committee",
+      "rationale": "Hold: casework supplier entered administration. Re-tender and return in four weeks."
+    },
+    {
+      "id": "log-gate-vis-g1",
+      "name": "G1 conditional go",
+      "gateId": "gate-vis-g1",
+      "decision": 100000001,
+      "date": "2026-10-29",
+      "by": "Exhibitions committee",
+      "rationale": "Go, on condition that the object handling route is re-surveyed before fit-out."
     }
   ],
   "raidItems": [

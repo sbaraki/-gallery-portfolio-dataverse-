@@ -28,6 +28,11 @@
           "logicalName": "muse_project",
           "isHidden": false
         },
+        "muse_phases": {
+          "entitySetName": "muse_phases",
+          "logicalName": "muse_phase",
+          "isHidden": false
+        },
         "muse_gates": {
           "entitySetName": "muse_gates",
           "logicalName": "muse_gate",
@@ -46,6 +51,16 @@
         "muse_expenselines": {
           "entitySetName": "muse_expenselines",
           "logicalName": "muse_expenseline",
+          "isHidden": false
+        },
+        "muse_gatecriterions": {
+          "entitySetName": "muse_gatecriterions",
+          "logicalName": "muse_gatecriterion",
+          "isHidden": false
+        },
+        "muse_gatedecisionlogs": {
+          "entitySetName": "muse_gatedecisionlogs",
+          "logicalName": "muse_gatedecisionlog",
           "isHidden": false
         }
       },

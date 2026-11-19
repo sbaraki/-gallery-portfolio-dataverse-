@@ -1,0 +1,46 @@
+/** "Decisions due": each gallery's current gate as a card, overdue and on-hold first. The roadmap's agenda. */
+import { fmtDay, relDays } from "../domain/dates.ts";
+import type { GateAgendaItem } from "../domain/stageGate.ts";
+import { CriteriaBar, GateMark } from "./GateMark.tsx";
+import type { Selection } from "./Timeline.tsx";
+
+export function DecisionsStrip({ items, selection, onSelect }: { items: GateAgendaItem[]; selection: Selection; onSelect(s: Selection): void }) {
+  if (!items.length) return null;
+  return (
+    <section className="gp-strip" aria-label="Gate decisions due">
+      <h2 className="gp-strip-title">Decisions due <span>{items.length}</span></h2>
+      <ol className="gp-strip-list">
+        {items.map(({ gallery, plan, programme }) => {
+          const g = plan.gate!;
+          const a = plan.assessment!;
+          const sel = selection?.type === "gate" && selection.id === g.id;
+          const due = plan.gateForecast !== g.due && a.state !== "overdue" ? plan.gateForecast : g.due;
+          const next = programme.phases[plan.index + 1];
+          const unlocks = next ? next.phase.name : gallery.opening ? `opening ${fmtDay(gallery.opening, true)}` : undefined;
+          return (
+            <li key={g.id}>
+              <button className={"gp-card is-" + a.state + (sel ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}>
+                <span className="gp-card-head">
+                  <GateMark state={a.state} readiness={a.readiness} size={16} />
+                  <b>{g.label ?? "Gate"}</b>
+                  <span className="gp-card-gallery">{shortName(gallery.name)}</span>
+                  <span className={"gp-card-when is-" + a.state}>{relDays(a.daysToDecision ?? 0)}</span>
+                </span>
+                <span className="gp-card-name">{g.name}</span>
+                <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
+                <span className="gp-card-verdict">{a.state === "hold" ? "On hold. " : ""}{a.total ? `${a.met + a.waived} of ${a.total} criteria met` : "No criteria recorded"}{a.notMet ? ` · ${a.notMet} not met` : ""}</span>
+                <span className="gp-card-foot">
+                  {fmtDay(due, true)}{unlocks ? <> · unlocks <b>{unlocks}</b></> : null}
+                  {programme.opening?.atRisk && <em className="gp-card-risk">Opening at risk</em>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** "Gallery 408 · Special Exhibitions" → "Gallery 408". */
+export const shortName = (n: string) => n.split(" · ")[0];

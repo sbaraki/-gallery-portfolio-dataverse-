@@ -22,7 +22,10 @@ const out = {
   locations: [],
   galleries: [],
   projects: [],
+  phases: [],
   gates: [],
+  gateCriteria: [],
+  gateDecisions: [],
   raidItems: [],
   expenses: [],
   expenseLines: []
@@ -41,7 +44,27 @@ for (const r of seed) {
       out.galleries.push({
         id: r.tag, name: d.muse_name, locationId: ref(d["muse_LocationId@odata.bind"]),
         status: n(d.muse_status), start: s(d.muse_start), end: s(d.muse_end),
-        baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend), progress: n(d.muse_progress)
+        baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend), progress: n(d.muse_progress),
+        opening: s(d.muse_opening), closing: s(d.muse_closing)
+      });
+      break;
+    case "muse_phases":
+      out.phases.push({
+        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_GalleryId@odata.bind"]), sequence: n(d.muse_sequence),
+        start: s(d.muse_start), end: s(d.muse_end), baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend),
+        status: n(d.muse_status)
+      });
+      break;
+    case "muse_gatecriterions":
+      out.gateCriteria.push({
+        id: r.tag, name: d.muse_name, gateId: ref(d["muse_GateId@odata.bind"]), sequence: n(d.muse_sequence),
+        status: n(d.muse_criterionstatus), evidence: s(d.muse_evidence)
+      });
+      break;
+    case "muse_gatedecisionlogs":
+      out.gateDecisions.push({
+        id: r.tag, name: d.muse_name, gateId: ref(d["muse_GateId@odata.bind"]), decision: n(d.muse_decision),
+        date: s(d.muse_decisiondate), by: s(d.muse_decidedby), rationale: s(d.muse_rationale)
       });
       break;
     case "muse_projects":
@@ -55,6 +78,7 @@ for (const r of seed) {
     case "muse_gates":
       out.gates.push({
         id: r.tag, name: d.muse_name, label: s(d.muse_label), galleryId: ref(d["muse_GalleryId@odata.bind"]),
+        phaseId: ref(d["muse_PhaseId@odata.bind"]),
         due: s(d.muse_scheduledate), status: n(d.muse_gatestatus), readiness: n(d.muse_readiness),
         decision: n(d.muse_gatedecision), decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby),
         forum: s(d.muse_forum), criteriaNote: s(d.muse_criterianote)
@@ -91,6 +115,12 @@ const problems = [];
 for (const g of out.galleries) if (!locIds.has(g.locationId)) problems.push("gallery " + g.id + " -> unknown location " + g.locationId);
 for (const p of out.projects) if (!galIds.has(p.galleryId)) problems.push("project " + p.id + " -> unknown gallery " + p.galleryId);
 for (const g of out.gates) if (!galIds.has(g.galleryId)) problems.push("gate " + g.id + " -> unknown gallery " + g.galleryId);
+const phIds = new Set(out.phases.map((p) => p.id));
+const gateIds = new Set(out.gates.map((g) => g.id));
+for (const p of out.phases) if (!galIds.has(p.galleryId)) problems.push("phase " + p.id + " -> unknown gallery " + p.galleryId);
+for (const g of out.gates) if (g.phaseId && !phIds.has(g.phaseId)) problems.push("gate " + g.id + " -> unknown phase " + g.phaseId);
+for (const c of out.gateCriteria) if (!gateIds.has(c.gateId)) problems.push("criterion " + c.id + " -> unknown gate " + c.gateId);
+for (const l of out.gateDecisions) if (!gateIds.has(l.gateId)) problems.push("gate decision " + l.id + " -> unknown gate " + l.gateId);
 const prjIds = new Set(out.projects.map((p) => p.id));
 const expIds = new Set(out.expenses.map((e) => e.id));
 for (const r of out.raidItems) if (!prjIds.has(r.projectId)) problems.push("raid item " + r.id + " -> unknown project " + r.projectId);
@@ -107,6 +137,7 @@ const target = join(dataDir, "portfolio.json");
 writeFileSync(target, JSON.stringify(out, null, 2) + "\n");
 console.log(
   "wrote " + target + ": " + out.locations.length + " locations, " + out.galleries.length +
-  " galleries, " + out.projects.length + " projects, " + out.gates.length + " gates, " +
+  " galleries, " + out.phases.length + " phases, " + out.projects.length + " projects, " + out.gates.length + " gates, " +
+  out.gateCriteria.length + " criteria, " + out.gateDecisions.length + " gate decisions, " +
   out.raidItems.length + " RAID items, " + out.expenses.length + " expenses, " + out.expenseLines.length + " expense lines"
 );

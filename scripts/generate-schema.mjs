@@ -143,6 +143,27 @@ for (const t of model.tables) {
   });
 }
 
+// 2b. Columns, one op each. A table that already exists is skipped whole by its op above, so a column
+// added to model.json later only reaches Dataverse through these (each skips when already present).
+for (const t of model.tables) {
+  for (const a of t.attributes) {
+    const body = attributePayload(a);
+    if (a.type === 'choice') {
+      // A standalone attribute binds its global choice by reference, not by the inline OptionSet.
+      delete body.OptionSet;
+      body['GlobalOptionSet@odata.bind'] = `/GlobalOptionSetDefinitions(Name='${a.optionSet}')`;
+    }
+    ops.push({
+      type: 'column',
+      label: `Column ${a.schemaName} on ${t.schemaName}`,
+      checkPath: `${API}/EntityDefinitions(LogicalName='${t.schemaName}')/Attributes(LogicalName='${a.schemaName.toLowerCase()}')?$select=LogicalName`,
+      checkNeedle: a.schemaName.toLowerCase(),
+      path: `${API}/EntityDefinitions(LogicalName='${t.schemaName}')/Attributes`,
+      body
+    });
+  }
+}
+
 // 3. Relationships (lookups created via deep-insert)
 for (const r of model.relationships) {
   const cascade = r.cascade
@@ -194,5 +215,6 @@ writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), a
 console.log(`Generated ${ops.length} operations -> ${outPath}`);
 console.log(`  choices:       ${ops.filter((o) => o.type === 'choice').length}`);
 console.log(`  tables:        ${ops.filter((o) => o.type === 'table').length}`);
+console.log(`  columns:       ${ops.filter((o) => o.type === 'column').length}`);
 console.log(`  relationships: ${ops.filter((o) => o.type === 'relationship').length}`);
 console.log(`  publish:       ${ops.filter((o) => o.type === 'publish').length}`);

@@ -66,9 +66,10 @@ test("stackTiers: overlapping chips move to the next tier", () => {
 test("agenda: open gates soonest first, decided latest first, at-risk rows", () => {
   const today = Date.UTC(2026, 10, 18);
   const a = agenda(real, real.gates, allRows, today);
-  assert.deepEqual(a.next.map((x) => x.gate.id), ["gate-e308", "gate-408", "gate-vis"]);
-  assert.equal(a.next[0].days, 20);
-  assert.deepEqual(a.decided.map((x) => x.gate.id), ["gate-e214", "gate-sga", "gate-205"]);
+  assert.deepEqual(a.next.map((x) => x.gate.id), ["gate-sga-g2", "gate-e308", "gate-sga-g3", "gate-408", "gate-vis", "gate-vis-g3"]);
+  assert.equal(a.next[0].days, -19, "an overdue gate comes first");
+  assert.equal(a.next[1].days, 20);
+  assert.deepEqual(a.decided.map((x) => x.gate.id).slice(0, 4), ["gate-vis-g1", "gate-205-g3", "gate-408-g2", "gate-e214-g3"]);
   assert.ok(a.atRisk.length > 0 && a.atRisk.every((r) => r.status === 100000002));
 });
 
@@ -83,7 +84,7 @@ test("relDays wording", () => {
 test("toCSV: header + one line per row and per gate, with escaping", () => {
   const csv = toCSV(real);
   const lines = csv.trim().split("\n");
-  assert.equal(lines.length, 1 + 19 + 6);
+  assert.equal(lines.length, 1 + 19 + 18);
   assert.equal(lines[0], "type,name,parent,status,start,end,baseline_start,baseline_end,progress,budget,due,readiness,label");
   assert.ok(lines.some((l) => l.startsWith("gate,Installation readiness gate,Gallery 408")));
   const data = JSON.parse(readFileSync(new URL("../data/portfolio.json", import.meta.url), "utf8"));

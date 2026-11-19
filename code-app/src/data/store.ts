@@ -1,0 +1,119 @@
+/**
+ * App state: the portfolio, its save state, undo. Changes are applied optimistically and written through the adapter
+ * one record at a time; a failed write rolls the whole change back and says what failed.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { DataAdapter } from "../dataverse.js";
+import { normalizePortfolio, type Collection, type Portfolio } from "../domain/types.ts";
+import type { Changes, Patch } from "../domain/stageGate.ts";
+
+export type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; label: string } | { kind: "error"; message: string };
+
+interface Applied { label: string; patches: Patch[]; creates: { collection: Collection; record: Record<string, unknown> }[] }
+const createdOf = (a: Applied) => a.creates.map((c) => ({ collection: c.collection, id: String(c.record.id) }));
+
+type Rows = Record<string, Array<Record<string, unknown>>>;
+
+function applyLocal(data: Portfolio, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[] = []): Portfolio {
+  const next = { ...data } as unknown as Rows;
+  const touched = new Set<string>();
+  const copy = (c: string) => { if (!touched.has(c)) { next[c] = [...next[c]]; touched.add(c); } return next[c]; };
+  for (const p of patches) {
+    const rows = copy(p.collection);
+    const i = rows.findIndex((r) => r.id === p.id);
+    if (i < 0) continue;
+    const row = { ...rows[i] };
+    for (const [k, v] of Object.entries(p.set)) if (v === undefined) delete row[k]; else row[k] = v;
+    rows[i] = row;
+  }
+  for (const c of creates) copy(c.collection).push(c.record);
+  for (const r of removes) { const rows = copy(r.collection); const i = rows.findIndex((x) => x.id === r.id); if (i >= 0) rows.splice(i, 1); }
+  return next as unknown as Portfolio;
+}
+
+/** undefined -> null so the adapter clears the column. */
+const forWrite = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === undefined ? null : v]));
+
+export function useStore(adapter: DataAdapter) {
+  const [data, setData] = useState<Portfolio | undefined>();
+  const [loadError, setLoadError] = useState<(Error & { hint?: string }) | undefined>();
+  const [save, setSave] = useState<SaveState>({ kind: "idle" });
+  const [undoStack, setUndoStack] = useState<Applied[]>([]);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const queue = useRef(Promise.resolve());
+
+  const load = useCallback(async () => {
+    setLoadError(undefined);
+    try {
+      const d = await adapter.load();
+      setData(normalizePortfolio(d as never));
+    } catch (e) {
+      setLoadError(e as Error);
+    }
+  }, [adapter]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const write = useCallback((label: string, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[], onDone: (ok: boolean) => void) => {
+    queue.current = queue.current.then(async () => {
+      setSave({ kind: "saving" });
+      try {
+        for (const r of removes) await adapter.remove(r.collection, r.id);
+        for (const p of patches) await adapter.update(p.collection, p.id, forWrite(p.set as Record<string, unknown>));
+        for (const c of creates) {
+          const { id, ...rest } = c.record;
+          const res = await adapter.create(c.collection, adapter.kind === "sample" ? c.record : rest);
+          // Dataverse issues its own key: swap the temporary id so later edits and undo target the real row.
+          if (res?.id && res.id !== id) {
+            setData((d) => d && swapId(d, c.collection, String(id), res.id));
+            c.record.id = res.id;
+          }
+        }
+        setSave({ kind: "saved", label });
+        onDone(true);
+      } catch (e) {
+        setSave({ kind: "error", message: (e as Error).message });
+        onDone(false);
+      }
+    });
+  }, [adapter]);
+
+  /** Apply an outcome from the stage-gate rules. Returns false when nothing was applied. */
+  const apply = useCallback((label: string, change: Changes) => {
+    const d = dataRef.current;
+    if (!d) return false;
+    const creates = change.creates.map((c) => ({ collection: c.collection as Collection, record: c.record }));
+    setData(applyLocal(d, change.patches, creates));
+    const entry: Applied = { label, patches: change.patches, creates };
+    write(label, change.patches, creates, [], (ok) => {
+      if (ok) setUndoStack((s) => [...s.slice(-49), entry]);
+      else setData((cur) => cur && applyLocal(cur, change.patches.map(invert), [], createdOf(entry)));
+    });
+    return true;
+  }, [write]);
+
+  const undo = useCallback(() => {
+    const last = undoStack[undoStack.length - 1];
+    const d = dataRef.current;
+    if (!last || !d) return;
+    setUndoStack((s) => s.slice(0, -1));
+    const inverse = [...last.patches].reverse().map(invert);
+    setData(applyLocal(d, inverse, [], createdOf(last)));
+    write(`Undid: ${last.label}`, inverse, [], createdOf(last), (ok) => {
+      if (!ok) { setData((cur) => cur && applyLocal(cur, last.patches, last.creates)); setUndoStack((s) => [...s, last]); }
+    });
+  }, [undoStack, write]);
+
+  return { data, loadError, load, save, apply, undo, canUndo: undoStack.length > 0, undoLabel: undoStack[undoStack.length - 1]?.label };
+}
+
+const invert = (p: Patch): Patch => ({ ...p, set: p.prev, prev: p.set });
+
+function swapId(d: Portfolio, c: Collection, from: string, to: string): Portfolio {
+  const rows = (d as unknown as Rows)[c].map((r) => (r.id === from ? { ...r, id: to } : r));
+  return { ...d, [c]: rows } as Portfolio;
+}
+
+let seq = 0;
+export const tempId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(seq++).toString(36)}`;

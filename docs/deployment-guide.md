@@ -71,7 +71,7 @@ cd gallery-portfolio-dataverse
 What the deploy does:
 
 1. Picks the transport: browser bridge when `GP_BRIDGE_TOKEN` is set, else installs the Dataverse CLI if missing and creates an auth profile (only when `-EnvironmentUrl` is passed) or uses the active one.
-2. `node scripts/generate-schema.mjs` compiles `schema/model.json` into 26 Web API operations (8 choices, 7 tables, 10 relationships, 1 publish).
+2. `node scripts/generate-schema.mjs` compiles `schema/model.json` into 90 Web API operations (9 choices, 10 tables, 56 columns, 14 relationships, 1 publish). Column operations let additive columns reach tables that already exist; each skips when present.
 3. Each operation is checked first (GET); existing definitions are skipped, so the script is safe to re-run.
 4. Publishes all customizations at the end.
 5. Packages everything into the **`dataverse-pmo` solution** (`scripts/ensure-solution.ps1`, phases run around the deploy): ensures publisher `muse` and the unmanaged solution exist, then adds every choice, table, column and relationship to the solution via `AddSolutionComponent`. This keeps the schema — and later the code app and flows — in their own solution, separate from any other app in the environment, and exportable for ALM.

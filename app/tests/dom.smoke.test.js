@@ -29,15 +29,15 @@ test("app renders the seeded portfolio, filters and exports", async () => {
   const rows = collect(root, "gt-row");
   assert.equal(rows.length, 20, "19 portfolio rows + 1 gate lane");
   assert.equal(collect(root, "gt-bar").length, 19);
-  assert.equal(collect(root, "gt-chip").length, 6);
+  assert.equal(collect(root, "gt-chip").length, 18);
   assert.ok(collect(root, "gt-headcell").length >= 8, "year + quarter header cells at quarters zoom");
   assert.ok(collect(root, "gt-vline").length > 5);
-  assert.equal(collect(root, "gt-gateline").length, 6);
+  assert.equal(collect(root, "gt-gateline").length, 18);
   const fills = collect(root, "gt-fill");
   assert.equal(fills.length, 19);
   assert.ok(fills.every((f) => f.attrs["aria-hidden"] === "true" && f.attrs.role === undefined),
     "fills are decorative; progress is announced by the bar button's label (no nested interactive roles)");
-  assert.match(textOf(collect(root, "gt-summary")[0]), /3 locations · 6 galleries · 10 projects · 6 gates/);
+  assert.match(textOf(collect(root, "gt-summary")[0]), /3 locations · 6 galleries · 10 projects · 18 gates/);
 
   // toolbar: search box, status filter chips, export buttons
   assert.equal(collect(root, "gt-search").length, 1);
@@ -47,7 +47,8 @@ test("app renders the seeded portfolio, filters and exports", async () => {
 
   // gate chips name their gallery and run in date order
   assert.deepEqual(collect(root, "gt-chip-label").map((c) => c.textContent),
-    ["G1 · 205", "G1 · SGA", "G2 · E2-14", "G3 · E3-08", "G3 · 408", "G2 · VSG"]);
+    ["G1 · E2-14", "G1 · 205", "G1 · 408", "G1 · E3-08", "G1 · SGA", "G2 · 205", "G2 · E3-08", "G2 · E2-14",
+     "G2 · 408", "G3 · E2-14", "G3 · 205", "G2 · SGA", "G1 · VSG", "G3 · E3-08", "G3 · SGA", "G3 · 408", "G2 · VSG", "G3 · VSG"]);
 
   // legend explains the encodings
   assert.equal(collect(root, "gt-legend").length, 1);
@@ -62,7 +63,7 @@ test("app renders the seeded portfolio, filters and exports", async () => {
 
   // exports
   const csv = app.exportCSV();
-  assert.equal(csv.trim().split("\n").length, 26, "header + 19 rows + 6 gates");
+  assert.equal(csv.trim().split("\n").length, 38, "header + 19 rows + 18 gates");
   assert.equal(JSON.parse(app.exportJSON()).projects.length, 10);
 
   // name search narrows rows (matches + ancestors) and gates
@@ -77,7 +78,7 @@ test("app renders the seeded portfolio, filters and exports", async () => {
   assert.equal(collect(root, "gt-row").length, 5, "loc-main + gal-408 + 2 projects + gate lane");
   assert.match(textOf(collect(root, "gt-status")[0]), /Showing 4 of 19 rows/);
   assert.equal(collect(root, "context").length, 1, "loc-main is context only, de-emphasised");
-  assert.equal(collect(root, "gt-chip").length, 1, "only the Gallery 408 gate");
+  assert.equal(collect(root, "gt-chip").length, 3, "only the Gallery 408 gates");
   app.clearFilters();
   assert.equal(collect(root, "gt-row").length, 20);
 

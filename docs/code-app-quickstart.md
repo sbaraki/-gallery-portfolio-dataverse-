@@ -24,22 +24,21 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 2. `pac code init -n "Gallery Portfolio" -env https://ts-htg-project-dev.crm3.dynamics.com`
    — creates `power.config.json` (buildPath `./dist`, entry `index.html`, environmentId = the DEV
    portal id `17188f6d-4198-eb4e-9baf-fcb9e49785f3`) and registers the app in the environment.
-3. `npm install && npm run build` — builds `./dist` from `../app` (renderer + pure modules) plus
-   `code-app/src` (live Dataverse loader) and the vendored `@microsoft/power-apps` SDK. No bundler.
-   See `code-app/README.md`.
+3. `npm install && npm run build` — type-checks and builds `./dist` with Vite (React + TypeScript +
+   Fluent UI, the `@microsoft/power-apps` SDK bundled). See `code-app/README.md`.
 4. Wire Dataverse as **native Dataverse** data sources: `npm run wire` (`scripts/wire-dataverse.mjs`)
-   writes `databaseReferences["default.cds"]` for all 7 entity sets from `schema/model.json` and
+   writes `databaseReferences["default.cds"]` for all 10 entity sets from `schema/model.json` and
    leaves `connectionReferences` empty — the same result as
    `pa app add data-source --connector dataverse --table <t>`. Native Dataverse needs no connection
    or connection reference: it reads the app's own environment as the signed-in user (ALM-portable).
    Don't route Dataverse through a `shared_commondataservice` connection reference — with that
    wiring the player's consent dialog left *Allow* disabled. (The `ram2_dataverse` connection
    reference can stay in the solution for flows.)
-5. The app reads and writes all 7 muse_ tables as the signed-in user: create/edit/delete from the
-   timeline, board, project and gate screens (see `app/README.md#editing`). Users need a security
+5. The app reads and writes all 10 muse_ tables as the signed-in user: schedules, gate criteria and
+   decisions from the roadmap (see `code-app/README.md`). Users need a security
    role with **Create, Read, Write, Delete** on the muse_ tables (and Append / Append To for the
    lookups); a role with read only gets a clear "access denied" toast and the change is rolled back.
-6. Local dev loop: `npm run serve` in `code-app/` (dist/ at http://localhost:3000/, sample data in a
+6. Local dev loop: `npm run dev` in `code-app/` (http://127.0.0.1:3000/, sample data in a
    plain tab) or `pac code run` for live connections.
 7. Publish: `pac code push -env https://ts-htg-project-dev.crm3.dynamics.com` — prints the play URL.
 8. Package into the solution (per Microsoft Learn's ALM-for-code-apps doc, the .NET pac `-s` flag

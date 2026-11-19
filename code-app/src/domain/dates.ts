@@ -1,0 +1,69 @@
+/** ISO-day arithmetic on UTC midnights. Working days are Monday–Friday (no holiday calendar yet). Pure. */
+import type { ISODay } from "./types.ts";
+
+export const DAY_MS = 86_400_000;
+
+export const toMs = (d: ISODay): number => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+export const fromMs = (ms: number): ISODay => new Date(ms).toISOString().slice(0, 10);
+export const addDays = (d: ISODay, n: number): ISODay => fromMs(toMs(d) + n * DAY_MS);
+/** Calendar days from a to b (b - a). */
+export const daysBetween = (a: ISODay, b: ISODay): number => Math.round((toMs(b) - toMs(a)) / DAY_MS);
+export const maxDay = (a: ISODay, b: ISODay): ISODay => (a >= b ? a : b);
+export const minDay = (a: ISODay, b: ISODay): ISODay => (a <= b ? a : b);
+
+const dow = (d: ISODay): number => new Date(toMs(d)).getUTCDay();
+export const isWorkday = (d: ISODay): boolean => dow(d) !== 0 && dow(d) !== 6;
+
+/** The day itself if it is a working day, else the next one. */
+export function rollForward(d: ISODay): ISODay {
+  let x = d;
+  while (!isWorkday(x)) x = addDays(x, 1);
+  return x;
+}
+
+/** n working days after d (n may be negative). */
+export function addWorkdays(d: ISODay, n: number): ISODay {
+  let x = d;
+  const step = n < 0 ? -1 : 1;
+  for (let left = Math.abs(n); left > 0;) {
+    x = addDays(x, step);
+    if (isWorkday(x)) left--;
+  }
+  return x;
+}
+
+/** The working day after d: when the next phase may start once d's gate has passed. */
+export const nextWorkday = (d: ISODay): ISODay => addWorkdays(d, 1);
+
+/** Working days from a to b, counting b but not a (0 when b <= a). */
+export function workdaysBetween(a: ISODay, b: ISODay): number {
+  if (b <= a) return 0;
+  let n = 0;
+  for (let x = addDays(a, 1); x <= b; x = addDays(x, 1)) if (isWorkday(x)) n++;
+  return n;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Nov 18, 2026" (en-CA style); "Nov 18" when `short`. */
+export function fmtDay(d: ISODay | undefined, short = false): string {
+  if (!d) return "—";
+  const m = MONTHS[+d.slice(5, 7) - 1];
+  const day = +d.slice(8, 10);
+  return short ? `${m} ${day}` : `${m} ${day}, ${d.slice(0, 4)}`;
+}
+export const fmtRange = (a?: ISODay, b?: ISODay): string =>
+  a && b && a.slice(0, 4) === b.slice(0, 4) ? `${fmtDay(a, true)} – ${fmtDay(b)}` : `${fmtDay(a)} – ${fmtDay(b)}`;
+
+/** "in 5 days", "today", "3 days ago" / "overdue by 3 days". */
+export function relDays(n: number, pastIsOverdue = true): string {
+  if (n === 0) return "today";
+  if (n === 1) return "tomorrow";
+  if (n > 0) return `in ${n} days`;
+  if (n === -1) return pastIsOverdue ? "overdue by 1 day" : "yesterday";
+  return pastIsOverdue ? `overdue by ${-n} days` : `${-n} days ago`;
+}
+
+/** Today as an ISO day in the user's local calendar. */
+export function todayISO(now = new Date()): ISODay {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}

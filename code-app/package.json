@@ -1,17 +1,31 @@
 {
   "name": "gallery-portfolio-code-app",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Power Apps code app for the Gallery Portfolio (DEV solution: dataversepmo). Ships the ../app renderer with a live Dataverse loader (src/dataverse.js) via the vendored @microsoft/power-apps SDK; no bundler.",
+  "description": "Power Apps code app for the Gallery Portfolio (DEV solution: dataversepmo). React + TypeScript + Fluent 2, built with Vite. Roadmap home with stage-gated phases over the muse_ Dataverse tables.",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "test": "node --test",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test",
     "wire": "node scripts/wire-dataverse.mjs",
-    "serve": "node scripts/serve.mjs",
-    "push": "node scripts/build.mjs && pac code push -env https://ts-htg-project-dev.crm3.dynamics.com"
+    "serve": "vite preview --host 127.0.0.1 --port 3000 --strictPort",
+    "push": "npm run build && pac code push -env https://ts-htg-project-dev.crm3.dynamics.com"
   },
   "dependencies": {
-    "@microsoft/power-apps": "1.6.0"
+    "@fluentui/react-components": "9.74.9",
+    "@fluentui/react-icons": "2.0.346",
+    "@microsoft/power-apps": "1.6.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.0",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.6"
   }
 }

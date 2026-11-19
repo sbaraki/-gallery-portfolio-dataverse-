@@ -10,6 +10,9 @@
 export const DATA_SOURCES_INFO = {
   muse_locations: { tableId: "", version: "", primaryKey: "muse_locationid", dataSourceType: "Dataverse", apis: {} },
   muse_galleries: { tableId: "", version: "", primaryKey: "muse_galleryid", dataSourceType: "Dataverse", apis: {} },
+  muse_phases: { tableId: "", version: "", primaryKey: "muse_phaseid", dataSourceType: "Dataverse", apis: {} },
+  muse_gatecriterions: { tableId: "", version: "", primaryKey: "muse_gatecriterionid", dataSourceType: "Dataverse", apis: {} },
+  muse_gatedecisionlogs: { tableId: "", version: "", primaryKey: "muse_gatedecisionlogid", dataSourceType: "Dataverse", apis: {} },
   muse_projects: { tableId: "", version: "", primaryKey: "muse_projectid", dataSourceType: "Dataverse", apis: {} },
   muse_gates: { tableId: "", version: "", primaryKey: "muse_gateid", dataSourceType: "Dataverse", apis: {} },
   muse_raiditems: { tableId: "", version: "", primaryKey: "muse_raiditemid", dataSourceType: "Dataverse", apis: {} },
@@ -29,8 +32,14 @@ export const QUERIES = {
   galleries: {
     table: "muse_galleries",
     select: ["muse_galleryid", "muse_name", "_muse_locationid_value", "muse_status", "muse_start", "muse_end",
-      "muse_baselinestart", "muse_baselineend", "muse_progress"],
+      "muse_baselinestart", "muse_baselineend", "muse_progress", "muse_opening", "muse_closing"],
     orderBy: ["muse_start asc", "muse_name asc"]
+  },
+  phases: {
+    table: "muse_phases",
+    select: ["muse_phaseid", "muse_name", "_muse_galleryid_value", "muse_sequence", "muse_start", "muse_end",
+      "muse_baselinestart", "muse_baselineend", "muse_status"],
+    orderBy: ["muse_sequence asc", "muse_start asc"]
   },
   projects: {
     table: "muse_projects",
@@ -40,9 +49,19 @@ export const QUERIES = {
   },
   gates: {
     table: "muse_gates",
-    select: ["muse_gateid", "muse_name", "muse_label", "_muse_galleryid_value", "muse_scheduledate", "muse_gatestatus",
+    select: ["muse_gateid", "muse_name", "muse_label", "_muse_galleryid_value", "_muse_phaseid_value", "muse_scheduledate", "muse_gatestatus",
       "muse_readiness", "muse_gatedecision", "muse_decisiondate", "muse_decisionby", "muse_forum", "muse_criterianote"],
     orderBy: ["muse_scheduledate asc", "muse_name asc"]
+  },
+  gateCriteria: {
+    table: "muse_gatecriterions",
+    select: ["muse_gatecriterionid", "muse_name", "_muse_gateid_value", "muse_sequence", "muse_criterionstatus", "muse_evidence"],
+    orderBy: ["muse_sequence asc", "muse_name asc"]
+  },
+  gateDecisions: {
+    table: "muse_gatedecisionlogs",
+    select: ["muse_gatedecisionlogid", "muse_name", "_muse_gateid_value", "muse_decision", "muse_decisiondate", "muse_decidedby", "muse_rationale"],
+    orderBy: ["muse_decisiondate asc", "createdon asc"]
   },
   raidItems: {
     table: "muse_raiditems",
@@ -71,14 +90,23 @@ export const WRITE_MAP = {
   locations: { table: "muse_locations", pk: "muse_locationid",
     fields: { name: "muse_name", code: "muse_code", color: "muse_colorhex", status: "muse_status", start: "muse_start", end: "muse_end", progress: "muse_progress" } },
   galleries: { table: "muse_galleries", pk: "muse_galleryid",
-    fields: { name: "muse_name", status: "muse_status", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", progress: "muse_progress" },
+    fields: { name: "muse_name", status: "muse_status", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", progress: "muse_progress", opening: "muse_opening", closing: "muse_closing" },
     lookups: { locationId: ["muse_LocationId", "muse_locations"] } },
+  phases: { table: "muse_phases", pk: "muse_phaseid",
+    fields: { name: "muse_name", sequence: "muse_sequence", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", status: "muse_status" },
+    lookups: { galleryId: ["muse_GalleryId", "muse_galleries"] } },
   projects: { table: "muse_projects", pk: "muse_projectid",
     fields: { name: "muse_name", status: "muse_status", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", progress: "muse_progress", budget: "muse_budgetapproved" },
     lookups: { galleryId: ["muse_GalleryId", "muse_galleries"] } },
   gates: { table: "muse_gates", pk: "muse_gateid",
     fields: { name: "muse_name", label: "muse_label", due: "muse_scheduledate", status: "muse_gatestatus", readiness: "muse_readiness", decision: "muse_gatedecision", decisionDate: "muse_decisiondate", decisionBy: "muse_decisionby", forum: "muse_forum", criteriaNote: "muse_criterianote" },
-    lookups: { galleryId: ["muse_GalleryId", "muse_galleries"] } },
+    lookups: { galleryId: ["muse_GalleryId", "muse_galleries"], phaseId: ["muse_PhaseId", "muse_phases"] } },
+  gateCriteria: { table: "muse_gatecriterions", pk: "muse_gatecriterionid",
+    fields: { name: "muse_name", sequence: "muse_sequence", status: "muse_criterionstatus", evidence: "muse_evidence" },
+    lookups: { gateId: ["muse_GateId", "muse_gates"] } },
+  gateDecisions: { table: "muse_gatedecisionlogs", pk: "muse_gatedecisionlogid",
+    fields: { name: "muse_name", decision: "muse_decision", date: "muse_decisiondate", by: "muse_decidedby", rationale: "muse_rationale" },
+    lookups: { gateId: ["muse_GateId", "muse_gates"] } },
   raidItems: { table: "muse_raiditems", pk: "muse_raiditemid",
     fields: { name: "muse_name", type: "muse_raidtype", priority: "muse_priority", status: "muse_raidstatus", due: "muse_duedate", details: "muse_details" },
     lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
@@ -127,9 +155,16 @@ export function toPortfolio(raw) {
   const galleries = (raw.galleries ?? []).map((r) => ({
     id: id(r.muse_galleryid), name: text(r.muse_name) ?? "(unnamed gallery)", locationId: id(r._muse_locationid_value),
     status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
-    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), progress: int(r.muse_progress)
+    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), progress: int(r.muse_progress),
+    opening: date(r.muse_opening), closing: date(r.muse_closing)
   })).filter((g) => locIds.has(g.locationId));
   const galIds = new Set(galleries.map((g) => g.id));
+  const phases = (raw.phases ?? []).map((r) => ({
+    id: id(r.muse_phaseid), name: text(r.muse_name) ?? "(unnamed phase)", galleryId: id(r._muse_galleryid_value),
+    sequence: int(r.muse_sequence), start: date(r.muse_start), end: date(r.muse_end),
+    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), status: int(r.muse_status)
+  })).filter((p) => galIds.has(p.galleryId));
+  const phIds = new Set(phases.map((p) => p.id));
   const projects = (raw.projects ?? []).map((r) => ({
     id: id(r.muse_projectid), name: text(r.muse_name) ?? "(unnamed project)", galleryId: id(r._muse_galleryid_value),
     status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
@@ -138,10 +173,20 @@ export function toPortfolio(raw) {
   })).filter((p) => galIds.has(p.galleryId));
   const gates = (raw.gates ?? []).map((r) => ({
     id: id(r.muse_gateid), name: text(r.muse_name) ?? "(unnamed gate)", label: text(r.muse_label),
-    galleryId: id(r._muse_galleryid_value), due: date(r.muse_scheduledate), status: int(r.muse_gatestatus),
+    galleryId: id(r._muse_galleryid_value), phaseId: phIds.has(id(r._muse_phaseid_value)) ? id(r._muse_phaseid_value) : undefined,
+    due: date(r.muse_scheduledate), status: int(r.muse_gatestatus),
     readiness: int(r.muse_readiness), decision: int(r.muse_gatedecision), decisionDate: date(r.muse_decisiondate),
     decisionBy: text(r.muse_decisionby), forum: text(r.muse_forum), criteriaNote: text(r.muse_criterianote)
   })).filter((g) => galIds.has(g.galleryId) && g.due); // a gate without a date can't be placed
+  const gateIds = new Set(gates.map((g) => g.id));
+  const gateCriteria = (raw.gateCriteria ?? []).map((r) => ({
+    id: id(r.muse_gatecriterionid), name: text(r.muse_name) ?? "(unnamed criterion)", gateId: id(r._muse_gateid_value),
+    sequence: int(r.muse_sequence), status: int(r.muse_criterionstatus), evidence: text(r.muse_evidence)
+  })).filter((c) => gateIds.has(c.gateId));
+  const gateDecisions = (raw.gateDecisions ?? []).map((r) => ({
+    id: id(r.muse_gatedecisionlogid), name: text(r.muse_name) ?? "(decision)", gateId: id(r._muse_gateid_value),
+    decision: int(r.muse_decision), date: date(r.muse_decisiondate), by: text(r.muse_decidedby), rationale: text(r.muse_rationale)
+  })).filter((l) => gateIds.has(l.gateId));
   const prjIds = new Set(projects.map((p) => p.id));
   const raidItems = (raw.raidItems ?? []).map((r) => ({
     id: id(r.muse_raiditemid), name: text(r.muse_name) ?? "(untitled item)", projectId: id(r._muse_projectid_value),
@@ -158,10 +203,11 @@ export function toPortfolio(raw) {
     id: id(r.muse_expenselineid), name: text(r.muse_name) ?? "(untitled line)", expenseId: id(r._muse_expenseid_value),
     amount: int(r.muse_lineamount)
   })).filter((l) => expIds.has(l.expenseId));
-  const dropped = (raw.galleries?.length ?? 0) - galleries.length + (raw.projects?.length ?? 0) - projects.length +
+  const dropped = (raw.galleries?.length ?? 0) - galleries.length + (raw.phases?.length ?? 0) - phases.length +
+    (raw.gateCriteria?.length ?? 0) - gateCriteria.length + (raw.gateDecisions?.length ?? 0) - gateDecisions.length + (raw.projects?.length ?? 0) - projects.length +
     (raw.gates?.length ?? 0) - gates.length + (raw.raidItems?.length ?? 0) - raidItems.length +
     (raw.expenses?.length ?? 0) - expenses.length + (raw.expenseLines?.length ?? 0) - expenseLines.length;
-  return { locations, galleries, projects, gates, raidItems, expenses, expenseLines, dropped };
+  return { locations, galleries, phases, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, dropped };
 }
 
 /** Turn an SDK error (Error, PowerDataRuntimeHttpError, or plugin reject args) into one readable line. */
@@ -208,7 +254,7 @@ async function readAll(client, q, timeoutMs) {
   return rows;
 }
 
-/** Read all four tables in parallel and map them. */
+/** Read every table in parallel and map them. */
 export async function loadPortfolio(client, { timeoutMs = 90000 } = {}) {
   const keys = Object.keys(QUERIES);
   const results = await Promise.all(keys.map((k) => readAll(client, QUERIES[k], timeoutMs)));

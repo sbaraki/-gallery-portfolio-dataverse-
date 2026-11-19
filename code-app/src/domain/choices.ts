@@ -1,0 +1,29 @@
+/** Choice values from schema/model.json. The integers are the contract; labels may change. */
+
+export const RecordStatus = { NotStarted: 100000000, InProgress: 100000001, AtRisk: 100000002, Complete: 100000003, Upcoming: 100000004 } as const;
+export const GateStatus = { Upcoming: 100000000, InReview: 100000001, Passed: 100000002, Failed: 100000003 } as const;
+export const GateDecisionValue = { Approved: 100000000, Conditional: 100000001, Hold: 100000002, Recycle: 100000003 } as const;
+export const CriterionStatus = { Pending: 100000000, Met: 100000001, NotMet: 100000002, Waived: 100000003 } as const;
+export const RaidStatus = { Open: 100000000, InProgress: 100000001, Closed: 100000002 } as const;
+export const RaidType = { Risk: 100000000, Action: 100000001, Issue: 100000002, Decision: 100000003 } as const;
+export const Priority = { High: 100000000, Medium: 100000001, Low: 100000002 } as const;
+export const ExpenseStatus = { Submitted: 100000000, InReview: 100000001, Approved: 100000002, Returned: 100000003 } as const;
+
+export const RECORD_STATUS_LABEL: Record<number, string> = {
+  [RecordStatus.NotStarted]: "Not started", [RecordStatus.InProgress]: "In progress", [RecordStatus.AtRisk]: "At risk",
+  [RecordStatus.Complete]: "Complete", [RecordStatus.Upcoming]: "Upcoming"
+};
+export const GATE_STATUS_LABEL: Record<number, string> = {
+  [GateStatus.Upcoming]: "Upcoming", [GateStatus.InReview]: "In review", [GateStatus.Passed]: "Passed", [GateStatus.Failed]: "Failed"
+};
+export const DECISION_LABEL: Record<number, string> = {
+  [GateDecisionValue.Approved]: "Approved", [GateDecisionValue.Conditional]: "Conditional go",
+  [GateDecisionValue.Hold]: "Hold", [GateDecisionValue.Recycle]: "Recycle"
+};
+export const CRITERION_LABEL: Record<number, string> = {
+  [CriterionStatus.Pending]: "Pending", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met", [CriterionStatus.Waived]: "Waived"
+};
+
+/** Work is under way or done: what a locked phase may not be. */
+export const isStartedStatus = (s: number | undefined): boolean =>
+  s === RecordStatus.InProgress || s === RecordStatus.AtRisk || s === RecordStatus.Complete;

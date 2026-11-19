@@ -14,8 +14,13 @@ Two independent tracks:
    `data/seed.json`. Deployed to the DEV environment with the PowerShell scripts, packaged into the
    `dataverse-pmo` solution; the UI is a Power Apps **code app** in that solution (docs/app-strategy.md).
 
+3. **`code-app/` — the product.** React + TypeScript + Fluent UI 9, built with Vite, published as a Power Apps code
+   app over the `muse_` tables. Home is the stage-gated **Roadmap**; project detail and portfolio rollups follow
+   (direction and decisions: `docs/app-strategy.md`). Its rules live in `code-app/src/domain/stageGate.ts`.
+
 `app/` does **not** depend on the Dataverse track; don't couple them. Dataverse specifics live in
-`code-app/src/dataverse.js`, which implements the adapter contract in `app/src/store.js`.
+`code-app/src/dataverse.js` (create/update/remove adapter; the sample adapter in `code-app/src/data/sources.ts` and
+`app/src/store.js` follow the same contract).
 
 ## Golden rules (invariants — breaking these breaks seeded data, flows, and UI)
 
@@ -26,7 +31,11 @@ Two independent tracks:
 - **`app/data/portfolio.json` is generated** from `data/seed.json` (`node app/scripts/from-seed.mjs`).
   Never hand-edit it; regenerate instead. `npm run check` detects drift.
 - **`app/` has no build step and no npm dependencies.** Don't add any. Plain ES modules run in the
-  browser and in Node 22 tests directly.
+  browser and in Node 22 tests directly. (`code-app/` is the exception by decision: React/TS/Vite. Keep its rules in
+  pure `src/domain/*.ts` modules that `node --test` runs without a build.)
+- **Stage-gate rules are the contract for gates.** A phase's gate sits on its last day; phase N+1 is locked until
+  gate N passes; slips push later phases forward only; the opening never moves by itself. Change them in
+  `code-app/src/domain/stageGate.ts` with tests, and keep `docs/schema.md` in step.
 - **Never expose sandbox or dev resources publicly** — servers here bind loopback (127.0.0.1).
   Never commit secrets, tokens, or environment URLs with credentials. That includes the browser
   bridge's per-run `GP_BRIDGE_TOKEN` (see `tools/browser-bridge/README.md`).
@@ -43,7 +52,9 @@ Two independent tracks:
 | Full repo check (tests + schema + data sync + serve/verify roundtrip) | `npm run check` |
 | Tests only | `npm test` |
 | App test suite alone | `cd app && npm test` |
-| Run the app (sample data, edits kept in your browser) | `cd app && npm run serve` → http://localhost:8080/ |
+| Run the code app (sample data, edits kept in your browser) | `cd code-app && npm install && npm run dev` → http://127.0.0.1:3000/ (`?role=member`, `?today=YYYY-MM-DD`) |
+| Code app tests / type-check / build | `cd code-app && npm test` · `npm run typecheck` · `npm run build` |
+| Run the legacy standalone app | `cd app && npm run serve` → http://localhost:8080/ |
 | Verify a deployed app URL | `node app/scripts/verify-app.mjs https://your-dev-host/app` |
 | Regenerate app data from the seed | `cd app && npm run seed` |
 | Generate Dataverse Web API ops from the model | `node scripts/generate-schema.mjs` |
@@ -62,7 +73,14 @@ any modern browser). PowerShell 7 for the Dataverse scripts.
 
 ```
 AGENTS.md                  this file — start here
-app/                       standalone Gantt app (see app/README.md)
+code-app/                  THE APP: React/TS/Fluent code app (see code-app/README.md)
+  src/domain/stageGate.ts  stage-gate rules: gate assessment, locks, forecasts, cascade, decisions (pure, tested)
+  src/domain/roadmap.ts    roadmap rows + time scale (pure)
+  src/dataverse.js         Dataverse adapter (10 muse_ tables), Node-tested with a fake SDK client
+  src/data/                source picking (live vs sample), store (optimistic writes, undo)
+  src/ui/                  App shell, Timeline, DecisionsStrip, Details panel, DecisionDialog, styles.css
+  tests/                   node --test (.ts runs via type stripping)
+app/                       legacy standalone Gantt app, zero-dependency (see app/README.md)
   src/timelineMath.js      timeline geometry (parity with pcf/.../timelineMath.ts)
   src/model.js             pure data -> rows/range/validation
   src/view.js              pure filters / CSV / URL state / record patching
@@ -74,7 +92,7 @@ app/                       standalone Gantt app (see app/README.md)
   data/portfolio.json      GENERATED from data/seed.json — do not hand-edit
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
-schema/model.json          single source of truth for the Dataverse schema (8 choices, 7 tables, 10 rels)
+schema/model.json          single source of truth for the Dataverse schema (9 choices, 10 tables, 14 rels)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script
 scripts/api.ps1            Web API transport: browser bridge when GP_BRIDGE_TOKEN is set, else the Dataverse CLI
@@ -88,7 +106,9 @@ design/concept.html        the Fluent 2 visual spec the app and PCF port
 
 ## How to make changes
 
-- **App feature**: put pure logic in `src/model.js` / `src/view.js` / `src/workspace.js`, DOM in `src/app.js` / `src/screens.js`; add tests
+- **Code app feature**: rules in `code-app/src/domain/` with tests in `code-app/tests/`; UI in `code-app/src/ui/`;
+  run `cd code-app && npm test && npm run build`, then check it in a browser (`npm run dev`).
+- **Legacy app feature**: put pure logic in `src/model.js` / `src/view.js` / `src/workspace.js`, DOM in `src/app.js` / `src/screens.js`; add tests
   in `app/tests/`; run `cd app && npm test`. Features should be testable one by one after deployment —
   `app/scripts/verify-app.mjs` and `docs/dev-test-plan.md` section 7 are the checklists.
 - **Schema change**: edit `schema/model.json` only, then `node scripts/generate-schema.mjs`,

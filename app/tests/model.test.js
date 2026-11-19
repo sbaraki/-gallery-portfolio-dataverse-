@@ -52,7 +52,7 @@ test("portfolio.json: seed counts and referential integrity", () => {
   assert.equal(real.locations.length, 3);
   assert.equal(real.galleries.length, 6);
   assert.equal(real.projects.length, 10);
-  assert.equal(real.gates.length, 6);
+  assert.equal(real.gates.length, 18);
   const rows = buildRows(real, new Set());
   assert.equal(rows.length, 19);
   assert.ok(rows.every((r) => r.startMs !== undefined && r.endMs !== undefined));

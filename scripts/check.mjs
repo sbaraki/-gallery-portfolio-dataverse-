@@ -40,11 +40,22 @@ await step("app tests (app/, node --test, no deps)", async () => {
   return m ? m[1] + " passed" : "";
 });
 
-await step("code-app tests (Dataverse loader mapping, paging, errors; dist layout if built)", async () => {
-  const r = run(process.execPath, ["--test"], join(root, "code-app"));
+await step("code-app tests (stage-gate rules, Dataverse mapping, paging, errors; dist layout if built)", async () => {
+  const r = run(process.execPath, ["--experimental-strip-types", "--test"], join(root, "code-app"));
   assert(r.code === 0, r.out.split("\n").filter((l) => l.startsWith("not ok") || /# fail [1-9]/.test(l)).join(" | ") || "exit " + r.code);
   const m = r.out.match(/# pass (\d+)/);
   return m ? m[1] + " passed" : "";
+});
+
+await step("code-app type-check and Vite build (needs `npm install` in code-app/)", async () => {
+  const bin = join(root, "code-app", "node_modules", ".bin");
+  assert(existsSync(join(bin, "tsc")), "run `npm install` in code-app/ first");
+  const tsc = run(join(bin, "tsc"), ["--noEmit"], join(root, "code-app"));
+  assert(tsc.code === 0, tsc.out.trim().split("\n").slice(0, 3).join(" | "));
+  if (quick) return "types ok";
+  const vite = run(join(bin, "vite"), ["build", "--logLevel", "error"], join(root, "code-app"));
+  assert(vite.code === 0, vite.out.trim().split("\n").slice(-3).join(" | "));
+  return "types ok, dist built";
 });
 
 await step("pcf timeline tests (pcf/GanttTimeline)", async () => {
@@ -61,7 +72,8 @@ if (!quick) {
     assert(existsSync(opsFile), "operations.json not generated");
     const ops = JSON.parse(readFileSync(opsFile, "utf8")).operations;
     const model = JSON.parse(readFileSync(join(root, "schema", "model.json"), "utf8"));
-    const expected = model.choices.length + model.tables.length + model.relationships.length + 1; // + publish
+    const columns = model.tables.reduce((n, t) => n + t.attributes.length, 0);
+    const expected = model.choices.length + model.tables.length + columns + model.relationships.length + 1; // + publish
     assert(ops.length === expected, "expected " + expected + " operations, got " + ops.length);
     return ops.length + " operations";
   });

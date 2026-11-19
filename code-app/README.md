@@ -1,49 +1,59 @@
 # code-app — the Gallery Portfolio Power Apps code app
 
-The app UI on Power Platform, living in the **`dataversepmo`** solution ("dataverse-pmo") in DEV.
-It ships the `../app` app with a **live Dataverse adapter** (read and write) — no bundler, no React:
+The app on Power Platform, in the **`dataversepmo`** solution ("dataverse-pmo") in DEV. React 19 + TypeScript +
+Fluent UI 9, built with Vite. Home is the **Roadmap**: galleries run through stage-gated phases to their public run,
+and every gate shows what holds it. Product decisions and the direction (roadmap home → project detail → portfolio
+rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.md).
 
-| File | Role |
+| Path | Role |
 |---|---|
-| `src/main.js` | Entry point. Inside the Power Apps player → live Dataverse; opened directly → bundled sample data (badged **Sample data**). Override with `?source=dataverse` / `?source=sample`. |
-| `src/dataverse.js` | The Dataverse adapter: reads all 7 muse_ tables (active rows, explicit columns, `nextLink` paging, timeouts, readable errors) into the `portfolio.json` shape, and writes back with `createRecordAsync` / `updateRecordAsync` / `deleteRecordAsync` (`WRITE_MAP`: app field → column, lookups bound via `muse_XId@odata.bind`). |
-| `scripts/build.mjs` | `dist/` = `../app` (minus tests/scripts) + `src/` + the `@microsoft/power-apps` SDK vendored to `dist/vendor/power-apps` (zero-dependency ESM, so no bundler) + an `index.html` that boots `main.js`. |
-| `power.config.json` | PAC config. Data sources are **native Dataverse** (`databaseReferences["default.cds"]`); `connectionReferences` is intentionally empty (see Wiring). |
-| `tests/` | `node --test`: column mapping checked against `data/seed.json` + `schema/model.json`, paging, error/timeout paths, dist layout. Part of `npm run check`. |
-
-## Prerequisites
-
-- PAC CLI with an active **DEV** profile: `pac auth create -env https://ts-htg-project-dev.crm3.dynamics.com` then `pac auth select`
-- The DEV environment must allow code apps: **admin.powerplatform.microsoft.com → Environments → DEV → Settings → Product → Features → "Code apps"** (otherwise `pac code push` fails with `CodeAppOperationNotAllowedInEnvironment`)
-- Schema deployed + packaged: `.\scripts\deploy-schema.ps1` (see `../docs/deployment-guide.md`)
-- Licensing: all users have premium licenses, so the Dataverse connector used by code apps is covered (no per-app plan needed)
+| `src/domain/stageGate.ts` | The stage-gate rules: gate assessment (criteria → readiness, blockers, verdict), programme plan (locks, forecasts, push-forward slips, opening risk), and the edits (reschedule with cascade, phase status, record decision, criterion status) — each returns patches with undo data or a refusal with a reason. Pure; `tests/stageGate.test.ts`. |
+| `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
+| `src/domain/{types,choices,dates}.ts` | Payload types, choice values (the 100000000+ contract), working-day arithmetic. |
+| `src/dataverse.js` | Dataverse adapter: reads the 10 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
+| `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`../app/data/portfolio.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
+| `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
+| `src/ui/` | Shell (`App.tsx`), timeline, decisions strip, side panel (`Details.tsx`), decision dialog, styles. |
 
 ## Commands
 
 ```bash
 cd code-app
-npm install       # once: fetches @microsoft/power-apps (pinned) for the build to vendor
-npm test          # loader tests
-npm run build     # -> dist/ (power.config.json buildPath)
-npm run push      # build + pac code push to DEV (play URL is printed)
-npm run serve     # serve dist/ on http://localhost:3000 (localAppUrl) — sample data in a plain tab
-pac code list     # lists code apps in the active (DEV) environment
+npm install        # once
+npm run dev        # http://127.0.0.1:3000 — sample data, hot reload
+npm test           # node --test: stage-gate rules + Dataverse mapping (+ dist layout once built)
+npm run build      # tsc + vite build -> dist/ (power.config.json buildPath)
+npm run push       # build + pac code push to DEV
 ```
 
-Associating the app with the **dataversepmo** solution is a portal step (the .NET pac `-s` flag
-takes a name and does not reliably add the app; per Microsoft Learn, use the maker portal or the
-npm-based CLI with the solution **GUID**):
+URL parameters for checking by hand: `?role=member` (read-only view), `?today=2026-11-18` (pin the date the rules use).
 
-- make.powerapps.com → **Solutions** → **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
-- or with the npm-based CLI: `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92` (dataversepmo's solutionid; GUID, not the name)
+## What the roadmap shows
 
-For local development with live data, `npm run serve` then `pac code run` (the player loads
-`localhost:3000` with connections).
+- **Decisions due** — each gallery's current gate as a card: overdue and on-hold first, criteria bar, what it unlocks, opening risk.
+- **Gallery rows** — phase segments, gate diamonds and the public run on one lane; health (At risk / Watch / On track / Gates complete) and what it's waiting on.
+- **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
+- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks (with opening float), the exit criteria (admins set Met / Waived / Not met / Pending), the decision trail, **Record decision**.
+- **Phase panel** — planned/forecast/baseline, lock, and **Reschedule** with a live preview of what it pushes.
+
+Roles: admins change schedules, criteria and decisions; members read. Until security-role checks are wired every
+signed-in user is treated as admin; a UI check is never the security boundary (Dataverse roles are).
+
+## Prerequisites
+
+- PAC CLI with an active **DEV** profile: `pac auth create -env https://ts-htg-project-dev.crm3.dynamics.com` then `pac auth select`
+- The DEV environment must allow code apps (admin center → Environments → DEV → Settings → Product → Features → "Code apps")
+- Schema deployed + packaged: `.\scripts\deploy-schema.ps1` — **including the stage-gate tables** (`muse_phase`, `muse_gatecriterion`, `muse_gatedecisionlog`, gallery `muse_opening`/`muse_closing`, gate `muse_phaseid`), then `.\scripts\seed-data.ps1` on a fresh DEV
+- Licensing: all users have premium licenses (the Dataverse connector code apps use is covered)
+
+Associating the app with the **dataversepmo** solution is a portal step:
+make.powerapps.com → **Solutions** → **dataverse-pmo** → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
+(or `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`).
 
 ## Wiring Dataverse data
 
 `npm run wire` (`scripts/wire-dataverse.mjs`) writes `databaseReferences["default.cds"].dataSources`
-for all 7 entity sets in `../schema/model.json` and sets `connectionReferences` to `{}` — the same
+for all 10 entity sets in `../schema/model.json` and sets `connectionReferences` to `{}` — the same
 structure `pa app add data-source --connector dataverse --table <t>` produces.
 
 **Native Dataverse needs no connection, connection reference, or dataset** (Microsoft Learn, code
@@ -72,7 +82,7 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 
 - `pac code list` shows **Gallery Portfolio**
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
-  next to the connection reference (type **10169**) and the 7 tables (type 1) / 8 choices (type 9)
+  next to the connection reference (type **10169**) and the 10 tables (type 1) / 9 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
-- Apps → play **Gallery Portfolio** in DEV: badge **Live · Dataverse**, your name top-right, 3 locations · 6 galleries · 10 projects · 6 gates with the seed data; click a bar → details drawer
-- Editing round-trip: drag a project bar a week later → toast "… moved to …", "All changes saved"; refresh → the new dates come back from Dataverse (and show in the model-driven form). Create a RAID item on a project, approve an expense, record a gate decision — each persists across Refresh
+- Apps → play **Gallery Portfolio** in DEV: badge **Live**, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
+- Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

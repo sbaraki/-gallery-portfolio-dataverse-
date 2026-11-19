@@ -1,0 +1,361 @@
+/** The side panel: what a gate, phase, gallery or project is, what holds it, and what an admin can change. */
+import {
+  Button, Dropdown, Field, Input, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
+} from "@fluentui/react-components";
+import { CheckmarkCircle16Filled, Circle16Regular, DismissCircle16Filled, SubtractCircle16Filled, LockClosed16Regular } from "@fluentui/react-icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CRITERION_LABEL, CriterionStatus, DECISION_LABEL, RECORD_STATUS_LABEL, RecordStatus, RaidStatus, Priority
+} from "../domain/choices.ts";
+import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
+import { summarizeProjects } from "../domain/roadmap.ts";
+import {
+  reschedulePhase, setCriterion, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan, type Programme
+} from "../domain/stageGate.ts";
+import type { GateCriterion, ISODay, Portfolio } from "../domain/types.ts";
+import { Fact, GateStateBadge, HealthBadge, money } from "./bits.tsx";
+import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import type { Selection } from "./Timeline.tsx";
+
+export interface DetailsProps {
+  data: Portfolio;
+  ix: Index;
+  programmes: Programme[];
+  selection: NonNullable<Selection>;
+  today: ISODay;
+  canEdit: boolean;
+  onSelect(s: Selection): void;
+  apply(label: string, c: Changes): void;
+  refuse(reason: string): void;
+  onDecide(plan: PhasePlan, programme: Programme): void;
+}
+
+const MSG_INTENT = { success: "success", warning: "warning", danger: "error", info: "info", neutral: "info" } as const;
+
+export function findPlan(programmes: Programme[], pred: (pl: PhasePlan) => boolean): { plan: PhasePlan; programme: Programme } | undefined {
+  for (const programme of programmes) for (const plan of programme.phases) if (pred(plan)) return { plan, programme };
+  return undefined;
+}
+
+export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, programmes: Programme[]): { kicker: string; title: string } {
+  if (sel.type === "gate") {
+    const f = findPlan(programmes, (pl) => pl.gate?.id === sel.id);
+    const g = f?.plan.gate ?? data.gates.find((x) => x.id === sel.id);
+    return { kicker: f ? `Gate · ${f.programme.gallery.name}` : "Gate", title: g ? `${g.label ?? ""} ${g.name}`.trim() : "Gate" };
+  }
+  if (sel.type === "phase") {
+    const f = findPlan(programmes, (pl) => pl.phase.id === sel.id);
+    return { kicker: f ? `Phase ${f.plan.index + 1} · ${f.programme.gallery.name}` : "Phase", title: f?.plan.phase.name ?? "Phase" };
+  }
+  if (sel.type === "gallery") return { kicker: "Gallery", title: data.galleries.find((g) => g.id === sel.id)?.name ?? "Gallery" };
+  const p = data.projects.find((x) => x.id === sel.id);
+  return { kicker: "Project · " + (data.galleries.find((g) => g.id === p?.galleryId)?.name ?? ""), title: p?.name ?? "Project" };
+}
+
+export function Details(props: DetailsProps) {
+  const { selection } = props;
+  if (selection.type === "gate") return <GateDetails {...props} />;
+  if (selection.type === "phase") return <PhaseDetails {...props} />;
+  if (selection.type === "gallery") return <GalleryDetails {...props} />;
+  return <ProjectDetails {...props} />;
+}
+
+/* ------------------------------------------------------------------ gate */
+
+const CRIT_ICON: Record<number, React.ReactElement> = {
+  [CriterionStatus.Met]: <CheckmarkCircle16Filled className="gp-ci is-met" />,
+  [CriterionStatus.Waived]: <SubtractCircle16Filled className="gp-ci is-waived" />,
+  [CriterionStatus.NotMet]: <DismissCircle16Filled className="gp-ci is-notmet" />,
+  [CriterionStatus.Pending]: <Circle16Regular className="gp-ci is-pending" />
+};
+
+function GateDetails({ ix, programmes, selection, canEdit, onSelect, apply, onDecide }: DetailsProps) {
+  const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
+  if (!found) return <p className="gp-muted">This gate isn't attached to a phase yet.</p>;
+  const { plan, programme } = found;
+  const g = plan.gate!;
+  const a = plan.assessment!;
+  const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
+  const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
+  const next = programme.phases[plan.index + 1];
+  const moved = plan.gateForecast && g.due && plan.gateForecast !== g.due;
+  const setC = (c: GateCriterion, status: number) => {
+    const out = setCriterion(c, status);
+    if (out.ok) apply(`${c.name}: ${CRITERION_LABEL[status]}`, out);
+  };
+  return (
+    <div className="gp-details">
+      <div className="gp-verdict">
+        <GateStateBadge a={a} />
+        <MessageBar intent={MSG_INTENT[a.tone]} layout="multiline"><MessageBarBody>{a.verdict}</MessageBarBody></MessageBar>
+      </div>
+      {plan.locked && (
+        <MessageBar intent="warning" icon={<LockClosed16Regular />}>
+          <MessageBarBody>{plan.waitsOn?.label ?? "The previous gate"} must pass before this gate can be decided.</MessageBarBody>
+        </MessageBar>
+      )}
+      <dl className="gp-facts">
+        <Fact label="Decision due">{fmtDay(g.due)}{!a.open && a.daysToDecision !== undefined && <span className={"gp-rel is-" + a.state}> · {relDays(a.daysToDecision)}</span>}</Fact>
+        {moved && !a.open && <Fact label="Forecast">{fmtDay(plan.gateForecast)} <span className="gp-muted">(pushed by the gate before it)</span></Fact>}
+        {g.forum && <Fact label="Forum">{g.forum}</Fact>}
+        <Fact label="Closes">
+          <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: plan.phase.id })}>{plan.phase.name}</button>
+          <span className="gp-muted"> · {fmtRange(plan.forecastStart, plan.forecastEnd)}</span>
+        </Fact>
+        <Fact label="Unlocks">
+          {next ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: next.phase.id })}>{next.phase.name}</button>
+            : programme.gallery.opening ? <>Opening {fmtDay(programme.gallery.opening)}</> : "—"}
+          {!next && programme.opening && !a.open && programme.opening.floatDays !== undefined && (
+            <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}> · {programme.opening.atRisk ? "at risk" : `${programme.opening.floatDays} working days float`}</span>
+          )}
+        </Fact>
+      </dl>
+
+      <section className="gp-sec">
+        <h3>Exit criteria <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
+        {!criteria.length && <p className="gp-muted">No criteria recorded. {g.criteriaNote ? `Notes: ${g.criteriaNote}` : ""}</p>}
+        <ul className="gp-crit">
+          {criteria.map((c) => (
+            <li key={c.id} className={"is-" + (c.status ?? CriterionStatus.Pending)}>
+              {CRIT_ICON[c.status ?? CriterionStatus.Pending]}
+              <span className="gp-crit-text">
+                <span>{c.name}</span>
+                {c.evidence && <span className="gp-crit-ev">{c.evidence}</span>}
+              </span>
+              {canEdit && !a.open ? (
+                <Menu checkedValues={{ s: [String(c.status ?? CriterionStatus.Pending)] }} onCheckedValueChange={(_, d) => setC(c, Number(d.checkedItems[0]))}>
+                  <MenuTrigger disableButtonEnhancement>
+                    <Button size="small" appearance="subtle" aria-label={`Set status of ${c.name}`}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</Button>
+                  </MenuTrigger>
+                  <MenuPopover><MenuList>
+                    {[CriterionStatus.Met, CriterionStatus.Waived, CriterionStatus.NotMet, CriterionStatus.Pending].map((v) => (
+                      <MenuItemRadio key={v} name="s" value={String(v)}>{CRITERION_LABEL[v]}</MenuItemRadio>
+                    ))}
+                  </MenuList></MenuPopover>
+                </Menu>
+              ) : <span className="gp-crit-status">{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="gp-sec">
+        <h3>Decision trail <span className="gp-count">{trail.length}</span></h3>
+        {!trail.length && <p className="gp-muted">No decisions recorded yet.</p>}
+        <ol className="gp-trail">
+          {trail.map((d) => (
+            <li key={d.id} className={"is-" + (d.decision ?? 0)}>
+              <span className="gp-trail-head">
+                <b>{DECISION_LABEL[d.decision ?? 0] ?? "Decision"}</b>
+                <span className="gp-muted">{fmtDay(d.date)}{d.by ? ` · ${d.by}` : ""}</span>
+              </span>
+              {d.rationale && <span className="gp-trail-why">{d.rationale}</span>}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {canEdit && (
+        <div className="gp-actions">
+          <Tooltip content={plan.locked ? `${plan.waitsOn?.label ?? "The previous gate"} hasn't passed` : a.open ? "Record a new decision (e.g. revoke a conditional go)" : "Approve, conditional go, hold or recycle"} relationship="description">
+            <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
+              {a.open ? "Record another decision" : "Record decision"}
+            </Button>
+          </Tooltip>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- phase */
+
+function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, refuse }: DetailsProps) {
+  const found = findPlan(programmes, (pl) => pl.phase.id === selection.id);
+  const ph = found?.plan.phase;
+  const [start, setStart] = useState(ph?.start ?? "");
+  const [end, setEnd] = useState(ph?.end ?? "");
+  useEffect(() => { setStart(ph?.start ?? ""); setEnd(ph?.end ?? ""); }, [ph?.id, ph?.start, ph?.end]);
+  const preview: Outcome | undefined = useMemo(() => {
+    if (!found || !start || !end || (start === ph?.start && end === ph?.end)) return undefined;
+    return reschedulePhase(ix.phasesByGallery.get(found.programme.gallery.id) ?? [], ix.gateByPhase, found.plan.phase.id, start, end);
+  }, [found, ix, start, end, ph?.start, ph?.end]);
+  if (!found || !ph) return <p className="gp-muted">Phase not found.</p>;
+  const { plan, programme } = found;
+  const a = plan.assessment;
+  const prevPlan = programme.phases[plan.index - 1];
+  return (
+    <div className="gp-details">
+      {plan.locked && (
+        <MessageBar intent="warning" icon={<LockClosed16Regular />} layout="multiline">
+          <MessageBarBody>Locked until <b>{plan.waitsOn?.label} {plan.waitsOn?.name}</b> passes. Work in this phase can't be marked started until then.</MessageBarBody>
+        </MessageBar>
+      )}
+      {plan.startedEarly && <MessageBar intent="error"><MessageBarBody>Marked {RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before {plan.waitsOn?.label} passed.</MessageBarBody></MessageBar>}
+      {plan.slip > 0 && (
+        <MessageBar intent="warning" layout="multiline"><MessageBarBody>
+          Forecast {plan.slip} working days late: {prevPlan?.gate && !prevPlan.assessment?.open ? `${prevPlan.gate.label} is forecast ${fmtDay(prevPlan.gateForecast, true)}, so this phase can't start before ${fmtDay(plan.forecastStart, true)}.` : `its gate can't be decided before today.`}
+        </MessageBarBody></MessageBar>
+      )}
+      <dl className="gp-facts">
+        <Fact label="Planned">{fmtRange(ph.start, ph.end)}</Fact>
+        {plan.slip > 0 && <Fact label="Forecast">{fmtRange(plan.forecastStart, plan.forecastEnd)}</Fact>}
+        {ph.baselineEnd && <Fact label="Baseline">{fmtRange(ph.baselineStart, ph.baselineEnd)}{plan.baselineSlip ? <span className="gp-rel is-overdue"> · {plan.baselineSlip} days later</span> : null}</Fact>}
+        <Fact label="Status">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "—"}</Fact>
+        {plan.gate && a && (
+          <Fact label="Closed by">
+            <button className="gp-link-btn gp-inline-gate" onClick={() => onSelect({ type: "gate", id: plan.gate!.id })}>
+              <GateMark state={a.state} readiness={a.readiness} size={14} /> {plan.gate.label} {plan.gate.name}
+            </button>
+            <span className="gp-muted"> · {GATE_STATE_LABEL[a.state]}</span>
+          </Fact>
+        )}
+      </dl>
+      {canEdit && (
+        <section className="gp-sec">
+          <h3>Reschedule</h3>
+          <p className="gp-muted">The gate moves with the phase's last day. Later phases are pushed only as far as they need to be.</p>
+          <div className="gp-two">
+            <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
+            <Field label="End (gate)"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+          </div>
+          {preview && !preview.ok && <MessageBar intent="warning"><MessageBarBody>{preview.reason}</MessageBarBody></MessageBar>}
+          {preview?.ok && preview.summary.length > 0 && (
+            <MessageBar intent="info" layout="multiline"><MessageBarBody>{preview.summary.join(" ")}</MessageBarBody></MessageBar>
+          )}
+          <div className="gp-actions">
+            <Button appearance="primary" disabled={!preview?.ok} onClick={() => preview?.ok && apply(`Rescheduled ${ph.name}`, preview)}>Apply</Button>
+            <Button disabled={!preview} onClick={() => { setStart(ph.start ?? ""); setEnd(ph.end ?? ""); }}>Reset</Button>
+          </div>
+          <Field label="Status">
+            <Dropdown value={RECORD_STATUS_LABEL[ph.status ?? RecordStatus.NotStarted]} selectedOptions={[String(ph.status ?? RecordStatus.NotStarted)]}
+              onOptionSelect={(_, d) => {
+                const out = setPhaseStatus(plan, Number(d.optionValue));
+                if (out.ok) apply(`${ph.name}: ${RECORD_STATUS_LABEL[Number(d.optionValue)]}`, out); else refuse(out.reason);
+              }}>
+              {[RecordStatus.NotStarted, RecordStatus.InProgress, RecordStatus.AtRisk, RecordStatus.Complete].map((v) => (
+                <Option key={v} value={String(v)} disabled={plan.locked && v !== RecordStatus.NotStarted}>{RECORD_STATUS_LABEL[v]}</Option>
+              ))}
+            </Dropdown>
+          </Field>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- gallery */
+
+function GalleryDetails({ data, programmes, selection, today, canEdit, onSelect, apply }: DetailsProps) {
+  const p = programmes.find((x) => x.gallery.id === selection.id);
+  const g = p?.gallery;
+  const [opening, setOpening] = useState(g?.opening ?? "");
+  const [closing, setClosing] = useState(g?.closing ?? "");
+  useEffect(() => { setOpening(g?.opening ?? ""); setClosing(g?.closing ?? ""); }, [g?.id, g?.opening, g?.closing]);
+  if (!p || !g) return <p className="gp-muted">Gallery not found.</p>;
+  const sums = summarizeProjects(data);
+  const projects = data.projects.filter((x) => x.galleryId === g.id);
+  const dirty = opening !== (g.opening ?? "") || closing !== (g.closing ?? "");
+  const runBad = opening && closing && closing < opening;
+  return (
+    <div className="gp-details">
+      <div className="gp-verdict"><HealthBadge programme={p} /></div>
+      {p.warnings.map((w) => <MessageBar key={w} intent="warning" layout="multiline"><MessageBarBody>{w}</MessageBarBody></MessageBar>)}
+      <section className="gp-sec">
+        <h3>Stage gates</h3>
+        <ol className="gp-stepper">
+          {p.phases.map((pl) => (
+            <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === p.currentGate ? " is-now" : "")}>
+              <button className="gp-step-phase" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
+                <span className="gp-step-num">{pl.index + 1}</span>
+                <span><b>{pl.phase.name}</b><span className="gp-muted">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip ? ` · +${pl.slip}d` : ""}</span></span>
+                {pl.locked && <LockClosed16Regular className="gp-lock" />}
+              </button>
+              {pl.gate && pl.assessment && (
+                <button className="gp-step-gate" onClick={() => onSelect({ type: "gate", id: pl.gate!.id })}>
+                  <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={16} locked={pl.locked} />
+                  <span><b>{pl.gate.label}</b> {pl.gate.name}<span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {fmtDay(pl.gateForecast ?? pl.gate.due, true)}</span></span>
+                </button>
+              )}
+            </li>
+          ))}
+          {g.opening && (
+            <li className={"is-run" + (p.opening?.atRisk ? " is-risk" : "")}>
+              <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
+                <span><b>Open to public</b><span className="gp-muted">{g.closing ? fmtRange(g.opening, g.closing) : `From ${fmtDay(g.opening)} · permanent`}</span></span>
+              </span>
+            </li>
+          )}
+        </ol>
+        {!p.phases.length && <p className="gp-muted">No phases yet.</p>}
+      </section>
+      <section className="gp-sec">
+        <h3>Projects <span className="gp-count">{projects.length}</span></h3>
+        <ul className="gp-projlist">
+          {projects.map((pr) => {
+            const s = sums.get(pr.id)!;
+            return (
+              <li key={pr.id}><button onClick={() => onSelect({ type: "project", id: pr.id })}>
+                <b>{pr.name}</b>
+                <span className="gp-muted">{RECORD_STATUS_LABEL[pr.status ?? 0]} · {pr.progress ?? 0}% · {s.openRaid} open RAID · {money(s.approvedSpend)} approved</span>
+              </button></li>
+            );
+          })}
+        </ul>
+      </section>
+      {canEdit && (
+        <section className="gp-sec">
+          <h3>Public run</h3>
+          <p className="gp-muted">The opening never moves with the schedule. A late gate shows as a risk to it.</p>
+          <div className="gp-two">
+            <Field label="Opens"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
+            <Field label="Closes" hint="Empty for permanent" validationMessage={runBad ? "Closes before it opens" : undefined}>
+              <Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} />
+            </Field>
+          </div>
+          <div className="gp-actions">
+            <Button appearance="primary" disabled={!dirty || !!runBad || !opening} onClick={() => apply(`Public run for ${g.name}`, {
+              ok: true, creates: [], summary: [],
+              patches: [{ collection: "galleries", id: g.id, set: { opening: opening || undefined, closing: closing || undefined }, prev: { opening: g.opening, closing: g.closing } }]
+            })}>Save run dates</Button>
+          </div>
+        </section>
+      )}
+      <p className="gp-muted gp-small">Today is {fmtDay(today)}.</p>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------- project */
+
+function ProjectDetails({ data, selection, onSelect }: DetailsProps) {
+  const pr = data.projects.find((x) => x.id === selection.id);
+  if (!pr) return <p className="gp-muted">Project not found.</p>;
+  const s = summarizeProjects(data).get(pr.id)!;
+  const raid = data.raidItems.filter((r) => r.projectId === pr.id && r.status !== RaidStatus.Closed)
+    .sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9) || (a.due ?? "").localeCompare(b.due ?? ""));
+  return (
+    <div className="gp-details">
+      <dl className="gp-facts">
+        <Fact label="Dates">{fmtRange(pr.start, pr.end)}</Fact>
+        <Fact label="Status">{RECORD_STATUS_LABEL[pr.status ?? 0] ?? "—"} · {pr.progress ?? 0}%</Fact>
+        <Fact label="Budget">{pr.budget !== undefined ? money(pr.budget) : "—"}</Fact>
+        <Fact label="Spending">{money(s.approvedSpend)} approved{s.pendingSpend ? ` · ${money(s.pendingSpend)} in approval` : ""}</Fact>
+        <Fact label="Gallery"><button className="gp-link-btn" onClick={() => onSelect({ type: "gallery", id: pr.galleryId })}>{data.galleries.find((g) => g.id === pr.galleryId)?.name}</button></Fact>
+      </dl>
+      <section className="gp-sec">
+        <h3>Open RAID <span className="gp-count">{raid.length}</span></h3>
+        <ul className="gp-raid">
+          {raid.slice(0, 6).map((r) => (
+            <li key={r.id}>
+              <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{["Risk", "Action", "Issue", "Decision"][(r.type ?? 100000000) - 100000000]}</span>
+              <span>{r.name}{r.due && <span className="gp-muted"> · {fmtDay(r.due, true)}</span>}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <MessageBar intent="info" layout="multiline"><MessageBarBody>The project workspace (RAID log and spending, with approvals) is the next screen to build.</MessageBarBody></MessageBar>
+    </div>
+  );
+}
+

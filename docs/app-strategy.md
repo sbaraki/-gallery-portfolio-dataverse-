@@ -1,5 +1,21 @@
 # App strategy v3: the code app is the app (Gantt landing included)
 
+## Direction (decided 2026-11-18)
+
+Merge the strongest parts of exhibition-pmo (the PROD model-driven app on `ram_`) into this code app:
+
+| Question | Decision |
+|---|---|
+| Schema | Keep `muse_`. Port exhibition-pmo ideas as additive tables/columns (done: phases, gate criteria, decision log, public run dates). PROD `ram_` is untouched. |
+| Stack | React + TypeScript + Fluent UI 9 + Vite in `code-app/`. The zero-dependency `app/` stays as a legacy demo. |
+| Navigation | Roadmap is home → click into a project (RAID + spending) → portfolio level holds rollups. Notifications in-app first, M365 later. |
+| Gates | Hard stage-gate: a phase can't start until the gate before it passes; slipping a gate pushes later phases. Gate clarity = readiness at a glance + gate as the phase boundary + a decision trail. |
+| Look | Fluent 2, refined, M365-native. |
+| Roles (v1) | Admin (schedule, gates, money) and Member (their projects' work). Role checks are not wired yet: everyone is admin in the UI. |
+
+Delivered first: the roadmap slice (stage-gate rules + roadmap UI). Next: project workspace (RAID, spending with
+approvals), portfolio rollups, notifications, security-role-driven Admin/Member.
+
 Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** The Dataverse track
 (schema, seed, solution packaging) stays as the data backbone; the UI is a code app living in the
 `dataverse-pmo` solution in DEV, with the Gantt timeline as its landing screen.

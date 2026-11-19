@@ -159,7 +159,7 @@ test("boardColumns: every project lands in exactly one lifecycle column; filter 
   assert.equal(f.reduce((s, c) => s + c.cards.length, 0), 2, "gallery name matches");
   const t = portfolioTotals(data, TODAY);
   assert.equal(t.approved, data.projects.reduce((s, p) => s + (p.budget ?? 0), 0));
-  assert.equal(t.gatesInReview, 2);
+  assert.equal(t.gatesInReview, 3);
   assert.equal(t.openRaid, data.raidItems.filter((r) => r.status !== 100000002).length);
 });
 

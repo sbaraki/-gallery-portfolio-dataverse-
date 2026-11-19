@@ -19,7 +19,7 @@ function seedAsDataverse() {
     if (!guid.has(tag)) guid.set(tag, "00000000-0000-4000-8000-" + String(guid.size + 1).padStart(12, "0"));
     return guid.get(tag);
   };
-  const out = { locations: [], galleries: [], projects: [], gates: [], raidItems: [], expenses: [], expenseLines: [] };
+  const out = Object.fromEntries(Object.keys(QUERIES).map((k) => [k, []]));
   const key = Object.fromEntries(Object.entries(QUERIES).map(([k, q]) => [q.table, k]));
   const pk = Object.fromEntries(Object.values(QUERIES).map((q) => [q.table, q.select[0]]));
   for (const r of seed) {
@@ -79,7 +79,7 @@ test("seed rows shaped like Dataverse map to the same portfolio as app/data/port
   const data = await loadPortfolio(client);
   assert.equal(data.dropped, 0);
   const valid = validateData(normalizeData(data));
-  for (const k of Object.keys(QUERIES)) assert.equal(valid[k].length, portfolio[k].length, k);
+  for (const k of Object.keys(QUERIES)) assert.equal((valid[k] ?? data[k]).length, portfolio[k].length, k);
   const expRaid = portfolio.raidItems.find((r) => r.details);
   const gotRaid = valid.raidItems.find((r) => r.id === guid.get(expRaid.id));
   for (const f of ["name", "type", "priority", "status", "due", "details"]) assert.equal(gotRaid[f], expRaid[f], "raid." + f);
@@ -101,6 +101,17 @@ test("seed rows shaped like Dataverse map to the same portfolio as app/data/port
   const expPrj = portfolio.projects.find((p) => p.budget !== undefined);
   assert.equal(valid.projects.find((x) => x.id === byTag(expPrj.id)).budget, expPrj.budget);
   assert.ok(buildRows(valid, new Set()).length > 0);
+  // Stage-gate tables: phases, the gate's phase, criteria and the decision trail.
+  const gate408 = data.gates.find((x) => x.id === byTag("gate-408"));
+  assert.equal(gate408.phaseId, byTag("ph-408-3"));
+  const ph = data.phases.find((x) => x.id === byTag("ph-408-3"));
+  const expPh = portfolio.phases.find((x) => x.id === "ph-408-3");
+  for (const f of ["name", "sequence", "start", "end", "baselineEnd", "status"]) assert.equal(ph[f], expPh[f], "phase." + f);
+  assert.equal(data.galleries.find((x) => x.id === byTag("gal-408")).opening, exp.opening);
+  assert.equal(data.gateCriteria.filter((c) => c.gateId === gate408.id).length, portfolio.gateCriteria.filter((c) => c.gateId === "gate-408").length);
+  const expLog = portfolio.gateDecisions.find((l) => l.rationale && l.rationale.startsWith("Hold"));
+  const gotLog = data.gateDecisions.find((l) => l.id === byTag(expLog.id));
+  for (const f of ["decision", "date", "by", "rationale"]) assert.equal(gotLog[f], expLog[f], "decision." + f);
   // Query shape: active rows only, explicit column list.
   for (const c of client.calls) {
     assert.equal(c.opts.filter, "statecode eq 0");
@@ -150,15 +161,16 @@ test("a host that never answers times out instead of hanging", async () => {
   assert.equal(await withTimeout(Promise.resolve(7), 1000, "x"), 7);
 });
 
-test("built dist/ boots main.js and ships the vendored SDK", { skip: !existsSync(new URL("../dist/index.html", import.meta.url)) && "run npm run build" }, () => {
+test("built dist/ is a relative-path Vite bundle the Power Apps player can host", { skip: !existsSync(new URL("../dist/index.html", import.meta.url)) && "run npm run build" }, () => {
   const html = readFileSync(new URL("../dist/index.html", import.meta.url), "utf8");
-  assert.match(html, /data-boot="external"/);
-  assert.match(html, /src="src\/main\.js"/);
-  for (const f of ["src/main.js", "src/dataverse.js", "src/app.js", "data/portfolio.json",
-    "vendor/power-apps/app/index.js", "vendor/power-apps/data/index.js"]) {
-    assert.ok(existsSync(new URL("../dist/" + f, import.meta.url)), "dist/" + f + " missing");
+  assert.match(html, /<div id="app">/);
+  const scripts = [...html.matchAll(/src="([^"]+\.js)"/g)].map((m) => m[1]);
+  assert.ok(scripts.length > 0, "index.html loads the bundle");
+  for (const s of scripts) {
+    assert.ok(s.startsWith("./"), s + " must be relative (the player serves the app from a nested path)");
+    assert.ok(existsSync(new URL("../dist/" + s.slice(2), import.meta.url)), "dist/" + s + " missing");
   }
-  for (const f of ["tests", "scripts", "package.json"]) assert.ok(!existsSync(new URL("../dist/" + f, import.meta.url)), "dist/" + f + " should not ship");
+  for (const f of ["tests", "scripts", "package.json", "src"]) assert.ok(!existsSync(new URL("../dist/" + f, import.meta.url)), "dist/" + f + " should not ship");
 });
 
 test("WRITE_MAP columns and lookup navigation properties exist in schema/model.json", () => {
