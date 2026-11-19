@@ -48,12 +48,15 @@ await step("code-app tests (stage-gate rules, Dataverse mapping, paging, errors;
 });
 
 await step("code-app type-check and Vite build (needs `npm install` in code-app/)", async () => {
-  const bin = join(root, "code-app", "node_modules", ".bin");
-  assert(existsSync(join(bin, "tsc")), "run `npm install` in code-app/ first");
-  const tsc = run(join(bin, "tsc"), ["--noEmit"], join(root, "code-app"));
+  // Run the tools' JS entry points through node: node_modules/.bin/* are shell shims that
+  // spawnSync cannot execute on Windows (there they are .cmd files).
+  const mods = join(root, "code-app", "node_modules");
+  const tscJs = join(mods, "typescript", "bin", "tsc"), viteJs = join(mods, "vite", "bin", "vite.js");
+  assert(existsSync(tscJs) && existsSync(viteJs), "run `npm install` in code-app/ first");
+  const tsc = run(process.execPath, [tscJs, "--noEmit"], join(root, "code-app"));
   assert(tsc.code === 0, tsc.out.trim().split("\n").slice(0, 3).join(" | "));
   if (quick) return "types ok";
-  const vite = run(join(bin, "vite"), ["build", "--logLevel", "error"], join(root, "code-app"));
+  const vite = run(process.execPath, [viteJs, "build", "--logLevel", "error"], join(root, "code-app"));
   assert(vite.code === 0, vite.out.trim().split("\n").slice(-3).join(" | "));
   return "types ok, dist built";
 });
