@@ -41,7 +41,7 @@ cd gallery-portfolio-dataverse
 
 If the Dataverse CLI is blocked (conditional access), use the browser bridge instead: `node tools/browser-bridge/server.cjs`, inject `tools/browser-bridge/tab.js` in a signed-in tab on the DEV org origin, `export GP_BRIDGE_TOKEN=<token>` — then the same scripts run unchanged (see [`docs/deployment-guide.md`](docs/deployment-guide.md#transport-browser-bridge)).
 
-Then build the code app in the `dataverse-pmo` solution: [`docs/code-app-quickstart.md`](docs/code-app-quickstart.md) (`pac code init` + `pac code push -s dataversepmo`). The UI is the React/TypeScript code app in [`code-app/`](code-app/README.md), roadmap home with stage-gated phases.
+Then build the code app in the `dataverse-pmo` solution: [`docs/code-app-quickstart.md`](docs/code-app-quickstart.md) (`pac code init`, publish with `npm run push` — the npm-based pa CLI, into the dataversepmo solution; the purple Power Apps header is hidden by default). The UI is the React/TypeScript code app in [`code-app/`](code-app/README.md), roadmap home with stage-gated phases.
 
 ## The schema in one screen
 

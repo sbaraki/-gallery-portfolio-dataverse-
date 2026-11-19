@@ -10,6 +10,8 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 - PAC CLI: `pac --version` (install: `dotnet tool install -g Microsoft.PowerApps.CLI.Tool`)
 - A PAC auth profile for DEV — the browser bridge does **not** cover `pac`, it needs its own profile:
   `pac auth create -env https://ts-htg-project-dev.crm3.dynamics.com` (then `pac auth select` it)
+- Power Apps CLI (`pa`, npm-based) for publishing: `npm install -g @microsoft/power-apps-cli`, then
+  `pa auth login` once (`cd code-app && npm run push` runs the CLI via npx)
 - The DEV environment must allow code apps — admin center: **admin.powerplatform.microsoft.com →
   Environments → DEV → Settings → Product → Features → "Code apps"**. Without it, `pac code push`
   fails with `CodeAppOperationNotAllowedInEnvironment`.
@@ -40,11 +42,16 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
    lookups); a role with read only gets a clear "access denied" toast and the change is rolled back.
 6. Local dev loop: `npm run dev` in `code-app/` (http://127.0.0.1:3000/, sample data in a
    plain tab) or `pac code run` for live connections.
-7. Publish: `pac code push -env https://ts-htg-project-dev.crm3.dynamics.com` — prints the play URL.
-8. Package into the solution (per Microsoft Learn's ALM-for-code-apps doc, the .NET pac `-s` flag
-   doesn't reliably associate; use the portal or the npm CLI with the solution GUID):
-   - portal: Solutions → **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
-   - or npm-based CLI: `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92` (dataversepmo's solutionid)
+7. Publish: `npm run push` — builds `dist/`, then runs the npm-based Power Apps CLI
+   (`pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`) and prints the play URL.
+   The push also publishes `power.config.json`'s `appSettings`: the purple Power Apps header above
+   the app is **hidden by default** (`appSettings.showHeader` is `false`).
+   `npx -y @microsoft/power-apps-cli app set-setting --show-header true` (then push) shows it again;
+   `?hideNavBar=true` on a play URL hides it per link. Legacy `pac code push` doesn't apply
+   `appSettings` — publish through `pa`.
+8. Packaging into the solution: the push above already carries the dataversepmo solution GUID
+   (the .NET pac `-s` flag doesn't reliably associate). Portal alternative: Solutions →
+   **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Gallery Portfolio**.
    After that, `pac solution export --name dataversepmo` includes the app.
 
 ## Verify
@@ -54,7 +61,7 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
   alongside the 11 tables / 12 choices / 14 relationships.
 - `.\scripts\verify-env.ps1` still passes (schema checks are unchanged).
 - **Apps** → play **Gallery Portfolio**; sign in; the Gantt renders the seeded locations, galleries,
-  projects and gate chips.
+  projects and gate chips. The purple Power Apps header stays hidden above the app.
 
 ## Notes
 

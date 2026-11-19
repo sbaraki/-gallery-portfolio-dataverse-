@@ -58,7 +58,7 @@ With `GP_BRIDGE_TOKEN` set, `scripts/api.ps1` (`Invoke-Api`) routes every Web AP
 > **Re-shape (2026-11-19): phases and gates were re-parented from galleries to projects, projects
 > gained `muse_projecttype`/`muse_opening`/`muse_closing`, and the galleries lost their run columns.
 > This deploy is NOT additive:** run `reset-schema.ps1` first (below), then
-> `deploy-schema.ps1` → publish the code app (`pac code push`) → `seed-data.ps1`. Old seed
+> `deploy-schema.ps1` → publish the code app (`cd code-app && npm run push`) → `seed-data.ps1`. Old seed
 > exports with `muse_GalleryId` gate rows must not be posted against the new schema.
 
 ```powershell

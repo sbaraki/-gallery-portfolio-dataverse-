@@ -26,10 +26,18 @@ npm install        # once
 npm run dev        # http://127.0.0.1:3000 — sample data, hot reload
 npm test           # node --test: stage-gate rules + Dataverse mapping (+ dist layout once built)
 npm run build      # tsc + vite build -> dist/ (power.config.json buildPath)
-npm run push       # build + pac code push to DEV
+npm run push       # build + `pa app push` to DEV, into the dataversepmo solution
 ```
 
 URL parameters for checking by hand: `?role=member` (read-only view), `?today=2026-11-18` (pin the date the rules use).
+
+The purple Power Apps header (the player toolbar above the app) is hidden by default:
+`power.config.json` carries `appSettings.showHeader: false`, and `npm run push` (`pa app push`)
+publishes it with the app — `pa app push` is the only publish path that applies `appSettings`
+(legacy `pac code push` doesn't). To show it again for everyone:
+`npx -y @microsoft/power-apps-cli app set-setting --show-header true`, then push. To hide it
+on one shared link only (setting left on), append `?hideNavBar=true` to the play URL.
+`npx -y @microsoft/power-apps-cli app get-settings` reviews the saved settings.
 
 ## What the roadmap shows
 
@@ -75,6 +83,7 @@ signed-in user is treated as admin; a UI check is never the security boundary (D
 ## Prerequisites
 
 - PAC CLI with an active **DEV** profile: `pac auth create -env https://ts-htg-project-dev.crm3.dynamics.com` then `pac auth select`
+- Power Apps CLI (`pa`, npm-based) for publishing: `npm install -g @microsoft/power-apps-cli`, then `pa auth login` once (`npm run push` calls it via npx)
 - The DEV environment must allow code apps (admin center → Environments → DEV → Settings → Product → Features → "Code apps")
 - Schema deployed + packaged: `.\scripts\deploy-schema.ps1` — **including the stage-gate tables** (`muse_phases`, `muse_gatecriterions`, `muse_gatedecisionlogs`, project `muse_opening`/`muse_closing`, gate `muse_PhaseId`), then `.\scripts\seed-data.ps1` on a fresh DEV
 - Licensing: all users have premium licenses (the Dataverse connector code apps use is covered)
@@ -117,5 +126,5 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
   next to the connection reference (type **10169**) and the 11 tables (type 1) / 12 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
-- Apps → play **Gallery Portfolio** in DEV: badge **Live**, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
+- Apps → play **Gallery Portfolio** in DEV: badge **Live**, **no purple Power Apps header** above the app, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
 - Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

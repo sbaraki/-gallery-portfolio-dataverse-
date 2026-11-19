@@ -11,7 +11,7 @@
     "test": "node --experimental-strip-types --test",
     "wire": "node scripts/wire-dataverse.mjs",
     "serve": "vite preview --host 127.0.0.1 --port 3000 --strictPort",
-    "push": "npm run build && pac code push -env https://ts-htg-project-dev.crm3.dynamics.com"
+    "push": "npm run build && npx -y @microsoft/power-apps-cli app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92"
   },
   "dependencies": {
     "@fluentui/react-components": "9.74.9",

@@ -9,6 +9,9 @@
   "buildEntryPoint": "index.html",
   "localAppUrl": "http://localhost:3000",
   "logoPath": "Default",
+  "appSettings": {
+    "showHeader": false
+  },
   "connectionReferences": {},
   "databaseReferences": {
     "default.cds": {
