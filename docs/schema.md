@@ -133,10 +133,12 @@ an undecided gate whose date has passed is forecast for today; the opening date 
 | muse_amount | Currency | |
 | muse_expensedate | Date only | |
 | muse_expensestatus | Choice | Submitted / In review / Approved / Returned |
-| muse_approvalstep | Whole number | 0-4. 1 Request submitted · 2 Curator review · 3 Director approval · 4 Posted to budget |
+| muse_approvalstep | Whole number | 0 Returned · 1 Submitted · 2 Approved. (The legacy standalone app wrote a longer 0-4 curator/director route.) |
 | muse_justification | Memo | |
+| muse_decisiondate | Date only | Approval decision: when an admin approved it |
+| muse_decisionby | String (100) | Approval decision: who approved it |
 
-### muse_expenseline — a line item of an expense
+### muse_expenseline — an expense logged against an approved request
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | Line description |
@@ -164,7 +166,7 @@ All choice values start at 100000000 (the safe custom range, above Microsoft's r
 - **Timeline rows (Location / Gallery / Project)** map 1:1 to the three hierarchy tables; each carries the same status, dates, progress and baseline columns the timeline renders.
 - **The gate lane** became `muse_gate`, parented to galleries, with label, readiness, status, decision and criteria mirroring the concept's gate chips and decision dialog.
 - **The project page's RAID log** became `muse_raiditem` with the concept's four types and priority chips.
-- **The budget card and approval flow** became `muse_budgetapproved` on the project plus `muse_expense` (status + approval step 1-4) and `muse_expenseline` for the itemized table.
+- **The budget card and approval flow** became `muse_budgetapproved` on the project plus `muse_expense` (status, approval step and the logged decision on `muse_decisiondate`/`muse_decisionby`) and `muse_expenseline` for the team's expenses against an approved request.
 - **User lookups** (project lead, gate owner, RAID owner, requested by) are optional systemuser references, NoCascade, so staff changes never disturb delivery records.
 
 ## Deliberate exclusions (MVP)

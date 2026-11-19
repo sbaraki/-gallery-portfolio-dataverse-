@@ -96,7 +96,8 @@ for (const r of seed) {
         id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]),
         vendor: s(d.muse_vendor), budgetLine: n(d.muse_budgetline), amount: n(d.muse_amount),
         date: s(d.muse_expensedate), status: n(d.muse_expensestatus), step: n(d.muse_approvalstep),
-        justification: s(d.muse_justification)
+        justification: s(d.muse_justification),
+        decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby)
       });
       break;
     case "muse_expenselines":

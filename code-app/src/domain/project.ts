@@ -5,8 +5,9 @@
  * - Committed: approved requests (status Approved). Committed is the internal spending approval.
  * - In approval: Submitted or In review requests. Returned requests count for nothing.
  * - Remaining: Budget − Committed. Potential: Committed + In approval.
- * Approval route (docs/roadmap.md §2): Submitted → Curator review → (≥ $5,000) Director approval → Approved.
- * An approved request is locked against ordinary edits.
+ * Approval route: a request is either Awaiting approval (Submitted, In review) or decided by an
+ * admin — Approved (the decision is logged with its date and approver) or Returned.
+ * An approved request is locked against ordinary edits; the team logs expenses (lines) against it.
  *
  * Health (exhibition-pmo docs/health-rules.md, adapted):
  * - Budget: no budget → unassessed; Committed > Budget → Off track; Committed ≥ 90% of Budget or Potential > Budget →
@@ -16,10 +17,8 @@
  * - RAID alert: an open High risk or issue, or an open action or decision past its due date.
  */
 import { ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
-import type { Outcome, Patch } from "./stageGate.ts";
+import type { Changes, Outcome, Patch } from "./stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
-
-export const DIRECTOR_THRESHOLD = 5000;
 
 /* ------------------------------------------------------------------ RAID */
 
@@ -85,18 +84,15 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
 /* -------------------------------------------------------------- spending */
 
 export const isAwaiting = (e: Expense) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview;
-export const needsDirector = (e: Pick<Expense, "amount">) => (e.amount ?? 0) >= DIRECTOR_THRESHOLD;
 
-export type ApprovalStage = "submitted" | "curator" | "director" | "approved" | "returned";
-export const STAGE_LABEL: Record<ApprovalStage, string> = {
-  submitted: "Submitted", curator: "Curator review", director: "Director approval", approved: "Approved", returned: "Returned"
-};
+export type ApprovalStage = "submitted" | "approved" | "returned";
+export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "Awaiting approval", approved: "Approved", returned: "Returned" };
 
+/** The stage an approval is at. Admin-approval requests sit at "submitted" until decided. */
 export function stageOf(e: Expense): ApprovalStage {
   if (e.status === ExpenseStatus.Approved) return "approved";
   if (e.status === ExpenseStatus.Returned) return "returned";
-  if (e.status === ExpenseStatus.Submitted) return "submitted";
-  return (e.step ?? 2) >= 3 ? "director" : "curator";
+  return "submitted";
 }
 
 export interface Budget {
@@ -128,28 +124,30 @@ export function budgetOf(budget: number | undefined, expenses: Expense[], comple
 
 export interface ApprovalAction { key: "approve" | "return" | "resubmit"; label: string; set: Partial<Expense> }
 
-/** What an approver can do with a request, and the change each makes. */
+/** What an approver can do with a request, and the change each makes. Every decision is an admin's. */
 export function approvalActions(e: Expense): ApprovalAction[] {
-  const out: ApprovalAction[] = [];
   const stage = stageOf(e);
-  if (stage === "submitted" || stage === "curator") {
-    out.push(needsDirector(e)
-      ? { key: "approve", label: "Approve, send to Director", set: { status: ExpenseStatus.InReview, step: 3 } }
-      : { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 4 } });
-  } else if (stage === "director") {
-    out.push({ key: "approve", label: "Director approve", set: { status: ExpenseStatus.Approved, step: 4 } });
-  }
-  if (stage === "submitted" || stage === "curator" || stage === "director") out.push({ key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } });
-  if (stage === "returned") out.push({ key: "resubmit", label: "Resubmit", set: { status: ExpenseStatus.Submitted, step: 1 } });
-  return out;
+  if (stage === "submitted") return [
+    { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } },
+    { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } }
+  ];
+  if (stage === "returned") return [{ key: "resubmit", label: "Resubmit", set: { status: ExpenseStatus.Submitted, step: 1 } }];
+  return [];
 }
 
-export function applyApproval(e: Expense, action: ApprovalAction, budget: Budget): Outcome {
-  if (action.key === "approve" && action.set.status === ExpenseStatus.Approved && budget.budget > 0 && budget.committed + (e.amount ?? 0) > budget.budget) {
-    // Allowed, but said out loud: committing past the budget makes the project Off track.
-    return { ok: true, patches: [patchExpense(e, action.set)], creates: [], summary: [`${e.name} approved. Committed now exceeds the budget.`] };
+export interface DecisionLog { today: ISODay; by: string }
+
+/** Apply a decision. Approving logs the decision: who made it and when. */
+export function applyApproval(e: Expense, action: ApprovalAction, budget: Budget, log?: DecisionLog): Changes {
+  if (action.key === "approve") {
+    const set = { ...action.set, ...(log ? { decisionDate: log.today, decisionBy: log.by } : {}) };
+    if (action.set.status === ExpenseStatus.Approved && budget.budget > 0 && budget.committed + (e.amount ?? 0) > budget.budget) {
+      // Allowed, but said out loud: committing past the budget makes the project Off track.
+      return { ok: true, patches: [patchExpense(e, set)], creates: [], summary: [`${e.name} approved. Committed now exceeds the budget.`] };
+    }
+    return { ok: true, patches: [patchExpense(e, set)], creates: [], summary: [`${e.name} approved.`] };
   }
-  const verb = action.key === "approve" ? (action.set.status === ExpenseStatus.Approved ? "approved" : "sent to the Director") : action.key === "return" ? "returned" : "resubmitted";
+  const verb = action.key === "return" ? "returned" : "resubmitted";
   return { ok: true, patches: [patchExpense(e, action.set)], creates: [], summary: [`${e.name} ${verb}.`] };
 }
 
@@ -169,7 +167,7 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
   const fields = { name: input.name.trim(), vendor: input.vendor?.trim() || undefined, budgetLine: input.budgetLine, amount: input.amount, date: input.date || undefined, justification: input.justification?.trim() || undefined };
   if (!existing) {
     return { ok: true, patches: [], creates: [{ collection: "expenses", record: { id: newId(), projectId, ...fields, status: ExpenseStatus.Submitted, step: 1 } }],
-      summary: [`Request “${fields.name}” submitted${needsDirector(fields) ? "; it needs Director approval" : ""}.`] };
+      summary: [`Request “${fields.name}” submitted.`] };
   }
   const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
@@ -181,6 +179,23 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
 }
 
 export const linesTotal = (lines: ExpenseLine[]) => (lines.length ? lines.reduce((s, l) => s + (l.amount ?? 0), 0) : undefined);
+
+/* ------------------------------------------------- expenses against a request */
+
+/** Expenses (lines) are logged against an approval once it is approved. */
+export const canLogExpenses = (e: Expense) => e.status === ExpenseStatus.Approved;
+
+export interface ExpenseLineInput { name: string; amount: number }
+
+/** The team logs an expense against an approved request. */
+export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => string): Outcome {
+  if (!canLogExpenses(e)) return { ok: false, reason: "Approve the request first: expenses are logged against approved requests." };
+  if (!input.name.trim()) return { ok: false, reason: "Describe the expense." };
+  if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
+  if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
+  return { ok: true, patches: [], creates: [{ collection: "expenseLines", record: { id: newId(), expenseId: e.id, name: input.name.trim(), amount: input.amount } }],
+    summary: [`“${input.name.trim()}” logged against “${e.name}”.`] };
+}
 
 /* ---------------------------------------------------------------- health */
 

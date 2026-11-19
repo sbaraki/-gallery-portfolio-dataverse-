@@ -210,7 +210,9 @@
         { "schemaName": "muse_expensedate", "displayName": "Expense date", "type": "date" },
         { "schemaName": "muse_expensestatus", "displayName": "Status", "type": "choice", "optionSet": "muse_expensestatus" },
         { "schemaName": "muse_approvalstep", "displayName": "Approval step", "type": "int", "min": 0, "max": 4 },
-        { "schemaName": "muse_justification", "displayName": "Justification", "type": "memo", "maxLength": 2000 }
+        { "schemaName": "muse_justification", "displayName": "Justification", "type": "memo", "maxLength": 2000 },
+        { "schemaName": "muse_decisiondate", "displayName": "Decision date", "type": "date" },
+        { "schemaName": "muse_decisionby", "displayName": "Decided by", "type": "string", "maxLength": 100 }
       ]
     },
     {

@@ -39,7 +39,8 @@ export function normalizeData(raw) {
     expenses: pick(raw?.expenses, (r) => ({
       id: String(r.id), name: String(r.name ?? ""), projectId: str(r.projectId) ?? "",
       vendor: str(r.vendor), budgetLine: num(r.budgetLine), amount: num(r.amount),
-      date: str(r.date), status: num(r.status), step: num(r.step), justification: str(r.justification)
+      date: str(r.date), status: num(r.status), step: num(r.step), justification: str(r.justification),
+      decisionDate: str(r.decisionDate), decisionBy: str(r.decisionBy)
     })),
     expenseLines: pick(raw?.expenseLines, (r) => ({
       id: String(r.id), name: String(r.name ?? ""), expenseId: str(r.expenseId) ?? "", amount: num(r.amount)

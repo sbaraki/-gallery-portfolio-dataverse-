@@ -1188,7 +1188,9 @@
       "date": "2026-10-02",
       "status": 100000002,
       "step": 4,
-      "justification": "Four laser projectors and a distributed audio system for the special exhibition."
+      "justification": "Four laser projectors and a distributed audio system for the special exhibition.",
+      "decisionDate": "2026-10-05",
+      "decisionBy": "Exhibitions committee"
     },
     {
       "id": "ex-408i-crew",
@@ -1199,7 +1201,9 @@
       "amount": 22400,
       "date": "2026-10-20",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-10-22",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-408i-ins",
@@ -1211,7 +1215,7 @@
       "date": "2026-11-09",
       "status": 100000001,
       "step": 3,
-      "justification": "Rider for three inbound loans; over $5,000 so it needs Director sign-off."
+      "justification": "Rider for three inbound loans."
     },
     {
       "id": "ex-408i-rig",
@@ -1244,7 +1248,9 @@
       "amount": 28500,
       "date": "2026-10-21",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-10-23",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-408m-cons",
@@ -1289,7 +1295,9 @@
       "amount": 54000,
       "date": "2026-10-22",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-10-26",
+      "decisionBy": "Exhibitions committee"
     },
     {
       "id": "ex-e308-content",
@@ -1300,7 +1308,9 @@
       "amount": 31500,
       "date": "2026-10-29",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-11-02",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-e308-a11y",
@@ -1322,7 +1332,9 @@
       "amount": 112000,
       "date": "2026-08-20",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-08-24",
+      "decisionBy": "Exhibitions committee"
     },
     {
       "id": "ex-vis-elec",
@@ -1333,7 +1345,9 @@
       "amount": 41500,
       "date": "2026-09-14",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-09-16",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-vis-comm",
@@ -1355,7 +1369,9 @@
       "amount": 38000,
       "date": "2026-03-12",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-03-16",
+      "decisionBy": "Exhibitions committee"
     },
     {
       "id": "ex-205-mount",
@@ -1366,7 +1382,9 @@
       "amount": 9800,
       "date": "2026-04-15",
       "status": 100000002,
-      "step": 4
+      "step": 4,
+      "decisionDate": "2026-04-20",
+      "decisionBy": "N. Kapoor"
     }
   ],
   "expenseLines": [

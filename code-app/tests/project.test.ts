@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { ExpenseStatus, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
-  applyApproval, approvalActions, budgetOf, isRaidAlert, projectView, saveExpense, saveRaid, stageOf
+  applyApproval, approvalActions, budgetOf, canLogExpenses, isRaidAlert, projectView, saveExpense, saveLine, saveRaid, stageOf
 } from "../src/domain/project.ts";
 import { rollup } from "../src/domain/portfolio.ts";
 
@@ -46,19 +46,19 @@ test("budget: committed, in approval, remaining and health", () => {
   assert.equal(budgetOf(100, [{ id: "e", name: "e", projectId: "p", amount: 50, status: ExpenseStatus.Approved }]).health, "ok");
 });
 
-test("approval route: under $5,000 the curator approves; from $5,000 the Director does", () => {
+test("approval route: one admin decision per request, and approving logs it", () => {
   const small: Expense = { id: "s", name: "Small", projectId: "p", amount: 3150, status: ExpenseStatus.Submitted, step: 1 };
   const big: Expense = { id: "b", name: "Big", projectId: "p", amount: 7400, status: ExpenseStatus.InReview, step: 2 };
-  assert.deepEqual(approvalActions(small).map((a) => a.label), ["Approve", "Return"]);
-  assert.deepEqual(approvalActions(big).map((a) => a.label), ["Approve, send to Director", "Return"]);
-  assert.equal(stageOf({ ...big, step: 3 }), "director");
-  assert.deepEqual(approvalActions({ ...big, step: 3 }).map((a) => a.label), ["Director approve", "Return"]);
+  assert.deepEqual(approvalActions(small).map((a) => a.label), ["Approve", "Return"], "no amount threshold: every request needs one admin decision");
+  assert.deepEqual(approvalActions(big).map((a) => a.label), ["Approve", "Return"], "a request left In review from an earlier flow is still just awaiting a decision");
+  assert.equal(stageOf(big), "submitted");
   assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Returned, step: 0 }).map((a) => a.key), ["resubmit"]);
-  assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Approved, step: 4 }), []);
-  const out = applyApproval(big, approvalActions(big)[0], budgetOf(10000, []));
+  assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Approved, step: 2 }), []);
+  const out = applyApproval(big, approvalActions(big)[0], budgetOf(10000, []), { today: TODAY, by: "N. Kapoor" });
   assert.ok(out.ok);
-  assert.deepEqual(out.patches[0].set, { status: ExpenseStatus.InReview, step: 3 });
-  assert.deepEqual(out.patches[0].prev, { status: ExpenseStatus.InReview, step: 2 });
+  assert.deepEqual(out.patches[0].set, { status: ExpenseStatus.Approved, step: 2, decisionDate: TODAY, decisionBy: "N. Kapoor" }, "the decision is logged with who and when");
+  const returned = applyApproval(big, approvalActions(big)[1], budgetOf(10000, []));
+  assert.match(returned.summary[0], /returned/);
 });
 
 test("expense requests: validation, approved requests locked, returned ones resubmit on edit", () => {
@@ -67,7 +67,7 @@ test("expense requests: validation, approved requests locked, returned ones resu
   const created = saveExpense(undefined, "p", { name: "Lighting gels", amount: 6200 }, id);
   assert.ok(created.ok);
   assert.equal(created.creates[0].record.status, ExpenseStatus.Submitted);
-  assert.match(created.summary[0], /Director/);
+  assert.match(created.summary[0], /submitted/, "created requests await one admin decision");
   const approved = data.expenses.find((e) => e.status === ExpenseStatus.Approved)!;
   assert.equal(saveExpense(approved, approved.projectId, { name: approved.name, amount: approved.amount! + 1 }, id).ok, false);
   const returned = data.expenses.find((e) => e.status === ExpenseStatus.Returned)!;
@@ -76,13 +76,29 @@ test("expense requests: validation, approved requests locked, returned ones resu
   assert.equal(edit.patches[0].set.status, ExpenseStatus.Submitted);
 });
 
+test("expenses against a request: only approved ones accept lines, the team logs them", () => {
+  const approved: Expense = { id: "a", name: "Approved", projectId: "p", amount: 100, status: ExpenseStatus.Approved, step: 2 };
+  const waiting: Expense = { id: "w", name: "Waiting", projectId: "p", amount: 100, status: ExpenseStatus.Submitted, step: 1 };
+  assert.equal(canLogExpenses(approved), true, "an approved request accepts logged expenses");
+  assert.equal(canLogExpenses(waiting), false);
+  assert.equal(saveLine(waiting, { name: "Nope", amount: 10 }, id).ok, false, "nothing is logged until the request is approved");
+  const out = saveLine({ ...approved, decisionDate: "2026-11-18", decisionBy: "N. Kapoor" }, { name: "Bolts", amount: 25 }, id);
+  assert.ok(out.ok);
+  assert.deepEqual(out.creates[0], { collection: "expenseLines", record: { id: out.creates[0].record.id, expenseId: "a", name: "Bolts", amount: 25 } });
+  assert.equal(saveLine(approved, { name: "", amount: 10 }, id).ok, false);
+  assert.equal(saveLine(approved, { name: "Bolts", amount: 0 }, id).ok, false);
+  assert.equal(saveLine(approved, { name: "Bolts", amount: 10.5 }, id).ok, false);
+});
+
 test("portfolio rollup: totals, galleries, queues", () => {
   const r = rollup(data, TODAY);
   assert.equal(r.galleries.length, data.galleries.length);
   assert.equal(r.totals.budget, data.projects.reduce((s, p) => s + (p.budget ?? 0), 0));
   assert.equal(r.totals.committed, data.expenses.filter((e) => e.status === ExpenseStatus.Approved).reduce((s, e) => s + e.amount!, 0));
   assert.equal(r.approvals.length, data.expenses.filter((e) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview).length);
-  assert.equal(stageOf(r.approvals[0].expense), "director", "Director approvals lead the queue");
+  assert.ok(r.approvals.every((a) => stageOf(a.expense) === "submitted"), "every queued request is awaiting the same decision");
+  const dates = r.approvals.map((a) => a.expense.date ?? "");
+  assert.deepEqual([...dates].sort(), dates, "the queue is ordered by request date");
   assert.ok(r.raid[0].alert, "alerts lead the RAID list");
   const sga = r.galleries.find((g) => g.programme.gallery.id === "gal-sga")!;
   assert.equal(sga.health, "risk");

@@ -72,7 +72,7 @@ export const QUERIES = {
   expenses: {
     table: "muse_expenses",
     select: ["muse_expenseid", "muse_name", "_muse_projectid_value", "muse_vendor", "muse_budgetline", "muse_amount",
-      "muse_expensedate", "muse_expensestatus", "muse_approvalstep", "muse_justification"],
+      "muse_expensedate", "muse_expensestatus", "muse_approvalstep", "muse_justification", "muse_decisiondate", "muse_decisionby"],
     orderBy: ["muse_expensedate asc", "muse_name asc"]
   },
   expenseLines: {
@@ -111,7 +111,7 @@ export const WRITE_MAP = {
     fields: { name: "muse_name", type: "muse_raidtype", priority: "muse_priority", status: "muse_raidstatus", due: "muse_duedate", details: "muse_details" },
     lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
   expenses: { table: "muse_expenses", pk: "muse_expenseid",
-    fields: { name: "muse_name", vendor: "muse_vendor", budgetLine: "muse_budgetline", amount: "muse_amount", date: "muse_expensedate", status: "muse_expensestatus", step: "muse_approvalstep", justification: "muse_justification" },
+    fields: { name: "muse_name", vendor: "muse_vendor", budgetLine: "muse_budgetline", amount: "muse_amount", date: "muse_expensedate", status: "muse_expensestatus", step: "muse_approvalstep", justification: "muse_justification", decisionDate: "muse_decisiondate", decisionBy: "muse_decisionby" },
     lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
   expenseLines: { table: "muse_expenselines", pk: "muse_expenselineid",
     fields: { name: "muse_name", amount: "muse_lineamount" },
@@ -196,7 +196,8 @@ export function toPortfolio(raw) {
   const expenses = (raw.expenses ?? []).map((r) => ({
     id: id(r.muse_expenseid), name: text(r.muse_name) ?? "(untitled expense)", projectId: id(r._muse_projectid_value),
     vendor: text(r.muse_vendor), budgetLine: int(r.muse_budgetline), amount: int(r.muse_amount), date: date(r.muse_expensedate),
-    status: int(r.muse_expensestatus), step: int(r.muse_approvalstep), justification: text(r.muse_justification)
+    status: int(r.muse_expensestatus), step: int(r.muse_approvalstep), justification: text(r.muse_justification),
+    decisionDate: date(r.muse_decisiondate), decisionBy: text(r.muse_decisionby)
   })).filter((e) => prjIds.has(e.projectId));
   const expIds = new Set(expenses.map((e) => e.id));
   const expenseLines = (raw.expenseLines ?? []).map((r) => ({

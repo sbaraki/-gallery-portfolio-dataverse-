@@ -86,7 +86,7 @@ test("seed rows shaped like Dataverse map to the same portfolio as app/data/port
   assert.equal(gotRaid.projectId, guid.get(expRaid.projectId));
   const expExp = portfolio.expenses.find((e) => e.justification);
   const gotExp = valid.expenses.find((e) => e.id === guid.get(expExp.id));
-  for (const f of ["name", "vendor", "budgetLine", "amount", "date", "status", "step", "justification"]) assert.equal(gotExp[f], expExp[f], "expense." + f);
+  for (const f of ["name", "vendor", "budgetLine", "amount", "date", "status", "step", "justification", "decisionDate", "decisionBy"]) assert.equal(gotExp[f], expExp[f], "expense." + f);
   assert.equal(valid.expenseLines.filter((l) => l.expenseId === gotExp.id).length, portfolio.expenseLines.filter((l) => l.expenseId === expExp.id).length);
   // Same field values, modulo id -> GUID translation.
   const byTag = (tag) => guid.get(tag);

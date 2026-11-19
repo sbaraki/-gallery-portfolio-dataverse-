@@ -1,7 +1,7 @@
 /** Portfolio rollups: per gallery and across the portfolio. Pure (tests/project.test.ts). */
 import { ExpenseStatus } from "./choices.ts";
 import { addDays } from "./dates.ts";
-import { budgetOf, isAwaiting, isRaidAlert, projectView, stageOf, type Budget, type Health, type ProjectView } from "./project.ts";
+import { budgetOf, isAwaiting, isRaidAlert, projectView, type Budget, type Health, type ProjectView } from "./project.ts";
 import { decisionsDue, indexPortfolio, planGallery, programmeHealth, type GateAgendaItem, type Programme } from "./stageGate.ts";
 import type { Expense, ISODay, Portfolio, RaidItem } from "./types.ts";
 
@@ -56,7 +56,7 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   const decisions = decisionsDue(programmes);
   const soon = addDays(today, 30);
   const approvals = views.flatMap((v) => v.expenses.filter(isAwaiting).map((expense) => ({ expense, project: v, gallery: galleryName.get(v.project.galleryId) ?? "" })))
-    .sort((a, b) => stageRank(a.expense) - stageRank(b.expense) || (a.expense.date ?? "").localeCompare(b.expense.date ?? ""));
+    .sort((a, b) => (a.expense.date ?? "").localeCompare(b.expense.date ?? ""));
   const raid = views.flatMap((v) => v.raid.filter((r) => r.status !== 100000002).map((item) => ({ item, project: v, gallery: galleryName.get(v.project.galleryId) ?? "", alert: isRaidAlert(item, today) })))
     .sort((a, b) => Number(b.alert) - Number(a.alert) || (a.item.due ?? "9999").localeCompare(b.item.due ?? "9999"));
   return {
@@ -74,6 +74,3 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     raid
   };
 }
-
-/** Director approvals first (the bigger money), then curator, then newly submitted. */
-const stageRank = (e: Expense) => ({ director: 0, curator: 1, submitted: 2, approved: 3, returned: 4 })[stageOf(e)];

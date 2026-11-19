@@ -5,7 +5,7 @@ import {
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
-import { DIRECTOR_THRESHOLD, saveExpense, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
+import { saveExpense, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ISODay, RaidItem } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
@@ -97,7 +97,6 @@ export function ExpenseDialog({ expense, projectId, today, remaining, onCancel, 
               </div>
               <div className="gp-two">
                 <Field label="Amount (CAD)" required
-                  hint={n >= DIRECTOR_THRESHOLD ? `${money(DIRECTOR_THRESHOLD)} or more: needs Director approval after curator review.` : "Curator review approves it."}
                   validationState={over ? "warning" : undefined} validationMessage={over ? `More than the ${money(remaining)} left uncommitted.` : undefined}>
                   <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
                 </Field>

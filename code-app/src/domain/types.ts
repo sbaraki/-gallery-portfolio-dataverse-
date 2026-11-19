@@ -48,6 +48,8 @@ export interface RaidItem {
 export interface Expense {
   id: string; name: string; projectId: string; vendor?: string; budgetLine?: number; amount?: number;
   date?: ISODay; status?: number; step?: number; justification?: string;
+  /** The decision once an admin approves the request: who and when. */
+  decisionDate?: ISODay; decisionBy?: string;
 }
 
 export interface ExpenseLine { id: string; name: string; expenseId: string; amount?: number }

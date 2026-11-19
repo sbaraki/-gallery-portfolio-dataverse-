@@ -134,8 +134,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                   <span className="gp-queue-acts">
                     {acts.map((a) => (
                       <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "secondary"}
-                        onClick={() => { const out = applyApproval(e, a, budgetOf(project.project.budget, project.expenses)); if (out.ok) ctx.apply(`${e.name}: ${a.label}`, out, "admin"); }}>
-                        {a.key === "approve" ? (st === "director" ? "Approve" : a.label.replace("Approve, send to Director", "To Director")) : a.label}
+                        onClick={() => { const out = applyApproval(e, a, budgetOf(project.project.budget, project.expenses), { today, by: ctx.user ?? "Admin" }); if (out.ok) ctx.apply(`${e.name}: ${a.label}`, out, "admin"); }}>
+                        {a.label}
                       </Button>
                     ))}
                   </span>
