@@ -28,6 +28,8 @@ export interface WriteMapEntry {
   lookups?: Record<string, [string, string]>;
 }
 export const WRITE_MAP: Record<string, WriteMapEntry>;
+/** App record/patch -> Dataverse body (columns and @odata.bind lookups). */
+export function toDataverse(collection: string, patch: Record<string, unknown>): Record<string, unknown>;
 export function createDataverseAdapter(client: SdkClient, opts?: { timeoutMs?: number; before?: () => Promise<unknown> }): DataAdapter;
 export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T>;
 export function describeError(err: unknown): string;

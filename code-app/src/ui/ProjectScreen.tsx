@@ -3,7 +3,7 @@ import {
   Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Link, MessageBar, MessageBarBody, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular, Edit20Regular } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
 import {
   BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
@@ -21,6 +21,8 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
+import { PlanTab } from "./PlanTab.tsx";
+import { ProjectDetailsDialog } from "./setupForms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 type LineEdit = { expense: Expense; line?: ExpenseLine };
@@ -35,6 +37,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   if (!project || !view || !gallery || !programme) {
     return (
@@ -65,6 +68,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
           </p>
         </div>
         <div className="gp-page-pills">
+          {ctx.can("admin") && <Button icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit details</Button>}
           <HealthPill health={view.schedule} label="Schedule" />
           <HealthPill health={view.budget.health} label="Budget" />
           <Tooltip content={ctx.canUndo ? `Undo: ${ctx.undoLabel}` : "Nothing to undo"} relationship="label">
@@ -88,6 +92,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
       <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
         <Tab value="overview">Overview</Tab>
+        <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
         <Tab value="raid">RAID log <span className="gp-tabcount">{view.counts.open}</span></Tab>
         <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
       </TabList>
@@ -95,6 +100,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
       {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>}
 
       {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} gallery={gallery} location={location ?? undefined} />}
+      {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
       {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
       {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} onLog={setLineEdit} />}
 
@@ -103,6 +109,10 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <UndoLink ctx={ctx} />
       </footer>
 
+      {detailsOpen && (
+        <ProjectDetailsDialog ctx={ctx} project={project} onCancel={() => setDetailsOpen(false)}
+          onDeleted={() => { setDetailsOpen(false); ctx.go({ view: "setup" }); }} />
+      )}
       {raidEdit && (
         <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
           onCancel={() => setRaidEdit(undefined)}

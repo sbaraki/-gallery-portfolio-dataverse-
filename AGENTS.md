@@ -84,6 +84,7 @@ AGENTS.md                  this file — start here
 code-app/                  THE APP: React/TS/Fluent code app (see code-app/README.md)
   src/domain/stageGate.ts  stage-gate rules: gate assessment, locks, forecasts, cascade, decisions (pure, tested)
   src/domain/roadmap.ts    roadmap rows + time scale (pure)
+  src/domain/setup.ts      create/shape projects, phase plans, gates, criteria, sites, galleries (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
   src/dataverse.js         Dataverse adapter (10 muse_ tables), Node-tested with a fake SDK client

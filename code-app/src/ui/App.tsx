@@ -12,6 +12,8 @@ import type { Ctx, Need, Role } from "./ctx.ts";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
+import { SetupScreen } from "./SetupScreen.tsx";
+import { NewProjectDialog } from "./setupForms.tsx";
 import { useRoute } from "./route.ts";
 
 export type { Role } from "./ctx.ts";
@@ -32,6 +34,7 @@ export function App({ source }: { source: Source }) {
   const [user, setUser] = useState<string>();
   const [users, setUsers] = useState<User[]>([]);
   const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
+  const [creating, setCreating] = useState<{ galleryId?: string }>();
   const toasterId = useId("toaster");
   const { dispatchToast } = useToastController(toasterId);
 
@@ -55,7 +58,7 @@ export function App({ source }: { source: Source }) {
 
   const apply = useCallback((label: string, c: Changes, need: Need = "admin") => {
     if (!can(need)) { toast(need === "admin" ? "Only an admin can do that." : "You can't change this project.", "warning"); return; }
-    if (!c.patches.length && !c.creates.length) return;
+    if (!c.patches.length && !c.creates.length && !c.removes?.length) return;
     store.apply(label, c);
     toast(c.summary.length ? c.summary.join(" ") : label, "success");
   }, [can, store, toast]);
@@ -79,12 +82,24 @@ export function App({ source }: { source: Source }) {
     return () => mo.disconnect();
   }, []);
 
+  const newProject = useCallback((galleryId?: string) => {
+    if (!can("admin")) { toast("Only an admin can add a project.", "warning"); return; }
+    setCreating({ galleryId });
+  }, [can, toast]);
+
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, user, users, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
-    undo, can, apply, toast, go
-  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, user, users, source, can, apply, toast, go]);
+    undo, can, apply, toast, go, newProject, resolveId: store.resolveId
+  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, user, users, source, can, apply, toast, go, newProject, store.resolveId]);
 
-  const section = route.view === "roadmap" ? "roadmap" : "portfolio";
+  // A project opened under its temporary id moves to the id Dataverse issued once the create lands.
+  useEffect(() => {
+    if (route.view !== "project" || !store.data || store.data.projects.some((p) => p.id === route.id)) return;
+    const real = store.resolveId(route.id);
+    if (real !== route.id) go({ ...route, id: real });
+  }, [route, store.data, store.resolveId, go]);
+
+  const section = route.view === "roadmap" ? "roadmap" : route.view === "setup" ? "setup" : "portfolio";
   const header = (
     <header className="gp-header">
       <div className="gp-brand">
@@ -92,9 +107,10 @@ export function App({ source }: { source: Source }) {
         <span className="gp-appname">Gallery Portfolio</span>
       </div>
       <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
-        onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : { view: "roadmap" })}>
+        onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : d.value === "setup" ? { view: "setup" } : { view: "roadmap" })}>
         <Tab value="roadmap">Roadmap</Tab>
         <Tab value="portfolio">Portfolio</Tab>
+        <Tab value="setup">Sites &amp; galleries</Tab>
       </TabList>
       <div className="gp-header-end">
         <Tooltip content={source.badge.title} relationship="description">
@@ -133,6 +149,11 @@ export function App({ source }: { source: Source }) {
       <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap"} />
       {route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
       {route.view === "project" && <ProjectScreen ctx={ctx} id={route.id} tab={route.tab} />}
+      {route.view === "setup" && <SetupScreen ctx={ctx} />}
+      {creating && (
+        <NewProjectDialog ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
+          onCreated={(id) => { setCreating(undefined); go({ view: "project", id, tab: "plan" }); }} />
+      )}
     </div>
   );
 }

@@ -62,6 +62,13 @@ shows this spine: site → gallery (group) → project (expandable programme lan
 rows; `code-app/src/domain/stageGate.ts` enforces the ladder, and opening risk reads the last
 gated phase so a post-run deinstall can never threaten an opening.
 
+Planners build the structure in the app, not in Dataverse forms: **New project** drafts the phase plan from the
+opening (or start) and creates the project, phases, gates and starting exit criteria in one change; the project's
+**Plan** tab edits phases, gates and criteria in place; **Sites & galleries** keeps the places. The rules live in
+`code-app/src/domain/setup.ts`: one phase per canonical type in canonical order, gate labels follow the phase type
+(G1 Idea … G4 Implementation, so inserting a phase never relabels a decided gate), a decided gate's criteria are
+frozen, and only records with no history (no decision, approved spending or started work) can be deleted.
+
 ## Assignees (M365 directory)
 
 Every RAID item, spending request and logged expense carries a person from the environment's

@@ -3,7 +3,7 @@ import {
   Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Link, MessageBar, MessageBarBody, Option, Tab, TabList, Tooltip
 } from "@fluentui/react-components";
 import {
-  ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
+  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearPersistedUndo, tempId } from "../data/store.ts";
@@ -138,6 +138,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
           </Tooltip>
           <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
+          {canEdit && <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject()}>New project</Button>}
           <Dropdown size="small" aria-label="Zoom" placeholder="Zoom"
             selectedOptions={[zoom]} onOptionSelect={(_, d) => setZoom(d.optionValue as Zoom)}>
             {(["day", "month", "quarter", "year"] as Zoom[]).map((z) => (

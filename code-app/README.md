@@ -8,6 +8,7 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | Path | Role |
 |---|---|
 | `src/domain/stageGate.ts` | The stage-gate rules: gate assessment (criteria → readiness, blockers, verdict), programme plan (locks, forecasts, push-forward slips, opening risk), and the edits (reschedule with cascade, phase status, record decision, criterion status) — each returns patches with undo data or a refusal with a reason. Pure; `tests/stageGate.test.ts`. |
+| `src/domain/setup.ts` | Setup rules: draft a phase plan (back from opening, fitted to a start, or forward), check it, create a project with its phases, gates (G1–G4 by phase type, on the phase's last day) and starting criteria; edit project details; add / rename / remove phases; gate details; add / reword / reorder / remove criteria; set the baseline; sites and galleries. Deletes only records with no history (no decision, approved spending or started work). Pure; `tests/setup.test.ts`. |
 | `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the approval route (curator; Director from $5,000; approved requests locked), schedule and budget health. Pure; `tests/project.test.ts`. |
 | `src/domain/portfolio.ts` | Rollups per gallery and across the portfolio: totals, decisions due, openings, the approvals queue, RAID alerts. Pure. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
@@ -41,14 +42,25 @@ URL parameters for checking by hand: `?role=member` (read-only view), `?today=20
 ## Project page and portfolio
 
 - **Project** (`#/project/<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
-  health, and three tabs — **Overview** (budget meter, RAID counts, what needs attention), **RAID log** (filter by
+  health, **Edit details** for admins (name, gallery, kind, status, budget, progress, opening/closing; delete a project
+  with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
+  (`/plan`: every phase with its gate and exit criteria — admins edit and reschedule phases with a preview of what
+  the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
+  remove criteria and set their status, set the baseline), **RAID log** (filter by
   open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
   with counts, requests with lines; approve / return / resubmit; new and edit requests).
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
   next opening), galleries (stage and next gate, opening with float or risk, budget, RAID, health; sortable),
   projects (money and health), the approvals queue (Director first) and RAID alerts across projects.
+- **Sites & galleries** (`#/setup`): every site with its galleries and the projects in each. Admins add, rename and
+  delete sites (code, roadmap colour) and galleries, and start a project in a gallery.
+- **New project** (Roadmap, Portfolio, Sites & galleries; admins): name, gallery, kind, start, opening, closing,
+  budget and gate forum; the phase plan is drafted live (back from the opening with float, fitted to the start when
+  given; deinstall after closing) and can be adjusted row by row before **Create project** writes the project, its
+  phases, gates and starting criteria to Dataverse in one change (parent first: children are re-pointed at the ids
+  Dataverse issues). Deletes can't be undone, so they are confirmed; everything else can be.
 
-Roles: admins change schedules, criteria, decisions and approve spending; members log RAID and raise or edit spending
+Roles: admins create and shape projects, phases, gates, criteria, sites and galleries, change schedules and decisions, and approve spending; members log RAID and raise or edit spending
 requests (project membership isn't modelled yet, so a member can work on any project). Until security-role checks are wired every
 signed-in user is treated as admin; a UI check is never the security boundary (Dataverse roles are).
 

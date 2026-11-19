@@ -299,9 +299,12 @@ export interface Patch<T = Record<string, unknown>> {
   prev: Partial<T>;
 }
 export interface NewRecord { collection: Collection; record: Record<string, unknown> & { id: string } }
+/** A record to delete. Rules list children before their parent, so every delete is explicit and in a safe order. */
+export interface Removal { collection: Collection; id: string }
 
 export interface Refusal { ok: false; reason: string }
-export interface Changes { ok: true; patches: Patch[]; creates: NewRecord[]; summary: string[] }
+/** Removes can't be undone (Dataverse would issue new ids on re-create): the UI confirms them first. */
+export interface Changes { ok: true; patches: Patch[]; creates: NewRecord[]; removes?: Removal[]; summary: string[] }
 export type Outcome = Changes | Refusal;
 
 const pick = <T extends object>(obj: T, keys: (keyof T)[]): Partial<T> =>

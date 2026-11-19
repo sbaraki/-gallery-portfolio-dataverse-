@@ -564,3 +564,67 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* Logged-expense rows: the detail line sits under the name. */
 .gp-subrow-main { font-weight: 500; color: var(--gp-text); }
 
+
+/* ---------------------------------------------------------- setup: dialogs */
+.gp-dialog.gp-dialog-wide { max-width: 760px; }
+.gp-self-end { align-self: end; margin: 0 0 6px; }
+.gp-planedit { border: 1px solid var(--gp-line); border-radius: 6px; padding: 8px 10px 10px; margin: 0; min-width: 0; }
+.gp-planedit legend { font-weight: 600; padding: 0 4px; }
+.gp-planedit-head, .gp-planedit-row { display: grid; grid-template-columns: 28px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.gp-planedit-head { font-size: 12px; color: var(--gp-muted); font-weight: 600; padding-bottom: 4px; }
+.gp-planedit-row { padding: 3px 0; }
+.gp-planedit-row .fui-Input { min-width: 0; width: 100%; }
+.gp-planedit-row.is-off { opacity: .55; }
+.gp-planedit-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.gp-danger { border: 1px solid var(--gp-line); border-radius: 6px; padding: 6px 10px; }
+.gp-danger summary { cursor: pointer; color: var(--gp-bad); font-weight: 600; font-size: 13px; }
+.gp-danger-body { margin: 8px 0 4px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.gp-danger-body p { margin: 0; }
+.gp-btn-danger.fui-Button { background: var(--gp-bad); color: var(--gp-on-solid); border-color: transparent; }
+.gp-btn-danger.fui-Button:hover { background: var(--gp-bad); color: var(--gp-on-solid); filter: brightness(.92); }
+.gp-colorfield { display: flex; gap: 6px; align-items: center; }
+.gp-colorfield input[type="color"] { width: 36px; height: 32px; padding: 0; border: 1px solid var(--gp-line); border-radius: 4px; background: none; flex: none; }
+.gp-colorfield .fui-Input { min-width: 0; flex: 1; }
+
+/* ----------------------------------------------------------- setup: plan */
+.gp-plan-warn { margin: 10px 12px 0; }
+.gp-plan-list { list-style: none; margin: 0; padding: 4px 0; }
+.gp-plan-phase { border-top: 1px solid var(--gp-line-soft); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.gp-plan-phase:first-child { border-top: 0; }
+.gp-plan-phase-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gp-plan-step { width: 24px; height: 24px; border-radius: 12px; background: var(--gp-brand-soft); color: var(--gp-brand); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.gp-plan-phase.is-locked .gp-plan-step { background: var(--gp-subtle); color: var(--gp-muted); }
+.gp-plan-phase-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.gp-plan-phase-main h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.gp-plan-lock { color: var(--gp-muted); }
+.gp-plan-actions { display: flex; gap: 4px; }
+.gp-plan-gate { margin-left: 34px; border-left: 2px solid var(--gp-line); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 6px; }
+.gp-plan-gate-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-plan-crit ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gp-plan-crit li { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.gp-crit-status.fui-Dropdown { min-width: 104px; width: 104px; flex: none; }
+.gp-crit-status.is-met { --gp-c: var(--gp-ok); } .gp-crit-status.is-notmet { --gp-c: var(--gp-bad); } .gp-crit-status.is-waived { --gp-c: var(--gp-warn-strong); }
+.gp-crit-status[class*="is-"]:not(.is-pending) button { color: var(--gp-c); font-weight: 600; }
+.gp-crit-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gp-crit-name.fui-Input { flex: 1; }
+.gp-crit-tools { display: flex; gap: 0; opacity: 0; transition: opacity .1s; }
+.gp-plan-crit li:hover .gp-crit-tools, .gp-plan-crit li:focus-within .gp-crit-tools { opacity: 1; }
+@media (hover: none) { .gp-crit-tools { opacity: 1; } }
+.gp-crit-add { display: flex; gap: 6px; max-width: 560px; }
+.gp-crit-add .fui-Input { flex: 1; min-width: 0; }
+.gp-plan-run { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--gp-line-soft); font-size: 13px; }
+
+/* ------------------------------------------------- setup: sites & galleries */
+.gp-site { margin-bottom: 12px; }
+.gp-swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.gp-setup-projects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gp-setup-projects li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-col-actions { width: 240px; }
+@media (max-width: 560px) {
+  .gp-planedit-head { display: none; }
+  .gp-planedit-row { grid-template-columns: 28px 1fr 1fr; }
+  .gp-planedit-row > :nth-child(2) { grid-column: 2 / 4; }
+  .gp-planedit-row > :nth-child(3) { grid-column: 2; }
+  .gp-plan-gate { margin-left: 0; }
+  .gp-col-actions { width: auto; }
+}

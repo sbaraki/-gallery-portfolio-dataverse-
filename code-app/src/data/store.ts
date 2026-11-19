@@ -5,12 +5,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WRITE_MAP, type DataAdapter } from "../dataverse.js";
 import { normalizePortfolio, type Collection, type Portfolio } from "../domain/types.ts";
-import type { Changes, Patch } from "../domain/stageGate.ts";
+import type { Changes, Patch, Removal } from "../domain/stageGate.ts";
 
 export type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; label: string } | { kind: "error"; message: string };
 
 interface Applied { label: string; patches: Patch[]; creates: { collection: Collection; record: Record<string, unknown> }[] }
-const createdOf = (a: Applied) => a.creates.map((c) => ({ collection: c.collection, id: String(c.record.id) }));
+/** What undoing an applied change deletes: its created records, children first (they were created parent-first). */
+const createdOf = (a: Applied) => a.creates.map((c) => ({ collection: c.collection, id: String(c.record.id) })).reverse();
 
 /** Undo history is the user's safety net, so it survives a reload — sample mode only: the sample
  *  store's edits also live in this browser, so the inverse patches stay valid. Live Dataverse edits
@@ -66,6 +67,10 @@ export function useStore(adapter: DataAdapter) {
   const dataRef = useRef(data);
   dataRef.current = data;
   const queue = useRef(Promise.resolve());
+  /** Temporary id -> the id Dataverse issued. Kept for the session so a screen still holding a temporary id
+   *  (a route, an open dialog, a queued edit) reaches the real row. */
+  const aliases = useRef(new Map<string, string>());
+  const real = useCallback((id: string) => aliases.current.get(id) ?? id, []);
 
   useEffect(() => {
     if (!persistUndo) return;
@@ -92,16 +97,19 @@ export function useStore(adapter: DataAdapter) {
       const updated: { collection: Collection; id: string; prev: Record<string, unknown> }[] = [];
       const created: { collection: Collection; id: string }[] = [];
       try {
-        for (const r of removes) await adapter.remove(r.collection, r.id);
+        for (const r of removes) await adapter.remove(r.collection, real(r.id));
         for (const p of patches) {
-          await adapter.update(p.collection, p.id, forWrite(p.set as Record<string, unknown>));
-          updated.push({ collection: p.collection, id: p.id, prev: p.prev as Record<string, unknown> });
+          await adapter.update(p.collection, real(p.id), forWrite(p.set as Record<string, unknown>));
+          updated.push({ collection: p.collection, id: real(p.id), prev: p.prev as Record<string, unknown> });
         }
         for (const c of creates) {
+          // A parent created earlier in this change (or before it) has its real id by now: point at it.
+          remapForeignKeys(c.collection, c.record, aliases.current);
           const { id, ...rest } = c.record;
           const res = await adapter.create(c.collection, adapter.kind === "sample" ? c.record : rest);
           // Dataverse issues its own key: swap the temporary id so later edits and undo target the real row.
           if (res?.id && res.id !== id) {
+            aliases.current.set(String(id), res.id);
             setData((d) => d && swapId(d, c.collection, String(id), res.id));
             c.record.id = res.id;
           }
@@ -119,21 +127,35 @@ export function useStore(adapter: DataAdapter) {
         onDone(false);
       }
     });
-  }, [adapter]);
+  }, [adapter, real]);
 
   /** Apply an outcome from the stage-gate rules. Returns false when nothing was applied. */
   const apply = useCallback((label: string, change: Changes) => {
     const d = dataRef.current;
     if (!d) return false;
     const creates = change.creates.map((c) => ({ collection: c.collection as Collection, record: c.record }));
-    setData(applyLocal(d, change.patches, creates));
+    const removes: Removal[] = (change.removes ?? []).map((r) => ({ collection: r.collection, id: real(r.id) }));
+    const removedRows = removes.map((r) => ({ r, row: rowOf(d, r) })).filter((x) => x.row);
+    setData(applyLocal(d, change.patches, creates, removes));
     const entry: Applied = { label, patches: change.patches, creates };
-    write(label, change.patches, creates, [], (ok) => {
-      if (ok) setUndoStack((s) => [...s.slice(-49), entry]);
-      else setData((cur) => cur && applyLocal(cur, change.patches.map(invert), [], createdOf(entry)));
+    write(label, change.patches, creates, removes, (ok) => {
+      if (ok && !removes.length) setUndoStack((s) => [...s.slice(-49), entry]);
+      // A delete can't be undone, and older steps that touch deleted rows would fail: drop them.
+      else if (ok) {
+        const gone = new Set(removes.map((r) => r.id));
+        setUndoStack((s) => s.filter((a) => !a.patches.some((p) => gone.has(real(p.id))) && !a.creates.some((c) => gone.has(String(c.record.id)))));
+      } else {
+        setData((cur) => {
+          if (!cur) return cur;
+          const back = applyLocal(cur, change.patches.map(invert), [], createdOf(entry));
+          // Put back what the failed change removed (removes run first, so none or some reached the server; reload to be sure).
+          return applyLocal(back, [], removedRows.map((x) => ({ collection: x.r.collection, record: x.row! })));
+        });
+        if (removes.length) void load();
+      }
     });
     return true;
-  }, [write]);
+  }, [write, real, load]);
 
   const undo = useCallback(() => {
     const last = undoStack[undoStack.length - 1];
@@ -147,7 +169,11 @@ export function useStore(adapter: DataAdapter) {
     });
   }, [undoStack, write]);
 
-  return { data, loadError, load, save, apply, undo, canUndo: undoStack.length > 0, undoLabel: undoStack[undoStack.length - 1]?.label };
+  return { data, loadError, load, save, apply, undo, resolveId: real, canUndo: undoStack.length > 0, undoLabel: undoStack[undoStack.length - 1]?.label };
+}
+
+function rowOf(d: Portfolio, r: Removal): Record<string, unknown> | undefined {
+  return (d as unknown as Rows)[r.collection]?.find((x) => x.id === r.id);
 }
 
 const invert = (p: Patch): Patch => ({ ...p, set: p.prev, prev: p.set });
@@ -159,6 +185,18 @@ const CHILD_KEYS = Object.fromEntries(Object.entries(WRITE_MAP).map(([parent, m]
   Object.entries(WRITE_MAP).flatMap(([child, cm]) =>
     Object.entries(cm.lookups ?? {}).filter(([, t]) => t[1] === m.table).map(([f]) => [child, f] as const))
 ])) as unknown as Record<Collection, readonly (readonly [Collection, string])[]>;
+
+/** FK fields per collection (WRITE_MAP's lookups), rewritten from temporary to real ids before a create. */
+const FK_FIELDS = Object.fromEntries(Object.entries(WRITE_MAP).map(([c, m]) => [c, Object.keys(m.lookups ?? {})])) as Record<string, string[]>;
+
+/** Point a record's FK fields at real ids where a temporary parent id has been swapped. Mutates and returns it. */
+export function remapForeignKeys(collection: string, record: Record<string, unknown>, aliases: Map<string, string>): Record<string, unknown> {
+  for (const f of FK_FIELDS[collection] ?? []) {
+    const v = record[f];
+    if (typeof v === "string" && aliases.has(v)) record[f] = aliases.get(v);
+  }
+  return record;
+}
 
 function swapId(d: Portfolio, c: Collection, from: string, to: string): Portfolio {
   const next = { ...(d as unknown as Rows), [c]: (d as unknown as Rows)[c].map((r) => (r.id === from ? { ...r, id: to } : r)) };

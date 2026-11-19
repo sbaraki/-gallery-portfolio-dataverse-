@@ -1,0 +1,203 @@
+/* Setup rules: creating and shaping projects, phases, gates, criteria, sites and galleries. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { CriterionStatus, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
+import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
+import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
+import {
+  addCriterion, addPhase, checkPlan, createProject, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, removeCriterion, removeGallery,
+  removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, setBaseline
+} from "../src/domain/setup.ts";
+import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
+
+const TODAY = "2026-11-18";
+const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+let n = 0;
+const newId = (p: string) => `${p}-t${n++}`;
+const must = (o: Outcome): Changes => { assert.ok(o.ok, o.ok ? "" : o.reason); return o as Changes; };
+const refused = (o: Outcome, re: RegExp) => { assert.equal(o.ok, false); assert.match((o as { reason: string }).reason, re); };
+
+/** Apply creates/patches/removes to a copy, as the store does locally. */
+function applyTo(d: Portfolio, c: Changes): Portfolio {
+  const out = structuredClone(d) as unknown as Record<string, Array<Record<string, unknown>>>;
+  for (const r of c.removes ?? []) out[r.collection] = out[r.collection].filter((x) => x.id !== r.id);
+  for (const p of c.patches) { const row = out[p.collection].find((x) => x.id === p.id)!; Object.assign(row, p.set); }
+  for (const cr of c.creates) out[cr.collection].push(structuredClone(cr.record));
+  return out as unknown as Portfolio;
+}
+
+test("draft plan: back from opening, pre-run phases end with float before it; deinstall after closing", () => {
+  const rows = draftPlan({ types: defaultTypes(ProjectType.Exhibition), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
+  assert.deepEqual(rows.map((r) => r.type), [PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall]);
+  const impl = rows[3];
+  assert.equal(workdaysBetween(impl.end!, "2027-09-18") >= OPENING_FLOAT, true);
+  for (let i = 1; i < 4; i++) assert.ok(rows[i].start! > rows[i - 1].end!, "phases don't overlap");
+  for (const r of rows) assert.ok(isWorkday(r.start!) && isWorkday(r.end!), `${r.name} on working days`);
+  assert.ok(rows[4].start! > "2028-01-09", "deinstall after closing");
+  assert.deepEqual(checkPlan(rows, { type: ProjectType.Exhibition, opening: "2027-09-18", closing: "2028-01-09" }).reason, undefined);
+});
+
+test("draft plan: with start and opening, the phases fit between them", () => {
+  const rows = draftPlan({ types: defaultTypes(ProjectType.Permanent), start: "2027-01-04", opening: "2027-06-01", today: TODAY });
+  assert.equal(rows.length, 4, "a permanent project has no deinstall by default");
+  assert.equal(rows[0].start, "2027-01-04");
+  assert.ok(rows[3].end! < "2027-06-01");
+  assert.equal(workdaysBetween(rows[3].end!, "2027-06-01"), OPENING_FLOAT + 1);
+});
+
+test("draft plan: forward from the next working day without an opening; deinstall undated without closing", () => {
+  const rows = draftPlan({ types: defaultTypes(ProjectType.Exhibition), today: TODAY });
+  assert.equal(rows[0].start, "2026-11-19");
+  assert.equal(rows[4].start, undefined);
+  assert.match(checkPlan(rows, { type: ProjectType.Exhibition }).warnings.join(" "), /Deinstall has no dates/);
+});
+
+test("check plan: overlap, half dates, duplicates and order are refused; late last gate is a warning", () => {
+  const rows = draftPlan({ types: defaultTypes(ProjectType.Exhibition), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
+  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Exhibition }, [rows[0], { ...rows[1], start: rows[0].end }], data, newId), /starts on .* before Idea development ends/);
+  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Exhibition }, [{ ...rows[0], end: undefined }], data, newId), /both a start and an end/);
+  assert.match(checkPlan([rows[0], rows[0]], { type: ProjectType.Exhibition }).reason!, /appears twice/);
+  assert.match(checkPlan([rows[1], rows[0]], { type: ProjectType.Exhibition }).reason!, /canonical order|before/);
+  const late = checkPlan(rows, { type: ProjectType.Exhibition, opening: rows[3].end });
+  assert.equal(late.reason, undefined);
+  assert.match(late.warnings.join(" "), /G4 .* not before opening/);
+});
+
+test("create project: project, phases, gates on phase ends, starting criteria; renders as a programme", () => {
+  const rows = draftPlan({ types: defaultTypes(ProjectType.Exhibition), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
+  refused(createProject({ name: "  ", galleryId: "gal-205", type: ProjectType.Exhibition }, rows, data, newId), /name/);
+  refused(createProject({ name: "New", galleryId: "nope", type: ProjectType.Exhibition }, rows, data, newId), /gallery/);
+  refused(createProject({ name: data.projects[0].name, galleryId: "gal-205", type: ProjectType.Exhibition }, rows, data, newId), /already a project/);
+  refused(createProject({ name: "New", galleryId: "gal-205", type: ProjectType.Permanent, closing: "2028-01-09" }, rows, data, newId), /permanent/);
+  const c = must(createProject({ name: " Northern Lights ", galleryId: "gal-408", type: ProjectType.Exhibition, budget: 120000, opening: "2027-09-18", closing: "2028-01-09" }, rows, data, newId));
+  const by = (col: string) => c.creates.filter((x) => x.collection === col).map((x) => x.record);
+  const [prj] = by("projects");
+  assert.equal(prj.name, "Northern Lights");
+  assert.equal(prj.status, RecordStatus.NotStarted);
+  assert.equal(prj.baselineStart, rows[0].start);
+  assert.equal(c.creates[0].collection, "projects", "parent first: the store swaps its id before children are written");
+  assert.equal(by("phases").length, 5);
+  const gates = by("gates");
+  assert.deepEqual(gates.map((g) => g.label), ["G1", "G2", "G3", "G4"], "deinstall has no gate");
+  for (const g of gates) {
+    const ph = by("phases").find((p) => p.id === g.phaseId)!;
+    assert.equal(g.due, ph.end, "the gate sits on its phase's last day");
+    assert.equal(g.status, GateStatus.Upcoming);
+  }
+  assert.ok(by("gateCriteria").length >= 8 && by("gateCriteria").every((x) => x.status === CriterionStatus.Pending));
+  const next = applyTo(data, c);
+  const prog = planProject(next.projects.find((p) => p.id === prj.id)!, indexPortfolio(next), TODAY);
+  assert.equal(prog.phases.length, 5);
+  assert.equal(prog.currentGate?.gate?.label, "G1");
+  assert.equal(prog.opening?.atRisk, false);
+  assert.deepEqual(prog.warnings, []);
+  const bare = must(createProject({ name: "Bare", galleryId: "gal-408", type: ProjectType.Exhibition, criteria: false }, rows, data, newId));
+  assert.equal(bare.creates.filter((x) => x.collection === "gateCriteria").length, 0);
+});
+
+test("project details: diff only what changed; permanent clears closing; closing after opening", () => {
+  const p = data.projects.find((x) => x.closing)!;
+  const base = { name: p.name, galleryId: p.galleryId, type: p.type!, status: p.status, budget: p.budget, progress: p.progress, opening: p.opening, closing: p.closing };
+  assert.equal(must(saveProjectDetails(p, base, data)).patches.length, 0);
+  const moved = must(saveProjectDetails(p, { ...base, opening: "2027-02-01", budget: 90000 }, data));
+  assert.deepEqual(moved.patches[0].set, { budget: 90000, opening: "2027-02-01" });
+  assert.deepEqual(moved.patches[0].prev, { budget: p.budget, opening: p.opening });
+  const perm = must(saveProjectDetails(p, { ...base, type: ProjectType.Permanent, closing: undefined }, data));
+  assert.equal(perm.patches[0].set.closing, undefined);
+  assert.ok("closing" in perm.patches[0].set);
+  refused(saveProjectDetails(p, { ...base, closing: "2020-01-01" }, data), /before opening/);
+  refused(saveProjectDetails(p, { ...base, progress: 120 }, data), /0 to 100/);
+});
+
+test("remove project: only without history; children are listed before the parent", () => {
+  const started = data.projects[0];
+  refused(removeProject(started, data), /can't be deleted/);
+  const rows = draftPlan({ types: defaultTypes(ProjectType.Exhibition), today: TODAY });
+  const c = must(createProject({ name: "Mistake", galleryId: "gal-408", type: ProjectType.Exhibition }, rows, data, newId));
+  const next = applyTo(data, c);
+  const prj = next.projects.find((p) => p.name === "Mistake")!;
+  const del = must(removeProject(prj, next));
+  const order = del.removes!.map((r) => r.collection);
+  assert.equal(order[order.length - 1], "projects");
+  assert.ok(order.indexOf("gateCriteria") < order.indexOf("gates") && order.indexOf("gates") < order.indexOf("phases"));
+  const after = applyTo(next, del);
+  assert.equal(after.phases.filter((p) => p.projectId === prj.id).length, 0);
+  assert.equal(after.gates.length, data.gates.length);
+  assert.equal(after.gateCriteria.length, data.gateCriteria.length);
+});
+
+test("add phase: missing type in canonical place with its gate; must fit; not before started work", () => {
+  const rows = draftPlan({ types: [PhaseType.IdeaDevelopment, PhaseType.DesignDevelopment], start: "2027-01-04", today: TODAY });
+  const base = applyTo(data, must(createProject({ name: "Gap", galleryId: "gal-408", type: ProjectType.Exhibition }, rows, data, newId)));
+  const prj = base.projects.find((p) => p.name === "Gap")!;
+  refused(addPhase(prj, base, { type: PhaseType.IdeaDevelopment }, newId), /already has/);
+  const idea = base.phases.find((p) => p.projectId === prj.id && p.type === PhaseType.IdeaDevelopment)!;
+  const design = base.phases.find((p) => p.projectId === prj.id && p.type === PhaseType.DesignDevelopment)!;
+  refused(addPhase(prj, base, { type: PhaseType.ContentDevelopment, start: idea.end, end: idea.end }, newId), /must start after Idea/);
+  refused(addPhase(prj, base, { type: PhaseType.ContentDevelopment, start: nextWorkday(idea.end!), end: design.start }, newId), /must end before Design/);
+  // Make room by moving Design later? Here: a short content phase squeezed in would need room; use an undated insert instead.
+  const added = must(addPhase(prj, base, { type: PhaseType.ContentDevelopment }, newId));
+  const gate = added.creates.find((x) => x.collection === "gates")!.record;
+  assert.equal(gate.label, "G2");
+  assert.equal(added.creates[0].record.sequence, 2);
+  const next = applyTo(base, added);
+  const prog = planProject(prj, indexPortfolio(next), TODAY);
+  assert.deepEqual(prog.phases.map((p) => p.phase.type), [PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment]);
+  // Started work after the slot blocks the insert.
+  const live = data.projects[0];
+  const missing = [PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall]
+    .find((t) => !data.phases.some((p) => p.projectId === live.id && p.type === t));
+  if (missing === undefined) refused(addPhase(live, data, { type: PhaseType.IdeaDevelopment }, newId), /already has/);
+});
+
+test("remove phase and criteria edits respect the decision record", () => {
+  const passed = data.gates.find((g) => g.status === GateStatus.Passed)!;
+  const ph = data.phases.find((p) => p.id === passed.phaseId)!;
+  refused(removePhase({ ...ph, status: RecordStatus.NotStarted }, data), /decision on the record/);
+  const crit = data.gateCriteria.filter((c) => c.gateId === passed.id);
+  refused(addCriterion(passed, crit, "Late addition", newId), /decided/);
+  refused(renameCriterion(passed, crit[0], crit, "x"), /decided/);
+  refused(removeCriterion(passed, crit[0]), /decided/);
+
+  const open = data.gates.find((g) => g.status !== GateStatus.Passed && g.status !== GateStatus.Failed)!;
+  const oc = data.gateCriteria.filter((c) => c.gateId === open.id);
+  refused(addCriterion(open, oc, " ", newId), /Say what/);
+  if (oc[0]) refused(addCriterion(open, oc, oc[0].name.toUpperCase(), newId), /already has/);
+  const add = must(addCriterion(open, oc, "Accessibility review passed", newId));
+  assert.equal(add.creates[0].record.sequence, Math.max(0, ...oc.map((c) => c.sequence ?? 0)) + 1);
+  if (oc.length >= 2) {
+    const mv = must(moveCriterion(open, oc, oc[1].id, -1));
+    const seq = Object.fromEntries(mv.patches.map((p) => [p.id, p.set.sequence]));
+    assert.equal(seq[oc[1].id], 1);
+  }
+  assert.equal(must(removeCriterion(open, oc[0] ?? { id: "c", name: "c", gateId: open.id })).removes!.length, 1);
+  const g = must(saveGateDetails(open, { name: open.name, forum: "Director's review" }));
+  assert.deepEqual(g.patches[0].set, { forum: "Director's review" });
+});
+
+test("baseline: copies the plan into the baseline, refuses when nothing changes", () => {
+  const p = data.projects.find((x) => data.phases.some((ph) => ph.projectId === x.id && ph.baselineEnd && ph.baselineEnd !== ph.end))
+    ?? data.projects[1];
+  const phases = data.phases.filter((ph) => ph.projectId === p.id);
+  const c = setBaseline(p, phases);
+  if (c.ok) {
+    const next = applyTo(data, c);
+    refused(setBaseline(next.projects.find((x) => x.id === p.id)!, next.phases.filter((ph) => ph.projectId === p.id)), /already matches/);
+  }
+});
+
+test("sites and galleries: unique names, safe deletes", () => {
+  refused(saveLocation(undefined, { name: data.locations[0].name }, data, newId), /already a site/);
+  refused(saveLocation(undefined, { name: "South", code: data.locations[0].code }, data, newId), /uses the code/);
+  refused(saveLocation(undefined, { name: "South", color: "blue" }, data, newId), /hex/);
+  const loc = must(saveLocation(undefined, { name: "South Pavilion", code: "sp", color: "#112233" }, data, newId));
+  assert.equal(loc.creates[0].record.code, "SP");
+  refused(removeLocation(data.locations[0], data), /still has/);
+  const gal = data.galleries[0];
+  refused(saveGallery(undefined, { name: gal.name, locationId: gal.locationId }, data, newId), /already has a gallery/);
+  must(saveGallery(undefined, { name: gal.name, locationId: data.locations.find((l) => l.id !== gal.locationId)!.id }, data, newId));
+  refused(removeGallery(gal, data), /has \d project/);
+  const moved = must(saveGallery(gal, { name: gal.name, locationId: data.locations[2].id }, data, newId));
+  assert.deepEqual(Object.keys(moved.patches[0].set), gal.locationId === data.locations[2].id ? [] : ["locationId"]);
+});

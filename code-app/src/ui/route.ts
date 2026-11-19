@@ -1,19 +1,21 @@
 /** Hash routes, so the Power Apps player's own URL is never touched:
- *  #/ roadmap · #/portfolio · #/project/<id>[/raid|/spending] · #/?gate=<id> (roadmap with a gate open). */
+ *  #/ roadmap · #/portfolio · #/setup · #/project/<id>[/plan|/raid|/spending] · #/?gate=<id> (roadmap with a gate open). */
 import { useCallback, useEffect, useState } from "react";
 
-export type ProjectTab = "overview" | "raid" | "spending";
+export type ProjectTab = "overview" | "plan" | "raid" | "spending";
 export type Route =
   | { view: "roadmap"; select?: { type: "gate" | "phase" | "gallery" | "project"; id: string } }
   | { view: "portfolio" }
+  | { view: "setup" }
   | { view: "project"; id: string; tab: ProjectTab };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
   if (parts[0] === "portfolio") return { view: "portfolio" };
+  if (parts[0] === "setup") return { view: "setup" };
   if (parts[0] === "project" && parts[1]) {
-    const tab = parts[2] === "raid" || parts[2] === "spending" ? parts[2] : "overview";
+    const tab = parts[2] === "plan" || parts[2] === "raid" || parts[2] === "spending" ? parts[2] : "overview";
     return { view: "project", id: parts[1], tab };
   }
   const q = new URLSearchParams(query);
@@ -26,6 +28,7 @@ export function parseRoute(hash: string): Route {
 
 export function formatRoute(r: Route): string {
   if (r.view === "portfolio") return "#/portfolio";
+  if (r.view === "setup") return "#/setup";
   if (r.view === "project") return `#/project/${encodeURIComponent(r.id)}${r.tab === "overview" ? "" : "/" + r.tab}`;
   return r.select ? `#/?${r.select.type}=${encodeURIComponent(r.select.id)}` : "#/";
 }

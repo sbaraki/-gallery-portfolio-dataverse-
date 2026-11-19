@@ -26,6 +26,10 @@ export interface Ctx {
   apply(label: string, c: Changes, need?: Need): void;
   toast(title: string, intent?: "success" | "warning" | "error" | "info"): void;
   go(r: Route): void;
+  /** Open the new-project dialog (admins), optionally in a given gallery. */
+  newProject(galleryId?: string): void;
+  /** The real id for a record created this session under a temporary id (or the id itself). */
+  resolveId(id: string): string;
 }
 
 export const saveText = (s: SaveState) =>

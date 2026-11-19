@@ -36,7 +36,7 @@ export function AssigneeField({ users, me, value, onChange, label = "Assignee", 
   );
 }
 
-function Choice({ label, value, options, onChange, required }: { label: string; value: number | undefined; options: Record<number, string>; onChange(v: number | undefined): void; required?: boolean }) {
+export function Choice({ label, value, options, onChange, required }: { label: string; value: number | undefined; options: Record<number, string>; onChange(v: number | undefined): void; required?: boolean }) {
   return (
     <Field label={label} required={required}>
       <Dropdown value={value !== undefined ? options[value] ?? "" : ""} selectedOptions={value !== undefined ? [String(value)] : []}

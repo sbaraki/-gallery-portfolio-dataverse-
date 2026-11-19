@@ -1,5 +1,6 @@
 /** Portfolio: the rollup of every gallery and project — money, gates, openings, approvals and RAID. */
 import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+import { Add20Regular } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, ProjectType, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
@@ -48,6 +49,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             {attention > 0 && <span className="gp-rel is-overdue"> · {attention} need{attention === 1 ? "s" : ""} attention</span>}
           </p>
         </div>
+        {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject()}>New project</Button>}
       </header>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
