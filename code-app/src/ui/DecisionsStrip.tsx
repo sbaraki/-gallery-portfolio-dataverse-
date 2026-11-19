@@ -25,13 +25,13 @@ export function DecisionsStrip({ items, selection, onSelect }: { items: GateAgen
                   <GateMark state={a.state} readiness={a.readiness} size={16} />
                   <b>{g.label ?? "Gate"}</b>
                   <span className="gp-card-gallery">{project.name}</span>
-                  <span className={"gp-card-when is-" + a.state}>{relDays(a.daysToDecision ?? 0)}</span>
+                  <span className={"gp-card-when is-" + a.state}>{a.daysToDecision !== undefined ? relDays(a.daysToDecision) : "undated"}</span>
                 </span>
                 <span className="gp-card-name">{g.name}</span>
                 <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
                 <span className="gp-card-verdict">{a.state === "hold" ? "On hold. " : ""}{a.total ? `${a.met + a.waived} of ${a.total} criteria met` : "No criteria recorded"}{a.notMet ? ` · ${a.notMet} not met` : ""}</span>
                 <span className="gp-card-foot">
-                  {fmtDay(due, true)}{unlocks ? <> · unlocks <b>{unlocks}</b></> : null}
+                  {due ? <>{fmtDay(due, true)}{unlocks ? " · " : ""}</> : null}{unlocks ? <>unlocks <b>{unlocks}</b></> : null}
                   {programme.opening?.atRisk && <em className="gp-card-risk">Opening at risk</em>}
                 </span>
               </button>

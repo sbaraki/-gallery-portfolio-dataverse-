@@ -63,11 +63,11 @@ export function App({ source }: { source: Source }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-      if ((e.metaKey || e.ctrlKey) && e.key === "z" && !typing && store.canUndo) { e.preventDefault(); store.undo(); }
+      if ((e.metaKey || e.ctrlKey) && e.key === "z" && !typing && store.canUndo) { e.preventDefault(); undo(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [store]);
+  }, [store, undo]);
 
   // Fluent's unselected tabs reserve their label width with a duplicate text node; hide the copy from assistive tech.
   useEffect(() => {
@@ -84,14 +84,14 @@ export function App({ source }: { source: Source }) {
     undo, can, apply, toast, go
   }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, user, users, source, can, apply, toast, go]);
 
-  const section = route.view === "project" ? "portfolio-project" : route.view;
+  const section = route.view === "roadmap" ? "roadmap" : "portfolio";
   const header = (
     <header className="gp-header">
       <div className="gp-brand">
         <span className="gp-logo" aria-hidden="true">◆</span>
         <span className="gp-appname">Gallery Portfolio</span>
       </div>
-      <TabList className="gp-nav" selectedValue={section === "portfolio-project" ? "" : section} size="small" aria-label="Sections"
+      <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
         onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : { view: "roadmap" })}>
         <Tab value="roadmap">Roadmap</Tab>
         <Tab value="portfolio">Portfolio</Tab>

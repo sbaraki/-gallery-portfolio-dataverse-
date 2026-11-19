@@ -4,7 +4,7 @@ import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warni
 import { useEffect, type CSSProperties } from "react";
 import { ProjectType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { runEnd, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { runEnd, splitGalleryName, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -157,13 +157,14 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     }
     case "gallery": {
       const g = row.gallery;
+      const sel = selection?.type === "gallery" && selection.id === g.id;
       return (
-        <div className="gp-row gp-row-galleryhead" style={style} {...aria}>
+        <div className={"gp-row gp-row-galleryhead" + (sel ? " is-selected" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
-            <span className="gp-galhead">
-              <span className="gp-gal-room">{g.name}</span>
+            <button className="gp-namebtn" onClick={() => onSelect({ type: "gallery", id: g.id })} title={g.name}>
+              <span className="gp-galhead-name">{splitGalleryName(g.name).gallery}</span>
               <span className="gp-meta">{row.projects} {row.projects === 1 ? "project" : "projects"}</span>
-            </span>
+            </button>
           </div>
           <div className="gp-chart" role="gridcell" />
         </div>
@@ -257,7 +258,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               <span className="gp-gal-name">{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}
                 {s.highRaid > 0 && <span className="gp-pill is-bad">{s.highRaid} high</span>}</span>
               <span className="gp-gal-sub">
-                <span className="gp-gal-room">{row.gallery.name}</span>
+                <span className="gp-gal-room" title={row.gallery.name}>{splitGalleryName(row.gallery.name).gallery}</span>
                 <HealthBadge programme={p} /> {waitingText(p, today)}
               </span>
             </button>

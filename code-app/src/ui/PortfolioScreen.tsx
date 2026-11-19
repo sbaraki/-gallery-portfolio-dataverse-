@@ -148,7 +148,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                   <div className="gp-queue-main">
                     <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                     <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "spending" })}>{e.name}</button>
-                    <span className="gp-cell-sub">{[project.project.name, shortName(gallery), fmtDay(e.date, true), e.assignee].filter(Boolean).join(" · ")}</span>
+                    <span className="gp-cell-sub">{[project.project.name, shortName(gallery), fmtDay(e.date, true)].filter(Boolean).join(" · ")}{e.assignee && <span className="gp-assignee" title={`Requested by ${e.assignee}`}>{e.assignee}</span>}</span>
                     {e.justification && <span className="gp-cell-sub gp-queue-why" title={e.justification}>{e.justification}</span>}
                     {confirming === e.id && <span className={"gp-cell-sub gp-impact" + (over ? " is-over" : "")}>{approveImpact(e.amount ?? 0, pb.remaining, pb.budget)}</span>}
                   </div>
@@ -193,7 +193,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                   <span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{RAID_TYPE_LABEL[item.type ?? 100000000]} · {PRIORITY_LABEL[item.priority ?? 0]}</span>
                   <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "raid" })}>{item.name}</button>
                   <span className="gp-cell-sub">
-                    {[project.project.name, shortName(gallery), item.due ? (item.due < today ? relDays(daysBetween(today, item.due)) : "due " + fmtDay(item.due, true)) : undefined, item.assignee ? `(owner: ${item.assignee})` : undefined].filter(Boolean).join(" · ")}
+                    {[project.project.name, shortName(gallery), item.due ? (item.due < today ? relDays(daysBetween(today, item.due)) : "due " + fmtDay(item.due, true)) : undefined].filter(Boolean).join(" · ")}
+                    {item.assignee && <span className="gp-assignee" title={`Owner: ${item.assignee}`}>{item.assignee}</span>}
                   </span>
                 </div>
               </li>

@@ -48,7 +48,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
   return (
     <div className="gp-page">
-      <Breadcrumb aria-label="Site" size="small">
+      <Breadcrumb aria-label="Breadcrumb" size="small">
         <BreadcrumbItem><BreadcrumbButton onClick={() => ctx.go({ view: "portfolio" })}>Portfolio</BreadcrumbButton></BreadcrumbItem>
         <BreadcrumbDivider />
         <BreadcrumbItem><BreadcrumbButton onClick={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: gallery.id } })}>{location ? `${location.name} · ` : ""}{gallery.name}</BreadcrumbButton></BreadcrumbItem>
@@ -284,7 +284,11 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
           <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
           <div><dt>Committed</dt><dd>{money(b.committed)}</dd></div>
           <div><dt>In approval</dt><dd>{money(b.inApproval)}</dd></div>
-          <div><dt>Spent</dt><dd>{money(b.spent)}{b.unspentCommitted > 0 && <em className="gp-figs-note"> · {money(b.unspentCommitted)} earmarked</em>}</dd></div>
+          <div><dt>Spent</dt><dd>{money(b.spent)}{b.unspentCommitted !== 0 && (
+            <em className={b.unspentCommitted < 0 ? "gp-figs-note is-bad" : "gp-figs-note"}>
+              {b.unspentCommitted < 0 ? ` · ${money(-b.unspentCommitted)} over commitments` : ` · ${money(b.unspentCommitted)} earmarked`}
+            </em>
+          )}</dd></div>
           <div><dt>Health</dt><dd><HealthPill health={b.health} /></dd></div>
         </dl>
       </section>

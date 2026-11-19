@@ -83,7 +83,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
 
   // Deep links: #/?gate=<id> opens that gate (from the portfolio and project pages).
   const routeSel = route.view === "roadmap" ? route.select : undefined;
-  useEffect(() => { if (routeSel) select(routeSel); }, [routeSel?.type, routeSel?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Identity, not type/id: after closing the drawer, going to the same deep link re-requests it.
+  useEffect(() => { if (routeSel) select(routeSel); }, [routeSel]);
 
   useEffect(() => {
     if (!active) return;
@@ -123,7 +124,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       <div className="gp-work">
         <div className="gp-toolbar" role="toolbar" aria-label="Roadmap tools">
           <h1 className="gp-title">Roadmap</h1>
-          <TabList className="gp-focus" size="small" selectedValue={focus} onTabSelect={(_, d) => setFocus(d.value as Focus)} aria-label="Focus">
+          <TabList size="small" selectedValue={focus} onTabSelect={(_, d) => setFocus(d.value as Focus)} aria-label="Focus">
             <Tab value="all">All</Tab>
             <Tab value="decisions">Decisions due</Tab>
             <Tab value="risk">At risk</Tab>
