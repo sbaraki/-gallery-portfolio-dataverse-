@@ -1,9 +1,9 @@
 /** Home: the stage-gated roadmap, the decisions strip, the side panel and the decision dialog. */
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Input, Link, MessageBar, MessageBarBody, Tab, TabList, Tooltip
+  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Link, MessageBar, MessageBarBody, Tab, TabList, Tooltip
 } from "@fluentui/react-components";
 import {
-  ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular, Search20Regular
+  ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -31,7 +31,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const { data, today } = ctx;
   const [zoom, setZoom] = useState<Zoom>("quarter");
   const [focus, setFocus] = useState<Focus>("all");
-  const [search, setSearch] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     // Galleries with an undecided gate start expanded: the work in flight is what the roadmap is for.
@@ -49,7 +48,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const wide = useWide();
   const canEdit = ctx.can("admin");
 
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, search, focus }), [data, today, zoom, collapsed, expanded, search, focus]);
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus }), [data, today, zoom, collapsed, expanded, focus]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const agenda = useMemo(() => decisionsDue(model.programmes), [model]);
 
@@ -111,8 +110,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       <div className="gp-work">
         <div className="gp-toolbar" role="toolbar" aria-label="Roadmap tools">
           <h1 className="gp-title">Roadmap</h1>
-          <Input className="gp-search" contentBefore={<Search20Regular />} placeholder="Search galleries, phases, gates" value={search}
-            onChange={(_, d) => setSearch(d.value)} aria-label="Search" size="small" />
           <TabList className="gp-focus" size="small" selectedValue={focus} onTabSelect={(_, d) => setFocus(d.value as Focus)} aria-label="Focus">
             <Tab value="all">All</Tab>
             <Tab value="decisions">Decisions due</Tab>
@@ -128,13 +125,13 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           </Tooltip>
           <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
           <TabList size="small" selectedValue={zoom} onTabSelect={(_, d) => setZoom(d.value as Zoom)} aria-label="Zoom">
-            <Tab value="month">Month</Tab><Tab value="quarter">Quarter</Tab><Tab value="year">Year</Tab>
+            <Tab value="day">Day</Tab><Tab value="month">Month</Tab><Tab value="quarter">Quarter</Tab><Tab value="year">Year</Tab>
           </TabList>
         </div>
         {ctx.save.kind === "error" && (
           <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone on screen.</MessageBarBody></MessageBar>
         )}
-        {focus === "all" && !search && <DecisionsStrip items={agenda} selection={selection} onSelect={select} />}
+        {focus === "all" && <DecisionsStrip items={agenda} selection={selection} onSelect={select} />}
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
           collapsed={collapsed}
           onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
@@ -142,7 +139,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <footer className="gp-status" role="status">
           <span>{saveText(ctx.save)}</span>
           <span>{model.shown === model.total ? `${model.total} galleries` : `${model.shown} of ${model.total} galleries`}</span>
-          <span>{agenda.length} gate decisions open</span>
           {nextOpening && <span>Next opening {fmtDay(nextOpening)}</span>}
           <span className="gp-spacer" />
           <Legend />

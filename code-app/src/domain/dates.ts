@@ -11,7 +11,8 @@ export const daysBetween = (a: ISODay, b: ISODay): number => Math.round((toMs(b)
 export const maxDay = (a: ISODay, b: ISODay): ISODay => (a >= b ? a : b);
 export const minDay = (a: ISODay, b: ISODay): ISODay => (a <= b ? a : b);
 
-const dow = (d: ISODay): number => new Date(toMs(d)).getUTCDay();
+/** Day of week on UTC midnights: 0 = Sunday … 6 = Saturday. */
+export const dow = (d: ISODay): number => new Date(toMs(d)).getUTCDay();
 export const isWorkday = (d: ISODay): boolean => dow(d) !== 0 && dow(d) !== 6;
 
 /** The day itself if it is a working day, else the next one. */

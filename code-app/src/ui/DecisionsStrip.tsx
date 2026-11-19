@@ -1,5 +1,6 @@
 /** "Decisions due": each gallery's current gate as a card, overdue and on-hold first. The roadmap's agenda. */
 import { fmtDay, relDays } from "../domain/dates.ts";
+import { splitGalleryName } from "../domain/roadmap.ts";
 import type { GateAgendaItem } from "../domain/stageGate.ts";
 import { CriteriaBar, GateMark } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
@@ -42,5 +43,5 @@ export function DecisionsStrip({ items, selection, onSelect }: { items: GateAgen
   );
 }
 
-/** "Gallery 408 · Special Exhibitions" → "Gallery 408". */
-export const shortName = (n: string) => n.split(" · ")[0];
+/** "Gallery 408 · Special Exhibitions" → "Gallery 408" (the room); the part after " · " is the project title. */
+export const shortName = (n: string) => splitGalleryName(n).gallery;

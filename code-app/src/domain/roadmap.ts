@@ -1,11 +1,11 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
-import { addDays, daysBetween, toMs, fromMs, DAY_MS } from "./dates.ts";
+import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
 import { indexPortfolio, planGallery, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { ISODay, Location, Portfolio, Project } from "./types.ts";
 
-export type Zoom = "month" | "quarter" | "year";
-export const PX_PER_DAY: Record<Zoom, number> = { month: 5, quarter: 1.8, year: 0.7 };
+export type Zoom = "day" | "month" | "quarter" | "year";
+export const PX_PER_DAY: Record<Zoom, number> = { day: 20, month: 5, quarter: 1.8, year: 0.7 };
 
 export interface Scale { start: ISODay; end: ISODay; pxPerDay: number; width: number; x(d: ISODay): number }
 
@@ -25,22 +25,40 @@ export interface Tick { day: ISODay; label: string; major: boolean }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Header bands: years (or quarters) above, months (or quarters) below. */
+/** Header bands. The detail follows the zoom: a tick per day (day), months + weekly gridlines (month),
+ *  every month with an explicit quarter mark (quarter), quarters + monthly gridlines (year). */
 export function ticks(scale: Scale, zoom: Zoom): { top: Tick[]; bottom: Tick[] } {
   const top: Tick[] = [], bottom: Tick[] = [];
-  for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
+  const monthLabel = (d: ISODay) => { const m = +d.slice(5, 7); return m === 1 ? d.slice(0, 4) : MONTHS[m - 1]; };
+  const years = (d: ISODay) => {
     const m = +d.slice(5, 7);
-    const y = d.slice(0, 4);
-    const quarterStart = (m - 1) % 3 === 0;
-    if (zoom === "month") {
-      if (m === 1 || d === scale.start) top.push({ day: d, label: y, major: true });
-      bottom.push({ day: d, label: MONTHS[m - 1], major: m === 1 });
-    } else if (zoom === "quarter") {
-      if (m === 1 || d === scale.start) top.push({ day: d, label: y, major: true });
-      if (quarterStart) bottom.push({ day: d, label: `Q${(m + 2) / 3}`, major: m === 1 });
-    } else {
-      if (m === 1 || d === scale.start) top.push({ day: d, label: y, major: true });
-      if (quarterStart) bottom.push({ day: d, label: `Q${(m + 2) / 3}`, major: m === 1 });
+    if (m === 1 || d === scale.start) top.push({ day: d, label: d.slice(0, 4), major: true });
+  };
+  if (zoom === "day") {
+    let lastMonth = "";
+    for (let d = scale.start; d < scale.end; d = addDays(d, 1)) {
+      if (d.slice(0, 7) !== lastMonth) { top.push({ day: d, label: monthLabel(d), major: +d.slice(8, 10) === 1 }); lastMonth = d.slice(0, 7); }
+      bottom.push({ day: d, label: String(+d.slice(8, 10)), major: dow(d) === 1 });
+    }
+  } else if (zoom === "month") {
+    for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
+      years(d);
+      bottom.push({ day: d, label: MONTHS[+d.slice(5, 7) - 1], major: +d.slice(5, 7) === 1 });
+    }
+    for (let d = scale.start; d < scale.end; d = addDays(d, 1)) if (dow(d) === 1) bottom.push({ day: d, label: "", major: false });
+  } else if (zoom === "quarter") {
+    for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
+      years(d);
+      const m = +d.slice(5, 7), quarterStart = (m - 1) % 3 === 0;
+      bottom.push({ day: d, label: quarterStart ? `Q${(m + 2) / 3} · ${MONTHS[m - 1]}` : MONTHS[m - 1], major: quarterStart });
+    }
+  } else {
+    for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
+      years(d);
+      const m = +d.slice(5, 7), quarterStart = (m - 1) % 3 === 0;
+      bottom.push(quarterStart
+        ? { day: d, label: `Q${(m + 2) / 3}`, major: m === 1 }
+        : { day: d, label: "", major: false });
     }
   }
   return { top, bottom };
@@ -83,22 +101,18 @@ export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> 
   return out;
 }
 
-export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; search: string; focus: Focus }): Model {
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; focus: Focus }): Model {
   const ix = indexPortfolio(data);
   const programmes = data.galleries.map((g) => planGallery(g, ix, opts.today));
   const byGallery = new Map(programmes.map((p) => [p.gallery.id, p]));
   const summaries = summarizeProjects(data);
-  const q = opts.search.trim().toLowerCase();
   const matches = (p: Programme) => {
     if (opts.focus === "decisions") {
       const a = p.currentGate?.assessment;
       if (!a || !(a.state === "overdue" || a.state === "hold" || a.state === "due-soon" || (a.daysToDecision ?? 99) <= 45)) return false;
     }
     if (opts.focus === "risk" && !["risk", "watch"].includes(programmeHealth(p))) return false;
-    if (!q) return true;
-    const hay = [p.gallery.name, ...p.phases.flatMap((x) => [x.phase.name, x.gate?.name, x.gate?.label]),
-      ...data.projects.filter((x) => x.galleryId === p.gallery.id).map((x) => x.name)];
-    return hay.some((s) => s?.toLowerCase().includes(q));
+    return true;
   };
 
   const rows: Row[] = [];
@@ -135,3 +149,10 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
 
 /** Closing for drawing a permanent run: a year past opening, faded. */
 export const runEnd = (opening: ISODay, closing?: ISODay) => closing ?? fromMs(toMs(opening) + 365 * DAY_MS);
+
+/** Gallery names follow "Gallery E2-14 · Sculpture Court": room first, project title second.
+ *  The roadmap shows the project as the row's primary title and the gallery as its secondary line. */
+export const splitGalleryName = (n: string): { gallery: string; project: string } => {
+  const [gallery, ...rest] = n.split(" · ");
+  return rest.length ? { gallery, project: rest.join(" · ") } : { gallery: n, project: n };
+};

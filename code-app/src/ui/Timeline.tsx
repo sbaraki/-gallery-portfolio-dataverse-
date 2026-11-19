@@ -4,7 +4,7 @@ import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warni
 import { useEffect, type CSSProperties } from "react";
 import { RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { runEnd, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { runEnd, splitGalleryName, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -41,7 +41,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row">
-          <div className="gp-tl-corner" role="columnheader">Gallery · phase · gate</div>
+          <div className="gp-tl-corner" role="columnheader">Location · project · phase · gate</div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             <div className="gp-axis-top">
               {t.top.map((k) => <span key={k.day} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
@@ -49,6 +49,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
             <div className="gp-axis-bottom">
               {t.bottom.map((k) => <span key={k.day} className={k.major ? "is-major" : undefined} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
             </div>
+            <i className="gp-today gp-today-head" style={{ left: todayX }} aria-hidden="true" />
             <div className="gp-today-flag" style={{ left: todayX }}>Today</div>
           </div>
         </div>
@@ -61,7 +62,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={selection} onSelect={onSelect}
               onToggleLocation={onToggleLocation} onToggleGallery={onToggleGallery} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
-          {!rows.length && <div className="gp-empty">Nothing matches. Clear the search or focus to see every gallery.</div>}
+          {!rows.length && <div className="gp-empty">Nothing matches this focus. Choose All to see every gallery.</div>}
         </div>
       </div>
     </div>
@@ -84,7 +85,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
               <span className="gp-dot" style={{ background: row.location.color ?? "var(--gp-muted)" }} />
               <span className="gp-loc-name">{row.location.name}</span>
-              <span className="gp-meta">{row.galleries} {row.galleries === 1 ? "gallery" : "galleries"}</span>
+              <span className="gp-meta">{row.galleries} {row.galleries === 1 ? "project" : "projects"}</span>
             </button>
           </div>
           <div className="gp-chart" role="gridcell" />
@@ -93,6 +94,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     }
     case "gallery": {
       const p = row.programme;
+      const { gallery: room, project: title } = splitGalleryName(p.gallery.name);
       const sel = selection?.type === "gallery" && selection.id === p.gallery.id;
       return (
         <div className={"gp-row gp-row-gallery" + (sel ? " is-selected" : "")} style={style} {...aria}>
@@ -102,8 +104,11 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
             <button className="gp-namebtn" onClick={() => onSelect({ type: "gallery", id: p.gallery.id })}>
-              <span className="gp-gal-name">{p.gallery.name}</span>
-              <span className="gp-gal-sub"><HealthBadge programme={p} /> {waitingText(p, today)}</span>
+              <span className="gp-gal-name">{title}</span>
+              <span className="gp-gal-sub">
+                {room !== title && <span className="gp-gal-room">{room}</span>}
+                <HealthBadge programme={p} /> {waitingText(p, today)}
+              </span>
             </button>
           </div>
           <div className="gp-chart" role="gridcell"><GalleryLane p={p} scale={scale} onSelect={onSelect} selection={selection} /></div>
@@ -134,8 +139,12 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     case "run": {
       const g = row.programme.gallery;
       const o = row.programme.opening!;
+      const { project: title } = splitGalleryName(g.name);
       const end = runEnd(g.opening!, g.closing);
       const x1 = scale.x(g.opening!), x2 = scale.x(end);
+      const barText = o.atRisk
+        ? `${title} · Opening at risk · scheduled ${fmtDay(g.opening!, true)}`
+        : `${title} · Open ${fmtDay(g.opening!, true)}${g.closing ? ` – ${fmtDay(g.closing, true)}` : " · permanent"}`;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
@@ -146,7 +155,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
           </div>
           <div className="gp-chart" role="gridcell">
             <div className={"gp-run" + (g.closing ? "" : " is-permanent") + (o.atRisk ? " is-risk" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}>
-              <span>{o.atRisk ? "Opening at risk" : "Open"}</span>
+              <span title={barText}>{barText}</span>
             </div>
             {o.lastGateForecast && !o.atRisk && o.floatDays !== undefined && o.floatDays < 15 && (
               <span className="gp-float" style={{ left: x1 + 6 + Math.max(4, x2 - x1) }}>{o.floatDays} working days float</span>
@@ -214,6 +223,14 @@ function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: S
         <GateButton key={pl.gate.id} pl={pl} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} />
       ))}
+      {g.opening && !p.opening?.atRisk && (
+        <button className="gp-mile" style={{ left: scale.x(g.opening) }} onClick={() => onSelect({ type: "gallery", id: g.id })}
+          title={`Opens to the public ${fmtDay(g.opening)}`} aria-label={`${splitGalleryName(g.name).project} opens ${fmtDay(g.opening)}`} />
+      )}
+      {g.closing && (
+        <button className="gp-mile is-close" style={{ left: scale.x(g.closing) }} onClick={() => onSelect({ type: "gallery", id: g.id })}
+          title={`Last public day ${fmtDay(g.closing)}`} aria-label={`Last public day ${fmtDay(g.closing)}`} />
+      )}
       {p.opening?.atRisk && <span className="gp-flag" style={{ left: scale.x(g.opening!) }} title="Opening at risk" />}
     </div>
   );
