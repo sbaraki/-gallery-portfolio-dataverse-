@@ -12,6 +12,23 @@ export type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved";
 interface Applied { label: string; patches: Patch[]; creates: { collection: Collection; record: Record<string, unknown> }[] }
 const createdOf = (a: Applied) => a.creates.map((c) => ({ collection: c.collection, id: String(c.record.id) }));
 
+/** Undo history is the user's safety net, so it survives a reload — sample mode only: the sample
+ *  store's edits also live in this browser, so the inverse patches stay valid. Live Dataverse edits
+ *  can be changed by others behind the reload; applying stale undo would silently revert them. */
+const isApplied = (x: unknown): x is Applied => {
+  const a = x as Applied;
+  return !!a && typeof a.label === "string" && Array.isArray(a.patches) && Array.isArray(a.creates);
+};
+const UNDO_KEY = "gp-undo-sample";
+
+function readPersistedUndo(): Applied[] {
+  try {
+    const raw = localStorage.getItem(UNDO_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(isApplied).slice(-49) : [];
+  } catch { return []; }
+}
+
 type Rows = Record<string, Array<Record<string, unknown>>>;
 
 function applyLocal(data: Portfolio, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[] = []): Portfolio {
@@ -38,10 +55,16 @@ export function useStore(adapter: DataAdapter) {
   const [data, setData] = useState<Portfolio | undefined>();
   const [loadError, setLoadError] = useState<(Error & { hint?: string }) | undefined>();
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
-  const [undoStack, setUndoStack] = useState<Applied[]>([]);
+  const persistUndo = adapter.kind === "sample" && typeof localStorage !== "undefined";
+  const [undoStack, setUndoStack] = useState<Applied[]>(() => (adapter.kind === "sample" ? readPersistedUndo() : []));
   const dataRef = useRef(data);
   dataRef.current = data;
   const queue = useRef(Promise.resolve());
+
+  useEffect(() => {
+    if (!persistUndo) return;
+    try { localStorage.setItem(UNDO_KEY, JSON.stringify(undoStack)); } catch { /* quota: undo stays in memory */ }
+  }, [undoStack, persistUndo]);
 
   const load = useCallback(async () => {
     setLoadError(undefined);

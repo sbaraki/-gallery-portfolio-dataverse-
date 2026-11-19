@@ -37,6 +37,69 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
     const el = scrollRef.current?.querySelector(".is-selected");
     el?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "smooth" });
   }, [selection, scrollRef]);
+  // Roving tabindex: the grid is one tab stop; arrows move between its marks row by row.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let current: HTMLElement | null = null;
+    const buttons = () => Array.from(el.querySelectorAll<HTMLElement>("button"));
+    const sync = () => {
+      const list = buttons();
+      const anchor = current && el.contains(current) ? current : list[0];
+      if (!anchor) return;
+      current = anchor;
+      for (const b of list) b.tabIndex = b === anchor ? 0 : -1;
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      const t = (e.target as HTMLElement)?.closest?.("button");
+      if (t && el.contains(t)) { current = t as HTMLElement; sync(); }
+    };
+    const move = (e: KeyboardEvent) => {
+      if (!e.key.startsWith("Arrow") && e.key !== "Home" && e.key !== "End") return;
+      const from = (e.target as HTMLElement)?.closest?.("button");
+      if (!from || !el.contains(from)) return;
+      const list = buttons().filter((b) => b.offsetParent !== null);
+      const i = list.indexOf(from as HTMLElement);
+      if (i < 0) return;
+      const rect = (b: HTMLElement) => b.getBoundingClientRect();
+      const from0 = rect(from as HTMLElement);
+      let target: HTMLElement | undefined;
+      if (e.key === "Home") target = list[0];
+      else if (e.key === "End") target = list[list.length - 1];
+      else if (e.key === "ArrowLeft") target = list[Math.max(0, i - 1)];
+      else if (e.key === "ArrowRight") target = list[Math.min(list.length - 1, i + 1)];
+      else {
+        const down = e.key === "ArrowDown";
+        let best: { d: number; dl: number; b: HTMLElement } | undefined;
+        for (const b of list) {
+          if (b === from) continue;
+          const r = rect(b);
+          const dy = r.top - from0.top;
+          if (down ? dy < 2 : dy > -2) continue;
+          const d = Math.abs(dy), dl = Math.abs(r.left - from0.left);
+          if (!best || d < best.d || (d === best.d && dl < best.dl)) best = { d, dl, b };
+        }
+        target = best?.b ?? (down ? list[list.length - 1] : list[0]);
+      }
+      if (!target || target === from) return;
+      e.preventDefault();
+      current = target;
+      sync();
+      target.focus();
+      const r = rect(target);
+      const inside = (x: number, y: number) => {
+        const er = el.getBoundingClientRect();
+        return x >= er.left && x <= er.right && y >= er.top && y <= er.bottom;
+      };
+      if (!inside(r.left, r.top) || !inside(r.right, r.bottom)) target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(el, { childList: true, subtree: true });
+    el.addEventListener("focusin", onFocusIn);
+    el.addEventListener("keydown", move);
+    return () => { mo.disconnect(); el.removeEventListener("focusin", onFocusIn); el.removeEventListener("keydown", move); };
+  }, [scrollRef]);
   return (
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>

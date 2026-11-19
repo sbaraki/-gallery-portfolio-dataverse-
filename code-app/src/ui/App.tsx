@@ -3,7 +3,6 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { Alert20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -36,9 +35,17 @@ export function App({ source }: { source: Source }) {
   useEffect(() => { source.user().then(setUser).catch(() => undefined); }, [source]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
-    dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 4000 }), [dispatchToast]);
+    dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);
 
   const can = useCallback((need: Need) => need === "member" || role === "admin", [role]);
+
+  /** Undo says what it did — it is the safety net for every irreversible click. */
+  const undo = useCallback(() => {
+    const label = store.undoLabel;
+    if (!store.canUndo) return;
+    store.undo();
+    toast(`Undid: ${label}`, "info");
+  }, [store, toast]);
 
   const apply = useCallback((label: string, c: Changes, need: Need = "admin") => {
     if (!can(need)) { toast(need === "admin" ? "Only an admin can do that." : "You can't change this project.", "warning"); return; }
@@ -56,10 +63,20 @@ export function App({ source }: { source: Source }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [store]);
 
+  // Fluent's unselected tabs reserve their label width with a duplicate text node; hide the copy from assistive tech.
+  useEffect(() => {
+    let queued = false;
+    const hide = () => { queued = false; document.querySelectorAll(".fui-Tab__content--reserved-space").forEach((el) => el.setAttribute("aria-hidden", "true")); };
+    hide();
+    const mo = new MutationObserver(() => { if (!queued) { queued = true; queueMicrotask(hide); } });
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, user, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
-    undo: store.undo, can, apply, toast, go
-  }, [store.data, store.save, store.canUndo, store.undoLabel, store.undo, today, role, user, source, can, apply, toast, go]);
+    undo, can, apply, toast, go
+  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, user, source, can, apply, toast, go]);
 
   const section = route.view === "project" ? "portfolio-project" : route.view;
   const header = (
@@ -84,9 +101,6 @@ export function App({ source }: { source: Source }) {
             </ToggleButton>
           </Tooltip>
         ) : <span className="gp-user">{user ?? ""}{role === "admin" ? " · Admin" : ""}</span>}
-        <Tooltip content="Notifications arrive in a later release" relationship="label">
-          <Button appearance="subtle" icon={<Alert20Regular />} disabled />
-        </Tooltip>
       </div>
     </header>
   );

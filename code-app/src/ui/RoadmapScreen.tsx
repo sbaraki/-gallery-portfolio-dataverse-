@@ -1,6 +1,6 @@
 /** Home: the stage-gated roadmap, the decisions strip, the side panel and the decision dialog. */
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Link, MessageBar, MessageBarBody, Tab, TabList, Tooltip
+  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Link, MessageBar, MessageBarBody, Option, Tab, TabList, Tooltip
 } from "@fluentui/react-components";
 import {
   ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
@@ -14,6 +14,8 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
+import { GateMark } from "./GateMark.tsx";
+import { UndoLink } from "./bits.tsx";
 import type { Route } from "./route.ts";
 import { Timeline, type Selection } from "./Timeline.tsx";
 
@@ -59,7 +61,12 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     scrollRef.current.scrollLeft = Math.max(0, model.scale.x(today) - scrollRef.current.clientWidth * 0.35);
   }, [model, today, active]);
 
+  const selectionRef = useRef<Selection>(undefined);
+  const openerRef = useRef<HTMLElement | null>(null);
   const select = useCallback((s: Selection) => {
+    // Track who opened the drawer so closing returns focus there (keyboard flow).
+    if (s && !selectionRef.current) openerRef.current = document.activeElement as HTMLElement | null;
+    selectionRef.current = s;
     setSelection(s);
     if (s && (s.type === "phase" || s.type === "gate" || s.type === "project")) {
       const galleryId = s.type === "project" ? data.projects.find((p) => p.id === s.id)?.galleryId
@@ -67,6 +74,10 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       if (galleryId) setExpanded((e) => (e.has(galleryId) ? e : new Set([...e, galleryId])));
     }
   }, [data]);
+  useEffect(() => {
+    selectionRef.current = selection;
+    if (!selection && openerRef.current?.isConnected) { openerRef.current.focus?.(); openerRef.current = null; }
+  }, [selection]);
 
   // Deep links: #/?gate=<id> opens that gate (from the portfolio and project pages).
   const routeSel = route.view === "roadmap" ? route.select : undefined;
@@ -124,9 +135,12 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.gallery.id)))} />
           </Tooltip>
           <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
-          <TabList size="small" selectedValue={zoom} onTabSelect={(_, d) => setZoom(d.value as Zoom)} aria-label="Zoom">
-            <Tab value="day">Day</Tab><Tab value="month">Month</Tab><Tab value="quarter">Quarter</Tab><Tab value="year">Year</Tab>
-          </TabList>
+          <Dropdown size="small" aria-label="Zoom" placeholder="Zoom"
+            selectedOptions={[zoom]} onOptionSelect={(_, d) => setZoom(d.optionValue as Zoom)}>
+            {(["day", "month", "quarter", "year"] as Zoom[]).map((z) => (
+              <Option key={z} value={z} text={z[0].toUpperCase() + z.slice(1)}>{z[0].toUpperCase() + z.slice(1)}</Option>
+            ))}
+          </Dropdown>
         </div>
         {ctx.save.kind === "error" && (
           <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone on screen.</MessageBarBody></MessageBar>
@@ -138,12 +152,18 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           onToggleGallery={(id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
         <footer className="gp-status" role="status">
           <span>{saveText(ctx.save)}</span>
+          <UndoLink ctx={ctx} />
           <span>{model.shown === model.total ? `${model.total} galleries` : `${model.shown} of ${model.total} galleries`}</span>
-          {nextOpening && <span>Next opening {fmtDay(nextOpening)}</span>}
+          {nextOpening && <span className="gp-status-next">Next opening {fmtDay(nextOpening)}</span>}
           <span className="gp-spacer" />
           <Legend />
           {!canEdit && <span className="gp-readonly">Read-only</span>}
-          {ctx.source.kind === "sample" && <Link as="button" onClick={() => { (ctx.source.adapter as { reset?: () => void }).reset?.(); location.reload(); }}>Reset sample</Link>}
+          {ctx.source.kind === "sample" && <Link as="button" onClick={() => {
+            if (confirm("Reset the sample data? Edits made in this browser will be cleared.")) {
+              (ctx.source.adapter as { reset?: () => void }).reset?.();
+              location.reload();
+            }
+          }}>Reset sample</Link>}
         </footer>
       </div>
       {panel}
@@ -171,7 +191,12 @@ function Legend() {
         <span><i className="gp-key-bar is-locked" />Locked until the gate before it passes</span>
         <span><i className="gp-key-bar is-ghost" />Planned dates, before a slip</span>
         <span><i className="gp-key-bar gp-key-run" />Open to public</span>
-        <span>◆ Gate: filled ✓ passed (amber: conditional), outline fills with criteria met, red = overdue or on hold</span>
+        <span className="gp-legend-gates">
+          <span><GateMark state="passed" size={14} /> Passed</span>
+          <span><GateMark state="conditional" size={14} /> Conditional go</span>
+          <span><GateMark state="upcoming" readiness={40} size={14} /> Fills as criteria are met</span>
+          <span><GateMark state="overdue" size={14} /> Overdue or on hold</span>
+        </span>
       </div>
     </details>
   );

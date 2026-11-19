@@ -9,7 +9,7 @@ import { saveExpense, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.t
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ISODay, RaidItem } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
-import { money } from "./bits.tsx";
+import { money, useReturnFocus } from "./bits.tsx";
 
 function Choice({ label, value, options, onChange, required }: { label: string; value: number | undefined; options: Record<number, string>; onChange(v: number | undefined): void; required?: boolean }) {
   return (
@@ -32,6 +32,7 @@ export function RaidDialog({ item, projectId, today, onCancel, onSave }: {
   const [due, setDue] = useState(item?.due ?? "");
   const [details, setDetails] = useState(item?.details ?? "");
   const [tried, setTried] = useState(false);
+  useReturnFocus(); // closing returns focus to the row that opened this
   const out = useMemo(() => saveRaid(item, projectId, { name, type, priority, status, due: due || undefined, details }, () => tempId("raid")),
     [item, projectId, name, type, priority, status, due, details]);
   const closing = status === RaidStatus.Closed;
@@ -79,6 +80,7 @@ export function ExpenseDialog({ expense, projectId, today, remaining, onCancel, 
   const [date, setDate] = useState(expense?.date ?? today);
   const [why, setWhy] = useState(expense?.justification ?? "");
   const [tried, setTried] = useState(false);
+  useReturnFocus(); // closing returns focus to the row that opened this
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const out = useMemo(() => saveExpense(expense, projectId, { name, vendor, budgetLine: line, amount: n, date, justification: why }, () => tempId("exp")),
     [expense, projectId, name, vendor, line, n, date, why]);

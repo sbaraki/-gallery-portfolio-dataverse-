@@ -1,6 +1,8 @@
 /** Small shared pieces. */
 import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { programmeHealth, type GateAssessment, type Programme } from "../domain/stageGate.ts";
+import type { Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 
 const HEALTH: Record<ReturnType<typeof programmeHealth>, { label: string; cls: string }> = {
@@ -52,4 +54,45 @@ export function BudgetMeter({ pctCommitted, pctInApproval, health }: { pctCommit
       <span className="gp-meter-pending" style={{ width: `${pctInApproval}%` }} />
     </div>
   );
+}
+
+/** Undo next to the save state: the safety net lives where the trust signal is. */
+export function UndoLink({ ctx }: { ctx: Ctx }) {
+  if (!ctx.canUndo) return null;
+  return (
+    <button type="button" className="gp-link-btn gp-undo" onClick={ctx.undo}>
+      Undo: {ctx.undoLabel}
+    </button>
+  );
+}
+
+/** Rows act like buttons: Enter *and* Space activate, without breaking page scroll. */
+export const rowActivate =
+  (fn: () => void) =>
+  (e: { key: string; preventDefault: () => void }) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      fn();
+    }
+  };
+
+/** Return focus to the opener when this subtree unmounts (dialog / drawer close). */
+export function useReturnFocus() {
+  const restore = useRef<HTMLElement | null>(null);
+  if (restore.current === null) restore.current = document.activeElement as HTMLElement | null;
+  useEffect(
+    () => () => {
+      if (restore.current && restore.current.isConnected) restore.current.focus?.();
+    },
+    []
+  );
+  return restore;
+}
+
+/** The budget sentence shown at the moment of approval. */
+export function approveImpact(amount: number, remaining: number, budget: number): string {
+  if (budget <= 0) return "This project has no recorded budget.";
+  if (amount > remaining) return `More than the ${money(remaining)} left uncommitted.`;
+  const committed = budget - remaining + amount;
+  return `Committed will be ${money(committed)} of ${money(budget)}.`;
 }

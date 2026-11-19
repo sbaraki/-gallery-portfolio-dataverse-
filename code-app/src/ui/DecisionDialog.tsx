@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { DECISION_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { recordDecision, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
+import { useReturnFocus } from "./bits.tsx";
 
 const HELP: Record<number, string> = {
   [GateDecisionValue.Approved]: "Every criterion is met or waived. The next phase starts.",
@@ -25,6 +26,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
   const [by, setBy] = useState(defaultBy);
   const [rationale, setRationale] = useState("");
   const [tried, setTried] = useState(false);
+  useReturnFocus(); // closing the dialog returns focus to the gate that opened it
   const outcome = useMemo(() => recordDecision(plan, programme, { decision, date, by, rationale }, () => `new-${Date.now().toString(36)}`),
     [plan, programme, decision, date, by, rationale]);
   const g = plan.gate!;

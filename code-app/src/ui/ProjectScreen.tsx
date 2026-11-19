@@ -16,7 +16,7 @@ import {
 import { indexPortfolio, planGallery } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
-import { BudgetMeter, HealthPill, money } from "./bits.tsx";
+import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ExpenseDialog, RaidDialog } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -94,7 +94,10 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
       {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
       {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} />}
 
-      <footer className="gp-page-foot">{saveText(ctx.save)}</footer>
+      <footer className="gp-page-foot">
+        <span>{saveText(ctx.save)}</span>
+        <UndoLink ctx={ctx} />
+      </footer>
 
       {raidEdit && (
         <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} onCancel={() => setRaidEdit(undefined)}
@@ -199,7 +202,7 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
             const alert = isRaidAlert(r, today);
             return (
               <TableRow key={r.id} className={(alert ? "is-alert " : "") + (isOpenRaid(r) ? "" : "is-closed")} onClick={() => onEdit(r)}
-                onKeyDown={(e) => { if (e.key === "Enter") onEdit(r); }} tabIndex={0} aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}>
+                onKeyDown={rowActivate(() => onEdit(r))} tabIndex={0} aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}>
                 <TableCell>{RAID_TYPE_LABEL[r.type ?? 100000000]}</TableCell>
                 <TableCell><span className="gp-cell-main">{r.name}</span>{r.details && <span className="gp-cell-sub">{r.details}</span>}</TableCell>
                 <TableCell><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[r.priority ?? 0] ?? "—"}</span></TableCell>
@@ -221,6 +224,7 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
   const { data, today } = ctx;
   const b = view.budget;
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [confirming, setConfirming] = useState<string>(); // request id awaiting a second click on Approve
   const [lineDraft, setLineDraft] = useState<{ for: string; name: string; amount: string }>({ for: "", name: "", amount: "" });
   const toggleOpen = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const isAdmin = ctx.can("admin");
@@ -273,7 +277,7 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
               const logging = canLogExpenses(e) && canLog;
               return (
                 <Fragment key={e.id}>
-                  <TableRow className={"is-" + st}>
+                  <TableRow className={"is-" + st + (confirming === e.id ? " is-confirming" : "")}>
                     <TableCell>
                       <span className="gp-cell-main">
                         {(logging || lines.length > 0) && (
@@ -282,7 +286,7 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
                             {isOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
                           </button>
                         )}
-                        {e.name}
+                        <span title={e.justification || undefined}>{e.name}</span>
                       </span>
                       <span className="gp-cell-sub">{[e.vendor, lines.length ? `${lines.length} ${lines.length === 1 ? "expense" : "expenses"}${total !== undefined ? ` · ${money(total)}` : ""}` : undefined].filter(Boolean).join(" · ")}</span>
                     </TableCell>
@@ -292,10 +296,21 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
                     <TableCell>
                       <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                       {e.decisionDate && <span className="gp-cell-sub">{fmtDay(e.decisionDate, true)}{e.decisionBy ? ` · ${e.decisionBy}` : ""}</span>}
+                      {confirming === e.id && <span className={"gp-cell-sub gp-impact" + ((e.amount ?? 0) > b.remaining ? " is-over" : "")}>{approveImpact(e.amount ?? 0, b.remaining, b.budget)}</span>}
                     </TableCell>
                     <TableCell><span className="gp-actions-cell">
-                      {actions.map((a) => (
-                        <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "secondary"} onClick={() => decide(e, a)}>{a.label}</Button>
+                      {actions.map((a) => a.key === "approve" ? (
+                        confirming === e.id ? (
+                          <Fragment key={a.key}>
+                            <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Cancel</Button>
+                            <Button size="small" appearance="primary" autoFocus
+                              onClick={() => { setConfirming(undefined); decide(e, a); }}>Confirm {money(e.amount ?? 0)}</Button>
+                          </Fragment>
+                        ) : (
+                          <Button key={a.key} size="small" appearance="primary" onClick={() => setConfirming(e.id)}>{a.label}</Button>
+                        )
+                      ) : (
+                        <Button key={a.key} size="small" appearance="secondary" onClick={() => decide(e, a)}>{a.label}</Button>
                       ))}
                       {logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); }}>Log expense</Button>}
                       {editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
