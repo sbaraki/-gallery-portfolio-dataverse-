@@ -1,4 +1,4 @@
-/* Dataverse adapter for the code app. Reads all seven muse_ tables through the Power Apps SDK
+/* Dataverse adapter for the code app. Reads all ten muse_ tables through the Power Apps SDK
  * data client (native Dataverse, power.config.json databaseReferences["default.cds"]) and maps
  * rows to the portfolio.json shape so app/src renders live data unchanged; writes go back through
  * createRecordAsync / updateRecordAsync / deleteRecordAsync (app/src/store.js adapter contract).
@@ -158,8 +158,7 @@ export function toPortfolio(raw) {
   const galleries = (raw.galleries ?? []).map((r) => ({
     id: id(r.muse_galleryid), name: text(r.muse_name) ?? "(unnamed gallery)", locationId: id(r._muse_locationid_value),
     status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
-    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), progress: int(r.muse_progress),
-    opening: date(r.muse_opening), closing: date(r.muse_closing)
+    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), progress: int(r.muse_progress)
   })).filter((g) => locIds.has(g.locationId));
   const galIds = new Set(galleries.map((g) => g.id));
   const projects = (raw.projects ?? []).map((r) => ({
@@ -181,7 +180,7 @@ export function toPortfolio(raw) {
     due: date(r.muse_scheduledate), status: int(r.muse_gatestatus),
     readiness: int(r.muse_readiness), decision: int(r.muse_gatedecision), decisionDate: date(r.muse_decisiondate),
     decisionBy: text(r.muse_decisionby), forum: text(r.muse_forum), criteriaNote: text(r.muse_criterianote)
-  })).filter((g) => prjIds.has(g.projectId) && g.due); // a gate without a date can't be placed
+  })).filter((g) => prjIds.has(g.projectId)); // orphans only: an undated gate is a decision waiting for its date, and the app asks for one
   const gateIds = new Set(gates.map((g) => g.id));
   const gateCriteria = (raw.gateCriteria ?? []).map((r) => ({
     id: id(r.muse_gatecriterionid), name: text(r.muse_name) ?? "(unnamed criterion)", gateId: id(r._muse_gateid_value),

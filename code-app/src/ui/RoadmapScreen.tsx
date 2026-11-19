@@ -6,10 +6,11 @@ import {
   ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { tempId } from "../data/store.ts";
+import { clearPersistedUndo, tempId } from "../data/store.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { buildModel, type Focus, type Zoom } from "../domain/roadmap.ts";
 import { decisionsDue, indexPortfolio, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { GateStatus } from "../domain/choices.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
@@ -40,7 +41,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     const open = new Set<string>();
     for (const pr of data.projects) {
       const phases = ix.phasesByProject.get(pr.id) ?? [];
-      if (phases.some((ph) => { const gate = ix.gateByPhase.get(ph.id); return gate && gate.status !== 100000002; })) open.add(pr.id);
+      if (phases.some((ph) => { const gate = ix.gateByPhase.get(ph.id); return gate && gate.status !== GateStatus.Passed; })) open.add(pr.id);
     }
     return open;
   });
@@ -144,7 +145,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           </Dropdown>
         </div>
         {ctx.save.kind === "error" && (
-          <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone on screen.</MessageBarBody></MessageBar>
+          <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>
         )}
         {focus === "all" && <DecisionsStrip items={agenda} selection={selection} onSelect={select} />}
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
@@ -161,6 +162,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           {!canEdit && <span className="gp-readonly">Read-only</span>}
           {ctx.source.kind === "sample" && <Link as="button" onClick={() => {
             if (confirm("Reset the sample data? Edits made in this browser will be cleared.")) {
+              clearPersistedUndo(); // the journal holds seed-row ids: stale undo would re-edit the fresh rows
               (ctx.source.adapter as { reset?: () => void }).reset?.();
               location.reload();
             }

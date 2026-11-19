@@ -130,9 +130,13 @@ test("reschedule: moving earlier never pulls later phases, and a phase can't ove
   const earlier = reschedulePhase(phases, ix.gateByPhase, design.id, design.start!, "2027-02-12");
   assert.ok(earlier.ok);
   assert.equal(earlier.patches.filter((p) => p.id === "ph-vis-4").length, 0);
-  const overlap = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-30", "2027-02-26");
+  // vis's G2 was decided a day early (Oct 29), so its decision date — not its due — is the boundary
+  // the next phase starts after. Starting ON that day must refuse; starting after it is legal.
+  const overlap = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-29", "2027-02-26");
   assert.equal(overlap.ok, false);
   assert.match((overlap as { reason: string }).reason, /cannot start on or before G2/);
+  const legal = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-30", "2027-02-26");
+  assert.ok(legal.ok, "the working day after the decision is a legal start");
 });
 
 test("hard stage-gate: no starting work in a locked phase", () => {
@@ -172,4 +176,133 @@ test("criteria: approving after every blocker is met succeeds", () => {
   assert.ok(recordDecision(p.currentGate!, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Director" }, () => "n").ok);
   const one = setCriterion(ix.criteriaByGate.get(g.id)![0], CriterionStatus.Waived, "Accepted at 99.1%");
   assert.ok(one.ok && one.patches[0].set.status === CriterionStatus.Waived);
+});
+
+test("a gate's phase belongs to its project: foreign or missing phaseIds re-seat with a warning", () => {
+  const pf = normalizePortfolio({
+    projects: [
+      { id: "A", name: "A", galleryId: "G" },
+      { id: "B", name: "B", galleryId: "G", type: ProjectType.Permanent, opening: "2026-08-01" }
+    ],
+    phases: [
+      { id: "a1", name: "Idea development", projectId: "A", sequence: 1, start: "2026-01-05", end: "2026-02-27" },
+      { id: "a2", name: "Content development", projectId: "A", sequence: 2, start: "2026-03-02", end: "2026-04-24" },
+      { id: "b1", name: "Idea development", projectId: "B", sequence: 1, start: "2026-05-01", end: "2026-06-15" }
+    ],
+    gates: [
+      { id: "gx", name: "Stray", label: "G9", projectId: "A", phaseId: "b1", due: "2026-06-15", status: GateStatus.InReview },
+      { id: "ga1", name: "A gate", label: "G1", projectId: "A", phaseId: "a1", due: "2026-02-27", status: GateStatus.Passed, decision: GateDecisionValue.Approved }
+    ] as Gate[]
+  });
+  const ixLocal = indexPortfolio(pf);
+  const progA = planProject(pf.projects[0], ixLocal, TODAY);
+  const gxA = progA.phases.find((p) => p.gate?.id === "gx");
+  assert.ok(gxA, "the stray gate stays visible in ITS OWN project");
+  assert.equal(gxA!.phase.id, "a2", "re-seated on the project's first free phase");
+  assert.ok(progA.warnings.some((w) => /G9 is not attached to a phase of this project; it is shown against Content development/.test(w)));
+  const progB = planProject(pf.projects[1], ixLocal, TODAY);
+  assert.equal(progB.phases.find((p) => p.gate?.id === "gx"), undefined, "it does not contaminate project B's bench");
+  assert.equal(progB.warnings.filter((w: string) => w.includes("G9")).length, 0);
+});
+
+test("a loose gate with no phase to close is called out, not silently dropped", () => {
+  const pf = normalizePortfolio({
+    projects: [{ id: "A", name: "A", galleryId: "G" }],
+    phases: [{ id: "a1", name: "Idea development", projectId: "A", sequence: 1, start: "2026-01-05", end: "2026-02-27" }],
+    gates: [
+      { id: "ga1", name: "A gate", label: "G1", projectId: "A", phaseId: "a1", due: "2026-02-27", status: GateStatus.Passed, decision: GateDecisionValue.Approved },
+      { id: "g-loose", name: "Loose", label: "G7", projectId: "A", due: "2026-05-30", status: GateStatus.InReview }
+    ] as Gate[]
+  });
+  const ixLocal = indexPortfolio(pf);
+  const prog = planProject(pf.projects[0], ixLocal, TODAY);
+  assert.equal(prog.phases.find((p) => p.gate?.id === "g-loose"), undefined, "every phase is taken; the loose gate has no seat");
+  assert.ok(prog.warnings.some((w) => /G7 is not attached to any phase of this project, so it can't be shown/.test(w)));
+});
+
+test("a gate on the post-run deinstall phase never threatens the opening", () => {
+  const p205 = plan("prj-205"); // open exhibition: G1..G4 all passed, run live, deinstall ungated
+  assert.equal(p205.opening!.atRisk, false);
+  const withDeinstallGate = normalizePortfolio({
+    ...JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")),
+    gates: [
+      ...data.gates.filter((g) => g.projectId !== "prj-205"),
+      ...data.gates.filter((g) => g.projectId === "prj-205"),
+      { id: "gate-205-g5", name: "De-install complete gate", label: "G5", projectId: "prj-205", phaseId: "ph-205-5", due: "2027-08-31", status: GateStatus.Upcoming }
+    ]
+  });
+  const ix5 = indexPortfolio(withDeinstallGate);
+  const p5 = planProject(withDeinstallGate.projects.find((x) => x.id === "prj-205")!, ix5, TODAY);
+  assert.equal(p5.opening!.atRisk, false, "a deinstall gate closing after the run can't threaten the opening");
+  assert.equal(
+    p5.phases.find((x) => x.gate?.id === "gate-205-g5"),
+    p5.phases[4], "the deinstall gate sits on the deinstall phase");
+  // A stray (undated-phaseId) gate re-seats onto the free deinstall phase and still can't threaten the opening.
+  const withStray = normalizePortfolio({
+    ...JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")),
+    gates: [
+      ...data.gates.filter((g) => g.projectId !== "prj-205"),
+      ...data.gates.filter((g) => g.projectId === "prj-205"),
+      { id: "gate-205-stray", name: "Stray gate", label: "G9", projectId: "prj-205", due: "2027-06-01", status: GateStatus.Upcoming }
+    ]
+  });
+  const ixS = indexPortfolio(withStray);
+  const ps = planProject(withStray.projects.find((x) => x.id === "prj-205")!, ixS, TODAY);
+  assert.equal(ixS.reseat.has("gate-205-stray"), true, "re-seated onto the project's only free phase (deinstall)");
+  assert.equal(ps.opening!.atRisk, false, "the re-seated stray can't threaten the opening either");
+});
+
+test("forecast pushes keep a phase's exact length even when its recorded end is a weekend day", () => {
+  const pf = normalizePortfolio({
+    projects: [{ id: "A", name: "A", galleryId: "G", type: ProjectType.Exhibition, opening: "2027-01-15", closing: "2027-03-15" }],
+    phases: [
+      { id: "a1", name: "Idea development", projectId: "A", sequence: 1, start: "2026-08-03", end: "2026-09-30" },
+      { id: "a2", name: "Design development", projectId: "A", sequence: 2, start: "2026-10-01", end: "2026-12-12", type: 100000002 }
+    ],
+    gates: [
+      { id: "ga1", name: "G1", label: "G1", projectId: "A", phaseId: "a1", due: "2026-09-30", status: GateStatus.Passed, decision: GateDecisionValue.Approved, decisionDate: "2026-10-01" },
+      { id: "ga2", name: "G2", label: "G2", projectId: "A", phaseId: "a2", due: "2026-12-12", status: GateStatus.InReview }
+    ]
+  });
+  const prog = planProject(pf.projects[0], indexPortfolio(pf), TODAY);
+  const [, design] = prog.phases;
+  assert.equal(design.forecastStart, "2026-10-02", "the working day after the late G1 decision");
+  assert.equal(design.forecastEnd, "2026-12-14", "one workday past the Saturday end, not rolled an extra day");
+  assert.equal(workdaysBetween(design.phase.start!, design.phase.end!), workdaysBetween(design.forecastStart!, design.forecastEnd!),
+    "the push preserves the phase's working-day length (no weekend inflation)");
+  assert.equal(design.slip, 1, "the slip is exactly the one workday push");
+});
+
+test("data-hygiene warnings: duplicate sequences, inverted runs, dateless exhibitions, stray closings", () => {
+  const pf = normalizePortfolio({
+    projects: [
+      { id: "X", name: "X", galleryId: "G", type: ProjectType.Exhibition },
+      { id: "Y", name: "Y", galleryId: "G", type: ProjectType.Permanent, opening: "2026-08-01", closing: "2027-08-01" }
+    ],
+    phases: [
+      { id: "p1", name: "Content development", projectId: "X", sequence: 2, start: "2026-01-05", end: "2026-02-27", type: 100000001 },
+      { id: "p2", name: "Idea development", projectId: "X", sequence: 2, start: "2026-03-02", end: "2026-04-24", type: 100000000 }
+    ],
+    gates: [], gateCriteria: [], gateDecisions: []
+  });
+  const ix = indexPortfolio(pf);
+  const wx = planProject(pf.projects[0], ix, TODAY).warnings;
+  assert.ok(wx.some((w) => /shares sequence 2/.test(w)), "duplicate sequence called out");
+  assert.ok(wx.some((w) => /no public opening scheduled yet/.test(w)), "dateless exhibition called out");
+  const wy = planProject(pf.projects[1], ix, TODAY).warnings;
+  assert.ok(wy.some((w) => /permanent project runs indefinitely/.test(w)), "permanent with a closing called out");
+  const pfInverted = normalizePortfolio({
+    projects: [{ id: "Z", name: "Z", galleryId: "G", type: ProjectType.Exhibition, opening: "2026-11-30", closing: "2026-09-15" }],
+    phases: [], gates: []
+  });
+  const wz = planProject(pfInverted.projects[0], indexPortfolio(pfInverted), TODAY).warnings;
+  assert.ok(wz.some((w) => /closing .* is before the opening/.test(w)), "inverted run called out");
+});
+
+test("reschedule: a phase whose gate already passed is history and refuses to move", () => {
+  const phases = ix.phasesByProject.get("prj-205")!;
+  const idea = phases[0]; // its G1 passed long ago
+  const out = reschedulePhase(phases, ix.gateByPhase, idea.id, "2026-05-01", "2026-06-30");
+  assert.equal(out.ok, false);
+  assert.match((out as { reason: string }).reason, /G1 passed/);
 });

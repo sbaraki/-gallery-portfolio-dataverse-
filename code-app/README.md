@@ -56,7 +56,7 @@ signed-in user is treated as admin; a UI check is never the security boundary (D
 
 - PAC CLI with an active **DEV** profile: `pac auth create -env https://ts-htg-project-dev.crm3.dynamics.com` then `pac auth select`
 - The DEV environment must allow code apps (admin center → Environments → DEV → Settings → Product → Features → "Code apps")
-- Schema deployed + packaged: `.\scripts\deploy-schema.ps1` — **including the stage-gate tables** (`muse_phase`, `muse_gatecriterion`, `muse_gatedecisionlog`, gallery `muse_opening`/`muse_closing`, gate `muse_phaseid`), then `.\scripts\seed-data.ps1` on a fresh DEV
+- Schema deployed + packaged: `.\scripts\deploy-schema.ps1` — **including the stage-gate tables** (`muse_phases`, `muse_gatecriterions`, `muse_gatedecisionlogs`, project `muse_opening`/`muse_closing`, gate `muse_PhaseId`), then `.\scripts\seed-data.ps1` on a fresh DEV
 - Licensing: all users have premium licenses (the Dataverse connector code apps use is covered)
 
 Associating the app with the **dataversepmo** solution is a portal step:
@@ -95,7 +95,7 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 
 - `pac code list` shows **Gallery Portfolio**
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
-  next to the connection reference (type **10169**) and the 10 tables (type 1) / 9 choices (type 9)
+  next to the connection reference (type **10169**) and the 10 tables (type 1) / 11 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
 - Apps → play **Gallery Portfolio** in DEV: badge **Live**, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
 - Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

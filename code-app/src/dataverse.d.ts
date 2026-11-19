@@ -18,6 +18,16 @@ export interface DataAdapter {
 }
 
 export const DATA_SOURCES_INFO: Record<string, unknown>;
+
+/** How one app collection maps to its Dataverse table: columns, primary key, and FK lookups
+ *  (app field -> [navigation property, parent table]). Mirror of WRITE_MAP in dataverse.js. */
+export interface WriteMapEntry {
+  table: string;
+  pk: string;
+  fields: Record<string, string>;
+  lookups?: Record<string, [string, string]>;
+}
+export const WRITE_MAP: Record<string, WriteMapEntry>;
 export function createDataverseAdapter(client: SdkClient, opts?: { timeoutMs?: number; before?: () => Promise<unknown> }): DataAdapter;
 export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T>;
 export function describeError(err: unknown): string;

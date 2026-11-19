@@ -302,7 +302,7 @@
       "displayName": "Gallery",
       "displayCollection": "Galleries",
       "entitySet": "muse_galleries",
-      "description": "A gallery within a location; carries the programme's exit gates.",
+      "description": "A gallery: a room within a site. The exhibitions belong to projects, which carry the programme's gates.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Gallery"
@@ -470,7 +470,7 @@
       "displayName": "Gate",
       "displayCollection": "Gates",
       "entitySet": "muse_gates",
-      "description": "A stage-gate review on a gallery (G1 design, G2 fabrication, G3 install/opening).",
+      "description": "A stage-gate review on a project (G1..G3 close the development phases; G4 is opening readiness — the milestone gate for permanents).",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Gate"

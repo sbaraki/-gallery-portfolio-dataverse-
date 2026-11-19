@@ -67,7 +67,7 @@ node (Join-Path $PSScriptRoot 'generate-schema.mjs')
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Schema generation failed." }
 Pop-Location
 
-$opsFile = Join-Path $root 'schema\generated\operations.json'
+$opsFile = Join-Path $root 'schema' 'generated' 'operations.json'
 $ops = (Get-Content $opsFile -Raw | ConvertFrom-Json).operations
 $bodyFile = Join-Path ([System.IO.Path]::GetTempPath()) 'muse-body.json'
 

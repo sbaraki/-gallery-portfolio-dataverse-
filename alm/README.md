@@ -40,7 +40,7 @@ client secrets or connection secrets — connection *references* (logical names)
 
 1. The publisher (`muse`) and the unmanaged **`dataverse-pmo`** solution are created in DEV by
    `scripts/ensure-solution.ps1` (run automatically by `deploy-schema.ps1`), which also adds the
-   8 choices, 7 tables, their columns and 10 relationships to the solution. The code app
+   11 choices, 10 tables, their columns and 14 relationships to the solution. The code app
    (`pac code push -s dataversepmo`) and flows built later go into the same solution. Nothing else
    in the environment is touched.
 2. Export unmanaged + managed zips to `alm/out/`:

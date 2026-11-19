@@ -130,20 +130,30 @@ test("follows nextLink paging", async () => {
   assert.ok(prjCalls.slice(1).every((c) => c.opts.nextLink && !c.opts.filter));
 });
 
-test("drops orphans and undated gates instead of failing the whole load", () => {
+test("drops orphans, not undated gates: a dateless gate on a live project is kept", () => {
   const data = toPortfolio({
     locations: [{ muse_locationid: "L1", muse_name: "Loc" }],
     galleries: [{ muse_galleryid: "g1", muse_name: "Gal", _muse_locationid_value: "l1" },
       { muse_galleryid: "g2", muse_name: "Orphan", _muse_locationid_value: "missing" }],
-    projects: [{ muse_projectid: "p1", muse_name: "P", _muse_galleryid_value: "g2" }],
-    gates: [{ muse_gateid: "x1", muse_name: "No date", _muse_galleryid_value: "g1" }]
+    projects: [{ muse_projectid: "p1", muse_name: "P", _muse_galleryid_value: "g1" }],
+    gates: [
+      { muse_gateid: "x1", muse_name: "No date yet", _muse_projectid_value: "p1" },
+      { muse_gateid: "x2", muse_name: "Orphan gate", _muse_projectid_value: "missing" },
+      { muse_gateid: "x3", muse_name: "Dated", _muse_projectid_value: "p1", muse_scheduledate: "2026-12-04" }
+    ]
   });
   assert.deepEqual(data.galleries.map((g) => g.id), ["g1"]);
-  assert.equal(data.projects.length, 0);
-  assert.equal(data.gates.length, 0);
-  assert.equal(data.dropped, 3);
+  assert.equal(data.projects.length, 1);
+  assert.deepEqual(data.gates.map((g) => g.id), ["x1", "x3"]);
+  assert.equal(data.gates[0].due, undefined);
+  assert.equal(data.dropped, 2); // the orphan gallery and the orphan gate
   assert.equal(data.locations[0].id, "l1", "GUIDs are lower-cased so lookups match");
-  validateData(normalizeData(data));
+  // The adapter keeps the undated row; the shared Gantt validator still requires dates for its
+  // timeline markers, so it names exactly that gate — the boundary between the two contracts.
+  assert.throws(() => validateData(normalizeData(data)), /gate x1: missing due date/);
+  const dated = normalizeData(data);
+  dated.gates = dated.gates.filter((g) => g.due);
+  validateData(dated);
 });
 
 test("errors name the table and explain access problems", async () => {

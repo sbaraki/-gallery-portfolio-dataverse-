@@ -23,7 +23,7 @@ export interface ProjectRow {
   status?: number; progress?: number; budget?: number;
 }
 export interface GateRow {
-  id: string; name: string; label?: string; galleryId: string;
+  id: string; name: string; label?: string; projectId: string;
   due: string; status?: number; readiness?: number;
 }
 export interface TimelineData {
@@ -74,7 +74,7 @@ async function loadData(ctx: Ctx): Promise<TimelineData> {
     fetchAll(ctx, "muse_location", "muse_name,muse_code,muse_colorhex,muse_start,muse_end,muse_progress"),
     fetchAll(ctx, "muse_gallery", "muse_name,muse_start,muse_end,muse_baselinestart,muse_baselineend,muse_status,muse_progress,_muse_locationid_value"),
     fetchAll(ctx, "muse_project", "muse_name,muse_start,muse_end,muse_baselinestart,muse_baselineend,muse_status,muse_progress,muse_budgetapproved,_muse_galleryid_value"),
-    fetchAll(ctx, "muse_gate", "muse_name,muse_label,muse_scheduledate,muse_gatestatus,muse_readiness,_muse_galleryid_value")
+    fetchAll(ctx, "muse_gate", "muse_name,muse_label,muse_scheduledate,muse_gatestatus,muse_readiness,_muse_projectid_value")
   ]);
   return {
     locations: locs.map((e) => ({
@@ -95,7 +95,7 @@ async function loadData(ctx: Ctx): Promise<TimelineData> {
     })),
     gates: gates.map((e) => ({
       id: e["muse_gateid"], name: e["muse_name"], label: str(e["muse_label"]),
-      galleryId: e["_muse_galleryid_value"] ?? "", due: str(e["muse_scheduledate"]) ?? "",
+      projectId: e["_muse_projectid_value"] ?? "", due: str(e["muse_scheduledate"]) ?? "",
       status: num(e["muse_gatestatus"]), readiness: num(e["muse_readiness"])
     }))
   };

@@ -94,7 +94,7 @@ app/                       legacy standalone Gantt app, zero-dependency (see app
   data/portfolio.json      GENERATED from data/seed.json — do not hand-edit
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
-schema/model.json          single source of truth for the Dataverse schema (9 choices, 10 tables, 14 rels)
+schema/model.json          single source of truth for the Dataverse schema (11 choices, 10 tables, 14 rels)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script
 scripts/api.ps1            Web API transport: browser bridge when GP_BRIDGE_TOKEN is set, else the Dataverse CLI

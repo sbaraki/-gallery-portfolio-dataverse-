@@ -14,8 +14,8 @@
  * - The opening date never moves by itself. A last gate forecast on or after opening is an opening risk.
  *   A permanent project has no public run: `opening` is its single opening milestone (a permanent gate set).
  */
-import { CriterionStatus, GateDecisionValue, GateStatus, RecordStatus, isStartedStatus } from "./choices.ts";
-import { addDays, daysBetween, fmtDay, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
+import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
+import { addDays, daysBetween, fmtDay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
 import type { Collection, Gate, GateCriterion, GateDecision, ISODay, Phase, Portfolio, Project } from "./types.ts";
 
 /* ------------------------------------------------------------------ gates */
@@ -138,25 +138,47 @@ export interface Index {
   gatesByProject: Map<string, Gate[]>;
   criteriaByGate: Map<string, GateCriterion[]>;
   decisionsByGate: Map<string, GateDecision[]>;
+  /** Gate ids seated on a phase of their own project by fallback (their phaseId was missing, foreign or taken). */
+  reseat: Set<string>;
+  /** Gates with no phase of their own project left to close: they cannot be shown on a programme. */
+  strayGatesByProject: Map<string, Gate[]>;
 }
 
 const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
 
 export function indexPortfolio(p: Pick<Portfolio, "phases" | "gates" | "gateCriteria" | "gateDecisions">): Index {
+  const phaseById = new Map<string, Phase>();
   const phasesByProject = new Map<string, Phase[]>();
-  for (const ph of p.phases) push(phasesByProject, ph.projectId, ph);
+  for (const ph of p.phases) {
+    phaseById.set(ph.id, ph);
+    push(phasesByProject, ph.projectId, ph);
+  }
   for (const list of phasesByProject.values()) list.sort(byPhaseOrder);
   const gateByPhase = new Map<string, Gate>();
   const gatesByProject = new Map<string, Gate[]>();
+  const strays: Gate[] = [];
   for (const g of p.gates) {
     push(gatesByProject, g.projectId, g);
-    if (g.phaseId && !gateByPhase.has(g.phaseId)) gateByPhase.set(g.phaseId, g);
+    const owner = g.phaseId ? phaseById.get(g.phaseId) : undefined;
+    // The gate closes a phase of ITS OWN project; a second gate on the same phase has nowhere to sit.
+    if (owner && owner.projectId === g.projectId && !gateByPhase.has(g.phaseId!)) gateByPhase.set(g.phaseId!, g);
+    else strays.push(g);
   }
+  // A stray gate (no phase, a foreign phase, or a double-booked phase) is seated on the project's first
+  // unclaimed phase so it stays visible and auditable — with a warning, not silently.
+  const reseat = new Set<string>();
+  for (const g of strays) {
+    const free = (phasesByProject.get(g.projectId) ?? []).find((ph) => !gateByPhase.has(ph.id));
+    if (free) { gateByPhase.set(free.id, g); reseat.add(g.id); }
+  }
+  const seated = new Set([...gateByPhase.values()].map((g) => g.id));
+  const strayGatesByProject = new Map<string, Gate[]>();
+  for (const g of strays) if (!seated.has(g.id)) push(strayGatesByProject, g.projectId, g);
   const criteriaByGate = new Map<string, GateCriterion[]>();
   for (const c of p.gateCriteria) push(criteriaByGate, c.gateId, c);
   const decisionsByGate = new Map<string, GateDecision[]>();
   for (const d of p.gateDecisions) push(decisionsByGate, d.gateId, d);
-  return { phasesByProject, gateByPhase, gatesByProject, criteriaByGate, decisionsByGate };
+  return { phasesByProject, gateByPhase, gatesByProject, criteriaByGate, decisionsByGate, reseat, strayGatesByProject };
 }
 
 export const byPhaseOrder = (a: Phase, b: Phase): number =>
@@ -166,6 +188,25 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
   const phases = ix.phasesByProject.get(project.id) ?? [];
   const out: PhasePlan[] = [];
   const warnings: string[] = [];
+  for (const g of ix.strayGatesByProject.get(project.id) ?? []) {
+    warnings.push(`${g.label ?? g.name} is not attached to any phase of this project, so it can't be shown on the programme. Give it a phase.`);
+  }
+  // Data-hygiene warnings: the operating model's shape, said out loud when the records break it.
+  const seenSequences = new Set<number>();
+  for (const [i, ph] of phases.entries()) {
+    if (ph.sequence !== undefined && seenSequences.has(ph.sequence)) warnings.push(`${ph.name} shares sequence ${ph.sequence} with another phase; give each phase its own step.`);
+    else if (ph.sequence !== undefined) seenSequences.add(ph.sequence);
+    if (i < phases.length - 1 && ph.type === PhaseType.Deinstall) warnings.push(`${ph.name} should be the project's last phase.`);
+    if (ph.start && ph.end && ph.start > ph.end) warnings.push(`${ph.name} starts on ${ph.start}, after it ends (${ph.end}).`);
+  }
+  if (project.type === ProjectType.Permanent) {
+    if (project.closing) warnings.push("A permanent project runs indefinitely; clear its closing date.");
+  } else if (project.opening === undefined && phases.length) {
+    warnings.push("The exhibition has no public opening scheduled yet.");
+  }
+  if (project.opening && project.closing && project.closing < project.opening) {
+    warnings.push(`The closing (${fmtDay(project.closing)}) is before the opening (${fmtDay(project.opening)}): fix the run.`);
+  }
   let prevGateForecast: ISODay | undefined;
   let prevGate: Gate | undefined;
   let prevOpen = true;
@@ -182,7 +223,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
       if (earliest > phase.start) {
         const shift = workdaysBetween(phase.start, earliest);
         forecastStart = earliest;
-        forecastEnd = phase.end ? shiftWorkdays(phase.end, shift) : undefined;
+        forecastEnd = phase.end ? shiftAfter(phase.end, shift) : undefined;
       }
     }
     let gateForecast: ISODay | undefined;
@@ -202,6 +243,10 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     const startedEarly = locked && isStartedStatus(phase.status);
     if (startedEarly) warnings.push(`${phase.name} is marked ${phase.status === RecordStatus.Complete ? "complete" : "started"} but ${prevGate?.label ?? "the previous gate"} has not passed.`);
     if (gate && phase.end && gate.due && gate.due !== phase.end) warnings.push(`${gate.label ?? gate.name} is dated ${gate.due}, not on ${phase.name}'s last day (${phase.end}).`);
+    if (gate && ix.reseat.has(gate.id)) warnings.push(`${gate.label ?? gate.name} is not attached to a phase of this project; it is shown against ${phase.name}. Attach it in the record.`);
+    if (gate && gate.status === GateStatus.Passed && gate.decision === undefined) {
+      warnings.push(`${gate.label ?? gate.name} is passed without a recorded decision; say which outcome was taken.`);
+    }
 
     out.push({ phase, gate, assessment, index, locked, waitsOn: locked ? prevGate : undefined,
       forecastStart, forecastEnd, gateForecast, slip, baselineSlip: baselineSlip || undefined, startedEarly });
@@ -212,9 +257,9 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
   });
 
   const currentGate = out.find((p) => p.gate && !p.assessment?.open);
-  // The opening risk hangs on the last GATE before the public run — the deinstall phase that follows a run
-  // can close weeks after opening without threatening it.
-  const last = out.filter((p) => p.gate).pop();
+  // The opening risk hangs on the last gate BEFORE the public run — the deinstall phase that follows
+  // a run can close weeks after opening without threatening it, so post-run phases never count.
+  const last = out.filter((p) => p.gate && p.phase.type !== PhaseType.Deinstall).pop();
   let opening: Programme["opening"];
   if (project.opening) {
     const lastGateForecast = last?.gateForecast ?? last?.forecastEnd;
@@ -228,6 +273,14 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     project.start, project.opening, project.closing
   ].filter((d): d is ISODay => !!d).sort();
   return { project, phases: out, currentGate, opening, start: dates[0], end: dates[dates.length - 1], warnings };
+}
+
+/** The day `n` workdays strictly after `d` — no rollForward first, so a weekend `d` isn't inflated
+ *  by a day (the forecast keeps the phase's exact length even when its recorded end is a weekend). */
+function shiftAfter(d: ISODay, n: number): ISODay {
+  let x = d;
+  for (let i = 0; i < n;) { x = addDays(x, 1); if (isWorkday(x)) i++; }
+  return x;
 }
 
 function shiftWorkdays(d: ISODay, n: number): ISODay {
@@ -263,8 +316,14 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
   const ordered = [...phases].sort(byPhaseOrder);
   const i = ordered.findIndex((p) => p.id === phaseId);
   if (i < 0) return { ok: false, reason: "Phase not found." };
+  const own = gateByPhase.get(ordered[i].id);
+  if (own && isGateOpen(own)) {
+    return { ok: false, reason: `${own.label ?? own.name} passed on ${fmtDay(own.decisionDate ?? own.due)}: ${ordered[i].name} is history — reschedule the next phase instead.` };
+  }
   const prevGate = i > 0 ? gateByPhase.get(ordered[i - 1].id) : undefined;
-  const prevEnd = prevGate?.due ?? (i > 0 ? ordered[i - 1].end : undefined);
+  const prevEnd = i > 0
+    ? (prevGate && isGateOpen(prevGate) ? (prevGate.decisionDate ?? prevGate.due ?? ordered[i - 1].end) : (prevGate?.due ?? ordered[i - 1].end))
+    : undefined;
   if (prevEnd && start <= prevEnd) {
     return { ok: false, reason: `${ordered[i].name} cannot start on or before ${prevGate?.label ?? ordered[i - 1].name} (${fmtDay(prevEnd)}): a phase starts after the gate before it.` };
   }
@@ -279,7 +338,10 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
   let boundary = movePhase(ordered[i], start, end);
   for (let j = i + 1; j < ordered.length; j++) {
     const p = ordered[j];
-    if (!p.start || !p.end) break;
+    if (!p.start || !p.end) {
+      if (j + 1 < ordered.length) summary.push(`${p.name} has no dates yet; the phases after it keep theirs.`);
+      break;
+    }
     const earliest = nextWorkday(boundary);
     if (p.start >= earliest) break; // slack absorbs the move; nothing later changes
     const len = workdaysBetween(p.start, p.end);
@@ -362,7 +424,10 @@ export function decisionsDue(programmes: Programme[]): GateAgendaItem[] {
 export const programmeHealth = (p: Programme): "done" | "risk" | "watch" | "ok" => {
   if (p.opening?.atRisk || p.phases.some((x) => x.startedEarly || x.assessment?.state === "overdue" || x.assessment?.state === "hold" || x.assessment?.state === "failed")) return "risk";
   if (p.phases.some((x) => x.slip > 0) || p.currentGate?.assessment?.state === "due-soon") return "watch";
-  if (!p.currentGate && p.phases.length) return "done";
+  const gated = p.phases.some((x) => x.gate);
+  // "Done" needs every gate to have passed; phases without gates to close them read as watch,
+  // not complete — an ungated programme is unfinished business, not a finished one.
+  if (!p.currentGate && p.phases.length) return gated ? "done" : "watch";
   return "ok";
 };
 

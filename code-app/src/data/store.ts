@@ -3,7 +3,7 @@
  * one record at a time; a failed write rolls the whole change back and says what failed.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DataAdapter } from "../dataverse.js";
+import { WRITE_MAP, type DataAdapter } from "../dataverse.js";
 import { normalizePortfolio, type Collection, type Portfolio } from "../domain/types.ts";
 import type { Changes, Patch } from "../domain/stageGate.ts";
 
@@ -27,6 +27,12 @@ function readPersistedUndo(): Applied[] {
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter(isApplied).slice(-49) : [];
   } catch { return []; }
+}
+
+/** Nothing left to undo: called when the sample data itself is reset, so the journal can't
+ *  apply a previous session's edits to the fresh rows (ids recur across resets). */
+export function clearPersistedUndo(): void {
+  try { localStorage.removeItem(UNDO_KEY); } catch { /* no storage: nothing persisted anyway */ }
 }
 
 type Rows = Record<string, Array<Record<string, unknown>>>;
@@ -81,9 +87,16 @@ export function useStore(adapter: DataAdapter) {
   const write = useCallback((label: string, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[], onDone: (ok: boolean) => void) => {
     queue.current = queue.current.then(async () => {
       setSave({ kind: "saving" });
+      /** What already reached the server, so a later failure in the same change can be compensated
+       *  instead of leaving the live tables half-applied while the UI rolls back. */
+      const updated: { collection: Collection; id: string; prev: Record<string, unknown> }[] = [];
+      const created: { collection: Collection; id: string }[] = [];
       try {
         for (const r of removes) await adapter.remove(r.collection, r.id);
-        for (const p of patches) await adapter.update(p.collection, p.id, forWrite(p.set as Record<string, unknown>));
+        for (const p of patches) {
+          await adapter.update(p.collection, p.id, forWrite(p.set as Record<string, unknown>));
+          updated.push({ collection: p.collection, id: p.id, prev: p.prev as Record<string, unknown> });
+        }
         for (const c of creates) {
           const { id, ...rest } = c.record;
           const res = await adapter.create(c.collection, adapter.kind === "sample" ? c.record : rest);
@@ -92,10 +105,16 @@ export function useStore(adapter: DataAdapter) {
             setData((d) => d && swapId(d, c.collection, String(id), res.id));
             c.record.id = res.id;
           }
+          created.push({ collection: c.collection, id: String(c.record.id) });
         }
         setSave({ kind: "saved", label });
         onDone(true);
       } catch (e) {
+        // Compensate what got applied — newest first — before the local rollback, so the server matches.
+        try {
+          for (const c of created.reverse()) await adapter.remove(c.collection, c.id);
+          for (const u of updated.reverse()) await adapter.update(u.collection, u.id, forWrite(u.prev));
+        } catch { /* best effort: the error below still tells the user the save failed */ }
         setSave({ kind: "error", message: (e as Error).message });
         onDone(false);
       }
@@ -133,9 +152,21 @@ export function useStore(adapter: DataAdapter) {
 
 const invert = (p: Patch): Patch => ({ ...p, set: p.prev, prev: p.set });
 
+/** Children that carry an FK to a collection: the inverse of WRITE_MAP's lookups, derived so the
+ *  two can never drift apart. */
+const CHILD_KEYS = Object.fromEntries(Object.entries(WRITE_MAP).map(([parent, m]) => [
+  parent,
+  Object.entries(WRITE_MAP).flatMap(([child, cm]) =>
+    Object.entries(cm.lookups ?? {}).filter(([, t]) => t[1] === m.table).map(([f]) => [child, f] as const))
+])) as unknown as Record<Collection, readonly (readonly [Collection, string])[]>;
+
 function swapId(d: Portfolio, c: Collection, from: string, to: string): Portfolio {
-  const rows = (d as unknown as Rows)[c].map((r) => (r.id === from ? { ...r, id: to } : r));
-  return { ...d, [c]: rows } as Portfolio;
+  const next = { ...(d as unknown as Rows), [c]: (d as unknown as Rows)[c].map((r) => (r.id === from ? { ...r, id: to } : r)) };
+  // A child created in the same change still points at the temporary id: follow the swap.
+  for (const [child, field] of CHILD_KEYS[c] ?? []) {
+    next[child] = next[child].map((r) => (r[field] === from ? { ...r, [field]: to } : r));
+  }
+  return next as unknown as Portfolio;
 }
 
 let seq = 0;

@@ -48,7 +48,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
   return (
     <div className="gp-page">
-      <Breadcrumb aria-label="Location" size="small">
+      <Breadcrumb aria-label="Site" size="small">
         <BreadcrumbItem><BreadcrumbButton onClick={() => ctx.go({ view: "portfolio" })}>Portfolio</BreadcrumbButton></BreadcrumbItem>
         <BreadcrumbDivider />
         <BreadcrumbItem><BreadcrumbButton onClick={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: gallery.id } })}>{location ? `${location.name} · ` : ""}{gallery.name}</BreadcrumbButton></BreadcrumbItem>
@@ -92,7 +92,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
       </TabList>
 
-      {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone on screen.</MessageBarBody></MessageBar>}
+      {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>}
 
       {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} gallery={gallery} location={location ?? undefined} />}
       {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
@@ -170,10 +170,13 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
           <div><dt>Site</dt><dd>{location ? location.name : "—"}</dd></div>
           <div><dt>Gallery</dt><dd>{gallery.name}</dd></div>
           <div><dt>{project.type === ProjectType.Permanent ? "Opening milestone" : "Public run"}</dt>
-            <dd>{project.opening ? (project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)) : "—"}
-              {project.type === ProjectType.Permanent && project.opening && <span className="gp-muted"> · permanent</span>}
-            </dd></div>
-          <div><dt>Phase in flight</dt><dd>{programme.currentGate?.phase.name ?? "All gates passed"}</dd></div>
+            <dd>{project.opening
+              ? (project.type === ProjectType.Permanent
+                ? <>{fmtDay(project.opening)}<span className="gp-muted"> · permanent</span></>
+                : project.closing && project.closing >= project.opening ? fmtRange(project.opening, project.closing) : `${fmtDay(project.opening)} – closing to confirm`)
+              : "—"}</dd></div>
+          <div><dt>Phase in flight</dt>
+            <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No programme yet")}</dd></div>
         </dl>
         <p className="gp-muted gp-small">Phases end at their gates; the opening never moves by itself{project.type === ProjectType.Permanent ? " — a permanent project opens at its milestone" : ""}.</p>
         <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Open in roadmap</Link>

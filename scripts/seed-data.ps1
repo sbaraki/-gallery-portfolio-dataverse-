@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Seeds demo data (locations, galleries, gates, projects, RAID items, expenses, expense lines) into the Gallery Portfolio tables.
+  Seeds demo data (locations, galleries, projects, phases, gates, criteria, decision logs, RAID items, spending requests, expense lines) into the Gallery Portfolio tables.
 
 .DESCRIPTION
   Reads data/seed.json (an ordered array of tagged records), creates each record
@@ -34,7 +34,7 @@ if (-not (Test-Bridge) -and -not (Get-Command dataverse -ErrorAction SilentlyCon
   throw "No transport: GP_BRIDGE_TOKEN not set and Dataverse CLI not found. Install @microsoft/dataverse or run the browser bridge (tools/browser-bridge/README.md)."
 }
 
-$records = Get-Content (Join-Path $root 'data\seed.json') -Raw | ConvertFrom-Json
+$records = Get-Content (Join-Path $root 'data' 'seed.json') -Raw | ConvertFrom-Json
 $dataFile = Join-Path ([System.IO.Path]::GetTempPath()) 'muse-record.json'
 $ids = @{}
 $count = 0

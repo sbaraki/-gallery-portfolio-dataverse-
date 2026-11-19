@@ -197,17 +197,19 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       const x1 = scale.x(project.opening!), x2 = scale.x(end);
       const barText = o.atRisk
         ? `${project.name} · Opening at risk · scheduled ${fmtDay(project.opening!, true)}`
-        : `${project.name} · Open ${fmtDay(project.opening!, true)} – ${fmtDay(project.closing!, true)}`;
+        : project.closing
+          ? `${project.name} · Open ${fmtDay(project.opening!, true)} – ${fmtDay(project.closing, true)}`
+          : `${project.name} · Open ${fmtDay(project.opening!, true)} – closing to confirm`;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <span className="gp-indent gp-run-label">
               <span className="gp-run-swatch" />Open to public
-              <span className="gp-meta">{fmtRange(project.opening, project.closing)}</span>
+              <span className="gp-meta">{project.closing && project.closing >= project.opening! ? fmtRange(project.opening, project.closing) : `${fmtDay(project.opening!, true)} – closing to confirm`}</span>
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
-            <div className={"gp-run" + (o.atRisk ? " is-risk" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}>
+            <div className={"gp-run" + (o.atRisk ? " is-risk" : "") + (project.closing && project.closing >= project.opening! ? "" : " is-open")} style={{ left: x1, width: Math.max(4, x2 - x1) }}>
               <span title={barText}>{barText}</span>
             </div>
             {o.lastGateForecast && !o.atRisk && o.floatDays !== undefined && o.floatDays < 15 && (
@@ -280,18 +282,21 @@ function waitingText(p: Programme, today: ISODay): string {
   return p.phases.length ? "All gates passed" : "No phases yet";
 }
 
-/** Project summary: phase segments, gate marks, the public run. */
+/** Project summary: phase segments, gate marks, the public run (exhibitions) or opening milestone. */
 function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: Scale; onSelect(s: Selection): void; selection: Selection }) {
   const pr = p.project;
+  const permanent = pr.type === ProjectType.Permanent;
+  const runEndDay = pr.opening && !permanent ? runEnd(pr.opening, pr.closing) : undefined;
   return (
     <div className="gp-lane">
       {p.phases.map((pl) => pl.forecastStart && pl.forecastEnd && (
         <span key={pl.phase.id} className={"gp-seg " + segClass(pl)}
           style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(pl.forecastEnd) - scale.x(pl.forecastStart)) }} />
       ))}
-      {pr.opening && pr.closing && (
-        <span className={"gp-seg gp-seg-run" + (p.opening?.atRisk ? " is-risk" : "")}
-          style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(pr.closing) - scale.x(pr.opening)) }} />
+      {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
+      {pr.opening && runEndDay && (
+        <span className={"gp-seg gp-seg-run" + (p.opening?.atRisk ? " is-risk" : "") + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")}
+          style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }} />
       )}
       {p.phases.map((pl) => pl.gate && (pl.gateForecast ?? pl.gate.due) && (
         <GateButton key={pl.gate.id} pl={pl} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={14} onSelect={onSelect}
@@ -299,9 +304,10 @@ function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: S
       ))}
       {pr.opening && !p.opening?.atRisk && (
         <button className="gp-mile" style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
-          title={`Opens to the public ${fmtDay(pr.opening)}`} aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
+          title={`${permanent ? "Opening milestone" : "Opens to the public"} ${fmtDay(pr.opening)}`}
+          aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
       )}
-      {pr.closing && (
+      {pr.closing && !permanent && pr.closing >= pr.opening! && (
         <button className="gp-mile is-close" style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
           title={`Last public day ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
       )}

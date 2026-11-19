@@ -50,13 +50,18 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     const expIds = new Set(exp.map((e) => e.id));
     const budget = budgetOf(budgetTotal, exp, false, data.expenseLines.filter((l) => expIds.has(l.expenseId)));
     const healths = projects.map((p) => healthOf(p));
-    const worst: Health = [budget.health, ...healths].includes("off") ? "off" : ["risk", ...healths].includes("risk") ? "risk" : "done";
+    const combined: Health[] = [budget.health, ...healths];
+    const worst: Health = combined.includes("off") ? "off" : combined.includes("risk") ? "risk" : healths.length && healths.every((h) => h === "done") ? "done" : "ok";
+    const gated = (p: { gate?: unknown; assessment?: { open?: boolean } }) => !!p.gate && !p.assessment?.open;
+    const stagePlans = projects.flatMap((p) => p.programme.phases).filter(gated);
     return {
       gallery: { id: g.id, name: g.name, siteName: siteName.get(g.locationId) ?? "" },
       projects, budget,
       raidAlerts: projects.reduce((s, p) => s + p.counts.alerts, 0),
       openRaid: projects.reduce((s, p) => s + p.counts.open, 0),
-      stage: projects[0]?.programme.phases.find((p) => !p.assessment?.open)?.phase.name,
+      // The phase of the gallery's NEXT gate to decide — not just the first project's.
+      stage: [...stagePlans].sort((a, b) => String(a.gate!.due ?? "9999").localeCompare(String(b.gate!.due ?? "9999")))[0]?.phase.name
+        ?? projects[0]?.programme.phases.find((p) => !p.assessment?.open)?.phase.name,
       health: healths.length ? worst : "ok"
     };
   }).filter((g) => g.projects.length > 0);

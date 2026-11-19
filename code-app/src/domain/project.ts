@@ -217,7 +217,7 @@ export interface ExpenseLineInput {
 
 /** The team records an expense against an approved request; a correction edits the line. */
 export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => string, existing?: ExpenseLine): Outcome {
-  if (!existing && !canLogExpenses(e)) return { ok: false, reason: "Approve the request first: expenses are logged against approved requests." };
+  if (!canLogExpenses(e)) return { ok: false, reason: "Approve the request first: expenses are logged against approved requests." };
   if (!input.name.trim()) return { ok: false, reason: "Describe the expense." };
   if (!input.assignee?.trim()) return { ok: false, reason: "Assign who recorded it: expenses need a name against them." };
   if (!input.date) return { ok: false, reason: "Enter the date the expense was incurred." };

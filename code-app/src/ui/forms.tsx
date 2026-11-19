@@ -61,7 +61,7 @@ export function RaidDialog({ item, projectId, today, users, me, onCancel, onSave
   const [tried, setTried] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
   const out = useMemo(() => saveRaid(item, projectId, { name, type, priority, status, due: due || undefined, details, assignee }, () => tempId("raid")),
-    [item, projectId, name, type, priority, status, due, details]);
+    [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
@@ -113,7 +113,7 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
   useReturnFocus(); // closing returns focus to the row that opened this
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const out = useMemo(() => saveExpense(expense, projectId, { name, vendor, budgetLine: line, amount: n, date, justification: why, assignee }, () => tempId("exp")),
-    [expense, projectId, name, vendor, line, n, date, why]);
+    [expense, projectId, name, vendor, line, n, date, why, assignee]);
   const over = n > 0 && n > remaining;
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
@@ -128,7 +128,7 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
                 <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} onChange={setLine} />
               </div>
               <div className="gp-two">
-                <Field label="Amount (CAD)" required
+                <Field label="Commitment (CAD)" required
                   validationState={over ? "warning" : undefined} validationMessage={over ? `More than the ${money(remaining)} left uncommitted.` : undefined}>
                   <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
                 </Field>

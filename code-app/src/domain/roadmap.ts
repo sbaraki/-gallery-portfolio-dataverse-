@@ -1,5 +1,5 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
-import { RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
+import { ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
 import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
 import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, Location, Portfolio, Project } from "./types.ts";
@@ -115,7 +115,8 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   const matches = (p: Programme) => {
     if (opts.focus === "decisions") {
       const a = p.currentGate?.assessment;
-      if (!a || !(a.state === "overdue" || a.state === "hold" || a.state === "due-soon" || (a.daysToDecision ?? 99) <= 45)) return false;
+      // Undated in-review gates are awaiting a decision too — don't hide them behind the 45-day window.
+      if (!a || !(a.state === "overdue" || a.state === "hold" || a.state === "due-soon" || a.state === "in-review" || (a.daysToDecision ?? 99) <= 45)) return false;
     }
     if (opts.focus === "risk" && !["risk", "watch"].includes(programmeHealth(p))) return false;
     return true;
@@ -148,10 +149,10 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
           rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme });
           for (const d of [plan.phase.start, plan.phase.end, plan.gateForecast]) if (d) dates.push(d);
         }
-        // The public run sits between the project's opening and closing; a permanent project has only
-        // its opening milestone.
-        if (project.opening && project.closing) rows.push({ kind: "run", key: "run:" + project.id, programme });
-        else if (project.opening) rows.push({ kind: "milestone", key: "ms:" + project.id, programme });
+        // The type decides the row, not the dates: an exhibition runs (closing missing -> open-ended via runEnd);
+        // a permanent project has only its opening milestone.
+        if (project.opening && project.type === ProjectType.Permanent) rows.push({ kind: "milestone", key: "ms:" + project.id, programme });
+        else if (project.opening) rows.push({ kind: "run", key: "run:" + project.id, programme });
         if (project.opening) dates.push(project.opening);
         if (project.closing) dates.push(project.closing);
       }
@@ -161,8 +162,9 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   return { rows, programmes, scale: makeScale(dates, opts.zoom), total: programmes.length, shown };
 }
 
-/** The run bar's end: the exhibition's closing day. */
-export const runEnd = (opening: ISODay, closing?: ISODay) => closing ?? fromMs(toMs(opening) + 365 * DAY_MS);
+/** The run bar's end: the exhibition's closing day — unless it is missing or inverted (before the
+ *  opening), in which case the bar draws a provisional year rather than a negative sliver. */
+export const runEnd = (opening: ISODay, closing?: ISODay): ISODay => closing && closing >= opening ? closing : fromMs(toMs(opening) + 365 * DAY_MS);
 
 /** Gallery names follow "Gallery E2-14 · Sculpture Court": room first, project title second.
  *  The roadmap shows the project as the row's primary title and the gallery as its secondary line. */

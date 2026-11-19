@@ -29,8 +29,16 @@ if (-not (Test-Bridge) -and -not (Get-Command dataverse -ErrorAction SilentlyCon
 
 # The dataverse-pmo solution itself is kept (it is the packaging container); deleting the tables
 # removes their solution components automatically.
-$tables = @('muse_expenseline','muse_expense','muse_raiditem','muse_gate','muse_project','muse_gallery','muse_location')
-$choices = @('muse_recordstatus','muse_gatestatus','muse_gatedecision','muse_raidtype','muse_raidstatus','muse_priority','muse_expensestatus','muse_budgetline')
+# Both lists are read from schema/model.json — the same single source of truth the deploy
+# compiles from — so the reset always matches the current model (10 tables, 11 choices).
+# Tables delete children-first (the model lists parents first), so no lookup is ever orphaned
+# and every choice is unbound before it is deleted.
+$modelPath = Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'schema') 'model.json'
+$model = Get-Content $modelPath -Raw | ConvertFrom-Json
+$tables = @($model.tables | ForEach-Object { $_.schemaName })
+[array]::Reverse($tables)
+$choices = @($model.choices | ForEach-Object { $_.name })
+if (-not $tables -or -not $choices) { throw "Could not read tables/choices from $modelPath" }
 
 foreach ($t in $tables) {
   $r = Invoke-Api DELETE "$API/EntityDefinitions(LogicalName='$t')"

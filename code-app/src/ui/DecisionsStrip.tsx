@@ -24,7 +24,7 @@ export function DecisionsStrip({ items, selection, onSelect }: { items: GateAgen
                 <span className="gp-card-head">
                   <GateMark state={a.state} readiness={a.readiness} size={16} />
                   <b>{g.label ?? "Gate"}</b>
-                  <span className="gp-card-gallery">{shortName(project.name)}</span>
+                  <span className="gp-card-gallery">{project.name}</span>
                   <span className={"gp-card-when is-" + a.state}>{relDays(a.daysToDecision ?? 0)}</span>
                 </span>
                 <span className="gp-card-name">{g.name}</span>

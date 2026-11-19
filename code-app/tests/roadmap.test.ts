@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildModel, makeScale, PX_PER_DAY, runEnd, splitGalleryName, ticks, type Zoom } from "../src/domain/roadmap.ts";
+import { ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-18";
@@ -96,4 +97,23 @@ test("buildModel: sites → galleries → project programmes; the focus filters 
 
   const due = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), focus: "decisions" });
   assert.ok(due.shown < due.total, "the decisions focus filters projects");
+});
+
+test("the project type, not its dates, decides run vs milestone", () => {
+  const pf = normalizePortfolio({
+    locations: [{ id: "L", name: "Main" }],
+    galleries: [{ id: "G", name: "Gallery", locationId: "L" }],
+    projects: [
+      { id: "E", name: "Exhibition missing its closing", galleryId: "G", type: ProjectType.Exhibition, opening: "2026-06-01" },
+      { id: "P", name: "Permanent with a stray closing", galleryId: "G", type: ProjectType.Permanent, opening: "2026-06-01", closing: "2027-06-01" }
+    ],
+    phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
+  } as never);
+  const m = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["E", "P"]), focus: "all" });
+  const run = m.rows.find((r) => r.kind === "run" && r.programme.project.id === "E");
+  const ms = m.rows.find((r) => r.kind === "milestone" && r.programme.project.id === "P");
+  assert.ok(run, "an exhibition draws a run bar even while its closing is unscheduled (open-ended)");
+  assert.equal(m.rows.find((r) => r.kind === "milestone" && (r as { programme: { project: { id: string } } }).programme.project.id === "E"), undefined);
+  assert.ok(ms, "a permanent draws its milestone even if a closing date snuck in");
+  assert.equal(m.rows.find((r) => r.kind === "run" && (r as { programme: { project: { id: string } } }).programme.project.id === "P"), undefined);
 });

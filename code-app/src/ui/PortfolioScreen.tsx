@@ -76,7 +76,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         <div className="gp-kpi">
           <span className="gp-kpi-label">Next opening</span>
           <span className="gp-kpi-value gp-kpi-text">{nextOpening ? fmtDay(nextOpening.date, true) : "—"}</span>
-          <span className="gp-kpi-sub">{nextOpening ? `${shortName(nextOpening.programme.project.name)} · ${relDays(daysBetween(today, nextOpening.date))}` : "None scheduled"}</span>
+          <span className="gp-kpi-sub">{nextOpening ? `${nextOpening.programme.project.name} · ${relDays(daysBetween(today, nextOpening.date))}` : "None scheduled"}</span>
         </div>
       </section>
 
@@ -211,14 +211,15 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
 
 function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
   // The room aggregates its projects; the next gate due and the earliest opening are what a committee reads.
-  const gates = g.projects.map((p) => ({ plan: p.programme.currentGate, opening: p.programme.opening }))
+  const gates = g.projects.map((p) => ({ plan: p.programme.currentGate, project: p }))
     .filter((x) => x.plan?.gate && x.plan.assessment);
   gates.sort((a, b) => (a.plan!.gate!.due ?? "9999").localeCompare(b.plan!.gate!.due ?? "9999"));
   const next = gates[0]?.plan;
   const a = next?.assessment;
-  const firstProject = g.projects[0];
-  const o = gates[0]?.opening ?? firstProject?.programme.opening;
-  const permanent = firstProject && firstProject.project.type === ProjectType.Permanent;
+  const opens = g.projects.filter((p) => p.programme.opening)
+    .sort((x, y) => x.programme.opening!.date.localeCompare(y.programme.opening!.date));
+  const o = opens[0]?.programme.opening;
+  const permanent = opens[0]?.project.type === ProjectType.Permanent;
   return (
     <TableRow className="gp-row-link" tabIndex={0} onClick={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: g.gallery.id } })}
       onKeyDown={rowActivate(() => ctx.go({ view: "roadmap", select: { type: "gallery", id: g.gallery.id } }))}>

@@ -5,7 +5,7 @@ import {
 import { CheckmarkCircle16Filled, Circle16Regular, DismissCircle16Filled, SubtractCircle16Filled, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CRITERION_LABEL, CriterionStatus, DECISION_LABEL, PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL, RecordStatus, RaidStatus, Priority
+  CRITERION_LABEL, CriterionStatus, DECISION_LABEL, PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
@@ -289,7 +289,7 @@ function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenPr
         {!projects.length && <p className="gp-muted">No projects in this gallery yet.</p>}
       </section>
       <p className="gp-muted gp-small">Today is {fmtDay(today)}. Each project carries its own phases and gates; open one to see its stage-gate plan.</p>
-      <div className="gp-actions"><Button appearance="primary" onClick={() => projects[0] && onOpenProject(projects[0].id)}>Open {projects[0]?.name ?? "project"}</Button></div>
+      <div className="gp-actions"><Button appearance="primary" disabled={!projects[0]} onClick={() => projects[0] && onOpenProject(projects[0].id)}>Open {projects[0]?.name ?? "project"}</Button></div>
     </div>
   );
 }
@@ -320,7 +320,7 @@ function ProjectDetails({ data, ix, programmes, selection, canEdit, onSelect, ap
       {programme?.warnings.map((w) => <MessageBar key={w} intent="warning" layout="multiline"><MessageBarBody>{w}</MessageBarBody></MessageBar>)}
       <dl className="gp-facts">
         <Fact label={permanent ? "Opening milestone" : "Public run"}>
-          {pr.opening ? (pr.closing ? fmtRange(pr.opening, pr.closing) : fmtDay(pr.opening)) : "—"}
+          {pr.opening ? (permanent || !pr.closing ? fmtDay(pr.opening) : fmtRange(pr.opening, pr.closing)) : "—"}
           {programme?.opening && !programme.phases.every((pl) => pl.assessment?.open) && (
             <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}>
               {programme.opening.atRisk ? " · opening at risk" : programme.opening.floatDays !== undefined ? ` · ${programme.opening.floatDays} working days float` : ""}
@@ -356,7 +356,7 @@ function ProjectDetails({ data, ix, programmes, selection, canEdit, onSelect, ap
               <li className={"is-run" + (programme.opening?.atRisk ? " is-risk" : "")}>
                 <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
                   <span><b>{permanent ? "Opens to public" : "Open to public"}</b>
-                    <span className="gp-muted">{pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening)} · permanent`}</span></span>
+                    <span className="gp-muted">{permanent ? `${fmtDay(pr.opening)} · permanent` : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – closing to confirm`}</span></span>
                 </span>
               </li>
             )}
@@ -370,7 +370,7 @@ function ProjectDetails({ data, ix, programmes, selection, canEdit, onSelect, ap
         <ul className="gp-raid">
           {raid.slice(0, 6).map((r) => (
             <li key={r.id}>
-              <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{["Risk", "Action", "Issue", "Decision"][(r.type ?? 100000000) - 100000000]}</span>
+              <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{RAID_TYPE_LABEL[r.type ?? RaidType.Risk] ?? "—"}</span>
               <span>{r.name}{r.assignee && <span className="gp-assignee">{r.assignee}</span>}{r.due && <span className="gp-muted"> · {fmtDay(r.due, true)}</span>}</span>
             </li>
           ))}

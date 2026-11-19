@@ -143,6 +143,17 @@ test("portfolio rollup: totals, galleries, queues", () => {
   const sga = r.galleries.find((g) => g.gallery.id === "gal-sga")!;
   assert.equal(sga.health, "risk");
   assert.equal(sga.stage, "Design development", "the in-flight phase leads the room");
+  const e214 = r.galleries.find((g) => g.gallery.id === "gal-e214")!;
+  assert.equal(e214.health, "done", "the finished room reads done, not at risk");
+  const four04 = r.galleries.find((g) => g.gallery.id === "gal-408")!;
+  assert.equal(four04.health, "ok", "a gallery whose projects are holding steady reads on track");
+  assert.equal(r.galleries.filter((g) => g.health === "risk").length, 4, "one per room carrying real risk (205, e308, sga, vis)");
   assert.equal(r.openings[0].programme.project.id, "prj-e308");
   assert.ok(r.decisionsSoon >= 2);
+});
+
+test("gallery rollup health is computed, not the literal-bug always-risk", () => {
+  const r = rollup(data, TODAY);
+  const healthCounts = r.galleries.reduce((m, g) => { m[g.health] = (m[g.health] ?? 0) + 1; return m; }, {} as Record<string, number>);
+  assert.deepEqual(healthCounts, { ok: 1, done: 1, risk: 4 }, "every health branch is reachable");
 });

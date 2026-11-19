@@ -4,7 +4,7 @@ Where this goes after the DEV test round. Ordered by leverage per unit of effort
 
 ## 1. ALM and solution packaging
 
-- **Done in DEV**: publisher `muse` + unmanaged solution `dataverse-pmo` with the 7 tables, 8 choices and 10 relationships as components (`scripts/ensure-solution.ps1`, run by `deploy-schema.ps1`); the code app joins the same solution via `pac code push -s dataversepmo`.
+- **Done in DEV**: publisher `muse` + unmanaged solution `dataverse-pmo` with the 10 tables, 11 choices and 14 relationships as components (`scripts/ensure-solution.ps1`, run by `deploy-schema.ps1`); the code app joins the same solution via `pac code push -s dataversepmo`.
 - Move from direct Web API deployment to a checked-in solution folder with Power Platform CLI (`pac`) export/import, so environments converge by pipeline, not script.
 - The declarative `model.json` stays the design doc; the solution becomes the deployable artifact.
 

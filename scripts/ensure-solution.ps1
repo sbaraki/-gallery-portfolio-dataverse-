@@ -2,8 +2,8 @@
 .SYNOPSIS
   Ensures the solution packaging for this project in DEV: publisher (prefix from schema/model.json,
   `muse`) and the unmanaged solution (scripts/env.ps1 $SOLUTION_UNIQUENAME, `dataverse-pmo`), then adds
-  every schema component from schema/model.json to the solution (8 global choices, 7 tables, their
-  columns, 10 relationships) via AddSolutionComponent.
+  every schema component from schema/model.json to the solution (11 global choices, 10 tables, their
+  columns, 14 relationships) via AddSolutionComponent.
 
 .DESCRIPTION
   Idempotent: re-running skips what already exists. Phases:
@@ -34,7 +34,7 @@ $API = '/api/data/v9.2'
 $targetUrl = if ([string]::IsNullOrWhiteSpace($EnvironmentUrl)) { Resolve-EnvUrl $Env } else { $EnvironmentUrl.Trim().TrimEnd('/') }
 Assert-DevOnly $targetUrl 'ensure-solution.ps1'
 
-$model = Get-Content (Join-Path $root 'schema\model.json') -Raw | ConvertFrom-Json
+$model = Get-Content (Join-Path $root 'schema' 'model.json') -Raw | ConvertFrom-Json
 if (-not $PublisherUniqueName) { $PublisherUniqueName = $model.publisherPrefix }
 if (-not $SolutionUniqueName) { $SolutionUniqueName = $script:SOLUTION_UNIQUENAME }
 if (-not $SolutionFriendlyName) { $SolutionFriendlyName = $SolutionUniqueName }
