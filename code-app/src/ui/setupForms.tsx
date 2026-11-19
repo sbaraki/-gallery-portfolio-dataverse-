@@ -119,8 +119,12 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
           <DialogBody>
             <DialogTitle>New project</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">Creates the project with its phases, a gate closing each phase, and starting exit criteria. Opening and closing are public days; the plan fits between work starting and the opening.</p>
-              <Field label="Project name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus placeholder="e.g. Northern Lights: Arctic Photography" /></Field>
+              <p className="gp-dialog-sub">Creates the project with a gate closing each phase. Opening and closing are public days.</p>
+              {/* Name and budget share a row so the phase plan fits without scrolling on a laptop screen. */}
+              <div className="gp-two is-wide-first">
+                <Field label="Project name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus placeholder="e.g. Northern Lights: Arctic Photography" /></Field>
+                <Field label="Approved budget (CAD)"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
+              </div>
               <div className="gp-two">
                 <GalleryField data={data} value={gallery} onChange={setGallery} />
                 <Choice label="Kind" value={type} options={PROJECT_TYPE_LABEL} onChange={(v) => setKind(v ?? ProjectType.Exhibition)} required />
@@ -138,10 +142,6 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
                   </Field>
                 )}
               </div>
-              <div className="gp-two">
-                <Field label="Approved budget (CAD)"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
-              </div>
-
               <fieldset className="gp-planedit gp-form-group">
                 <legend>Phase plan and gates</legend>
                 <div className="gp-planedit-head" aria-hidden="true"><span /><span>Phase</span><span>Starts</span><span>Ends (gate)</span></div>
@@ -162,7 +162,7 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
                   );
                 })}
                 <div className="gp-planedit-gates">
-                  <Field label="Gate forum" hint="Who decides the gates." orientation="horizontal"><Input size="small" value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
+                  <Field label="Gates decided by" orientation="horizontal"><Input size="small" value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
                 </div>
                 <div className="gp-planedit-foot">
                   <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Start each gate with the standard exit criteria" />
