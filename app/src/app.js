@@ -9,6 +9,8 @@ import {
   agenda, applyFilters, decodeState, encodeState, galleryCode, matchingIds, relDays,
   stackTiers, statusesInUse, toCSV
 } from "./view.js";
+import { formatRoute, parseRoute, projectContext } from "./workspace.js";
+import { createScreens } from "./screens.js";
 
 export const NAME_W = 300;
 export const NAME_W_PHONE = 148;
@@ -33,7 +35,8 @@ export function createApp(root, opts = {}) {
   const state = {
     data: EMPTY_DATA, loading: true, error: undefined,
     zoom: "quarters", collapsed: new Set(), selected: null, lastFocusKey: null,
-    q: "", status: undefined, phoneView: "agenda", notice: ""
+    q: "", status: undefined, phoneView: "agenda", notice: "",
+    route: { screen: "timeline" }, lastTop: "timeline", raidFilter: undefined, boardQ: ""
   };
   let view = null;
   let noticeTimer = null;
@@ -44,6 +47,11 @@ export function createApp(root, opts = {}) {
     if (d.q) state.q = d.q;
     if (d.status !== undefined) state.status = d.status;
     if (d.collapsed) state.collapsed = d.collapsed;
+  }
+
+  if (typeof location !== "undefined" && location.hash) setRoute(parseRoute(location.hash), { quiet: true });
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", () => setRoute(parseRoute(location.hash)));
   }
 
   const mq = typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -59,6 +67,7 @@ export function createApp(root, opts = {}) {
   function onKey(e) {
     if (e.key === "Escape" && state.selected) { closeDrawer(); return; }
     if (state.selected || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (state.route.screen !== "timeline") return;
     const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key === "/") {
@@ -103,6 +112,38 @@ export function createApp(root, opts = {}) {
   }
 
   function setZoom(z) { state.zoom = z; render(); }
+
+  /** Show a screen. Updates the hash (so Back works and links can be shared) and renders now. */
+  function navigate(route) {
+    const hash = formatRoute(route);
+    if (typeof location !== "undefined" && location.hash !== hash && !(hash === "#/" && !location.hash)) {
+      location.hash = hash; // hashchange re-enters setRoute; the same-route guard makes it a no-op
+    }
+    setRoute(route);
+  }
+
+  function setRoute(route, opt = {}) {
+    const same = formatRoute(route) === formatRoute(state.route);
+    if (same && !opt.quiet) return;
+    const prev = state.route;
+    if (route.screen === "timeline" || route.screen === "board") state.lastTop = route.screen;
+    if (route.screen !== "project" || prev.id !== route.id) state.raidFilter = undefined;
+    state.route = route;
+    state.selected = null;
+    state.lastFocusKey = null;
+    if (opt.quiet) return;
+    render();
+    if (view && typeof view.el.querySelector === "function") {
+      const sameScreen = prev.screen === route.screen && prev.id === route.id;
+      const target = sameScreen ? null : view.el.querySelector(".gt-page-title");
+      if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+      const page = view.el.querySelector(".gt-page");
+      if (page && !sameScreen) page.scrollTop = 0;
+    }
+  }
+
+  function setRaidFilter(v) { state.raidFilter = v; render(); }
+  function setBoardQuery(q) { state.boardQ = q; render(); }
   function setPhoneView(v) {
     state.phoneView = v;
     render();
@@ -177,7 +218,7 @@ export function createApp(root, opts = {}) {
   function syncUrl() {
     if (typeof history === "undefined" || !history.replaceState || typeof location === "undefined") return;
     const qs = encodeState({ zoom: state.zoom, q: state.q, status: state.status, collapsed: state.collapsed });
-    history.replaceState(null, "", location.pathname + qs);
+    history.replaceState(null, "", location.pathname + qs + (location.hash || ""));
   }
 
   function render() {
@@ -229,12 +270,13 @@ export function createApp(root, opts = {}) {
           h("span", { class: "gt-appicon-bar a" }), h("span", { class: "gt-appicon-bar b" }), h("span", { class: "gt-appicon-bar c" })
         ),
         h("div", { class: "gt-apptitles" },
-          h("h1", { class: "gt-apptitle", text: "Gallery Portfolio" }),
-          h("div", { class: "gt-appsub", text: "Roadmap · read-only" })
+          h("div", { class: "gt-apptitle", text: "Gallery Portfolio" }),
+          h("div", { class: "gt-appsub", text: "Read-only" })
         ),
+        buildNav(),
         h("div", { class: "gt-summary", text: datasetSummary() })
       ),
-      h("main", { class: "gt-root", inert: modal }, buildToolbar(), buildBody(), buildLegend()),
+      h("main", { class: "gt-root", inert: modal }, ...buildMain()),
       buildDrawer(),
       h("div", { class: "gt-notice" + (state.notice ? " show" : ""), role: "status", "aria-live": "polite", text: state.notice })
     );
@@ -247,6 +289,46 @@ export function createApp(root, opts = {}) {
     if (today) out.todayX = parseFloat(today.style.left) || 0;
     return out;
   }
+
+  function buildNav() {
+    const top = state.route.screen === "timeline" || state.route.screen === "board" ? state.route.screen : state.lastTop;
+    return h("nav", { class: "gt-views", "aria-label": "Views" },
+      [["timeline", "Timeline"], ["board", "Board"]].map(([k, label]) =>
+        h("a", {
+          href: formatRoute({ screen: k }), class: "gt-view" + (top === k ? " active" : ""), "data-key": "nav-" + k,
+          "aria-current": state.route.screen === k ? "page" : undefined,
+          onclick: (e) => { if (e && typeof e.preventDefault === "function") e.preventDefault(); navigate({ screen: k }); },
+          text: label
+        })));
+  }
+
+  function buildMain() {
+    const r = state.route;
+    if (typeof document !== "undefined" && "title" in document) document.title = pageTitleFor(r);
+    if (r.screen === "timeline" || state.error || (state.loading && !state.data.projects.length)) {
+      return r.screen === "timeline" ? [buildToolbar(), buildBody(), buildLegend()] : [buildBody()];
+    }
+    return [r.screen === "board" ? screens.board() : r.screen === "project" ? screens.project(r) : screens.gate(r)];
+  }
+
+  function pageTitleFor(r) {
+    const base = "Gallery Portfolio";
+    if (r.screen === "board") return "Board · " + base;
+    if (r.screen === "project") {
+      const p = state.data.projects.find((x) => x.id === r.id);
+      return (p ? p.name + " · " : "") + base;
+    }
+    if (r.screen === "gate") {
+      const g = state.data.gates.find((x) => x.id === r.id);
+      return (g ? (g.label ? g.label + " " : "") + g.name + " · " : "") + base;
+    }
+    return "Timeline · " + base;
+  }
+
+  const screens = createScreens({
+    h, state, setRaidFilter, setBoardQuery,
+    todayMs: () => dt(new Date().toISOString().slice(0, 10))
+  });
 
   function datasetSummary() {
     const d = state.data;
@@ -589,7 +671,7 @@ export function createApp(root, opts = {}) {
   function buildDrawer() {
     if (!state.selected) return null;
     const sel = state.selected;
-    let title, kind, fields;
+    let title, kind, fields, action;
     if (sel.type === "gate") {
       const g = state.data.gates.find((x) => x.id === sel.id);
       if (!g) return null;
@@ -612,6 +694,7 @@ export function createApp(root, opts = {}) {
         fields.push(["Decision", "Not decided yet"]);
       }
       fields.push(["Forum", g.forum ?? "—"], ["Exit criteria", g.criteriaNote ?? "—"]);
+      action = { route: { screen: "gate", id: g.id }, label: "Open gate review" };
     } else {
       const all = buildRows(state.data, new Set());
       const r = all.find((x) => x.id === sel.id);
@@ -637,6 +720,13 @@ export function createApp(root, opts = {}) {
       }
       if (r.progress !== undefined) fields.push(["__progress", r.progress, "Progress"]);
       if (rec && rec.budget !== undefined) fields.push(["Approved budget", "$" + rec.budget.toLocaleString("en-US")]);
+      if (r.kind === "project" && projectContext(state.data, r.id)) {
+        action = { route: { screen: "project", id: r.id }, label: "Open project workspace" };
+      } else if (r.kind === "gallery") {
+        const gs = state.data.gates.filter((x) => x.galleryId === r.id);
+        const open = gs.find((x) => x.status !== 100000002 && x.status !== 100000003) ?? gs[gs.length - 1];
+        if (open) action = { route: { screen: "gate", id: open.id }, label: "Open " + (open.label ? open.label + " " : "") + "gate review" };
+      }
     }
     const trap = (e) => {
       if (e.key !== "Tab" || !view || !view.drawerEl || typeof view.drawerEl.querySelectorAll !== "function") return;
@@ -681,7 +771,15 @@ export function createApp(root, opts = {}) {
                 )
             )
           )
-        )
+        ),
+        action
+          ? h("div", { class: "gt-drawer-foot" },
+              h("a", {
+                href: formatRoute(action.route), class: "gt-btn primary", "data-key": "drawer-open",
+                onclick: (e) => { if (e && typeof e.preventDefault === "function") e.preventDefault(); navigate(action.route); },
+                text: action.label
+              }))
+          : null
       )
     );
   }
@@ -689,6 +787,7 @@ export function createApp(root, opts = {}) {
   return {
     state, load, render, toggle, select, closeDrawer,
     setQuery, setStatusFilter, clearFilters, setZoom, setPhoneView,
+    navigate, setRaidFilter, setBoardQuery,
     exportCSV, exportJSON
   };
 }

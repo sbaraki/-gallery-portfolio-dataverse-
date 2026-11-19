@@ -6,7 +6,7 @@ Tomorrow's session: deploy, seed, build the model app, and walk the flows the co
 
 - [ ] `npm install -g @microsoft/dataverse`
 - [ ] `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` — ends with `Done. Created: 26`
-- [ ] `.\scripts\seed-data.ps1` — ends with `Done. Created 25 records`
+- [ ] `.\scripts\seed-data.ps1` — ends with `Done. Created 72 records`
 - [ ] Re-run deploy-schema.ps1: everything reports SKIP (idempotency check)
 - [ ] `.\scripts\verify-env.ps1` — all checks PASS (CLI, auth, WhoAmI, 7 tables, 8 choices, seed counts)
 
@@ -38,7 +38,7 @@ Mirrors the concept's gate decision dialog.
 
 ## 4. RAID flow (10 min)
 
-- [ ] Open Project "Install & AV integration" → RAID Items: empty (no seeded RAID items)
+- [ ] Open Project "Install & AV integration" → RAID Items: 4 seeded items (3 open, 1 closed decision)
 - [ ] Create a new RAID item: type Risk, priority High, status Open with a due date
 - [ ] Use the "My open RAID items" view: the new item appears
 - [ ] Close it with a resolution note and watch it drop out of the open view
@@ -47,7 +47,7 @@ Mirrors the concept's gate decision dialog.
 
 Mirrors the concept's budget card and approval tracker.
 
-- [ ] Open Project "Install & AV integration": approved budget 142,000; no seeded expenses yet
+- [ ] Open Project "Install & AV integration": approved budget 142,000; 5 seeded expenses (2 approved, 3 in the approval process)
 - [ ] Create a new expense: vendor, budget line Insurance, amount 5,200, status Submitted, approval step 1
 - [ ] Walk it: step 2 Curator review (status In review) → step 3 Director approval → step 4 Posted (status Approved)
 - [ ] Add two Expense Lines to the new expense and confirm they appear on the expense subgrid
@@ -70,7 +70,11 @@ Works from any static hosting of `app/`; locally: `cd app && npm run serve`.
 - [ ] Search "408" — only Main Building / Gallery 408 / its 2 projects + gate lane remain; Clear filter restores
 - [ ] Status chip "At risk" — at-risk rows plus their context remain
 - [ ] Click a bar → details drawer (status, dates, progress, budget); Escape closes and focus returns; click a gate chip → gate details (decision, forum, exit criteria)
-- [ ] Export CSV (23 lines: header + 16 rows + 6 gates) and JSON downloads
+- [ ] Export CSV (26 lines: header + 19 rows + 6 gates) and JSON downloads
+- [ ] **Board** tab (`#/board`): 4 status columns holding all 10 projects, portfolio KPIs (approved, spent, awaiting approval, open RAID, gates in review); "408" filter leaves 2 cards
+- [ ] Click a project bar → drawer → **Open project workspace**: Overview KPIs + "Needs attention"; **RAID log** tab with type filter chips (Mock-up & lighting pilot shows 1 overdue); **Budget & spend** tab with budget meter, 4-step approval process and the expense ledger (expand a row for line items)
+- [ ] Click the Gallery 408 bar or G3 chip → **Open gate review**: readiness 68%, 5 exit criteria (2 met · 1 not met · 2 pending), committee briefing with both projects' RAID and budget posture; a passed gate (G1 · 205) shows the recorded decision
+- [ ] Deep links survive reload (`#/project/prj-408-install/budget`, `#/gate/gate-408`); browser Back returns to the previous screen; an unknown id shows "not found"
 - [ ] Shareable URL: `?zoom=weeks&q=408` restores zoom + filter on reload
 
 ## Known limitations (by design for MVP)

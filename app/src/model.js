@@ -2,7 +2,9 @@
 
 import { DAY, dt, snapRange, defaultRange } from "./timelineMath.js";
 
-export const EMPTY_DATA = { locations: [], galleries: [], projects: [], gates: [] };
+export const EMPTY_DATA = {
+  locations: [], galleries: [], projects: [], gates: [], raidItems: [], expenses: [], expenseLines: []
+};
 
 /** Coerce a raw portfolio.json payload into the normalized shape; ignores unknown fields. */
 export function normalizeData(raw) {
@@ -28,6 +30,19 @@ export function normalizeData(raw) {
       due: str(r.due) ?? "", status: num(r.status), readiness: num(r.readiness),
       decision: num(r.decision), decisionDate: str(r.decisionDate), decisionBy: str(r.decisionBy),
       forum: str(r.forum), criteriaNote: str(r.criteriaNote)
+    })),
+    raidItems: pick(raw?.raidItems, (r) => ({
+      id: String(r.id), name: String(r.name ?? ""), projectId: str(r.projectId) ?? "",
+      type: num(r.type), priority: num(r.priority), status: num(r.status),
+      due: str(r.due), details: str(r.details)
+    })),
+    expenses: pick(raw?.expenses, (r) => ({
+      id: String(r.id), name: String(r.name ?? ""), projectId: str(r.projectId) ?? "",
+      vendor: str(r.vendor), budgetLine: num(r.budgetLine), amount: num(r.amount),
+      date: str(r.date), status: num(r.status), step: num(r.step), justification: str(r.justification)
+    })),
+    expenseLines: pick(raw?.expenseLines, (r) => ({
+      id: String(r.id), name: String(r.name ?? ""), expenseId: str(r.expenseId) ?? "", amount: num(r.amount)
     }))
   };
 }
@@ -39,7 +54,7 @@ function num(v) { return typeof v === "number" ? v : undefined; }
 export function validateData(data) {
   const problems = [];
   const ids = new Set();
-  for (const group of ["locations", "galleries", "projects", "gates"]) {
+  for (const group of ["locations", "galleries", "projects", "gates", "raidItems", "expenses", "expenseLines"]) {
     for (const r of data[group]) {
       if (!r.id) problems.push(group + ": record without id");
       else if (ids.has(r.id)) problems.push("duplicate id " + r.id);
@@ -53,6 +68,11 @@ export function validateData(data) {
   for (const p of data.projects) if (p.galleryId && !galIds.has(p.galleryId)) problems.push("project " + p.id + " -> unknown gallery " + p.galleryId);
   for (const g of data.gates) if (g.galleryId && !galIds.has(g.galleryId)) problems.push("gate " + g.id + " -> unknown gallery " + g.galleryId);
   for (const g of data.gates) if (!g.due) problems.push("gate " + g.id + ": missing due date");
+  const prjIds = new Set(data.projects.map((p) => p.id));
+  const expIds = new Set(data.expenses.map((e) => e.id));
+  for (const r of data.raidItems) if (!prjIds.has(r.projectId)) problems.push("raid item " + r.id + " -> unknown project " + r.projectId);
+  for (const e of data.expenses) if (!prjIds.has(e.projectId)) problems.push("expense " + e.id + " -> unknown project " + e.projectId);
+  for (const l of data.expenseLines) if (!expIds.has(l.expenseId)) problems.push("expense line " + l.id + " -> unknown expense " + l.expenseId);
   if (problems.length) throw new Error("Invalid portfolio data: " + problems.join("; "));
   return data;
 }

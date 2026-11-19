@@ -46,7 +46,7 @@ await check("GET / serves index.html with app module", async () => {
   assert(r.text.includes('href="styles.css"'), "missing stylesheet");
 });
 
-for (const f of ["styles.css", "src/app.js", "src/model.js", "src/view.js", "src/timelineMath.js", "src/choices.js"]) {
+for (const f of ["styles.css", "src/app.js", "src/model.js", "src/view.js", "src/timelineMath.js", "src/choices.js", "src/workspace.js", "src/screens.js"]) {
   await check("GET /" + f, async () => {
     const r = await get("/" + f);
     assert(r.status === 200, "HTTP " + r.status);
@@ -60,7 +60,8 @@ await check("GET /data/portfolio.json is valid portfolio data", async () => {
   assert(r.status === 200, "HTTP " + r.status);
   portfolio = validateData(normalizeData(JSON.parse(r.text)));
   const c = [portfolio.locations, portfolio.galleries, portfolio.projects, portfolio.gates].map((a) => a.length);
-  return c.join("/") + " locations/galleries/projects/gates";
+  const w = [portfolio.raidItems, portfolio.expenses, portfolio.expenseLines].map((a) => a.length);
+  return c.join("/") + " locations/galleries/projects/gates, " + w.join("/") + " RAID/expenses/lines";
 });
 
 await check("path traversal is blocked", async () => {

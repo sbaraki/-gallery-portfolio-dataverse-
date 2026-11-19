@@ -267,5 +267,431 @@
       "forum": "Exhibitions committee · Feb 26, 2027, 09:00",
       "criteriaNote": "Fit-out phase 1 complete · Environmental plant commissioned · Object handling route signed off"
     }
+  ],
+  "raidItems": [
+    {
+      "id": "rd-408i-av",
+      "name": "AV hardware lead times exceed the install window",
+      "projectId": "prj-408-install",
+      "type": 100000000,
+      "priority": 100000000,
+      "status": 100000000,
+      "due": "2026-11-30",
+      "details": "Projector order confirmed for Dec 4 delivery; install window closes Nov 27."
+    },
+    {
+      "id": "rd-408i-walk",
+      "name": "Pre-install walkthrough with operations",
+      "projectId": "prj-408-install",
+      "type": 100000001,
+      "priority": 100000001,
+      "status": 100000001,
+      "due": "2026-11-20"
+    },
+    {
+      "id": "rd-408i-fire",
+      "name": "Lighting plot conflicts with fire-safety clearance",
+      "projectId": "prj-408-install",
+      "type": 100000002,
+      "priority": 100000001,
+      "status": 100000000,
+      "due": "2026-11-25"
+    },
+    {
+      "id": "rd-408i-proj",
+      "name": "Projection moved to rear-screen configuration",
+      "projectId": "prj-408-install",
+      "type": 100000003,
+      "priority": 100000002,
+      "status": 100000002,
+      "due": "2026-10-30"
+    },
+    {
+      "id": "rd-408m-fab",
+      "name": "Specialist fabricator availability this quarter",
+      "projectId": "prj-408-mockup",
+      "type": 100000000,
+      "priority": 100000000,
+      "status": 100000000,
+      "due": "2026-12-04"
+    },
+    {
+      "id": "rd-408m-hum",
+      "name": "Humidity readings outside tolerance in the mock-up bay",
+      "projectId": "prj-408-mockup",
+      "type": 100000002,
+      "priority": 100000000,
+      "status": 100000001,
+      "due": "2026-11-14",
+      "details": "Dehumidifier hire requested; readings logged twice daily."
+    },
+    {
+      "id": "rd-408m-cons",
+      "name": "Book conservation assessment for fragile works",
+      "projectId": "prj-408-mockup",
+      "type": 100000001,
+      "priority": 100000001,
+      "status": 100000000,
+      "due": "2026-12-01"
+    },
+    {
+      "id": "rd-e308-up",
+      "name": "Interactive uptime below 99.5% in soak tests",
+      "projectId": "prj-e308-media",
+      "type": 100000000,
+      "priority": 100000000,
+      "status": 100000000,
+      "due": "2026-12-01"
+    },
+    {
+      "id": "rd-e308-a11y",
+      "name": "Submit accessibility audit (expedited)",
+      "projectId": "prj-e308-media",
+      "type": 100000001,
+      "priority": 100000001,
+      "status": 100000001,
+      "due": "2026-11-24"
+    },
+    {
+      "id": "rd-e308-date",
+      "name": "Opening date confirmed with marketing",
+      "projectId": "prj-e308-media",
+      "type": 100000003,
+      "priority": 100000002,
+      "status": 100000002,
+      "due": "2026-10-23"
+    },
+    {
+      "id": "rd-vis-plant",
+      "name": "Late delivery of chilled-water plant components",
+      "projectId": "prj-vis-mne",
+      "type": 100000002,
+      "priority": 100000000,
+      "status": 100000000,
+      "due": "2026-11-28"
+    },
+    {
+      "id": "rd-vis-comm",
+      "name": "Confirm commissioning window with facilities",
+      "projectId": "prj-vis-mne",
+      "type": 100000001,
+      "priority": 100000001,
+      "status": 100000001,
+      "due": "2026-12-05"
+    },
+    {
+      "id": "rd-vis-start",
+      "name": "Fit-out start depends on M&E commissioning",
+      "projectId": "prj-vis-fitout",
+      "type": 100000000,
+      "priority": 100000000,
+      "status": 100000000,
+      "due": "2026-12-18"
+    },
+    {
+      "id": "rd-vis-fund",
+      "name": "Fundraising shortfall against approved budget",
+      "projectId": "prj-vis-fitout",
+      "type": 100000000,
+      "priority": 100000001,
+      "status": 100000000,
+      "due": "2027-01-15"
+    },
+    {
+      "id": "rd-205-mount",
+      "name": "Mount style switched to concealed bracket",
+      "projectId": "prj-205-casebuild",
+      "type": 100000003,
+      "priority": 100000002,
+      "status": 100000002,
+      "due": "2026-04-10"
+    },
+    {
+      "id": "rd-205-text",
+      "name": "Lock interpretive text sign-off date",
+      "projectId": "prj-205-graphics",
+      "type": 100000001,
+      "priority": 100000001,
+      "status": 100000000,
+      "due": "2026-05-15"
+    }
+  ],
+  "expenses": [
+    {
+      "id": "ex-408i-av",
+      "name": "AV equipment · projection & audio",
+      "projectId": "prj-408-install",
+      "vendor": "Brightsignal AV",
+      "budgetLine": 100000001,
+      "amount": 48600,
+      "date": "2026-10-02",
+      "status": 100000002,
+      "step": 4,
+      "justification": "Four laser projectors and a distributed audio system for the special exhibition."
+    },
+    {
+      "id": "ex-408i-crew",
+      "name": "Art handling & installation crew",
+      "projectId": "prj-408-install",
+      "vendor": "Pace Installation Ltd",
+      "budgetLine": 100000002,
+      "amount": 22400,
+      "date": "2026-10-20",
+      "status": 100000002,
+      "step": 4
+    },
+    {
+      "id": "ex-408i-ins",
+      "name": "Insurance rider · loan objects",
+      "projectId": "prj-408-install",
+      "vendor": "Aurum Mutual",
+      "budgetLine": 100000004,
+      "amount": 5200,
+      "date": "2026-11-09",
+      "status": 100000001,
+      "step": 3,
+      "justification": "Rider for three inbound loans; over $5,000 so it needs Director sign-off."
+    },
+    {
+      "id": "ex-408i-rig",
+      "name": "Lighting instruments & rigging",
+      "projectId": "prj-408-install",
+      "vendor": "LuxStage",
+      "budgetLine": 100000001,
+      "amount": 7400,
+      "date": "2026-11-12",
+      "status": 100000001,
+      "step": 2
+    },
+    {
+      "id": "ex-408i-cable",
+      "name": "Cabling & rack hardware",
+      "projectId": "prj-408-install",
+      "vendor": "Northline Systems",
+      "budgetLine": 100000001,
+      "amount": 3150,
+      "date": "2026-11-16",
+      "status": 100000000,
+      "step": 1
+    },
+    {
+      "id": "ex-408m-case",
+      "name": "Mock-up casework · vitrines",
+      "projectId": "prj-408-mockup",
+      "vendor": "Muirhead & Co.",
+      "budgetLine": 100000000,
+      "amount": 28500,
+      "date": "2026-10-21",
+      "status": 100000002,
+      "step": 4
+    },
+    {
+      "id": "ex-408m-cons",
+      "name": "Conservation treatment · three works",
+      "projectId": "prj-408-mockup",
+      "vendor": "In-house conservation lab",
+      "budgetLine": 100000005,
+      "amount": 8900,
+      "date": "2026-11-03",
+      "status": 100000001,
+      "step": 3
+    },
+    {
+      "id": "ex-408m-glass",
+      "name": "Vitrine glass re-order",
+      "projectId": "prj-408-mockup",
+      "vendor": "Muirhead & Co.",
+      "budgetLine": 100000000,
+      "amount": 6800,
+      "date": "2026-11-05",
+      "status": 100000003,
+      "step": 0,
+      "justification": "Returned: needs a second quote."
+    },
+    {
+      "id": "ex-408m-dehum",
+      "name": "Dehumidifier hire",
+      "projectId": "prj-408-mockup",
+      "vendor": "ClimateCare Rentals",
+      "budgetLine": 100000006,
+      "amount": 2400,
+      "date": "2026-11-15",
+      "status": 100000000,
+      "step": 1
+    },
+    {
+      "id": "ex-e308-hw",
+      "name": "Interactive hardware & kiosks",
+      "projectId": "prj-e308-media",
+      "vendor": "Brightsignal AV",
+      "budgetLine": 100000001,
+      "amount": 54000,
+      "date": "2026-10-22",
+      "status": 100000002,
+      "step": 4
+    },
+    {
+      "id": "ex-e308-content",
+      "name": "Media content production",
+      "projectId": "prj-e308-media",
+      "vendor": "Studio Meridian",
+      "budgetLine": 100000003,
+      "amount": 31500,
+      "date": "2026-10-29",
+      "status": 100000002,
+      "step": 4
+    },
+    {
+      "id": "ex-e308-a11y",
+      "name": "Accessibility audit (expedited)",
+      "projectId": "prj-e308-media",
+      "vendor": "Inclusive Design Lab",
+      "budgetLine": 100000006,
+      "amount": 4800,
+      "date": "2026-11-13",
+      "status": 100000001,
+      "step": 2
+    },
+    {
+      "id": "ex-vis-plant",
+      "name": "Chilled-water plant & controls",
+      "projectId": "prj-vis-mne",
+      "vendor": "Arcadia Mechanical",
+      "budgetLine": 100000006,
+      "amount": 112000,
+      "date": "2026-08-20",
+      "status": 100000002,
+      "step": 4
+    },
+    {
+      "id": "ex-vis-elec",
+      "name": "Electrical distribution upgrade",
+      "projectId": "prj-vis-mne",
+      "vendor": "Volta Electrical",
+      "budgetLine": 100000006,
+      "amount": 41500,
+      "date": "2026-09-14",
+      "status": 100000002,
+      "step": 4
+    },
+    {
+      "id": "ex-vis-comm",
+      "name": "Commissioning engineer",
+      "projectId": "prj-vis-mne",
+      "vendor": "Arcadia Mechanical",
+      "budgetLine": 100000006,
+      "amount": 14200,
+      "date": "2026-11-10",
+      "status": 100000000,
+      "step": 1
+    },
+    {
+      "id": "ex-205-case",
+      "name": "Custom casework · vitrines",
+      "projectId": "prj-205-casebuild",
+      "vendor": "Muirhead & Co.",
+      "budgetLine": 100000000,
+      "amount": 38000,
+      "date": "2026-03-12",
+      "status": 100000002,
+      "step": 4
+    },
+    {
+      "id": "ex-205-mount",
+      "name": "Mount fabrication & fitting",
+      "projectId": "prj-205-casebuild",
+      "vendor": "Atelier Mounts",
+      "budgetLine": 100000000,
+      "amount": 9800,
+      "date": "2026-04-15",
+      "status": 100000002,
+      "step": 4
+    }
+  ],
+  "expenseLines": [
+    {
+      "id": "ex-408i-av-l1",
+      "name": "Laser projectors (4)",
+      "expenseId": "ex-408i-av",
+      "amount": 31200
+    },
+    {
+      "id": "ex-408i-av-l2",
+      "name": "Distributed audio system",
+      "expenseId": "ex-408i-av",
+      "amount": 12400
+    },
+    {
+      "id": "ex-408i-av-l3",
+      "name": "Mounting & installation",
+      "expenseId": "ex-408i-av",
+      "amount": 5000
+    },
+    {
+      "id": "ex-408i-ins-l1",
+      "name": "Rider premium",
+      "expenseId": "ex-408i-ins",
+      "amount": 4700
+    },
+    {
+      "id": "ex-408i-ins-l2",
+      "name": "Broker fee",
+      "expenseId": "ex-408i-ins",
+      "amount": 500
+    },
+    {
+      "id": "ex-408i-rig-l1",
+      "name": "Fixtures & lamps",
+      "expenseId": "ex-408i-rig",
+      "amount": 5900
+    },
+    {
+      "id": "ex-408i-rig-l2",
+      "name": "Rigging labour",
+      "expenseId": "ex-408i-rig",
+      "amount": 1500
+    },
+    {
+      "id": "ex-408i-cable-l1",
+      "name": "Cabling",
+      "expenseId": "ex-408i-cable",
+      "amount": 1950
+    },
+    {
+      "id": "ex-408i-cable-l2",
+      "name": "Rack hardware",
+      "expenseId": "ex-408i-cable",
+      "amount": 1200
+    },
+    {
+      "id": "ex-408m-case-l1",
+      "name": "Vitrines (6)",
+      "expenseId": "ex-408m-case",
+      "amount": 24000
+    },
+    {
+      "id": "ex-408m-case-l2",
+      "name": "Museum-grade glass",
+      "expenseId": "ex-408m-case",
+      "amount": 4500
+    },
+    {
+      "id": "ex-408m-cons-l1",
+      "name": "Treatment · panel painting",
+      "expenseId": "ex-408m-cons",
+      "amount": 3200
+    },
+    {
+      "id": "ex-408m-cons-l2",
+      "name": "Treatment · textile",
+      "expenseId": "ex-408m-cons",
+      "amount": 2900
+    },
+    {
+      "id": "ex-408m-cons-l3",
+      "name": "Treatment · works on paper",
+      "expenseId": "ex-408m-cons",
+      "amount": 2800
+    }
   ]
 }

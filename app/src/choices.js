@@ -33,3 +33,44 @@ export function gateStatus(v) {
 export function gateDecisionLabel(v) {
   return v === undefined ? undefined : GATE_DECISION[v];
 }
+
+/* Project workspace choices (RAID log, expenses). cls keys map to .gt-tag styles. */
+
+export const RAID_TYPE = {
+  100000000: { label: "Risk", plural: "Risks", cls: "risk" },
+  100000001: { label: "Action", plural: "Actions", cls: "action" },
+  100000002: { label: "Issue", plural: "Issues", cls: "issue" },
+  100000003: { label: "Decision", plural: "Decisions", cls: "decision" }
+};
+
+export const RAID_STATUS = {
+  100000000: { label: "Open", cls: "open" },
+  100000001: { label: "In progress", cls: "prog" },
+  100000002: { label: "Closed", cls: "closed" }
+};
+
+export const PRIORITY = {
+  100000000: { label: "High", cls: "high", rank: 0 },
+  100000001: { label: "Medium", cls: "medium", rank: 1 },
+  100000002: { label: "Low", cls: "low", rank: 2 }
+};
+
+export const EXPENSE_STATUS = {
+  100000000: { label: "Submitted", cls: "sub" },
+  100000001: { label: "In review", cls: "pend" },
+  100000002: { label: "Approved", cls: "appr" },
+  100000003: { label: "Returned", cls: "ret" }
+};
+
+export const BUDGET_LINE = {
+  100000000: "Fabrication & casework",
+  100000001: "AV & media",
+  100000002: "Art handling & logistics",
+  100000003: "Interpretation & graphics",
+  100000004: "Insurance",
+  100000005: "Conservation",
+  100000006: "Other"
+};
+
+/** Approval steps 1-4 (muse_approvalstep); 0 = returned / not in the process. */
+export const APPROVAL_STEPS = ["Request submitted", "Curator review", "Director approval", "Posted to budget"];

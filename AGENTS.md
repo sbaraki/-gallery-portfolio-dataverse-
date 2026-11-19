@@ -58,7 +58,9 @@ app/                       standalone Gantt app (see app/README.md)
   src/timelineMath.js      timeline geometry (parity with pcf/.../timelineMath.ts)
   src/model.js             pure data -> rows/range/validation
   src/view.js              pure filters / CSV / URL state / record patching
-  src/app.js               renderer + interactions (keep DOM thin; logic in model/view)
+  src/workspace.js         pure logic for Board / Project / Gate screens + hash routes
+  src/app.js               shell, router, timeline renderer (keep DOM thin; logic in model/view/workspace)
+  src/screens.js           Board, Project workspace, Gate review DOM
   data/portfolio.json      GENERATED from data/seed.json — do not hand-edit
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
@@ -74,7 +76,7 @@ design/concept.html        the Fluent 2 visual spec the app and PCF port
 
 ## How to make changes
 
-- **App feature**: put pure logic in `src/model.js` / `src/view.js`, DOM in `src/app.js`; add tests
+- **App feature**: put pure logic in `src/model.js` / `src/view.js` / `src/workspace.js`, DOM in `src/app.js` / `src/screens.js`; add tests
   in `app/tests/`; run `cd app && npm test`. Features should be testable one by one after deployment —
   `app/scripts/verify-app.mjs` and `docs/dev-test-plan.md` section 7 are the checklists.
 - **Schema change**: edit `schema/model.json` only, then `node scripts/generate-schema.mjs`,

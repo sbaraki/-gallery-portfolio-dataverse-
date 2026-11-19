@@ -22,7 +22,10 @@ const out = {
   locations: [],
   galleries: [],
   projects: [],
-  gates: []
+  gates: [],
+  raidItems: [],
+  expenses: [],
+  expenseLines: []
 };
 
 for (const r of seed) {
@@ -57,8 +60,28 @@ for (const r of seed) {
         forum: s(d.muse_forum), criteriaNote: s(d.muse_criterianote)
       });
       break;
+    case "muse_raiditems":
+      out.raidItems.push({
+        id: r.tag, name: d.muse_name, projectId: ref(d["muse_projectid@odata.bind"]),
+        type: n(d.muse_raidtype), priority: n(d.muse_priority), status: n(d.muse_raidstatus),
+        due: s(d.muse_duedate), details: s(d.muse_details)
+      });
+      break;
+    case "muse_expenses":
+      out.expenses.push({
+        id: r.tag, name: d.muse_name, projectId: ref(d["muse_projectid@odata.bind"]),
+        vendor: s(d.muse_vendor), budgetLine: n(d.muse_budgetline), amount: n(d.muse_amount),
+        date: s(d.muse_expensedate), status: n(d.muse_expensestatus), step: n(d.muse_approvalstep),
+        justification: s(d.muse_justification)
+      });
+      break;
+    case "muse_expenselines":
+      out.expenseLines.push({
+        id: r.tag, name: d.muse_name, expenseId: ref(d["muse_expenseid@odata.bind"]), amount: n(d.muse_lineamount)
+      });
+      break;
     default:
-      break; // raid items and expenses stay Dataverse-side; the roadmap app renders the timeline only
+      break;
   }
 }
 
@@ -68,6 +91,11 @@ const problems = [];
 for (const g of out.galleries) if (!locIds.has(g.locationId)) problems.push("gallery " + g.id + " -> unknown location " + g.locationId);
 for (const p of out.projects) if (!galIds.has(p.galleryId)) problems.push("project " + p.id + " -> unknown gallery " + p.galleryId);
 for (const g of out.gates) if (!galIds.has(g.galleryId)) problems.push("gate " + g.id + " -> unknown gallery " + g.galleryId);
+const prjIds = new Set(out.projects.map((p) => p.id));
+const expIds = new Set(out.expenses.map((e) => e.id));
+for (const r of out.raidItems) if (!prjIds.has(r.projectId)) problems.push("raid item " + r.id + " -> unknown project " + r.projectId);
+for (const e of out.expenses) if (!prjIds.has(e.projectId)) problems.push("expense " + e.id + " -> unknown project " + e.projectId);
+for (const l of out.expenseLines) if (!expIds.has(l.expenseId)) problems.push("expense line " + l.id + " -> unknown expense " + l.expenseId);
 if (problems.length) {
   console.error("seed.json has dangling references: " + problems.join("; "));
   process.exit(1);
@@ -79,5 +107,6 @@ const target = join(dataDir, "portfolio.json");
 writeFileSync(target, JSON.stringify(out, null, 2) + "\n");
 console.log(
   "wrote " + target + ": " + out.locations.length + " locations, " + out.galleries.length +
-  " galleries, " + out.projects.length + " projects, " + out.gates.length + " gates"
+  " galleries, " + out.projects.length + " projects, " + out.gates.length + " gates, " +
+  out.raidItems.length + " RAID items, " + out.expenses.length + " expenses, " + out.expenseLines.length + " expense lines"
 );
