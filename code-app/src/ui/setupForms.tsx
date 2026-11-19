@@ -54,7 +54,7 @@ function Problems({ reason, warnings, show = true }: { reason?: string; warnings
 export function GalleryField({ data, value, onChange }: { data: Portfolio; value: string; onChange(id: string): void }) {
   const g = data.galleries.find((x) => x.id === value);
   return (
-    <Field label="Gallery" required hint={data.galleries.length ? undefined : "Add a site and a gallery under Sites & galleries first."}>
+    <Field label="Gallery" required hint={data.galleries.length ? undefined : "Add a site and a gallery under Settings (the gear, top right) first."}>
       <Dropdown value={g?.name ?? ""} selectedOptions={value ? [value] : []} placeholder="Choose a gallery"
         onOptionSelect={(_, d) => onChange(d.optionValue ?? "")}>
         {data.locations.map((l) => {

@@ -3,6 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
+import { Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -99,7 +100,8 @@ export function App({ source }: { source: Source }) {
     if (real !== route.id) go({ ...route, id: real });
   }, [route, store.data, store.resolveId, go]);
 
-  const section = route.view === "roadmap" ? "roadmap" : route.view === "setup" ? "setup" : "portfolio";
+  // Settings is not a section: it sits behind the gear, so no tab is selected while it is open.
+  const section = route.view === "roadmap" ? "roadmap" : route.view === "settings" ? null : "portfolio";
   const header = (
     <header className="gp-header">
       <div className="gp-brand">
@@ -107,10 +109,9 @@ export function App({ source }: { source: Source }) {
         <span className="gp-appname">Gallery Portfolio</span>
       </div>
       <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
-        onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : d.value === "setup" ? { view: "setup" } : { view: "roadmap" })}>
+        onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : { view: "roadmap" })}>
         <Tab value="roadmap">Roadmap</Tab>
         <Tab value="portfolio">Portfolio</Tab>
-        <Tab value="setup">Sites &amp; galleries</Tab>
       </TabList>
       <div className="gp-header-end">
         <Tooltip content={source.badge.title} relationship="description">
@@ -123,6 +124,10 @@ export function App({ source }: { source: Source }) {
             </ToggleButton>
           </Tooltip>
         ) : <span className="gp-user">{user ?? ""}{role === "admin" ? " · Admin" : ""}</span>}
+        <Tooltip content="Settings: sites and galleries" relationship="label">
+          <Button appearance={route.view === "settings" ? "secondary" : "subtle"} icon={<Settings20Regular />}
+            aria-current={route.view === "settings" ? "page" : undefined} onClick={() => go({ view: "settings" })} />
+        </Tooltip>
       </div>
     </header>
   );
@@ -149,7 +154,7 @@ export function App({ source }: { source: Source }) {
       <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap"} />
       {route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
       {route.view === "project" && <ProjectScreen ctx={ctx} id={route.id} tab={route.tab} />}
-      {route.view === "setup" && <SetupScreen ctx={ctx} />}
+      {route.view === "settings" && <SetupScreen ctx={ctx} />}
       {creating && (
         <NewProjectDialog ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); go({ view: "project", id, tab: "plan" }); }} />

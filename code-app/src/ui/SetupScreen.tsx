@@ -1,4 +1,4 @@
-/** Sites & galleries: where the museum's places are kept — the sites, the galleries in each, and the projects they host.
+/** Settings → Sites & galleries: where the museum's places are kept — the sites, the galleries in each, and the projects they host.
  *  Admins add and rename them and start projects in a gallery. Rules: domain/setup.ts. */
 import { Button, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
@@ -32,7 +32,8 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
     <div className="gp-page gp-page-wide">
       <header className="gp-page-head">
         <div>
-          <h1 className="gp-page-title">Sites &amp; galleries</h1>
+          <h1 className="gp-page-title">Settings</h1>
+          <h2 className="gp-page-sub">Sites &amp; galleries</h2>
           <p className="gp-page-meta">{data.locations.length} sites · {data.galleries.length} galleries · {data.projects.length} projects</p>
         </div>
         {admin && (

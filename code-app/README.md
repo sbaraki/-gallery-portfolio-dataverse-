@@ -52,9 +52,9 @@ URL parameters for checking by hand: `?role=member` (read-only view), `?today=20
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
   next opening), galleries (stage and next gate, opening with float or risk, budget, RAID, health; sortable),
   projects (money and health), the approvals queue (Director first) and RAID alerts across projects.
-- **Sites & galleries** (`#/setup`): every site with its galleries and the projects in each. Admins add, rename and
+- **Settings → Sites & galleries** (gear in the header, `#/settings`; `#/setup` still works): every site with its galleries and the projects in each. Admins add, rename and
   delete sites (code, roadmap colour) and galleries, and start a project in a gallery.
-- **New project** (Roadmap, Portfolio, Sites & galleries; admins): name, gallery, kind, start, opening, closing,
+- **New project** (Roadmap, Portfolio, Settings; admins): name, gallery, kind, start, opening, closing,
   budget and gate forum; the phase plan is drafted live (back from the opening with float, fitted to the start when
   given; deinstall after closing) and can be adjusted row by row before **Create project** writes the project, its
   phases, gates and starting criteria to Dataverse in one change (parent first: children are re-pointed at the ids

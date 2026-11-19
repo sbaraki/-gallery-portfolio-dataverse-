@@ -111,7 +111,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
       {detailsOpen && (
         <ProjectDetailsDialog ctx={ctx} project={project} onCancel={() => setDetailsOpen(false)}
-          onDeleted={() => { setDetailsOpen(false); ctx.go({ view: "setup" }); }} />
+          onDeleted={() => { setDetailsOpen(false); ctx.go({ view: "portfolio" }); }} />
       )}
       {raidEdit && (
         <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
