@@ -21,47 +21,148 @@ export function makeScale(dates: ISODay[], zoom: Zoom): Scale {
   return { start, end, pxPerDay, width: Math.round(daysBetween(start, end) * pxPerDay), x: (d) => Math.round((toMs(d) - toMs(start)) / DAY_MS * pxPerDay) };
 }
 
-export interface Tick { day: ISODay; label: string; major: boolean }
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/** Header bands. The detail follows the zoom: a tick per day (day), months + weekly gridlines (month),
- *  every month with an explicit quarter mark (quarter), quarters + monthly gridlines (year). */
-export function ticks(scale: Scale, zoom: Zoom): { top: Tick[]; bottom: Tick[] } {
-  const top: Tick[] = [], bottom: Tick[] = [];
-  const monthLabel = (d: ISODay) => { const m = +d.slice(5, 7); return m === 1 ? d.slice(0, 4) : MONTHS[m - 1]; };
-  const years = (d: ISODay) => {
-    const m = +d.slice(5, 7);
-    if (m === 1 || d === scale.start) top.push({ day: d, label: d.slice(0, 4), major: true });
+/* ------------------------------------------------------------ fiscal year */
+
+/** The museum's fiscal year runs April 1 – March 31: FY 2026-27 is 2026-04-01 → 2027-03-31; Q1 is April–June. */
+export const FISCAL_START_MONTH = 4;
+/** The calendar year a day's fiscal year starts in. */
+export const fiscalYearOf = (d: ISODay): number => +d.slice(5, 7) >= FISCAL_START_MONTH ? +d.slice(0, 4) : +d.slice(0, 4) - 1;
+/** "FY 2026-27", or "FY26/27" when short. */
+export const fiscalLabel = (fy: number, short = false): string => {
+  const yy = (n: number) => String(n % 100).padStart(2, "0");
+  return short ? `FY${yy(fy)}/${yy(fy + 1)}` : `FY ${fy}-${yy(fy + 1)}`;
+};
+/** 1–4, counted from the fiscal year's first month. */
+export const fiscalQuarterOf = (d: ISODay): number => Math.floor(((+d.slice(5, 7) - FISCAL_START_MONTH + 12) % 12) / 3) + 1;
+
+/* ------------------------------------------------------------------- axis */
+
+/** One labelled span of a header row: [start, end) clipped to the scale. `label` is the longest wording that fits;
+ *  `title` always says it in full. */
+export interface AxisCell { start: ISODay; end: ISODay; x: number; width: number; label: string; title: string; major: boolean }
+/** A gridline down the chart. Strongest first: fiscal-year start, calendar-year start, a header boundary, a fine division. */
+export interface AxisLine { day: ISODay; x: number; kind: "fiscal" | "year" | "major" | "minor" }
+export interface Axis {
+  /** Fiscal quarters · calendar months or years · the finest division the zoom can label. */
+  rows: [AxisCell[], AxisCell[], AxisCell[]];
+  /** What each row counts, for the corner. */
+  names: [string, string, string];
+  lines: AxisLine[];
+  /** Saturday–Sunday spans, when the zoom is close enough to show them. */
+  weekends: { x: number; width: number }[];
+}
+
+/** Approximate width of an 11px label: average glyph plus the cell's padding. Errs wide so labels never collide. */
+const CHAR_PX = 6.2, PAD_PX = 6;
+export const fitLabel = (candidates: string[], width: number): string =>
+  candidates.find((c) => c.length * CHAR_PX + PAD_PX <= width) ?? "";
+
+const addMonths = (d: ISODay, n: number): ISODay => {
+  const i = +d.slice(0, 4) * 12 + (+d.slice(5, 7) - 1) + n;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
+};
+const fiscalQuarterStart = (d: ISODay): ISODay => addMonths(monthStart(d), -((+d.slice(5, 7) - FISCAL_START_MONTH + 12) % 3));
+const mondayOnOrBefore = (d: ISODay): ISODay => addDays(d, -((dow(d) + 6) % 7));
+const fmtShort = (d: ISODay) => `${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(8, 10)}`;
+const fmtFull = (d: ISODay) => `${fmtShort(d)}, ${d.slice(0, 4)}`;
+
+/** Spans from `first` (on or before the scale start), stepping with `next`, until the scale end.
+ *  One wording per row: every whole cell uses the same level of detail — the fullest that fits them all — so a
+ *  31-day month doesn't say "December" beside a 30-day "Nov". Cells cut by the scale's edges just fit themselves. */
+function spans(scale: Scale, first: ISODay, next: (d: ISODay) => ISODay,
+  describe: (start: ISODay, end: ISODay) => { labels: string[]; title: string; major?: boolean }): AxisCell[] {
+  const raw: { cell: AxisCell; labels: string[]; whole: boolean }[] = [];
+  for (let s = first; s < scale.end; s = next(s)) {
+    const e = next(s);
+    if (e <= scale.start) continue;
+    const x = Math.max(0, scale.x(s)), x2 = Math.min(scale.width, scale.x(e));
+    const { labels, title, major = false } = describe(s, e);
+    raw.push({ cell: { start: s, end: e, x, width: x2 - x, label: "", title, major }, labels, whole: s >= scale.start && e <= scale.end });
+  }
+  const fits = (labels: string[], w: number) => { const i = labels.findIndex((c) => c.length * CHAR_PX + PAD_PX <= w); return i < 0 ? labels.length : i; };
+  const level = Math.max(0, ...raw.filter((r) => r.whole).map((r) => fits(r.labels, r.cell.width)));
+  for (const r of raw) {
+    const own = fits(r.labels, r.cell.width);
+    r.cell.label = r.labels[r.whole ? Math.max(level, own) : own] ?? "";
+  }
+  return raw.map((r) => r.cell);
+}
+
+/**
+ * The header: three rows whose detail follows the zoom, and the gridlines they imply.
+ *   day      fiscal quarter · month and year · day (weekends shaded)
+ *   month    fiscal quarter · month and year · week from Monday (weekends shaded)
+ *   quarter  fiscal quarter · calendar year  · month
+ *   year     fiscal quarter · calendar year  · month (initial)
+ * Fiscal quarters label themselves as fully as their width allows ("Q3 · FY 2026-27 · Oct–Dec" down to "Q3");
+ * a Q1 too narrow for both shows its fiscal year instead, so every fiscal year stays named.
+ */
+export function buildAxis(scale: Scale, zoom: Zoom): Axis {
+  const last = (e: ISODay) => addDays(e, -1);
+  const range = (s: ISODay, e: ISODay) => `${fmtFull(s)} – ${fmtFull(last(e))}`;
+
+  const fiscal = spans(scale, fiscalQuarterStart(scale.start), (d) => addMonths(d, 3), (s, e) => {
+    const fy = fiscalYearOf(s), q = fiscalQuarterOf(s);
+    const months = `${MONTHS[+s.slice(5, 7) - 1]}–${MONTHS[+last(e).slice(5, 7) - 1]}`;
+    // Same levels for every quarter; at the narrowest, Q1 names its fiscal year rather than "Q1".
+    const labels = [`Q${q} · ${fiscalLabel(fy)} · ${months}`, `Q${q} · ${fiscalLabel(fy)}`, `Q${q} ${fiscalLabel(fy, true)}`,
+      q === 1 ? fiscalLabel(fy, true) : `Q${q}`, `Q${q}`];
+    return { labels, title: `Q${q} of fiscal ${fiscalLabel(fy)} · ${range(s, e)}`, major: q === 1 };
+  });
+
+  const close = zoom === "day" || zoom === "month";
+  const calendar = close
+    ? spans(scale, monthStart(scale.start), nextMonth, (s) => {
+      const m = +s.slice(5, 7) - 1, y = s.slice(0, 4);
+      return { labels: [`${MONTHS_LONG[m]} ${y}`, `${MONTHS[m]} ${y}`, MONTHS[m], MONTHS[m][0]], title: `${MONTHS_LONG[m]} ${y}`, major: m === 0 };
+    })
+    : spans(scale, scale.start.slice(0, 4) + "-01-01", (d) => `${+d.slice(0, 4) + 1}-01-01`, (s, e) => ({
+      labels: [s.slice(0, 4), "'" + s.slice(2, 4)], title: `${s.slice(0, 4)} · ${range(s, e)}`, major: true
+    }));
+
+  const fine =
+    zoom === "day" ? spans(scale, scale.start, (d) => addDays(d, 1), (s) => ({
+      labels: [`${WEEKDAYS[dow(s)][0]} ${+s.slice(8, 10)}`, String(+s.slice(8, 10))], title: `${WEEKDAYS[dow(s)]} ${fmtFull(s)}`, major: dow(s) === 1
+    }))
+    : zoom === "month" ? spans(scale, mondayOnOrBefore(scale.start), (d) => addDays(d, 7), (s, e) => ({
+      labels: [`Wk ${fmtShort(s)}`, fmtShort(s), String(+s.slice(8, 10))], title: `Week of ${fmtFull(s)} (to ${fmtShort(last(e))})`
+    }))
+    : spans(scale, monthStart(scale.start), nextMonth, (s) => {
+      const m = +s.slice(5, 7) - 1;
+      return { labels: [MONTHS_LONG[m], MONTHS[m], MONTHS[m][0]], title: `${MONTHS_LONG[m]} ${s.slice(0, 4)}`, major: m === 0 };
+    });
+
+  // One gridline per day; the strongest kind wins.
+  const rank = { fiscal: 4, year: 3, major: 2, minor: 1 } as const;
+  const lines = new Map<ISODay, AxisLine>();
+  const add = (day: ISODay, kind: AxisLine["kind"]) => {
+    if (day <= scale.start || day >= scale.end) return;
+    const cur = lines.get(day);
+    if (!cur || rank[kind] > rank[cur.kind]) lines.set(day, { day, x: scale.x(day), kind });
   };
-  if (zoom === "day") {
-    let lastMonth = "";
-    for (let d = scale.start; d < scale.end; d = addDays(d, 1)) {
-      if (d.slice(0, 7) !== lastMonth) { top.push({ day: d, label: monthLabel(d), major: +d.slice(8, 10) === 1 }); lastMonth = d.slice(0, 7); }
-      bottom.push({ day: d, label: String(+d.slice(8, 10)), major: dow(d) === 1 });
-    }
-  } else if (zoom === "month") {
-    for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
-      years(d);
-      bottom.push({ day: d, label: MONTHS[+d.slice(5, 7) - 1], major: +d.slice(5, 7) === 1 });
-    }
-    for (let d = scale.start; d < scale.end; d = addDays(d, 1)) if (dow(d) === 1) bottom.push({ day: d, label: "", major: false });
-  } else if (zoom === "quarter") {
-    for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
-      years(d);
-      const m = +d.slice(5, 7), quarterStart = (m - 1) % 3 === 0;
-      bottom.push({ day: d, label: quarterStart ? `Q${(m + 2) / 3} · ${MONTHS[m - 1]}` : MONTHS[m - 1], major: quarterStart });
-    }
-  } else {
-    for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
-      years(d);
-      const m = +d.slice(5, 7), quarterStart = (m - 1) % 3 === 0;
-      bottom.push(quarterStart
-        ? { day: d, label: `Q${(m + 2) / 3}`, major: m === 1 }
-        : { day: d, label: "", major: false });
+  for (const c of fine) add(c.start, c.major ? "major" : "minor");
+  for (const c of calendar) add(c.start, c.start.endsWith("-01-01") ? "year" : "major");
+  for (const c of fiscal) add(c.start, fiscalQuarterOf(c.start) === 1 ? "fiscal" : "major");
+
+  const weekends: Axis["weekends"] = [];
+  if (close) {
+    const firstSat = addDays(scale.start, (6 - dow(scale.start) + 7) % 7 - 7);
+    for (let d = firstSat; d < scale.end; d = addDays(d, 7)) {
+      const x = Math.max(0, scale.x(d)), x2 = Math.min(scale.width, scale.x(addDays(d, 2)));
+      if (x2 > x) weekends.push({ x, width: x2 - x });
     }
   }
-  return { top, bottom };
+
+  return {
+    rows: [fiscal, calendar, fine],
+    names: ["Fiscal (Apr–Mar)", close ? "Month" : "Year", zoom === "day" ? "Day" : zoom === "month" ? "Week" : "Month"],
+    lines: [...lines.values()].sort((a, b) => a.day.localeCompare(b.day)),
+    weekends
+  };
 }
 
 export interface ProjectSummary { project: Project; openRaid: number; highRaid: number; approvedSpend: number; pendingSpend: number; spend: number }

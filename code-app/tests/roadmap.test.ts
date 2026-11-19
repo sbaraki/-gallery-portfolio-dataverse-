@@ -1,9 +1,9 @@
-/* Roadmap scale and ticks: the axis detail follows the zoom (day → week → month → quarter),
+/* Roadmap scale and axis: fiscal quarters, calendar months/years and the finest division the zoom can label,
  * and the outline model builds Location → project → phase/run/project rows without a search filter. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildModel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, ticks, type Zoom } from "../src/domain/roadmap.ts";
+import { buildAxis, buildModel, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
 import { ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
@@ -21,43 +21,78 @@ test("scale: a wider zoom is a higher pxPerDay, day view is the widest", () => {
   assert.equal(s.x("2026-10-02"), PX_PER_DAY.day);
 });
 
-test("ticks: day zoom labels every day, Mondays major, months on top", () => {
-  const t = ticks(scale("day"), "day");
-  const label = (d: string) => t.bottom.find((k) => k.day === d)?.label;
-  const major = (d: string) => t.bottom.find((k) => k.day === d)?.major;
-  assert.equal(t.bottom.length, 123, "one tick per day, 2026-10-01 → 2027-02-01");
-  assert.equal(label("2026-11-18"), "18");
-  assert.equal(label("2026-11-01"), "1", "day numbers have no leading zero");
-  assert.equal(major("2026-11-16"), true, "Monday 2026-11-16 is major");
-  assert.equal(major("2026-11-18"), false, "Wednesday is not");
-  const nov = t.top.find((k) => k.day === "2026-11-01");
-  assert.equal(nov?.label, "Nov");
-  assert.equal(t.top.find((k) => k.day === "2027-01-01")?.label, "2027", "January switches to a year label");
+test("fiscal year: April 1 – March 31, quarters counted from April", () => {
+  assert.equal(fiscalYearOf("2026-04-01"), 2026);
+  assert.equal(fiscalYearOf("2027-03-31"), 2026);
+  assert.equal(fiscalYearOf("2026-03-31"), 2025);
+  assert.deepEqual(["2026-04-15", "2026-07-01", "2026-12-31", "2027-01-01", "2027-03-31"].map(fiscalQuarterOf), [1, 2, 3, 4, 4]);
+  assert.equal(fiscalLabel(2026), "FY 2026-27");
+  assert.equal(fiscalLabel(2099, true), "FY99/00");
 });
 
-test("ticks: month zoom keeps months and adds unlabeled weekly gridlines", () => {
-  const t = ticks(scale("month"), "month");
-  assert.equal(t.bottom.find((k) => k.day === "2026-11-01")?.label, "Nov");
-  assert.equal(t.bottom.find((k) => k.day === "2027-01-01")?.major, true);
-  const monday = t.bottom.find((k) => k.day === "2026-11-16");
-  assert.deepEqual(monday, { day: "2026-11-16", label: "", major: false }, "Mondays become ticks without labels");
-  assert.equal(t.top.find((k) => k.day === "2026-10-01")?.label, "2026");
+test("fitLabel: the longest wording that fits, else nothing", () => {
+  assert.equal(fitLabel(["November 2026", "Nov 2026", "Nov"], 1000), "November 2026");
+  assert.equal(fitLabel(["November 2026", "Nov 2026", "Nov"], 40), "Nov");
+  assert.equal(fitLabel(["Nov"], 5), "");
 });
 
-test("ticks: quarter zoom labels every month and marks the quarter start", () => {
-  const t = ticks(scale("quarter"), "quarter");
-  const q4 = t.bottom.find((k) => k.day === "2026-10-01");
-  assert.deepEqual(q4, { day: "2026-10-01", label: "Q4 · Oct", major: true });
-  assert.equal(t.bottom.find((k) => k.day === "2026-11-01")?.label, "Nov");
-  assert.equal(t.bottom.find((k) => k.day === "2026-11-01")?.major, false);
-  assert.equal(t.bottom.find((k) => k.day === "2027-01-01")?.label, "Q1 · Jan");
+test("axis: every zoom shows fiscal quarters, then calendar, then its finest division; cells tile the scale", () => {
+  for (const z of ["day", "month", "quarter", "year"] as Zoom[]) {
+    const s = scale(z), a = buildAxis(s, z);
+    for (const row of a.rows) {
+      assert.equal(row[0].x, 0, `${z}: first cell starts at the left edge`);
+      assert.equal(row[row.length - 1].x + row[row.length - 1].width, s.width, `${z}: last cell ends at the right edge`);
+      for (let i = 1; i < row.length; i++) assert.equal(row[i].x, row[i - 1].x + row[i - 1].width, `${z}: no gaps or overlaps`);
+      for (const c of row) assert.ok(c.title.length > 0 && c.label.length * 6.2 + 6 <= c.width + 0.01, `${z}: "${c.label}" fits ${c.width}px`);
+    }
+    // 2026-10-01 → 2027-02-01: fiscal Q3 (Oct–Dec) and Q4 (Jan–Mar) of FY 2026-27.
+    assert.deepEqual(a.rows[0].map((c) => c.start), ["2026-10-01", "2027-01-01"], z);
+    assert.match(a.rows[0][0].title, /^Q3 of fiscal FY 2026-27 · Oct 1, 2026 – Dec 31, 2026$/);
+    assert.equal(a.names[0], "Fiscal (Apr–Mar)");
+  }
 });
 
-test("ticks: year zoom keeps quarter labels and adds monthly gridlines", () => {
-  const t = ticks(scale("year"), "year");
-  assert.equal(t.bottom.find((k) => k.day === "2026-10-01")?.label, "Q4");
-  assert.equal(t.bottom.find((k) => k.day === "2027-01-01")?.major, true);
-  assert.equal(t.bottom.find((k) => k.day === "2026-11-01")?.label, "", "in-quarter months are bare gridlines");
+test("axis: day zoom — fiscal quarter in full, month and year, each day; weekends shaded, Mondays major", () => {
+  const a = buildAxis(scale("day"), "day");
+  assert.equal(a.rows[0][0].label, "Q3 · FY 2026-27 · Oct–Dec");
+  assert.equal(a.rows[1].find((c) => c.start === "2026-11-01")?.label, "November 2026");
+  const day = a.rows[2].find((c) => c.start === "2026-11-18")!;
+  assert.equal(day.label, "18");
+  assert.equal(day.title, "Wed Nov 18, 2026");
+  assert.equal(a.rows[2].length, 123, "one cell per day");
+  assert.equal(a.lines.find((l) => l.day === "2026-11-16")?.kind, "major", "Monday");
+  assert.equal(a.lines.find((l) => l.day === "2026-11-18")?.kind, "minor");
+  assert.equal(a.lines.find((l) => l.day === "2027-01-01")?.kind, "year");
+  assert.equal(a.weekends[0].width, 2 * PX_PER_DAY.day);
+  assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Day"]);
+});
+
+test("axis: month zoom — months with their year, weeks from Monday", () => {
+  const a = buildAxis(scale("month"), "month");
+  assert.equal(a.rows[1].find((c) => c.start === "2027-01-01")?.label, "January 2027");
+  const wk = a.rows[2].find((c) => c.start === "2026-11-16")!;
+  assert.equal(wk.title, "Week of Nov 16, 2026 (to Nov 22)");
+  assert.equal(wk.label, "16");
+  assert.equal(a.rows[2][0].start, "2026-09-28", "the first week starts on the Monday before the scale");
+  assert.ok(a.weekends.length > 0);
+  assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Week"]);
+});
+
+test("axis: quarter and year zoom — calendar years, then months; a new fiscal year draws the strongest line", () => {
+  const wide = makeScale(["2026-02-01", "2028-05-01"], "quarter");
+  const q = buildAxis(wide, "quarter");
+  assert.deepEqual(q.rows[1].map((c) => c.label), ["2026", "2027", "2028"]);
+  assert.equal(q.rows[2].find((c) => c.start === "2026-11-01")?.label, "Nov");
+  assert.equal(q.lines.find((l) => l.day === "2026-04-01")?.kind, "fiscal");
+  assert.equal(q.lines.find((l) => l.day === "2027-01-01")?.kind, "year");
+  assert.equal(q.lines.find((l) => l.day === "2026-07-01")?.kind, "major", "fiscal Q2 starts");
+  assert.equal(q.weekends.length, 0);
+  const y = buildAxis(makeScale(["2026-02-01", "2028-05-01"], "year"), "year");
+  const q1 = y.rows[0].find((c) => c.start === "2027-04-01")!;
+  assert.match(q1.label, /FY/, "a narrow Q1 still names its fiscal year");
+  assert.equal(y.rows[0].find((c) => c.start === "2027-07-01")?.label, "Q2");
+  assert.equal(y.rows[2].find((c) => c.start === "2027-05-01")?.label, "M");
+  assert.deepEqual(y.names, ["Fiscal (Apr–Mar)", "Year", "Month"]);
 });
 
 test("gallery names split into room and project title", () => {

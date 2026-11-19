@@ -1,10 +1,10 @@
 /** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
 import { Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
-import { useEffect, type CSSProperties } from "react";
+import { useEffect, useMemo, type CSSProperties } from "react";
 import { KEY_DATE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { runEnd, splitGalleryName, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { buildAxis, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -28,7 +28,7 @@ const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 3
 
 export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef }: Props) {
   const { scale, rows } = model;
-  const t = ticks(scale, zoom);
+  const axis = useMemo(() => buildAxis(scale, zoom), [scale, zoom]);
   const height = rows.reduce((h, r) => h + ROW_H[r.kind], 0);
   const todayX = scale.x(today);
   // Bring the selected item into view (e.g. after picking a card in the decisions strip).
@@ -104,14 +104,20 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row">
-          <div className="gp-tl-corner" role="columnheader">Site · gallery · project · phase · gate</div>
+          <div className="gp-tl-corner" role="columnheader">
+            <span className="gp-corner-title">Site · gallery · project · phase · gate</span>
+            <span className="gp-corner-rows" aria-hidden="true">{axis.names.map((n) => <span key={n}>{n}</span>)}</span>
+          </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
-            <div className="gp-axis-top">
-              {t.top.map((k) => <span key={k.day} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
-            </div>
-            <div className="gp-axis-bottom">
-              {t.bottom.map((k) => <span key={k.day} className={k.major ? "is-major" : undefined} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
-            </div>
+            {axis.rows.map((cells, r) => (
+              <div key={r} className={"gp-axis-row is-r" + r} aria-label={axis.names[r]}>
+                {cells.map((c) => (
+                  <span key={c.start} className={c.major ? "is-major" : undefined} style={{ left: c.x, width: c.width }} title={c.title}>
+                    {c.label && <b>{c.label}</b>}
+                  </span>
+                ))}
+              </div>
+            ))}
             {model.keyDates.map((m) => {
               const label = `${m.keyDate.name} · ${KEY_DATE_TYPE_LABEL[m.keyDate.type ?? 0] ?? "Key date"} · ${m.end > m.start ? fmtRange(m.start, m.end) : fmtDay(m.start)}`;
               return (
@@ -126,7 +132,8 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
         </div>
         <div className="gp-tl-body" style={{ height }}>
           <div className="gp-grid" style={{ width: scale.width }} aria-hidden="true">
-            {t.bottom.map((k) => <i key={k.day} className={k.major ? "is-major" : undefined} style={{ left: scale.x(k.day) }} />)}
+            {axis.weekends.map((w) => <s key={w.x} style={{ left: w.x, width: w.width }} />)}
+            {axis.lines.map((l) => <i key={l.day} className={"is-" + l.kind} style={{ left: l.x }} />)}
             {model.keyDates.map((m) => <span key={m.keyDate.id} className={"gp-kd-band " + keyDateClass(m.keyDate.type)} style={{ left: m.x, width: m.width }} />)}
             <b className="gp-today" style={{ left: todayX }} />
           </div>

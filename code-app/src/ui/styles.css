@@ -110,22 +110,36 @@ body { background: #faf9f8; }
   border: 1px solid var(--gp-line); border-radius: 8px 8px 0 0; position: relative;
 }
 .gp-tl-inner { position: relative; }
-.gp-tl-head { position: sticky; top: 0; z-index: 4; display: flex; height: 44px; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
+.gp-tl-head { position: sticky; top: 0; z-index: 4; display: flex; height: 60px; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
 .gp-tl-corner {
   position: sticky; left: 0; z-index: 5; width: var(--gp-outline); flex: none; box-sizing: border-box;
-  padding: 0 12px; display: flex; align-items: flex-end; padding-bottom: 6px;
+  padding: 0 0 0 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
   font-size: 12px; color: var(--gp-muted); background: var(--gp-surface); border-right: 1px solid var(--gp-line);
 }
+.gp-corner-title { padding-bottom: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Names the axis rows, aligned with them: fiscal · calendar · finest division. */
+.gp-corner-rows { display: flex; flex-direction: column; align-items: flex-end; padding: 2px 8px 0 0; flex: none; }
+.gp-corner-rows span { height: 18px; line-height: 18px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
+.gp-corner-rows span:first-child { color: var(--gp-brand); }
 .gp-tl-axis { position: relative; flex: none; }
-.gp-axis-top, .gp-axis-bottom { position: absolute; left: 0; right: 0; height: 20px; }
-.gp-axis-top { top: 2px; }
-.gp-axis-bottom { top: 22px; }
-.gp-axis-top span, .gp-axis-bottom span { position: absolute; padding-left: 6px; font-size: 12px; line-height: 20px; white-space: nowrap; }
-.gp-axis-top span { font-weight: 600; color: var(--gp-text2); }
-.gp-axis-bottom span { color: var(--gp-muted); border-left: 1px solid var(--gp-line-soft); }
-.gp-axis-bottom span.is-major { border-left-color: var(--gp-line); }
+/* Three rows: fiscal quarters · months or years · days, weeks or months. Each cell spans its period; its label
+   sticks to the left edge of the chart while the period is on screen, so a long span stays named as you scroll. */
+.gp-axis-row { position: absolute; left: 0; right: 0; height: 18px; }
+.gp-axis-row.is-r0 { top: 2px; }
+.gp-axis-row.is-r1 { top: 20px; }
+.gp-axis-row.is-r2 { top: 38px; }
+.gp-axis-row > span {
+  position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-left: 1px solid var(--gp-line-soft);
+  font-size: 11px; line-height: 18px; white-space: nowrap; cursor: default;
+}
+.gp-axis-row > span.is-major { border-left-color: var(--gp-line); }
+.gp-axis-row b { position: sticky; left: var(--gp-outline); display: inline-block; padding: 0 3px; font-weight: inherit; }
+.gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; background: color-mix(in srgb, var(--gp-brand) 5%, transparent); }
+.gp-axis-row.is-r0 > span.is-major { border-left: 2px solid var(--gp-brand); }
+.gp-axis-row.is-r1 > span { color: var(--gp-text2); font-weight: 600; }
+.gp-axis-row.is-r2 > span { color: var(--gp-muted); }
 .gp-today-flag {
-  position: absolute; top: 2px; z-index: 2; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
+  position: absolute; top: 2px; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
   padding: 0 6px; border-radius: 8px; background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand);
 }
 /* The today line continues through the header so the grid line meets the pill. */
@@ -135,6 +149,10 @@ body { background: #faf9f8; }
 .gp-grid { position: absolute; top: 0; bottom: 0; left: var(--gp-outline); pointer-events: none; }
 .gp-grid i { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--gp-line-soft); }
 .gp-grid i.is-major { border-left-color: var(--gp-line); }
+.gp-grid i.is-year { border-left-color: var(--colorNeutralStroke1); }
+/* A new fiscal year (April 1) gets the strongest line, in the fiscal row's colour. */
+.gp-grid i.is-fiscal { border-left: 2px dashed color-mix(in srgb, var(--gp-brand) 40%, transparent); }
+.gp-grid s { position: absolute; top: 0; bottom: 0; background: var(--colorNeutralBackground3); opacity: .55; text-decoration: none; }
 .gp-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--gp-brand); opacity: .55; z-index: 1; }
 
 /* Key dates: a strip along the foot of the axis (hover for the name) and a light band down the chart. */

@@ -49,6 +49,11 @@ URL parameters for checking by hand: `?role=member` (read-only view), `?today=20
   remove criteria and set their status, set the baseline), **RAID log** (filter by
   open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
   with counts, requests with lines; approve / return / resubmit; new and edit requests).
+- **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.
+  "Q3 · FY 2026-27"), then months with their year (day, month zoom) or calendar years (quarter, year zoom), then days,
+  weeks, or months. Labels use the fullest wording that fits, stay pinned while you scroll, and give the full range on
+  hover; April 1 draws a dashed fiscal-year line, and weekends are shaded at day and month zoom. Rules: `buildAxis`
+  in `src/domain/roadmap.ts`.
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
   next opening), galleries (stage and next gate, opening with float or risk, budget, RAID, health; sortable),
   projects (money and health), the approvals queue (Director first) and RAID alerts across projects.
