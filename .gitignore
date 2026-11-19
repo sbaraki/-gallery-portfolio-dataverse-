@@ -11,3 +11,7 @@ code-app/dist/
 .playwright-mcp/
 .impeccable/
 .claude/
+.agents/
+.codex/
+.opencode/
+.vibe/
