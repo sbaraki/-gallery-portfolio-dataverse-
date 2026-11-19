@@ -1,0 +1,83 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+- **Admins: exhibition planners and the PMO.** They own the schedule, the stage gates and the money: they create
+  projects, shape phase plans, set exit criteria, record gate decisions and approve spending requests.
+- **Members: project team members.** They work their own projects' RAID log and spending (raise requests, record
+  expenses against approved commitments).
+
+Both work at a desk, signed in to Microsoft 365, opening the app inside the Power Apps player. (Role checks are not
+wired yet; everyone is an admin in the UI today. `?role=member` previews the read-only view.)
+
+## Product Purpose
+
+Gallery Portfolio runs a museum's exhibition delivery portfolio. It shows every project on one stage-gated roadmap,
+makes clear which gate holds each project and why, and carries the project detail behind it (RAID, spending with an
+approval route, health) plus portfolio-level rollups. Success: planners see opening risk early and act on it, and gate
+and spend decisions leave a trail.
+
+## Positioning
+
+Two things together, neither enough alone:
+
+- **Museum-native structure.** Sites → galleries → projects that are exhibitions or permanents, running through the
+  museum's four phases (idea, content, design, implementation), then the public run and a deinstall. Not generic
+  tasks.
+- **Stage-gate clarity.** A phase's gate sits on its last day; the next phase is locked until the gate passes; a slip
+  pushes later phases and shows what it does to opening day. Readiness, blockers and the decision trail are visible at
+  a glance.
+
+## Operating Context
+
+- Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date
+  bands). Then the project page (Overview, Plan, RAID log, Spending) and the Portfolio rollups. Settings holds sites,
+  galleries and key dates.
+- Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
+  outside the player it runs on seeded sample data.
+- Spending: one admin decision per request (curator; Director from $5,000), then the team logs expenses against the
+  commitment. Overspend warns but is never blocked.
+- Assignees are people from the M365 directory.
+
+## Capabilities and Constraints
+
+- Rules are the contract and live in pure domain modules (`code-app/src/domain/`); stage-gate rules in
+  `stageGate.ts`. Choice values (100000000+) never change.
+- Stack: React + TypeScript + Fluent UI 9 + Vite, published with `pac code`.
+- Planned, not built: notifications (in-app first, M365 later), security-role-driven Admin/Member with project
+  membership.
+- Undecided: a formal accessibility standard (not established; see below). Real spend governance (PO matching,
+  actuals) is a later conversation.
+
+## Brand Commitments
+
+- **Fluent 2, M365-native.** Stays on Fluent UI 9 and should feel at home in Microsoft 365.
+- **Desktop first.** Primary use is a desktop/laptop browser; phone is secondary.
+- **Light only for now.** Dark mode stays off until deliberately added.
+- Descriptive UI copy is minimal on purpose and added back deliberately.
+
+## Evidence on Hand
+
+- Seeded sample portfolio: `data/seed.json` → `app/data/portfolio.json` (fictional sites, galleries and projects; it
+  proves structure, not real programme data).
+- Original interface concept: `design/concept.html`; its critique: `docs/design-audit.md`.
+- No real users' quotes, usage data or museum branding assets are in the repo; don't invent them.
+
+## Product Principles
+
+1. **The gate is the unit of truth.** Every screen should answer: which gate holds this, why, and what does it unlock.
+2. **Show consequences before commitment.** Reschedules and slips preview what they push before they're saved.
+3. **Decisions leave a trail.** Gate and spending decisions record who and when; history makes records undeletable.
+4. **Honest, not obstructive.** Warn about risk and overspend; don't block people from recording reality.
+5. **Museum language over PM jargon.** Sites, galleries, exhibitions, openings, runs.
+
+## Accessibility & Inclusion
+
+No product-specific standard has been confirmed yet. The design audit (`docs/design-audit.md`) lists keyboard
+access to the timeline, focus handling, reduced motion and non-colour status as known gaps to keep closing.
