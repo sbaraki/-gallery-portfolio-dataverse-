@@ -42,9 +42,12 @@ if (-not $tables -or -not $choices) { throw "Could not read tables/choices from 
 
 foreach ($t in $tables) {
   $r = Invoke-Api DELETE "$API/EntityDefinitions(LogicalName='$t')"
-  if ($r.Status -eq 0 -or $r.Status -ge 500) { Write-Host $r.Body; throw "Failed deleting $t" }
   if ($r.Status -eq 404 -or $r.Body -match 'Does Not Exist|not exist') {
     Write-Host "SKIP $t (not present)" -ForegroundColor DarkGray
+  } elseif ($r.Status -eq 0 -or $r.Status -ge 400) {
+    # e.g. 400 "referenced by N other components" while a deployed code app still binds the table.
+    Write-Host $r.Body
+    throw "Failed deleting $t (status $($r.Status)). Remove dependent components first (RetrieveDependenciesForDelete)."
   } else {
     Write-Host "OK   deleted $t" -ForegroundColor Green
   }
@@ -52,9 +55,11 @@ foreach ($t in $tables) {
 
 foreach ($c in $choices) {
   $r = Invoke-Api DELETE "$API/GlobalOptionSetDefinitions(Name='$c')"
-  if ($r.Status -eq 0 -or $r.Status -ge 500) { Write-Host $r.Body; throw "Failed deleting $c" }
-  if ($r.Status -eq 404 -or $r.Body -match 'Does Not Exist|not exist') {
+  if ($r.Status -eq 404 -or $r.Body -match 'Does Not Exist|not exist|Could not find') {
     Write-Host "SKIP $c (not present)" -ForegroundColor DarkGray
+  } elseif ($r.Status -eq 0 -or $r.Status -ge 400) {
+    Write-Host $r.Body
+    throw "Failed deleting $c (status $($r.Status)). A column still uses it, or another component depends on it."
   } else {
     Write-Host "OK   deleted $c" -ForegroundColor Green
   }

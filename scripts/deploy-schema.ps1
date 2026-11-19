@@ -95,6 +95,17 @@ foreach ($op in $ops) {
   }
 
   $bodyJson = $op.body | ConvertTo-Json -Depth 100 -Compress
+  # A column added to an existing table (POST .../Attributes) must bind its global choice by
+  # MetadataId; Dataverse rejects the Name= key there ("Guid should contain 32 digits"). Columns
+  # created inline with their table accept Name=, so only standalone column ops are rewritten.
+  if ($op.type -eq 'column') {
+    $bodyJson = [regex]::Replace($bodyJson, "/GlobalOptionSetDefinitions\(Name='([^']+)'\)", {
+      param($m)
+      $os = Invoke-Api GET "$API/GlobalOptionSetDefinitions(Name='$($m.Groups[1].Value)')?`$select=MetadataId"
+      if ($os.Status -ne 200) { Write-Host $os.Body; throw "Choice $($m.Groups[1].Value) not found; deploy it before its columns." }
+      "/GlobalOptionSetDefinitions($(($os.Body | ConvertFrom-Json).MetadataId))"
+    })
+  }
   [System.IO.File]::WriteAllText($bodyFile, $bodyJson)
   $result = Invoke-Api POST $op.path -BodyFile $bodyFile
   if ($result.Status -ge 400 -or $result.Status -eq 0) {
