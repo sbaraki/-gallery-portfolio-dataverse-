@@ -44,6 +44,14 @@ Two independent tracks:
   process is needed: work (on a short-lived branch if convenient), run `npm run check`, commit with a
   clear message, merge into `main` (fast-forward/squash), and delete the branch. Never leave
   uncommitted changes or unmerged branches behind — `main` is always the clean, current app.
+- **Deploy only what is merged.** Before (or in the same session as) any deployment to DEV or PROD —
+  schema, seed, code app push, solution import — merge the work into `main` and push `main` to origin.
+  What runs in an environment must always be a commit on `origin/main`; never deploy from a side
+  branch or a dirty working tree.
+- **Only touch the `dataverse-pmo` solution.** The DEV environment also hosts other teams' work (e.g.
+  the `ExhibitionPMO` solution and its Exhibitions App). Scripts and manual changes may create, change
+  or delete only `dataverse-pmo` components (publisher `muse`, the `muse_` tables/choices, the Gallery
+  Portfolio code app) and rows in those tables. If a change would affect anything outside it, stop and ask.
 
 ## Commands
 
