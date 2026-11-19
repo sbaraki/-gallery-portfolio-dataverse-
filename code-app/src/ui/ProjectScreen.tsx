@@ -253,14 +253,14 @@ function SpendingTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdi
           <span className="gp-spacer" />
           <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member")}>New request</Button>
         </div>
-        <Table size="small" aria-label="Spending requests" className="gp-table">
+        <Table size="small" aria-label="Spending requests" className="gp-table gp-table-spend">
           <TableHeader><TableRow>
-            <TableHeaderCell>Request</TableHeaderCell>
-            <TableHeaderCell className="gp-col-m">Budget line</TableHeaderCell>
+            <TableHeaderCell className="gp-col-req">Request</TableHeaderCell>
+            <TableHeaderCell className="gp-col-cat">Category</TableHeaderCell>
             <TableHeaderCell className="gp-col-s">Date</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s gp-num">Amount</TableHeaderCell>
-            <TableHeaderCell className="gp-col-m">Decision</TableHeaderCell>
-            <TableHeaderCell className="gp-col-actions"><span className="gp-sr">Actions</span></TableHeaderCell>
+            <TableHeaderCell className="gp-col-s gp-num">Commitment</TableHeaderCell>
+            <TableHeaderCell className="gp-col-dec">Decision</TableHeaderCell>
+            <TableHeaderCell className="gp-col-act"><span className="gp-sr">Actions</span></TableHeaderCell>
           </TableRow></TableHeader>
           <TableBody>
             {view.expenses.map((e) => {

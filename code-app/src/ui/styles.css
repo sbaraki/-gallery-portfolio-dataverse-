@@ -429,6 +429,10 @@ body { background: #faf9f8; }
 .gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-muted); font-weight: 600; }
 .gp-table .fui-TableCell { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; }
 .gp-col-type { width: 90px; } .gp-col-s { width: 112px; } .gp-col-m { width: 190px; } .gp-col-l { width: 210px; } .gp-col-actions { width: 290px; }
+/* Spending table: a wide Request column (name + sub-line), the rest take what they need.
+ * Fixed layout: the header widths are exact, and long sub-lines ellipsize inside their column. */
+.gp-table-spend { table-layout: fixed; }
+.gp-col-req { width: 300px; } .gp-col-cat { width: 145px; } .gp-col-dec { width: 145px; } .gp-col-act { width: 205px; }
 .gp-cell-main { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--gp-text); font-weight: 500; }
 .gp-cell-sub { display: block; font-size: 12px; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
 .gp-cell-sub.is-overdue, .gp-cell-sub.is-hold, .gp-cell-bad { color: var(--gp-bad); }
@@ -487,7 +491,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-kpis { grid-template-columns: repeat(2, 1fr); }
   .gp-kpi-money { grid-column: 1 / -1; }
   .gp-cols, .gp-cards { grid-template-columns: 1fr; }
-  .gp-col-l, .gp-col-m { width: auto; }
+  .gp-col-l, .gp-col-m, .gp-col-req, .gp-col-cat, .gp-col-dec, .gp-col-act { width: auto; }
 }
 @media (max-width: 640px) {
   .gp-page { padding: 8px 12px 16px; }

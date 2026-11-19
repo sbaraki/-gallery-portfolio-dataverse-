@@ -93,7 +93,7 @@ export function ExpenseDialog({ expense, projectId, today, remaining, onCancel, 
               <Field label="What it's for" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two">
                 <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
-                <Choice label="Budget line" value={line} options={BUDGET_LINE_LABEL} onChange={setLine} />
+                <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} onChange={setLine} />
               </div>
               <div className="gp-two">
                 <Field label="Amount (CAD)" required
