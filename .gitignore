@@ -9,3 +9,4 @@ pcf/*/dist/
 alm/out/
 code-app/dist/
 .playwright-mcp/
+.impeccable/hook.cache.json
