@@ -13,8 +13,9 @@ Merge the strongest parts of exhibition-pmo (the PROD model-driven app on `ram_`
 | Look | Fluent 2, refined, M365-native. |
 | Roles (v1) | Admin (schedule, gates, money) and Member (their projects' work). Role checks are not wired yet: everyone is admin in the UI. |
 
-Delivered first: the roadmap slice (stage-gate rules + roadmap UI). Next: project workspace (RAID, spending with
-approvals), portfolio rollups, notifications, security-role-driven Admin/Member.
+Delivered: the roadmap slice (stage-gate rules + roadmap UI); the project page (RAID log, spending with the approval
+route, health) and the portfolio screen (rollups, approvals queue, RAID alerts). Next: notifications, security-role-driven
+Admin/Member with project membership, deploying the stage-gate schema to DEV.
 
 Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** The Dataverse track
 (schema, seed, solution packaging) stays as the data backbone; the UI is a code app living in the

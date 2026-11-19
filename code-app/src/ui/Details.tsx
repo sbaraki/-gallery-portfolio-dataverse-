@@ -28,6 +28,7 @@ export interface DetailsProps {
   apply(label: string, c: Changes): void;
   refuse(reason: string): void;
   onDecide(plan: PhasePlan, programme: Programme): void;
+  onOpenProject(id: string): void;
 }
 
 const MSG_INTENT = { success: "success", warning: "warning", danger: "error", info: "info", neutral: "info" } as const;
@@ -246,7 +247,7 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
 
 /* --------------------------------------------------------------- gallery */
 
-function GalleryDetails({ data, programmes, selection, today, canEdit, onSelect, apply }: DetailsProps) {
+function GalleryDetails({ data, programmes, selection, today, canEdit, onSelect, apply, onOpenProject }: DetailsProps) {
   const p = programmes.find((x) => x.gallery.id === selection.id);
   const g = p?.gallery;
   const [opening, setOpening] = useState(g?.opening ?? "");
@@ -295,7 +296,7 @@ function GalleryDetails({ data, programmes, selection, today, canEdit, onSelect,
           {projects.map((pr) => {
             const s = sums.get(pr.id)!;
             return (
-              <li key={pr.id}><button onClick={() => onSelect({ type: "project", id: pr.id })}>
+              <li key={pr.id}><button onClick={() => onOpenProject(pr.id)}>
                 <b>{pr.name}</b>
                 <span className="gp-muted">{RECORD_STATUS_LABEL[pr.status ?? 0]} · {pr.progress ?? 0}% · {s.openRaid} open RAID · {money(s.approvedSpend)} approved</span>
               </button></li>
@@ -328,7 +329,7 @@ function GalleryDetails({ data, programmes, selection, today, canEdit, onSelect,
 
 /* --------------------------------------------------------------- project */
 
-function ProjectDetails({ data, selection, onSelect }: DetailsProps) {
+function ProjectDetails({ data, selection, onSelect, onOpenProject }: DetailsProps) {
   const pr = data.projects.find((x) => x.id === selection.id);
   if (!pr) return <p className="gp-muted">Project not found.</p>;
   const s = summarizeProjects(data).get(pr.id)!;
@@ -354,7 +355,7 @@ function ProjectDetails({ data, selection, onSelect }: DetailsProps) {
           ))}
         </ul>
       </section>
-      <MessageBar intent="info" layout="multiline"><MessageBarBody>The project workspace (RAID log and spending, with approvals) is the next screen to build.</MessageBarBody></MessageBar>
+      <div className="gp-actions"><Button appearance="primary" onClick={() => onOpenProject(pr.id)}>Open project</Button></div>
     </div>
   );
 }

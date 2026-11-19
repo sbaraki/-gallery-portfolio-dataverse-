@@ -76,9 +76,11 @@ AGENTS.md                  this file — start here
 code-app/                  THE APP: React/TS/Fluent code app (see code-app/README.md)
   src/domain/stageGate.ts  stage-gate rules: gate assessment, locks, forecasts, cascade, decisions (pure, tested)
   src/domain/roadmap.ts    roadmap rows + time scale (pure)
+  src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
+  src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
   src/dataverse.js         Dataverse adapter (10 muse_ tables), Node-tested with a fake SDK client
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
-  src/ui/                  App shell, Timeline, DecisionsStrip, Details panel, DecisionDialog, styles.css
+  src/ui/                  App shell + hash routes; RoadmapScreen, ProjectScreen, PortfolioScreen; dialogs; styles.css
   tests/                   node --test (.ts runs via type stripping)
 app/                       legacy standalone Gantt app, zero-dependency (see app/README.md)
   src/timelineMath.js      timeline geometry (parity with pcf/.../timelineMath.ts)

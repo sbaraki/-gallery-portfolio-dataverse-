@@ -27,3 +27,15 @@ export const CRITERION_LABEL: Record<number, string> = {
 /** Work is under way or done: what a locked phase may not be. */
 export const isStartedStatus = (s: number | undefined): boolean =>
   s === RecordStatus.InProgress || s === RecordStatus.AtRisk || s === RecordStatus.Complete;
+
+export const RAID_TYPE_LABEL: Record<number, string> = {
+  [RaidType.Risk]: "Risk", [RaidType.Action]: "Action", [RaidType.Issue]: "Issue", [RaidType.Decision]: "Decision"
+};
+export const RAID_STATUS_LABEL: Record<number, string> = {
+  [RaidStatus.Open]: "Open", [RaidStatus.InProgress]: "In progress", [RaidStatus.Closed]: "Closed"
+};
+export const PRIORITY_LABEL: Record<number, string> = { [Priority.High]: "High", [Priority.Medium]: "Medium", [Priority.Low]: "Low" };
+export const BUDGET_LINE_LABEL: Record<number, string> = {
+  100000000: "Fabrication & casework", 100000001: "AV & media", 100000002: "Art handling & logistics",
+  100000003: "Interpretation & graphics", 100000004: "Insurance", 100000005: "Conservation", 100000006: "Other"
+};

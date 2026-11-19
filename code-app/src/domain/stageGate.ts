@@ -13,7 +13,7 @@
  */
 import { CriterionStatus, GateDecisionValue, GateStatus, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addDays, daysBetween, fmtDay, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
-import type { Gallery, Gate, GateCriterion, GateDecision, ISODay, Phase, Portfolio } from "./types.ts";
+import type { Collection, Gallery, Gate, GateCriterion, GateDecision, ISODay, Phase, Portfolio } from "./types.ts";
 
 /* ------------------------------------------------------------------ gates */
 
@@ -235,12 +235,12 @@ function shiftWorkdays(d: ISODay, n: number): ISODay {
 
 /** A change to one record, with what it replaces so it can be undone. */
 export interface Patch<T = Record<string, unknown>> {
-  collection: "phases" | "gates" | "galleries" | "gateCriteria" | "gateDecisions" | "projects";
+  collection: Collection;
   id: string;
   set: Partial<T>;
   prev: Partial<T>;
 }
-export interface NewRecord { collection: "gateDecisions" | "gateCriteria" | "phases"; record: Record<string, unknown> & { id: string } }
+export interface NewRecord { collection: Collection; record: Record<string, unknown> & { id: string } }
 
 export interface Refusal { ok: false; reason: string }
 export interface Changes { ok: true; patches: Patch[]; creates: NewRecord[]; summary: string[] }

@@ -1,0 +1,207 @@
+/**
+ * Project rules: RAID, spending and health. Pure, unit-tested (tests/project.test.ts).
+ *
+ * Spending terms (adapted from exhibition-pmo docs/spending-terms.md to the muse_ expense model):
+ * - Committed: approved requests (status Approved). Committed is the internal spending approval.
+ * - In approval: Submitted or In review requests. Returned requests count for nothing.
+ * - Remaining: Budget − Committed. Potential: Committed + In approval.
+ * Approval route (docs/roadmap.md §2): Submitted → Curator review → (≥ $5,000) Director approval → Approved.
+ * An approved request is locked against ordinary edits.
+ *
+ * Health (exhibition-pmo docs/health-rules.md, adapted):
+ * - Budget: no budget → unassessed; Committed > Budget → Off track; Committed ≥ 90% of Budget or Potential > Budget →
+ *   At risk; else On track. Complete projects are Done.
+ * - Schedule: the larger of late items and RAID alerts: 0 On track, 1–2 At risk, 3+ Off track.
+ *   Late items: the project's end has passed and it isn't complete.
+ * - RAID alert: an open High risk or issue, or an open action or decision past its due date.
+ */
+import { ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
+import type { Outcome, Patch } from "./stageGate.ts";
+import type { Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
+
+export const DIRECTOR_THRESHOLD = 5000;
+
+/* ------------------------------------------------------------------ RAID */
+
+export const isOpenRaid = (r: RaidItem) => r.status !== RaidStatus.Closed;
+export const isOverdueRaid = (r: RaidItem, today: ISODay) => isOpenRaid(r) && !!r.due && r.due < today;
+
+export function isRaidAlert(r: RaidItem, today: ISODay): boolean {
+  if (!isOpenRaid(r)) return false;
+  const type = r.type ?? RaidType.Risk;
+  if (type === RaidType.Action || type === RaidType.Decision) return isOverdueRaid(r, today);
+  return r.priority === Priority.High;
+}
+
+/** Alerts first, then open before closed, High first, soonest due, name. */
+export function sortRaid(items: RaidItem[], today: ISODay): RaidItem[] {
+  const pr = (r: RaidItem) => (r.priority === Priority.High ? 0 : r.priority === Priority.Medium ? 1 : 2);
+  return [...items].sort((a, b) =>
+    Number(isRaidAlert(b, today)) - Number(isRaidAlert(a, today)) ||
+    Number(!isOpenRaid(a)) - Number(!isOpenRaid(b)) ||
+    pr(a) - pr(b) || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name));
+}
+
+export interface RaidCounts { all: number; open: number; alerts: number; overdue: number; byType: Record<number, number> }
+
+export function raidCounts(items: RaidItem[], today: ISODay): RaidCounts {
+  const byType: Record<number, number> = {};
+  for (const r of items) if (isOpenRaid(r)) byType[r.type ?? RaidType.Risk] = (byType[r.type ?? RaidType.Risk] ?? 0) + 1;
+  return {
+    all: items.length,
+    open: items.filter(isOpenRaid).length,
+    alerts: items.filter((r) => isRaidAlert(r, today)).length,
+    overdue: items.filter((r) => isOverdueRaid(r, today)).length,
+    byType
+  };
+}
+
+export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string }
+
+/** Validate a RAID entry. Closing needs a resolution in Details (docs/roadmap.md §2). */
+export function checkRaid(input: RaidInput): string | undefined {
+  if (!input.name.trim()) return "Give the item a title.";
+  if (input.name.length > 200) return "Keep the title under 200 characters.";
+  if (input.status === RaidStatus.Closed && !input.details?.trim()) return "Closing an item needs a resolution: say how it was resolved in Details.";
+  return undefined;
+}
+
+export function saveRaid(existing: RaidItem | undefined, projectId: string, input: RaidInput, newId: () => string): Outcome {
+  const why = checkRaid(input);
+  if (why) return { ok: false, reason: why };
+  const fields = { name: input.name.trim(), type: input.type, priority: input.priority, status: input.status, due: input.due || undefined, details: input.details?.trim() || undefined };
+  if (!existing) {
+    return { ok: true, patches: [], creates: [{ collection: "raidItems", record: { id: newId(), projectId, ...fields } }], summary: [`Added “${fields.name}”.`] };
+  }
+  const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    const old = (existing as unknown as Record<string, unknown>)[k];
+    if (old !== v) { set[k] = v; prev[k] = old; }
+  }
+  if (!Object.keys(set).length) return { ok: true, patches: [], creates: [], summary: [] };
+  return { ok: true, patches: [{ collection: "raidItems", id: existing.id, set, prev }], creates: [], summary: [`Saved “${fields.name}”.`] };
+}
+
+/* -------------------------------------------------------------- spending */
+
+export const isAwaiting = (e: Expense) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview;
+export const needsDirector = (e: Pick<Expense, "amount">) => (e.amount ?? 0) >= DIRECTOR_THRESHOLD;
+
+export type ApprovalStage = "submitted" | "curator" | "director" | "approved" | "returned";
+export const STAGE_LABEL: Record<ApprovalStage, string> = {
+  submitted: "Submitted", curator: "Curator review", director: "Director approval", approved: "Approved", returned: "Returned"
+};
+
+export function stageOf(e: Expense): ApprovalStage {
+  if (e.status === ExpenseStatus.Approved) return "approved";
+  if (e.status === ExpenseStatus.Returned) return "returned";
+  if (e.status === ExpenseStatus.Submitted) return "submitted";
+  return (e.step ?? 2) >= 3 ? "director" : "curator";
+}
+
+export interface Budget {
+  budget: number;
+  committed: number;
+  inApproval: number;
+  remaining: number;
+  potential: number;
+  /** Shares of the budget, 0–100, for the meter. */
+  pctCommitted: number;
+  pctInApproval: number;
+  health: Health;
+}
+
+export type Health = "done" | "ok" | "risk" | "off" | "none";
+export const HEALTH_LABEL: Record<Health, string> = { done: "Done", ok: "On track", risk: "At risk", off: "Off track", none: "Not assessed" };
+
+export function budgetOf(budget: number | undefined, expenses: Expense[], complete = false): Budget {
+  const sum = (pred: (e: Expense) => boolean) => expenses.filter(pred).reduce((s, e) => s + (e.amount ?? 0), 0);
+  const committed = sum((e) => e.status === ExpenseStatus.Approved);
+  const inApproval = sum(isAwaiting);
+  const b = budget ?? 0;
+  const potential = committed + inApproval;
+  const pct = (v: number) => (b > 0 ? Math.min(100, (v / b) * 100) : 0);
+  const pctCommitted = pct(committed);
+  const health: Health = complete ? "done" : b <= 0 ? "none" : committed > b ? "off" : committed >= 0.9 * b || potential > b ? "risk" : "ok";
+  return { budget: b, committed, inApproval, remaining: b - committed, potential, pctCommitted, pctInApproval: Math.min(100 - pctCommitted, pct(inApproval)), health };
+}
+
+export interface ApprovalAction { key: "approve" | "return" | "resubmit"; label: string; set: Partial<Expense> }
+
+/** What an approver can do with a request, and the change each makes. */
+export function approvalActions(e: Expense): ApprovalAction[] {
+  const out: ApprovalAction[] = [];
+  const stage = stageOf(e);
+  if (stage === "submitted" || stage === "curator") {
+    out.push(needsDirector(e)
+      ? { key: "approve", label: "Approve, send to Director", set: { status: ExpenseStatus.InReview, step: 3 } }
+      : { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 4 } });
+  } else if (stage === "director") {
+    out.push({ key: "approve", label: "Director approve", set: { status: ExpenseStatus.Approved, step: 4 } });
+  }
+  if (stage === "submitted" || stage === "curator" || stage === "director") out.push({ key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } });
+  if (stage === "returned") out.push({ key: "resubmit", label: "Resubmit", set: { status: ExpenseStatus.Submitted, step: 1 } });
+  return out;
+}
+
+export function applyApproval(e: Expense, action: ApprovalAction, budget: Budget): Outcome {
+  if (action.key === "approve" && action.set.status === ExpenseStatus.Approved && budget.budget > 0 && budget.committed + (e.amount ?? 0) > budget.budget) {
+    // Allowed, but said out loud: committing past the budget makes the project Off track.
+    return { ok: true, patches: [patchExpense(e, action.set)], creates: [], summary: [`${e.name} approved. Committed now exceeds the budget.`] };
+  }
+  const verb = action.key === "approve" ? (action.set.status === ExpenseStatus.Approved ? "approved" : "sent to the Director") : action.key === "return" ? "returned" : "resubmitted";
+  return { ok: true, patches: [patchExpense(e, action.set)], creates: [], summary: [`${e.name} ${verb}.`] };
+}
+
+const patchExpense = (e: Expense, set: Partial<Expense>): Patch => ({
+  collection: "expenses", id: e.id, set, prev: Object.fromEntries(Object.keys(set).map((k) => [k, (e as unknown as Record<string, unknown>)[k]]))
+});
+
+export interface ExpenseInput { name: string; vendor?: string; budgetLine?: number; amount: number; date?: ISODay; justification?: string }
+
+/** Create a request (Submitted, step 1) or edit one that isn't approved. */
+export function saveExpense(existing: Expense | undefined, projectId: string, input: ExpenseInput, newId: () => string): Outcome {
+  if (!input.name.trim()) return { ok: false, reason: "Describe what the money is for." };
+  if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
+  if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
+  if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "An approved request is locked. Raise a new request for additional funding." };
+  if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "This request is in review. Return it before editing." };
+  const fields = { name: input.name.trim(), vendor: input.vendor?.trim() || undefined, budgetLine: input.budgetLine, amount: input.amount, date: input.date || undefined, justification: input.justification?.trim() || undefined };
+  if (!existing) {
+    return { ok: true, patches: [], creates: [{ collection: "expenses", record: { id: newId(), projectId, ...fields, status: ExpenseStatus.Submitted, step: 1 } }],
+      summary: [`Request “${fields.name}” submitted${needsDirector(fields) ? "; it needs Director approval" : ""}.`] };
+  }
+  const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    const old = (existing as unknown as Record<string, unknown>)[k];
+    if (old !== v) { set[k] = v; prev[k] = old; }
+  }
+  if (existing.status === ExpenseStatus.Returned) { set.status = ExpenseStatus.Submitted; set.step = 1; prev.status = existing.status; prev.step = existing.step; }
+  return { ok: true, patches: Object.keys(set).length ? [{ collection: "expenses", id: existing.id, set, prev }] : [], creates: [], summary: [`Saved “${fields.name}”.`] };
+}
+
+export const linesTotal = (lines: ExpenseLine[]) => (lines.length ? lines.reduce((s, l) => s + (l.amount ?? 0), 0) : undefined);
+
+/* ---------------------------------------------------------------- health */
+
+export interface ProjectView {
+  project: Project;
+  raid: RaidItem[];
+  expenses: Expense[];
+  counts: RaidCounts;
+  budget: Budget;
+  late: boolean;
+  schedule: Health;
+}
+
+export function projectView(data: Pick<Portfolio, "raidItems" | "expenses">, project: Project, today: ISODay): ProjectView {
+  const raid = sortRaid(data.raidItems.filter((r) => r.projectId === project.id), today);
+  const expenses = data.expenses.filter((e) => e.projectId === project.id)
+    .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.name.localeCompare(b.name));
+  const complete = project.status === RecordStatus.Complete;
+  const counts = raidCounts(raid, today);
+  const late = !complete && !!project.end && project.end < today;
+  const worst = Math.max(late ? 1 : 0, counts.alerts);
+  const schedule: Health = complete ? "done" : worst >= 3 ? "off" : worst >= 1 ? "risk" : "ok";
+  return { project, raid, expenses, counts, budget: budgetOf(project.budget, expenses, complete), late, schedule };
+}

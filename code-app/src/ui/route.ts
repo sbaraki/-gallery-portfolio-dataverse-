@@ -1,0 +1,51 @@
+/** Hash routes, so the Power Apps player's own URL is never touched:
+ *  #/ roadmap · #/portfolio · #/project/<id>[/raid|/spending] · #/?gate=<id> (roadmap with a gate open). */
+import { useCallback, useEffect, useState } from "react";
+
+export type ProjectTab = "overview" | "raid" | "spending";
+export type Route =
+  | { view: "roadmap"; select?: { type: "gate" | "phase" | "gallery" | "project"; id: string } }
+  | { view: "portfolio" }
+  | { view: "project"; id: string; tab: ProjectTab };
+
+export function parseRoute(hash: string): Route {
+  const [path, query = ""] = hash.replace(/^#/, "").split("?");
+  const parts = path.split("/").filter(Boolean).map(safeDecode);
+  if (parts[0] === "portfolio") return { view: "portfolio" };
+  if (parts[0] === "project" && parts[1]) {
+    const tab = parts[2] === "raid" || parts[2] === "spending" ? parts[2] : "overview";
+    return { view: "project", id: parts[1], tab };
+  }
+  const q = new URLSearchParams(query);
+  for (const type of ["gate", "phase", "gallery", "project"] as const) {
+    const id = q.get(type);
+    if (id) return { view: "roadmap", select: { type, id } };
+  }
+  return { view: "roadmap" };
+}
+
+export function formatRoute(r: Route): string {
+  if (r.view === "portfolio") return "#/portfolio";
+  if (r.view === "project") return `#/project/${encodeURIComponent(r.id)}${r.tab === "overview" ? "" : "/" + r.tab}`;
+  return r.select ? `#/?${r.select.type}=${encodeURIComponent(r.select.id)}` : "#/";
+}
+
+function safeDecode(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
+export function useRoute(): [Route, (r: Route) => void] {
+  const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
+  useEffect(() => {
+    const on = () => setRoute(parseRoute(location.hash));
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const go = useCallback((r: Route) => {
+    const h = formatRoute(r);
+    if (location.hash !== h) location.hash = h;
+    else setRoute(r);
+    window.scrollTo?.(0, 0);
+  }, []);
+  return [route, go];
+}

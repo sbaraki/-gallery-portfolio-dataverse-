@@ -8,12 +8,14 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | Path | Role |
 |---|---|
 | `src/domain/stageGate.ts` | The stage-gate rules: gate assessment (criteria → readiness, blockers, verdict), programme plan (locks, forecasts, push-forward slips, opening risk), and the edits (reschedule with cascade, phase status, record decision, criterion status) — each returns patches with undo data or a refusal with a reason. Pure; `tests/stageGate.test.ts`. |
+| `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the approval route (curator; Director from $5,000; approved requests locked), schedule and budget health. Pure; `tests/project.test.ts`. |
+| `src/domain/portfolio.ts` | Rollups per gallery and across the portfolio: totals, decisions due, openings, the approvals queue, RAID alerts. Pure. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
 | `src/domain/{types,choices,dates}.ts` | Payload types, choice values (the 100000000+ contract), working-day arithmetic. |
 | `src/dataverse.js` | Dataverse adapter: reads the 10 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
 | `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`../app/data/portfolio.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
 | `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
-| `src/ui/` | Shell (`App.tsx`), timeline, decisions strip, side panel (`Details.tsx`), decision dialog, styles. |
+| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio`, `#/project/<id>[/raid\|/spending]`, `#/?gate=<id>`), `RoadmapScreen` (timeline, decisions strip, side panel, decision dialog), `ProjectScreen`, `PortfolioScreen`, `forms.tsx` (RAID and request dialogs), styles. |
 
 ## Commands
 
@@ -36,7 +38,18 @@ URL parameters for checking by hand: `?role=member` (read-only view), `?today=20
 - **Gate panel** — state and verdict, due/forecast, what it closes and unlocks (with opening float), the exit criteria (admins set Met / Waived / Not met / Pending), the decision trail, **Record decision**.
 - **Phase panel** — planned/forecast/baseline, lock, and **Reschedule** with a live preview of what it pushes.
 
-Roles: admins change schedules, criteria and decisions; members read. Until security-role checks are wired every
+## Project page and portfolio
+
+- **Project** (`#/project/<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
+  health, and three tabs — **Overview** (budget meter, RAID counts, what needs attention), **RAID log** (filter by
+  open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
+  with counts, requests with lines; approve / return / resubmit; new and edit requests).
+- **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
+  next opening), galleries (stage and next gate, opening with float or risk, budget, RAID, health; sortable),
+  projects (money and health), the approvals queue (Director first) and RAID alerts across projects.
+
+Roles: admins change schedules, criteria, decisions and approve spending; members log RAID and raise or edit spending
+requests (project membership isn't modelled yet, so a member can work on any project). Until security-role checks are wired every
 signed-in user is treated as admin; a UI check is never the security boundary (Dataverse roles are).
 
 ## Prerequisites
