@@ -36,11 +36,15 @@ alm/
 `ConnectionReferences`). Keep placeholders until the `muse` solution exists; never commit tokens,
 client secrets or connection secrets — connection *references* (logical names) are fine.
 
-## Release flow (once the solution exists — roadmap item 1)
+## Release flow
 
-1. Create the publisher (`muse`) and an unmanaged solution with the 7 tables + 8 choices in DEV.
+1. The publisher (`muse`) and the unmanaged **`dataverse-pmo`** solution are created in DEV by
+   `scripts/ensure-solution.ps1` (run automatically by `deploy-schema.ps1`), which also adds the
+   8 choices, 7 tables, their columns and 10 relationships to the solution. The code app
+   (`pac code push -s dataversepmo`) and flows built later go into the same solution. Nothing else
+   in the environment is touched.
 2. Export unmanaged + managed zips to `alm/out/`:
-   `pac solution export --environment <DEV url> --name <SolutionName> --path alm/out/<v>.zip --managed false|true --overwrite`
+   `pac solution export --environment <DEV url> --name dataversepmo --path alm/out/<v>.zip --managed false|true --overwrite`
 3. Review the unpacked diff (`pac solution unpack`), commit, push.
 4. Import the managed zip into PROD only with explicit release authorization:
    `pac solution import --environment <PROD url> --path alm/out/<v>_managed.zip --settings-file alm/settings/prod.json --publish-changes --activate-plugins --async --max-async-wait-time 60`

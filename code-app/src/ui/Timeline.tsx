@@ -1,0 +1,280 @@
+/** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
+import { Tooltip } from "@fluentui/react-components";
+import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
+import { useEffect, type CSSProperties } from "react";
+import { RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
+import { runEnd, ticks, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import type { PhasePlan, Programme } from "../domain/stageGate.ts";
+import type { ISODay } from "../domain/types.ts";
+import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { HealthBadge } from "./bits.tsx";
+
+export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
+
+interface Props {
+  model: Model;
+  zoom: Zoom;
+  today: ISODay;
+  selection: Selection;
+  onSelect(s: Selection): void;
+  onToggleLocation(id: string): void;
+  onToggleGallery(id: string): void;
+  collapsed: Set<string>;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+}
+
+const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 52, phase: 38, run: 34, project: 32 };
+
+export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleGallery, collapsed, scrollRef }: Props) {
+  const { scale, rows } = model;
+  const t = ticks(scale, zoom);
+  const height = rows.reduce((h, r) => h + ROW_H[r.kind], 0);
+  const todayX = scale.x(today);
+  // Bring the selected item into view (e.g. after picking a card in the decisions strip).
+  useEffect(() => {
+    if (!selection) return;
+    const el = scrollRef.current?.querySelector(".is-selected");
+    el?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }, [selection, scrollRef]);
+  return (
+    <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}>
+      <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
+        <div className="gp-tl-head" role="row">
+          <div className="gp-tl-corner" role="columnheader">Gallery · phase · gate</div>
+          <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
+            <div className="gp-axis-top">
+              {t.top.map((k) => <span key={k.day} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
+            </div>
+            <div className="gp-axis-bottom">
+              {t.bottom.map((k) => <span key={k.day} className={k.major ? "is-major" : undefined} style={{ left: scale.x(k.day) }}>{k.label}</span>)}
+            </div>
+            <div className="gp-today-flag" style={{ left: todayX }}>Today</div>
+          </div>
+        </div>
+        <div className="gp-tl-body" style={{ height }}>
+          <div className="gp-grid" style={{ width: scale.width }} aria-hidden="true">
+            {t.bottom.map((k) => <i key={k.day} className={k.major ? "is-major" : undefined} style={{ left: scale.x(k.day) }} />)}
+            <b className="gp-today" style={{ left: todayX }} />
+          </div>
+          {rows.map((r, i) => (
+            <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={selection} onSelect={onSelect}
+              onToggleLocation={onToggleLocation} onToggleGallery={onToggleGallery} collapsed={collapsed} prev={rows[i - 1]} />
+          ))}
+          {!rows.length && <div className="gp-empty">Nothing matches. Clear the search or focus to see every gallery.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleGallery, collapsed, prev }: {
+  row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection): void;
+  onToggleLocation(id: string): void; onToggleGallery(id: string): void; collapsed: Set<string>; prev?: Row;
+}) {
+  const style: CSSProperties = { height: ROW_H[row.kind] };
+  const aria = { role: "row" as const, "aria-rowindex": index + 2 };
+  switch (row.kind) {
+    case "location": {
+      const open = !collapsed.has(row.location.id);
+      return (
+        <div className="gp-row gp-row-location" style={style} {...aria}>
+          <div className="gp-cell" role="rowheader">
+            <button className="gp-twisty" aria-expanded={open} onClick={() => onToggleLocation(row.location.id)}>
+              {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+              <span className="gp-dot" style={{ background: row.location.color ?? "var(--gp-muted)" }} />
+              <span className="gp-loc-name">{row.location.name}</span>
+              <span className="gp-meta">{row.galleries} {row.galleries === 1 ? "gallery" : "galleries"}</span>
+            </button>
+          </div>
+          <div className="gp-chart" role="gridcell" />
+        </div>
+      );
+    }
+    case "gallery": {
+      const p = row.programme;
+      const sel = selection?.type === "gallery" && selection.id === p.gallery.id;
+      return (
+        <div className={"gp-row gp-row-gallery" + (sel ? " is-selected" : "")} style={style} {...aria}>
+          <div className="gp-cell" role="rowheader">
+            <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + p.gallery.name}
+              onClick={() => onToggleGallery(p.gallery.id)}>
+              {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+            </button>
+            <button className="gp-namebtn" onClick={() => onSelect({ type: "gallery", id: p.gallery.id })}>
+              <span className="gp-gal-name">{p.gallery.name}</span>
+              <span className="gp-gal-sub"><HealthBadge programme={p} /> {waitingText(p, today)}</span>
+            </button>
+          </div>
+          <div className="gp-chart" role="gridcell"><GalleryLane p={p} scale={scale} onSelect={onSelect} selection={selection} /></div>
+        </div>
+      );
+    }
+    case "phase": {
+      const pl = row.plan;
+      const sel = selection?.type === "phase" && selection.id === pl.phase.id;
+      const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
+      return (
+        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
+          <div className="gp-cell" role="rowheader">
+            <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
+              <span className="gp-seq">{pl.index + 1}</span>
+              <span className="gp-phase-name">{pl.phase.name}</span>
+              {pl.locked && <Tooltip content={`Locked until ${pl.waitsOn?.label ?? "the previous gate"} passes`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
+              {pl.startedEarly && <Tooltip content="Work started before the gate ahead passed" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
+              <span className="gp-meta">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
+            </button>
+          </div>
+          <div className="gp-chart" role="gridcell">
+            <PhaseBar pl={pl} prev={prevPlan} scale={scale} onSelect={onSelect} selection={selection} />
+          </div>
+        </div>
+      );
+    }
+    case "run": {
+      const g = row.programme.gallery;
+      const o = row.programme.opening!;
+      const end = runEnd(g.opening!, g.closing);
+      const x1 = scale.x(g.opening!), x2 = scale.x(end);
+      return (
+        <div className="gp-row gp-row-run" style={style} {...aria}>
+          <div className="gp-cell" role="rowheader">
+            <span className="gp-indent gp-run-label">
+              <span className="gp-run-swatch" />Open to public
+              <span className="gp-meta">{g.closing ? fmtRange(g.opening, g.closing) : `From ${fmtDay(g.opening)} · permanent`}</span>
+            </span>
+          </div>
+          <div className="gp-chart" role="gridcell">
+            <div className={"gp-run" + (g.closing ? "" : " is-permanent") + (o.atRisk ? " is-risk" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}>
+              <span>{o.atRisk ? "Opening at risk" : "Open"}</span>
+            </div>
+            {o.lastGateForecast && !o.atRisk && o.floatDays !== undefined && o.floatDays < 15 && (
+              <span className="gp-float" style={{ left: x1 + 6 + Math.max(4, x2 - x1) }}>{o.floatDays} working days float</span>
+            )}
+          </div>
+        </div>
+      );
+    }
+    case "project": {
+      const s = row.summary;
+      const pr = s.project;
+      const sel = selection?.type === "project" && selection.id === pr.id;
+      const x1 = pr.start ? scale.x(pr.start) : 0, x2 = pr.end ? scale.x(pr.end) : x1;
+      return (
+        <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "")} style={style} {...aria}>
+          <div className="gp-cell" role="rowheader">
+            <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "project", id: pr.id })}>
+              <span className="gp-proj-kicker">Project</span>
+              <span className="gp-proj-name">{pr.name}</span>
+              {s.highRaid > 0 && <span className="gp-pill is-bad">{s.highRaid} high</span>}
+            </button>
+          </div>
+          <div className="gp-chart" role="gridcell">
+            {pr.start && pr.end && (
+              <button className={"gp-projbar" + (pr.status === RecordStatus.AtRisk ? " is-risk" : "") + (pr.status === RecordStatus.Complete ? " is-done" : "")}
+                style={{ left: x1, width: Math.max(6, x2 - x1) }} onClick={() => onSelect({ type: "project", id: pr.id })}
+                aria-label={`${pr.name}, ${fmtRange(pr.start, pr.end)}, ${RECORD_STATUS_LABEL[pr.status ?? 0] ?? ""}, ${pr.progress ?? 0}% complete`}>
+                <span className="gp-projfill" style={{ width: `${pr.progress ?? 0}%` }} />
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    }
+  }
+}
+
+function waitingText(p: Programme, today: ISODay): string {
+  const cg = p.currentGate;
+  if (cg?.gate) {
+    const a = cg.assessment!;
+    const when = a.state === "overdue" ? relDays(a.daysToDecision!) : fmtDay(cg.gateForecast ?? cg.gate.due, true);
+    return `${a.state === "hold" ? "On hold at" : "Next:"} ${cg.gate.label ?? cg.gate.name} · ${when}`;
+  }
+  const g = p.gallery;
+  if (g.opening && g.opening <= today && (!g.closing || g.closing >= today)) return "Open to public";
+  if (g.opening && g.opening > today) return `All gates passed · opens ${fmtDay(g.opening, true)}`;
+  return p.phases.length ? "All gates passed" : "No phases yet";
+}
+
+/** Gallery summary: phase segments, gate marks, the public run. */
+function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: Scale; onSelect(s: Selection): void; selection: Selection }) {
+  const g = p.gallery;
+  return (
+    <div className="gp-lane">
+      {p.phases.map((pl) => pl.forecastStart && pl.forecastEnd && (
+        <span key={pl.phase.id} className={"gp-seg " + segClass(pl)}
+          style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(pl.forecastEnd) - scale.x(pl.forecastStart)) }} />
+      ))}
+      {g.opening && (
+        <span className={"gp-seg gp-seg-run" + (g.closing ? "" : " is-permanent") + (p.opening?.atRisk ? " is-risk" : "")}
+          style={{ left: scale.x(g.opening), width: Math.max(3, scale.x(runEnd(g.opening, g.closing)) - scale.x(g.opening)) }} />
+      )}
+      {p.phases.map((pl) => pl.gate && (pl.gateForecast ?? pl.gate.due) && (
+        <GateButton key={pl.gate.id} pl={pl} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={14} onSelect={onSelect}
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} />
+      ))}
+      {p.opening?.atRisk && <span className="gp-flag" style={{ left: scale.x(g.opening!) }} title="Opening at risk" />}
+    </div>
+  );
+}
+
+const segClass = (pl: PhasePlan) =>
+  pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
+
+function PhaseBar({ pl, prev, scale, onSelect, selection }: { pl: PhasePlan; prev?: PhasePlan; scale: Scale; onSelect(s: Selection): void; selection: Selection }) {
+  if (!pl.forecastStart || !pl.forecastEnd) return null;
+  const x1 = scale.x(pl.forecastStart), x2 = scale.x(pl.forecastEnd);
+  const px1 = pl.phase.start ? scale.x(pl.phase.start) : x1, px2 = pl.phase.end ? scale.x(pl.phase.end) : x2;
+  const prevGateX = prev?.gateForecast ? scale.x(prev.gateForecast) : undefined;
+  const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;
+  const bsx = pl.phase.baselineStart ? scale.x(pl.phase.baselineStart) : px1;
+  const label = `${pl.phase.name}${pl.slip > 0 ? ` · +${pl.slip} working days` : ""}`;
+  return (
+    <>
+      {prevGateX !== undefined && x1 > prevGateX && (
+        <span className={"gp-link" + (pl.locked ? " is-locked" : "")} style={{ left: prevGateX, width: x1 - prevGateX }} aria-hidden="true" />
+      )}
+      {pl.slip > 0 && <span className="gp-ghost" style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
+      {bx !== undefined && <span className="gp-baseline" style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
+      <button className={"gp-phasebar " + segClass(pl)} style={{ left: x1, width: Math.max(6, x2 - x1) }}
+        onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
+        aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, pl.forecastEnd)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? `, forecast ${pl.slip} working days late` : ""}`}>
+        {pl.locked && <LockClosed12Regular />}
+      </button>
+      <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
+        {pl.gate ? null : label}
+      </span>
+      {pl.gate && (pl.gateForecast ?? pl.gate.due) && (
+        <GateButton pl={pl} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={18} onSelect={onSelect}
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel extra={pl.slip > 0 ? `+${pl.slip}d` : undefined} />
+      )}
+    </>
+  );
+}
+
+function GateButton({ pl, x, size, onSelect, selected, showLabel, extra }: {
+  pl: PhasePlan; x: number; size: number; onSelect(s: Selection): void; selected: boolean; showLabel?: boolean; extra?: string;
+}) {
+  const g = pl.gate!;
+  const a = pl.assessment!;
+  const label = g.label ?? g.name;
+  const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
+  const due = pl.gateForecast ?? g.due;
+  const tip = `${label} · ${g.name} — ${GATE_STATE_LABEL[a.state]}. ${a.verdict} Decision ${due ? fmtDay(due) : "undated"}${a.daysToDecision !== undefined && !a.open ? ` (${relDays(a.daysToDecision)})` : ""}.`;
+  return (
+    <>
+      <Tooltip content={tip} relationship="description" withArrow>
+        <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
+          onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={`${label} ${g.name}: ${GATE_STATE_LABEL[a.state]}`}>
+          <GateMark state={a.state} readiness={a.readiness} size={size} locked={pl.locked} />
+        </button>
+      </Tooltip>
+      {showLabel && (
+        <span className={"gp-gatelabel is-" + a.state} style={{ left: x + size / 2 + 5 }}>
+          <b>{label}</b> {detail}{extra && <em> {extra}</em>}
+        </span>
+      )}
+    </>
+  );
+}

@@ -1,5 +1,7 @@
 # GanttTimeline PCF control
 
+> **Status: shelved.** The app is a Power Apps code app now, which renders the timeline directly — no model-driven shell to embed a PCF in (docs/app-strategy.md v3). The control and its parity tests (`app/tests/parity.test.js` ↔ `timelineMath.ts`) stay in the repo in case a model-driven surface is needed later.
+
 The portfolio Gantt from `design/concept.html`, rebuilt as a React PCF control that runs inside a model-driven app: locations → galleries → projects with a gate lane (chips colored by gate status, filled by readiness %), baseline ghosts, in-bar progress, today line, and quarter/month/week zoom. Clicking a bar or gate chip opens the record's form. The control loads all four tables via the Web API; the dataset binding (Galleries) only selects the host table.
 
 ## Layout

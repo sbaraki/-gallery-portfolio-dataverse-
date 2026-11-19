@@ -1,14 +1,16 @@
 <#
 .SYNOPSIS
-  Seeds demo data (locations, galleries, gates, projects) into the Gallery Portfolio tables.
+  Seeds demo data (locations, galleries, gates, projects, RAID items, expenses, expense lines) into the Gallery Portfolio tables.
 
 .DESCRIPTION
   Reads data/seed.json (an ordered array of tagged records), creates each record
-  with `dataverse data create`, captures the returned ID, and substitutes
-  @tag@ placeholders in lookup bindings (@odata.bind) of later records.
+  (POST to its entity set with Prefer: return=representation), captures the returned
+  ID, and substitutes @tag@ placeholders in lookup bindings (@odata.bind) of later records.
+
+  Transport: browser bridge when GP_BRIDGE_TOKEN is set, else the Dataverse CLI (scripts/api.ps1).
 
   Lookups use the Web API bind syntax:
-    "muse_galleryid@odata.bind": "/muse_galleries(@gal-408@)"
+    "muse_GalleryId@odata.bind": "/muse_galleries(@gal-408@)" (navigation property = the lookup SchemaName, case-sensitive)
 
   Re-running will create duplicate records; to start over run scripts\reset-schema.ps1 (drops the tables) or delete rows manually.
 #>
@@ -19,14 +21,17 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 
 . (Join-Path $PSScriptRoot 'env.ps1')
+. (Join-Path $PSScriptRoot 'api.ps1')
+$API = '/api/data/v9.2'
 $targetUrl = Resolve-EnvUrl $Env
 Assert-DevOnly $targetUrl 'seed-data.ps1'
 Write-Host "Target environment: $targetUrl (DEV-only script)" -ForegroundColor Yellow
 
 Write-Host "== Gallery Portfolio demo data seeding ==" -ForegroundColor Cyan
+Write-Host "Transport: $(if (Test-Bridge) { 'browser bridge (GP_BRIDGE_TOKEN set)' } else { 'Dataverse CLI' })" -ForegroundColor Yellow
 
-if (-not (Get-Command dataverse -ErrorAction SilentlyContinue)) {
-  throw "Dataverse CLI not found. Install it with: npm install -g @microsoft/dataverse"
+if (-not (Test-Bridge) -and -not (Get-Command dataverse -ErrorAction SilentlyContinue)) {
+  throw "No transport: GP_BRIDGE_TOKEN not set and Dataverse CLI not found. Install @microsoft/dataverse or run the browser bridge (tools/browser-bridge/README.md)."
 }
 
 $records = Get-Content (Join-Path $root 'data\seed.json') -Raw | ConvertFrom-Json
@@ -42,11 +47,12 @@ foreach ($r in $records) {
   }
   [System.IO.File]::WriteAllText($dataFile, $bodyJson)
 
-  $out = dataverse data create --table $r.table --data-file $dataFile --return --json 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host $out
+  $resp = Invoke-Api POST "$API/$($r.table)" -BodyFile $dataFile -Headers @{ 'Prefer' = 'return=representation' }
+  if ($resp.Status -ge 400 -or $resp.Status -eq 0) {
+    Write-Host $resp.Body
     throw "Failed creating record '$($r.tag)' in $($r.table)."
   }
+  $out = $resp.Body
 
   # Capture the created record's ID: muse_galleries -> muse_galleryid, muse_expenses -> muse_expenseid, etc.
   $idField = ($r.table -replace 'ies$', 'y') -replace 's$', ''

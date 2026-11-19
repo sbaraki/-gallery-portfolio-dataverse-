@@ -82,6 +82,16 @@
         [100000005, "Conservation"],
         [100000006, "Other"]
       ]
+    },
+    {
+      "name": "muse_criterionstatus",
+      "display": "Criterion status",
+      "options": [
+        [100000000, "Pending"],
+        [100000001, "Met"],
+        [100000002, "Not met"],
+        [100000003, "Waived"]
+      ]
     }
   ],
   "tables": [
@@ -114,7 +124,9 @@
         { "schemaName": "muse_end", "displayName": "End", "type": "date" },
         { "schemaName": "muse_baselinestart", "displayName": "Baseline start", "type": "date" },
         { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
-        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 }
+        { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 },
+        { "schemaName": "muse_opening", "displayName": "Opens to public", "type": "date", "description": "First public day of the exhibition run. The schedule never moves it: a late gate shows as a risk to it." },
+        { "schemaName": "muse_closing", "displayName": "Closes to public", "type": "date", "description": "Last public day; empty for a permanent gallery." }
       ]
     },
     {
@@ -132,6 +144,22 @@
         { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
         { "schemaName": "muse_progress", "displayName": "Progress (%)", "type": "int", "min": 0, "max": 100 },
         { "schemaName": "muse_budgetapproved", "displayName": "Approved budget", "type": "money" }
+      ]
+    },
+    {
+      "schemaName": "muse_phase",
+      "displayName": "Phase",
+      "displayCollection": "Phases",
+      "entitySet": "muse_phases",
+      "description": "A stage of a gallery's programme (Design development, Fabrication, Installation). Closed by its gate; the next phase cannot start until that gate passes.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Phase" },
+      "attributes": [
+        { "schemaName": "muse_sequence", "displayName": "Sequence", "type": "int", "min": 1, "max": 99 },
+        { "schemaName": "muse_start", "displayName": "Start", "type": "date" },
+        { "schemaName": "muse_end", "displayName": "End", "type": "date" },
+        { "schemaName": "muse_baselinestart", "displayName": "Baseline start", "type": "date" },
+        { "schemaName": "muse_baselineend", "displayName": "Baseline end", "type": "date" },
+        { "schemaName": "muse_status", "displayName": "Status", "type": "choice", "optionSet": "muse_recordstatus" }
       ]
     },
     {
@@ -194,6 +222,33 @@
       "primaryName": { "schemaName": "muse_name", "displayName": "Expense line" },
       "attributes": [
         { "schemaName": "muse_lineamount", "displayName": "Line amount", "type": "money" }
+      ]
+    },
+    {
+      "schemaName": "muse_gatecriterion",
+      "displayName": "Gate criterion",
+      "displayCollection": "Gate criteria",
+      "entitySet": "muse_gatecriterions",
+      "description": "One exit criterion of a gate, with its status and evidence. Replaces the criteria memo.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Criterion" },
+      "attributes": [
+        { "schemaName": "muse_sequence", "displayName": "Sequence", "type": "int", "min": 1, "max": 99 },
+        { "schemaName": "muse_criterionstatus", "displayName": "Status", "type": "choice", "optionSet": "muse_criterionstatus" },
+        { "schemaName": "muse_evidence", "displayName": "Evidence", "type": "memo", "maxLength": 2000 }
+      ]
+    },
+    {
+      "schemaName": "muse_gatedecisionlog",
+      "displayName": "Gate decision",
+      "displayCollection": "Gate decisions",
+      "entitySet": "muse_gatedecisionlogs",
+      "description": "One recorded decision on a gate: the decision trail. Append-only by convention.",
+      "primaryName": { "schemaName": "muse_name", "displayName": "Summary" },
+      "attributes": [
+        { "schemaName": "muse_decision", "displayName": "Decision", "type": "choice", "optionSet": "muse_gatedecision" },
+        { "schemaName": "muse_decisiondate", "displayName": "Decision date", "type": "date" },
+        { "schemaName": "muse_decidedby", "displayName": "Decided by", "type": "string", "maxLength": 200 },
+        { "schemaName": "muse_rationale", "displayName": "Rationale", "type": "memo", "maxLength": 4000 }
       ]
     }
   ],
@@ -259,7 +314,7 @@
       "cascade": true
     },
     {
-      "schemaName": "SystemUser_muse_project_owner",
+      "schemaName": "muse_systemuser_project_owner",
       "referenced": "systemuser",
       "referencing": "muse_project",
       "lookupSchemaName": "muse_Owner",
@@ -269,7 +324,7 @@
       "cascade": false
     },
     {
-      "schemaName": "SystemUser_muse_gate_owner",
+      "schemaName": "muse_systemuser_gate_owner",
       "referenced": "systemuser",
       "referencing": "muse_gate",
       "lookupSchemaName": "muse_GateOwner",
@@ -279,7 +334,7 @@
       "cascade": false
     },
     {
-      "schemaName": "SystemUser_muse_raiditem_owner",
+      "schemaName": "muse_systemuser_raiditem_owner",
       "referenced": "systemuser",
       "referencing": "muse_raiditem",
       "lookupSchemaName": "muse_RaidOwner",
@@ -289,7 +344,7 @@
       "cascade": false
     },
     {
-      "schemaName": "SystemUser_muse_expense_requestedby",
+      "schemaName": "muse_systemuser_expense_requestedby",
       "referenced": "systemuser",
       "referencing": "muse_expense",
       "lookupSchemaName": "muse_RequestedBy",
@@ -297,6 +352,46 @@
       "lookupDisplay": "Requested by",
       "required": false,
       "cascade": false
+    },
+    {
+      "schemaName": "muse_gallery_phases",
+      "referenced": "muse_gallery",
+      "referencing": "muse_phase",
+      "lookupSchemaName": "muse_GalleryId",
+      "lookupLogical": "muse_galleryid",
+      "lookupDisplay": "Gallery",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_phase_gates",
+      "referenced": "muse_phase",
+      "referencing": "muse_gate",
+      "lookupSchemaName": "muse_PhaseId",
+      "lookupLogical": "muse_phaseid",
+      "lookupDisplay": "Phase",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_gate_criteria",
+      "referenced": "muse_gate",
+      "referencing": "muse_gatecriterion",
+      "lookupSchemaName": "muse_GateId",
+      "lookupLogical": "muse_gateid",
+      "lookupDisplay": "Gate",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_gate_decisionlogs",
+      "referenced": "muse_gate",
+      "referencing": "muse_gatedecisionlog",
+      "lookupSchemaName": "muse_GateId",
+      "lookupLogical": "muse_gateid",
+      "lookupDisplay": "Gate",
+      "required": true,
+      "cascade": true
     }
   ]
 }

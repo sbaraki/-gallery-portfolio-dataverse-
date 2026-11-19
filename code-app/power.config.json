@@ -1,0 +1,70 @@
+{
+  "version": "1.0",
+  "appId": "057e040a-87cf-408f-87a6-f70fcdf86d59",
+  "appDisplayName": "Gallery Portfolio",
+  "region": "prod",
+  "environmentId": "17188f6d-4198-eb4e-9baf-fcb9e49785f3",
+  "description": " ",
+  "buildPath": "./dist",
+  "buildEntryPoint": "index.html",
+  "localAppUrl": "http://localhost:3000",
+  "logoPath": "Default",
+  "connectionReferences": {},
+  "databaseReferences": {
+    "default.cds": {
+      "dataSources": {
+        "muse_locations": {
+          "entitySetName": "muse_locations",
+          "logicalName": "muse_location",
+          "isHidden": false
+        },
+        "muse_galleries": {
+          "entitySetName": "muse_galleries",
+          "logicalName": "muse_gallery",
+          "isHidden": false
+        },
+        "muse_projects": {
+          "entitySetName": "muse_projects",
+          "logicalName": "muse_project",
+          "isHidden": false
+        },
+        "muse_phases": {
+          "entitySetName": "muse_phases",
+          "logicalName": "muse_phase",
+          "isHidden": false
+        },
+        "muse_gates": {
+          "entitySetName": "muse_gates",
+          "logicalName": "muse_gate",
+          "isHidden": false
+        },
+        "muse_raiditems": {
+          "entitySetName": "muse_raiditems",
+          "logicalName": "muse_raiditem",
+          "isHidden": false
+        },
+        "muse_expenses": {
+          "entitySetName": "muse_expenses",
+          "logicalName": "muse_expense",
+          "isHidden": false
+        },
+        "muse_expenselines": {
+          "entitySetName": "muse_expenselines",
+          "logicalName": "muse_expenseline",
+          "isHidden": false
+        },
+        "muse_gatecriterions": {
+          "entitySetName": "muse_gatecriterions",
+          "logicalName": "muse_gatecriterion",
+          "isHidden": false
+        },
+        "muse_gatedecisionlogs": {
+          "entitySetName": "muse_gatedecisionlogs",
+          "logicalName": "muse_gatedecisionlog",
+          "isHidden": false
+        }
+      },
+      "environmentVariableName": ""
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Gallery Portfolio · Dataverse
 
-A museum's delivery portfolio app: **the Gantt timeline is the primary landing experience** (locations → galleries → projects with a gate lane), backed by a Dataverse schema with stage-gate governance, a project RAID log, and budget & spend-approval tracking, plus model-driven forms for record editing.
+A museum's delivery portfolio app: **the Gantt timeline is the primary landing experience** (locations → galleries → projects with a gate lane), backed by a Dataverse schema with stage-gate governance, a project RAID log, and budget & spend-approval tracking, surfaced through a Power Apps **code app** in the `dataverse-pmo` solution (see [app strategy](docs/app-strategy.md)).
 
 ## Standalone Gantt app (no Dataverse needed)
 
@@ -15,9 +15,12 @@ AGENTS.md                  Agent entry point: invariants, commands, layout, conv
 schema/model.json          Single source of truth: 8 global choices, 7 tables, 10 relationships
 alm/                       ALM scaffold: per-env settings (placeholders), deploy ledgers, release flow (alm/README.md)
 scripts/generate-schema.mjs  Compiles model.json into Web API operations (schema/generated/operations.json)
-scripts/deploy-schema.ps1    Idempotent schema deployment via the Dataverse CLI
-scripts/seed-data.ps1        Demo data: 3 sites, 6 galleries, 6 gates, 10 projects
+scripts/deploy-schema.ps1    Idempotent schema deployment + packaging into the dataverse-pmo solution
+scripts/ensure-solution.ps1  Publisher `muse` + solution dataverse-pmo + AddSolutionComponent (idempotent)
+scripts/api.ps1              Web API transport: browser bridge (GP_BRIDGE_TOKEN) or Dataverse CLI
+scripts/seed-data.ps1        Demo data: 3 sites, 6 galleries, 6 gates, 10 projects, 16 RAID items, 17 expenses (+14 lines)
 scripts/reset-schema.ps1     Tears everything down (DEV only)
+tools/browser-bridge/        Loopback bridge: reach Dataverse via a signed-in browser tab (README.md)
 data/seed.json               Ordered, tagged seed records with lookup bindings
 pcf/GanttTimeline/           React PCF control: the portfolio Gantt (landing page component)
 docs/                        Schema catalog, deployment guide, app strategy, flows spec, test plan, roadmap
@@ -36,7 +39,9 @@ cd gallery-portfolio-dataverse
 .\scripts\seed-data.ps1
 ```
 
-Then build the model-driven app (15 minutes, click-by-click): [`docs/model-app-quickstart.md`](docs/model-app-quickstart.md). The Gantt landing page is the next step after: [`pcf/GanttTimeline/README.md`](pcf/GanttTimeline/README.md).
+If the Dataverse CLI is blocked (conditional access), use the browser bridge instead: `node tools/browser-bridge/server.cjs`, inject `tools/browser-bridge/tab.js` in a signed-in tab on the DEV org origin, `export GP_BRIDGE_TOKEN=<token>` — then the same scripts run unchanged (see [`docs/deployment-guide.md`](docs/deployment-guide.md#transport-browser-bridge)).
+
+Then build the code app in the `dataverse-pmo` solution: [`docs/code-app-quickstart.md`](docs/code-app-quickstart.md) (`pac code init` + `pac code push -s dataversepmo`). The UI is the React/TypeScript code app in [`code-app/`](code-app/README.md), roadmap home with stage-gated phases.
 
 ## The schema in one screen
 
@@ -57,7 +62,7 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 - [App strategy (the Gantt is the landing)](docs/app-strategy.md)
 - [Schema catalog & ERD](docs/schema.md)
 - [Deployment guide](docs/deployment-guide.md)
-- [Model app quickstart (click-by-click)](docs/model-app-quickstart.md)
+- [Code app quickstart (pac code, dataverse-pmo solution)](docs/code-app-quickstart.md)
 - [DEV test plan](docs/dev-test-plan.md)
 - [Power Automate flow specs (notifications)](docs/flows-spec.md)
 - [Connections & licensing guide](docs/connections-guide.md)
@@ -66,4 +71,4 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 
 ## Status
 
-Schema deployable and testable in a DEV environment (deploy scripts, seed data, model app quickstart, test plan). The React Gantt PCF control is scaffolded with tested geometry; build and push it with the Power Platform CLI after the first DEV round. Not yet packaged as a Dataverse solution; see the roadmap for ALM, business rules, rollups, and real Power Automate approvals.
+Schema deployable and testable in a DEV environment (deploy scripts, seed data, code app quickstart, test plan) and packaged into the `dataverse-pmo` solution for ALM. The React Gantt PCF control is scaffolded with tested geometry but shelved in favor of the code app (docs/app-strategy.md). See the roadmap for business rules, rollups, and real Power Automate approvals.

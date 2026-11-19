@@ -1,14 +1,16 @@
 # DEV test plan
 
-Tomorrow's session: deploy, seed, build the model app, and walk the flows the concept promised. Roughly 90 minutes end to end.
+Tomorrow's session: deploy, seed, build the code app in the `dataverse-pmo` solution, and walk the flows the concept promised. Roughly 90 minutes end to end.
 
 ## 0. Deploy and seed (15 min)
 
-- [ ] `npm install -g @microsoft/dataverse`
-- [ ] `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` — ends with `Done. Created: 26`
-- [ ] `.\scripts\seed-data.ps1` — ends with `Done. Created 25 records`
-- [ ] Re-run deploy-schema.ps1: everything reports SKIP (idempotency check)
-- [ ] `.\scripts\verify-env.ps1` — all checks PASS (CLI, auth, WhoAmI, 7 tables, 8 choices, seed counts)
+Transport: Dataverse CLI, or the browser bridge when the CLI is blocked — `node tools/browser-bridge/server.cjs`, inject `tools/browser-bridge/tab.js` in a signed-in tab **on the DEV org origin** (`https://ts-htg-project-dev.crm3.dynamics.com/`, not make.powerapps.com), then `export GP_BRIDGE_TOKEN=<token>` (details: `tools/browser-bridge/README.md`, `docs/deployment-guide.md#transport-browser-bridge`).
+
+- [ ] `npm install -g @microsoft/dataverse` (CLI path only)
+- [ ] `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` — ends with `Done. Created: 26`, then `ensure-solution.ps1` packages everything into the `dataverse-pmo` solution (publisher `muse`)
+- [ ] `.\scripts\seed-data.ps1` — ends with `Done. Created 72 records`
+- [ ] Re-run deploy-schema.ps1: schema operations report SKIP, exit 0 (idempotency check)
+- [ ] `.\scripts\verify-env.ps1 -ExpectOrgId <dev-env-guid>` — all checks PASS (transport, auth, WhoAmI org id, publisher, solution + component count, 7 tables, 8 choices, seed counts)
 
 ## 1. Schema verification (10 min)
 
@@ -18,39 +20,38 @@ Tomorrow's session: deploy, seed, build the model app, and walk the flows the co
 - [ ] Relationships: open a Gallery record → related Projects and Gates appear in related tabs
 - [ ] Cascade: delete a seeded test gallery → its projects/gates/RAID/expenses go with it (try on a record you create, not seed data)
 
-## 2. Model app build (15 min)
+## 2. Code app build (per [code-app-quickstart.md](code-app-quickstart.md))
 
-Follow [model-app-quickstart.md](model-app-quickstart.md). Confirm:
-
-- [ ] Navigation groups Portfolio / Governance / Finance
-- [ ] Expense form shows the Expense Lines subgrid
-- [ ] Project form shows RAID Items and Expenses subgrids
+- [ ] `pac code init` + Dataverse data sources for the 7 tables, app associated with the `dataverse-pmo` solution via `pac code push -s dataversepmo`
+- [ ] Gantt landing renders seeded locations → galleries → projects + gate lane; badge **Live · Dataverse**
+- [ ] Record editing round-trips against Dataverse: drag a project bar, create a RAID item, create an expense with two lines and approve it, record a gate decision — press Refresh and each change comes back; the model-driven forms show the same values
+- [ ] With a read-only security role, an edit shows "Couldn't save … access denied (403)" and is rolled back
 
 ## 3. Gate decision flow (10 min)
 
-Mirrors the concept's gate decision dialog.
+In the app: Gallery 408 G3 chip → **Open gate review**.
 
-- [ ] Open Gates → "Installation readiness gate" (Gallery 408, In review, readiness 68)
-- [ ] Record a decision: Decision = Conditional go, Decision date, Decision recorded by
-- [ ] Set Gate status = Passed; save
+- [ ] "Installation readiness gate" shows In review, readiness 68, 5 exit criteria
+- [ ] Mark "Operations & maintenance manual" Met; **Set readiness from criteria** updates the meter
+- [ ] **Record decision** → Conditional go → the gate shows Passed, decision date today, recorded by your name; **Reopen for review** reverses it
 - [ ] Open the gallery record → the gate shows in the related tab with the new status
 - [ ] Optional: change Readiness % and confirm it saves in range 0-100
 
 ## 4. RAID flow (10 min)
 
-- [ ] Open Project "Install & AV integration" → RAID Items: empty (no seeded RAID items)
-- [ ] Create a new RAID item: type Risk, priority High, status Open with a due date
-- [ ] Use the "My open RAID items" view: the new item appears
-- [ ] Close it with a resolution note and watch it drop out of the open view
+- [ ] Open Project "Install & AV integration" → RAID Items: 4 seeded items (3 open, 1 closed decision)
+- [ ] Project page → **RAID log** → **New RAID item**: type Risk, priority High, status Open with a due date
+- [ ] Change its status to Closed inline; it drops below the open items
+- [ ] Model-driven "My open RAID items" view agrees (optional)
 
 ## 5. Budget & spend approval flow (20 min)
 
 Mirrors the concept's budget card and approval tracker.
 
-- [ ] Open Project "Install & AV integration": approved budget 142,000; no seeded expenses yet
-- [ ] Create a new expense: vendor, budget line Insurance, amount 5,200, status Submitted, approval step 1
-- [ ] Walk it: step 2 Curator review (status In review) → step 3 Director approval → step 4 Posted (status Approved)
-- [ ] Add two Expense Lines to the new expense and confirm they appear on the expense subgrid
+- [ ] Open Project "Install & AV integration": approved budget 142,000; 5 seeded expenses (2 approved, 3 in the approval process)
+- [ ] **Budget & spend** → **New expense request**: vendor, budget line Insurance, two line items totalling 5,200 → Submitted, step 1
+- [ ] **Approve, send to Director** (over $5,000) → In review, step 3 → **Director approve and post** → Approved, step 4; Spent and Remaining update
+- [ ] A ≤ $5,000 request posts on the curator's approval; **Return to requester** → Returned; **Resubmit** puts it back at step 1
 - [ ] Expenses pending approval view: shows your Submitted/In review expenses, not Approved ones
 
 ## 6. Reset round-trip (10 min)
@@ -58,28 +59,37 @@ Mirrors the concept's budget card and approval tracker.
 - [ ] `.\scripts\reset-schema.ps1` — all tables and choices deleted, publish OK
 - [ ] Deploy + seed again — full round-trip works from scratch
 
-## 7. Standalone Gantt app (10 min) — no Dataverse needed
+## 7. Standalone app on sample data (10 min) — no Dataverse needed
 
-Works from any static hosting of `app/`; locally: `cd app && npm run serve`.
+Works from any static hosting of `app/`; locally: `cd app && npm run serve`. Edits are kept in the
+browser (badge **Sample data**); *Export → Discard my sample edits* resets.
 
 - [ ] `node app/scripts/verify-app.mjs http://localhost:8080` — all checks PASS
-- [ ] Edit `app/data/portfolio.json` (e.g. a project's progress), press Refresh — timeline updates with no rebuild
+- [ ] **New → Project** with empty fields shows "Check 2 fields below"; fill name + gallery → card appears on the Board, survives reload
+- [ ] Drag a timeline bar → toast "… moved to …" with **Undo**; Undo restores it; Alt+→ on a focused bar moves it a day
+- [ ] Drag a Board card to Complete → status Complete, progress 100%
+- [ ] Delete a project from its Edit form → confirmation lists the RAID items/expenses that go with it
 - [ ] Timeline renders 3 sites → 6 galleries → 10 projects, gate lane with 6 chips, today line, baseline ghosts (Gallery 408, Visible Storage Gallery)
 - [ ] Zoom: Quarters / Months / Weeks re-render the header bands and gridlines
 - [ ] Collapse Main Building — 2 galleries + 3 projects hide; expand restores
 - [ ] Search "408" — only Main Building / Gallery 408 / its 2 projects + gate lane remain; Clear filter restores
 - [ ] Status chip "At risk" — at-risk rows plus their context remain
 - [ ] Click a bar → details drawer (status, dates, progress, budget); Escape closes and focus returns; click a gate chip → gate details (decision, forum, exit criteria)
-- [ ] Export CSV (23 lines: header + 16 rows + 6 gates) and JSON downloads
+- [ ] Export CSV (26 lines: header + 19 rows + 6 gates) and JSON downloads
+- [ ] **Board** tab (`#/board`): 4 status columns holding all 10 projects, portfolio KPIs (approved, spent, awaiting approval, open RAID, gates in review); "408" filter leaves 2 cards
+- [ ] Click a project bar → drawer → **Open project workspace**: Overview KPIs + "Needs attention"; **RAID log** tab with type filter chips (Mock-up & lighting pilot shows 1 overdue); **Budget & spend** tab with budget meter, 4-step approval process and the expense ledger (expand a row for line items)
+- [ ] Click the Gallery 408 bar or G3 chip → **Open gate review**: readiness 68%, 5 exit criteria (2 met · 1 not met · 2 pending), committee briefing with both projects' RAID and budget posture; a passed gate (G1 · 205) shows the recorded decision
+- [ ] Deep links survive reload (`#/project/prj-408-install/budget`, `#/gate/gate-408`); browser Back returns to the previous screen; an unknown id shows "not found"
 - [ ] Shareable URL: `?zoom=weeks&q=408` restores zoom + filter on reload
 
 ## Known limitations (by design for MVP)
 
-- Approval steps are a manual integer column; there is no Power Automate routing yet.
+- Approvals are recorded in the app (step 1–4 + status) but not routed: there is no Power Automate notification yet, and anyone with Write can approve (no role check per step).
+- Owners/assignees (systemuser lookups) aren't editable in the app yet.
 - Exit criteria are a memo, not a child table; per-criterion pass/fail tracking comes later.
 - Progress and status are set by hand; rollups come later.
 - The seed does not bind the systemuser lookups (project lead, gate owner, etc.); assign a user on a few records to test those columns.
-- No solution package: this deploys directly to the environment, not via ALM.
+- Schema deploys into its own `dataverse-pmo` solution (publisher `muse`) via `ensure-solution.ps1`, so `pac solution export` gives clean ALM packages and other apps in the environment are untouched; the code app is associated with that solution (`pac code push -s dataversepmo`, code-app-quickstart.md).
 - Dataverse CLI is preview software; if a command syntax shifts, check `dataverse api request --help`.
 
 ## Feedback to capture while testing

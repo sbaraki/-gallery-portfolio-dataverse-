@@ -7,3 +7,5 @@ pcf/*/obj/
 pcf/*/out/
 pcf/*/dist/
 alm/out/
+code-app/dist/
+.playwright-mcp/

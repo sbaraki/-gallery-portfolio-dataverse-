@@ -1,6 +1,8 @@
-/* Standalone Gantt roadmap renderer. Vanilla ES modules, no build step, no Dataverse:
- * data comes from data/portfolio.json (see scripts/from-seed.mjs), read-only in the UI —
- * to change the roadmap, edit the JSON (or the seed) and press Refresh. */
+/* Gallery Portfolio app shell: router, timeline renderer and every interaction that changes data.
+ * Vanilla ES modules, no build step. Data comes from an adapter (src/store.js contract): the local
+ * adapter (sample data/portfolio.json + edits kept in this browser) by default, or the Dataverse
+ * adapter the code app passes in (code-app/src/main.js). All writes go through mutate(): applied
+ * optimistically, saved by the adapter, rolled back with an error notice if the save fails. */
 
 import { DAY, HEAD_H, LANE_H, LEVELS, ROW_H, dt, fmtFull, unitCells, widthOf, xOf } from "./timelineMath.js";
 import { gateDecisionLabel, gateStatus, recordStatus } from "./choices.js";
@@ -9,6 +11,10 @@ import {
   agenda, applyFilters, decodeState, encodeState, galleryCode, matchingIds, relDays,
   stackTiers, statusesInUse, toCSV
 } from "./view.js";
+import { formatRoute, parseRoute, projectContext } from "./workspace.js";
+import { createScreens } from "./screens.js";
+import { COLLECTIONS, addDays, applyOp, createLocalAdapter, diff, inverseOp, isTempId, replaceId, tempId, todayIso } from "./store.js";
+import { createForms, formState, readForm } from "./forms.js";
 
 export const NAME_W = 300;
 export const NAME_W_PHONE = 148;
@@ -30,13 +36,28 @@ function attrOf(el, name) {
 export function createApp(root, opts = {}) {
   const fetchImpl = opts.fetchImpl ?? ((u) => fetch(u));
   const dataUrl = opts.dataUrl ?? "./data/portfolio.json";
+  /* Where records come from and go to (see src/store.js). A bare loadData (older hosts) is read-only. */
+  const adapter = opts.adapter
+    ?? (opts.loadData ? { kind: "custom", readOnly: true, load: opts.loadData } : createLocalAdapter({ fetchImpl, dataUrl, storage: opts.storage }));
+  const source = {
+    badge: adapter.kind === "local" ? { label: "Sample data", kind: "sample", title: "Edits are saved in this browser only" } : undefined,
+    user: undefined,
+    errorHint: "The portfolio data didn't arrive. Try again; if it keeps failing, the data file may be missing from this deployment.",
+    emptyHint: "Nothing here yet. Create a location to start your portfolio.",
+    ...(opts.source ?? {})
+  };
+  const canEdit = () => !adapter.readOnly && !state.error;
   const state = {
     data: EMPTY_DATA, loading: true, error: undefined,
     zoom: "quarters", collapsed: new Set(), selected: null, lastFocusKey: null,
-    q: "", status: undefined, phoneView: "agenda", notice: ""
+    q: "", status: undefined, phoneView: "agenda", notice: "", noticeAction: null, noticeError: false,
+    route: { screen: "timeline" }, lastTop: "timeline", raidFilter: undefined, boardQ: "",
+    dialog: null, dialogReturnKey: null, saving: 0, lastSaved: undefined, gateDraft: {}
   };
   let view = null;
   let noticeTimer = null;
+  /** tmp id -> promise of the saved id, so edits made before a create returns still reach the server. */
+  const pendingIds = new Map();
 
   if (typeof location !== "undefined" && location.search) {
     const d = decodeState(location.search);
@@ -44,6 +65,11 @@ export function createApp(root, opts = {}) {
     if (d.q) state.q = d.q;
     if (d.status !== undefined) state.status = d.status;
     if (d.collapsed) state.collapsed = d.collapsed;
+  }
+
+  if (typeof location !== "undefined" && location.hash) setRoute(parseRoute(location.hash), { quiet: true });
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", () => setRoute(parseRoute(location.hash)));
   }
 
   const mq = typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -57,8 +83,10 @@ export function createApp(root, opts = {}) {
   }
 
   function onKey(e) {
+    if (state.dialog) { if (e.key === "Escape") closeDialog(); return; }
     if (e.key === "Escape" && state.selected) { closeDrawer(); return; }
     if (state.selected || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (state.route.screen !== "timeline") return;
     const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key === "/") {
@@ -75,24 +103,204 @@ export function createApp(root, opts = {}) {
     state.loading = true; state.error = undefined;
     render();
     try {
-      const res = await fetchImpl(dataUrl);
-      if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : "?") + " loading " + dataUrl);
-      const data = validateData(normalizeData(await res.json()));
-      state.data = data; state.loading = false;
-      if (opt.manual) notify("Roadmap refreshed");
+      const data = validateData(normalizeData(await adapter.load()));
+      state.data = data; state.loading = false; state.loadedAt = Date.now();
+      if (opt.manual) notify("Portfolio refreshed");
     } catch (e) {
       state.error = String(e && e.message ? e.message : e);
+      state.errorHint = e && e.hint !== undefined ? e.hint : source.errorHint;
       state.loading = false;
     }
     render();
   }
 
-  function notify(msg) {
+  /** Transient toast. opts.action = { label, run } adds a button (Undo); opts.error keeps it up longer. */
+  function notify(msg, o = {}) {
     state.notice = msg;
+    state.noticeAction = o.action ?? null;
+    state.noticeError = !!o.error;
     if (noticeTimer) clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { state.notice = ""; noticeTimer = null; render(); }, 3500);
+    noticeTimer = setTimeout(() => { state.notice = ""; state.noticeAction = null; noticeTimer = null; render(); }, o.error ? 9000 : o.action ? 6500 : 3500);
     if (noticeTimer && typeof noticeTimer.unref === "function") noticeTimer.unref();
     render();
+  }
+
+  /* ---------------- writes ---------------- */
+
+  async function realId(id) {
+    return isTempId(id) && pendingIds.has(id) ? pendingIds.get(id) : id;
+  }
+
+  async function resolveRefs(rec) {
+    const out = { ...rec };
+    for (const [k, v] of Object.entries(out)) if (k.endsWith("Id") && isTempId(v)) out[k] = await realId(v);
+    return out;
+  }
+
+  /**
+   * Apply an op now, save it through the adapter, roll back on failure.
+   * @returns {Promise<string|undefined|false>} the saved id for creates, false when the save failed.
+   */
+  async function mutate(op, o = {}) {
+    if (!canEdit()) { notify("This view is read-only.", { error: true }); return false; }
+    let applied = op;
+    if (op.type === "create") applied = { ...op, record: { ...op.record, id: op.record.id ?? tempId(op.collection) } };
+    const inverse = o.undo === false ? null : inverseOp(state.data, applied);
+    state.data = applyOp(state.data, applied);
+    state.saving += 1;
+    if (!o.silent) render();
+    let resolve;
+    if (applied.type === "create") pendingIds.set(applied.record.id, new Promise((r) => { resolve = r; }));
+    try {
+      let savedId;
+      if (applied.type === "create") {
+        const { id: _tmp, ...rec } = applied.record;
+        const res = await adapter.create(applied.collection, await resolveRefs(rec));
+        savedId = res && res.id ? res.id : undefined;
+        if (savedId) {
+          state.data = replaceId(state.data, applied.collection, applied.record.id, savedId);
+          if (state.route.id === applied.record.id) state.route = { ...state.route, id: savedId };
+        }
+        resolve(savedId ?? applied.record.id);
+      } else if (applied.type === "update") {
+        await adapter.update(applied.collection, await realId(applied.id), await resolveRefs(applied.patch));
+      } else {
+        await adapter.remove(applied.collection, await realId(applied.id));
+      }
+      state.saving -= 1;
+      state.lastSaved = Date.now();
+      if (applied.type === "create" && !savedId) await load(); // adapter couldn't report the new id: re-read
+      if (o.message) {
+        const undo = inverse && savedId !== undefined && inverse.type === "delete" ? { ...inverse, id: savedId } : inverse;
+        notify(o.message, undo && o.undo !== false ? { action: { label: "Undo", run: () => mutate(undo, { message: "Undone", undo: false }) } } : {});
+      } else render();
+      return applied.type === "create" ? (savedId ?? applied.record.id) : undefined;
+    } catch (e) {
+      if (resolve) resolve(applied.record.id);
+      state.saving -= 1;
+      // roll back: undo this op against whatever else has changed since
+      if (inverse) state.data = applyOp(state.data, inverse);
+      else await load();
+      notify("Couldn't save: " + String(e && e.message ? e.message : e), { error: true });
+      return false;
+    }
+  }
+
+  function update(collection, id, patch, message) {
+    const cur = state.data[collection].find((r) => r.id === id);
+    const changed = cur ? diff(cur, { ...cur, ...patch }) : patch;
+    if (!Object.keys(changed).length) return Promise.resolve(undefined);
+    return mutate({ type: "update", collection, id, patch: changed }, { message });
+  }
+
+  function create(collection, record, message) {
+    return mutate({ type: "create", collection, record }, { message });
+  }
+
+  /* ---------------- dialogs ---------------- */
+
+  /** Open the create/edit form for a collection. o: { id, defaults, title, hide, submitLabel, subtitle }. */
+  function openForm(collection, o = {}) {
+    if (!canEdit()) return;
+    const returnKey = typeof document !== "undefined" ? attrOf(document.activeElement, "data-key") ?? null : null;
+    state.selected = null;
+    state.dialog = { ...formState(state.data, collection, o), title: o.title, hide: o.hide, submitLabel: o.submitLabel, subtitle: o.subtitle, after: o.after };
+    state.dialogReturnKey = returnKey;
+    render();
+    focusFirstField();
+  }
+
+  function askDelete(collection, id) {
+    if (!canEdit()) return;
+    const returnKey = state.dialog ? state.dialogReturnKey : (typeof document !== "undefined" ? attrOf(document.activeElement, "data-key") ?? null : null);
+    state.selected = null;
+    state.dialog = { kind: "confirm", collection, id };
+    state.dialogReturnKey = returnKey;
+    render();
+    const el = view && findByAttr(view.el, "data-key", "confirm-cancel");
+    if (el && typeof el.focus === "function") el.focus();
+  }
+
+  function closeDialog() {
+    const key = state.dialogReturnKey;
+    state.dialog = null;
+    state.dialogReturnKey = null;
+    render();
+    if (key) focusKey(key);
+  }
+
+  function focusFirstField() {
+    if (!view || typeof view.el.querySelector !== "function") return;
+    const f = view.el.querySelector(".gt-dialog [aria-invalid='true'], .gt-dialog input:not([disabled]), .gt-dialog select, .gt-dialog textarea");
+    if (f && typeof f.focus === "function") f.focus();
+  }
+
+  async function saveDialog(dlg) {
+    const { record, errors, lineErrors } = readForm(state.data, dlg);
+    dlg.errors = errors;
+    dlg.lineErrors = lineErrors;
+    if (Object.keys(errors).length || lineErrors.some(Boolean)) { render(); focusFirstField(); return; }
+    const label = COLLECTIONS[dlg.collection].label;
+    const lines = dlg.lines;
+    const returnKey = state.dialogReturnKey;
+    state.dialog = null;
+    state.dialogReturnKey = null;
+    render();
+    let id = dlg.id;
+    if (dlg.id) {
+      const res = await update(dlg.collection, dlg.id, record, label + " saved");
+      if (res === false) return;
+    } else {
+      id = await create(dlg.collection, record, label + " created");
+      if (id === false) return;
+    }
+    if (lines) await saveLines(id, lines, dlg.removedLines);
+    if (typeof dlg.after === "function") dlg.after(id);
+    else if (returnKey) focusKey(returnKey);
+  }
+
+  /** Expense line items: create new ones, update changed ones, delete removed ones. */
+  async function saveLines(expenseId, lines, removed) {
+    for (const lid of removed ?? []) await mutate({ type: "delete", collection: "expenseLines", id: lid }, { undo: false, silent: true });
+    for (const l of lines) {
+      const rec = { name: String(l.name).trim(), amount: l.amount, expenseId };
+      if (l.id) {
+        const cur = state.data.expenseLines.find((x) => x.id === l.id);
+        const patch = cur ? diff(cur, { ...cur, ...rec }) : rec;
+        if (Object.keys(patch).length) await mutate({ type: "update", collection: "expenseLines", id: l.id, patch }, { undo: false, silent: true });
+      } else {
+        await mutate({ type: "create", collection: "expenseLines", record: rec }, { undo: false, silent: true });
+      }
+    }
+    render();
+  }
+
+  async function confirmDelete(dlg) {
+    const rec = state.data[dlg.collection].find((r) => r.id === dlg.id);
+    const label = COLLECTIONS[dlg.collection].label;
+    state.dialog = null;
+    state.dialogReturnKey = null;
+    // leave a screen whose record is going away
+    if (state.route.id === dlg.id || (dlg.collection !== "raidItems" && dlg.collection !== "expenses" && dlg.collection !== "expenseLines" && state.route.screen !== "timeline" && state.route.screen !== "board" && !recordStillVisible(dlg))) {
+      navigate({ screen: state.lastTop ?? "timeline" });
+    }
+    await mutate({ type: "delete", collection: dlg.collection, id: dlg.id }, { message: label + " deleted" + (rec ? ": " + rec.name : "") });
+  }
+
+  function recordStillVisible(dlg) {
+    const after = applyOp(state.data, { type: "delete", collection: dlg.collection, id: dlg.id });
+    const r = state.route;
+    if (r.screen === "project") return after.projects.some((p) => p.id === r.id);
+    if (r.screen === "gate") return after.gates.some((g) => g.id === r.id);
+    return true;
+  }
+
+  /** Reset local sample edits (local adapter only). */
+  async function resetSample() {
+    if (typeof adapter.reset !== "function") return;
+    adapter.reset();
+    await load();
+    notify("Sample data restored");
   }
 
   function toggle(id) {
@@ -103,6 +311,38 @@ export function createApp(root, opts = {}) {
   }
 
   function setZoom(z) { state.zoom = z; render(); }
+
+  /** Show a screen. Updates the hash (so Back works and links can be shared) and renders now. */
+  function navigate(route) {
+    const hash = formatRoute(route);
+    if (typeof location !== "undefined" && location.hash !== hash && !(hash === "#/" && !location.hash)) {
+      location.hash = hash; // hashchange re-enters setRoute; the same-route guard makes it a no-op
+    }
+    setRoute(route);
+  }
+
+  function setRoute(route, opt = {}) {
+    const same = formatRoute(route) === formatRoute(state.route);
+    if (same && !opt.quiet) return;
+    const prev = state.route;
+    if (route.screen === "timeline" || route.screen === "board") state.lastTop = route.screen;
+    if (route.screen !== "project" || prev.id !== route.id) state.raidFilter = undefined;
+    state.route = route;
+    state.selected = null;
+    state.lastFocusKey = null;
+    if (opt.quiet) return;
+    render();
+    if (view && typeof view.el.querySelector === "function") {
+      const sameScreen = prev.screen === route.screen && prev.id === route.id;
+      const target = sameScreen ? null : view.el.querySelector(".gt-page-title");
+      if (target && typeof target.focus === "function") target.focus({ preventScroll: true });
+      const page = view.el.querySelector(".gt-page");
+      if (page && !sameScreen) page.scrollTop = 0;
+    }
+  }
+
+  function setRaidFilter(v) { state.raidFilter = v; render(); }
+  function setBoardQuery(q) { state.boardQ = q; render(); }
   function setPhoneView(v) {
     state.phoneView = v;
     render();
@@ -176,8 +416,8 @@ export function createApp(root, opts = {}) {
 
   function syncUrl() {
     if (typeof history === "undefined" || !history.replaceState || typeof location === "undefined") return;
-    const qs = encodeState({ zoom: state.zoom, q: state.q, status: state.status, collapsed: state.collapsed });
-    history.replaceState(null, "", location.pathname + qs);
+    const qs = encodeState({ zoom: state.zoom, q: state.q, status: state.status, collapsed: state.collapsed }, location.search);
+    history.replaceState(null, "", location.pathname + qs + (location.hash || ""));
   }
 
   function render() {
@@ -222,21 +462,37 @@ export function createApp(root, opts = {}) {
   }
 
   function buildView() {
-    const modal = !!state.selected;
+    const modal = !!state.selected || !!state.dialog;
     const app = h("div", { class: "gt-app" },
       h("header", { class: "gt-appbar", inert: modal },
         h("div", { class: "gt-appicon", "aria-hidden": "true" },
           h("span", { class: "gt-appicon-bar a" }), h("span", { class: "gt-appicon-bar b" }), h("span", { class: "gt-appicon-bar c" })
         ),
         h("div", { class: "gt-apptitles" },
-          h("h1", { class: "gt-apptitle", text: "Gallery Portfolio" }),
-          h("div", { class: "gt-appsub", text: "Roadmap · read-only" })
+          h("div", { class: "gt-apptitle", text: "Gallery Portfolio" }),
+          h("div", { class: "gt-appsub", text: "Portfolio delivery" })
         ),
-        h("div", { class: "gt-summary", text: datasetSummary() })
+        buildNav(),
+        h("div", { class: "gt-appbar-right" },
+          h("span", { class: "gt-savestate", role: "status", "aria-live": "polite", text: saveState() }),
+          source.badge
+            ? h("span", { class: "gt-source " + (source.badge.kind ?? ""), title: source.badge.title, text: source.badge.label })
+            : null,
+          source.user ? h("span", { class: "gt-user", title: source.user, text: source.user }) : null,
+          canEdit() && !state.loading ? newMenu() : null
+        )
       ),
-      h("main", { class: "gt-root", inert: modal }, buildToolbar(), buildBody(), buildLegend()),
+      h("main", { class: "gt-root", inert: modal }, ...buildMain()),
       buildDrawer(),
-      h("div", { class: "gt-notice" + (state.notice ? " show" : ""), role: "status", "aria-live": "polite", text: state.notice })
+      forms.dialog(),
+      h("div", { class: "gt-notice" + (state.notice ? " show" : "") + (state.noticeError ? " error" : ""), role: state.noticeError ? "alert" : "status", "aria-live": "polite" },
+        h("span", { text: state.notice }),
+        state.noticeAction
+          ? h("button", {
+              class: "gt-notice-act", "data-key": "notice-action",
+              onclick: () => { const a = state.noticeAction; state.notice = ""; state.noticeAction = null; render(); a.run(); }
+            }, state.noticeAction.label)
+          : null)
     );
     const out = { el: app, scrollEl: null, drawerEl: null, todayX: undefined };
     const sc = findByClass(app, "gt-scroll");
@@ -248,12 +504,92 @@ export function createApp(root, opts = {}) {
     return out;
   }
 
+  function saveState() {
+    if (state.saving > 0) return "Saving…";
+    if (state.lastSaved) return adapter.kind === "local" ? "Saved in this browser" : "All changes saved";
+    return "";
+  }
+
+  /** App-bar "New" menu: create any top-level record from anywhere. */
+  function newMenu() {
+    const item = (label, collection, defaults) => h("button", {
+      class: "gt-menu-item", "data-key": "new-" + collection,
+      onclick: (e) => { closeMenus(e); openForm(collection, { defaults: defaults() }); }
+    }, label);
+    const r = state.route;
+    const ctxProject = r.screen === "project" ? state.data.projects.find((p) => p.id === r.id) : undefined;
+    const ctxGallery = ctxProject ? ctxProject.galleryId : r.screen === "gate" ? state.data.gates.find((g) => g.id === r.id)?.galleryId : undefined;
+    return h("details", { class: "gt-menu gt-newmenu" },
+      h("summary", { class: "gt-btn primary", "data-key": "new", "aria-label": "New" }, h("span", { class: "gt-plus", "aria-hidden": "true" }), h("span", { class: "gt-newlabel", text: "New" })),
+      h("div", { class: "gt-menu-pop", role: "group", "aria-label": "Create" },
+        item("Project", "projects", () => ({ galleryId: ctxGallery, status: 100000000, progress: 0, start: todayIso() })),
+        item("Gate", "gates", () => ({ galleryId: ctxGallery, status: 100000000, due: addDays(todayIso(), 30) })),
+        item("Gallery", "galleries", () => ({ status: 100000000, progress: 0 })),
+        item("Location", "locations", () => ({ status: 100000000, progress: 0, color: "#3E85D6" })),
+        ctxProject ? h("div", { class: "gt-menu-sep", role: "separator" }) : null,
+        ctxProject ? item("RAID item in this project", "raidItems", () => ({ projectId: ctxProject.id, type: 100000000, priority: 100000001, status: 100000000 })) : null,
+        ctxProject ? item("Expense request in this project", "expenses", () => ({ projectId: ctxProject.id, status: 100000000, step: 1, date: todayIso() })) : null
+      ));
+  }
+
+  function closeMenus(e) {
+    const d = e && e.target && typeof e.target.closest === "function" ? e.target.closest("details") : null;
+    if (d) d.open = false;
+  }
+
+  function buildNav() {
+    const top = state.route.screen === "timeline" || state.route.screen === "board" ? state.route.screen : state.lastTop;
+    return h("nav", { class: "gt-views", "aria-label": "Views" },
+      [["timeline", "Timeline"], ["board", "Board"]].map(([k, label]) =>
+        h("a", {
+          href: formatRoute({ screen: k }), class: "gt-view" + (top === k ? " active" : ""), "data-key": "nav-" + k,
+          "aria-current": state.route.screen === k ? "page" : undefined,
+          onclick: (e) => { if (e && typeof e.preventDefault === "function") e.preventDefault(); navigate({ screen: k }); },
+          text: label
+        })));
+  }
+
+  function buildMain() {
+    const r = state.route;
+    if (typeof document !== "undefined" && "title" in document) document.title = pageTitleFor(r);
+    if (r.screen === "timeline" || state.error || (state.loading && !state.data.projects.length)) {
+      return r.screen === "timeline" ? [buildToolbar(), buildBody(), buildLegend()] : [buildBody()];
+    }
+    return [r.screen === "board" ? screens.board() : r.screen === "project" ? screens.project(r) : screens.gate(r)];
+  }
+
+  function pageTitleFor(r) {
+    const base = "Gallery Portfolio";
+    if (r.screen === "board") return "Board · " + base;
+    if (r.screen === "project") {
+      const p = state.data.projects.find((x) => x.id === r.id);
+      return (p ? p.name + " · " : "") + base;
+    }
+    if (r.screen === "gate") {
+      const g = state.data.gates.find((x) => x.id === r.id);
+      return (g ? (g.label ? g.label + " " : "") + g.name + " · " : "") + base;
+    }
+    return "Timeline · " + base;
+  }
+
+  const screens = createScreens({
+    h, state, setRaidFilter, setBoardQuery, canEdit, openForm, askDelete, update, create, render, focusKey,
+    user: () => source.user,
+    todayMs: () => dt(todayIso())
+  });
+
+  const forms = createForms({
+    h, state, render, focusKey, askDelete, confirmDelete,
+    save: saveDialog, close: closeDialog
+  });
+
   function datasetSummary() {
     const d = state.data;
     if (state.loading && !d.locations.length) return "Loading…";
     if (state.error) return "";
     return d.locations.length + " locations · " + d.galleries.length + " galleries · " +
-      d.projects.length + " projects · " + d.gates.length + " gates";
+      d.projects.length + " projects · " + d.gates.length + " gates" +
+      (source.badge && state.loadedAt && adapter.kind !== "local" ? " · updated " + new Date(state.loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "");
   }
 
   function buildToolbar() {
@@ -310,12 +646,18 @@ export function createApp(root, opts = {}) {
       ),
       h("span", { class: "gt-status", role: "status", text: summary }),
       h("div", { class: "gt-actions" },
-        h("button", { class: "gt-btn", "data-key": "refresh", onclick: () => load({ manual: true }), "aria-label": "Reload portfolio data", text: "Refresh" }),
+        h("button", {
+          class: "gt-btn", "data-key": "refresh", onclick: () => load({ manual: true }), disabled: state.loading,
+          "aria-label": "Reload portfolio data", text: state.loading ? "Loading…" : "Refresh"
+        }),
         h("details", { class: "gt-menu" },
           h("summary", { class: "gt-btn", "data-key": "export" }, h("span", { text: "Export" }), h("span", { class: "gt-caret", "aria-hidden": "true" })),
           h("div", { class: "gt-menu-pop", role: "group", "aria-label": "Export" },
             h("button", { class: "gt-menu-item", onclick: () => download("portfolio.csv", exportCSV(), "text/csv"), text: "CSV spreadsheet" }),
-            h("button", { class: "gt-menu-item", onclick: () => download("portfolio.json", exportJSON(), "application/json"), text: "JSON data" })
+            h("button", { class: "gt-menu-item", onclick: () => download("portfolio.json", exportJSON(), "application/json"), text: "JSON data" }),
+            typeof adapter.reset === "function"
+              ? h("button", { class: "gt-menu-item", "data-key": "reset-sample", onclick: (e) => { closeMenus(e); resetSample(); }, text: "Discard my sample edits" })
+              : null
           )
         )
       )
@@ -340,8 +682,8 @@ export function createApp(root, opts = {}) {
     if (state.error) {
       return h("div", { class: "gt-empty", role: "alert" },
         h("div", { class: "gt-empty-title", text: "Couldn't load the roadmap" }),
-        h("p", { class: "gt-empty-body", text: "The portfolio data didn't arrive. Try again; if it keeps failing, the data file may be missing from this deployment." }),
-        h("button", { class: "gt-btn primary", "data-key": "retry", onclick: () => load({ manual: true }), text: "Try again" }),
+        h("p", { class: "gt-empty-body", text: state.errorHint ?? source.errorHint }),
+        h("button", { class: "gt-btn primary", "data-key": "retry", onclick: () => load({ manual: true }), disabled: state.loading, text: state.loading ? "Retrying…" : "Try again" }),
         h("p", { class: "gt-empty-detail", text: "Details: " + state.error })
       );
     }
@@ -354,7 +696,8 @@ export function createApp(root, opts = {}) {
     if (!hasData) {
       return h("div", { class: "gt-empty" },
         h("div", { class: "gt-empty-title", text: "No portfolio rows yet" }),
-        h("p", { class: "gt-empty-body", text: "The data file has no locations, galleries or projects to show." })
+        h("p", { class: "gt-empty-body", text: source.emptyHint }),
+        canEdit() ? h("button", { class: "gt-btn primary", "data-key": "empty-new", onclick: () => openForm("locations", { defaults: { status: 100000000, progress: 0, color: "#3E85D6" } }), text: "New location" }) : null
       );
     }
     if (showAgenda()) return buildAgenda(rows);
@@ -499,9 +842,11 @@ export function createApp(root, opts = {}) {
           return h("button", {
             class: "gt-chip " + (GATE_CLS[g.status] ?? "upcoming"), "data-key": "gate-" + g.id,
             style: { left: px(x), top: px(top) },
-            onclick: () => select({ type: "gate", id: g.id }),
-            title: g.name + " · " + fmtFull(g.due),
-            "aria-label": aria
+            onclick: () => { if (!dragJustEnded) select({ type: "gate", id: g.id }); },
+            onpointerdown: (e) => startDrag(e, { collection: "gates", id: g.id, mode: "due", name: g.name }),
+            onkeydown: (e) => keyNudge(e, { collection: "gates", id: g.id, mode: "due", name: g.name }),
+            title: g.name + " · " + fmtFull(g.due) + (canEdit() ? " · drag to change the date" : ""),
+            "aria-label": aria + (canEdit() ? ". Alt plus arrow keys move it a day" : "")
           },
             h("span", { class: "gt-chip-fill", style: { width: (g.readiness ?? 0) + "%" } }),
             h("span", { class: "gt-chip-label", text })
@@ -509,6 +854,94 @@ export function createApp(root, opts = {}) {
         })
       )
     );
+  }
+
+  /* ---------- drag to reschedule ---------- */
+
+  let dragJustEnded = false;
+
+  /** What dragging a row's bar edits: only rows whose record has its own start and finish. */
+  function dragSpec(r, mode) {
+    const collection = r.kind === "location" ? "locations" : r.kind === "gallery" ? "galleries" : "projects";
+    const rec = state.data[collection].find((x) => x.id === r.id);
+    if (!rec || !rec.start || !rec.end) return null;
+    return { collection, id: r.id, mode, name: r.name };
+  }
+
+  function shiftPatch(spec, days) {
+    const rec = state.data[spec.collection].find((x) => x.id === spec.id);
+    if (!rec) return null;
+    if (spec.mode === "due") return { due: addDays(rec.due, days) };
+    if (spec.mode === "end") {
+      const end = addDays(rec.end, days);
+      return { end: end < rec.start ? rec.start : end };
+    }
+    return { start: addDays(rec.start, days), end: addDays(rec.end, days) };
+  }
+
+  function describePatch(spec, patch) {
+    if (patch.due) return spec.name + " moved to " + fmtFull(patch.due);
+    if (patch.start) return spec.name + " moved to " + fmtFull(patch.start) + " – " + fmtFull(patch.end);
+    return spec.name + " now finishes " + fmtFull(patch.end);
+  }
+
+  function startDrag(e, spec) {
+    if (!spec || !canEdit() || (e.button !== undefined && e.button !== 0) || typeof window === "undefined") return;
+    const el = e.currentTarget && e.currentTarget.classList?.contains("gt-handle") ? e.currentTarget.parentElement : e.currentTarget;
+    if (!el || !el.style) return;
+    const dw = LEVELS[state.zoom].dw;
+    const x0 = e.clientX, left0 = parseFloat(el.style.left) || 0, w0 = el.offsetWidth || parseFloat(el.style.width) || 0;
+    let days = 0, moved = false, tip = null;
+    const onMove = (ev) => {
+      const dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) < 4) return;
+      if (!moved) {
+        moved = true;
+        el.classList.add("dragging");
+        tip = document.createElement("span");
+        tip.className = "gt-dragtip";
+        el.parentElement?.appendChild(tip);
+      }
+      days = Math.round(dx / dw);
+      if (spec.mode === "end") el.style.width = px(Math.max(dw, w0 + days * dw));
+      else el.style.left = px(left0 + days * dw);
+      const patch = shiftPatch(spec, days);
+      if (tip && patch) {
+        tip.textContent = (days > 0 ? "+" : "") + days + "d · " + (patch.due ? fmtFull(patch.due) : patch.start ? fmtFull(patch.start) + " – " + fmtFull(patch.end) : "ends " + fmtFull(patch.end));
+        tip.style.left = px(spec.mode === "end" ? left0 + Math.max(dw, w0 + days * dw) : parseFloat(el.style.left));
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (tip) tip.remove();
+      if (!moved) return;
+      dragJustEnded = true;
+      setTimeout(() => { dragJustEnded = false; }, 0);
+      el.classList.remove("dragging");
+      const patch = days ? shiftPatch(spec, days) : null;
+      if (!patch) { render(); return; }
+      update(spec.collection, spec.id, patch, describePatch(spec, patch));
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
+  /** Keyboard rescheduling on a focused bar or chip: Alt+←/→ moves it a day (Shift: a week); Alt+[ / ] change a bar's finish. */
+  function keyNudge(e, spec) {
+    if (!spec || !canEdit() || !e.altKey) return;
+    let days = 0, mode = spec.mode;
+    if (e.key === "ArrowLeft") days = e.shiftKey ? -7 : -1;
+    else if (e.key === "ArrowRight") days = e.shiftKey ? 7 : 1;
+    else if (e.key === "[" && mode === "move") { days = -1; mode = "end"; }
+    else if (e.key === "]" && mode === "move") { days = 1; mode = "end"; }
+    if (!days) return;
+    e.preventDefault?.();
+    const s2 = { ...spec, mode };
+    const patch = shiftPatch(s2, days);
+    if (patch) update(spec.collection, spec.id, patch, describePatch(s2, patch));
   }
 
   function buildRow(r, range, dw, totalW, NW, matches) {
@@ -560,10 +993,15 @@ export function createApp(root, opts = {}) {
           ? h("button", {
               class: "gt-bar " + (summaryBar ? "summary" : "st-" + (st ? st.cls : "none")), "data-key": "bar-" + r.id,
               style: { left: px(x), width: px(Math.max(w, 6)) },
-              onclick: () => select({ type: "row", id: r.id }),
+              onclick: () => { if (!dragJustEnded) select({ type: "row", id: r.id }); },
+              onpointerdown: (e) => startDrag(e, dragSpec(r, "move")),
+              onkeydown: (e) => keyNudge(e, dragSpec(r, "move")),
               title: aria, "aria-label": aria
             },
-              h("span", { class: "gt-fill", "aria-hidden": "true", style: { width: (r.progress ?? 0) + "%" } })
+              h("span", { class: "gt-fill", "aria-hidden": "true", style: { width: (r.progress ?? 0) + "%" } }),
+              canEdit() && dragSpec(r, "end")
+                ? h("span", { class: "gt-handle", "aria-hidden": "true", onpointerdown: (e) => { e.stopPropagation?.(); startDrag(e, dragSpec(r, "end")); } })
+                : null
             )
           : null,
         label
@@ -582,14 +1020,15 @@ export function createApp(root, opts = {}) {
         item("k-gate", "Gate decision, fill = readiness"),
         item("k-today", "Today")
       ),
-      h("p", { class: "gt-keys", text: "Keys: / filter · 1–3 zoom · T today · Esc close" })
+      h("p", { class: "gt-keys", text: (canEdit() ? "Drag a bar to reschedule, its right edge to change the finish · " : "") + "Keys: / filter · 1–3 zoom · T today · Esc close" }),
+      h("span", { class: "gt-summary", text: datasetSummary() })
     );
   }
 
   function buildDrawer() {
     if (!state.selected) return null;
     const sel = state.selected;
-    let title, kind, fields;
+    let title, kind, fields, action, edit, extras = [];
     if (sel.type === "gate") {
       const g = state.data.gates.find((x) => x.id === sel.id);
       if (!g) return null;
@@ -612,6 +1051,8 @@ export function createApp(root, opts = {}) {
         fields.push(["Decision", "Not decided yet"]);
       }
       fields.push(["Forum", g.forum ?? "—"], ["Exit criteria", g.criteriaNote ?? "—"]);
+      action = { route: { screen: "gate", id: g.id }, label: "Open gate review" };
+      edit = ["gates", g.id];
     } else {
       const all = buildRows(state.data, new Set());
       const r = all.find((x) => x.id === sel.id);
@@ -637,6 +1078,20 @@ export function createApp(root, opts = {}) {
       }
       if (r.progress !== undefined) fields.push(["__progress", r.progress, "Progress"]);
       if (rec && rec.budget !== undefined) fields.push(["Approved budget", "$" + rec.budget.toLocaleString("en-US")]);
+      edit = [r.kind === "location" ? "locations" : r.kind === "gallery" ? "galleries" : "projects", r.id];
+      if (r.kind === "location") {
+        extras.push(["Add gallery", () => openForm("galleries", { defaults: { locationId: r.id, status: 100000000, progress: 0 } })]);
+      } else if (r.kind === "gallery") {
+        extras.push(["Add project", () => openForm("projects", { defaults: { galleryId: r.id, status: 100000000, progress: 0, start: todayIso() } })]);
+        extras.push(["Add gate", () => openForm("gates", { defaults: { galleryId: r.id, status: 100000000, due: addDays(todayIso(), 30) } })]);
+      }
+      if (r.kind === "project" && projectContext(state.data, r.id)) {
+        action = { route: { screen: "project", id: r.id }, label: "Open project workspace" };
+      } else if (r.kind === "gallery") {
+        const gs = state.data.gates.filter((x) => x.galleryId === r.id);
+        const open = gs.find((x) => x.status !== 100000002 && x.status !== 100000003) ?? gs[gs.length - 1];
+        if (open) action = { route: { screen: "gate", id: open.id }, label: "Open " + (open.label ? open.label + " " : "") + "gate review" };
+      }
     }
     const trap = (e) => {
       if (e.key !== "Tab" || !view || !view.drawerEl || typeof view.drawerEl.querySelectorAll !== "function") return;
@@ -681,21 +1136,39 @@ export function createApp(root, opts = {}) {
                 )
             )
           )
-        )
+        ),
+        action || (edit && canEdit())
+          ? h("div", { class: "gt-drawer-foot" },
+              edit && canEdit()
+                ? h("div", { class: "gt-drawer-acts" },
+                    h("button", { class: "gt-btn", "data-key": "drawer-edit", onclick: () => openForm(edit[0], { id: edit[1] }) }, "Edit"),
+                    extras.map(([label, fn], i) => h("button", { class: "gt-btn", "data-key": "drawer-x" + i, onclick: fn }, label)))
+                : null,
+              action
+                ? h("a", {
+                    href: formatRoute(action.route), class: "gt-btn primary", "data-key": "drawer-open",
+                    onclick: (e) => { if (e && typeof e.preventDefault === "function") e.preventDefault(); navigate(action.route); },
+                    text: action.label
+                  })
+                : null)
+          : null
       )
     );
   }
 
   return {
-    state, load, render, toggle, select, closeDrawer,
+    state, source, adapter, load, render, toggle, select, closeDrawer,
+    mutate, update, create, openForm, askDelete, closeDialog, saveDialog, confirmDelete, resetSample,
     setQuery, setStatusFilter, clearFilters, setZoom, setPhoneView,
+    navigate, setRaidFilter, setBoardQuery,
     exportCSV, exportJSON
   };
 }
 
 if (typeof document !== "undefined" && typeof window !== "undefined") {
   const root = document.getElementById("app");
-  if (root) {
+  // data-boot="external": a host page (the code app's main.js) creates the app with its own adapter.
+  if (root && root.getAttribute("data-boot") !== "external") {
     const app = createApp(root);
     app.load();
   }

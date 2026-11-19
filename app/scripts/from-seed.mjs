@@ -22,7 +22,13 @@ const out = {
   locations: [],
   galleries: [],
   projects: [],
-  gates: []
+  phases: [],
+  gates: [],
+  gateCriteria: [],
+  gateDecisions: [],
+  raidItems: [],
+  expenses: [],
+  expenseLines: []
 };
 
 for (const r of seed) {
@@ -36,14 +42,34 @@ for (const r of seed) {
       break;
     case "muse_galleries":
       out.galleries.push({
-        id: r.tag, name: d.muse_name, locationId: ref(d["muse_locationid@odata.bind"]),
+        id: r.tag, name: d.muse_name, locationId: ref(d["muse_LocationId@odata.bind"]),
         status: n(d.muse_status), start: s(d.muse_start), end: s(d.muse_end),
-        baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend), progress: n(d.muse_progress)
+        baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend), progress: n(d.muse_progress),
+        opening: s(d.muse_opening), closing: s(d.muse_closing)
+      });
+      break;
+    case "muse_phases":
+      out.phases.push({
+        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_GalleryId@odata.bind"]), sequence: n(d.muse_sequence),
+        start: s(d.muse_start), end: s(d.muse_end), baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend),
+        status: n(d.muse_status)
+      });
+      break;
+    case "muse_gatecriterions":
+      out.gateCriteria.push({
+        id: r.tag, name: d.muse_name, gateId: ref(d["muse_GateId@odata.bind"]), sequence: n(d.muse_sequence),
+        status: n(d.muse_criterionstatus), evidence: s(d.muse_evidence)
+      });
+      break;
+    case "muse_gatedecisionlogs":
+      out.gateDecisions.push({
+        id: r.tag, name: d.muse_name, gateId: ref(d["muse_GateId@odata.bind"]), decision: n(d.muse_decision),
+        date: s(d.muse_decisiondate), by: s(d.muse_decidedby), rationale: s(d.muse_rationale)
       });
       break;
     case "muse_projects":
       out.projects.push({
-        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_galleryid@odata.bind"]),
+        id: r.tag, name: d.muse_name, galleryId: ref(d["muse_GalleryId@odata.bind"]),
         status: n(d.muse_status), start: s(d.muse_start), end: s(d.muse_end),
         baselineStart: s(d.muse_baselinestart), baselineEnd: s(d.muse_baselineend),
         progress: n(d.muse_progress), budget: n(d.muse_budgetapproved)
@@ -51,14 +77,35 @@ for (const r of seed) {
       break;
     case "muse_gates":
       out.gates.push({
-        id: r.tag, name: d.muse_name, label: s(d.muse_label), galleryId: ref(d["muse_galleryid@odata.bind"]),
+        id: r.tag, name: d.muse_name, label: s(d.muse_label), galleryId: ref(d["muse_GalleryId@odata.bind"]),
+        phaseId: ref(d["muse_PhaseId@odata.bind"]),
         due: s(d.muse_scheduledate), status: n(d.muse_gatestatus), readiness: n(d.muse_readiness),
         decision: n(d.muse_gatedecision), decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby),
         forum: s(d.muse_forum), criteriaNote: s(d.muse_criterianote)
       });
       break;
+    case "muse_raiditems":
+      out.raidItems.push({
+        id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]),
+        type: n(d.muse_raidtype), priority: n(d.muse_priority), status: n(d.muse_raidstatus),
+        due: s(d.muse_duedate), details: s(d.muse_details)
+      });
+      break;
+    case "muse_expenses":
+      out.expenses.push({
+        id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]),
+        vendor: s(d.muse_vendor), budgetLine: n(d.muse_budgetline), amount: n(d.muse_amount),
+        date: s(d.muse_expensedate), status: n(d.muse_expensestatus), step: n(d.muse_approvalstep),
+        justification: s(d.muse_justification)
+      });
+      break;
+    case "muse_expenselines":
+      out.expenseLines.push({
+        id: r.tag, name: d.muse_name, expenseId: ref(d["muse_ExpenseId@odata.bind"]), amount: n(d.muse_lineamount)
+      });
+      break;
     default:
-      break; // raid items and expenses stay Dataverse-side; the roadmap app renders the timeline only
+      break;
   }
 }
 
@@ -68,6 +115,17 @@ const problems = [];
 for (const g of out.galleries) if (!locIds.has(g.locationId)) problems.push("gallery " + g.id + " -> unknown location " + g.locationId);
 for (const p of out.projects) if (!galIds.has(p.galleryId)) problems.push("project " + p.id + " -> unknown gallery " + p.galleryId);
 for (const g of out.gates) if (!galIds.has(g.galleryId)) problems.push("gate " + g.id + " -> unknown gallery " + g.galleryId);
+const phIds = new Set(out.phases.map((p) => p.id));
+const gateIds = new Set(out.gates.map((g) => g.id));
+for (const p of out.phases) if (!galIds.has(p.galleryId)) problems.push("phase " + p.id + " -> unknown gallery " + p.galleryId);
+for (const g of out.gates) if (g.phaseId && !phIds.has(g.phaseId)) problems.push("gate " + g.id + " -> unknown phase " + g.phaseId);
+for (const c of out.gateCriteria) if (!gateIds.has(c.gateId)) problems.push("criterion " + c.id + " -> unknown gate " + c.gateId);
+for (const l of out.gateDecisions) if (!gateIds.has(l.gateId)) problems.push("gate decision " + l.id + " -> unknown gate " + l.gateId);
+const prjIds = new Set(out.projects.map((p) => p.id));
+const expIds = new Set(out.expenses.map((e) => e.id));
+for (const r of out.raidItems) if (!prjIds.has(r.projectId)) problems.push("raid item " + r.id + " -> unknown project " + r.projectId);
+for (const e of out.expenses) if (!prjIds.has(e.projectId)) problems.push("expense " + e.id + " -> unknown project " + e.projectId);
+for (const l of out.expenseLines) if (!expIds.has(l.expenseId)) problems.push("expense line " + l.id + " -> unknown expense " + l.expenseId);
 if (problems.length) {
   console.error("seed.json has dangling references: " + problems.join("; "));
   process.exit(1);
@@ -79,5 +137,7 @@ const target = join(dataDir, "portfolio.json");
 writeFileSync(target, JSON.stringify(out, null, 2) + "\n");
 console.log(
   "wrote " + target + ": " + out.locations.length + " locations, " + out.galleries.length +
-  " galleries, " + out.projects.length + " projects, " + out.gates.length + " gates"
+  " galleries, " + out.phases.length + " phases, " + out.projects.length + " projects, " + out.gates.length + " gates, " +
+  out.gateCriteria.length + " criteria, " + out.gateDecisions.length + " gate decisions, " +
+  out.raidItems.length + " RAID items, " + out.expenses.length + " expenses, " + out.expenseLines.length + " expense lines"
 );

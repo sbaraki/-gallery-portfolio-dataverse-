@@ -1,0 +1,137 @@
+/** Roadmap rows and time scale. Pure: the UI renders what these return. */
+import { RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
+import { addDays, daysBetween, toMs, fromMs, DAY_MS } from "./dates.ts";
+import { indexPortfolio, planGallery, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
+import type { ISODay, Location, Portfolio, Project } from "./types.ts";
+
+export type Zoom = "month" | "quarter" | "year";
+export const PX_PER_DAY: Record<Zoom, number> = { month: 5, quarter: 1.8, year: 0.7 };
+
+export interface Scale { start: ISODay; end: ISODay; pxPerDay: number; width: number; x(d: ISODay): number }
+
+const monthStart = (d: ISODay) => d.slice(0, 7) + "-01";
+const nextMonth = (d: ISODay) => { const y = +d.slice(0, 4), m = +d.slice(5, 7); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`; };
+
+export function makeScale(dates: ISODay[], zoom: Zoom): Scale {
+  const sorted = dates.filter(Boolean).sort();
+  const start = monthStart(addDays(sorted[0], -14));
+  let end = nextMonth(addDays(sorted[sorted.length - 1], 21));
+  if (daysBetween(start, end) < 120) end = addDays(start, 120);
+  const pxPerDay = PX_PER_DAY[zoom];
+  return { start, end, pxPerDay, width: Math.round(daysBetween(start, end) * pxPerDay), x: (d) => Math.round((toMs(d) - toMs(start)) / DAY_MS * pxPerDay) };
+}
+
+export interface Tick { day: ISODay; label: string; major: boolean }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Header bands: years (or quarters) above, months (or quarters) below. */
+export function ticks(scale: Scale, zoom: Zoom): { top: Tick[]; bottom: Tick[] } {
+  const top: Tick[] = [], bottom: Tick[] = [];
+  for (let d = scale.start; d < scale.end; d = nextMonth(d)) {
+    const m = +d.slice(5, 7);
+    const y = d.slice(0, 4);
+    const quarterStart = (m - 1) % 3 === 0;
+    if (zoom === "month") {
+      if (m === 1 || d === scale.start) top.push({ day: d, label: y, major: true });
+      bottom.push({ day: d, label: MONTHS[m - 1], major: m === 1 });
+    } else if (zoom === "quarter") {
+      if (m === 1 || d === scale.start) top.push({ day: d, label: y, major: true });
+      if (quarterStart) bottom.push({ day: d, label: `Q${(m + 2) / 3}`, major: m === 1 });
+    } else {
+      if (m === 1 || d === scale.start) top.push({ day: d, label: y, major: true });
+      if (quarterStart) bottom.push({ day: d, label: `Q${(m + 2) / 3}`, major: m === 1 });
+    }
+  }
+  return { top, bottom };
+}
+
+export interface ProjectSummary { project: Project; openRaid: number; highRaid: number; approvedSpend: number; pendingSpend: number }
+
+export type Row =
+  | { kind: "location"; key: string; location: Location; galleries: number }
+  | { kind: "gallery"; key: string; programme: Programme; expanded: boolean; projects: number }
+  | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
+  | { kind: "run"; key: string; programme: Programme }
+  | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme };
+
+export type Focus = "all" | "decisions" | "risk";
+
+export interface Model {
+  rows: Row[];
+  programmes: Programme[];
+  scale: Scale;
+  total: number;
+  shown: number;
+}
+
+export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> {
+  const out = new Map<string, ProjectSummary>();
+  for (const p of data.projects) out.set(p.id, { project: p, openRaid: 0, highRaid: 0, approvedSpend: 0, pendingSpend: 0 });
+  for (const r of data.raidItems) {
+    const s = out.get(r.projectId);
+    if (!s || r.status === RaidStatus.Closed) continue;
+    s.openRaid++;
+    if (r.priority === Priority.High) s.highRaid++;
+  }
+  for (const e of data.expenses) {
+    const s = out.get(e.projectId);
+    if (!s) continue;
+    if (e.status === ExpenseStatus.Approved) s.approvedSpend += e.amount ?? 0;
+    else if (e.status !== ExpenseStatus.Returned) s.pendingSpend += e.amount ?? 0;
+  }
+  return out;
+}
+
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; search: string; focus: Focus }): Model {
+  const ix = indexPortfolio(data);
+  const programmes = data.galleries.map((g) => planGallery(g, ix, opts.today));
+  const byGallery = new Map(programmes.map((p) => [p.gallery.id, p]));
+  const summaries = summarizeProjects(data);
+  const q = opts.search.trim().toLowerCase();
+  const matches = (p: Programme) => {
+    if (opts.focus === "decisions") {
+      const a = p.currentGate?.assessment;
+      if (!a || !(a.state === "overdue" || a.state === "hold" || a.state === "due-soon" || (a.daysToDecision ?? 99) <= 45)) return false;
+    }
+    if (opts.focus === "risk" && !["risk", "watch"].includes(programmeHealth(p))) return false;
+    if (!q) return true;
+    const hay = [p.gallery.name, ...p.phases.flatMap((x) => [x.phase.name, x.gate?.name, x.gate?.label]),
+      ...data.projects.filter((x) => x.galleryId === p.gallery.id).map((x) => x.name)];
+    return hay.some((s) => s?.toLowerCase().includes(q));
+  };
+
+  const rows: Row[] = [];
+  let shown = 0;
+  const locations = [...data.locations].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name));
+  for (const loc of locations) {
+    const gals = data.galleries.filter((g) => g.locationId === loc.id)
+      .map((g) => byGallery.get(g.id)!)
+      .filter(matches)
+      .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.gallery.name.localeCompare(b.gallery.name));
+    if (!gals.length) continue;
+    rows.push({ kind: "location", key: "loc:" + loc.id, location: loc, galleries: gals.length });
+    if (opts.collapsed.has(loc.id)) { shown += gals.length; continue; }
+    for (const p of gals) {
+      shown++;
+      const projects = data.projects.filter((x) => x.galleryId === p.gallery.id)
+        .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
+      const expanded = opts.expanded.has(p.gallery.id);
+      rows.push({ kind: "gallery", key: "gal:" + p.gallery.id, programme: p, expanded, projects: projects.length });
+      if (!expanded) continue;
+      for (const plan of p.phases) rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme: p });
+      if (p.gallery.opening) rows.push({ kind: "run", key: "run:" + p.gallery.id, programme: p });
+      for (const pr of projects) rows.push({ kind: "project", key: "prj:" + pr.id, summary: summaries.get(pr.id)!, programme: p });
+    }
+  }
+
+  const dates: ISODay[] = [opts.today];
+  for (const p of programmes) {
+    for (const d of [p.start, p.end]) if (d) dates.push(d);
+    for (const pr of data.projects.filter((x) => x.galleryId === p.gallery.id)) for (const d of [pr.start, pr.end]) if (d) dates.push(d);
+  }
+  return { rows, programmes, scale: makeScale(dates, opts.zoom), total: programmes.length, shown };
+}
+
+/** Closing for drawing a permanent run: a year past opening, faded. */
+export const runEnd = (opening: ISODay, closing?: ISODay) => closing ?? fromMs(toMs(opening) + 365 * DAY_MS);

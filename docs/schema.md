@@ -9,6 +9,10 @@ erDiagram
     muse_location ||--o{ muse_gallery : "has"
     muse_gallery ||--o{ muse_project : "has"
     muse_gallery ||--o{ muse_gate : "governed by"
+    muse_gallery ||--o{ muse_phase : "runs through"
+    muse_phase |o--o| muse_gate : "closed by"
+    muse_gate ||--o{ muse_gatecriterion : "exits on"
+    muse_gate ||--o{ muse_gatedecisionlog : "decision trail"
     muse_project ||--o{ muse_raiditem : "logs"
     muse_project ||--o{ muse_expense : "spends against"
     muse_expense ||--o{ muse_expenseline : "itemizes"
@@ -39,6 +43,8 @@ erDiagram
 | muse_start / muse_end | Date only | |
 | muse_baselinestart / muse_baselineend | Date only | Baseline ghosts in the concept |
 | muse_progress | Whole number | 0-100 |
+| muse_opening | Date only | First public day. The schedule never moves it; a late last gate shows as an opening risk |
+| muse_closing | Date only | Last public day; empty for a permanent gallery |
 
 Gates hang off galleries (not projects) because a gate is the gallery's exit criterion for the whole programme of work, exactly like the concept's gate lane.
 
@@ -54,6 +60,20 @@ Gates hang off galleries (not projects) because a gate is the gallery's exit cri
 | muse_progress | Whole number | 0-100 |
 | muse_budgetapproved | Currency | The approved budget expenses draw down |
 
+### muse_phase — a stage of a gallery's programme
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | Design development · Fabrication · Installation |
+| muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
+| muse_sequence | Whole number | 1, 2, 3 — the stage-gate order |
+| muse_start / muse_end | Date only | The phase's gate is dated on its last day |
+| muse_baselinestart / muse_baselineend | Date only | |
+| muse_status | Choice | muse_recordstatus. A phase can't be started while the gate before it is undecided |
+
+Stage-gate rules (enforced in the code app, `code-app/src/domain/stageGate.ts`): phase N+1 is locked until phase N's gate
+passes (Approved or Conditional go); when a gate slips, later phases are pushed forward just enough (never pulled back);
+an undecided gate whose date has passed is forecast for today; the opening date never moves by itself.
+
 ### muse_gate — a stage-gate review on a gallery
 | Column | Type | Notes |
 |---|---|---|
@@ -68,7 +88,27 @@ Gates hang off galleries (not projects) because a gate is the gallery's exit cri
 | muse_decisiondate | Date only | |
 | muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
 | muse_forum | String (200) | Review forum and meeting slot |
-| muse_criterianote | Memo | Exit criteria checklist with pass/fail notes |
+| muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
+| muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows |
+
+### muse_gatecriterion — one exit criterion of a gate
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | e.g. "Snag list: zero critical items" |
+| muse_gateid | Lookup → muse_gate | Required, cascade delete |
+| muse_sequence | Whole number | Display order |
+| muse_criterionstatus | Choice | Pending / Met / Not met / Waived. Readiness = (met + waived) / total; Approved needs no Pending or Not met |
+| muse_evidence | Memo | |
+
+### muse_gatedecisionlog — the gate's decision trail
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | e.g. "G2 conditional go" |
+| muse_gateid | Lookup → muse_gate | Required, cascade delete |
+| muse_decision | Choice | muse_gatedecision |
+| muse_decisiondate | Date only | |
+| muse_decidedby | String (200) | Person or forum |
+| muse_rationale | Memo | Required for Conditional go, Hold and Recycle |
 
 ### muse_raiditem — a RAID log entry on a project
 | Column | Type | Notes |
@@ -115,6 +155,7 @@ Gates hang off galleries (not projects) because a gate is the gallery's exit cri
 | muse_priority | High · Medium · Low |
 | muse_expensestatus | Submitted · In review · Approved · Returned |
 | muse_budgetline | Fabrication & casework · AV & media · Art handling & logistics · Interpretation & graphics · Insurance · Conservation · Other |
+| muse_criterionstatus | Pending · Met · Not met · Waived |
 
 All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
 
@@ -128,7 +169,6 @@ All choice values start at 100000000 (the safe custom range, above Microsoft's r
 
 ## Deliberate exclusions (MVP)
 
-- No gate criteria child table yet (exit criteria are a memo on the gate; see roadmap).
 - No rollup columns yet (gallery progress could aggregate its projects).
 - No solution packaging yet (deploy is direct Web API against DEV).
 - No security roles yet (DEV testing with System Customizer).
