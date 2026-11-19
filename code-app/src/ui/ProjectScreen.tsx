@@ -13,7 +13,7 @@ import {
   applyApproval, approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
   type ProjectView
 } from "../domain/project.ts";
-import { indexPortfolio, planProject } from "../domain/stageGate.ts";
+import { gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
@@ -82,7 +82,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
           <GateMark state={cg.assessment.state} readiness={cg.assessment.readiness} size={18} />
           <span>
             <b>{project.name} is in {cg.phase.name}</b>, waiting on <b>{cg.gate.label} {cg.gate.name}</b> ·{" "}
-            {fmtDay(cg.gateForecast ?? cg.gate.due)} ({cg.assessment.daysToDecision !== undefined ? relDays(cg.assessment.daysToDecision) : "undated"}) ·{" "}
+            {(() => { const t = gateTiming(cg, today, programme)!; return t.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date)} (${t.phrase})` : t.phrase; })()} ·{" "}
             {cg.assessment.total ? `${cg.assessment.met + cg.assessment.waived}/${cg.assessment.total} criteria` : GATE_STATE_LABEL[cg.assessment.state]}
             {programme.opening?.atRisk && <em className="gp-card-risk"> · opening at risk</em>}
           </span>

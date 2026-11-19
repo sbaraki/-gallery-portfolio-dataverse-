@@ -8,7 +8,7 @@ import { CriterionStatus, GateDecisionValue, GateStatus, ProjectType, RecordStat
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, indexPortfolio, openingImpact, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion,
+  assessGate, decisionsDue, gateTiming, indexPortfolio, openingImpact, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion,
   setPhaseStatus, type Programme
 } from "../src/domain/stageGate.ts";
 
@@ -202,6 +202,48 @@ test("decisions: the preview says what the decision means for opening day", () =
   assert.ok(hold.ok);
   const expected = openingImpact(p, p.phases[3].gate!.due, false);
   if (expected) assert.equal(hold.summary.at(-1), expected);
+});
+
+test("gate timing: one date rule for every gate, and no state said twice", () => {
+  const all = data.projects.map((p) => plan(p.id));
+  const seen = new Set<string>();
+  for (const prog of all) for (const pl of prog.phases) {
+    if (!pl.gate) continue;
+    const a = pl.assessment!;
+    const t = gateTiming(pl, TODAY, prog)!;
+    seen.add(a.state);
+    // The detail never repeats the state the badge already shows.
+    assert.doesNotMatch(a.detail, /^(On hold|Decision overdue|Passed|Recycled)/, `${pl.gate.id} detail`);
+    assert.ok(a.verdict.toLowerCase().endsWith(a.detail.toLowerCase()), `${pl.gate.id} verdict ends with its detail`);
+    if (a.open) { assert.equal(t.dateLabel, "Decided"); continue; }
+    if (a.state === "hold") {
+      // Held: since when, against the date it was due — never the "forecast today" date.
+      assert.match(t.phrase, /^on hold since /);
+      assert.equal(t.date, pl.gate.due);
+      assert.notEqual(t.dateLabel, "Forecast");
+    } else if (a.state === "overdue") {
+      assert.equal(t.dateLabel, "Was due");
+      assert.equal(t.date, pl.gate.due);
+      assert.match(t.phrase, /^overdue by /);
+    } else if (pl.gateForecast && pl.gate.due && pl.gateForecast > pl.gate.due) {
+      assert.equal(t.dateLabel, "Forecast");
+      assert.equal(t.date, pl.gateForecast);
+      assert.match(t.note!, /^planned .*, pushed by /);
+    } else if (pl.gate.due) {
+      assert.equal(t.dateLabel, "Due");
+      assert.equal(t.date, pl.gate.due);
+    }
+  }
+  assert.ok(seen.has("hold"), "the seed has a held gate to check");
+});
+
+test("gate timing: a held gate past its due date reads 'was due', not a forecast", () => {
+  const prog = data.projects.map((p) => plan(p.id)).find((p) => p.currentGate?.assessment?.state === "hold")!;
+  const cg = prog.currentGate!;
+  const t = gateTiming(cg, TODAY, prog)!;
+  if (cg.gate!.due! < TODAY) assert.equal(t.dateLabel, "Was due");
+  assert.ok(cg.gateForecast! >= TODAY, "the forecast rolls to today…");
+  assert.notEqual(t.date, cg.gateForecast === cg.gate!.due ? undefined : cg.gateForecast, "…but the card never shows it as the date");
 });
 
 test("criteria: approving after every blocker is met succeeds", () => {

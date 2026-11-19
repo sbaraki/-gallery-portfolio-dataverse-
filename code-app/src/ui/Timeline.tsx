@@ -3,9 +3,9 @@ import { Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, type CSSProperties } from "react";
 import { KEY_DATE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
-import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
+import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildAxis, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
-import type { PhasePlan, Programme } from "../domain/stageGate.ts";
+import { gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { HealthBadge, keyDateClass } from "./bits.tsx";
@@ -202,7 +202,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
             </button>
           </div>
           <div className="gp-chart" role="gridcell">
-            <PhaseBar pl={pl} prev={prevPlan} scale={scale} onSelect={onSelect} selection={selection} />
+            <PhaseBar pl={pl} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection} />
           </div>
         </div>
       );
@@ -279,7 +279,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               </span>
             </button>
           </div>
-          <div className="gp-chart" role="gridcell"><GalleryLane p={p} scale={scale} onSelect={onSelect} selection={selection} /></div>
+          <div className="gp-chart" role="gridcell"><GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} /></div>
         </div>
       );
     }
@@ -290,8 +290,7 @@ function waitingText(p: Programme, today: ISODay): string {
   const cg = p.currentGate;
   if (cg?.gate) {
     const a = cg.assessment!;
-    const when = a.state === "overdue" ? relDays(a.daysToDecision!) : fmtDay(cg.gateForecast ?? cg.gate.due, true);
-    return `${a.state === "hold" ? "On hold at" : "Next:"} ${cg.gate.label ?? cg.gate.name} · ${when}`;
+    return `${a.state === "hold" ? "On hold at" : "Next:"} ${cg.gate.label ?? cg.gate.name} · ${gateTiming(cg, today, p)!.short}`;
   }
   const pr = p.project;
   if (pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today)) return "Open to public";
@@ -300,7 +299,7 @@ function waitingText(p: Programme, today: ISODay): string {
 }
 
 /** Project summary: phase segments, gate marks, the public run (exhibitions) or opening milestone. */
-function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: Scale; onSelect(s: Selection): void; selection: Selection }) {
+function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; scale: Scale; today: ISODay; onSelect(s: Selection): void; selection: Selection }) {
   const pr = p.project;
   const permanent = pr.type === ProjectType.Permanent;
   const runEndDay = pr.opening && !permanent ? runEnd(pr.opening, pr.closing) : undefined;
@@ -316,7 +315,7 @@ function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: S
           style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }} />
       )}
       {p.phases.map((pl) => pl.gate && (pl.gateForecast ?? pl.gate.due) && (
-        <GateButton key={pl.gate.id} pl={pl} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={14} onSelect={onSelect}
+        <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} />
       ))}
       {pr.opening && !p.opening?.atRisk && (
@@ -336,7 +335,7 @@ function GalleryLane({ p, scale, onSelect, selection }: { p: Programme; scale: S
 const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
 
-function PhaseBar({ pl, prev, scale, onSelect, selection }: { pl: PhasePlan; prev?: PhasePlan; scale: Scale; onSelect(s: Selection): void; selection: Selection }) {
+function PhaseBar({ pl, prev, scale, today, onSelect, selection }: { pl: PhasePlan; prev?: PhasePlan; scale: Scale; today: ISODay; onSelect(s: Selection): void; selection: Selection }) {
   if (!pl.forecastStart || !pl.forecastEnd) return null;
   const x1 = scale.x(pl.forecastStart), x2 = scale.x(pl.forecastEnd);
   const px1 = pl.phase.start ? scale.x(pl.phase.start) : x1, px2 = pl.phase.end ? scale.x(pl.phase.end) : x2;
@@ -360,22 +359,22 @@ function PhaseBar({ pl, prev, scale, onSelect, selection }: { pl: PhasePlan; pre
         {pl.gate ? null : label}
       </span>
       {pl.gate && (pl.gateForecast ?? pl.gate.due) && (
-        <GateButton pl={pl} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={18} onSelect={onSelect}
+        <GateButton pl={pl} today={today} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={18} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel extra={pl.slip > 0 ? `+${pl.slip}d` : undefined} />
       )}
     </>
   );
 }
 
-function GateButton({ pl, x, size, onSelect, selected, showLabel, extra }: {
-  pl: PhasePlan; x: number; size: number; onSelect(s: Selection): void; selected: boolean; showLabel?: boolean; extra?: string;
+function GateButton({ pl, today, x, size, onSelect, selected, showLabel, extra }: {
+  pl: PhasePlan; today: ISODay; x: number; size: number; onSelect(s: Selection): void; selected: boolean; showLabel?: boolean; extra?: string;
 }) {
   const g = pl.gate!;
   const a = pl.assessment!;
   const label = g.label ?? g.name;
   const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
-  const due = pl.gateForecast ?? g.due;
-  const tip = `${label} · ${g.name} — ${GATE_STATE_LABEL[a.state]}. ${a.verdict} Decision ${due ? fmtDay(due) : "undated"}${a.daysToDecision !== undefined && !a.open ? ` (${relDays(a.daysToDecision)})` : ""}.`;
+  const t = gateTiming(pl, today)!;
+  const tip = `${label} · ${g.name} — ${GATE_STATE_LABEL[a.state]}. ${a.detail} ${t.dateLabel} ${t.date ? fmtDay(t.date) : "undated"}${!a.open && t.date ? ` (${t.phrase})` : ""}.`;
   return (
     <>
       <Tooltip content={tip} relationship="description" withArrow>

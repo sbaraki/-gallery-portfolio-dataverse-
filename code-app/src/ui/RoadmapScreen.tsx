@@ -51,6 +51,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const scrollRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
   const canEdit = ctx.can("admin");
+  const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
+  const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
 
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus }), [data, today, zoom, collapsed, expanded, focus]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -131,26 +133,30 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             <Tab value="risk">At risk</Tab>
           </TabList>
           <span className="gp-spacer" />
-          <Tooltip content={ctx.canUndo ? `Undo: ${ctx.undoLabel}` : "Nothing to undo"} relationship="label">
-            <Button appearance="subtle" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
-          </Tooltip>
-          <Tooltip content={allExpanded ? "Collapse all projects" : "Expand all projects"} relationship="label">
-            <Button appearance="subtle" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-              onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
-          </Tooltip>
-          <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
-          {canEdit && <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject()}>New project</Button>}
-          <Dropdown size="small" aria-label="Zoom" placeholder="Zoom"
-            selectedOptions={[zoom]} onOptionSelect={(_, d) => setZoom(d.optionValue as Zoom)}>
-            {(["day", "month", "quarter", "year"] as Zoom[]).map((z) => (
-              <Option key={z} value={z} text={z[0].toUpperCase() + z.slice(1)}>{z[0].toUpperCase() + z.slice(1)}</Option>
-            ))}
-          </Dropdown>
+          {/* View: how the timeline is framed. */}
+          <div className="gp-toolgroup" role="group" aria-label="View">
+            <Tooltip content={allExpanded ? "Collapse all projects" : "Expand all projects"} relationship="label">
+              <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
+                onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
+            </Tooltip>
+            <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
+            <Dropdown size="small" className="gp-zoom" aria-label="Zoom" value={ZOOM_LABEL[zoom]}
+              selectedOptions={[zoom]} onOptionSelect={(_, d) => setZoom(d.optionValue as Zoom)}>
+              {ZOOMS.map((z) => <Option key={z} value={z} text={ZOOM_LABEL[z]}>{ZOOM_LABEL[z]}</Option>)}
+            </Dropdown>
+          </div>
+          {/* Edit: changes to the plan. */}
+          <div className="gp-toolgroup" role="group" aria-label="Edit">
+            <Tooltip content={ctx.canUndo ? `Undo: ${ctx.undoLabel}` : "Nothing to undo"} relationship="label">
+              <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
+            </Tooltip>
+            {canEdit && <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject()}>New project</Button>}
+          </div>
         </div>
         {ctx.save.kind === "error" && (
           <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>
         )}
-        {focus === "all" && <DecisionsStrip items={agenda} selection={selection} onSelect={select} />}
+        {focus === "all" && <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />}
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
           collapsed={collapsed}
           onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
@@ -185,6 +191,24 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       )}
     </div>
   );
+}
+
+const ZOOMS: Zoom[] = ["day", "month", "quarter", "year"];
+const ZOOM_LABEL: Record<Zoom, string> = { day: "Days", month: "Months", quarter: "Quarters", year: "Years" };
+
+/* The decisions strip remembers being collapsed per browser (a viewer convenience, not shared state). Until the
+   viewer chooses, it starts collapsed on short screens, where the cards would leave the timeline a few rows. */
+const STRIP_KEY = "gp.decisionsStrip";
+function initialStripCollapsed(): boolean {
+  try {
+    const v = localStorage.getItem(STRIP_KEY);
+    if (v === "collapsed") return true;
+    if (v === "open") return false;
+  } catch { /* storage blocked: fall back to the screen-height default */ }
+  return typeof window !== "undefined" && window.innerHeight < 820;
+}
+function rememberStrip(collapsed: boolean) {
+  try { localStorage.setItem(STRIP_KEY, collapsed ? "collapsed" : "open"); } catch { /* not remembered; still works */ }
 }
 
 function Legend() {

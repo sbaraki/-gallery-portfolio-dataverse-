@@ -61,7 +61,9 @@ body { background: #faf9f8; }
 .gp-header-end > * { white-space: nowrap; flex: none; }
 
 /* ----------------------------------------------------------------- layout */
-.gp-main { flex: 1; display: flex; min-height: 0; }
+/* Clip at the screen edge: Fluent's inline drawer keeps its 592px "medium" footprint for layout even when narrowed to
+   420px, which otherwise adds a page-wide horizontal scrollbar under the roadmap. Content scrolls inside its own panes. */
+.gp-main { flex: 1; display: flex; min-height: 0; overflow: clip; }
 .gp-main[hidden] { display: none; }
 .gp-work { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; gap: 10px; }
 .gp-drawer { border-left: 1px solid var(--gp-line); }
@@ -74,6 +76,34 @@ body { background: #faf9f8; }
 .gp-strip { flex: none; }
 .gp-strip-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); margin: 0 0 6px; }
 .gp-strip-title span { color: var(--gp-muted); font-weight: 400; margin-left: 4px; }
+/* The title is the disclosure: one click folds the cards into a line of chips. */
+.gp-strip-toggle {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 6px 2px 2px; margin-left: -2px; border-radius: 4px; font: inherit; color: inherit; letter-spacing: inherit;
+}
+.gp-strip-toggle:hover { background: var(--gp-subtle); color: var(--gp-text); }
+.gp-strip-toggle:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-strip-toggle svg { color: var(--gp-muted); flex: none; }
+.gp-strip.is-collapsed { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gp-strip.is-collapsed .gp-strip-title { margin: 0; flex: none; }
+.gp-strip-chips { list-style: none; margin: 0; padding: 2px; display: flex; gap: 6px; overflow-x: auto; min-width: 0; flex: 1; scrollbar-width: thin; }
+.gp-strip-chips li { display: flex; flex: none; }
+.gp-chip {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 320px;
+  padding: 0 10px 0 7px; border-radius: 14px; background: var(--gp-surface); border: 1px solid var(--gp-line); font-size: 12px;
+}
+.gp-chip:hover { background: var(--gp-hover); }
+.gp-chip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-chip.is-selected { border-color: var(--gp-brand); background: var(--gp-selected); }
+.gp-chip.is-overdue, .gp-chip.is-hold { border-color: var(--colorStatusDangerBorder1); }
+.gp-chip.is-due-soon { border-color: var(--colorStatusWarningBorder1); }
+.gp-chip-name { font-weight: 600; color: var(--gp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gp-chip .gp-card-when { margin-left: 0; }
+
+/* Toolbar groups: view controls, then edits; a hairline keeps them apart. */
+.gp-toolgroup { display: flex; align-items: center; gap: 4px; }
+.gp-toolgroup + .gp-toolgroup { padding-left: 8px; border-left: 1px solid var(--gp-line); }
+.gp-zoom.fui-Dropdown { min-width: 112px; }
 .gp-strip-list { list-style: none; margin: 0; padding: 0 0 4px; display: flex; gap: 10px; overflow-x: auto; }
 .gp-strip-list li { display: flex; }
 .gp-card {

@@ -7,10 +7,11 @@ import { useEffect, useMemo, useState } from "react";
 import {
   CRITERION_LABEL, CriterionStatus, DECISION_LABEL, PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
 } from "../domain/choices.ts";
-import { fmtDay, fmtRange, relDays } from "../domain/dates.ts";
+import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import {
-  reschedulePhase, setCriterion, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan, type Programme
+  gateTiming, reschedulePhase, setCriterion, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan,
+  type Programme
 } from "../domain/stageGate.ts";
 import type { GateCriterion, ISODay, Portfolio } from "../domain/types.ts";
 import { Fact, GateStateBadge, HealthBadge, money } from "./bits.tsx";
@@ -77,7 +78,7 @@ const CRIT_ICON: Record<number, React.ReactElement> = {
   [CriterionStatus.Pending]: <Circle16Regular className="gp-ci is-pending" />
 };
 
-function GateDetails({ ix, programmes, selection, canEdit, onSelect, apply, onDecide }: DetailsProps) {
+function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, apply, onDecide }: DetailsProps) {
   const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
   if (!found) return <p className="gp-muted">This gate isn't attached to a phase yet.</p>;
   const { plan, programme } = found;
@@ -86,7 +87,7 @@ function GateDetails({ ix, programmes, selection, canEdit, onSelect, apply, onDe
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const next = programme.phases[plan.index + 1];
-  const moved = plan.gateForecast && g.due && plan.gateForecast !== g.due;
+  const t = gateTiming(plan, today, programme)!;
   const setC = (c: GateCriterion, status: number) => {
     const out = setCriterion(c, status);
     if (out.ok) apply(`${c.name}: ${CRITERION_LABEL[status]}`, out);
@@ -95,7 +96,8 @@ function GateDetails({ ix, programmes, selection, canEdit, onSelect, apply, onDe
     <div className="gp-details">
       <div className="gp-verdict">
         <GateStateBadge a={a} />
-        <MessageBar intent={MSG_INTENT[a.tone]} layout="multiline"><MessageBarBody>{a.verdict}</MessageBarBody></MessageBar>
+        {/* The badge names the state; the bar says only what follows from it. */}
+        <MessageBar intent={MSG_INTENT[a.tone]} layout="multiline"><MessageBarBody>{a.detail}</MessageBarBody></MessageBar>
       </div>
       {plan.locked && (
         <MessageBar intent="warning" icon={<LockClosed16Regular />}>
@@ -103,8 +105,11 @@ function GateDetails({ ix, programmes, selection, canEdit, onSelect, apply, onDe
         </MessageBar>
       )}
       <dl className="gp-facts">
-        <Fact label="Decision due">{fmtDay(g.due)}{!a.open && a.daysToDecision !== undefined && <span className={"gp-rel is-" + a.state}> · {relDays(a.daysToDecision)}</span>}</Fact>
-        {moved && !a.open && <Fact label="Forecast">{fmtDay(plan.gateForecast)} <span className="gp-muted">(pushed by the gate before it)</span></Fact>}
+        <Fact label={t.dateLabel}>
+          {t.date ? fmtDay(t.date) : "Undated"}
+          {!a.open && t.date && <span className={"gp-rel is-" + a.state}> · {t.phrase}</span>}
+          {t.note && <span className="gp-muted"> ({t.note})</span>}
+        </Fact>
         {g.forum && <Fact label="Forum">{g.forum}</Fact>}
         <Fact label="Closes">
           <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: plan.phase.id })}>{plan.phase.name}</button>
@@ -296,7 +301,7 @@ function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenPr
 
 /* --------------------------------------------------------------- project */
 
-function ProjectDetails({ data, ix, programmes, selection, canEdit, onSelect, apply, onOpenProject }: DetailsProps) {
+function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSelect, apply, onOpenProject }: DetailsProps) {
   const pr = data.projects.find((x) => x.id === selection.id);
   const programme = programmes.find((p) => p.project.id === pr?.id);
   const g = pr ? data.galleries.find((x) => x.id === pr.galleryId) : undefined;
@@ -347,7 +352,7 @@ function ProjectDetails({ data, ix, programmes, selection, canEdit, onSelect, ap
                 {pl.gate && pl.assessment && (
                   <button className="gp-step-gate" onClick={() => onSelect({ type: "gate", id: pl.gate!.id })}>
                     <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={16} locked={pl.locked} />
-                    <span><b>{pl.gate.label}</b> {pl.gate.name}<span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {fmtDay(pl.gateForecast ?? pl.gate.due, true)}</span></span>
+                    <span><b>{pl.gate.label}</b> {pl.gate.name}<span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {gateTiming(pl, today, programme)!.short}</span></span>
                   </button>
                 )}
               </li>

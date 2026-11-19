@@ -5,6 +5,7 @@ import { Fragment, useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, ProjectType, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
+import { gateTiming } from "../domain/stageGate.ts";
 import { applyApproval, approvalActions, budgetOf, stageOf, STAGE_LABEL, type Budget } from "../domain/project.ts";
 import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
@@ -235,7 +236,7 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
           <button className="gp-link-btn gp-gatecell" onClick={(e) => { e.stopPropagation(); ctx.go({ view: "roadmap", select: { type: "gate", id: next.gate!.id } }); }}>
             <GateMark state={a.state} readiness={a.readiness} size={14} />
             <span><span className="gp-cell-main">{g.stage ?? next.phase.name} · {next.gate.label}</span>
-              <span className={"gp-cell-sub is-" + a.state}>{GATE_STATE_LABEL[a.state]} · {fmtDay(next.gateForecast ?? next.gate.due, true)}{a.total ? ` · ${a.met + a.waived}/${a.total}` : ""}</span></span>
+              <span className={"gp-cell-sub is-" + a.state}>{GATE_STATE_LABEL[a.state]} · {gateTiming(next, ctx.today, gates[0].project.programme)!.short}{a.total ? ` · ${a.met + a.waived}/${a.total}` : ""}</span></span>
           </button>
         ) : <span className="gp-cell-sub">All gates passed</span>}
       </TableCell>

@@ -315,12 +315,21 @@ Fluent `Button` as shipped: refined and restrained.
   because gate names repeat across projects.
 - **KPI tile:** panel styling, 12px 14px padding, 12px muted label over a 28px figure; clickable tiles get hover tone.
 
+- **Decisions-due strip:** the title is a disclosure. Collapsed, the same gates sit on one line as 28px chips (gate
+  mark, exhibition, the timing phrase in its state colour), still one click to the gate. It remembers the viewer's
+  choice per browser and starts collapsed on screens under 820px tall, so the timeline keeps the room.
+- **Gate timing:** every surface says a gate's date one way (`gateTiming` in `stageGate.ts`): decided on…, on hold
+  since… against "was due", overdue by… against "was due", or a forecast with "planned …, pushed by G…". Never show
+  the rolled-to-today forecast of an overdue or held gate as its date. Next to a state badge, show the assessment's
+  `detail`, not the verdict, so the state is not said twice.
+
 ### Inputs / Fields
 Fluent `Input`, `Dropdown`, `Field`, `Combobox` as shipped (4px radius, bottom-accent focus). Criterion status
 dropdowns colour their value text by state (met green, not met red, waived amber ink).
 
 ### Navigation
-Header `TabList` (small) for Roadmap / Portfolio; Settings is not a tab but the gear, which turns secondary while open.
+The Roadmap toolbar groups its controls: **view** (expand all, Today, Zoom showing its current scale) then, after a
+hairline, **edit** (Undo, New project). Header `TabList` (small) for Roadmap / Portfolio; Settings is not a tab but the gear, which turns secondary while open.
 Project pages use Fluent `Breadcrumb` and a `TabList` (Overview, Plan, RAID log, Spending) with small count badges
 (blue wash when something is due).
 

@@ -15,7 +15,7 @@
  *   A permanent project has no public run: `opening` is its single opening milestone (a permanent gate set).
  */
 import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
-import { addDays, daysBetween, fmtDay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
+import { addDays, daysBetween, fmtDay, isWorkday, maxDay, nextWorkday, relDays, rollForward, workdaysBetween } from "./dates.ts";
 import type { Collection, Gate, GateCriterion, GateDecision, ISODay, Phase, Portfolio, Project } from "./types.ts";
 
 /* ------------------------------------------------------------------ gates */
@@ -35,6 +35,8 @@ export interface GateAssessment {
   daysToDecision?: number;
   /** One line a committee member can act on. */
   verdict: string;
+  /** The verdict without the state it opens with, for places that already show the state (badge, mark). */
+  detail: string;
   tone: "success" | "warning" | "danger" | "info" | "neutral";
   latest?: GateDecision;
 }
@@ -67,27 +69,78 @@ export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: Gat
 
   if (gate.status === GateStatus.Passed) {
     const conditional = gate.decision === GateDecisionValue.Conditional;
+    const detail = conditional ? "The next phase may proceed while the conditions are met." : "The next phase may proceed.";
     return { ...base, state: conditional ? "conditional" : "passed", open: true, tone: conditional ? "warning" : "success",
-      verdict: conditional ? "Passed with conditions: the next phase may proceed while they are met." : "Passed: the next phase may proceed." };
+      verdict: `${conditional ? "Passed with conditions" : "Passed"}: ${detail[0].toLowerCase()}${detail.slice(1)}`, detail };
   }
   if (gate.status === GateStatus.Failed) {
-    return { ...base, state: "failed", open: false, tone: "danger",
-      verdict: "Recycled: the phase repeats its work and returns to this gate." };
+    const detail = "The phase repeats its work and returns to this gate.";
+    return { ...base, state: "failed", open: false, tone: "danger", verdict: `Recycled: ${detail.toLowerCase()}`, detail };
   }
   if (latest?.decision === GateDecisionValue.Hold) {
+    const detail = blockerText(base);
     return { ...base, state: "hold", open: false, tone: "danger",
-      verdict: `On hold since ${latest.date ? fmtDay(latest.date) : "the last review"}. ${blockerText(base)}` };
+      verdict: `On hold since ${latest.date ? fmtDay(latest.date) : "the last review"}. ${detail}`, detail };
   }
   const state: GateState = daysToDecision !== undefined && daysToDecision < 0 ? "overdue"
     : daysToDecision !== undefined && daysToDecision <= DUE_SOON_DAYS ? "due-soon"
       : gate.status === GateStatus.InReview ? "in-review" : "upcoming";
   const ready = total > 0 && blockers.length === 0;
-  const verdict = state === "overdue" ? `Decision overdue. ${ready ? "All criteria met: ready to decide." : blockerText(base)}`
+  const detail = state === "overdue" ? (ready ? "All criteria met: ready to decide." : blockerText(base))
     : ready ? "Ready for decision: every criterion is met or waived."
       : total === 0 ? "No exit criteria recorded yet."
         : blockerText(base);
+  const verdict = state === "overdue" ? `Decision overdue. ${detail}` : detail;
   const tone = state === "overdue" ? "danger" : ready ? "success" : state === "due-soon" ? "warning" : "info";
-  return { ...base, state, open: false, tone, verdict };
+  return { ...base, state, open: false, tone, verdict, detail };
+}
+
+/** When a gate is decided, said one way everywhere (decision cards, the gate panel, roadmap labels, project and
+ *  portfolio pages). The date shown is the one that matters for the state:
+ *  - decided → the decision date; on hold → since the hold, against the date it was due;
+ *  - overdue → how late, against the date it was due (never "forecast today", which reads as a new due date);
+ *  - pushed by the gate before it → the forecast, with the planned date as a note; otherwise → the due date. */
+export interface GateTiming {
+  /** "Due", "Was due", "Forecast" or "Decided": what `date` is. */
+  dateLabel: string;
+  date?: ISODay;
+  /** Relative phrase for the state: "in 19 days", "overdue by 20 days", "on hold since Oct 30", "decided Nov 2". */
+  phrase: string;
+  /** Compact form for labels next to a gate name: "Dec 8", "forecast Dec 15", "overdue by 20 days", "since Oct 30". */
+  short: string;
+  /** Why the date differs from the plan, when it does: "planned Dec 8, pushed by G3". */
+  note?: string;
+}
+
+export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme): GateTiming | undefined {
+  const g = plan.gate;
+  const a = plan.assessment;
+  if (!g || !a) return undefined;
+  if (a.open) {
+    const date = g.decisionDate ?? g.due;
+    return { dateLabel: "Decided", date, phrase: date ? `decided ${fmtDay(date, true)}` : "decided", short: date ? `decided ${fmtDay(date, true)}` : "decided" };
+  }
+  const late = !!g.due && g.due < today;
+  if (a.state === "hold") {
+    const since = a.latest?.date;
+    const s = since ? `since ${fmtDay(since, true)}` : "since the last review";
+    return { dateLabel: late ? "Was due" : "Due", date: g.due, phrase: `on hold ${s}`, short: s };
+  }
+  if (a.state === "failed") {
+    return { dateLabel: late ? "Was due" : "Due", date: g.due, phrase: "recycled", short: "recycled" };
+  }
+  if (a.state === "overdue") {
+    const p = relDays(a.daysToDecision!);
+    return { dateLabel: "Was due", date: g.due, phrase: p, short: p };
+  }
+  const f = plan.gateForecast;
+  if (f && g.due && f > g.due) {
+    const before = programme?.phases[plan.index - 1]?.gate ?? plan.waitsOn;
+    return { dateLabel: "Forecast", date: f, phrase: relDays(daysBetween(today, f)), short: `forecast ${fmtDay(f, true)}`,
+      note: `planned ${fmtDay(g.due, true)}, pushed by ${before?.label ?? "the gate before it"}` };
+  }
+  if (!g.due) return { dateLabel: "Due", phrase: "undated", short: "undated" };
+  return { dateLabel: "Due", date: g.due, phrase: relDays(a.daysToDecision!), short: fmtDay(g.due, true) };
 }
 
 function blockerText(a: { notMet: number; pending: number }): string {
