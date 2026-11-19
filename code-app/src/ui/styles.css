@@ -78,7 +78,7 @@ body { background: #faf9f8; }
 .gp-strip-list li { display: flex; }
 .gp-card {
   all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 6px; flex: 1;
-  width: 268px; height: 150px; padding: 10px 12px; border-radius: 8px; background: var(--gp-surface);
+  width: 268px; min-height: 150px; padding: 10px 12px; border-radius: 8px; background: var(--gp-surface);
   border: 1px solid var(--gp-line); box-shadow: var(--shadow2); overflow: hidden;
 }
 .gp-card:hover { background: var(--gp-hover); }
@@ -86,12 +86,18 @@ body { background: #faf9f8; }
 .gp-card.is-selected { border-color: var(--gp-brand); background: var(--gp-selected); }
 .gp-card.is-overdue, .gp-card.is-hold { border-color: var(--colorStatusDangerBorder1); }
 .gp-card.is-due-soon { border-color: var(--colorStatusWarningBorder1); }
-.gp-card-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.gp-card-gallery { color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-card-when { margin-left: auto; font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
+.gp-card-head { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; min-width: 0; }
+.gp-card-gate { flex: 1; min-width: 0; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-card-gate b { color: var(--gp-text); font-weight: 600; }
+.gp-card-when { flex: none; margin-left: auto; font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
 .gp-card-when.is-overdue, .gp-card-when.is-hold { color: var(--gp-bad); font-weight: 600; }
 .gp-card-when.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
-.gp-card-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The exhibition: up to two lines, with room for descenders before the criteria bar. */
+.gp-card-name {
+  font-weight: 600; font-size: 14px; line-height: 20px; min-height: 20px; overflow: hidden; text-wrap: balance;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.gp-card .gp-critbar { flex: none; margin-top: 2px; }
 .gp-card-verdict { font-size: 12px; color: var(--gp-text2); }
 .gp-card-foot { font-size: 12px; color: var(--gp-muted); display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .gp-card-foot b { color: var(--gp-text2); font-weight: 600; }

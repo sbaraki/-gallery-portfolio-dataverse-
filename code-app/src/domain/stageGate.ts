@@ -380,7 +380,9 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   const needsWhy = input.decision !== GateDecisionValue.Approved;
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Say why: a conditional go, hold or recycle needs a rationale on the record." };
   if (input.decision === GateDecisionValue.Approved && a.blockers.length) {
-    return { ok: false, reason: `${a.blockers.length} criteri${a.blockers.length === 1 ? "on is" : "a are"} not met: ${a.blockers.map((b) => b.name).join("; ")}. Mark them met or waived, or record a conditional go.` };
+    // Say "not met" and "pending" apart: a pending criterion hasn't failed, it just isn't settled yet.
+    const counts = [a.notMet ? `${a.notMet} not met` : "", a.pending ? `${a.pending} pending` : ""].filter(Boolean).join(", ");
+    return { ok: false, reason: `${a.blockers.length} criteri${a.blockers.length === 1 ? "on is" : "a are"} still open (${counts}): ${a.blockers.map((b) => b.name).join("; ")}. Mark them met or waived, or record a conditional go.` };
   }
   if (!input.by.trim()) return { ok: false, reason: "Record who made the decision." };
   const status = input.decision === GateDecisionValue.Approved || input.decision === GateDecisionValue.Conditional ? GateStatus.Passed
@@ -395,12 +397,30 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   const next = programme.phases[plan.index + 1];
   if (passes && next) summary.push(`${next.phase.name} is unlocked.`);
   if (!passes && next) summary.push(`${next.phase.name} stays locked.`);
+  const opening = openingImpact(programme, gate.due, passes);
+  if (opening) summary.push(opening);
   return {
     ok: true,
     patches: [{ collection: "gates", id: gate.id, set, prev: pick(gate, ["status", "decision", "decisionDate", "decisionBy"]) }],
     creates: [{ collection: "gateDecisions", record: { id: newId(), name: `${label} ${verb}`, gateId: gate.id, decision: input.decision, date: input.date, by: input.by.trim(), rationale: input.rationale?.trim() || undefined } }],
     summary
   };
+}
+
+/** What a decision means for opening day, shown before it is recorded. Only gates due before the opening count:
+ *  a post-run gate (deinstall) can't threaten it. Uses the programme's current forecast; it never claims a recovery. */
+export function openingImpact(programme: Programme, gateDue: ISODay | undefined, passes: boolean): string | undefined {
+  const o = programme.opening;
+  if (!o || (gateDue && gateDue >= o.date)) return undefined;
+  const day = fmtDay(o.date);
+  if (o.atRisk) {
+    const why = o.lastGateForecast ? `: the last gate is forecast ${fmtDay(o.lastGateForecast)}` : "";
+    return passes ? `Opening ${day} is still at risk${why}.` : `Opening ${day} stays at risk${why}.`;
+  }
+  if (o.floatDays === undefined) return undefined;
+  const float = `${o.floatDays} working day${o.floatDays === 1 ? "" : "s"} of float`;
+  return passes ? `Opening ${day} keeps ${float}.`
+    : `Opening ${day} has ${float}; while this gate stays open, later phases slip into it.`;
 }
 
 /** Set one exit criterion's status (and optionally evidence). */

@@ -17,6 +17,7 @@ import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
 import { GateMark } from "./GateMark.tsx";
 import { UndoLink } from "./bits.tsx";
+import { escapeClosesPanel } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Timeline, type Selection } from "./Timeline.tsx";
 
@@ -89,7 +90,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && selection && !deciding) setSelection(undefined);
+      if (selection && !deciding && escapeClosesPanel(e)) setSelection(undefined);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

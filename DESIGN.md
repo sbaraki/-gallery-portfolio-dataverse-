@@ -309,8 +309,10 @@ Fluent `Button` as shipped: refined and restrained.
 ### Cards / Containers
 - **Panel:** white, 1px Stroke border, 8px radius, 14px 16px padding, no shadow. The flush variant drops padding for
   tables.
-- **Decision card:** 268×150, 8px radius, resting lift; selected = blue border + blue wash; overdue or on hold = red
-  border; due soon = amber border.
+- **Decision card:** 268 wide, at least 150 tall, 8px radius, resting lift; selected = blue border + blue wash; overdue
+  or on hold = red border; due soon = amber border. The **exhibition is the title** (14px/600, 20px line, up to two
+  lines); the gate ("G3 · Design development gate") sits in the 12px meta line with the gate mark and the due phrase,
+  because gate names repeat across projects.
 - **KPI tile:** panel styling, 12px 14px padding, 12px muted label over a 28px figure; clickable tiles get hover tone.
 
 ### Inputs / Fields

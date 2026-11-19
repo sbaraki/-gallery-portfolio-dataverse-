@@ -8,7 +8,8 @@ import { CriterionStatus, GateDecisionValue, GateStatus, ProjectType, RecordStat
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, indexPortfolio, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setPhaseStatus
+  assessGate, decisionsDue, indexPortfolio, openingImpact, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion,
+  setPhaseStatus, type Programme
 } from "../src/domain/stageGate.ts";
 
 const TODAY = "2026-11-18";
@@ -165,6 +166,42 @@ test("decisions: rules for approve, conditional, hold; the trail gains an entry"
   // a locked gate can't be decided
   const sga = plan("prj-sga");
   assert.equal(recordDecision(sga.phases[3], sga, { decision: GateDecisionValue.Approved, date: TODAY, by: "X" }, id).ok, false);
+});
+
+test("decisions: a refused approval says not met and pending apart", () => {
+  const p = plan("prj-408");
+  const impl = p.phases[3];
+  const a = impl.assessment!;
+  const out = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee" }, () => "n");
+  assert.equal(out.ok, false);
+  const reason = (out as { reason: string }).reason;
+  assert.match(reason, /still open/);
+  if (a.pending) assert.match(reason, new RegExp(`${a.pending} pending`));
+  if (a.notMet) assert.match(reason, new RegExp(`${a.notMet} not met`));
+  if (!a.notMet) assert.doesNotMatch(reason, /not met/);
+});
+
+test("decisions: the preview says what the decision means for opening day", () => {
+  const prog = (opening: Programme["opening"]) => ({ opening } as Programme);
+  const OPEN = "2026-12-12";
+  // at risk: never claims a recovery
+  const risk = prog({ date: OPEN, lastGateForecast: "2026-12-18", floatDays: 0, atRisk: true });
+  assert.match(openingImpact(risk, "2026-11-01", false)!, /^Opening Dec 12, 2026 stays at risk: the last gate is forecast Dec 18, 2026\.$/);
+  assert.match(openingImpact(risk, "2026-11-01", true)!, /is still at risk/);
+  // float: kept on a pass, spent while a hold keeps the gate open
+  const ok = prog({ date: OPEN, lastGateForecast: "2026-11-27", floatDays: 11, atRisk: false });
+  assert.equal(openingImpact(ok, "2026-11-01", true), "Opening Dec 12, 2026 keeps 11 working days of float.");
+  assert.match(openingImpact(ok, "2026-11-01", false)!, /has 11 working days of float; while this gate stays open/);
+  assert.match(openingImpact(prog({ date: OPEN, floatDays: 1, atRisk: false }), undefined, true)!, /1 working day of float/);
+  // a gate due on or after the opening (deinstall) and a project with no opening say nothing
+  assert.equal(openingImpact(ok, "2027-01-15", false), undefined);
+  assert.equal(openingImpact(prog(undefined), "2026-11-01", false), undefined);
+  // and it rides in the decision's summary
+  const p = plan("prj-408");
+  const hold = recordDecision(p.phases[3], p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Wait" }, () => "n");
+  assert.ok(hold.ok);
+  const expected = openingImpact(p, p.phases[3].gate!.due, false);
+  if (expected) assert.equal(hold.summary.at(-1), expected);
 });
 
 test("criteria: approving after every blocker is met succeeds", () => {

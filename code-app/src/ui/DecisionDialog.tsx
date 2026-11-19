@@ -3,7 +3,7 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, MessageBar,
   MessageBarBody, Radio, RadioGroup, Textarea
 } from "@fluentui/react-components";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { DECISION_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { recordDecision, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
@@ -31,10 +31,24 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
     [plan, programme, decision, date, by, rationale]);
   const g = plan.gate!;
   const needsWhy = decision !== GateDecisionValue.Approved;
+  // Missing fields are said on the field itself; everything else the rules refuse is said under the form.
+  const missingWhy = needsWhy && !rationale.trim();
+  const missingBy = !by.trim();
+  const whyRef = useRef<HTMLTextAreaElement>(null);
+  const byRef = useRef<HTMLInputElement>(null);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (outcome.ok) return onSubmit(outcome);
+    // The button stays enabled so a refusal can explain itself: take the user to what needs fixing.
+    if (missingBy) byRef.current?.focus();
+    else if (missingWhy) whyRef.current?.focus();
+  };
+  const ruleRefusal = !outcome.ok && !missingWhy && !missingBy;
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (outcome.ok) onSubmit(outcome); }}>
+        <form noValidate onSubmit={submit}>
           <DialogBody>
             <DialogTitle>Record decision · {g.label} {g.name}</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -48,21 +62,24 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
               </Field>
               <div className="gp-two">
                 <Field label="Decision date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
-                <Field label="Decided by" required><Input value={by} onChange={(_, d) => setBy(d.value)} placeholder="Exhibitions committee" /></Field>
+                <Field label="Decided by" required validationMessage={tried && missingBy ? "Record who made the decision." : undefined}>
+                  <Input ref={byRef} value={by} onChange={(_, d) => setBy(d.value)} placeholder="Exhibitions committee" />
+                </Field>
               </div>
               <Field label={needsWhy ? "Rationale and conditions" : "Notes"} required={needsWhy}
+                validationMessage={tried && missingWhy ? `A ${DECISION_LABEL[decision].toLowerCase()} needs a rationale on the record.` : undefined}
                 hint={needsWhy ? "Kept on the decision trail. Name the conditions, owner and date." : undefined}>
-                <Textarea value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
+                <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
               </Field>
               {outcome.ok ? (
-                <MessageBar intent="info"><MessageBarBody>{outcome.summary.join(" ")}</MessageBarBody></MessageBar>
-              ) : (tried || (decision === GateDecisionValue.Approved && a.blockers.length > 0)) && (
-                <MessageBar intent="warning"><MessageBarBody>{outcome.reason}</MessageBarBody></MessageBar>
+                <MessageBar intent="info" layout="multiline"><MessageBarBody>{outcome.summary.join(" ")}</MessageBarBody></MessageBar>
+              ) : ruleRefusal && (tried || (decision === GateDecisionValue.Approved && a.blockers.length > 0)) && (
+                <MessageBar intent="warning" layout="multiline"><MessageBarBody>{outcome.reason}</MessageBarBody></MessageBar>
               )}
             </DialogContent>
             <DialogActions>
               <Button appearance="secondary" onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={!outcome.ok}>Record decision</Button>
+              <Button appearance="primary" type="submit">Record decision</Button>
             </DialogActions>
           </DialogBody>
         </form>
