@@ -33,7 +33,7 @@ URL parameters for checking by hand: `?role=member` (read-only view), `?today=20
 
 ## What the roadmap shows
 
-- **Decisions due** — each gallery's current gate as a card: overdue and on-hold first, criteria bar, what it unlocks, opening risk.
+- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, criteria bar, what it unlocks (the opening, for the last gate before the run), opening risk. The **Due in 45 days** focus tab narrows the timeline to the gates needing a decision soon.
 - **Gallery rows** — phase segments, gate diamonds and the public run on one lane; health (At risk / Watch / On track / Gates complete) and what it's waiting on.
 - **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
 - **Gate panel** — state and verdict, due/forecast, what it closes and unlocks (with opening float), the exit criteria (admins set Met / Waived / Not met / Pending), the decision trail, **Record decision**.

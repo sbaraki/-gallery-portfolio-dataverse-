@@ -5,7 +5,7 @@ import { useEffect, useMemo, type CSSProperties } from "react";
 import { KEY_DATE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildAxis, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
-import { gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateMarkDay, gateTiming, gateUnlocks, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { HealthBadge, keyDateClass } from "./bits.tsx";
@@ -198,11 +198,12 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               <span className="gp-phase-name">{pl.phase.name}</span>
               {pl.locked && <Tooltip content={`Locked until ${pl.waitsOn?.label ?? "the previous gate"} passes`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Work started before the gate ahead passed" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
-              <span className="gp-meta">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
+              <span className="gp-meta">{fmtRange(pl.forecastStart, barEnd(pl))}</span>
             </button>
           </div>
           <div className="gp-chart" role="gridcell">
-            <PhaseBar pl={pl} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection} />
+            <PhaseBar pl={pl} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection}
+              linkAcrossRun={!!prevPlan && gateUnlocks(prevPlan, row.programme)?.kind === "opening"} />
           </div>
         </div>
       );
@@ -305,17 +306,18 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
   const runEndDay = pr.opening && !permanent ? runEnd(pr.opening, pr.closing) : undefined;
   return (
     <div className="gp-lane">
-      {p.phases.map((pl) => pl.forecastStart && pl.forecastEnd && (
+      {p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
         <span key={pl.phase.id} className={"gp-seg " + segClass(pl)}
-          style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(pl.forecastEnd) - scale.x(pl.forecastStart)) }} />
+          style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(barEnd(pl)!) - scale.x(pl.forecastStart)) }} />
       ))}
       {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
       {pr.opening && runEndDay && (
         <span className={"gp-seg gp-seg-run" + (p.opening?.atRisk ? " is-risk" : "") + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")}
           style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }} />
       )}
-      {p.phases.map((pl) => pl.gate && (pl.gateForecast ?? pl.gate.due) && (
-        <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={14} onSelect={onSelect}
+      {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} top={25} />)}
+      {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
+        <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} />
       ))}
       {pr.opening && !p.opening?.atRisk && (
@@ -335,9 +337,12 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
 const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
 
-function PhaseBar({ pl, prev, scale, today, onSelect, selection }: { pl: PhasePlan; prev?: PhasePlan; scale: Scale; today: ISODay; onSelect(s: Selection): void; selection: Selection }) {
-  if (!pl.forecastStart || !pl.forecastEnd) return null;
-  const x1 = scale.x(pl.forecastStart), x2 = scale.x(pl.forecastEnd);
+function PhaseBar({ pl, prev, scale, today, onSelect, selection, linkAcrossRun }: {
+  pl: PhasePlan; prev?: PhasePlan; scale: Scale; today: ISODay; onSelect(s: Selection): void; selection: Selection; linkAcrossRun?: boolean;
+}) {
+  const end = barEnd(pl);
+  if (!pl.forecastStart || !end) return null;
+  const x1 = scale.x(pl.forecastStart), x2 = scale.x(end);
   const px1 = pl.phase.start ? scale.x(pl.phase.start) : x1, px2 = pl.phase.end ? scale.x(pl.phase.end) : x2;
   const prevGateX = prev?.gateForecast ? scale.x(prev.gateForecast) : undefined;
   const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;
@@ -345,25 +350,38 @@ function PhaseBar({ pl, prev, scale, today, onSelect, selection }: { pl: PhasePl
   const label = `${pl.phase.name}${pl.slip > 0 ? ` · +${pl.slip} working days` : ""}`;
   return (
     <>
-      {prevGateX !== undefined && x1 > prevGateX && (
+      {prevGateX !== undefined && x1 > prevGateX && !linkAcrossRun && (
         <span className={"gp-link" + (pl.locked ? " is-locked" : "")} style={{ left: prevGateX, width: x1 - prevGateX }} aria-hidden="true" />
       )}
       {pl.slip > 0 && <span className="gp-ghost" style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
       {bx !== undefined && <span className="gp-baseline" style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
       <button className={"gp-phasebar " + segClass(pl)} style={{ left: x1, width: Math.max(6, x2 - x1) }}
         onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
-        aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, pl.forecastEnd)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? `, forecast ${pl.slip} working days late` : ""}`}>
+        aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? `, forecast ${pl.slip} working days late` : ""}`}>
         {pl.locked && <LockClosed12Regular />}
       </button>
       <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
         {pl.gate ? null : label}
       </span>
-      {pl.gate && (pl.gateForecast ?? pl.gate.due) && (
-        <GateButton pl={pl} today={today} x={scale.x(pl.gateForecast ?? pl.gate.due!)} size={18} onSelect={onSelect}
+      {isHeld(pl) && <Overrun pl={pl} scale={scale} top={18} />}
+      {pl.gate && gateMarkDay(pl) && (
+        <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={18} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel extra={pl.slip > 0 ? `+${pl.slip}d` : undefined} />
       )}
     </>
   );
+}
+
+/** A held or overdue gate: drawn on the day it was due, with the phase held open to today. */
+const isHeld = (pl: PhasePlan) => !!pl.gate && !!pl.gateForecast && gateMarkDay(pl) !== pl.gateForecast;
+/** Where the phase bar ends: with the work, not with a hold that keeps its gate open. */
+const barEnd = (pl: PhasePlan) => (isHeld(pl) ? pl.workEnd ?? pl.forecastEnd : pl.forecastEnd);
+
+/** The red line from a held gate's due day to today: how long the decision has been outstanding. */
+function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number }) {
+  const from = scale.x(gateMarkDay(pl)!), to = scale.x(pl.gateForecast!);
+  if (to <= from) return null;
+  return <span className="gp-overrun" style={{ left: from, width: to - from, top }} aria-hidden="true" />;
 }
 
 function GateButton({ pl, today, x, size, onSelect, selected, showLabel, extra }: {

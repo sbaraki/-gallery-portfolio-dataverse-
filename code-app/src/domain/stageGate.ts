@@ -143,11 +143,11 @@ export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme
   return { dateLabel: "Due", date: g.due, phrase: relDays(a.daysToDecision!), short: fmtDay(g.due, true) };
 }
 
+/** "Blocked" only when a criterion has failed; criteria that simply aren't settled yet are "pending". */
 function blockerText(a: { notMet: number; pending: number }): string {
-  const parts = [];
-  if (a.notMet) parts.push(`${a.notMet} not met`);
-  if (a.pending) parts.push(`${a.pending} pending`);
-  return parts.length ? `Blocked: ${parts.join(", ")}.` : "Ready for decision.";
+  if (a.notMet) return `Blocked: ${a.notMet} not met${a.pending ? `, ${a.pending} pending` : ""}.`;
+  if (a.pending) return `${a.pending} criteri${a.pending === 1 ? "on" : "a"} pending.`;
+  return "Ready for decision.";
 }
 
 /* -------------------------------------------------------------- programme */
@@ -165,6 +165,8 @@ export interface PhasePlan {
   forecastStart?: ISODay;
   forecastEnd?: ISODay;
   gateForecast?: ISODay;
+  /** The end of the phase's work, before an undecided gate past its date holds it open to today. */
+  workEnd?: ISODay;
   /** Working days the forecast end is later than the recorded end. */
   slip: number;
   /** Calendar days the recorded end is later than the baseline end. */
@@ -289,8 +291,9 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
         if (f && f < today) f = rollForward(today);
         gateForecast = f;
       }
-      if (gateForecast && forecastEnd && gateForecast > forecastEnd && !assessment?.open) forecastEnd = gateForecast;
     }
+    const workEnd = forecastEnd;
+    if (gate && gateForecast && forecastEnd && gateForecast > forecastEnd && !assessment?.open) forecastEnd = gateForecast;
     const slip = phase.end && forecastEnd ? workdaysBetween(phase.end, forecastEnd) : 0;
     const baselineSlip = phase.baselineEnd && phase.end ? daysBetween(phase.baselineEnd, phase.end) : undefined;
     const startedEarly = locked && isStartedStatus(phase.status);
@@ -302,7 +305,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     }
 
     out.push({ phase, gate, assessment, index, locked, waitsOn: locked ? prevGate : undefined,
-      forecastStart, forecastEnd, gateForecast, slip, baselineSlip: baselineSlip || undefined, startedEarly });
+      forecastStart, forecastEnd, workEnd, gateForecast, slip, baselineSlip: baselineSlip || undefined, startedEarly });
 
     prevGateForecast = gateForecast ?? forecastEnd;
     prevGate = gate;
@@ -458,6 +461,26 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
     creates: [{ collection: "gateDecisions", record: { id: newId(), name: `${label} ${verb}`, gateId: gate.id, decision: input.decision, date: input.date, by: input.by.trim(), rationale: input.rationale?.trim() || undefined } }],
     summary
   };
+}
+
+/** What passing a gate opens. The next phase — unless that phase only starts once the public run has begun
+ *  (a deinstall after the run): then the gate stands between the work and the opening, and that is what it unlocks. */
+export type GateUnlock = { kind: "phase"; plan: PhasePlan } | { kind: "opening"; date: ISODay };
+export function gateUnlocks(plan: PhasePlan, programme: Programme): GateUnlock | undefined {
+  const next = programme.phases[plan.index + 1];
+  const opening = programme.project.opening;
+  const afterRun = !!next && !!opening && (next.phase.type === PhaseType.Deinstall || (next.forecastStart ?? next.phase.start ?? "") >= opening);
+  if (next && !afterRun) return { kind: "phase", plan: next };
+  if (opening) return { kind: "opening", date: opening };
+  return next ? { kind: "phase", plan: next } : undefined;
+}
+
+/** Where a gate is drawn: a held or overdue gate stays on the day it was due (its forecast rolls to today, which
+ *  reads as a new due date); every other gate sits on its forecast. */
+export function gateMarkDay(plan: PhasePlan): ISODay | undefined {
+  const a = plan.assessment;
+  if (plan.gate?.due && a && !a.open && (a.state === "overdue" || a.state === "hold")) return plan.gate.due;
+  return plan.gateForecast ?? plan.gate?.due;
 }
 
 /** What a decision means for opening day, shown before it is recorded. Only gates due before the opening count:

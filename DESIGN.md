@@ -176,8 +176,8 @@ violet that belongs to the public run.
 
 ### Primary
 - **Communication Blue** (`colors.communication-blue`): Fluent's brand. The active phase bar, the today line and
-  today flag, primary buttons, selected rows and cards (with its wash), the fiscal-quarter axis row, due-soon and
-  in-review gate states. It means "current" or "your move".
+  today flag, primary buttons, selected rows and cards (with its wash), the fiscal-quarter axis row, the in-review
+  gate state. It means "current" or "your move".
 - **Communication Blue Wash** (`colors.communication-blue-wash`): selection background for rows, cards, gate buttons
   and the due tab count.
 - **Link Blue** (`colors.link-blue`): text links and link-buttons (Undo, "Open gate").
@@ -234,7 +234,7 @@ part of Microsoft 365, not a product with its own voice.
 - **Row name** (600, 14px): project and decision-card names; section headings inside the drawer.
 - **Body** (400, 13px): table cells, criteria, facts, lists.
 - **Meta** (400, 12px): dates, counts, sub-lines, table headers (600), helper text.
-- **Overline** (600, 12px, 0.04em, uppercase): site names on the roadmap, the "Decisions due" strip title. Axis row
+- **Overline** (600, 12px, 0.04em, uppercase): site names on the roadmap, the "Next gates" strip title. Axis row
   names use the same treatment at 10px.
 - **Chart label** (600, 11px): pills, run labels, gate labels in project rows, axis ticks (400), the today flag.
 
@@ -249,7 +249,7 @@ no bold-black.
 
 An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role, settings gear), then the work area.
 
-- **Roadmap:** a full-height work column (12px 16px padding, 10px gap): toolbar, the Decisions-due strip of 268×150
+- **Roadmap:** a full-height work column (12px 16px padding, 10px gap): toolbar, the Next gates strip of 268×150
   cards scrolling horizontally, then the timeline filling the rest, with a 32px status bar joined to its foot. A
   420px inline drawer opens on the right for the selected gate, phase or project.
 - **Timeline:** a sticky left outline column (`--gp-outline`: 340px; 220px under 900px; 160px under 560px) and a
@@ -324,7 +324,8 @@ Fluent `Button` as shipped: refined and restrained.
   because gate names repeat across projects.
 - **KPI tile:** panel styling, 12px 14px padding, 12px muted label over a 28px figure; clickable tiles get hover tone.
 
-- **Decisions-due strip:** the title is a disclosure. Collapsed, the same gates sit on one line as 28px chips (gate
+- **Next gates strip:** every project's next gate, however far off (the roadmap's agenda; the "Due in 45 days"
+  focus tab is the narrower to-do list, named apart on purpose). The title is a disclosure. Collapsed, the same gates sit on one line as 28px chips (gate
   mark, exhibition, the timing phrase in its state colour), still one click to the gate. It remembers the viewer's
   choice per browser and starts collapsed on screens under 820px tall, so the timeline keeps the room.
 - **Gate timing:** every surface says a gate's date one way (`gateTiming` in `stageGate.ts`): decided on…, on hold
@@ -345,8 +346,10 @@ Project pages use Fluent `Breadcrumb` and a `TabList` (Overview, Plan, RAID log,
 ### Gate Mark (signature)
 The diamond that stands for a gate everywhere: roadmap, drawer, cards, plan, legend. Outline while undecided, filled
 from the bottom by readiness at 32% opacity; solid when decided with a white glyph (✓ passed green, ✓ conditional
-amber, ‖ hold red, ↺ recycled red); red outline with "!" when overdue; dashed outline when locked. Blue when due soon
-or in review, muted when upcoming.
+amber, ‖ hold red, ↺ recycled red); red outline with "!" when overdue; dashed outline when locked. Marigold Ink when due soon (the one due-soon
+tone, matching its text and the amber card border), blue in review, muted when upcoming. A held or overdue gate is
+drawn on the day it was due, its phase bar ends with the work, and a 2px Hold Red line runs on to today: how long the
+decision has been outstanding.
 
 ### Timeline marks (signature)
 - **Phase bar:** 16px, 4px radius: done = Stroke Strong, active = Communication Blue, late = Marigold, locked =

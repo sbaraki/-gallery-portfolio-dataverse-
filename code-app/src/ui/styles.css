@@ -299,6 +299,9 @@ body { background: #faf9f8; }
   background: repeating-linear-gradient(135deg, var(--colorNeutralStroke2) 0 4px, var(--gp-surface) 4px 8px);
   box-shadow: inset 0 0 0 1px var(--colorNeutralStroke1);
 }
+/* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
+.gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
+.gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
 .gp-ghost { position: absolute; top: 11px; height: 16px; border-radius: 4px; border: 1px dashed var(--gp-muted); box-sizing: border-box; opacity: .7; }
 .gp-baseline { position: absolute; top: 30px; height: 3px; border-radius: 2px; background: var(--colorNeutralStroke1); opacity: .8; }
 .gp-link {
@@ -378,7 +381,8 @@ body { background: #faf9f8; }
 .gp-statebadge.is-passed { color: var(--gp-ok); }
 .gp-statebadge.is-conditional { color: var(--gp-warn-strong); }
 .gp-statebadge.is-hold, .gp-statebadge.is-failed, .gp-statebadge.is-overdue { color: var(--gp-bad); }
-.gp-statebadge.is-due-soon, .gp-statebadge.is-in-review { color: var(--gp-brand); }
+.gp-statebadge.is-in-review { color: var(--gp-brand); }
+.gp-statebadge.is-due-soon { color: var(--gp-warn-strong); }
 
 .gp-facts { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 13px; }
 .gp-fact { display: contents; }
@@ -446,6 +450,8 @@ body { background: #faf9f8; }
 .gp-dialog.fui-DialogSurface { max-width: 560px; max-height: calc(100dvh - 48px); }
 .gp-dialog-body { display: flex; flex-direction: column; gap: var(--gp-form-row); }
 .gp-dialog-body > p { margin: 0; }
+/* A dialog whose content changes height as you choose (Record decision): pinned near the top so it grows downward. */
+.gp-dialog.gp-dialog-pinned.fui-DialogSurface { margin-top: 48px; margin-bottom: auto; }
 /* A group after the fields (the phase-plan table, the delete zone) stands apart. */
 .gp-dialog-body > .gp-form-group { margin-top: calc(var(--gp-form-group) - var(--gp-form-row)); }
 .gp-radio-help { display: block; font-size: 12px; color: var(--gp-muted); }

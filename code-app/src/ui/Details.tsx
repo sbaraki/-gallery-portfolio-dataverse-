@@ -10,7 +10,7 @@ import {
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import {
-  gateTiming, reschedulePhase, setCriterion, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan,
+  gateMarkDay, gateTiming, gateUnlocks, reschedulePhase, setCriterion, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan,
   type Programme
 } from "../domain/stageGate.ts";
 import type { GateCriterion, ISODay, Portfolio } from "../domain/types.ts";
@@ -86,8 +86,8 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
   const a = plan.assessment!;
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
-  const next = programme.phases[plan.index + 1];
   const t = gateTiming(plan, today, programme)!;
+  const unlock = gateUnlocks(plan, programme);
   const setC = (c: GateCriterion, status: number) => {
     const out = setCriterion(c, status);
     if (out.ok) apply(`${c.name}: ${CRITERION_LABEL[status]}`, out);
@@ -113,12 +113,12 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
         {g.forum && <Fact label="Forum">{g.forum}</Fact>}
         <Fact label="Closes">
           <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: plan.phase.id })}>{plan.phase.name}</button>
-          <span className="gp-muted"> · {fmtRange(plan.forecastStart, plan.forecastEnd)}</span>
+          <span className="gp-muted"> · {fmtRange(plan.forecastStart, gateMarkDay(plan) !== plan.gateForecast ? plan.workEnd ?? plan.forecastEnd : plan.forecastEnd)}</span>
         </Fact>
         <Fact label="Unlocks">
-          {next ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: next.phase.id })}>{next.phase.name}</button>
-            : programme.project.opening ? <>Opening {fmtDay(programme.project.opening)}</> : "—"}
-          {!next && programme.opening && !a.open && programme.opening.floatDays !== undefined && (
+          {unlock?.kind === "phase" ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
+            : unlock ? <>Opening {fmtDay(unlock.date)}</> : "—"}
+          {unlock?.kind === "opening" && programme.opening && !a.open && programme.opening.floatDays !== undefined && (
             <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}> · {programme.opening.atRisk ? "at risk" : `${programme.opening.floatDays} working days float`}</span>
           )}
         </Fact>

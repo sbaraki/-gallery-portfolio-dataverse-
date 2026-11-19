@@ -4,11 +4,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CriterionStatus, GateDecisionValue, GateStatus, ProjectType, RecordStatus } from "../src/domain/choices.ts";
+import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateTiming, indexPortfolio, openingImpact, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion,
+  assessGate, decisionsDue, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingImpact, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion,
   setPhaseStatus, type Programme
 } from "../src/domain/stageGate.ts";
 
@@ -244,6 +244,52 @@ test("gate timing: a held gate past its due date reads 'was due', not a forecast
   if (cg.gate!.due! < TODAY) assert.equal(t.dateLabel, "Was due");
   assert.ok(cg.gateForecast! >= TODAY, "the forecast rolls to today…");
   assert.notEqual(t.date, cg.gateForecast === cg.gate!.due ? undefined : cg.gateForecast, "…but the card never shows it as the date");
+});
+
+test("gate unlocks: the last gate before the run unlocks the opening, not the deinstall after it", () => {
+  for (const prog of data.projects.map((p) => plan(p.id))) {
+    for (const pl of prog.phases) {
+      if (!pl.gate) continue;
+      const u = gateUnlocks(pl, prog);
+      const next = prog.phases[pl.index + 1];
+      if (u?.kind === "phase") {
+        assert.equal(u.plan, next);
+        assert.notEqual(next.phase.type, PhaseType.Deinstall, `${pl.gate.id} must not unlock a deinstall`);
+      }
+      if (next?.phase.type === PhaseType.Deinstall && prog.project.opening) assert.deepEqual(u, { kind: "opening", date: prog.project.opening });
+    }
+  }
+  const p = plan("prj-408");
+  const g4 = p.phases.find((x) => x.gate?.label === "G4")!;
+  assert.equal(gateUnlocks(g4, p)?.kind, "opening");
+});
+
+test("gate mark: held and overdue gates are drawn on the day they were due; the work end ignores the hold", () => {
+  let checked = 0;
+  for (const prog of data.projects.map((p) => plan(p.id))) {
+    for (const pl of prog.phases) {
+      const a = pl.assessment;
+      if (!pl.gate || !a) continue;
+      if (!a.open && (a.state === "hold" || a.state === "overdue") && pl.gate.due) {
+        assert.equal(gateMarkDay(pl), pl.gate.due);
+        assert.ok(pl.forecastEnd! >= pl.workEnd!, "the forecast still holds the phase open to the gate's forecast");
+        checked++;
+      } else {
+        assert.equal(gateMarkDay(pl), pl.gateForecast ?? pl.gate.due);
+      }
+    }
+  }
+  assert.ok(checked > 0, "the seed has a held or overdue gate");
+});
+
+test("blocked means a criterion failed; pending is said as pending", () => {
+  for (const prog of data.projects.map((p) => plan(p.id))) for (const pl of prog.phases) {
+    const a = pl.assessment;
+    if (!a || a.open) continue;
+    if (a.notMet) assert.match(a.detail, /^Blocked: /);
+    else assert.doesNotMatch(a.detail, /Blocked/);
+    if (!a.notMet && a.pending) assert.match(a.detail, new RegExp(`^${a.pending} criteri(on|a) pending\\.$`));
+  }
 });
 
 test("criteria: approving after every blocker is met succeeds", () => {

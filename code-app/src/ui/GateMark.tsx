@@ -1,12 +1,13 @@
 /** The gate symbol, everywhere a gate appears. Shape = a diamond (a decision point); fill and glyph = its state:
  *  passed ✓ (green), conditional ✓ (amber), hold ‖ (red), recycled ↺ (red), overdue ! (red outline),
- *  undecided: outline filled from the bottom by readiness. */
+ *  undecided: outline filled from the bottom by readiness — amber when due soon (one tone for "due soon" everywhere),
+ *  blue while in review, muted when upcoming. */
 import { useId } from "react";
 import type { GateState } from "../domain/stageGate.ts";
 
 const TONE: Record<GateState, string> = {
   passed: "var(--gp-ok)", conditional: "var(--gp-warn)", hold: "var(--gp-bad)", failed: "var(--gp-bad)",
-  overdue: "var(--gp-bad)", "due-soon": "var(--gp-brand)", "in-review": "var(--gp-brand)", upcoming: "var(--gp-muted)"
+  overdue: "var(--gp-bad)", "due-soon": "var(--gp-warn-strong)", "in-review": "var(--gp-brand)", upcoming: "var(--gp-muted)"
 };
 
 export const GATE_STATE_LABEL: Record<GateState, string> = {

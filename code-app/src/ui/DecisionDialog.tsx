@@ -21,40 +21,51 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
   onCancel(): void; onSubmit(outcome: Outcome & { ok: true }): void;
 }) {
   const a = plan.assessment!;
-  const [decision, setDecision] = useState<number>(a.blockers.length ? GateDecisionValue.Conditional : GateDecisionValue.Approved);
+  // With criteria still open there is no safe default: the committee chooses, the dialog doesn't nudge.
+  const [decision, setDecision] = useState<number | undefined>(a.blockers.length ? undefined : GateDecisionValue.Approved);
   const [date, setDate] = useState<ISODay>(today);
   const [by, setBy] = useState(defaultBy);
   const [rationale, setRationale] = useState("");
   const [tried, setTried] = useState(false);
   useReturnFocus(); // closing the dialog returns focus to the gate that opened it
-  const outcome = useMemo(() => recordDecision(plan, programme, { decision, date, by, rationale }, () => `new-${Date.now().toString(36)}`),
+  const newId = () => `new-${Date.now().toString(36)}`;
+  const outcome = useMemo(() => decision === undefined ? undefined : recordDecision(plan, programme, { decision, date, by, rationale }, newId),
     [plan, programme, decision, date, by, rationale]);
+  // The consequence preview never waits for the paperwork: it is worked out for the chosen decision as if the
+  // decider and rationale were filled in. Only what the rules refuse (open criteria, a locked gate) replaces it.
+  const preview = useMemo(() => decision === undefined ? undefined
+    : recordDecision(plan, programme, { decision, date, by: by.trim() || "—", rationale: rationale.trim() || "—" }, newId),
+  [plan, programme, decision, date, by, rationale]);
   const g = plan.gate!;
-  const needsWhy = decision !== GateDecisionValue.Approved;
-  // Missing fields are said on the field itself; everything else the rules refuse is said under the form.
+  const needsWhy = decision !== undefined && decision !== GateDecisionValue.Approved;
+  // Missing fields are said on the field itself; what the rules refuse is said under the form.
+  const missingDecision = decision === undefined;
   const missingWhy = needsWhy && !rationale.trim();
   const missingBy = !by.trim();
+  const formRef = useRef<HTMLFormElement>(null);
   const whyRef = useRef<HTMLTextAreaElement>(null);
   const byRef = useRef<HTMLInputElement>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (outcome.ok) return onSubmit(outcome);
+    if (outcome?.ok) return onSubmit(outcome);
     // The button stays enabled so a refusal can explain itself: take the user to what needs fixing.
-    if (missingBy) byRef.current?.focus();
+    if (missingDecision) formRef.current?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
+    else if (missingBy) byRef.current?.focus();
     else if (missingWhy) whyRef.current?.focus();
   };
-  const ruleRefusal = !outcome.ok && !missingWhy && !missingBy;
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
-      <DialogSurface className="gp-dialog">
-        <form noValidate onSubmit={submit}>
+      {/* Pinned to the top: as the preview and messages change height the dialog grows downward, so the choices
+          never move under the pointer. */}
+      <DialogSurface className="gp-dialog gp-dialog-pinned">
+        <form noValidate onSubmit={submit} ref={formRef}>
           <DialogBody>
-            <DialogTitle>Record decision · {g.label} {g.name}</DialogTitle>
+            <DialogTitle>Record decision · {programme.project.name} · {g.label}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">{a.total ? `${a.met + a.waived} of ${a.total} criteria met or waived.` : "No exit criteria recorded."} {a.blockers.length ? `Open: ${a.blockers.map((b) => b.name).join("; ")}.` : ""}</p>
-              <Field label="Decision" required>
-                <RadioGroup value={String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
+              <p className="gp-dialog-sub">{g.label} {g.name}. {a.total ? `${a.met + a.waived} of ${a.total} criteria met or waived.` : "No exit criteria recorded."} {a.blockers.length ? `Open: ${a.blockers.map((b) => b.name).join("; ")}.` : ""}</p>
+              <Field label="Decision" required validationMessage={tried && missingDecision ? "Choose a decision." : undefined}>
+                <RadioGroup value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
                   {[GateDecisionValue.Approved, GateDecisionValue.Conditional, GateDecisionValue.Hold, GateDecisionValue.Recycle].map((v) => (
                     <Radio key={v} value={String(v)} label={<span><b>{DECISION_LABEL[v]}</b><span className="gp-radio-help">{HELP[v]}</span></span>} />
                   ))}
@@ -67,15 +78,15 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
                 </Field>
               </div>
               <Field label={needsWhy ? "Rationale and conditions" : "Notes"} required={needsWhy}
-                validationMessage={tried && missingWhy ? `A ${DECISION_LABEL[decision].toLowerCase()} needs a rationale on the record.` : undefined}
+                validationMessage={tried && missingWhy ? `A ${DECISION_LABEL[decision!].toLowerCase()} needs a rationale on the record.` : undefined}
                 hint={needsWhy ? "Kept on the decision trail. Name the conditions, owner and date." : undefined}>
                 <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
               </Field>
-              {outcome.ok ? (
-                <MessageBar intent="info" layout="multiline"><MessageBarBody>{outcome.summary.join(" ")}</MessageBarBody></MessageBar>
-              ) : ruleRefusal && (tried || (decision === GateDecisionValue.Approved && a.blockers.length > 0)) && (
-                <MessageBar intent="warning" layout="multiline"><MessageBarBody>{outcome.reason}</MessageBarBody></MessageBar>
-              )}
+              {preview && (preview.ok ? (
+                <MessageBar intent="info" layout="multiline"><MessageBarBody><b>If recorded:</b> {preview.summary.join(" ")}</MessageBarBody></MessageBar>
+              ) : (
+                <MessageBar intent="warning" layout="multiline"><MessageBarBody>{preview.reason}</MessageBarBody></MessageBar>
+              ))}
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>

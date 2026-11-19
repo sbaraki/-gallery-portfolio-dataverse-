@@ -131,7 +131,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <h1 className="gp-title">Roadmap</h1>
           <TabList size="small" selectedValue={focus} onTabSelect={(_, d) => setFocus(d.value as Focus)} aria-label="Focus">
             <Tab value="all">All</Tab>
-            <Tab value="decisions">Decisions due</Tab>
+            <Tab value="decisions">Due in 45 days</Tab>
             <Tab value="risk">At risk</Tab>
           </TabList>
           <span className="gp-spacer" />
