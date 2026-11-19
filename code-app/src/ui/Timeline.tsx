@@ -105,7 +105,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row">
           <div className="gp-tl-corner" role="columnheader">
-            <span className="gp-corner-title">Site · gallery · project · phase · gate</span>
+            <span className="gp-corner-title" title="Site, gallery, project, then its phases and gates">Projects</span>
             <span className="gp-corner-rows" aria-hidden="true">{axis.names.map((n) => <span key={n}>{n}</span>)}</span>
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">

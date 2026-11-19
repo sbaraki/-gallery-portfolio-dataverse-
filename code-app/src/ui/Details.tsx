@@ -294,7 +294,10 @@ function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenPr
         {!projects.length && <p className="gp-muted">No projects in this gallery yet.</p>}
       </section>
       <p className="gp-muted gp-small">Today is {fmtDay(today)}. Each project carries its own phases and gates; open one to see its stage-gate plan.</p>
-      <div className="gp-actions"><Button appearance="primary" disabled={!projects[0]} onClick={() => projects[0] && onOpenProject(projects[0].id)}>Open {projects[0]?.name ?? "project"}</Button></div>
+      {/* One project: open it straight away. Several: the list above is the choice, so no arbitrary "first" button. */}
+      {projects.length === 1 && (
+        <div className="gp-actions"><Button appearance="primary" onClick={() => onOpenProject(projects[0].id)}>Open {projects[0].name}</Button></div>
+      )}
     </div>
   );
 }

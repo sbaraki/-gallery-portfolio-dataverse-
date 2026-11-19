@@ -1,6 +1,7 @@
 /** Home: the stage-gated roadmap, the decisions strip, the side panel and the decision dialog. */
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Link, MessageBar, MessageBarBody, Option, Tab, TabList, Tooltip
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle,
+  Dropdown, Link, MessageBar, MessageBarBody, Option, Tab, TabList, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
@@ -16,7 +17,7 @@ import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
 import { GateMark } from "./GateMark.tsx";
-import { UndoLink } from "./bits.tsx";
+import { UndoLink, useReturnFocus } from "./bits.tsx";
 import { escapeClosesPanel } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Timeline, type Selection } from "./Timeline.tsx";
@@ -52,6 +53,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const wide = useWide();
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
+  const [resetting, setResetting] = useState(false);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
 
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus }), [data, today, zoom, collapsed, expanded, focus]);
@@ -169,16 +171,15 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <span className="gp-spacer" />
           <Legend />
           {!canEdit && <span className="gp-readonly">Read-only</span>}
-          {ctx.source.kind === "sample" && <Link as="button" onClick={() => {
-            if (confirm("Reset the sample data? Edits made in this browser will be cleared.")) {
-              clearPersistedUndo(); // the journal holds seed-row ids: stale undo would re-edit the fresh rows
-              (ctx.source.adapter as { reset?: () => void }).reset?.();
-              location.reload();
-            }
-          }}>Reset sample</Link>}
+          {ctx.source.kind === "sample" && <Link as="button" onClick={() => setResetting(true)}>Reset sample</Link>}
         </footer>
       </div>
       {panel}
+      {resetting && <ResetSampleDialog onCancel={() => setResetting(false)} onReset={() => {
+        clearPersistedUndo(); // the journal holds seed-row ids: stale undo would re-edit the fresh rows
+        (ctx.source.adapter as { reset?: () => void }).reset?.();
+        location.reload();
+      }} />}
       {deciding && (
         <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={ctx.user ?? "Exhibitions committee"}
           onCancel={() => setDeciding(undefined)}
@@ -190,6 +191,25 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           }} />
       )}
     </div>
+  );
+}
+
+/** Confirms the one destructive action on the roadmap; closing returns focus to the link that opened it. */
+function ResetSampleDialog({ onCancel, onReset }: { onCancel(): void; onReset(): void }) {
+  useReturnFocus();
+  return (
+    <Dialog open modalType="alert" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <DialogBody>
+          <DialogTitle>Reset the sample data?</DialogTitle>
+          <DialogContent>Edits made in this browser are cleared and the seeded portfolio is loaded again. This can't be undone.</DialogContent>
+          <DialogActions>
+            <Button appearance="secondary" onClick={onCancel}>Cancel</Button>
+            <Button className="gp-btn-danger" onClick={onReset}>Reset sample</Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
   );
 }
 
