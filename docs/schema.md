@@ -17,7 +17,6 @@ erDiagram
     muse_project ||--o{ muse_raiditem : "logs"
     muse_project ||--o{ muse_expense : "spends against"
     muse_expense ||--o{ muse_expenseline : "itemizes"
-    systemuser |o--o{ muse_project : "leads"
     systemuser |o--o{ muse_gate : "owns"
     systemuser |o--o{ muse_raiditem : "owns"
     systemuser |o--o{ muse_expense : "requests"
@@ -71,7 +70,6 @@ projects over time, and each project carries its own run — or, for permanents,
 | muse_name | String (200) | Primary name, e.g. "408 special exhibition" |
 | muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
 | muse_projecttype | Choice | Traveller / Capital / Permanent / Other |
-| muse_owner | Lookup → systemuser | Project lead |
 | muse_status | Choice | muse_recordstatus |
 | muse_start / muse_end | Date only | |
 | muse_baselinestart / muse_baselineend | Date only | |
@@ -217,6 +215,13 @@ expenses, milestones) only when they have a row here ([security](security.md)).
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
 | muse_userid | Lookup → systemuser | The Dataverse user: what access checks match. Remove-link if the user is deleted. Seeded rows have none and match by name |
 
+### Retired
+Removed from the model after deployment (`retired` in model.json). `deploy-schema.ps1` deletes each from DEV, with its
+column and any data in it; the next release then removes it from PROD.
+| Retired | Was | Why |
+|---|---|---|
+| muse_systemuser_project_owner (column `muse_owner` on muse_project) | "Project lead" lookup | Never used by the app. Project teams (`muse_projectmember`) replace it, with no lead designation |
+
 ## Global choices
 
 | Choice | Values |
@@ -243,7 +248,7 @@ All choice values start at 100000000 (the safe custom range, above Microsoft's r
 - **The gate lane** became `muse_gate`, parented to projects, with label, readiness, status, decision and criteria mirroring the concept's gate chips and decision dialog. A permanent project's last gate **is** its opening milestone.
 - **The project page's RAID log** became `muse_raiditem` with the concept's four types and priority chips.
 - **The budget card and approval flow** became `muse_budgetapproved` on the project plus `muse_expense` (status, approval step and the logged decision on `muse_decisiondate`/`muse_decisionby`) and `muse_expenseline` for the team's expenses against an approved request.
-- **User lookups** (project lead, gate owner, RAID owner, requested by) are optional systemuser references, NoCascade, so staff changes never disturb delivery records.
+- **User lookups** (gate owner, RAID owner, requested by) are optional systemuser references, NoCascade, so staff changes never disturb delivery records.
 
 ## Deliberate exclusions (MVP)
 

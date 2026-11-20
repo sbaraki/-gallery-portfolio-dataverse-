@@ -948,16 +948,6 @@
       "cascade": true
     },
     {
-      "schemaName": "muse_systemuser_project_owner",
-      "referenced": "systemuser",
-      "referencing": "muse_project",
-      "lookupSchemaName": "muse_Owner",
-      "lookupLogical": "muse_owner",
-      "lookupDisplay": "Project lead",
-      "required": false,
-      "cascade": false
-    },
-    {
       "schemaName": "muse_systemuser_gate_owner",
       "referenced": "systemuser",
       "referencing": "muse_gate",
@@ -1057,5 +1047,16 @@
       "required": false,
       "cascade": false
     }
-  ]
+  ],
+  "retired": {
+    "$comment": "Removed from the model after being deployed. deploy-schema.ps1 deletes each one from DEV if it still exists (with its column and data); the next release.ps1 (managed stage-and-upgrade) then removes it from PROD. Never reuse a retired name.",
+    "relationships": [
+      {
+        "schemaName": "muse_systemuser_project_owner",
+        "lookupLogical": "muse_owner",
+        "referencing": "muse_project",
+        "note": "Project lead lookup on muse_project; unused by the app. Teams (muse_projectmember) replace it; no lead designation (2026-11-20)."
+      }
+    ]
+  }
 }

@@ -11,8 +11,8 @@ Flows cannot be deployed by script ahead of time: they need interactively create
 | Trigger | Dataverse connector · "When a row is added, modified or deleted" · Table: Expense · Trigger condition: `muse_expensestatus` Equal `100000000` (Submitted) · Select columns: `muse_expensestatus` |
 | Step 1 | "Get a row by ID" from Related table: Project (via `muse_projectid`) → captures `muse_budgetapproved` and project name for the approval details |
 | Step 2 | Condition: `muse_amount` is less than 5000 |
-| Branch A (< $5,000) | Approvals · "Start and wait for an approval" · Approval type: Approve/Reject · Assigned to: Project lead (from the Project row's `muse_owner`) · Details: expense name, vendor, amount, budget line label, justification, remaining budget |
-| Branch B (≥ $5,000) | Two sequential approvals: first Project lead (curator review), then the Exhibitions director (a named user or Azure AD group you nominate tomorrow). Use "Start and wait" twice in series |
+| Branch A (< $5,000) | Approvals · "Start and wait for an approval" · Approval type: Approve/Reject · Assigned to: the Gallery Portfolio Admins group (docs/security.md; projects have no lead) |
+| Branch B (≥ $5,000) | Two sequential approvals: first an admin (curator review), then the Exhibitions director (a named user or Azure AD group you nominate tomorrow). Use "Start and wait" twice in series |
 | On Approve | "Update a row" (Expense): `muse_expensestatus` = 100000002 (Approved), `muse_approvalstep` = 4 |
 | On Reject | "Update a row" (Expense): `muse_expensestatus` = 100000003 (Returned), `muse_approvalstep` = 0 |
 | Notify | Office 365 Outlook · "Send an email (V2)" to Requested by (`muse_requestedby`): approval outcome, remaining budget. Optional: post to the Exhibitions Teams channel |
@@ -33,14 +33,14 @@ Flows cannot be deployed by script ahead of time: they need interactively create
 
 ## Flow 3 · RAID overdue digest
 
-**Purpose.** Weekly digest of overdue RAID items to project leads, grouped.
+**Purpose.** Weekly digest of overdue RAID items to each project's team (muse_projectmember), grouped.
 
 | Aspect | Specification |
 |---|---|
 | Trigger | Schedule · Recurrence: every Monday at 08:00 |
 | Step 1 | Dataverse · "List rows" · Table: RAID Item · Filter: `muse_raidstatus ne 100000002 (Closed) and muse_duedate lt @{utcNow()}` |
 | Step 2 | Compose an HTML digest grouped by Project (use a Select + Filter array, or a simple "Apply to each" for DEV) |
-| Notify | Outlook · "Send an email (V2)" to each project lead: item name, type, priority, days overdue |
+| Notify | Outlook · "Send an email (V2)" to each project's team members: item name, type, priority, days overdue |
 
 ## Build order tomorrow
 

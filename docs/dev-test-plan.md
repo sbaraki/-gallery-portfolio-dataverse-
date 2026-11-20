@@ -88,7 +88,7 @@ browser (badge **Sample data**); *Export → Discard my sample edits* resets.
 - Owners/assignees (systemuser lookups) aren't editable in the app yet.
 - Exit criteria are a memo, not a child table; per-criterion pass/fail tracking comes later.
 - Progress and status are set by hand; rollups come later.
-- The seed does not bind the systemuser lookups (project lead, gate owner, etc.); assign a user on a few records to test those columns.
+- The seed does not bind the systemuser lookups (gate owner, RAID owner, etc.); assign a user on a few records to test those columns.
 - Schema deploys into its own `dataverse-pmo` solution (publisher `muse`) via `ensure-solution.ps1`, so `pac solution export` gives clean ALM packages and other apps in the environment are untouched; the code app is associated with that solution (`pac code push -s dataversepmo`, code-app-quickstart.md).
 - Dataverse CLI is preview software; if a command syntax shifts, check `dataverse api request --help`.
 

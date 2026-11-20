@@ -225,6 +225,20 @@ for (const r of model.relationships) {
   });
 }
 
+// 3b. Retired relationships: removed from the model after being deployed. Deleting the relationship deletes its
+//     lookup column (and that column's data). Runs only when it still exists; the next managed release then
+//     removes it from PROD too.
+for (const r of model.retired?.relationships ?? []) {
+  if (model.relationships.some((x) => x.schemaName === r.schemaName)) throw new Error(`${r.schemaName} is both live and retired`);
+  ops.push({
+    type: 'retire',
+    label: `Retire relationship ${r.schemaName} (${r.lookupLogical} on ${r.referencing})`,
+    checkPath: `${API}/RelationshipDefinitions(SchemaName='${r.schemaName}')?$select=SchemaName`,
+    checkNeedle: r.schemaName,
+    path: `${API}/RelationshipDefinitions(SchemaName='${r.schemaName}')`
+  });
+}
+
 // 4. Publish
 ops.push({
   type: 'publish',
@@ -245,4 +259,5 @@ console.log(`  options:       ${ops.filter((o) => o.type === 'option' || o.type 
 console.log(`  tables:        ${ops.filter((o) => o.type === 'table').length}`);
 console.log(`  columns:       ${ops.filter((o) => o.type === 'column').length}`);
 console.log(`  relationships: ${ops.filter((o) => o.type === 'relationship').length}`);
+console.log(`  retired:       ${ops.filter((o) => o.type === 'retire').length}`);
 console.log(`  publish:       ${ops.filter((o) => o.type === 'publish').length}`);

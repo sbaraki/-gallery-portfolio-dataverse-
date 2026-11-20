@@ -26,7 +26,7 @@ Where this goes after the DEV test round. Ordered by leverage per unit of effort
 Replace the manual approval-step integer with a real approval chain:
 - Expense submitted → Approvals connector → curator review → director approval → status and step update.
 - Gate review scheduled → Teams/Outlook meeting and reminder to the gate owner.
-- RAID item overdue → weekly digest to project leads.
+- RAID item overdue → weekly digest to the project's team.
 
 ## 5. Code app UX: the timeline
 
@@ -43,7 +43,7 @@ Replace the manual approval-step integer with a real approval chain:
 
 ## 7. Security and governance
 
-- Security roles: Portfolio Manager (all), Project Lead (own projects), Finance (expenses), Read-only stakeholder.
+- Security roles: done as Admin and Member, with project teams (see [security.md](security.md)).
 - Location-based record routing if galleries have distinct teams; business units per site if the museum structure wants it.
 - Auditing on gates and expenses (decision and money trails matter in a museum).
 

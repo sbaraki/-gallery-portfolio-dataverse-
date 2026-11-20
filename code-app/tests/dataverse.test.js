@@ -247,3 +247,11 @@ test("adapter writes through the SDK client and reports failures readably", asyn
   const noId = createDataverseAdapter({ createRecordAsync: async () => ({ success: true, data: undefined }) });
   assert.equal(await noId.create("locations", { name: "L" }), null, "unknown id -> the app re-reads");
 });
+
+test("retired schema stays retired: not in the model's relationships, not read or written by the app", () => {
+  for (const r of model.retired?.relationships ?? []) {
+    assert.ok(!model.relationships.some((x) => x.schemaName === r.schemaName || (x.referencing === r.referencing && x.lookupLogical === r.lookupLogical)), r.schemaName + " is back in the model");
+    for (const q of Object.values(QUERIES)) assert.ok(!q.select.includes("_" + r.lookupLogical + "_value") || q.table !== r.referencing + "s", r.lookupLogical + " is still read");
+    for (const m of Object.values(WRITE_MAP)) for (const [nav] of Object.values(m.lookups ?? {})) assert.notEqual(nav.toLowerCase(), r.lookupLogical, r.lookupLogical + " is still written");
+  }
+});

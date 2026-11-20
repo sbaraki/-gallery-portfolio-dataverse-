@@ -86,6 +86,21 @@ foreach ($op in $ops) {
     continue
   }
 
+  # Retired component: delete it only if it still exists (DEV only; this script refuses PROD).
+  if ($op.type -eq 'retire') {
+    $check = Invoke-Api GET $op.checkPath
+    if (-not ($check.Status -eq 200 -and $check.Body -match [regex]::Escape($op.checkNeedle))) {
+      Write-Host "SKIP $($op.label)  (already gone)" -ForegroundColor DarkGray
+      $skipped++
+      continue
+    }
+    $r = Invoke-Api DELETE $op.path
+    if ($r.Status -ge 400 -or $r.Status -eq 0) { Write-Host $r.Body; throw "Failed: $($op.label). See the output above." }
+    Write-Host "OK   $($op.label)" -ForegroundColor Yellow
+    $created++
+    continue
+  }
+
   # Idempotency check: GET the definition; if it exists (2xx) and the needle appears in the response, skip.
   $check = Invoke-Api GET $op.checkPath
   if ($check.Status -eq 200 -and $check.Body -match [regex]::Escape($op.checkNeedle)) {
