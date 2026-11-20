@@ -58,6 +58,7 @@ These categories are non-negotiable. Every spending request stores each one, and
 | 100000008 | — | Media production |
 | 100000009 | — | General supplies |
 | 100000010 | — | Licensing and translation |
+| 100000011 | — | Engagement |
 | 100000002 / 100000004 / 100000005 | Art handling & logistics / Insurance / Conservation | **Retired.** Keep the values so old rows still load. New requests can't pick them. Map seed rows using them to the new categories; existing DEV/PROD rows keep their stored value. |
 
 **Email:**
