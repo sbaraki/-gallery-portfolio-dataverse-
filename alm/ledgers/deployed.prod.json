@@ -35,6 +35,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.1.0 True",
       "notes": "Chart date editing, fill-to-window, resizable column; plain-language statuses; requirements; Gate N labels; portfolio projects-first, sortable columns, matched Approvals/RAID; higher contrast; no float or opening-risk jargon."
+    },
+    {
+      "date": "2026-11-20",
+      "solution": "dataversepmo",
+      "version": "1.0.2.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "2abaa7b",
+      "package": "alm/out/dataversepmo_1_0_2_0_managed.zip",
+      "sha256": "d8cf3ed16879ca92d5c51ad890a40db4174be6abffd3faf4307e96f3ea308e5c",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.2.0 True",
+      "notes": "Plan on the roadmap, plan templates, project types, quieter portfolio; security roles, project teams, conflict-safe saves"
     }
   ]
 }
