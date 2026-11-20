@@ -65,10 +65,11 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 - [Deployment guide](docs/deployment-guide.md)
 - [Code app quickstart (pac code, dataverse-pmo solution)](docs/code-app-quickstart.md)
 - [DEV test plan](docs/dev-test-plan.md)
-- [Power Automate flow specs (notifications)](docs/flows-spec.md)
+- [Power Automate flow specs (notifications; Flow 1 superseded by the backlog)](docs/flows-spec.md)
 - [Connections & licensing guide](docs/connections-guide.md)
 - [Design audit of the concept](docs/design-audit.md)
 - [Roadmap: from MVP to production](docs/roadmap.md)
+- [Backlog: spending approval records + SharePoint libraries](docs/backlog.md)
 
 ## Status
 
