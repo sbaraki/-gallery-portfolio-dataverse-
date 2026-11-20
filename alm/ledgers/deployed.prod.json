@@ -105,6 +105,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.6.0 True",
       "notes": "Shared roadmap/portfolio filter, quieter project rows, readable chart labels, phone toolbar"
+    },
+    {
+      "date": "2026-11-20",
+      "solution": "dataversepmo",
+      "version": "1.0.7.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "958e764",
+      "package": "alm/out/dataversepmo_1_0_7_0_managed.zip",
+      "sha256": "07cbefc11a92275a963f029e32ba0045753abfebe26efe7a5a5b3170d04d8876",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.7.0 True",
+      "notes": "Roadmap rendering/filter bug fixes, mammoth logo, simpler legend"
     }
   ]
 }
