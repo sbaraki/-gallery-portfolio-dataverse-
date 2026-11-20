@@ -17,6 +17,7 @@ import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectDialog } from "./setupForms.tsx";
 import { useRoute } from "./route.ts";
+import { useSharedFilter } from "./Filters.tsx";
 
 export type { Role } from "./ctx.ts";
 
@@ -26,6 +27,7 @@ import type { User } from "../domain/types.ts";
 export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
   const [route, go] = useRoute();
+  const [filter, setFilter] = useSharedFilter(store.data, route);
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
   // security roles; it is never the boundary itself.
   const [role, setRole] = useState<Role>("member");
@@ -95,8 +97,8 @@ export function App({ source }: { source: Source }) {
 
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, me, user, users, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
-    undo, can, apply, toast, go, newProject, resolveId: store.resolveId
-  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, newProject, store.resolveId]);
+    undo, can, apply, toast, go, newProject, resolveId: store.resolveId, filter, setFilter
+  }, [filter, setFilter, store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, newProject, store.resolveId]);
 
   // A project opened under its temporary id moves to the id Dataverse issued once the create lands.
   useEffect(() => {

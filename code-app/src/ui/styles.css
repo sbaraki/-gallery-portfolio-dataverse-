@@ -283,7 +283,6 @@ body { background: #faf9f8; }
 .gp-row-project .gp-namebtn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
 .gp-gal-name { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-gal-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
-.gp-gal-room { color: var(--gp-muted); flex: none; }
 
 .gp-indent { padding-left: 30px; }
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -485,11 +484,10 @@ body { background: #faf9f8; }
   .gp-meta { display: none; }
 }
 @media (max-width: 560px) {
-  .gp-theme { --gp-outline: 160px; }
+  .gp-theme { --gp-outline: 190px; }
   .gp-work { padding: 8px 8px 0; }
   .gp-header { gap: 8px; padding: 0 8px; }
   .gp-appname { display: none; }
-  .gp-gal-sub .gp-pill { display: none; }
   .gp-card { width: 236px; }
   .gp-status { gap: 10px; }
   .gp-status .gp-status-next, .gp-status .gp-legend, .gp-status .gp-readonly { display: none; }
@@ -866,3 +864,13 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-filters { flex: 1 1 100%; min-width: 0; }
   .gp-filters .gp-filter.fui-Dropdown { flex: 1 1 0; min-width: 0; max-width: none; }
 }
+
+/* Labels on the chart sit above the today line and key-date bands, on a soft backing so they stay readable. */
+.gp-gatelabel, .gp-barlabel { z-index: 2; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--gp-surface) 85%, transparent); }
+.gp-run > span { position: relative; z-index: 2; }
+
+/* A filter (or an empty portfolio) that leaves nothing to draw says so, with the way out. */
+.gp-empty-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border: 1px dashed var(--gp-line); border-radius: 8px; color: var(--gp-text2); }
+.gp-empty-state p { margin: 0; }
+
+.gp-page-filters { display: flex; margin: -4px 0 12px; }

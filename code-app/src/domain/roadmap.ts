@@ -190,8 +190,11 @@ export interface FilterOption { id: string; name: string; hint?: string }
 export function filterOptions(data: Portfolio, f: RoadmapFilter): { sites: FilterOption[]; galleries: FilterOption[]; projects: FilterOption[] } {
   const byName = (a: FilterOption, b: FilterOption) => a.name.localeCompare(b.name) || (a.hint ?? "").localeCompare(b.hint ?? "");
   const siteName = new Map(data.locations.map((l) => [l.id, l.name]));
-  const sites = data.locations.filter((l) => data.galleries.some((g) => g.locationId === l.id)).map((l) => ({ id: l.id, name: l.name })).sort(byName);
-  const gals = data.galleries.filter((g) => !f.site || g.locationId === f.site);
+  // Only places with projects: an empty choice would leave a blank roadmap.
+  const used = new Set(data.projects.map((p) => p.galleryId));
+  const withWork = data.galleries.filter((g) => used.has(g.id));
+  const sites = data.locations.filter((l) => withWork.some((g) => g.locationId === l.id)).map((l) => ({ id: l.id, name: l.name })).sort(byName);
+  const gals = withWork.filter((g) => !f.site || g.locationId === f.site);
   const galleries = gals.map((g) => ({ id: g.id, name: g.name, hint: f.site ? undefined : siteName.get(g.locationId) })).sort(byName);
   const galIds = new Set(gals.map((g) => g.id));
   const projects = data.projects.filter((p) => (f.gallery ? p.galleryId === f.gallery : galIds.has(p.galleryId)))
@@ -209,6 +212,18 @@ export function cleanFilter(data: Portfolio, f: RoadmapFilter): RoadmapFilter {
 }
 
 export const isFiltered = (f: RoadmapFilter) => !!(f.site || f.gallery || f.project);
+
+/** The portfolio narrowed to the filter's projects (and the galleries and sites they sit in). Child records key off
+ *  their project, so screens that read them per project need nothing else filtered. */
+export function filterPortfolio(data: Portfolio, f: RoadmapFilter): Portfolio {
+  if (!isFiltered(f)) return data;
+  const keep = new Set(f.project ? [f.project] : filterOptions(data, f).projects.map((p) => p.id));
+  const projects = data.projects.filter((p) => keep.has(p.id));
+  const galIds = new Set(projects.map((p) => p.galleryId));
+  const galleries = data.galleries.filter((g) => galIds.has(g.id));
+  const siteIds = new Set(galleries.map((g) => g.locationId));
+  return { ...data, projects, galleries, locations: data.locations.filter((l) => siteIds.has(l.id)) };
+}
 
 /** A key date placed on the time scale: a band covering its whole day(s). */
 export interface KeyDateMark { keyDate: KeyDate; start: ISODay; end: ISODay; x: number; width: number }

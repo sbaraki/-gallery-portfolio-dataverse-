@@ -5,6 +5,7 @@ import type { Changes } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, User } from "../domain/types.ts";
 import type { Route } from "./route.ts";
 import type { Me } from "../domain/access.ts";
+import type { RoadmapFilter } from "../domain/roadmap.ts";
 
 export type Role = "admin" | "member";
 /** Admin: schedules, gates, approvals, assignments. Member: project work (RAID, spending requests, expenses,
@@ -35,6 +36,9 @@ export interface Ctx {
   newProject(galleryId?: string): void;
   /** The real id for a record created this session under a temporary id (or the id itself). */
   resolveId(id: string): string;
+  /** Site → gallery → project filter, shared by the roadmap and the portfolio (Filters.tsx). */
+  filter: RoadmapFilter;
+  setFilter(f: RoadmapFilter): void;
 }
 
 export const saveText = (s: SaveState) =>

@@ -6,6 +6,8 @@ import { useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
+import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
+import { Filters } from "./Filters.tsx";
 import { gateTiming } from "../domain/stageGate.ts";
 import { applyApproval, approvalActions, budgetOf, type Budget, type ProjectView } from "../domain/project.ts";
 import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
@@ -20,7 +22,9 @@ const HEALTH_RANK: Record<string, number> = { off: 0, risk: 1, ok: 2, none: 3, d
 const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
 export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
-  const { data, today } = ctx;
+  const { today } = ctx;
+  // The same Site / Gallery / Project filter as the roadmap: totals, tables and queues all narrow with it.
+  const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter), [ctx.data, ctx.filter]);
   const r = useMemo(() => rollup(data, today), [data, today]);
   // One table, two views: the projects (default) or the galleries they're in. Detail lives a click away.
   const [view, setView] = useState<"projects" | "galleries">("projects");
@@ -55,12 +59,13 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         <div>
           <h1 className="gp-page-title">Portfolio</h1>
           <p className="gp-page-meta">
-            {data.projects.length} projects · {data.galleries.length} galleries · as of {fmtDay(today)}
+            {isFiltered(ctx.filter) ? `${data.projects.length} of ${ctx.data.projects.length}` : data.projects.length} projects · {data.galleries.length} galleries · as of {fmtDay(today)}
             {attention > 0 && <span className="gp-rel is-overdue"> · {attention} need{attention === 1 ? "s" : ""} attention</span>}
           </p>
         </div>
-        {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject()}>New project</Button>}
+        {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
       </header>
+      <div className="gp-page-filters"><Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} /></div>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
         <div className="gp-kpi gp-kpi-money">

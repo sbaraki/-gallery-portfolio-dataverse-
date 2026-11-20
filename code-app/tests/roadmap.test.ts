@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
+import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
 import { PhaseType, ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
@@ -238,4 +238,23 @@ test("cleanFilter: drops unknown ids and levels that no longer fit", () => {
   assert.deepEqual(cleanFilter(data, { site: otherSite.id, gallery: g0.id, project: p0.id }), { site: otherSite.id }, "a gallery from another site is cleared, and its project with it");
   assert.equal(isFiltered({}), false);
   assert.equal(isFiltered({ gallery: g0.id }), true);
+});
+
+test("filterOptions: galleries and sites with no projects are not offered", () => {
+  const extra = { ...data, locations: [...data.locations, { id: "L-empty", name: "Empty site" }],
+    galleries: [...data.galleries, { id: "G-empty", name: "Empty gallery", locationId: data.locations[0].id }, { id: "G-lone", name: "Lone", locationId: "L-empty" }] };
+  const o = filterOptions(extra, {});
+  assert.ok(!o.galleries.some((g) => g.id === "G-empty" || g.id === "G-lone"));
+  assert.ok(!o.sites.some((l) => l.id === "L-empty"));
+  assert.deepEqual(cleanFilter(extra, { gallery: "G-empty" }), {}, "a filter on an empty gallery is dropped");
+});
+
+test("filterPortfolio: keeps the filter's projects and the places they sit in", () => {
+  assert.equal(filterPortfolio(data, {}), data, "no filter, same data");
+  const p0 = data.projects[0];
+  const one = filterPortfolio(data, { project: p0.id });
+  assert.deepEqual(one.projects.map((p) => p.id), [p0.id]);
+  assert.deepEqual(one.galleries.map((g) => g.id), [p0.galleryId]);
+  assert.equal(one.locations.length, 1);
+  assert.equal(one.expenses, data.expenses, "child records are left for per-project readers");
 });

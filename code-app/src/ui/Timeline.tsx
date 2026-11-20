@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { KEY_DATE_TYPE_LABEL, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS } from "../domain/setup.ts";
-import { buildAxis, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { buildAxis, CHAR_PX, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -209,11 +209,15 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             {axis.rows.map((cells, r) => (
               <div key={r} className={"gp-axis-row is-r" + r + (r === axis.rows.length - 1 ? " is-last" : "")} style={{ top: AXIS_PAD + r * AXIS_ROW }} aria-label={axis.names[r]}>
-                {cells.map((c) => (
-                  <span key={c.start} className={c.major ? "is-major" : undefined} style={{ left: c.x, width: c.width }} title={c.title}>
-                    {c.label && <b>{c.label}</b>}
-                  </span>
-                ))}
+                {cells.map((c) => {
+                  // The Today flag sits on the last row: a label it would cover moves past it, or steps aside.
+                  const shift = r === axis.rows.length - 1 && c.label ? clearOfToday(c, todayX) : 0;
+                  return (
+                    <span key={c.start} className={c.major ? "is-major" : undefined} style={{ left: c.x, width: c.width }} title={c.title}>
+                      {c.label && shift >= 0 && <b style={shift ? { marginLeft: shift } : undefined}>{c.label}</b>}
+                    </span>
+                  );
+                })}
               </div>
             ))}
             {model.keyDates.map((m) => {
@@ -438,11 +442,11 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               onClick={() => onToggleProject(pr.id)}>
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
-            <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })}>
-              <span className="gp-gal-name">{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}</span>
+            {/* The gallery heads the group above, so the line under the name says only what the project waits on. */}
+            <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
+              <span className="gp-gal-name">{pr.name}</span>
               <span className="gp-gal-sub">
-                <span className="gp-gal-room" title={row.gallery.name}>{splitGalleryName(row.gallery.name).gallery}</span>
-                {waitingText(p, today)}
+                {pr.type === ProjectType.Permanent ? "Permanent · " : ""}{waitingText(p, today)}
               </span>
             </button>
           </div>
@@ -451,6 +455,18 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       );
     }
   }
+}
+
+/** Half the Today flag's width, and the room a label needs (its padding included). */
+const FLAG_HALF = 24;
+const labelWidth = (label: string) => label.length * CHAR_PX + 12;
+/** How far to push an axis label so the Today flag doesn't cover it: 0 when clear, -1 when there's no room (hide it). */
+function clearOfToday(c: { x: number; width: number; label?: string }, todayX: number): number {
+  const w = labelWidth(c.label ?? "");
+  const flagL = todayX - FLAG_HALF, flagR = todayX + FLAG_HALF;
+  if (c.x + w <= flagL || c.x >= flagR) return 0;
+  const after = flagR - 4 - c.x; // the label's own 6px padding keeps it clear of the flag
+  return after + w <= c.width ? after : -1;
 }
 
 function waitingText(p: Programme, today: ISODay): string {
