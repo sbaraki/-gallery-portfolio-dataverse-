@@ -21,7 +21,12 @@ export interface Phase {
   start?: ISODay; end?: ISODay; baselineStart?: ISODay; baselineEnd?: ISODay; status?: number;
 }
 
-/** A gate closes a phase: it belongs to the project and sits on its phase's last day. */
+/** A dated checkpoint inside a phase (the `muse_milestones` table). Done when status is Complete. */
+export interface Milestone {
+  id: string; name: string; phaseId: string; date?: ISODay; status?: number;
+}
+
+/** A gate closes a phase: it belongs to the project and sits on its phase's last day unless an admin set another day. */
 export interface Gate {
   id: string; name: string; label?: string; projectId: string; phaseId?: string;
   due?: ISODay; status?: number; readiness?: number; decision?: number; decisionDate?: ISODay;
@@ -86,6 +91,7 @@ export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
   phases: Phase[];
+  milestones: Milestone[];
   projects: Project[];
   gates: Gate[];
   gateCriteria: GateCriterion[];
@@ -98,7 +104,7 @@ export interface Portfolio {
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates"
+  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

@@ -27,7 +27,7 @@ Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** 
 
 | Layer | What | Status |
 |---|---|---|
-| 1 · Dataverse schema + seed | 11 tables, 12 choices, 14 relationships, demo data (key dates `muse_keydate` added after the last DEV deploy; additive) — the data backbone | Deployed to DEV via the scripts (browser bridge transport), packaged into the `dataverse-pmo` solution. **Next DEV deploy is destructive**: gates/phases were re-parented, so `reset-schema.ps1` → `seed-data.ps1` (see [deployment guide](deployment-guide.md)) |
+| 1 · Dataverse schema + seed | 12 tables, 12 choices, 15 relationships, demo data (key dates `muse_keydate` added after the last DEV deploy; additive) — the data backbone | Deployed to DEV via the scripts (browser bridge transport), packaged into the `dataverse-pmo` solution. **Next DEV deploy is destructive**: gates/phases were re-parented, so `reset-schema.ps1` → `seed-data.ps1` (see [deployment guide](deployment-guide.md)) |
 | 2 · Code app (Power Apps, `pac code`) | Full React SPA associated with the `dataverse-pmo` solution; the Gantt timeline ported from `app/` is the landing screen, record-editing screens follow | Next: [code-app quickstart](code-app-quickstart.md) |
 | 3 · PCF control (`pcf/GanttTimeline`) | React PCF control | **Shelved** — there is no model-driven shell to embed it in; the code app renders the timeline directly. Kept in the repo (parity tests still enforce `app/src/timelineMath.js` ↔ `pcf/.../timelineMath.ts`) in case a model-driven surface is ever needed |
 
@@ -55,7 +55,7 @@ Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** 
 Projects organize around exhibitions: almost every project is an exhibition, belonging to a
 **site** and a **gallery within that site**. Each project runs through the museum's four
 development phases — idea development, content development, design development, implementation —
-and each phase's gate sits on its last day **and belongs to the project**. Exhibitions then open
+and each phase's gate sits on its last day by default (admins may set another day) **and belongs to the project**. Phases hold dated milestones. Exhibitions then open
 (the run, held on the project as opening/closing) and close through a small **deinstall** phase.
 **Permanent** projects skip the run: their last gate **is** the opening milestone. The roadmap
 shows this spine: site → gallery (group) → project (expandable programme lane) → phase and run

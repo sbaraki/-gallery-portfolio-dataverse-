@@ -30,7 +30,7 @@ Two things together, neither enough alone:
 - **Museum-native structure.** Sites → galleries → projects that are exhibitions or permanents, running through the
   museum's four phases (idea, content, design, implementation), then the public run and a deinstall. Not generic
   tasks.
-- **Stage-gate clarity.** A phase's gate sits on its last day; the next phase is locked until the gate passes; a slip
+- **Stage-gate clarity.** A phase's gate sits on its last day unless an admin sets another; the next phase is locked until the gate passes; a slip
   pushes later phases and shows what it does to opening day. Readiness, blockers and the decision trail are visible at
   a glance.
 

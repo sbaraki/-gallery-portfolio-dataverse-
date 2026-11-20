@@ -27,7 +27,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    setConfirm({ title, action: "Delete", body: "This deletes the record from Dataverse. It can't be undone.", run: () => ctx.apply(label, out, "admin") });
+    setConfirm({ title, action: "Delete", body: "This can't be undone.", run: () => ctx.apply(label, out, "admin") });
   };
 
   return (
@@ -48,8 +48,8 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
       </header>
 
       {!data.locations.length && (
-        <section className="gp-panel"><p>No sites yet. Start with the museum's sites, then add the galleries in each; projects happen in a gallery.</p>
-          {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setLoc("new")}>Add the first site</Button>}</section>
+        <section className="gp-panel"><p>No sites yet.</p>
+          {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setLoc("new")}>Add site</Button>}</section>
       )}
 
       {data.locations.map((l) => {
@@ -118,7 +118,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                   })}
                 </TableBody>
               </Table>
-            ) : <p className="gp-empty">No galleries at this site yet.</p>}
+            ) : <p className="gp-empty">No galleries yet.</p>}
           </section>
         );
       })}
@@ -126,7 +126,6 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
       <h2 className="gp-page-sub gp-settings-section" id="key-dates">Key dates</h2>
       <section className="gp-panel gp-panel-flush" aria-labelledby="key-dates">
         <div className="gp-tabletools">
-          <span className="gp-muted gp-small">Closures, holidays and special days. They show as shaded bands on the roadmap timeline.</span>
           <span className="gp-spacer" />
           {admin && <Button size="small" icon={<Add20Regular />} onClick={() => setKd("new")}>Key date</Button>}
         </div>
@@ -158,13 +157,13 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               ))}
             </TableBody>
           </Table>
-        ) : <p className="gp-empty">No key dates yet. Add closures, holidays and special days to see them on the roadmap.</p>}
+        ) : <p className="gp-empty">No key dates yet.</p>}
       </section>
 
       <footer className="gp-page-foot">
         <span>{saveText(ctx.save)}</span>
         <UndoLink ctx={ctx} />
-        {!admin && <span className="gp-readonly">Read-only: admins manage sites, galleries, key dates and projects.</span>}
+        {!admin && <span className="gp-readonly">View only</span>}
       </footer>
 
       {loc && <LocationDialog ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}

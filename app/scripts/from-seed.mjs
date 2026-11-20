@@ -29,7 +29,8 @@ const out = {
   raidItems: [],
   expenses: [],
   expenseLines: [],
-  keyDates: []
+  keyDates: [],
+  milestones: []
 };
 
 for (const r of seed) {
@@ -108,6 +109,9 @@ for (const r of seed) {
         notes: s(d.muse_notes), assignee: s(d.muse_assignee)
       });
       break;
+    case "muse_milestones":
+      out.milestones.push({ id: r.tag, name: d.muse_name, phaseId: ref(d["muse_PhaseId@odata.bind"]), date: s(d.muse_date), status: n(d.muse_status) });
+      break;
     case "muse_keydates":
       out.keyDates.push({ id: r.tag, name: d.muse_name, type: n(d.muse_keydatetype), start: s(d.muse_start), end: s(d.muse_end) });
       break;
@@ -161,5 +165,5 @@ console.log(
   "wrote " + target + ": " + out.locations.length + " locations, " + out.galleries.length +
   " galleries, " + out.phases.length + " phases, " + out.projects.length + " projects, " + out.gates.length + " gates, " +
   out.gateCriteria.length + " criteria, " + out.gateDecisions.length + " gate decisions, " +
-  out.raidItems.length + " RAID items, " + out.expenses.length + " expenses, " + out.expenseLines.length + " expense lines, " + out.keyDates.length + " key dates"
+  out.raidItems.length + " RAID items, " + out.expenses.length + " expenses, " + out.expenseLines.length + " expense lines, " + out.keyDates.length + " key dates, " + out.milestones.length + " milestones"
 );

@@ -722,7 +722,7 @@
       "label": "G4",
       "projectId": "prj-sga",
       "phaseId": "ph-sga-4",
-      "due": "2027-01-15",
+      "due": "2027-01-20",
       "status": 100000000,
       "forum": "Exhibitions committee",
       "criteriaNote": "Works on paper installed (pending) · Light levels certified (pending)"
@@ -1910,6 +1910,92 @@
       "name": "Spring gala",
       "type": 100000002,
       "start": "2027-04-24"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "ms-205-case",
+      "name": "Casework installed",
+      "phaseId": "ph-205-4",
+      "date": "2026-08-28",
+      "status": 100000003
+    },
+    {
+      "id": "ms-205-light",
+      "name": "Lighting focused",
+      "phaseId": "ph-205-4",
+      "date": "2026-09-25",
+      "status": 100000003
+    },
+    {
+      "id": "ms-408-mock",
+      "name": "Mock-up signed off",
+      "phaseId": "ph-408-4",
+      "date": "2026-10-30",
+      "status": 100000003
+    },
+    {
+      "id": "ms-408-av",
+      "name": "AV installed",
+      "phaseId": "ph-408-4",
+      "date": "2026-12-11",
+      "status": 100000000
+    },
+    {
+      "id": "ms-408-install",
+      "name": "Objects installed",
+      "phaseId": "ph-408-4",
+      "date": "2027-01-15",
+      "status": 100000000
+    },
+    {
+      "id": "ms-e214-plinth",
+      "name": "Plinths set",
+      "phaseId": "ph-e214-4",
+      "date": "2026-08-21",
+      "status": 100000003
+    },
+    {
+      "id": "ms-e308-kiosk",
+      "name": "Kiosks installed",
+      "phaseId": "ph-e308-4",
+      "date": "2026-11-06",
+      "status": 100000003
+    },
+    {
+      "id": "ms-e308-soak",
+      "name": "Soak test done",
+      "phaseId": "ph-e308-4",
+      "date": "2026-11-27",
+      "status": 100000000
+    },
+    {
+      "id": "ms-sga-case",
+      "name": "Casework delivered",
+      "phaseId": "ph-sga-3",
+      "date": "2026-10-16",
+      "status": 100000000
+    },
+    {
+      "id": "ms-sga-hang",
+      "name": "Works on paper hung",
+      "phaseId": "ph-sga-4",
+      "date": "2027-01-08",
+      "status": 100000000
+    },
+    {
+      "id": "ms-vis-fit",
+      "name": "Fit-out stage 1",
+      "phaseId": "ph-vis-3",
+      "date": "2026-12-18",
+      "status": 100000000
+    },
+    {
+      "id": "ms-vis-cases",
+      "name": "Cases loaded",
+      "phaseId": "ph-vis-4",
+      "date": "2027-04-30",
+      "status": 100000000
     }
   ]
 }

@@ -820,6 +820,30 @@
           "type": "date"
         }
       ]
+    },
+    {
+      "schemaName": "muse_milestone",
+      "displayName": "Milestone",
+      "displayCollection": "Milestones",
+      "entitySet": "muse_milestones",
+      "description": "A dated checkpoint inside a project phase, shown on the plan and the roadmap.",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Milestone"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_date",
+          "displayName": "Date",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_status",
+          "displayName": "Status",
+          "type": "choice",
+          "optionSet": "muse_recordstatus"
+        }
+      ]
     }
   ],
   "relationships": [
@@ -960,6 +984,16 @@
       "lookupSchemaName": "muse_GateId",
       "lookupLogical": "muse_gateid",
       "lookupDisplay": "Gate",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_phase_milestones",
+      "referenced": "muse_phase",
+      "referencing": "muse_milestone",
+      "lookupSchemaName": "muse_PhaseId",
+      "lookupLogical": "muse_phaseid",
+      "lookupDisplay": "Phase",
       "required": true,
       "cascade": true
     }

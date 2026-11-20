@@ -7,6 +7,16 @@ export const toMs = (d: ISODay): number => Date.UTC(+d.slice(0, 4), +d.slice(5, 
 export const fromMs = (ms: number): ISODay => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (d: ISODay, n: number): ISODay => fromMs(toMs(d) + n * DAY_MS);
 /** Calendar days from a to b (b - a). */
+/** The same day n calendar months later, clamped to the month's last day (Nov 30 + 3 → Feb 28). */
+export function addMonths(d: ISODay, n: number): ISODay {
+  const y = +d.slice(0, 4), m = +d.slice(5, 7) - 1 + n, day = +d.slice(8, 10);
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return fromMs(Date.UTC(y, m, Math.min(day, last)));
+}
+/** A well-formed, real ISO day (a date field can hold "20270-02-05" mid-typing). */
+export const isISODay = (d: unknown): d is ISODay =>
+  typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && fromMs(toMsSafe(d)) === d;
+const toMsSafe = (d: string): number => { const ms = toMs(d); return Number.isFinite(ms) ? ms : 0; };
 export const daysBetween = (a: ISODay, b: ISODay): number => Math.round((toMs(b) - toMs(a)) / DAY_MS);
 export const maxDay = (a: ISODay, b: ISODay): ISODay => (a >= b ? a : b);
 export const minDay = (a: ISODay, b: ISODay): ISODay => (a <= b ? a : b);

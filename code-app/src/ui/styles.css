@@ -724,3 +724,33 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-plan-gate { margin-left: 0; }
   .gp-col-actions { width: auto; }
 }
+.gp-inline { display: flex; align-items: center; gap: 8px; }
+/* Milestones inside a phase: a small diamond, the name as a checkbox label, the date. */
+.gp-plan-ms { margin-left: 34px; display: flex; flex-direction: column; gap: 2px; }
+.gp-plan-ms ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.gp-plan-ms li { display: flex; align-items: center; gap: 6px; min-height: 28px; max-width: 760px; }
+.gp-plan-ms li:hover .gp-crit-tools, .gp-plan-ms li:focus-within .gp-crit-tools { opacity: 1; }
+.gp-ms-mark { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--gp-brand); flex: none; margin-right: 2px; }
+
+.gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
+.gp-ms-check { flex: 1; min-width: 0; }
+.gp-ms-date { flex: none; min-width: 52px; text-align: right; }
+.gp-ms-edit { display: flex; gap: 8px; flex: 1; align-items: center; }
+.gp-ms-edit .fui-Input:first-child { flex: 1; min-width: 0; }
+.gp-plan-ms .gp-crit-add .fui-Input[type="date"], .gp-plan-ms .gp-crit-add .fui-Input:nth-child(2) { flex: none; width: 150px; }
+@media (max-width: 720px) { .gp-plan-ms { margin-left: 0; } }
+/* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
+.gp-msmark { position: absolute; top: 19px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
+  background: var(--colorNeutralBackground1); border: 1.5px solid var(--colorNeutralForeground2); cursor: pointer; }
+.gp-msmark.is-done { background: var(--colorNeutralForeground2); }
+.gp-msmark:hover { border-color: var(--gp-brand); }
+.gp-msmark:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
+/* Approving from the queue: the confirm step takes its own full-width line under the request. */
+.gp-queue li { flex-wrap: wrap; }
+.gp-queue-confirm { flex-basis: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; }
+.gp-queue-confirm .gp-impact { margin-right: auto; }
+.gp-ms-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.gp-ms-list li { display: flex; align-items: center; gap: 8px; }
+.gp-ms-list li > span:nth-child(2) { flex: 1; min-width: 0; }
+.gp-ms-list li.is-done .gp-ms-mark { background: var(--gp-brand); }
+.gp-add-inline.fui-Button { align-self: flex-start; min-width: 0; padding-left: 4px; color: var(--gp-muted); }

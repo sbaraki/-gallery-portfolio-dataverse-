@@ -75,6 +75,11 @@
           "entitySetName": "muse_keydates",
           "logicalName": "muse_keydate",
           "isHidden": false
+        },
+        "muse_milestones": {
+          "entitySetName": "muse_milestones",
+          "logicalName": "muse_milestone",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

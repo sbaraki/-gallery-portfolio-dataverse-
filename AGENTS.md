@@ -33,7 +33,7 @@ Two independent tracks:
 - **`app/` has no build step and no npm dependencies.** Don't add any. Plain ES modules run in the
   browser and in Node 22 tests directly. (`code-app/` is the exception by decision: React/TS/Vite. Keep its rules in
   pure `src/domain/*.ts` modules that `node --test` runs without a build.)
-- **Stage-gate rules are the contract for gates.** A phase's gate sits on its last day; phase N+1 is locked until
+- **Stage-gate rules are the contract for gates.** A phase's gate sits on its last day by default (an admin can set another day; it then keeps that day when the phase moves); phase N+1 is locked until
   gate N passes; slips push later phases forward only; the opening never moves by itself. Change them in
   `code-app/src/domain/stageGate.ts` with tests, and keep `docs/schema.md` in step.
 - **Never expose sandbox or dev resources publicly** — servers here bind loopback (127.0.0.1).
@@ -88,7 +88,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/setup.ts      create/shape projects, phase plans, gates, criteria, sites, galleries (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
-  src/dataverse.js         Dataverse adapter (11 muse_ tables), Node-tested with a fake SDK client
+  src/dataverse.js         Dataverse adapter (12 muse_ tables), Node-tested with a fake SDK client
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
   src/ui/                  App shell + hash routes; RoadmapScreen, ProjectScreen, PortfolioScreen; dialogs; styles.css
   tests/                   node --test (.ts runs via type stripping)
@@ -104,7 +104,7 @@ app/                       legacy standalone Gantt app, zero-dependency (see app
   data/portfolio.json      GENERATED from data/seed.json — do not hand-edit
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
-schema/model.json          single source of truth for the Dataverse schema (12 choices, 11 tables, 14 rels)
+schema/model.json          single source of truth for the Dataverse schema (12 choices, 12 tables, 15 rels)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script
 scripts/api.ps1            Web API transport: browser bridge when GP_BRIDGE_TOKEN is set, else the Dataverse CLI

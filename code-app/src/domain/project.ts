@@ -61,8 +61,8 @@ export interface RaidInput { name: string; type: number; priority: number; statu
 export function checkRaid(input: RaidInput): string | undefined {
   if (!input.name.trim()) return "Give the item a title.";
   if (input.name.length > 200) return "Keep the title under 200 characters.";
-  if (input.status === RaidStatus.Closed && !input.details?.trim()) return "Closing an item needs a resolution: say how it was resolved in Details.";
-  if (!input.assignee?.trim()) return "Assign an owner: RAID items need a name against them.";
+  if (input.status === RaidStatus.Closed && !input.details?.trim()) return "Add how it was resolved.";
+  if (!input.assignee?.trim()) return "Add an owner.";
   return undefined;
 }
 
@@ -184,11 +184,11 @@ export interface ExpenseInput { name: string; vendor?: string; budgetLine?: numb
 /** Create a request (Submitted, step 1) or edit one that isn't approved. */
 export function saveExpense(existing: Expense | undefined, projectId: string, input: ExpenseInput, newId: () => string): Outcome {
   if (!input.name.trim()) return { ok: false, reason: "Describe what the money is for." };
-  if (!input.assignee?.trim()) return { ok: false, reason: "Assign a requester: requests need a name against them." };
+  if (!input.assignee?.trim()) return { ok: false, reason: "Add a requester." };
   if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
-  if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "An approved request is locked. Raise a new request for additional funding." };
-  if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "This request is in review. Return it before editing." };
+  if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "Approved requests can't change. Raise a new one." };
+  if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "In review. Return it to edit." };
   const fields = { name: input.name.trim(), vendor: input.vendor?.trim() || undefined, budgetLine: input.budgetLine, amount: input.amount, date: input.date || undefined, justification: input.justification?.trim() || undefined, assignee: input.assignee.trim() };
   if (!existing) {
     return { ok: true, patches: [], creates: [{ collection: "expenses", record: { id: newId(), projectId, ...fields, status: ExpenseStatus.Submitted, step: 1 } }],
@@ -217,9 +217,9 @@ export interface ExpenseLineInput {
 
 /** The team records an expense against an approved request; a correction edits the line. */
 export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => string, existing?: ExpenseLine): Outcome {
-  if (!canLogExpenses(e)) return { ok: false, reason: "Approve the request first: expenses are logged against approved requests." };
+  if (!canLogExpenses(e)) return { ok: false, reason: "Approve the request first." };
   if (!input.name.trim()) return { ok: false, reason: "Describe the expense." };
-  if (!input.assignee?.trim()) return { ok: false, reason: "Assign who recorded it: expenses need a name against them." };
+  if (!input.assignee?.trim()) return { ok: false, reason: "Add who recorded it." };
   if (!input.date) return { ok: false, reason: "Enter the date the expense was incurred." };
   if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };

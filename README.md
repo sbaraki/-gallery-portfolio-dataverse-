@@ -12,13 +12,13 @@ Born from a Fluent 2 timeline concept (gallery portfolio Gantt, gate decision di
 
 ```
 AGENTS.md                  Agent entry point: invariants, commands, layout, conventions
-schema/model.json          Single source of truth: 12 global choices, 11 tables, 14 relationships
+schema/model.json          Single source of truth: 12 global choices, 12 tables, 15 relationships
 alm/                       ALM scaffold: per-env settings (placeholders), deploy ledgers, release flow (alm/README.md)
 scripts/generate-schema.mjs  Compiles model.json into Web API operations (schema/generated/operations.json)
 scripts/deploy-schema.ps1    Idempotent schema deployment + packaging into the dataverse-pmo solution
 scripts/ensure-solution.ps1  Publisher `muse` + solution dataverse-pmo + AddSolutionComponent (idempotent)
 scripts/api.ps1              Web API transport: browser bridge (GP_BRIDGE_TOKEN) or Dataverse CLI
-scripts/seed-data.ps1        Demo data: 3 sites, 6 galleries, 6 projects (24 gates), 19 RAID items, 18 expenses (+13 lines), 4 key dates
+scripts/seed-data.ps1        Demo data: 3 sites, 6 galleries, 6 projects (24 gates, 12 milestones), 19 RAID items, 18 expenses (+13 lines), 4 key dates
 scripts/reset-schema.ps1     Tears everything down (DEV only)
 tools/browser-bridge/        Loopback bridge: reach Dataverse via a signed-in browser tab (README.md)
 data/seed.json               Ordered, tagged seed records with lookup bindings

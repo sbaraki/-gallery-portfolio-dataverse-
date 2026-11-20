@@ -1,7 +1,7 @@
 /** Portfolio: the rollup of every gallery and project — money, gates, openings, approvals and RAID. */
 import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular } from "@fluentui/react-icons";
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, ProjectType, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
@@ -59,17 +59,17 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
           <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
             pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-          <span className="gp-kpi-sub">{Math.round(pct)}% committed · {money(t.spent)} spent · {money(t.inApproval)} in approval · {money(t.remaining)} remaining</span>
+          <span className="gp-kpi-sub">{Math.round(pct)}% committed · {money(t.remaining)} left</span>
         </div>
         <button className="gp-kpi" onClick={() => document.getElementById("gp-approvals")?.scrollIntoView({ behavior: "smooth" })}>
-          <span className="gp-kpi-label">Awaiting approval</span>
+          <span className="gp-kpi-label">To approve</span>
           <span className="gp-kpi-value">{t.awaiting}</span>
           <span className="gp-kpi-sub">{money(t.awaitingAmount)}</span>
         </button>
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
-          <span className="gp-kpi-label">Gate decisions in 30 days</span>
+          <span className="gp-kpi-label">Gates due in 30 days</span>
           <span className={"gp-kpi-value" + (r.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{r.decisionsSoon}</span>
-          <span className="gp-kpi-sub">{r.decisions.length} open in all</span>
+          <span className="gp-kpi-sub">{r.decisions.length} open</span>
         </button>
         <button className="gp-kpi" onClick={() => document.getElementById("gp-raid")?.scrollIntoView({ behavior: "smooth" })}>
           <span className="gp-kpi-label">RAID alerts</span>
@@ -139,7 +139,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
       <div className="gp-cols">
         <section className="gp-panel gp-panel-flush" id="gp-approvals">
           <div className="gp-tabletools"><h2>Approvals</h2><span className="gp-count">{r.approvals.length}</span></div>
-          {!r.approvals.length && <p className="gp-empty">Nothing awaiting approval.</p>}
+          {!r.approvals.length && <p className="gp-empty">Nothing to approve.</p>}
           <ul className="gp-queue">
             {r.approvals.map(({ expense: e, project, gallery }) => {
               const st = stageOf(e);
@@ -153,27 +153,28 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                     <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "spending" })}>{e.name}</button>
                     <span className="gp-cell-sub">{[project.project.name, shortName(gallery), fmtDay(e.date, true)].filter(Boolean).join(" · ")}{e.assignee && <span className="gp-assignee" title={`Requested by ${e.assignee}`}>{e.assignee}</span>}</span>
                     {e.justification && <span className="gp-cell-sub gp-queue-why" title={e.justification}>{e.justification}</span>}
-                    {confirming === e.id && <span className={"gp-cell-sub gp-impact" + (over ? " is-over" : "")}>{approveImpact(e.amount ?? 0, pb.remaining, pb.budget)}</span>}
                   </div>
                   <span className="gp-num gp-queue-amt">
                     <b>{money(e.amount ?? 0)}</b>
-                    <span className={"gp-cell-sub" + (over ? " gp-cell-bad" : "")}>{pb.budget > 0 ? `${money(pb.remaining)} uncommitted` : "No budget recorded"}</span>
+                    <span className={"gp-cell-sub" + (over ? " gp-cell-bad" : "")}>{pb.budget > 0 ? `${money(pb.remaining)} left` : "No budget"}</span>
                     {pb.budget > 0 && <BudgetMeter pctCommitted={pb.pctCommitted} pctInApproval={pb.pctInApproval} health={pb.health} />}
                   </span>
-                  <span className="gp-queue-acts">
-                    {acts.map((a) => a.key === "approve" ? (
-                      confirming === e.id ? (
-                        <Fragment key={a.key}>
-                          <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Cancel</Button>
-                          <Button size="small" appearance="primary" autoFocus onClick={() => { setConfirming(undefined); decide(e, a, pb); }}>Confirm {money(e.amount ?? 0)}</Button>
-                        </Fragment>
-                      ) : (
-                        <Button key={a.key} size="small" appearance="primary" onClick={() => setConfirming(e.id)}>{a.label}</Button>
-                      )
-                    ) : (
-                      <Button key={a.key} size="small" appearance="secondary" onClick={() => decide(e, a, pb)}>{a.label}</Button>
-                    ))}
-                  </span>
+                  {confirming === e.id ? (
+                    <div className="gp-queue-confirm">
+                      <span className={"gp-cell-sub gp-impact" + (over ? " is-over" : "")}>{approveImpact(e.amount ?? 0, pb.remaining, pb.budget)}</span>
+                      <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Cancel</Button>
+                      {acts.filter((a) => a.key === "approve").map((a) => (
+                        <Button key={a.key} size="small" appearance="primary" autoFocus onClick={() => { setConfirming(undefined); decide(e, a, pb); }}>Approve {money(e.amount ?? 0)}</Button>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="gp-queue-acts">
+                      {acts.map((a) => (
+                        <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "secondary"}
+                          onClick={() => a.key === "approve" ? setConfirming(e.id) : decide(e, a, pb)}>{a.label}</Button>
+                      ))}
+                    </span>
+                  )}
                 </li>
               );
             })}

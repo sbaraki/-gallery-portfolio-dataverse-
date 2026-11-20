@@ -5,16 +5,55 @@
  *
  * What the rules protect:
  * - A project follows the canonical phase set, one phase per type, in canonical order. Every phase but Deinstall is
- *   closed by a gate labelled by its phase (G1 Idea … G4 Implementation), dated on the phase's last day.
+ *   closed by a gate labelled by its phase (G1 Idea … G4 Implementation), dated on the phase's last day by default
+ *   (an admin can set another day: stageGate.setGateDate).
+ * - Milestones are dated checkpoints inside a phase: on or after its start, on or before its gate.
  * - Phases don't overlap: each starts after the phase before it ends (its gate).
  * - The record of a decision is kept: a decided gate's criteria are frozen, and a phase, gate or project with a
  *   decision or approved spending on it cannot be deleted — change its status instead.
  * - Dates of an existing phase change through the reschedule rule (stageGate.ts), which pushes later phases.
  */
 import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
-import { addWorkdays, fmtDay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
+import { addWorkdays, fmtDay, isISODay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
 import type { Changes, NewRecord, Outcome, Patch, Removal } from "./stageGate.ts";
-import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
+import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
+
+/* ------------------------------------------------------------- milestones */
+
+/** A milestone sits inside its phase: on or after the start, on or before the gate (or the end, ungated). */
+function milestoneDay(phase: Phase, gate: Gate | undefined, date: ISODay | undefined): string | undefined {
+  if (!date || !isISODay(date)) return "Pick a date.";
+  const last = gate?.due ?? phase.end;
+  if (phase.start && date < phase.start) return `Pick a day on or after ${fmtDay(phase.start)}.`;
+  if (last && date > last) return `Pick a day on or before ${fmtDay(last)}.`;
+  return undefined;
+}
+
+export function saveMilestone(m: Milestone | undefined, phase: Phase, gate: Gate | undefined, input: { name: string; date?: ISODay }, newId: NewId): Outcome {
+  const name = input.name.trim();
+  if (!name) return no("Give it a name.");
+  const bad = milestoneDay(phase, gate, input.date);
+  if (bad) return no(bad);
+  if (!m) return ok([], [{ collection: "milestones", record: { id: newId("ms"), name, phaseId: phase.id, date: input.date, status: RecordStatus.NotStarted } }], [`${name} added.`]);
+  const set: Partial<Milestone> = {};
+  const prev: Partial<Milestone> = {};
+  if (name !== m.name) { set.name = name; prev.name = m.name; }
+  if (input.date !== m.date) { set.date = input.date; prev.date = m.date; }
+  if (!Object.keys(set).length) return ok([], [], []);
+  return ok([{ collection: "milestones", id: m.id, set, prev }], [], [`${name} saved.`]);
+}
+
+export const isMilestoneDone = (m: Pick<Milestone, "status">): boolean => m.status === RecordStatus.Complete;
+
+export function setMilestoneDone(m: Milestone, done: boolean): Outcome {
+  const status = done ? RecordStatus.Complete : RecordStatus.NotStarted;
+  if (m.status === status) return ok([], [], []);
+  return ok([{ collection: "milestones", id: m.id, set: { status }, prev: { status: m.status } }], [], [`${m.name} ${done ? "done" : "reopened"}.`]);
+}
+
+export function removeMilestone(m: Milestone): Outcome {
+  return ok([], [], [`${m.name} removed.`], [{ collection: "milestones", id: m.id }]);
+}
 
 /* -------------------------------------------------------------- templates */
 
@@ -127,30 +166,30 @@ export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay
   const seen = new Set<number>();
   let prev: PlanRow | undefined;
   for (const r of rows) {
-    if (seen.has(r.type)) return { reason: `${PHASE_TYPE_LABEL[r.type]} appears twice: a project has one phase of each type.`, warnings };
+    if (seen.has(r.type)) return { reason: `${PHASE_TYPE_LABEL[r.type]} appears twice.`, warnings };
     seen.add(r.type);
     if (!r.name.trim()) return { reason: `Give the ${PHASE_TYPE_LABEL[r.type]} phase a name.`, warnings };
-    if (!!r.start !== !!r.end) return { reason: `${r.name} needs both a start and an end date, or neither.`, warnings };
-    if (r.start && r.end && r.end < r.start) return { reason: `${r.name} ends (${fmtDay(r.end)}) before it starts (${fmtDay(r.start)}).`, warnings };
+    if (!!r.start !== !!r.end) return { reason: `${r.name} needs a start and end, or neither.`, warnings };
+    if (r.start && r.end && r.end < r.start) return { reason: `${r.name} ends before it starts.`, warnings };
     if (r.start && prev?.end && r.start <= prev.end) {
-      return { reason: `${r.name} starts on ${fmtDay(r.start)}, before ${prev.name} ends (${fmtDay(prev.end)}): a phase starts after the gate before it.`, warnings };
+      return { reason: `${r.name} must start after ${prev.name} ends (${fmtDay(prev.end)}).`, warnings };
     }
     if (r.end) prev = r;
     if (r.start && !isWorkday(r.start)) warnings.push(`${r.name} starts on a weekend.`);
-    if (r.end && isGated(r.type) && !isWorkday(r.end)) warnings.push(`${gateLabel(r.type)} would sit on a weekend (${fmtDay(r.end)}).`);
+    if (r.end && isGated(r.type) && !isWorkday(r.end)) warnings.push(`${gateLabel(r.type)} is on a weekend.`);
   }
   const order = rows.map((r) => PHASE_ORDER.indexOf(r.type));
   if (order.some((o, i) => i > 0 && o < order[i - 1])) return { reason: "Phases must follow the canonical order.", warnings };
-  if (run.type === ProjectType.Permanent && run.closing) return { reason: "A permanent project runs indefinitely: leave its closing empty.", warnings };
-  if (run.opening && run.closing && run.closing < run.opening) return { reason: `Closing (${fmtDay(run.closing)}) is before opening (${fmtDay(run.opening)}).`, warnings };
+  if (run.type === ProjectType.Permanent && run.closing) return { reason: "Permanent projects don't close.", warnings };
+  if (run.opening && run.closing && run.closing < run.opening) return { reason: `Closes before it opens.`, warnings };
   const lastPre = rows.filter((r) => isPreRun(r.type) && r.end).pop();
   if (run.opening && lastPre?.end && lastPre.end >= run.opening) {
-    warnings.push(`${gateLabel(lastPre.type)} (${fmtDay(lastPre.end)}) is not before opening (${fmtDay(run.opening)}): the opening starts at risk.`);
+    warnings.push(`${gateLabel(lastPre.type)} is on or after opening.`);
   }
   const de = rows.find((r) => r.type === PhaseType.Deinstall);
-  if (de?.start && run.closing && de.start <= run.closing) warnings.push(`Deinstall starts on or before closing (${fmtDay(run.closing)}).`);
-  if (de && !de.start) warnings.push("Deinstall has no dates yet: set them once closing is known.");
-  if (!rows.length) warnings.push("No phases: the project won't show a programme until it has some.");
+  if (de?.start && run.closing && de.start <= run.closing) warnings.push(`Deinstall starts before closing.`);
+  if (de && !de.start) warnings.push("Deinstall has no dates.");
+  if (!rows.length) warnings.push("No phases.");
   return { warnings };
 }
 
@@ -177,8 +216,8 @@ function checkProjectFields(input: Pick<ProjectInput, "name" | "galleryId" | "ty
   if (!data.galleries.some((g) => g.id === input.galleryId)) return "Choose the gallery it happens in.";
   if (data.projects.some((p) => p.id !== self?.id && p.name.trim().toLowerCase() === name.toLowerCase())) return `There is already a project called ${name}.`;
   if (input.budget !== undefined && (!Number.isFinite(input.budget) || input.budget < 0)) return "The budget must be zero or more.";
-  if (input.type === ProjectType.Permanent && input.closing) return "A permanent project runs indefinitely: leave its closing empty.";
-  if (input.opening && input.closing && input.closing < input.opening) return `Closing (${fmtDay(input.closing)}) is before opening (${fmtDay(input.opening)}).`;
+  if (input.type === ProjectType.Permanent && input.closing) return "Permanent projects don't close.";
+  if (input.opening && input.closing && input.closing < input.opening) return `Closes before it opens.`;
   return undefined;
 }
 
@@ -282,13 +321,14 @@ function projectHistory(project: Project, data: Portfolio): string | undefined {
 /** Delete a project that hasn't started — a duplicate or a mistake. Children go first, so every delete is explicit. */
 export function removeProject(project: Project, data: Portfolio): Outcome {
   const why = projectHistory(project, data);
-  if (why) return no(`${project.name} can't be deleted: ${why}. Set its status instead, so the record stays.`);
+  if (why) return no(`Can't delete: ${why}.`);
   const gates = data.gates.filter((g) => g.projectId === project.id);
   const gateIds = new Set(gates.map((g) => g.id));
   const expenses = data.expenses.filter((e) => e.projectId === project.id);
   const removes: Removal[] = [
     ...data.gateCriteria.filter((c) => gateIds.has(c.gateId)).map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
     ...gates.map((g) => ({ collection: "gates" as const, id: g.id })),
+    ...data.milestones.filter((m) => data.phases.some((p) => p.id === m.phaseId && p.projectId === project.id)).map((m) => ({ collection: "milestones" as const, id: m.id })),
     ...data.phases.filter((p) => p.projectId === project.id).map((p) => ({ collection: "phases" as const, id: p.id })),
     ...data.raidItems.filter((r) => r.projectId === project.id).map((r) => ({ collection: "raidItems" as const, id: r.id })),
     ...expenses.map((e) => ({ collection: "expenses" as const, id: e.id })),
@@ -328,19 +368,19 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
   if (!PHASE_ORDER.includes(input.type)) return no("Choose a phase type.");
   if (mine.some((p) => p.type === input.type)) return no(`${project.name} already has a ${PHASE_TYPE_LABEL[input.type]} phase.`);
   const name = (input.name ?? "").trim() || PHASE_TYPE_LABEL[input.type];
-  if (!!input.start !== !!input.end) return no("Give both a start and an end date, or neither.");
+  if (!!input.start !== !!input.end) return no("Add a start and end, or neither.");
   if (input.start && input.end && input.end < input.start) return no("The end date is before the start date.");
   const pos = PHASE_ORDER.indexOf(input.type);
   const before = mine.filter((p) => PHASE_ORDER.indexOf(p.type ?? -1) < pos).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).pop();
   const after = mine.filter((p) => PHASE_ORDER.indexOf(p.type ?? -1) > pos);
   const gateOf = (ph: Phase) => data.gates.find((g) => g.phaseId === ph.id);
   const busy = after.find((p) => isStartedStatus(p.status) || (gateOf(p) && decided(gateOf(p)!)));
-  if (busy) return no(`${busy.name} is already under way: a phase can't be added before work that has started.`);
+  if (busy) return no(`${busy.name} has started.`);
   const prevEnd = before ? (gateOf(before)?.due ?? before.end) : undefined;
   if (input.start && prevEnd && input.start <= prevEnd) return no(`${name} must start after ${before!.name} ends (${fmtDay(prevEnd)}).`);
   const next = after.filter((p) => p.start).sort((a, b) => a.start!.localeCompare(b.start!))[0];
   if (input.end && next?.start && input.end >= next.start) {
-    return no(`${name} must end before ${next.name} starts (${fmtDay(next.start)}). Reschedule ${next.name} first, or shorten this phase.`);
+    return no(`${name} must end before ${next.name} starts (${fmtDay(next.start)}).`);
   }
   const phaseId = newId("ph");
   const creates: NewRecord[] = [{
@@ -365,24 +405,25 @@ export function renamePhase(phase: Phase, name: string): Outcome {
 }
 
 /** Remove a phase (with its gate and criteria) that has no history: nothing started, nothing decided. */
-export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions">): Outcome {
-  if (isStartedStatus(phase.status)) return no(`${phase.name} has started: set its status instead of deleting it.`);
+export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones">>): Outcome {
+  if (isStartedStatus(phase.status)) return no(`${phase.name} has started.`);
   const gate = data.gates.find((g) => g.phaseId === phase.id && g.projectId === phase.projectId);
   if (gate && (gate.status === GateStatus.Passed || gate.status === GateStatus.Failed || data.gateDecisions.some((d) => d.gateId === gate.id))) {
-    return no(`${gate.label ?? gate.name} has a decision on the record, so ${phase.name} stays.`);
+    return no(`${gate.label ?? gate.name} has a decision.`);
   }
   const removes: Removal[] = [];
   if (gate) {
     removes.push(...data.gateCriteria.filter((c) => c.gateId === gate.id).map((c) => ({ collection: "gateCriteria" as const, id: c.id })));
     removes.push({ collection: "gates", id: gate.id });
   }
+  removes.push(...(data.milestones ?? []).filter((m) => m.phaseId === phase.id).map((m) => ({ collection: "milestones" as const, id: m.id })));
   removes.push({ collection: "phases", id: phase.id });
   return ok([], [], [`${phase.name} removed${gate ? ` with ${gate.label ?? gate.name}` : ""}.`], removes);
 }
 
 /** Give an ungated phase its gate back (e.g. after data entry outside the app). */
 export function addGate(phase: Phase, data: Pick<Portfolio, "gates">, newId: NewId, forum?: string): Outcome {
-  if (!isGated(phase.type)) return no(`${phase.name} has no gate: the public run follows it.`);
+  if (!isGated(phase.type)) return no(`${phase.name} has no gate.`);
   if (data.gates.some((g) => g.phaseId === phase.id)) return no(`${phase.name} already has a gate.`);
   const type = phase.type ?? PhaseType.IdeaDevelopment;
   const gate = newGate(type, phase.name, phase.projectId, phase.id, phase.end, forum, newId);
@@ -473,7 +514,7 @@ export function saveLocation(loc: Location | undefined, input: { name: string; c
 
 export function removeLocation(loc: Location, data: Pick<Portfolio, "galleries">): Outcome {
   const n = data.galleries.filter((g) => g.locationId === loc.id).length;
-  if (n) return no(`${loc.name} still has ${n} galler${n === 1 ? "y" : "ies"}: move or delete them first.`);
+  if (n) return no(`${loc.name} has ${n} galler${n === 1 ? "y" : "ies"}.`);
   return ok([], [], [`${loc.name} deleted.`], [{ collection: "locations", id: loc.id }]);
 }
 
@@ -491,7 +532,7 @@ export function saveGallery(gal: Gallery | undefined, input: { name: string; loc
 
 export function removeGallery(gal: Gallery, data: Pick<Portfolio, "projects">): Outcome {
   const n = data.projects.filter((p) => p.galleryId === gal.id).length;
-  if (n) return no(`${gal.name} has ${n} project${n === 1 ? "" : "s"}: move or delete them first.`);
+  if (n) return no(`${gal.name} has ${n} project${n === 1 ? "" : "s"}.`);
   return ok([], [], [`${gal.name} deleted.`], [{ collection: "galleries", id: gal.id }]);
 }
 

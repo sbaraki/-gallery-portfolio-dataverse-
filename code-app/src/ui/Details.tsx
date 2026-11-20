@@ -80,7 +80,7 @@ const CRIT_ICON: Record<number, React.ReactElement> = {
 
 function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, apply, onDecide }: DetailsProps) {
   const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
-  if (!found) return <p className="gp-muted">This gate isn't attached to a phase yet.</p>;
+  if (!found) return <p className="gp-muted">No phase.</p>;
   const { plan, programme } = found;
   const g = plan.gate!;
   const a = plan.assessment!;
@@ -101,7 +101,7 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
       </div>
       {plan.locked && (
         <MessageBar intent="warning" icon={<LockClosed16Regular />}>
-          <MessageBarBody>{plan.waitsOn?.label ?? "The previous gate"} must pass before this gate can be decided.</MessageBarBody>
+          <MessageBarBody>Waits on {plan.waitsOn?.label ?? "the previous gate"}</MessageBarBody>
         </MessageBar>
       )}
       <dl className="gp-facts">
@@ -110,7 +110,7 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
           {!a.open && t.date && <span className={"gp-rel is-" + a.state}> · {t.phrase}</span>}
           {t.note && <span className="gp-muted"> ({t.note})</span>}
         </Fact>
-        {g.forum && <Fact label="Forum">{g.forum}</Fact>}
+        {g.forum && <Fact label="Approver">{g.forum}</Fact>}
         <Fact label="Closes">
           <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: plan.phase.id })}>{plan.phase.name}</button>
           <span className="gp-muted"> · {fmtRange(plan.forecastStart, gateMarkDay(plan) !== plan.gateForecast ? plan.workEnd ?? plan.forecastEnd : plan.forecastEnd)}</span>
@@ -119,14 +119,14 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
           {unlock?.kind === "phase" ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
             : unlock ? <>Opening {fmtDay(unlock.date)}</> : "—"}
           {unlock?.kind === "opening" && programme.opening && !a.open && programme.opening.floatDays !== undefined && (
-            <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}> · {programme.opening.atRisk ? "at risk" : `${programme.opening.floatDays} working days float`}</span>
+            <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}> · {programme.opening.atRisk ? "at risk" : `${programme.opening.floatDays} days spare`}</span>
           )}
         </Fact>
       </dl>
 
       <section className="gp-sec">
-        <h3>Exit criteria <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
-        {!criteria.length && <p className="gp-muted">No criteria recorded. {g.criteriaNote ? `Notes: ${g.criteriaNote}` : ""}</p>}
+        <h3>Criteria <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
+        {!criteria.length && <p className="gp-muted">None{g.criteriaNote ? ` · ${g.criteriaNote}` : ""}</p>}
         <ul className="gp-crit">
           {criteria.map((c) => (
             <li key={c.id} className={"is-" + (c.status ?? CriterionStatus.Pending)}>
@@ -153,8 +153,8 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
       </section>
 
       <section className="gp-sec">
-        <h3>Decision trail <span className="gp-count">{trail.length}</span></h3>
-        {!trail.length && <p className="gp-muted">No decisions recorded yet.</p>}
+        <h3>Decisions <span className="gp-count">{trail.length}</span></h3>
+        {!trail.length && <p className="gp-muted">None yet.</p>}
         <ol className="gp-trail">
           {trail.map((d) => (
             <li key={d.id} className={"is-" + (d.decision ?? 0)}>
@@ -170,9 +170,9 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
 
       {canEdit && (
         <div className="gp-actions">
-          <Tooltip content={plan.locked ? `${plan.waitsOn?.label ?? "The previous gate"} hasn't passed` : a.open ? "Record a new decision (e.g. revoke a conditional go)" : "Approve, conditional go, hold or recycle"} relationship="description">
+          <Tooltip content={plan.locked ? `Waits on ${plan.waitsOn?.label ?? "the previous gate"}` : "Decide"} relationship="description">
             <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
-              {a.open ? "Record another decision" : "Record decision"}
+              {a.open ? "Change decision" : "Decide"}
             </Button>
           </Tooltip>
         </div>
@@ -191,7 +191,7 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
   useEffect(() => { setStart(ph?.start ?? ""); setEnd(ph?.end ?? ""); }, [ph?.id, ph?.start, ph?.end]);
   const preview: Outcome | undefined = useMemo(() => {
     if (!found || !start || !end || (start === ph?.start && end === ph?.end)) return undefined;
-    return reschedulePhase(ix.phasesByProject.get(found.programme.project.id) ?? [], ix.gateByPhase, found.plan.phase.id, start, end);
+    return reschedulePhase(ix.phasesByProject.get(found.programme.project.id) ?? [], ix.gateByPhase, found.plan.phase.id, start, end, ix.milestones);
   }, [found, ix, start, end, ph?.start, ph?.end]);
   if (!found || !ph) return <p className="gp-muted">Phase not found.</p>;
   const { plan, programme } = found;
@@ -224,13 +224,25 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
           </Fact>
         )}
       </dl>
+      {plan.milestones.length > 0 && (
+        <section className="gp-sec">
+          <h3>Milestones <span className="gp-count">{plan.milestones.filter((m) => m.done).length}/{plan.milestones.length}</span></h3>
+          <ul className="gp-ms-list">
+            {plan.milestones.map(({ milestone: m, forecast, done }) => (
+              <li key={m.id} className={done ? "is-done" : undefined}>
+                <span className="gp-ms-mark" aria-hidden="true" /><span>{m.name}</span>
+                <span className="gp-muted">{forecast ? fmtDay(forecast, true) : "No date"}{done ? " · done" : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {canEdit && (
         <section className="gp-sec">
-          <h3>Reschedule</h3>
-          <p className="gp-muted">The gate moves with the phase's last day. Later phases are pushed only as far as they need to be.</p>
+          <h3>Dates</h3>
           <div className="gp-two">
             <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-            <Field label="End (gate)"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+            <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
           </div>
           {preview && !preview.ok && <MessageBar intent="warning"><MessageBarBody>{preview.reason}</MessageBarBody></MessageBar>}
           {preview?.ok && preview.summary.length > 0 && (
@@ -245,7 +257,7 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
       {canEdit && (
         <section className="gp-sec">
           <h3>Status</h3>
-          <Field label="Phase status" hint="Saved as soon as you choose.">
+          <Field label="Status">
             <Dropdown value={RECORD_STATUS_LABEL[ph.status ?? RecordStatus.NotStarted]} selectedOptions={[String(ph.status ?? RecordStatus.NotStarted)]}
               onOptionSelect={(_, d) => {
                 const out = setPhaseStatus(plan, Number(d.optionValue));
@@ -296,7 +308,7 @@ function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenPr
             );
           })}
         </ul>
-        {!projects.length && <p className="gp-muted">No projects in this gallery yet.</p>}
+        {!projects.length && <p className="gp-muted">No projects yet.</p>}
       </section>
       <p className="gp-muted gp-small">Today is {fmtDay(today)}. Each project carries its own phases and gates; open one to see its stage-gate plan.</p>
       {/* One project: open it straight away. Several: the list above is the choice, so no arbitrary "first" button. */}
@@ -393,12 +405,11 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
 
       {canEdit && (
         <section className="gp-sec">
-          <h3>{permanent ? "Opening milestone" : "Public run"}</h3>
-          <p className="gp-muted">The opening never moves with the schedule. A late gate shows as a risk to it.</p>
+          <h3>{permanent ? "Opening" : "Run"}</h3>
           <div className="gp-two">
-            <Field label={permanent ? "Opens (milestone)" : "Opens"}><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
+            <Field label="Opens"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
             {!permanent && (
-              <Field label="Closes" hint="Last public day" validationMessage={runBad ? "Closes before it opens" : undefined}>
+              <Field label="Closes" validationMessage={runBad ? "Before it opens" : undefined}>
                 <Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} />
               </Field>
             )}

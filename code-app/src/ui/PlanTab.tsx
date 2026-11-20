@@ -1,23 +1,25 @@
-/** A project's Plan: its phases, the gate closing each, and every gate's exit criteria — where admins build and
- *  maintain the programme. Rules: domain/setup.ts (structure) and domain/stageGate.ts (dates, status, criteria). */
-import { Button, Dropdown, Input, MessageBar, MessageBarBody, Option, Tooltip } from "@fluentui/react-components";
+/** A project's Plan: its phases, each phase's milestones, the gate closing it and the gate's criteria — where admins
+ *  build and maintain the programme. Rules: domain/setup.ts (structure) and domain/stageGate.ts (dates, status). */
+import { Button, Checkbox, Dropdown, Input, MessageBar, MessageBarBody, Option, Tooltip } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular
+  Add16Regular, Add20Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular
 } from "@fluentui/react-icons";
 import { useState } from "react";
 import { CRITERION_LABEL, CriterionStatus, PHASE_ORDER, PHASE_TYPE_LABEL, RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  addCriterion, addGate, isGated, moveCriterion, removeCriterion, removePhase, renameCriterion, setBaseline
+  addCriterion, addGate, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone, removePhase, renameCriterion,
+  saveMilestone, setBaseline, setMilestoneDone
 } from "../domain/setup.ts";
-import { setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { isGateOverride, setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
-import type { Gate, GateCriterion, Project } from "../domain/types.ts";
+import type { Gate, GateCriterion, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseDialog, ConfirmDialog, EditPhaseDialog, GateDialog } from "./setupForms.tsx";
 
 type Confirm = { title: string; body: string; action: string; run(): void };
+type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
 
 export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Project; programme: Programme }) {
   const { data } = ctx;
@@ -29,28 +31,25 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   const phases = programme.phases;
   const missing = PHASE_ORDER.filter((t) => !phases.some((p) => p.phase.type === t));
   /** Apply, or explain the refusal: every button goes through the rules. */
-  const run = (label: string, out: Outcome) => {
+  const run: Run = (label, out, need = "admin") => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, "admin");
+    if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, need);
   };
   const baseline = () => {
     const out = setBaseline(project, phases.map((p) => p.phase));
     if (!out.ok) { ctx.toast(out.reason, "info"); return; }
-    setConfirm({ title: "Set the baseline?", action: "Set baseline",
-      body: `The current dates of every phase become ${project.name}'s baseline: later slips are measured from them. You can undo this.`,
-      run: () => run("Baseline set", out) });
+    setConfirm({ title: "Set baseline?", action: "Set baseline", body: "Today's dates become the baseline.", run: () => run("Baseline set", out) });
   };
 
   return (
     <div className="gp-plan">
       <section className="gp-panel gp-panel-flush">
         <div className="gp-tabletools">
-          <h2>Phases and gates</h2>
-          <span className="gp-muted gp-small">{phases.length} phase{phases.length === 1 ? "" : "s"} · {phases.filter((p) => p.gate).length} gates · each gate sits on its phase's last day</span>
+          <h2>Plan</h2>
           <span className="gp-spacer" />
           {admin && <Button onClick={baseline} disabled={!phases.length}>Set baseline</Button>}
           {admin && (
-            <Tooltip content={missing.length ? `Add ${missing.map((t) => PHASE_TYPE_LABEL[t]).join(", ")}` : "Every canonical phase is in the plan"} relationship="description">
+            <Tooltip content={missing.length ? `Add ${missing.map((t) => PHASE_TYPE_LABEL[t]).join(", ")}` : "All phases added"} relationship="description">
               <Button appearance="primary" icon={<Add20Regular />} disabled={!missing.length} onClick={() => setAdding(true)}>Add phase</Button>
             </Tooltip>
           )}
@@ -62,9 +61,8 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         )}
         {!phases.length && (
           <div className="gp-empty">
-            <p>No phases yet. A project runs Idea development → Content development → Design development → Implementation{" "}
-              → Deinstall, with a gate closing each.</p>
-            {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add the first phase</Button>}
+            <p>No phases yet.</p>
+            {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>}
           </div>
         )}
         <ol className="gp-plan-list">
@@ -74,8 +72,8 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
               onRemove={() => {
                 const out = removePhase(pl.phase, data);
                 if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-                setConfirm({ title: `Remove ${pl.phase.name}?`, action: "Remove phase",
-                  body: `${pl.phase.name}${pl.gate ? `, ${pl.gate.label ?? pl.gate.name} and its criteria` : ""} will be deleted from Dataverse. This can't be undone.`,
+                setConfirm({ title: `Remove ${pl.phase.name}?`, action: "Remove",
+                  body: "This deletes the phase with its gate, criteria and milestones. It can't be undone.",
                   run: () => run(`Removed ${pl.phase.name}`, out) });
               }}
               onAddGate={() => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
@@ -83,9 +81,9 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         </ol>
         {project.opening && (
           <p className="gp-plan-run">
-            <b>{project.closing ? "Public run" : "Opening"}</b> {project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)}
-            {programme.opening?.floatDays !== undefined && !programme.opening.atRisk && <span className="gp-muted"> · {programme.opening.floatDays} working days of float after the last gate</span>}
-            {programme.opening?.atRisk && <span className="gp-rel is-overdue"> · at risk: the last gate is forecast {fmtDay(programme.opening.lastGateForecast)}</span>}
+            <b>{project.closing ? "Run" : "Opens"}</b> {project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)}
+            {programme.opening?.floatDays !== undefined && !programme.opening.atRisk && <span className="gp-muted"> · {programme.opening.floatDays} days spare</span>}
+            {programme.opening?.atRisk && <span className="gp-rel is-overdue"> · at risk</span>}
           </p>
         )}
       </section>
@@ -98,11 +96,11 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   );
 }
 
-/** New gates join the forum the project's other gates use. */
+/** New gates use the approver the project's other gates use. */
 const PHASE_FORUM = (p: Programme) => p.phases.find((x) => x.gate?.forum)?.gate?.forum;
 
 function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAddGate }: {
-  ctx: Ctx; plan: PhasePlan; admin: boolean; run(label: string, o: Outcome): void;
+  ctx: Ctx; plan: PhasePlan; admin: boolean; run: Run;
   onEdit(): void; onEditGate(g: Gate): void; onRemove(): void; onAddGate(): void;
 }) {
   const { data } = ctx;
@@ -110,7 +108,8 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
   const gate = plan.gate;
   const a = plan.assessment;
   const criteria = gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)) : [];
-  const slipped = plan.slip > 0;
+  const milestones = data.milestones.filter((m) => m.phaseId === ph.id)
+    .sort((x, y) => (x.date ?? "").localeCompare(y.date ?? "") || x.name.localeCompare(y.name));
   return (
     <li className={"gp-plan-phase" + (plan.locked ? " is-locked" : "")}>
       <div className="gp-plan-phase-head">
@@ -118,10 +117,9 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
         <div className="gp-plan-phase-main">
           <h3>{ph.name}{plan.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}</h3>
           <span className="gp-muted gp-small">
-            {ph.name !== PHASE_TYPE_LABEL[ph.type ?? 0] && `${PHASE_TYPE_LABEL[ph.type ?? 0] ?? "Phase"} · `}{ph.start ? fmtRange(ph.start, ph.end) : "no dates yet"}
-            {slipped && <span className="gp-rel is-overdue"> · forecast to {fmtDay(plan.forecastEnd)} ({plan.slip} working days late)</span>}
-            {plan.baselineSlip ? <span> · {plan.baselineSlip > 0 ? `${plan.baselineSlip} days past baseline` : `${-plan.baselineSlip} days ahead of baseline`}</span> : null}
-            {plan.locked && plan.waitsOn && <span> · waits on {plan.waitsOn.label ?? plan.waitsOn.name}</span>}
+            {ph.start ? fmtRange(ph.start, ph.end) : "No dates"}
+            {plan.slip > 0 && <span className="gp-rel is-overdue"> · {plan.slip} days late</span>}
+            {plan.baselineSlip ? <span> · {plan.baselineSlip > 0 ? `${plan.baselineSlip} days past baseline` : `${-plan.baselineSlip} days ahead`}</span> : null}
           </span>
         </div>
         <span className="gp-pill is-neutral">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "No status"}</span>
@@ -135,6 +133,8 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
         )}
       </div>
 
+      <Milestones ctx={ctx} phase={ph} gate={gate} list={milestones} admin={admin} run={run} />
+
       {gate && a ? (
         <div className="gp-plan-gate">
           <div className="gp-plan-gate-head">
@@ -143,35 +143,93 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
               <b>{gate.label}</b> {gate.name}
             </button>
             <span className="gp-muted gp-small">
-              {GATE_STATE_LABEL[a.state]} · {gate.due ? fmtDay(gate.due) : "undated"}{gate.forum ? ` · ${gate.forum}` : ""}
-              {a.total ? ` · ${a.met + a.waived}/${a.total} criteria met or waived` : ""}
+              {GATE_STATE_LABEL[a.state]} · {gate.due ? fmtDay(gate.due) : "No date"}{isGateOverride(gate, ph) ? " (set)" : ""}
+              {gate.forum ? ` · ${gate.forum}` : ""}{a.total ? ` · ${a.met + a.waived}/${a.total} met` : ""}
             </span>
             <span className="gp-spacer" />
-            {admin && <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(gate)}>Gate details</Button>}
+            {admin && <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(gate)}>Edit gate</Button>}
           </div>
           <Criteria gate={gate} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
         </div>
-      ) : isGated(ph.type) ? (
-        <div className="gp-plan-gate gp-muted gp-small">
-          No gate closes this phase. {admin && <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={onAddGate}>Add its gate</Button>}
-        </div>
       ) : (
-        <div className="gp-plan-gate gp-muted gp-small">No gate: the public run comes before this phase.</div>
+        <div className="gp-plan-gate gp-muted gp-small">
+          No gate. {admin && isGated(ph.type) && <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={onAddGate}>Add gate</Button>}
+        </div>
       )}
     </li>
   );
 }
 
+function Milestones({ ctx, phase, gate, list, admin, run }: {
+  ctx: Ctx; phase: Phase; gate?: Gate; list: Milestone[]; admin: boolean; run: Run;
+}) {
+  const [draft, setDraft] = useState({ name: "", date: "" });
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; name: string; date: string }>();
+  const canTick = ctx.can("member") || admin;
+  if (!list.length && !admin) return null;
+  const add = () => {
+    const out = saveMilestone(undefined, phase, gate, { name: draft.name, date: draft.date || undefined }, tempId);
+    run("Milestone added", out);
+    if (out.ok) { setDraft({ name: "", date: "" }); setAdding(false); }
+  };
+  const save = () => {
+    const m = list.find((x) => x.id === editing?.id);
+    if (m && editing) run("Milestone saved", saveMilestone(m, phase, gate, { name: editing.name, date: editing.date || undefined }, tempId));
+    setEditing(undefined);
+  };
+  return (
+    <div className="gp-plan-ms">
+      <ul>
+        {list.map((m) => editing?.id === m.id ? (
+          <li key={m.id}>
+            <form className="gp-ms-edit" onSubmit={(e) => { e.preventDefault(); save(); }}
+              onKeyDown={(e) => { if (e.key === "Escape") setEditing(undefined); }}>
+              <Input size="small" value={editing.name} autoFocus aria-label="Milestone" onChange={(_, d) => setEditing({ ...editing, name: d.value })} />
+              <Input size="small" type="date" value={editing.date} aria-label="Date" onChange={(_, d) => setEditing({ ...editing, date: d.value })} />
+              <Button size="small" type="submit" appearance="primary">Save</Button>
+              <Button size="small" appearance="subtle" onClick={() => setEditing(undefined)}>Cancel</Button>
+            </form>
+          </li>
+        ) : (
+          <li key={m.id} className={isMilestoneDone(m) ? "is-done" : undefined}>
+            <Checkbox className="gp-ms-check" checked={isMilestoneDone(m)} disabled={!canTick} label={m.name}
+              onChange={(_, d) => run(`${m.name}: ${d.checked ? "done" : "reopened"}`, setMilestoneDone(m, !!d.checked), "member")} />
+            <span className="gp-muted gp-small gp-ms-date">{m.date ? fmtDay(m.date, true) : "No date"}</span>
+            {admin && (
+              <span className="gp-crit-tools">
+                <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })} /></Tooltip>
+                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run("Milestone removed", removeMilestone(m))} /></Tooltip>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {admin && (adding ? (
+        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
+          <Input size="small" value={draft.name} autoFocus onChange={(_, d) => setDraft({ ...draft, name: d.value })} placeholder="Milestone" aria-label={`New milestone in ${phase.name}`} />
+          <Input size="small" type="date" value={draft.date} onChange={(_, d) => setDraft({ ...draft, date: d.value })} aria-label="Milestone date" />
+          <Button size="small" type="submit" appearance="primary" disabled={!draft.name.trim()}>Add</Button>
+          <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Cancel</Button>
+        </form>
+      ) : (
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Milestone</Button>
+      ))}
+    </div>
+  );
+}
+
 function Criteria({ gate, criteria, admin, decided, run }: {
-  gate: Gate; criteria: GateCriterion[]; admin: boolean; decided: boolean; run(label: string, o: Outcome): void;
+  gate: Gate; criteria: GateCriterion[]; admin: boolean; decided: boolean; run: Run;
 }) {
   const [draft, setDraft] = useState("");
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string }>();
   const editable = admin && !decided;
   const add = () => {
     const out = addCriterion(gate, criteria, draft, tempId);
     run(`Criterion added to ${gate.label}`, out);
-    if (out.ok) setDraft("");
+    if (out.ok) { setDraft(""); setAdding(false); }
   };
   const saveName = () => {
     if (!editing) return;
@@ -181,7 +239,7 @@ function Criteria({ gate, criteria, admin, decided, run }: {
   };
   return (
     <div className="gp-plan-crit">
-      {!criteria.length && <p className="gp-muted gp-small">No exit criteria yet: say what has to be true to pass {gate.label}.</p>}
+      {!criteria.length && <p className="gp-muted gp-small">No criteria yet.</p>}
       <ul>
         {criteria.map((c, i) => (
           <li key={c.id}>
@@ -193,7 +251,7 @@ function Criteria({ gate, criteria, admin, decided, run }: {
               </Dropdown>
             ) : <span className={"gp-pill " + pillClass(c.status)}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>}
             {editing?.id === c.id ? (
-              <Input size="small" className="gp-crit-name" value={editing.name} autoFocus aria-label="Criterion wording"
+              <Input size="small" className="gp-crit-name" value={editing.name} autoFocus aria-label="Criterion"
                 onChange={(_, d) => setEditing({ id: c.id, name: d.value })} onBlur={saveName}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } if (e.key === "Escape") setEditing(undefined); }} />
             ) : (
@@ -201,7 +259,7 @@ function Criteria({ gate, criteria, admin, decided, run }: {
             )}
             {editable && (
               <span className="gp-crit-tools">
-                <Tooltip content="Reword" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, name: c.name })} /></Tooltip>
+                <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, name: c.name })} /></Tooltip>
                 <Tooltip content="Move up" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Criteria reordered", moveCriterion(gate, criteria, c.id, -1))} /></Tooltip>
                 <Tooltip content="Move down" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowDown16Regular />} disabled={i === criteria.length - 1} onClick={() => run("Criteria reordered", moveCriterion(gate, criteria, c.id, 1))} /></Tooltip>
                 <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run(`Criterion removed from ${gate.label}`, removeCriterion(gate, c))} /></Tooltip>
@@ -210,13 +268,15 @@ function Criteria({ gate, criteria, admin, decided, run }: {
           </li>
         ))}
       </ul>
-      {editable && (
-        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <Input size="small" value={draft} onChange={(_, d) => setDraft(d.value)} placeholder={`Add an exit criterion for ${gate.label}…`} aria-label={`New criterion for ${gate.label}`} />
-          <Button size="small" type="submit" disabled={!draft.trim()}>Add</Button>
+      {editable && (adding ? (
+        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
+          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Criterion" aria-label={`New criterion for ${gate.label}`} />
+          <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
+          <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Cancel</Button>
         </form>
-      )}
-      {admin && decided && <p className="gp-muted gp-small">{gate.label} has been decided: its criteria are the record of that decision.</p>}
+      ) : (
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Criterion</Button>
+      ))}
     </div>
   );
 }

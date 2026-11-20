@@ -131,7 +131,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <h1 className="gp-title">Roadmap</h1>
           <TabList size="small" selectedValue={focus} onTabSelect={(_, d) => setFocus(d.value as Focus)} aria-label="Focus">
             <Tab value="all">All</Tab>
-            <Tab value="decisions">Due in 45 days</Tab>
+            <Tab value="decisions">Due in 3 months</Tab>
             <Tab value="risk">At risk</Tab>
           </TabList>
           <span className="gp-spacer" />
@@ -175,8 +175,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         </footer>
       </div>
       {panel}
-      {resetting && <ConfirmDialog title="Reset the sample data?" action="Reset sample"
-        body="Edits made in this browser are cleared and the seeded portfolio is loaded again. This can't be undone."
+      {resetting && <ConfirmDialog title="Reset sample data?" action="Reset sample"
+        body="Your edits in this browser will be cleared."
         onCancel={() => setResetting(false)} onConfirm={() => {
         clearPersistedUndo(); // the journal holds seed-row ids: stale undo would re-edit the fresh rows
         (ctx.source.adapter as { reset?: () => void }).reset?.();
@@ -219,16 +219,16 @@ function Legend() {
     <details className="gp-legend">
       <summary>Key</summary>
       <div className="gp-legend-pop">
-        <span><i className="gp-key-bar is-done" />Phase, gate passed</span>
-        <span><i className="gp-key-bar is-active" />Phase in flight</span>
-        <span><i className="gp-key-bar is-locked" />Locked until the gate before it passes</span>
-        <span><i className="gp-key-bar is-ghost" />Planned dates, before a slip</span>
+        <span><i className="gp-key-bar is-done" />Phase done</span>
+        <span><i className="gp-key-bar is-active" />Phase underway</span>
+        <span><i className="gp-key-bar is-locked" />Locked</span>
+        <span><i className="gp-key-bar is-ghost" />Original dates</span>
         <span><i className="gp-key-bar gp-key-run" />Open to public</span>
         <span className="gp-legend-gates">
           <span><GateMark state="passed" size={14} /> Passed</span>
           <span><GateMark state="conditional" size={14} /> Conditional go</span>
-          <span><GateMark state="upcoming" readiness={40} size={14} /> Fills as criteria are met</span>
-          <span><GateMark state="overdue" size={14} /> Overdue or on hold</span>
+          <span><GateMark state="upcoming" readiness={40} size={14} /> Criteria met</span>
+          <span><GateMark state="overdue" size={14} /> Late or on hold</span>
         </span>
         <span className="gp-legend-gates">
           <span><i className="gp-key-kd is-closure" /> Closure</span>

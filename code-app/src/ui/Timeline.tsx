@@ -105,7 +105,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row">
           <div className="gp-tl-corner" role="columnheader">
-            <span className="gp-corner-title" title="Site, gallery, project, then its phases and gates">Projects</span>
+            <span className="gp-corner-title" >Projects</span>
             <span className="gp-corner-rows" aria-hidden="true">{axis.names.map((n) => <span key={n}>{n}</span>)}</span>
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
@@ -141,7 +141,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={selection} onSelect={onSelect}
               onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
-          {!rows.length && <div className="gp-empty">Nothing matches this focus. Choose All to see every project.</div>}
+          {!rows.length && <div className="gp-empty">Nothing here. Choose All.</div>}
         </div>
       </div>
     </div>
@@ -196,8 +196,8 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
             <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
               <span className="gp-seq">{pl.index + 1}</span>
               <span className="gp-phase-name">{pl.phase.name}</span>
-              {pl.locked && <Tooltip content={`Locked until ${pl.waitsOn?.label ?? "the previous gate"} passes`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
-              {pl.startedEarly && <Tooltip content="Work started before the gate ahead passed" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
+              {pl.locked && <Tooltip content={`Waits on ${pl.waitsOn?.label ?? "the previous gate"}`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
+              {pl.startedEarly && <Tooltip content="Started before its gate" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               <span className="gp-meta">{fmtRange(pl.forecastStart, barEnd(pl))}</span>
             </button>
           </div>
@@ -214,16 +214,16 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       const end = runEnd(project.opening!, project.closing);
       const x1 = scale.x(project.opening!), x2 = scale.x(end);
       const barText = o.atRisk
-        ? `${project.name} · Opening at risk · scheduled ${fmtDay(project.opening!, true)}`
+        ? `${project.name} · Opening at risk · ${fmtDay(project.opening!, true)}`
         : project.closing
           ? `${project.name} · Open ${fmtDay(project.opening!, true)} – ${fmtDay(project.closing, true)}`
-          : `${project.name} · Open ${fmtDay(project.opening!, true)} – closing to confirm`;
+          : `${project.name} · Opens ${fmtDay(project.opening!, true)}`;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <span className="gp-indent gp-run-label">
               <span className="gp-run-swatch" />Open to public
-              <span className="gp-meta">{project.closing && project.closing >= project.opening! ? fmtRange(project.opening, project.closing) : `${fmtDay(project.opening!, true)} – closing to confirm`}</span>
+              <span className="gp-meta">{project.closing && project.closing >= project.opening! ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening!, true)}`}</span>
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
@@ -231,7 +231,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               <span title={barText}>{barText}</span>
             </div>
             {o.lastGateForecast && !o.atRisk && o.floatDays !== undefined && o.floatDays < 15 && (
-              <span className="gp-float" style={{ left: x1 + 6 + Math.max(4, x2 - x1) }}>{o.floatDays} working days float</span>
+              <span className="gp-float" style={{ left: x1 + 6 + Math.max(4, x2 - x1) }}>{o.floatDays} days spare</span>
             )}
           </div>
         </div>
@@ -246,14 +246,14 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <span className="gp-indent gp-run-label">
-              <span className="gp-run-swatch" />Opens to public
-              <span className="gp-meta">{fmtDay(project.opening)} · permanent</span>
+              <span className="gp-run-swatch" />Opens
+              <span className="gp-meta">{fmtDay(project.opening)}</span>
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
             <button className={"gp-mile is-open" + (o.atRisk ? " is-risk" : "")} style={{ left: x }}
               onClick={() => onSelect({ type: "project", id: project.id })}
-              title={`Opens to the public ${fmtDay(project.opening!)}`} aria-label={`${project.name} opens ${fmtDay(project.opening!)}`} />
+              title={`Opens ${fmtDay(project.opening!)}`} aria-label={`${project.name} opens ${fmtDay(project.opening!)}`} />
             {o.atRisk && <span className="gp-flag" style={{ left: x + 12 }} title="Opening at risk" />}
           </div>
         </div>
@@ -295,8 +295,8 @@ function waitingText(p: Programme, today: ISODay): string {
   }
   const pr = p.project;
   if (pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today)) return "Open to public";
-  if (pr.opening && pr.opening > today) return `All gates passed · opens ${fmtDay(pr.opening, true)}`;
-  return p.phases.length ? "All gates passed" : "No phases yet";
+  if (pr.opening && pr.opening > today) return `Opens ${fmtDay(pr.opening, true)}`;
+  return p.phases.length ? "All gates passed" : "No phases";
 }
 
 /** Project summary: phase segments, gate marks, the public run (exhibitions) or opening milestone. */
@@ -322,12 +322,12 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
       ))}
       {pr.opening && !p.opening?.atRisk && (
         <button className="gp-mile" style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
-          title={`${permanent ? "Opening milestone" : "Opens to the public"} ${fmtDay(pr.opening)}`}
+          title={`Opens ${fmtDay(pr.opening)}`}
           aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
       )}
       {pr.closing && !permanent && pr.closing >= pr.opening! && (
         <button className="gp-mile is-close" style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
-          title={`Last public day ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
+          title={`Closes ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
       )}
       {p.opening?.atRisk && <span className="gp-flag" style={{ left: scale.x(pr.opening!) }} title="Opening at risk" />}
     </div>
@@ -360,6 +360,12 @@ function PhaseBar({ pl, prev, scale, today, onSelect, selection, linkAcrossRun }
         aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? `, forecast ${pl.slip} working days late` : ""}`}>
         {pl.locked && <LockClosed12Regular />}
       </button>
+      {pl.milestones.filter((m) => m.forecast).map(({ milestone: m, forecast, done }) => (
+        <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
+          <button className={"gp-msmark" + (done ? " is-done" : "")} style={{ left: scale.x(forecast!) }}
+            onClick={() => onSelect({ type: "phase", id: pl.phase.id })} />
+        </Tooltip>
+      ))}
       <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
         {pl.gate ? null : label}
       </span>

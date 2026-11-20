@@ -14,7 +14,7 @@ import {
   DEFAULT_FORUM, addPhase, checkPlan, createProject, defaultTypes, draftPlan, gateLabel, isGated, removeProject, renamePhase,
   saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, type PlanRow
 } from "../domain/setup.ts";
-import { indexPortfolio, reschedulePhase, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
+import { indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, KeyDate, Location, Portfolio, Project } from "../domain/types.ts";
 import { useReturnFocus } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
@@ -54,8 +54,8 @@ function Problems({ reason, warnings, show = true }: { reason?: string; warnings
 export function GalleryField({ data, value, onChange }: { data: Portfolio; value: string; onChange(id: string): void }) {
   const g = data.galleries.find((x) => x.id === value);
   return (
-    <Field label="Gallery" required hint={data.galleries.length ? undefined : "Add a site and a gallery under Settings (the gear, top right) first."}>
-      <Dropdown value={g?.name ?? ""} selectedOptions={value ? [value] : []} placeholder="Choose a gallery"
+    <Field label="Gallery" required hint={data.galleries.length ? undefined : "Add one in Settings first"}>
+      <Dropdown value={g?.name ?? ""} selectedOptions={value ? [value] : []} 
         onOptionSelect={(_, d) => onChange(d.optionValue ?? "")}>
         {data.locations.map((l) => {
           const list = data.galleries.filter((x) => x.locationId === l.id);
@@ -119,32 +119,31 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
           <DialogBody>
             <DialogTitle>New project</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">Creates the project with a gate closing each phase. Opening and closing are public days.</p>
               {/* Name and budget share a row so the phase plan fits without scrolling on a laptop screen. */}
               <div className="gp-two is-wide-first">
-                <Field label="Project name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus placeholder="e.g. Northern Lights: Arctic Photography" /></Field>
-                <Field label="Approved budget (CAD)"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
+                <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+                <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
               </div>
               <div className="gp-two">
                 <GalleryField data={data} value={gallery} onChange={setGallery} />
                 <Choice label="Kind" value={type} options={PROJECT_TYPE_LABEL} onChange={(v) => setKind(v ?? ProjectType.Exhibition)} required />
               </div>
               <div className="gp-three">
-                <Field label="Work starts">
+                <Field label="Start">
                   <Input type="date" value={start} onChange={(_, d) => setStart(d.value)} />
                 </Field>
-                <Field label={type === ProjectType.Permanent ? "Opening milestone" : "Opening"}>
+                <Field label="Opens">
                   <Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} />
                 </Field>
                 {type !== ProjectType.Permanent && (
-                  <Field label="Closing">
+                  <Field label="Closes">
                     <Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} />
                   </Field>
                 )}
               </div>
               <fieldset className="gp-planedit gp-form-group">
-                <legend>Phase plan and gates</legend>
-                <div className="gp-planedit-head" aria-hidden="true"><span /><span>Phase</span><span>Starts</span><span>Ends (gate)</span></div>
+                <legend>Phases</legend>
+                <div className="gp-planedit-head" aria-hidden="true"><span /><span>Phase</span><span>Start</span><span>End</span></div>
                 {PHASE_ORDER.map((t) => {
                   const on = types.includes(t);
                   const r = rows.find((x) => x.type === t);
@@ -153,7 +152,7 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
                       <Checkbox checked={on} onChange={(_, d) => toggle(t, !!d.checked)} aria-label={`Include ${PHASE_TYPE_LABEL[t]}`} />
                       <Input size="small" value={r?.name ?? PHASE_TYPE_LABEL[t]} disabled={!on} aria-label={`${PHASE_TYPE_LABEL[t]} name`}
                         onChange={(_, d) => edit(t, { name: d.value })}
-                        contentAfter={isGated(t) ? <span className="gp-muted gp-small">{gateLabel(t)}</span> : <span className="gp-muted gp-small">no gate</span>} />
+                        contentAfter={isGated(t) ? <span className="gp-muted gp-small">{gateLabel(t)}</span> : <span className="gp-muted gp-small">–</span>} />
                       <Input size="small" type="date" value={r?.start ?? ""} disabled={!on} aria-label={`${PHASE_TYPE_LABEL[t]} start`}
                         onChange={(_, d) => edit(t, { start: d.value || undefined })} />
                       <Input size="small" type="date" value={r?.end ?? ""} disabled={!on} aria-label={`${PHASE_TYPE_LABEL[t]} end`}
@@ -162,11 +161,11 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
                   );
                 })}
                 <div className="gp-planedit-gates">
-                  <Field label="Gates decided by" orientation="horizontal"><Input size="small" value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
+                  <Field label="Approver" orientation="horizontal"><Input size="small" value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
                 </div>
                 <div className="gp-planedit-foot">
-                  <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Start each gate with the standard exit criteria" />
-                  {datesEdited && <Button size="small" appearance="subtle" onClick={() => setEdits((e) => Object.fromEntries(Object.entries(e).flatMap(([k, v]) => (v.name !== undefined ? [[k, { name: v.name }]] : []))))}>Redraft dates</Button>}
+                  <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard criteria" />
+                  {datesEdited && <Button size="small" appearance="subtle" onClick={() => setEdits((e) => Object.fromEntries(Object.entries(e).flatMap(([k, v]) => (v.name !== undefined ? [[k, { name: v.name }]] : []))))}>Reset dates</Button>}
                 </div>
               </fieldset>
               <Problems reason={out.ok ? undefined : out.reason} warnings={check.reason ? [] : check.warnings} show={tried || !!check.reason} />
@@ -202,7 +201,6 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
     opening: opening || undefined, closing: type === ProjectType.Permanent ? undefined : closing || undefined
   }, data);
   const del = useMemo(() => removeProject(project, data), [project, data]);
-  const moved = opening !== (project.opening ?? "");
 
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
@@ -216,40 +214,37 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
           <DialogBody>
             <DialogTitle>Project details</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">Phase dates are planned on the Plan tab; the project's own start and end follow them.</p>
-              <Field label="Project name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two">
                 <GalleryField data={data} value={gallery} onChange={setGallery} />
                 <Choice label="Kind" value={type} options={PROJECT_TYPE_LABEL} onChange={(v) => setType(v ?? ProjectType.Exhibition)} required />
               </div>
               <div className="gp-three">
                 <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
-                <Field label="Budget (CAD)"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
+                <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
                 <Field label="Progress"><Input value={progress} onChange={(_, d) => setProgress(d.value)} inputMode="numeric" contentAfter="%" /></Field>
               </div>
               <div className="gp-two">
-                <Field label={type === ProjectType.Permanent ? "Opening milestone" : "Opening"}
-                  hint={moved ? "The opening only moves when you move it: check the last gate still fits." : undefined}>
+                <Field label="Opens">
                   <Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} />
                 </Field>
                 {type !== ProjectType.Permanent
-                  ? <Field label="Closing"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
-                  : <p className="gp-muted gp-small gp-self-end">A permanent project has no closing.</p>}
+                  ? <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
+                  : null}
               </div>
               <Problems reason={out.ok ? undefined : out.reason} show={tried} />
               <details className="gp-danger gp-form-group">
-                <summary>Delete this project</summary>
+                <summary>Delete project</summary>
                 {del.ok ? (
                   deleting ? (
                     <div className="gp-danger-body">
-                      <p>This permanently deletes {project.name} with its {data.phases.filter((p) => p.projectId === project.id).length} phases, gates, criteria and RAID items. It can't be undone.</p>
+                      <p>Delete {project.name} and everything in it? This can't be undone.</p>
                       <div className="gp-actions">
-                        <Button onClick={() => setDeleting(false)}>Keep it</Button>
-                        <Button className="gp-btn-danger" onClick={() => { ctx.apply(`Deleted ${project.name}`, del, "admin"); onDeleted(); }}>Delete permanently</Button>
+                        <Button onClick={() => setDeleting(false)}>Cancel</Button>
+                        <Button className="gp-btn-danger" onClick={() => { ctx.apply(`Deleted ${project.name}`, del, "admin"); onDeleted(); }}>Delete</Button>
                       </div>
                     </div>
-                  ) : <div className="gp-danger-body"><p className="gp-muted">Use this for a duplicate or a mistake. Nothing has been decided or spent on it yet.</p>
-                    <Button onClick={() => setDeleting(true)}>Delete project…</Button></div>
+                  ) : <div className="gp-danger-body"><Button onClick={() => setDeleting(true)}>Delete project…</Button></div>
                 ) : <p className="gp-muted gp-danger-body">{del.reason}</p>}
               </details>
             </DialogContent>
@@ -285,18 +280,17 @@ export function AddPhaseDialog({ ctx, project, onCancel }: { ctx: Ctx; project: 
       <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) { ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin"); onCancel(); } }}>
           <DialogBody>
-            <DialogTitle>Add a phase</DialogTitle>
+            <DialogTitle>Add phase</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">It takes its place in the canonical order{type !== undefined && isGated(type) ? `, closed by ${gateLabel(type)}` : ""}.</p>
               <div className="gp-two">
                 <Choice label="Phase" value={type} options={options} onChange={setType} required />
                 <Field label="Name"><Input value={name} placeholder={type !== undefined ? PHASE_TYPE_LABEL[type] : ""} onChange={(_, d) => setName(d.value)} /></Field>
               </div>
               <div className="gp-two">
-                <Field label="Starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-                <Field label="Ends (gate date)"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+                <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
+                <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
               </div>
-              {type !== undefined && isGated(type) && <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Start the gate with the standard exit criteria" />}
+              {type !== undefined && isGated(type) && <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard criteria" />}
               <Problems reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
             </DialogContent>
             <DialogActions>
@@ -325,7 +319,7 @@ export function EditPhaseDialog({ ctx, plan, onCancel }: { ctx: Ctx; plan: Phase
   const out = combine(
     renamePhase(ph, name),
     datesChanged
-      ? (start && end ? reschedulePhase(ix.phasesByProject.get(ph.projectId) ?? [], ix.gateByPhase, ph.id, start, end) : { ok: false, reason: "Give both a start and an end date." })
+      ? (start && end ? reschedulePhase(ix.phasesByProject.get(ph.projectId) ?? [], ix.gateByPhase, ph.id, start, end, ix.milestones) : { ok: false, reason: "Add a start and end." })
       : { ok: true, patches: [], creates: [], summary: [] },
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] }
   );
@@ -342,14 +336,13 @@ export function EditPhaseDialog({ ctx, plan, onCancel }: { ctx: Ctx; plan: Phase
           <DialogBody>
             <DialogTitle>Edit {ph.name}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">{PHASE_TYPE_LABEL[ph.type ?? 0] ?? "Phase"}{plan.gate ? ` · closed by ${plan.gate.label ?? plan.gate.name}, which moves with its last day` : ""}{plan.locked ? ` · locked until ${plan.waitsOn?.label ?? "the previous gate"} passes` : ""}</p>
               <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-three">
-                <Field label="Starts" hint={ph.baselineStart ? `Baseline ${fmtDay(ph.baselineStart, true)}` : undefined}><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-                <Field label="Ends (gate date)" hint={ph.baselineEnd ? `Baseline ${fmtDay(ph.baselineEnd, true)}` : undefined}><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+                <Field label="Start" hint={ph.baselineStart ? `Baseline ${fmtDay(ph.baselineStart, true)}` : undefined}><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
+                <Field label="End" hint={ph.baselineEnd ? `Baseline ${fmtDay(ph.baselineEnd, true)}` : undefined}><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
                 <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
               </div>
-              {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>This pushes later phases:</b>{pushes.map((s) => <div key={s}>{s}</div>)}</MessageBarBody></MessageBar>}
+              {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((s) => <div key={s}>{s}</div>)}</MessageBarBody></MessageBar>}
               <Problems reason={out.ok ? undefined : out.reason} show={tried || datesChanged || status !== ph.status} />
             </DialogContent>
             <DialogActions>
@@ -364,12 +357,24 @@ export function EditPhaseDialog({ ctx, plan, onCancel }: { ctx: Ctx; plan: Phase
 }
 
 export function GateDialog({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCancel(): void }) {
+  const { data } = ctx;
+  const ix = useMemo(() => indexPortfolio(data), [data]);
+  const phase = data.phases.find((p) => p.id === gate.phaseId);
   const [name, setName] = useState(gate.name);
+  const [due, setDue] = useState(gate.due ?? "");
   const [forum, setForum] = useState(gate.forum ?? "");
   const [note, setNote] = useState(gate.criteriaNote ?? "");
   const [tried, setTried] = useState(false);
   useReturnFocus();
-  const out = saveGateDetails(gate, { name, forum, criteriaNote: note });
+  const dateChanged = !!phase && due !== (gate.due ?? "");
+  const out = combine(
+    saveGateDetails(gate, { name, forum, criteriaNote: note }),
+    dateChanged
+      ? (due ? setGateDate(ix.phasesByProject.get(gate.projectId) ?? [], ix.gateByPhase, gate.id, due === phase!.end ? undefined : due, ix.milestones) : { ok: false, reason: "Pick a date." })
+      : { ok: true, patches: [], creates: [], summary: [] }
+  );
+  const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
+  const decided = isGateOpen(gate);
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
@@ -377,11 +382,19 @@ export function GateDialog({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCa
           <DialogBody>
             <DialogTitle>Edit {gate.label ?? "gate"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">Its date is its phase's last day{gate.due ? ` (${fmtDay(gate.due)})` : ""}: edit the phase to move it.</p>
               <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-              <Field label="Forum" hint="The committee or person who decides this gate."><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
-              <Field label="Note for the decision"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" /></Field>
-              <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+              {phase && (
+                <Field label="Date" hint={phase.end && due !== phase.end ? `Phase ends ${fmtDay(phase.end, true)}` : "Phase end"}>
+                  <div className="gp-inline">
+                    <Input type="date" value={due} disabled={decided} onChange={(_, d) => setDue(d.value)} />
+                    {phase.end && due !== phase.end && !decided && <Button appearance="subtle" onClick={() => setDue(phase.end!)}>Use phase end</Button>}
+                  </div>
+                </Field>
+              )}
+              <Field label="Approver"><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
+              <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" /></Field>
+              {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
+              <Problems reason={out.ok ? undefined : out.reason} show={tried || dateChanged} />
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
@@ -410,10 +423,10 @@ export function LocationDialog({ ctx, location, onCancel }: { ctx: Ctx; location
           <DialogBody>
             <DialogTitle>{location ? "Edit site" : "New site"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <Field label="Site name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two is-code-first">
-                <Field label="Code" hint="Short, e.g. MB."><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
-                <Field label="Colour on the roadmap">
+                <Field label="Code"><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
+                <Field label="Colour">
                   <div className="gp-colorfield">
                     <input type="color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#3E85D6"} onChange={(e) => setColor(e.target.value)} aria-label="Pick a colour" />
                     <Input value={color} onChange={(_, d) => setColor(d.value)} aria-label="Colour hex" />
@@ -448,7 +461,7 @@ export function GalleryDialog({ ctx, gallery, locationId, onCancel }: { ctx: Ctx
           <DialogBody>
             <DialogTitle>{gallery ? "Edit gallery" : "New gallery"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <Field label="Gallery name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus placeholder="e.g. Gallery 210 · Photography" /></Field>
+              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <Field label="Site" required>
                 <Dropdown value={options[loc] ?? ""} selectedOptions={loc ? [loc] : []} onOptionSelect={(_, d) => setLoc(d.optionValue ?? "")}>
                   {data.locations.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
@@ -484,12 +497,12 @@ export function KeyDateDialog({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: 
             <DialogTitle>{keyDate ? "Edit key date" : "New key date"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <div className="gp-two is-wide-first">
-                <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus placeholder="e.g. Winter closure" /></Field>
+                <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus  /></Field>
                 <Choice label="Type" required value={type} options={KEY_DATE_TYPE_LABEL} onChange={setType} />
               </div>
               <div className="gp-two">
                 <Field label="Date" required><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-                <Field label="Until" hint="Leave empty for a single day."><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
+                <Field label="Until"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
               </div>
               <Problems reason={out.ok ? undefined : out.reason} show={tried} />
             </DialogContent>

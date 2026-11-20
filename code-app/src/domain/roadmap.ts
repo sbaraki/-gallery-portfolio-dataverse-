@@ -1,8 +1,11 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
-import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
+import { addDays, addMonths as addCalendarMonths, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
 import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
+
+/** The "Due in 3 months" focus: gates to decide within this many calendar months. */
+export const DECISION_WINDOW_MONTHS = 3;
 
 export type Zoom = "day" | "month" | "quarter" | "year";
 export const PX_PER_DAY: Record<Zoom, number> = { day: 20, month: 5, quarter: 1.8, year: 0.7 };
@@ -235,8 +238,9 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   const matches = (p: Programme) => {
     if (opts.focus === "decisions") {
       const a = p.currentGate?.assessment;
-      // Undated in-review gates are awaiting a decision too — don't hide them behind the 45-day window.
-      if (!a || !(a.state === "overdue" || a.state === "hold" || a.state === "due-soon" || a.state === "in-review" || (a.daysToDecision ?? 99) <= 45)) return false;
+      // Undated in-review gates are awaiting a decision too — don't hide them behind the 3-month window.
+      const window = daysBetween(opts.today, addCalendarMonths(opts.today, DECISION_WINDOW_MONTHS));
+      if (!a || !(a.state === "overdue" || a.state === "hold" || a.state === "due-soon" || a.state === "in-review" || (a.daysToDecision ?? 999) <= window)) return false;
     }
     if (opts.focus === "risk" && !["risk", "watch"].includes(programmeHealth(p))) return false;
     return true;

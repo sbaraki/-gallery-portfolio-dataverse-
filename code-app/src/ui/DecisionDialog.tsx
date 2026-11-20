@@ -9,13 +9,6 @@ import { recordDecision, type Outcome, type PhasePlan, type Programme } from "..
 import type { ISODay } from "../domain/types.ts";
 import { useReturnFocus } from "./bits.tsx";
 
-const HELP: Record<number, string> = {
-  [GateDecisionValue.Approved]: "Every criterion is met or waived. The next phase starts.",
-  [GateDecisionValue.Conditional]: "Proceed while named conditions are met. The next phase starts.",
-  [GateDecisionValue.Hold]: "Not yet. The gate stays open and the next phase stays locked.",
-  [GateDecisionValue.Recycle]: "The phase repeats its work and returns to this gate."
-};
-
 export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, onSubmit }: {
   plan: PhasePlan; programme: Programme; today: ISODay; defaultBy: string;
   onCancel(): void; onSubmit(outcome: Outcome & { ok: true }): void;
@@ -61,29 +54,28 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
       <DialogSurface className="gp-dialog gp-dialog-pinned">
         <form noValidate onSubmit={submit} ref={formRef}>
           <DialogBody>
-            <DialogTitle>Record decision · {programme.project.name} · {g.label}</DialogTitle>
+            <DialogTitle>{g.label} · {programme.project.name}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">{g.label} {g.name}. {a.total ? `${a.met + a.waived} of ${a.total} criteria met or waived.` : "No exit criteria recorded."} {a.blockers.length ? `Open: ${a.blockers.map((b) => b.name).join("; ")}.` : ""}</p>
-              <Field label="Decision" required validationMessage={tried && missingDecision ? "Choose a decision." : undefined}>
+              <p className="gp-dialog-sub">{a.total ? `${a.met + a.waived} of ${a.total} criteria met` : "No criteria"}{a.blockers.length ? ` · Open: ${a.blockers.map((b) => b.name).join("; ")}` : ""}</p>
+              <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
                 <RadioGroup value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
                   {[GateDecisionValue.Approved, GateDecisionValue.Conditional, GateDecisionValue.Hold, GateDecisionValue.Recycle].map((v) => (
-                    <Radio key={v} value={String(v)} label={<span><b>{DECISION_LABEL[v]}</b><span className="gp-radio-help">{HELP[v]}</span></span>} />
+                    <Radio key={v} value={String(v)} label={DECISION_LABEL[v]} />
                   ))}
                 </RadioGroup>
               </Field>
               <div className="gp-two">
-                <Field label="Decision date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
-                <Field label="Decided by" required validationMessage={tried && missingBy ? "Record who made the decision." : undefined}>
+                <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
+                <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
                   <Input ref={byRef} value={by} onChange={(_, d) => setBy(d.value)} placeholder="Exhibitions committee" />
                 </Field>
               </div>
-              <Field label={needsWhy ? "Rationale and conditions" : "Notes"} required={needsWhy}
-                validationMessage={tried && missingWhy ? `A ${DECISION_LABEL[decision!].toLowerCase()} needs a rationale on the record.` : undefined}
-                hint={needsWhy ? "Kept on the decision trail. Name the conditions, owner and date." : undefined}>
+              <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}
+                validationMessage={tried && missingWhy ? "Required" : undefined}>
                 <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
               </Field>
               {preview && (preview.ok ? (
-                <MessageBar intent="info" layout="multiline"><MessageBarBody><b>If recorded:</b> {preview.summary.join(" ")}</MessageBarBody></MessageBar>
+                <MessageBar intent="info" layout="multiline"><MessageBarBody>{preview.summary.join(" ")}</MessageBarBody></MessageBar>
               ) : (
                 <MessageBar intent="warning" layout="multiline"><MessageBarBody>{preview.reason}</MessageBarBody></MessageBar>
               ))}

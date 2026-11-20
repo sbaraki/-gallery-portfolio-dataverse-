@@ -101,8 +101,8 @@ export function useReturnFocus() {
 
 /** The budget sentence shown at the moment of approval. */
 export function approveImpact(amount: number, remaining: number, budget: number): string {
-  if (budget <= 0) return "This project has no recorded budget.";
-  if (amount > remaining) return `More than the ${money(remaining)} left uncommitted.`;
+  if (budget <= 0) return "No budget set";
+  if (amount > remaining) return `Only ${money(remaining)} left`;
   const committed = budget - remaining + amount;
-  return `Committed will be ${money(committed)} of ${money(budget)}.`;
+  return `${money(committed)} of ${money(budget)} after this`;
 }

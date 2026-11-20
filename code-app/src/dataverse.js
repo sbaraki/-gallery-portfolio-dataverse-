@@ -19,6 +19,7 @@ export const DATA_SOURCES_INFO = {
   muse_expenses: { tableId: "", version: "", primaryKey: "muse_expenseid", dataSourceType: "Dataverse", apis: {} },
   muse_expenselines: { tableId: "", version: "", primaryKey: "muse_expenselineid", dataSourceType: "Dataverse", apis: {} },
   muse_keydates: { tableId: "", version: "", primaryKey: "muse_keydateid", dataSourceType: "Dataverse", apis: {} },
+  muse_milestones: { tableId: "", version: "", primaryKey: "muse_milestoneid", dataSourceType: "Dataverse", apis: {} },
   /** The environment's own user directory (M365), for assignee pickers. Add with `pac code add-data-source systemusers`. */
   systemusers: { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }
 };
@@ -88,11 +89,16 @@ export const QUERIES = {
     table: "muse_keydates",
     select: ["muse_keydateid", "muse_name", "muse_keydatetype", "muse_start", "muse_end"],
     orderBy: ["muse_start asc", "muse_name asc"]
+  },
+  milestones: {
+    table: "muse_milestones",
+    select: ["muse_milestoneid", "muse_name", "_muse_phaseid_value", "muse_date", "muse_status"],
+    orderBy: ["muse_date asc", "muse_name asc"]
   }
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones"]);
 
 /**
  * App field -> Dataverse column, per collection (the inverse of toPortfolio). Lookups bind through
@@ -129,7 +135,10 @@ export const WRITE_MAP = {
     fields: { name: "muse_name", amount: "muse_lineamount", date: "muse_expensedate", vendor: "muse_vendor", reference: "muse_reference", notes: "muse_notes", assignee: "muse_assignee" },
     lookups: { expenseId: ["muse_ExpenseId", "muse_expenses"] } },
   keyDates: { table: "muse_keydates", pk: "muse_keydateid",
-    fields: { name: "muse_name", type: "muse_keydatetype", start: "muse_start", end: "muse_end" } }
+    fields: { name: "muse_name", type: "muse_keydatetype", start: "muse_start", end: "muse_end" } },
+  milestones: { table: "muse_milestones", pk: "muse_milestoneid",
+    fields: { name: "muse_name", date: "muse_date", status: "muse_status" },
+    lookups: { phaseId: ["muse_PhaseId", "muse_phases"] } }
 };
 
 /** App record/patch -> Dataverse body. Cleared fields (null) are sent as null; unknown keys are dropped. */
@@ -185,6 +194,10 @@ export function toPortfolio(raw) {
     baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), status: int(r.muse_status)
   })).filter((p) => prjIds.has(p.projectId));
   const phIds = new Set(phases.map((p) => p.id));
+  const milestones = (raw.milestones ?? []).map((r) => ({
+    id: id(r.muse_milestoneid), name: text(r.muse_name) ?? "(unnamed milestone)", phaseId: id(r._muse_phaseid_value),
+    date: date(r.muse_date), status: int(r.muse_status)
+  })).filter((m) => phIds.has(m.phaseId));
   const gates = (raw.gates ?? []).map((r) => ({
     id: id(r.muse_gateid), name: text(r.muse_name) ?? "(unnamed gate)", label: text(r.muse_label),
     projectId: id(r._muse_projectid_value), phaseId: phIds.has(id(r._muse_phaseid_value)) ? id(r._muse_phaseid_value) : undefined,
@@ -226,7 +239,7 @@ export function toPortfolio(raw) {
     (raw.gateCriteria?.length ?? 0) - gateCriteria.length + (raw.gateDecisions?.length ?? 0) - gateDecisions.length + (raw.projects?.length ?? 0) - projects.length +
     (raw.gates?.length ?? 0) - gates.length + (raw.raidItems?.length ?? 0) - raidItems.length +
     (raw.expenses?.length ?? 0) - expenses.length + (raw.expenseLines?.length ?? 0) - expenseLines.length;
-  return { locations, galleries, phases, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, keyDates, dropped };
+  return { locations, galleries, phases, milestones, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, keyDates, dropped };
 }
 
 /** Turn an SDK error (Error, PowerDataRuntimeHttpError, or plugin reject args) into one readable line. */

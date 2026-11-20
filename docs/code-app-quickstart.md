@@ -36,7 +36,7 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
    Don't route Dataverse through a `shared_commondataservice` connection reference — with that
    wiring the player's consent dialog left *Allow* disabled. (The `ram2_dataverse` connection
    reference can stay in the solution for flows.)
-5. The app reads and writes all 11 muse_ tables as the signed-in user: schedules, gate criteria and
+5. The app reads and writes all 12 muse_ tables as the signed-in user: schedules, gate criteria and
    decisions from the roadmap (see `code-app/README.md`). Users need a security
    role with **Create, Read, Write, Delete** on the muse_ tables (and Append / Append To for the
    lookups); a role with read only gets a clear "access denied" toast and the change is rolled back.
@@ -61,7 +61,7 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 
 - `pac code list` shows **Gallery Portfolio**
 - make.powerapps.com → DEV → **Solutions** → **dataverse-pmo**: the code app is listed as a component
-  alongside the 11 tables / 12 choices / 14 relationships.
+  alongside the 12 tables / 12 choices / 15 relationships.
 - `.\scripts\verify-env.ps1` still passes (schema checks are unchanged).
 - **Apps** → play **Gallery Portfolio**; sign in; the Gantt renders the seeded locations, galleries,
   projects and gate chips. The purple Power Apps header stays hidden above the app.

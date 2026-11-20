@@ -118,13 +118,13 @@ export function App({ source }: { source: Source }) {
           <Badge appearance="tint" color={source.kind === "dataverse" ? "success" : "informative"}>{source.badge.label}</Badge>
         </Tooltip>
         {source.kind === "sample" ? (
-          <Tooltip content="Preview as an admin (schedule, gates, approvals) or a member (RAID and spending requests)" relationship="description">
+          <Tooltip content="Switch view" relationship="description">
             <ToggleButton size="small" appearance="subtle" checked={role === "member"} onClick={() => setRole(role === "admin" ? "member" : "admin")}>
               {role === "admin" ? "Admin" : "Member"} view
             </ToggleButton>
           </Tooltip>
         ) : <span className="gp-user">{user ?? ""}{role === "admin" ? " · Admin" : ""}</span>}
-        <Tooltip content="Settings: sites and galleries" relationship="label">
+        <Tooltip content="Settings" relationship="label">
           <Button appearance={route.view === "settings" ? "secondary" : "subtle"} icon={<Settings20Regular />}
             aria-current={route.view === "settings" ? "page" : undefined} onClick={() => go({ view: "settings" })} />
         </Tooltip>

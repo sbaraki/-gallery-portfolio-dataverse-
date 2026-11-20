@@ -55,13 +55,13 @@ test("draft plan: forward from the next working day without an opening; deinstal
 
 test("check plan: overlap, half dates, duplicates and order are refused; late last gate is a warning", () => {
   const rows = draftPlan({ types: defaultTypes(ProjectType.Exhibition), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
-  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Exhibition }, [rows[0], { ...rows[1], start: rows[0].end }], data, newId), /starts on .* before Idea development ends/);
-  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Exhibition }, [{ ...rows[0], end: undefined }], data, newId), /both a start and an end/);
+  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Exhibition }, [rows[0], { ...rows[1], start: rows[0].end }], data, newId), /must start after Idea development ends/);
+  refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Exhibition }, [{ ...rows[0], end: undefined }], data, newId), /needs a start and end/);
   assert.match(checkPlan([rows[0], rows[0]], { type: ProjectType.Exhibition }).reason!, /appears twice/);
-  assert.match(checkPlan([rows[1], rows[0]], { type: ProjectType.Exhibition }).reason!, /canonical order|before/);
+  assert.match(checkPlan([rows[1], rows[0]], { type: ProjectType.Exhibition }).reason!, /canonical order|before|must start after/);
   const late = checkPlan(rows, { type: ProjectType.Exhibition, opening: rows[3].end });
   assert.equal(late.reason, undefined);
-  assert.match(late.warnings.join(" "), /G4 .* not before opening/);
+  assert.match(late.warnings.join(" "), /G4 is on or after opening/);
 });
 
 test("create project: project, phases, gates on phase ends, starting criteria; renders as a programme", () => {
@@ -69,7 +69,7 @@ test("create project: project, phases, gates on phase ends, starting criteria; r
   refused(createProject({ name: "  ", galleryId: "gal-205", type: ProjectType.Exhibition }, rows, data, newId), /name/);
   refused(createProject({ name: "New", galleryId: "nope", type: ProjectType.Exhibition }, rows, data, newId), /gallery/);
   refused(createProject({ name: data.projects[0].name, galleryId: "gal-205", type: ProjectType.Exhibition }, rows, data, newId), /already a project/);
-  refused(createProject({ name: "New", galleryId: "gal-205", type: ProjectType.Permanent, closing: "2028-01-09" }, rows, data, newId), /permanent/);
+  refused(createProject({ name: "New", galleryId: "gal-205", type: ProjectType.Permanent, closing: "2028-01-09" }, rows, data, newId), /Permanent/);
   const c = must(createProject({ name: " Northern Lights ", galleryId: "gal-408", type: ProjectType.Exhibition, budget: 120000, opening: "2027-09-18", closing: "2028-01-09" }, rows, data, newId));
   const by = (col: string) => c.creates.filter((x) => x.collection === col).map((x) => x.record);
   const [prj] = by("projects");
@@ -106,13 +106,13 @@ test("project details: diff only what changed; permanent clears closing; closing
   const perm = must(saveProjectDetails(p, { ...base, type: ProjectType.Permanent, closing: undefined }, data));
   assert.equal(perm.patches[0].set.closing, undefined);
   assert.ok("closing" in perm.patches[0].set);
-  refused(saveProjectDetails(p, { ...base, closing: "2020-01-01" }, data), /before opening/);
+  refused(saveProjectDetails(p, { ...base, closing: "2020-01-01" }, data), /before it opens/);
   refused(saveProjectDetails(p, { ...base, progress: 120 }, data), /0 to 100/);
 });
 
 test("remove project: only without history; children are listed before the parent", () => {
   const started = data.projects[0];
-  refused(removeProject(started, data), /can't be deleted/);
+  refused(removeProject(started, data), /Can't delete/);
   const rows = draftPlan({ types: defaultTypes(ProjectType.Exhibition), today: TODAY });
   const c = must(createProject({ name: "Mistake", galleryId: "gal-408", type: ProjectType.Exhibition }, rows, data, newId));
   const next = applyTo(data, c);
@@ -154,7 +154,7 @@ test("add phase: missing type in canonical place with its gate; must fit; not be
 test("remove phase and criteria edits respect the decision record", () => {
   const passed = data.gates.find((g) => g.status === GateStatus.Passed)!;
   const ph = data.phases.find((p) => p.id === passed.phaseId)!;
-  refused(removePhase({ ...ph, status: RecordStatus.NotStarted }, data), /decision on the record/);
+  refused(removePhase({ ...ph, status: RecordStatus.NotStarted }, data), /has a decision/);
   const crit = data.gateCriteria.filter((c) => c.gateId === passed.id);
   refused(addCriterion(passed, crit, "Late addition", newId), /decided/);
   refused(renameCriterion(passed, crit[0], crit, "x"), /decided/);
@@ -193,7 +193,7 @@ test("sites and galleries: unique names, safe deletes", () => {
   refused(saveLocation(undefined, { name: "South", color: "blue" }, data, newId), /hex/);
   const loc = must(saveLocation(undefined, { name: "South Pavilion", code: "sp", color: "#112233" }, data, newId));
   assert.equal(loc.creates[0].record.code, "SP");
-  refused(removeLocation(data.locations[0], data), /still has/);
+  refused(removeLocation(data.locations[0], data), /has \d galler/);
   const gal = data.galleries[0];
   refused(saveGallery(undefined, { name: gal.name, locationId: gal.locationId }, data, newId), /already has a gallery/);
   must(saveGallery(undefined, { name: gal.name, locationId: data.locations.find((l) => l.id !== gal.locationId)!.id }, data, newId));
@@ -215,4 +215,25 @@ test("key dates: a named day or span of a known kind; a one-day span is a day", 
   assert.deepEqual(shortened.patches[0].prev, { end: kd.end });
   assert.equal(must(saveKeyDate(kd, { ...kd }, newId)).patches.length, 0);
   assert.deepEqual(must(removeKeyDate(kd)).removes, [{ collection: "keyDates", id: kd.id }]);
+});
+
+test("milestones: dated inside their phase (up to its gate), toggled done, removed with their phase", async () => {
+  const { saveMilestone, setMilestoneDone, removeMilestone, removePhase, isMilestoneDone } = await import("../src/domain/setup.ts");
+  const ph = data.phases.find((p) => p.id === "ph-sga-4")!; // Nov 2 – Jan 15, gate set Jan 20
+  const gate = data.gates.find((g) => g.phaseId === ph.id);
+  const add = saveMilestone(undefined, ph, gate, { name: " Labels printed ", date: "2027-01-19" }, newId) as Changes;
+  assert.ok(add.ok, "up to the gate, even past the phase end");
+  assert.equal(add.creates[0].record.name, "Labels printed");
+  assert.equal(add.creates[0].record.status, RecordStatus.NotStarted);
+  assert.equal(saveMilestone(undefined, ph, gate, { name: "x", date: "2026-10-30" }, newId).ok, false, "before the phase starts");
+  assert.equal(saveMilestone(undefined, ph, gate, { name: "x", date: "2027-01-21" }, newId).ok, false, "after its gate");
+  assert.equal(saveMilestone(undefined, ph, gate, { name: "  ", date: "2027-01-05" }, newId).ok, false, "needs a name");
+  const m = data.milestones.find((x) => x.id === "ms-sga-hang")!;
+  const done = setMilestoneDone(m, true) as Changes;
+  assert.equal(done.patches[0].set.status, RecordStatus.Complete);
+  assert.ok(isMilestoneDone({ status: RecordStatus.Complete }));
+  assert.deepEqual((removeMilestone(m) as Changes).removes, [{ collection: "milestones", id: m.id }]);
+  const plan = data.phases.find((p) => p.id === "ph-vis-4")!;
+  const out = removePhase(plan, data) as Changes;
+  assert.ok(out.removes!.some((r) => r.collection === "milestones" && r.id === "ms-vis-cases"), "removing a phase removes its milestones");
 });

@@ -11,6 +11,7 @@ erDiagram
     muse_project ||--o{ muse_phase : "runs through"
     muse_project ||--o{ muse_gate : "governed by"
     muse_phase |o--o| muse_gate : "closed by"
+    muse_phase ||--o{ muse_milestone : "checkpoints"
     muse_gate ||--o{ muse_gatecriterion : "exits on"
     muse_gate ||--o{ muse_gatedecisionlog : "decision trail"
     muse_project ||--o{ muse_raiditem : "logs"
@@ -79,7 +80,7 @@ projects over time, and each project carries its own run — or, for permanents,
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
 | muse_phasetype | Choice | Idea development / Content development / Design development / Implementation / Deinstall |
 | muse_sequence | Whole number | 1, 2, 3… — the stage-gate order |
-| muse_start / muse_end | Date only | The phase's gate is dated on its last day |
+| muse_start / muse_end | Date only | The phase's gate is dated on its last day by default |
 | muse_baselinestart / muse_baselineend | Date only | |
 | muse_status | Choice | muse_recordstatus. A phase can't be started while the gate before it is undecided |
 
@@ -96,13 +97,13 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_projectid | Lookup → muse_project | Required, cascade delete — gates belong to projects |
 | muse_gateowner | Lookup → systemuser | |
 | muse_label | String (10) | Gate lane label: G1… G4 |
-| muse_scheduledate | Date only | Decision due |
+| muse_scheduledate | Date only | Decision due. Defaults to the phase's last day; an admin may set another day (an override: it stays put when the phase moves, shifts with it when pushed, and the next phase still starts after it) |
 | muse_gatestatus | Choice | Upcoming / In review / Passed / Failed |
 | muse_readiness | Whole number | 0-100, drives the gate chip fill |
 | muse_gatedecision | Choice | Approved / Conditional go / Hold / Recycle |
 | muse_decisiondate | Date only | |
 | muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
-| muse_forum | String (200) | Review forum and meeting slot |
+| muse_forum | String (200) | Approver (shown as "Approver" in the app) |
 | muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
 | muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`app/scripts/from-seed.mjs` synthesizes it from criterion rows for the legacy app) |
 
@@ -170,6 +171,16 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 Spending terms: `muse_expense.amount` is the **commitment** an admin approves; the team logs
 expenses (`muse_expenseline`) only against approved requests, and every roll-up measures
 **spent of committed** (request → project → gallery → portfolio).
+
+### muse_milestone — a dated checkpoint inside a phase
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | e.g. "AV installed" |
+| muse_phaseid | Lookup → muse_phase | Required, cascade delete |
+| muse_date | Date only | On or after the phase start, on or before its gate. Moves with the phase when it is pushed later |
+| muse_status | Choice (muse_recordstatus) | Complete = done; anything else = open |
+
+Admins add, edit and remove milestones on the project's Plan tab; members tick them done. Milestones don't gate anything.
 
 ### muse_keydate — a museum-wide notable day or span
 Closures, holidays and special days, kept under **Settings → Key dates** and drawn as shaded bands on the

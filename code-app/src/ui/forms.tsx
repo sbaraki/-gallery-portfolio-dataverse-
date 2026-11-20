@@ -5,7 +5,7 @@ import {
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
-import { saveExpense, saveLine, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
+import { saveExpense, saveLine, saveRaid } from "../domain/project.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
@@ -21,7 +21,7 @@ export function AssigneeField({ users, me, value, onChange, label = "Assignee", 
   if (!users.length) {
     return (
       <Field label={label} required={required}>
-        <Input value={value ?? ""} placeholder="Who owns this" onChange={(_, d) => onChange(d.value)} />
+        <Input value={value ?? ""} onChange={(_, d) => onChange(d.value)} />
       </Field>
     );
   }
@@ -47,8 +47,8 @@ export function Choice({ label, value, options, onChange, required }: { label: s
   );
 }
 
-export function RaidDialog({ item, projectId, today, users, me, onCancel, onSave }: {
-  item?: RaidItem; projectId: string; today: ISODay; users: User[]; me?: string;
+export function RaidDialog({ item, projectId, users, me, onCancel, onSave }: {
+  item?: RaidItem; projectId: string; today?: ISODay; users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes): void;
 }) {
   const [name, setName] = useState(item?.name ?? "");
@@ -68,7 +68,7 @@ export function RaidDialog({ item, projectId, today, users, me, onCancel, onSave
       <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(item ? "RAID item saved" : "RAID item added", out); }}>
           <DialogBody>
-            <DialogTitle>{item ? "Edit RAID item" : "New RAID item"}</DialogTitle>
+            <DialogTitle>{item ? "Edit item" : "New item"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-three">
@@ -78,20 +78,18 @@ export function RaidDialog({ item, projectId, today, users, me, onCancel, onSave
               </div>
               <div className="gp-two">
                 <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Owner" />
-                <Field label={type === RaidType.Action || type === RaidType.Decision ? "Due" : "Review by"}
-                  hint={(type === RaidType.Action || type === RaidType.Decision) && due && due < today && !closing ? "Past due: this shows as an alert." : undefined}>
+                <Field label="Due">
                   <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
                 </Field>
               </div>
-              <Field label={closing ? "Details and resolution" : "Details"} required={closing}
-                hint={closing ? "Say how it was resolved; it stays on the record." : undefined}>
+              <Field label={closing ? "How it was resolved" : "Details"} required={closing}>
                 <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
               </Field>
               {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit">{item ? "Save" : "Add item"}</Button>
+              <Button appearance="primary" type="submit">{item ? "Save" : "Add"}</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -122,22 +120,22 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
       <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(expense ? "Request saved" : "Request submitted", out); }}>
           <DialogBody>
-            <DialogTitle>{expense ? `Edit request · ${STAGE_LABEL[stageOf(expense)]}` : "New spending request"}</DialogTitle>
+            <DialogTitle>{expense ? "Edit request" : "New request"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <Field label="What it's for" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+              <Field label="Item" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two">
                 <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
                 <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} onChange={setLine} />
               </div>
               <div className="gp-two">
-                <Field label="Commitment (CAD)" required
-                  validationState={over ? "warning" : undefined} validationMessage={over ? `More than the ${money(remaining)} left uncommitted.` : undefined}>
+                <Field label="Amount" required
+                  validationState={over ? "warning" : undefined} validationMessage={over ? `Only ${money(remaining)} left` : undefined}>
                   <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
                 </Field>
-                <Field label="Date needed"><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
+                <Field label="Needed by"><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
               </div>
               <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Requester" />
-              <Field label="Justification"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
+              <Field label="Why"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
               {!out.ok && (tried || !!expense) && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
@@ -180,21 +178,21 @@ export function ExpenseLineDialog({ expense, line, today, committed, spent, user
       <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(line ? "Expense updated" : "Expense recorded", out); }}>
           <DialogBody>
-            <DialogTitle>{line ? "Edit expense" : "Record an expense"}</DialogTitle>
+            <DialogTitle>{line ? "Edit expense" : "Log expense"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">{expense.name} · {money(committed)} committed · {money(spent)} spent</p>
-              <Field label="What it was for" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+              <p className="gp-dialog-sub">{expense.name} · {money(spent)} of {money(committed)} spent</p>
+              <Field label="Item" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two">
-                <Field label="Amount (CAD)" required
+                <Field label="Amount" required
                   validationState={over || pastCommitment ? "warning" : undefined}
-                  validationMessage={over && remaining > 0 ? `More than the ${money(remaining)} left in this commitment.` : pastCommitment ? "Spending is past the committed amount." : undefined}>
+                  validationMessage={over && remaining > 0 ? `Only ${money(remaining)} left` : pastCommitment ? "Over the approved amount" : undefined}>
                   <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
                 </Field>
-                <Field label="Date incurred" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
+                <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
               </div>
               <div className="gp-two">
                 <Field label="Paid to"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
-                <Field label="Reference (invoice / PO)"><Input value={reference} onChange={(_, d) => setReference(d.value)} /></Field>
+                <Field label="Invoice / PO"><Input value={reference} onChange={(_, d) => setReference(d.value)} /></Field>
               </div>
               <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
               <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>

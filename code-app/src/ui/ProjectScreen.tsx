@@ -41,7 +41,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
   if (!project || !view || !gallery || !programme) {
     return (
-      <div className="gp-page"><MessageBar intent="warning"><MessageBarBody>That project isn't in the portfolio (it may have been removed).</MessageBarBody></MessageBar>
+      <div className="gp-page"><MessageBar intent="warning"><MessageBarBody>Project not found.</MessageBarBody></MessageBar>
         <Button onClick={() => ctx.go({ view: "portfolio" })}>Back to portfolio</Button></div>
     );
   }
@@ -63,7 +63,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <div>
           <h1 className="gp-page-title">{project.name}</h1>
           <p className="gp-page-meta">
-            {fmtRange(project.start, project.end)} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}% complete
+            {fmtRange(project.start, project.end)} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
             {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
           </p>
         </div>
@@ -81,19 +81,18 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <button className={"gp-stagebar is-" + cg.assessment.state} onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } })}>
           <GateMark state={cg.assessment.state} readiness={cg.assessment.readiness} size={18} />
           <span>
-            <b>{project.name} is in {cg.phase.name}</b>, waiting on <b>{cg.gate.label} {cg.gate.name}</b> ·{" "}
-            {(() => { const t = gateTiming(cg, today, programme)!; return t.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date)} (${t.phrase})` : t.phrase; })()} ·{" "}
-            {cg.assessment.total ? `${cg.assessment.met + cg.assessment.waived}/${cg.assessment.total} criteria` : GATE_STATE_LABEL[cg.assessment.state]}
+            <b>{cg.phase.name}</b> · Next: <b>{cg.gate.label}</b> {(() => { const t = gateTiming(cg, today, programme)!; return t.date ? fmtDay(t.date, true) : t.phrase; })()} ·{" "}
+            {cg.assessment.total ? `${cg.assessment.met + cg.assessment.waived}/${cg.assessment.total} met` : GATE_STATE_LABEL[cg.assessment.state]}
             {programme.opening?.atRisk && <em className="gp-card-risk"> · opening at risk</em>}
           </span>
-          <span className="gp-stagebar-link">Open in roadmap</span>
+          <span className="gp-stagebar-link">Roadmap</span>
         </button>
       )}
 
       <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
         <Tab value="overview">Overview</Tab>
         <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
-        <Tab value="raid">RAID log <span className="gp-tabcount">{view.counts.open}</span></Tab>
+        <Tab value="raid">RAID <span className="gp-tabcount">{view.counts.open}</span></Tab>
         <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
       </TabList>
 
@@ -158,8 +157,8 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
               <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
             </dl>
           </>
-        ) : <p className="gp-muted">No budget recorded.</p>}
-        <Link as="button" className="gp-panel-link" onClick={() => setTab("spending")}>Spending and approvals</Link>
+        ) : <p className="gp-muted">No budget.</p>}
+        <Link as="button" className="gp-panel-link" onClick={() => setTab("spending")}>Spending</Link>
       </section>
 
       <section className="gp-panel">
@@ -170,33 +169,31 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
           <div><dt>Overdue</dt><dd className={view.counts.overdue ? "is-bad" : undefined}>{view.counts.overdue}</dd></div>
           <div><dt>Risks · issues</dt><dd>{(view.counts.byType[100000000] ?? 0)} · {(view.counts.byType[100000002] ?? 0)}</dd></div>
         </dl>
-        <p className="gp-muted gp-small">Schedule health is the larger of RAID alerts and late items: none on track, 1–2 at risk, 3+ off track.</p>
-        <Link as="button" className="gp-panel-link" onClick={() => setTab("raid")}>Open the RAID log</Link>
+        <Link as="button" className="gp-panel-link" onClick={() => setTab("raid")}>RAID</Link>
       </section>
 
       <section className="gp-panel">
-        <header><h2>Where · when</h2></header>
+        <header><h2>Details</h2></header>
         <dl className="gp-figs">
           <div><dt>Site</dt><dd>{location ? location.name : "—"}</dd></div>
           <div><dt>Gallery</dt><dd>{gallery.name}</dd></div>
-          <div><dt>{project.type === ProjectType.Permanent ? "Opening milestone" : "Public run"}</dt>
+          <div><dt>{project.type === ProjectType.Permanent ? "Opens" : "Run"}</dt>
             <dd>{project.opening
               ? (project.type === ProjectType.Permanent
                 ? <>{fmtDay(project.opening)}<span className="gp-muted"> · permanent</span></>
-                : project.closing && project.closing >= project.opening ? fmtRange(project.opening, project.closing) : `${fmtDay(project.opening)} – closing to confirm`)
+                : project.closing && project.closing >= project.opening ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening)}`)
               : "—"}</dd></div>
-          <div><dt>Phase in flight</dt>
-            <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No programme yet")}</dd></div>
+          <div><dt>Phase</dt>
+            <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No phases")}</dd></div>
         </dl>
-        <p className="gp-muted gp-small">Phases end at their gates; the opening never moves by itself{project.type === ProjectType.Permanent ? " — a permanent project opens at its milestone" : ""}.</p>
-        <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Open in roadmap</Link>
+        <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Roadmap</Link>
       </section>
 
       <section className="gp-panel gp-panel-wide">
         <header><h2>Needs attention</h2><span className="gp-count">{alerts.length + waiting.length + (view.late ? 1 : 0)}</span></header>
-        {!alerts.length && !waiting.length && !view.late && <p className="gp-muted">Nothing needs attention.</p>}
+        {!alerts.length && !waiting.length && !view.late && <p className="gp-muted">All clear.</p>}
         <ul className="gp-attn">
-          {view.late && <li><span className="gp-pill is-bad">Late</span><span>The project's end date ({fmtDay(view.project.end)}) has passed and it isn't complete.</span></li>}
+          {view.late && <li><span className="gp-pill is-bad">Late</span><span>Past its end date ({fmtDay(view.project.end)})</span></li>}
           {alerts.map((r) => (
             <li key={r.id}><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
               <button className="gp-link-btn" onClick={() => onRaid(r)}>{r.name}</button>
@@ -359,21 +356,19 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
                       {confirming === e.id && <span className={"gp-cell-sub gp-impact" + ((e.amount ?? 0) > b.remaining ? " is-over" : "")}>{approveImpact(e.amount ?? 0, b.remaining, b.budget)}</span>}
                     </TableCell>
                     <TableCell><span className="gp-actions-cell">
-                      {actions.map((a) => a.key === "approve" ? (
-                        confirming === e.id ? (
-                          <Fragment key={a.key}>
-                            <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Cancel</Button>
-                            <Button size="small" appearance="primary" autoFocus
-                              onClick={() => { setConfirming(undefined); decide(e, a); }}>Confirm {money(e.amount ?? 0)}</Button>
-                          </Fragment>
-                        ) : (
-                          <Button key={a.key} size="small" appearance="primary" onClick={() => setConfirming(e.id)}>{a.label}</Button>
-                        )
-                      ) : (
-                        <Button key={a.key} size="small" appearance="secondary" onClick={() => decide(e, a)}>{a.label}</Button>
+                      {confirming === e.id ? (
+                        <>
+                          <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Cancel</Button>
+                          {actions.filter((a) => a.key === "approve").map((a) => (
+                            <Button key={a.key} size="small" appearance="primary" autoFocus onClick={() => { setConfirming(undefined); decide(e, a); }}>Approve {money(e.amount ?? 0)}</Button>
+                          ))}
+                        </>
+                      ) : actions.map((a) => (
+                        <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "secondary"}
+                          onClick={() => a.key === "approve" ? setConfirming(e.id) : decide(e, a)}>{a.label}</Button>
                       ))}
-                      {logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); onLog({ expense: e }); }}>Log expense</Button>}
-                      {editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
+                      {confirming !== e.id && logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); onLog({ expense: e }); }}>Log expense</Button>}
+                      {confirming !== e.id && editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
                     </span></TableCell>
                   </TableRow>
                   {isOpen && lines.map((l) => (
@@ -404,7 +399,7 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
             })}
           </TableBody>
         </Table>
-        {!view.expenses.length && <p className="gp-empty">No spending requests yet.</p>}
+        {!view.expenses.length && <p className="gp-empty">No requests yet.</p>}
       </section>
     </>
   );

@@ -84,7 +84,7 @@ export const SAMPLE_TEAM: User[] = [
 
 const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
-const SAMPLE_KEY = "gallery-portfolio.sample.v3";
+const SAMPLE_KEY = "gallery-portfolio.sample.v4";
 
 /** The seeded sample, with edits kept in this browser's storage (it may be unavailable: then edits last the session). */
 export function createSampleAdapter(seed: Portfolio = normalizePortfolio(samplePortfolio as never), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {

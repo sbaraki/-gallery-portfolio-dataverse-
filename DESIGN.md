@@ -324,7 +324,7 @@ Fluent `Button` as shipped: refined and restrained.
   because gate names repeat across projects.
 - **KPI tile:** panel styling, 12px 14px padding, 12px muted label over a 28px figure; clickable tiles get hover tone.
 
-- **Next gates strip:** every project's next gate, however far off (the roadmap's agenda; the "Due in 45 days"
+- **Next gates strip:** every project's next gate, however far off (the roadmap's agenda; the "Due in 3 months"
   focus tab is the narrower to-do list, named apart on purpose). The title is a disclosure. Collapsed, the same gates sit on one line as 28px chips (gate
   mark, exhibition, the timing phrase in its state colour), still one click to the gate. It remembers the viewer's
   choice per browser and starts collapsed on screens under 820px tall, so the timeline keeps the room.
