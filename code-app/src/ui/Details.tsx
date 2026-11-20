@@ -1,24 +1,30 @@
 /** The side panel: what a gate, phase, gallery or project is, what holds it, and what an admin can change. */
 import {
-  Button, Dropdown, Field, Input, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
+  Button, Dropdown, Field, Input, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
-import { CheckmarkCircle16Filled, Circle16Regular, DismissCircle16Filled, SubtractCircle16Filled, LockClosed16Regular } from "@fluentui/react-icons";
+import { Add16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
+  DECIDED_LABEL, PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import {
-  gateMarkDay, gateTiming, gateUnlocks, reschedulePhase, setCriterion, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan,
+  gateMarkDay, gateTiming, gateUnlocks, reschedulePhase, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan,
   type Programme
 } from "../domain/stageGate.ts";
-import type { GateCriterion, ISODay, Portfolio } from "../domain/types.ts";
+import type { ISODay, Portfolio, RaidItem } from "../domain/types.ts";
 import { Fact, GateStateBadge, HealthBadge, money } from "./bits.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
+import type { Ctx } from "./ctx.ts";
+import { RaidDialog } from "./forms.tsx";
+import { Criteria, Milestones, runner } from "./PlanTab.tsx";
+import { EditPhaseDialog, GalleryDialog, GateDialog, ProjectDetailsDialog } from "./setupForms.tsx";
 
 export interface DetailsProps {
+  /** The shell: the panel edits through the same rules and dialogs as the project page. */
+  ctx: Ctx;
   data: Portfolio;
   ix: Index;
   programmes: Programme[];
@@ -65,22 +71,18 @@ export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, progr
 
 export function Details(props: DetailsProps) {
   const { selection } = props;
-  if (selection.type === "gate") return <GateDetails {...props} />;
-  if (selection.type === "phase") return <PhaseDetails {...props} />;
-  if (selection.type === "gallery") return <GalleryDetails {...props} />;
-  return <ProjectDetails {...props} />;
+  // Keyed by record, so a half-finished edit never carries over to the next thing selected.
+  const key = selection.type + ":" + selection.id;
+  if (selection.type === "gate") return <GateDetails key={key} {...props} />;
+  if (selection.type === "phase") return <PhaseDetails key={key} {...props} />;
+  if (selection.type === "gallery") return <GalleryDetails key={key} {...props} />;
+  return <ProjectDetails key={key} {...props} />;
 }
 
 /* ------------------------------------------------------------------ gate */
 
-const CRIT_ICON: Record<number, React.ReactElement> = {
-  [CriterionStatus.Met]: <CheckmarkCircle16Filled className="gp-ci is-met" />,
-  [CriterionStatus.Waived]: <SubtractCircle16Filled className="gp-ci is-waived" />,
-  [CriterionStatus.NotMet]: <DismissCircle16Filled className="gp-ci is-notmet" />,
-  [CriterionStatus.Pending]: <Circle16Regular className="gp-ci is-pending" />
-};
-
-function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, apply, onDecide }: DetailsProps) {
+function GateDetails({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
+  const [editing, setEditing] = useState(false);
   const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
   if (!found) return <p className="gp-muted">No phase.</p>;
   const { plan, programme } = found;
@@ -90,10 +92,6 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
   const unlock = gateUnlocks(plan, programme);
-  const setC = (c: GateCriterion, status: number) => {
-    const out = setCriterion(c, status);
-    if (out.ok) apply(`${c.name}: ${CRITERION_LABEL[status]}`, out);
-  };
   return (
     <div className="gp-details">
       <div className="gp-verdict">
@@ -125,30 +123,8 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
 
       <section className="gp-sec">
         <h3>Requirements <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
-        {!criteria.length && <p className="gp-muted">None{g.criteriaNote ? ` · ${g.criteriaNote}` : ""}</p>}
-        <ul className="gp-crit">
-          {criteria.map((c) => (
-            <li key={c.id} className={"is-" + (c.status ?? CriterionStatus.Pending)}>
-              {CRIT_ICON[c.status ?? CriterionStatus.Pending]}
-              <span className="gp-crit-text">
-                <span>{c.name}</span>
-                {c.evidence && <span className="gp-crit-ev">{c.evidence}</span>}
-              </span>
-              {canEdit && !a.open ? (
-                <Menu checkedValues={{ s: [String(c.status ?? CriterionStatus.Pending)] }} onCheckedValueChange={(_, d) => setC(c, Number(d.checkedItems[0]))}>
-                  <MenuTrigger disableButtonEnhancement>
-                    <Button size="small" appearance="subtle" aria-label={`Set status of ${c.name}`}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</Button>
-                  </MenuTrigger>
-                  <MenuPopover><MenuList>
-                    {[CriterionStatus.Met, CriterionStatus.Waived, CriterionStatus.NotMet, CriterionStatus.Pending].map((v) => (
-                      <MenuItemRadio key={v} name="s" value={String(v)}>{CRITERION_LABEL[v]}</MenuItemRadio>
-                    ))}
-                  </MenuList></MenuPopover>
-                </Menu>
-              ) : <span className="gp-crit-status">{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>}
-            </li>
-          ))}
-        </ul>
+        {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
+        <Criteria ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={a.open || a.state === "failed"} run={runner(ctx)} />
       </section>
 
       <section className="gp-sec">
@@ -174,15 +150,18 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
               {a.open ? "Change decision" : "Decide"}
             </Button>
           </Tooltip>
+          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
         </div>
       )}
+      {editing && <GateDialog ctx={ctx} gate={g} onCancel={() => setEditing(false)} />}
     </div>
   );
 }
 
 /* ----------------------------------------------------------------- phase */
 
-function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, refuse }: DetailsProps) {
+function PhaseDetails({ ctx, ix, programmes, selection, canEdit, onSelect, apply, refuse }: DetailsProps) {
+  const [editing, setEditing] = useState(false);
   const found = findPlan(programmes, (pl) => pl.phase.id === selection.id);
   const ph = found?.plan.phase;
   const [start, setStart] = useState(ph?.start ?? "");
@@ -223,17 +202,10 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
           </Fact>
         )}
       </dl>
-      {plan.milestones.length > 0 && (
+      {(plan.milestones.length > 0 || canEdit) && (
         <section className="gp-sec">
-          <h3>Milestones <span className="gp-count">{plan.milestones.filter((m) => m.done).length}/{plan.milestones.length}</span></h3>
-          <ul className="gp-ms-list">
-            {plan.milestones.map(({ milestone: m, forecast, done }) => (
-              <li key={m.id} className={done ? "is-done" : undefined}>
-                <span className="gp-ms-mark" aria-hidden="true" /><span>{m.name}</span>
-                <span className="gp-muted">{forecast ? fmtDay(forecast, true) : "No date"}{done ? " · done" : ""}</span>
-              </li>
-            ))}
-          </ul>
+          <h3>Milestones <span className="gp-count">{plan.milestones.length ? `${plan.milestones.filter((m) => m.done).length}/${plan.milestones.length}` : "none"}</span></h3>
+          <Milestones ctx={ctx} phase={ph} gate={plan.gate} list={plan.milestones.map((x) => x.milestone)} admin={canEdit} run={runner(ctx)} />
         </section>
       )}
       {canEdit && (
@@ -269,13 +241,20 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
           </Field>
         </section>
       )}
+      {canEdit && (
+        <div className="gp-actions">
+          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit phase</Button>
+        </div>
+      )}
+      {editing && <EditPhaseDialog ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />}
     </div>
   );
 }
 
 /* --------------------------------------------------------------- gallery */
 
-function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenProject }: DetailsProps) {
+function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onSelect, onOpenProject }: DetailsProps) {
+  const [editing, setEditing] = useState(false);
   const g = data.galleries.find((x) => x.id === selection.id);
   if (!g) return <p className="gp-muted">Gallery not found.</p>;
   const site = data.locations.find((l) => l.id === g.locationId);
@@ -311,16 +290,21 @@ function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenPr
       </section>
       <p className="gp-muted gp-small">Today is {fmtDay(today)}. Each project carries its own phases and gates; open one to see its stage-gate plan.</p>
       {/* One project: open it straight away. Several: the list above is the choice, so no arbitrary "first" button. */}
-      {projects.length === 1 && (
-        <div className="gp-actions"><Button appearance="primary" onClick={() => onOpenProject(projects[0].id)}>Open {projects[0].name}</Button></div>
-      )}
+      <div className="gp-actions">
+        {projects.length === 1 && <Button appearance="primary" onClick={() => onOpenProject(projects[0].id)}>Open {projects[0].name}</Button>}
+        {canEdit && <Button icon={<Add16Regular />} onClick={() => ctx.newProject(g.id)}>New project</Button>}
+        {canEdit && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gallery</Button>}
+      </div>
+      {editing && <GalleryDialog ctx={ctx} gallery={g} onCancel={() => setEditing(false)} />}
     </div>
   );
 }
 
 /* --------------------------------------------------------------- project */
 
-function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSelect, apply, onOpenProject, onSaveTemplate }: DetailsProps) {
+function ProjectDetails({ ctx, data, ix, programmes, selection, today, canEdit, onSelect, apply, onOpenProject, onSaveTemplate }: DetailsProps) {
+  const [editing, setEditing] = useState(false);
+  const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const pr = data.projects.find((x) => x.id === selection.id);
   const programme = programmes.find((p) => p.project.id === pr?.id);
   const g = pr ? data.galleries.find((x) => x.id === pr.galleryId) : undefined;
@@ -336,6 +320,8 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
   const dirty = opening !== (pr.opening ?? "") || closing !== (pr.closing ?? "");
   const runBad = !!opening && !!closing && closing < opening;
   const criteriaCount = programme ? programme.phases.reduce((n, pl) => n + (ix.criteriaByGate.get(pl.gate?.id ?? "")?.length ?? 0), 0) : 0;
+  // RAID is the team's work: admins anywhere, members on their own projects (domain/access.ts).
+  const canRaid = ctx.can("member", pr.id);
   return (
     <div className="gp-details">
       {programme && (
@@ -391,14 +377,21 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
       <section className="gp-sec">
         <h3>Open RAID <span className="gp-count">{raid.length}</span></h3>
         <ul className="gp-raid">
-          {raid.slice(0, 6).map((r) => (
-            <li key={r.id}>
-              <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{RAID_TYPE_LABEL[r.type ?? RaidType.Risk] ?? "—"}</span>
-              <span>{r.name}{r.assignee && <span className="gp-assignee">{r.assignee}</span>}{r.due && <span className="gp-muted"> · {fmtDay(r.due, true)}</span>}</span>
-            </li>
-          ))}
+          {raid.slice(0, 6).map((r) => {
+            const body = (
+              <>
+                <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{RAID_TYPE_LABEL[r.type ?? RaidType.Risk] ?? "—"}</span>
+                <span>{r.name}{r.assignee && <span className="gp-assignee">{r.assignee}</span>}{r.due && <span className="gp-muted"> · {fmtDay(r.due, true)}</span>}</span>
+              </>
+            );
+            return <li key={r.id}>{canRaid ? <button type="button" className="gp-raid-row" onClick={() => setRaidEdit(r)}>{body}</button> : body}</li>;
+          })}
           {!raid.length && <li className="gp-muted">Nothing open.</li>}
         </ul>
+        {raid.length > 6 && (
+          <button type="button" className="gp-link-btn gp-small" onClick={() => ctx.go({ view: "project", id: pr.id, tab: "raid" })}>All {raid.length} open items</button>
+        )}
+        {canRaid && <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setRaidEdit("new")}>RAID item</Button>}
       </section>
 
       {canEdit && (
@@ -422,8 +415,14 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
       )}
       <div className="gp-actions">
         <Button appearance={canEdit && dirty ? "secondary" : "primary"} onClick={() => onOpenProject(pr.id)}>Open project</Button>
+        {canEdit && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit details</Button>}
         {canEdit && onSaveTemplate && programme?.phases.length ? <Button onClick={() => onSaveTemplate(pr.id)}>Save as template</Button> : null}
       </div>
+      {editing && <ProjectDetailsDialog ctx={ctx} project={pr} onCancel={() => setEditing(false)} onDeleted={() => { setEditing(false); onSelect(undefined); }} />}
+      {raidEdit && (
+        <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={pr.id} today={today} users={ctx.users} me={ctx.user}
+          onCancel={() => setRaidEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setRaidEdit(undefined); }} />
+      )}
     </div>
   );
 }

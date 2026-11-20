@@ -57,6 +57,33 @@ export function removeMilestone(m: Milestone): Outcome {
   return ok([], [], [`${m.name} removed.`], [{ collection: "milestones", id: m.id }]);
 }
 
+/* ------------------------------------------------------------ assignments */
+
+/** Who requirements and milestones can be assigned to: the project's team, by display name, A–Z. */
+export function assignableNames(data: Pick<Portfolio, "projectMembers">, projectId: string): string[] {
+  const names = new Set(data.projectMembers.filter((m) => m.projectId === projectId && m.name.trim()).map((m) => m.name.trim()));
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+/** Assign a milestone to someone on the project's team, or clear it (empty name). */
+export function assignMilestone(m: Milestone, team: string[], name: string | undefined): Outcome {
+  const who = name?.trim() || undefined;
+  if (who && !team.includes(who)) return no(`${who} isn't on this project's team. Add them on the Team tab first.`);
+  if (who === (m.assignee || undefined)) return ok([], [], []);
+  return ok([{ collection: "milestones", id: m.id, set: { assignee: who }, prev: { assignee: m.assignee } }], [],
+    [who ? `${m.name} assigned to ${who}.` : `${m.name} unassigned.`]);
+}
+
+/** Assign a gate requirement to someone on the project's team, or clear it. Frozen once the gate is decided. */
+export function assignCriterion(gate: Gate, c: GateCriterion, team: string[], name: string | undefined): Outcome {
+  if (decided(gate)) return no(frozen(gate));
+  const who = name?.trim() || undefined;
+  if (who && !team.includes(who)) return no(`${who} isn't on this project's team. Add them on the Team tab first.`);
+  if (who === (c.assignee || undefined)) return ok([], [], []);
+  return ok([{ collection: "gateCriteria", id: c.id, set: { assignee: who }, prev: { assignee: c.assignee } }], [],
+    [who ? `${c.name} assigned to ${who}.` : `${c.name} unassigned.`]);
+}
+
 /* ---------------------------------------------------------- phase lengths */
 
 /** Working days a phase takes when it is placed without a length (a click on the roadmap, a template phase with none). */

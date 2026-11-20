@@ -762,6 +762,13 @@
           "displayName": "Evidence",
           "type": "memo",
           "maxLength": 2000
+        },
+        {
+          "schemaName": "muse_assignee",
+          "displayName": "Assignee",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The project team member responsible for meeting this requirement (name from the environment's M365 directory)."
         }
       ]
     },
@@ -851,6 +858,13 @@
           "displayName": "Status",
           "type": "choice",
           "optionSet": "muse_recordstatus"
+        },
+        {
+          "schemaName": "muse_assignee",
+          "displayName": "Assignee",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The project team member responsible for this milestone (name from the environment's M365 directory)."
         }
       ]
     },

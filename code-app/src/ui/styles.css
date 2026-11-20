@@ -74,7 +74,8 @@ body { background: #faf9f8; }
 .gp-main[hidden] { display: none; }
 .gp-work { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; gap: 10px; }
 .gp-drawer { border-left: 1px solid var(--gp-line); }
-.gp-drawer.fui-InlineDrawer { width: 420px; }
+/* Wide enough for the same requirement and milestone editors the Plan tab uses. */
+.gp-drawer.fui-InlineDrawer { width: 480px; }
 
 .gp-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gp-title { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 8px 0 0; }
@@ -424,16 +425,8 @@ body { background: #faf9f8; }
 .gp-sec h3 { font-size: 14px; font-weight: 600; margin: 4px 0 0; display: flex; align-items: center; gap: 6px; }
 .gp-count { font-size: 12px; font-weight: 400; color: var(--gp-muted); }
 .gp-sec > .gp-muted { font-size: 12px; margin: -4px 0 0; }
-.gp-crit, .gp-trail, .gp-projlist, .gp-raid, .gp-stepper { list-style: none; margin: 0; padding: 0; }
-.gp-crit li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--gp-line-soft); font-size: 13px; }
-.gp-crit-text { flex: 1; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
-.gp-crit-ev { font-size: 12px; color: var(--gp-muted); }
+.gp-trail, .gp-projlist, .gp-raid, .gp-stepper { list-style: none; margin: 0; padding: 0; }
 .gp-crit-status { font-size: 12px; color: var(--gp-muted); padding-top: 2px; }
-.gp-ci { flex: none; margin-top: 2px; }
-.gp-ci.is-met { color: var(--gp-ok); }
-.gp-ci.is-waived { color: var(--gp-warn-strong); }
-.gp-ci.is-notmet { color: var(--gp-bad); }
-.gp-ci.is-pending { color: var(--gp-muted); }
 
 .gp-trail li { position: relative; padding: 0 0 12px 16px; border-left: 2px solid var(--gp-line); margin-left: 5px; font-size: 13px; }
 .gp-trail li::before { content: ""; position: absolute; left: -6px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--gp-surface); border: 2px solid var(--gp-muted); box-sizing: border-box; }
@@ -785,6 +778,25 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-ms-list li > span:nth-child(2) { flex: 1; min-width: 0; }
 .gp-ms-list li.is-done .gp-ms-mark { background: var(--gp-brand); }
 .gp-add-inline.fui-Button { align-self: flex-start; min-width: 0; padding-left: 4px; color: var(--gp-muted); }
+
+/* Who is responsible for a requirement or milestone: the person's name, or a quiet "Assign" until someone is. */
+.gp-assign.fui-Button { flex: none; align-self: flex-start; min-width: 0; max-width: 160px; padding: 0 4px; font-weight: 400; color: var(--colorNeutralForeground2); }
+.gp-assign.fui-Button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-assign.is-empty.fui-Button { color: var(--gp-muted); opacity: 0; transition: opacity .1s; }
+.gp-plan-crit li:hover .gp-assign.is-empty, .gp-plan-crit li:focus-within .gp-assign.is-empty,
+.gp-plan-ms li:hover .gp-assign.is-empty, .gp-plan-ms li:focus-within .gp-assign.is-empty { opacity: 1; }
+@media (hover: none) { .gp-assign.is-empty.fui-Button { opacity: 1; } }
+.gp-assign.is-ro { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--colorNeutralForeground2); flex: none; }
+.gp-crit-name .gp-assign { margin-top: 2px; margin-left: -4px; }
+.gp-crit-name .gp-assign.is-ro { margin-left: 0; }
+
+/* In the side panel the editors run edge to edge, without the Plan tab's indent. */
+.gp-details .gp-plan-ms { margin-left: 0; }
+
+/* A RAID item in the side panel opens its edit dialog. */
+.gp-raid-row { all: unset; box-sizing: border-box; display: flex; gap: 8px; align-items: flex-start; width: 100%; cursor: pointer; border-radius: 4px; }
+.gp-raid-row:hover { background: var(--colorSubtleBackgroundHover); }
+.gp-raid-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 
 /* Missing phases (admins): a quiet row to draw the phase on, Gantt-style. */
 .gp-row-slot .gp-cell { color: var(--gp-muted); }

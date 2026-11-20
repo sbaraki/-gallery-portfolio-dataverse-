@@ -45,10 +45,13 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates, never an "opening at risk" banner. The **Due in 45 days** focus tab narrows the timeline to the gates needing a decision soon.
 - **Gallery rows** — phase segments, gate diamonds and the public run on one lane; health (At risk / Watch / On track / Gates complete) and what it's waiting on.
 - **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
-- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Met / Waived / Not met / Open), the decision trail, **Record decision**.
+- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Met / Waived / Not met / Open and assign them while the gate is undecided), the decision trail, **Record decision**, **Edit gate**.
 - **Editing on the chart** (admins) — drag a phase bar to move it or either end to change its start or finish; drag a
   gate diamond, a milestone dot, or the public run (or its ends) to re-date it. A chip shows the new dates while dragging;
   Escape cancels. Drops run the same rules as the side panel (push-forward cascade, refusals explained) and can be undone.
+- **Assignments** — every requirement and milestone can name one person from the project's team: a quiet person chip
+  under the wording (Assign until someone is picked). Requirements freeze with the gate's decision; milestones are the
+  team's to tick and reassign. Someone who has left the team stays on what they held, greyed out, until replaced or cleared.
 - **Frame** — the chart always fills the window (the time scale stretches to the frame's width; the grid runs to its
   foot). Drag the project column's right edge (or focus it and use the arrow keys) to resize it; double-click resets.
   The width is remembered per browser.
@@ -57,7 +60,10 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Gate statuses** — six, one meaning each: Upcoming (every undecided gate; how soon is said by its date), Overdue,
   On hold, Passed, Passed with conditions, Sent back. A requirement is Open, Met, Not met or Waived. Decisions are Pass,
   Pass with conditions, Hold or Send back. No float or working-day counts are shown: just dates.
-- **Phase panel** — planned/forecast/baseline, lock, and **Reschedule** with a live preview of what it pushes.
+- **Phase panel** — planned/forecast/baseline, lock, its milestones (tick, assign), and **Reschedule** with a live preview of what it pushes; **Edit phase** opens the full form.
+- **Side panel edits** — gates, phases, galleries and projects each get an edit button that opens the project page's own
+  dialog, and the panel reuses its editors wholesale: the same requirements and milestone rows (with assignment), the
+  date and status fields, and RAID items opened — or added — inline.
 
 ## Project page and portfolio
 
@@ -66,7 +72,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
   (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what
   the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
-  remove requirements and set their status, set the baseline), **RAID log** (filter by
+  remove requirements, set their status and assign a team member to each, set the baseline), **RAID log** (filter by
   open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
   with counts, requests with lines; approve / return / resubmit; new and edit requests).
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.

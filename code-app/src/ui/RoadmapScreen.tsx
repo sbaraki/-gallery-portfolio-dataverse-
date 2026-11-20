@@ -172,7 +172,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         </DrawerHeaderTitle>
       </DrawerHeader>
       <DrawerBody>
-        <Details data={data} ix={ix} programmes={model.programmes} selection={selection} today={today} canEdit={canEdit}
+        <Details ctx={ctx} data={data} ix={ix} programmes={model.programmes} selection={selection} today={today} canEdit={canEdit}
           onSelect={select} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
           onDecide={(plan, programme) => setDeciding({ plan, programme })}
           onOpenProject={(id) => ctx.go({ view: "project", id, tab: "overview" })}

@@ -24,6 +24,8 @@ export interface Phase {
 /** A dated checkpoint inside a phase (the `muse_milestones` table). Done when status is Complete. */
 export interface Milestone {
   id: string; name: string; phaseId: string; date?: ISODay; status?: number;
+  /** The project team member responsible (display name from the environment directory). */
+  assignee?: string;
 }
 
 /** A gate closes a phase: it belongs to the project and sits on its phase's last day unless an admin set another day. */
@@ -35,6 +37,8 @@ export interface Gate {
 
 export interface GateCriterion {
   id: string; name: string; gateId: string; sequence?: number; status?: number; evidence?: string;
+  /** The project team member responsible for meeting it (display name from the environment directory). */
+  assignee?: string;
 }
 
 export interface GateDecision {

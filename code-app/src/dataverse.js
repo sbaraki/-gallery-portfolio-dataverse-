@@ -42,7 +42,7 @@ export const TABLES = {
     fields: { type: ["muse_phasetype", "int"], sequence: ["muse_sequence", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"], status: ["muse_status", "int"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
   milestones: { entity: "muse_milestone", set: "muse_milestones", order: ["muse_date asc", "muse_name asc"], unnamed: "(unnamed milestone)",
-    fields: { date: ["muse_date", "date"], status: ["muse_status", "int"] },
+    fields: { date: ["muse_date", "date"], status: ["muse_status", "int"], assignee: ["muse_assignee", "text"] },
     lookups: { phaseId: ["muse_PhaseId", "phases", "drop"] } },
   // An undated gate on a live project is kept: it is a decision waiting for its date, and the app asks for one.
   gates: { entity: "muse_gate", set: "muse_gates", order: ["muse_scheduledate asc", "muse_name asc"], unnamed: "(unnamed gate)",
@@ -50,7 +50,7 @@ export const TABLES = {
       decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"], forum: ["muse_forum", "text"], criteriaNote: ["muse_criterianote", "text"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], phaseId: ["muse_PhaseId", "phases", "clear"] } },
   gateCriteria: { entity: "muse_gatecriterion", set: "muse_gatecriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed requirement)",
-    fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"] },
+    fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"], assignee: ["muse_assignee", "text"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] } },
   gateDecisions: { entity: "muse_gatedecisionlog", set: "muse_gatedecisionlogs", order: ["muse_decisiondate asc", "createdon asc"], unnamed: "(decision)",
     fields: { decision: ["muse_decision", "int"], date: ["muse_decisiondate", "date"], by: ["muse_decidedby", "text"], rationale: ["muse_rationale", "text"] },

@@ -6,7 +6,7 @@ import { CriterionStatus, GateStatus, KeyDateType, PhaseType, ProjectType, Recor
 import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
-  addCriterion, addPhase, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
+  addCriterion, addPhase, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
   removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
@@ -276,4 +276,31 @@ test("gates are named in full: new gates say Gate N, and short labels read from 
   assert.equal(fullGateLabel(undefined), undefined);
   const p = normalizePortfolio({ gates: [{ id: "g", name: "x", label: "G2", projectId: "p" }] } as never);
   assert.equal(p.gates[0].label, "Gate 2");
+});
+
+test("assignments: requirements and milestones go to someone on the project's team, or nobody", () => {
+  const gate = data.gates.find((g) => g.status !== GateStatus.Passed && g.status !== GateStatus.Failed)!;
+  const crit = data.gateCriteria.find((c) => c.gateId === gate.id) ?? { id: "crit-x", name: "Loans signed", gateId: gate.id };
+  const team = ["Ana Ruiz", "Sam Okafor"];
+  const d = { ...data, projectMembers: [
+    { id: "pm1", name: "Sam Okafor", projectId: gate.projectId }, { id: "pm2", name: "Ana Ruiz", projectId: gate.projectId },
+    { id: "pm3", name: "Sam Okafor", projectId: gate.projectId }, { id: "pm4", name: "Lee Chan", projectId: "other" }
+  ] };
+  assert.deepEqual(assignableNames(d, gate.projectId), team, "the project's team, de-duplicated, A–Z");
+
+  const c1 = must(assignCriterion(gate, crit, team, "Ana Ruiz"));
+  assert.deepEqual(c1.patches[0], { collection: "gateCriteria", id: crit.id, set: { assignee: "Ana Ruiz" }, prev: { assignee: crit.assignee } });
+  refused(assignCriterion(gate, crit, team, "Lee Chan"), /isn't on this project's team/);
+  const assigned = { ...crit, assignee: "Ana Ruiz" };
+  assert.equal(must(assignCriterion(gate, assigned, team, "Ana Ruiz")).patches.length, 0, "no change, no patch");
+  assert.deepEqual(must(assignCriterion(gate, assigned, team, "")).patches[0].set, { assignee: undefined }, "empty clears");
+  // Someone who has since left the team can still be cleared from what they held.
+  assert.deepEqual(must(assignCriterion(gate, { ...crit, assignee: "Former Person" }, team, undefined)).patches[0].set, { assignee: undefined });
+  const passed = data.gates.find((g) => g.status === GateStatus.Passed)!;
+  refused(assignCriterion(passed, { id: "c", name: "x", gateId: passed.id }, team, "Ana Ruiz"), /decided|frozen|record/i);
+
+  const ms = { id: "ms-1", name: "Crates arrive", phaseId: "ph-1", date: TODAY };
+  assert.deepEqual(must(assignMilestone(ms, team, " Sam Okafor ")).patches[0].set, { assignee: "Sam Okafor" }, "names are trimmed");
+  refused(assignMilestone(ms, team, "Lee Chan"), /Team tab/);
+  assert.equal(must(assignMilestone(ms, team, undefined)).patches.length, 0, "already unassigned");
 });

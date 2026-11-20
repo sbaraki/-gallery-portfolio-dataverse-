@@ -120,6 +120,7 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_sequence | Whole number | Display order |
 | muse_criterionstatus | Choice | Pending / Met / Not met / Waived. Readiness = (met + waived) / total; Approved needs no Pending or Not met |
 | muse_evidence | Memo | |
+| muse_assignee | String (100) | The project team member responsible for meeting it (display name; the app's picker lists the project's team). Can only be changed while the gate is undecided |
 
 ### muse_gatedecisionlog — the gate's decision trail
 | Column | Type | Notes |
@@ -184,8 +185,11 @@ expenses (`muse_expenseline`) only against approved requests, and every roll-up 
 | muse_phaseid | Lookup → muse_phase | Required, cascade delete |
 | muse_date | Date only | On or after the phase start, on or before its gate. Moves with the phase when it is pushed later |
 | muse_status | Choice (muse_recordstatus) | Complete = done; anything else = open |
+| muse_assignee | String (100) | The project team member responsible for it (display name; the app's picker lists the project's team) |
 
-Admins add, edit and remove milestones on the project's Plan tab; members tick them done. Milestones don't gate anything.
+Admins add, edit and remove milestones on the project's Plan tab; members tick them done. Requirements and milestones
+can each name one person from the project's team (`muse_assignee`), or nobody — a name stays on what it was assigned to
+even after the person leaves the team, until someone reassigns it. Milestones don't gate anything.
 
 ### muse_keydate — a museum-wide notable day or span
 Closures, holidays and special days, kept under **Settings → Key dates** and drawn as shaded bands on the

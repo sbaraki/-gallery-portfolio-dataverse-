@@ -1,15 +1,17 @@
 /** A project's Plan: its phases, each phase's milestones, the gate closing it and the gate's criteria — where admins
  *  build and maintain the programme. Rules: domain/setup.ts (structure) and domain/stageGate.ts (dates, status). */
-import { Button, Checkbox, Dropdown, Input, MessageBar, MessageBarBody, Option, Tooltip } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular
+  Button, Checkbox, Dropdown, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
+} from "@fluentui/react-components";
+import {
+  Add16Regular, Add20Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { useState } from "react";
 import { CRITERION_LABEL, CriterionStatus, PHASE_ORDER, PHASE_TYPE_LABEL, RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  addCriterion, addGate, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone, removePhase, renameCriterion,
-  saveMilestone, setBaseline, setMilestoneDone
+  addCriterion, addGate, assignableNames, assignCriterion, assignMilestone, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone,
+  removePhase, renameCriterion, saveMilestone, setBaseline, setMilestoneDone
 } from "../domain/setup.ts";
 import { isGateOverride, setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
@@ -19,7 +21,38 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseDialog, ConfirmDialog, EditPhaseDialog, GateDialog, SaveTemplateDialog } from "./setupForms.tsx";
 
 type Confirm = { title: string; body: string; action: string; run(): void };
-type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
+export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
+
+/** Apply a rules outcome through the shell, or explain the refusal. Shared by the Plan tab and the roadmap's side panel. */
+export const runner = (ctx: Ctx): Run => (label, out, need = "admin") => {
+  if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+  if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, need);
+};
+
+/** Who is responsible: a quiet button showing the person (or "Assign"); the menu lists the project's team.
+ *  Someone who has left the team still shows on what they held, and can be replaced or cleared. */
+export function AssignMenu({ value, team, canAssign, what, onAssign }: {
+  value?: string; team: string[]; canAssign: boolean; what: string; onAssign(name: string | undefined): void;
+}) {
+  if (!canAssign) return value ? <span className="gp-assign is-ro"><Person16Regular aria-hidden="true" />{value}</span> : null;
+  const names = value && !team.includes(value) ? [...team, value] : team;
+  return (
+    <Menu checkedValues={{ who: [value ?? ""] }} onCheckedValueChange={(_, d) => onAssign(d.checkedItems[0] || undefined)}>
+      <MenuTrigger disableButtonEnhancement>
+        <Button size="small" appearance="subtle" className={"gp-assign" + (value ? "" : " is-empty")} icon={<Person16Regular />}
+          aria-label={value ? `${what}: assigned to ${value}. Change` : `Assign ${what}`}>{value ?? "Assign"}</Button>
+      </MenuTrigger>
+      <MenuPopover><MenuList>
+        {!team.length && <MenuItem disabled>No one on this project's team yet</MenuItem>}
+        {names.map((n) => (
+          <MenuItemRadio key={n} name="who" value={n} disabled={!team.includes(n)}>{team.includes(n) ? n : `${n} (not on the team)`}</MenuItemRadio>
+        ))}
+        {value && <MenuDivider />}
+        {value && <MenuItemRadio name="who" value="">Unassigned</MenuItemRadio>}
+      </MenuList></MenuPopover>
+    </Menu>
+  );
+}
 
 export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Project; programme: Programme }) {
   const { data } = ctx;
@@ -32,10 +65,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   const phases = programme.phases;
   const missing = PHASE_ORDER.filter((t) => !phases.some((p) => p.phase.type === t));
   /** Apply, or explain the refusal: every button goes through the rules. */
-  const run: Run = (label, out, need = "admin") => {
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, need);
-  };
+  const run = runner(ctx);
   const baseline = () => {
     const out = setBaseline(project, phases.map((p) => p.phase));
     if (!out.ok) { ctx.toast(out.reason, "info"); return; }
@@ -150,7 +180,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
             <span className="gp-spacer" />
             {admin && <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(gate)}>Edit gate</Button>}
           </div>
-          <Criteria gate={gate} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
+          <Criteria ctx={ctx} gate={gate} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
         </div>
       ) : (
         <div className="gp-plan-gate gp-muted gp-small">
@@ -161,13 +191,15 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
   );
 }
 
-function Milestones({ ctx, phase, gate, list, admin, run }: {
+/** A phase's milestones: admins add, rename, re-date and remove them; the project's team ticks them off and assigns them. */
+export function Milestones({ ctx, phase, gate, list, admin, run }: {
   ctx: Ctx; phase: Phase; gate?: Gate; list: Milestone[]; admin: boolean; run: Run;
 }) {
   const [draft, setDraft] = useState({ name: "", date: "" });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string; date: string }>();
   const canTick = ctx.can("member", phase.projectId);
+  const team = assignableNames(ctx.data, phase.projectId);
   if (!list.length && !admin) return null;
   const add = () => {
     const out = saveMilestone(undefined, phase, gate, { name: draft.name, date: draft.date || undefined }, tempId);
@@ -196,6 +228,8 @@ function Milestones({ ctx, phase, gate, list, admin, run }: {
           <li key={m.id} className={isMilestoneDone(m) ? "is-done" : undefined}>
             <Checkbox className="gp-ms-check" checked={isMilestoneDone(m)} disabled={!canTick} label={m.name}
               onChange={(_, d) => run(`${m.name}: ${d.checked ? "done" : "reopened"}`, setMilestoneDone(m, !!d.checked), "member")} />
+            <AssignMenu value={m.assignee} team={team} canAssign={canTick} what={m.name}
+              onAssign={(who) => run(who ? `${m.name} assigned to ${who}` : `${m.name} unassigned`, assignMilestone(m, team, who), "member")} />
             <span className="gp-muted gp-small gp-ms-date">{m.date ? fmtDay(m.date, true) : "No date"}</span>
             {admin && (
               <span className="gp-crit-tools">
@@ -220,13 +254,15 @@ function Milestones({ ctx, phase, gate, list, admin, run }: {
   );
 }
 
-function Criteria({ gate, criteria, admin, decided, run }: {
-  gate: Gate; criteria: GateCriterion[]; admin: boolean; decided: boolean; run: Run;
+/** A gate's requirements: admins set status, word, order, add, remove and assign them until the gate is decided. */
+export function Criteria({ ctx, gate, criteria, admin, decided, run }: {
+  ctx: Ctx; gate: Gate; criteria: GateCriterion[]; admin: boolean; decided: boolean; run: Run;
 }) {
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string }>();
   const editable = admin && !decided;
+  const team = assignableNames(ctx.data, gate.projectId);
   const add = () => {
     const out = addCriterion(gate, criteria, draft, tempId);
     run(`Requirement added to ${gate.label}`, out);
@@ -256,7 +292,11 @@ function Criteria({ gate, criteria, admin, decided, run }: {
                 onChange={(_, d) => setEditing({ id: c.id, name: d.value })} onBlur={saveName}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } if (e.key === "Escape") setEditing(undefined); }} />
             ) : (
-              <span className="gp-crit-name">{c.name}{c.evidence && <span className="gp-cell-sub">{c.evidence}</span>}</span>
+              <span className="gp-crit-name">
+                {c.name}{c.evidence && <span className="gp-cell-sub">{c.evidence}</span>}
+                <AssignMenu value={c.assignee} team={team} canAssign={editable} what={c.name}
+                  onAssign={(who) => run(who ? `${c.name} assigned to ${who}` : `${c.name} unassigned`, assignCriterion(gate, c, team, who))} />
+              </span>
             )}
             {editable && (
               <span className="gp-crit-tools">
