@@ -6,7 +6,8 @@
  * - Member: sees everything; does the work on projects they are assigned to: RAID items, spending requests,
  *   expenses against approved requests, ticking milestones.
  *
- * Assignment is the `muse_projectmembers` table: one row per person per project, Project lead or Team member.
+ * Assignment is the `muse_projectmembers` table: one row per person per project. Everyone on a team is simply a
+ * team member: there is no lead or other designation.
  * Dataverse enforces the role (a member can't touch schedules, gates, budgets or approvals, and deletes
  * nothing); these rules add the per-project boundary, and the audit log records every change.
  */
@@ -14,10 +15,6 @@ import type { Outcome, Changes } from "./stageGate.ts";
 import type { Portfolio, ProjectMember, User } from "./types.ts";
 
 export type Role = "admin" | "member";
-
-/** muse_projectrole: the integers are the contract. */
-export const ProjectRole = { Lead: 100000000, Team: 100000001 } as const;
-export const PROJECT_ROLE_LABEL: Record<number, string> = { [ProjectRole.Lead]: "Project lead", [ProjectRole.Team]: "Team member" };
 
 /** The signed-in person: their Dataverse user id when the host knows it, and their display name. */
 export interface Me { id?: string; name?: string }
@@ -30,10 +27,9 @@ export function isMe(m: ProjectMember, me: Me): boolean {
   return same(m.name, me.name);
 }
 
-/** A project's team: leads first, then by name. */
+/** A project's team, by name. */
 export function teamOf(data: Pick<Portfolio, "projectMembers">, projectId: string): ProjectMember[] {
-  return data.projectMembers.filter((m) => m.projectId === projectId).sort((a, b) =>
-    Number(a.role !== ProjectRole.Lead) - Number(b.role !== ProjectRole.Lead) || a.name.localeCompare(b.name));
+  return data.projectMembers.filter((m) => m.projectId === projectId).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** The projects I'm assigned to. */
@@ -91,26 +87,15 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
 
 /** Assign someone from the directory to a project (an admin's act). One row per person per project. */
 export function assignPerson(data: Pick<Portfolio, "projectMembers" | "projects">, projectId: string, user: User | undefined,
-  role: number, newId: () => string): Outcome {
+  newId: () => string): Outcome {
   if (!user) return { ok: false, reason: "Pick a person." };
   if (!data.projects.some((p) => p.id === projectId)) return { ok: false, reason: "That project no longer exists." };
-  if (role !== ProjectRole.Lead && role !== ProjectRole.Team) return { ok: false, reason: "Pick a role." };
   const dup = data.projectMembers.find((m) => m.projectId === projectId && (same(m.userId, user.id) || (!m.userId && same(m.name, user.name))));
   if (dup) return { ok: false, reason: `${user.name} is already on this project.` };
   return {
     ok: true, patches: [],
-    creates: [{ collection: "projectMembers", record: { id: newId(), projectId, userId: user.id, name: user.name, role } }],
-    summary: [`${user.name} added as ${PROJECT_ROLE_LABEL[role].toLowerCase()}.`]
-  };
-}
-
-/** Make someone the lead, or back to a team member. */
-export function setMemberRole(m: ProjectMember, role: number): Outcome {
-  if (role !== ProjectRole.Lead && role !== ProjectRole.Team) return { ok: false, reason: "Pick a role." };
-  if (m.role === role) return { ok: true, patches: [], creates: [], summary: [] };
-  return {
-    ok: true, patches: [{ collection: "projectMembers", id: m.id, set: { role }, prev: { role: m.role } }], creates: [],
-    summary: [`${m.name} is now ${PROJECT_ROLE_LABEL[role].toLowerCase()}.`]
+    creates: [{ collection: "projectMembers", record: { id: newId(), projectId, userId: user.id, name: user.name } }],
+    summary: [`${user.name} added to the team.`]
   };
 }
 

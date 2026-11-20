@@ -837,6 +837,4 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* Project team (TeamTab) */
 .gp-team-note { margin: 0; padding: 10px 16px; font-size: 12px; border-bottom: 1px solid var(--gp-line); }
 .gp-inline-confirm { display: inline-flex; gap: 4px; }
-.gp-col-team { width: 320px; }
-.gp-team-role { display: flex; align-items: center; gap: 8px; }
-.gp-team-role .fui-Dropdown { min-width: 150px; }
+.gp-col-team { width: 180px; }

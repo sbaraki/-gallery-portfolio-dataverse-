@@ -121,7 +121,7 @@ for (const r of seed) {
       out.keyDates.push({ id: r.tag, name: d.muse_name, type: n(d.muse_keydatetype), start: s(d.muse_start), end: s(d.muse_end) });
       break;
     case "muse_projectmembers":
-      out.projectMembers.push({ id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]), userId: sampleUserId(d.muse_name), role: n(d.muse_projectrole) });
+      out.projectMembers.push({ id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]), userId: sampleUserId(d.muse_name) });
       break;
     default:
       break;

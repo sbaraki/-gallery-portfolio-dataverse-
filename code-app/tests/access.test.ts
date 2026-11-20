@@ -1,13 +1,13 @@
 /* Who can change what: admins everywhere, members on the projects they're assigned to; assigning people. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ProjectRole, assignPerson, canWorkOn, isMe, myProjectIds, setMemberRole, teamOf, unassign } from "../src/domain/access.ts";
+import { assignPerson, canWorkOn, isMe, myProjectIds, teamOf, unassign } from "../src/domain/access.ts";
 import type { ProjectMember } from "../src/domain/types.ts";
 
 const members: ProjectMember[] = [
-  { id: "m1", name: "Avery Chen", projectId: "p1", userId: "u-avery", role: ProjectRole.Team },
-  { id: "m2", name: "Priya Raghavan", projectId: "p1", userId: "u-priya", role: ProjectRole.Lead },
-  { id: "m3", name: "Avery Chen", projectId: "p2", userId: "u-avery", role: ProjectRole.Lead },
+  { id: "m1", name: "Priya Raghavan", projectId: "p1", userId: "u-priya" },
+  { id: "m2", name: "Avery Chen", projectId: "p1", userId: "u-avery" },
+  { id: "m3", name: "Avery Chen", projectId: "p2", userId: "u-avery" },
   { id: "m4", name: "Marcus Webb", projectId: "p3" } // typed in / seeded: no directory user
 ];
 const data = { projectMembers: members, projects: [{ id: "p1", name: "P1", galleryId: "g" }, { id: "p2", name: "P2", galleryId: "g" }, { id: "p3", name: "P3", galleryId: "g" }] };
@@ -23,29 +23,29 @@ test("members work only on their own projects; admins on all", () => {
 });
 
 test("identity is the directory user; a namesake with another id is not me", () => {
-  assert.ok(!isMe(members[0], { id: "u-other", name: "Avery Chen" }), "same name, different person");
-  assert.ok(isMe(members[0], { id: "U-AVERY" }), "ids compare case-insensitively");
+  assert.ok(!isMe(members[1], { id: "u-other", name: "Avery Chen" }), "same name, different person");
+  assert.ok(isMe(members[1], { id: "U-AVERY" }), "ids compare case-insensitively");
   assert.ok(isMe(members[3], { name: "marcus webb" }), "a row with no user matches by name");
   assert.ok(!isMe(members[3], {}), "nobody matches an unknown me");
 });
 
-test("a team lists leads first", () => {
-  assert.deepEqual(teamOf(data, "p1").map((m) => m.name), ["Priya Raghavan", "Avery Chen"]);
+test("a team is everyone on it, by name: all team members, no lead", () => {
+  assert.deepEqual(teamOf(data, "p1").map((m) => m.name), ["Avery Chen", "Priya Raghavan"]);
 });
 
-test("assigning: one row per person per project, with a role", () => {
+test("assigning: one row per person per project", () => {
   let n = 0;
   const newId = () => "pm-" + n++;
-  const out = assignPerson(data, "p3", { id: "u-jules", name: "Jules Moreau" }, ProjectRole.Team, newId);
+  const out = assignPerson(data, "p3", { id: "u-jules", name: "Jules Moreau" }, newId);
   assert.ok(out.ok);
-  assert.deepEqual(out.creates[0], { collection: "projectMembers", record: { id: "pm-0", projectId: "p3", userId: "u-jules", name: "Jules Moreau", role: ProjectRole.Team } });
-  const again = assignPerson(data, "p1", { id: "u-avery", name: "Avery Chen" }, ProjectRole.Lead, newId);
+  assert.deepEqual(out.creates[0], { collection: "projectMembers", record: { id: "pm-0", projectId: "p3", userId: "u-jules", name: "Jules Moreau" } });
+  assert.deepEqual(out.summary, ["Jules Moreau added to the team."]);
+  const again = assignPerson(data, "p1", { id: "u-avery", name: "Avery Chen" }, newId);
   assert.ok(!again.ok && /already on this project/.test(again.reason));
-  const namesake = assignPerson(data, "p3", { id: "u-marcus", name: "Marcus Webb" }, ProjectRole.Team, newId);
+  const namesake = assignPerson(data, "p3", { id: "u-marcus", name: "Marcus Webb" }, newId);
   assert.ok(!namesake.ok, "a name-only row for the same person counts as already assigned");
-  assert.ok(!assignPerson(data, "p1", undefined, ProjectRole.Team, newId).ok);
-  assert.ok(!assignPerson(data, "gone", avery, ProjectRole.Team, newId).ok);
-  assert.ok(!assignPerson(data, "p3", { id: "u-x", name: "X" }, 42, newId).ok);
+  assert.ok(!assignPerson(data, "p1", undefined, newId).ok);
+  assert.ok(!assignPerson(data, "gone", avery, newId).ok);
 });
 
 test("a member change is traced to its project, however deep the record sits", async () => {
@@ -71,11 +71,6 @@ test("a member change is traced to its project, however deep the record sits", a
   assert.ok(!mayApply("member", d, ghost, avery, "member"), "an untraceable record is refused");
 });
 
-test("changing a role patches it reversibly; removing someone is an explicit delete", () => {
-  const out = setMemberRole(members[0], ProjectRole.Lead);
-  assert.ok(out.ok);
-  assert.deepEqual(out.patches[0], { collection: "projectMembers", id: "m1", set: { role: ProjectRole.Lead }, prev: { role: ProjectRole.Team } });
-  const same = setMemberRole(members[0], ProjectRole.Team);
-  assert.ok(same.ok && same.patches.length === 0);
+test("removing someone from a team is an explicit delete", () => {
   assert.deepEqual(unassign(members[0]).removes, [{ collection: "projectMembers", id: "m1" }]);
 });

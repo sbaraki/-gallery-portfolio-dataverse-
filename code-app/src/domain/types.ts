@@ -98,7 +98,7 @@ export interface PlanTemplate {
 /** Someone assigned to a project (the `muse_projectmembers` table). `userId` is their Dataverse user and is what
  *  access checks match; `name` mirrors their display name for showing the team. Rules: domain/access.ts. */
 export interface ProjectMember {
-  id: string; name: string; projectId: string; userId?: string; role?: number;
+  id: string; name: string; projectId: string; userId?: string;
 }
 
 export interface Portfolio {

@@ -37,8 +37,9 @@ the check can't be made at all (for example, a network failure), you get the mem
 
 ## Assigning people to projects
 
-Open a project → **Team** tab. Admins pick a person from the organisation's directory and choose **Project lead** or
-**Team member**. One row per person per project is stored in `muse_projectmember`. The row records the person's
+Open a project → **Team** tab. Admins pick a person from the organisation's directory and add them to the team.
+Everyone on a team is listed as a team member: there is no lead or other designation. One row per person per
+project is stored in `muse_projectmember`. The row records the person's
 Dataverse user, so access follows the person, not a typed name.
 
 Removing someone from a team keeps everything they did. They just can't change that project any more.

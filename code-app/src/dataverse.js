@@ -71,7 +71,7 @@ export const TABLES = {
     fields: { body: ["muse_definition", "text"] } },
   /** Who is assigned to which project: members edit only their projects' work. */
   projectMembers: { entity: "muse_projectmember", set: "muse_projectmembers", order: ["muse_name asc"], unnamed: "(unnamed person)",
-    fields: { role: ["muse_projectrole", "int"] },
+    fields: {},
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], userId: ["muse_UserId", null, "keep"] } }
 };
 

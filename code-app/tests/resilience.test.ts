@@ -78,14 +78,14 @@ test("every row carries its change stamp; assignments keep their user even thoug
     galleries: [{ muse_galleryid: "G1", muse_name: "G", _muse_locationid_value: "l1", modifiedon: "2026-11-20T10:01:00Z" }],
     projects: [{ muse_projectid: "P1", muse_name: "P", _muse_galleryid_value: "g1", muse_budgetapproved: 1250.5 }],
     projectMembers: [
-      { muse_projectmemberid: "M1", muse_name: "Avery Chen", _muse_projectid_value: "p1", _muse_userid_value: "U-1", muse_projectrole: 100000000 },
+      { muse_projectmemberid: "M1", muse_name: "Avery Chen", _muse_projectid_value: "p1", _muse_userid_value: "U-1" },
       { muse_projectmemberid: "M2", muse_name: "Ghost", _muse_projectid_value: "gone" }
     ]
   });
   assert.equal(data.versions.locations?.l1, "2026-11-20T10:00:00Z");
   assert.equal(data.versions.galleries?.g1, "2026-11-20T10:01:00Z");
   assert.equal(data.projects[0].budget, 1250.5, "money keeps its cents");
-  assert.deepEqual(data.projectMembers, [{ id: "m1", name: "Avery Chen", projectId: "p1", userId: "u-1", role: 100000000 }]);
+  assert.deepEqual(data.projectMembers, [{ id: "m1", name: "Avery Chen", projectId: "p1", userId: "u-1" }]);
   assert.equal(data.dropped, 1, "the assignment on a missing project is an orphan");
   assert.ok(QUERIES.projectMembers.select.includes("_muse_userid_value"));
 });

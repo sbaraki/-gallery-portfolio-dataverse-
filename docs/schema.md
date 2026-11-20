@@ -207,15 +207,15 @@ offered when creating a project. Standalone: no lookups; projects made from it a
 | muse_name | String (200) | e.g. "Travelling show" |
 | muse_definition | Multiline (100000) | JSON `{ version, phases: [{ type, name, days, approver?, requirements[] }] }` — lengths in Mon–Fri days; no dates, statuses or decisions. Read tolerantly (code-app/src/domain/templates.ts) |
 
-### muse_projectmember — a person assigned to a project
-Admins manage it on the project's **Team** tab. Members can change a project's work (RAID items, spending requests,
+### muse_projectmember — a person on a project team
+Admins manage it on the project's **Team** tab. Everyone on a team is a team member: there is no lead or other
+designation. Members can change a project's work (RAID items, spending requests,
 expenses, milestones) only when they have a row here ([security](security.md)).
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | The person's display name (a mirror for showing the team) |
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
 | muse_userid | Lookup → systemuser | The Dataverse user: what access checks match. Remove-link if the user is deleted. Seeded rows have none and match by name |
-| muse_projectrole | Choice | muse_projectrole: Project lead / Team member |
 
 ## Global choices
 
@@ -233,7 +233,6 @@ expenses, milestones) only when they have a row here ([security](security.md)).
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
 | muse_keydatetype | Closure (100000000) · Holiday (100000001) · Special event (100000002) · Other (100000003) |
-| muse_projectrole | Project lead (100000000) · Team member (100000001) |
 
 All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
 
