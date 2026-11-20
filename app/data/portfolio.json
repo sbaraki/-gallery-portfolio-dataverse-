@@ -1895,7 +1895,7 @@
     {
       "id": "kd-winter",
       "name": "Winter closure",
-      "type": 100000000,
+      "type": 100000001,
       "start": "2026-12-24",
       "end": "2026-12-26"
     },

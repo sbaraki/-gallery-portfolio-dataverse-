@@ -7,7 +7,7 @@ import {
 import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  KEY_DATE_TYPE_LABEL, KeyDateType, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
+  KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
@@ -517,10 +517,10 @@ export function GalleryDialog({ ctx, gallery, locationId, onCancel }: { ctx: Ctx
   );
 }
 
-/** A key date: a closure, holiday or special event. Leave the end empty for a single day. */
+/** A key date: a holiday, special event or other day. Leave the end empty for a single day. */
 export function KeyDateDialog({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: KeyDate; onCancel(): void }) {
   const [name, setName] = useState(keyDate?.name ?? "");
-  const [type, setType] = useState<number | undefined>(keyDate?.type ?? KeyDateType.Closure);
+  const [type, setType] = useState<number | undefined>(keyDateKind(keyDate?.type) ?? KeyDateType.Holiday);
   const [start, setStart] = useState(keyDate?.start ?? "");
   const [end, setEnd] = useState(keyDate?.end ?? "");
   const [tried, setTried] = useState(false);

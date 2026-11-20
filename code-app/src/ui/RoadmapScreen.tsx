@@ -16,6 +16,7 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
+import type { ReactNode } from "react";
 import { GateMark } from "./GateMark.tsx";
 import { UndoLink } from "./bits.tsx";
 import { ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
@@ -340,28 +341,38 @@ function rememberOutline(px: number | undefined) {
   try { if (px) localStorage.setItem(OUTLINE_KEY, String(px)); else localStorage.removeItem(OUTLINE_KEY); } catch { /* not remembered */ }
 }
 
+function LegendSection({ title, items }: { title: string; items: [ReactNode, string, string?][] }) {
+  return (
+    <section className="gp-legend-sec">
+      <h4>{title}</h4>
+      <ul>{items.map(([sym, label, hint]) => <li key={label} title={hint}><span className="gp-legend-sym">{sym}</span>{label}</li>)}</ul>
+    </section>
+  );
+}
+
 function Legend() {
   return (
     <details className="gp-legend">
       <summary>Legend</summary>
       <div className="gp-legend-pop">
-        <span><i className="gp-key-bar is-done" />Phase done</span>
-        <span><i className="gp-key-bar is-active" />Phase underway</span>
-        <span><i className="gp-key-bar is-locked" />Locked</span>
-        <span><i className="gp-key-bar is-ghost" />Original dates</span>
-        <span><i className="gp-key-bar gp-key-run" />Open to public</span>
-        <span className="gp-legend-gates">
-          <span><GateMark state="passed" size={14} /> Passed</span>
-          <span><GateMark state="conditional" size={14} /> Passed with conditions</span>
-          <span><GateMark state="upcoming" readiness={40} size={14} /> Upcoming (fill = requirements met)</span>
-          <span><GateMark state="overdue" size={14} /> Overdue or on hold</span>
-        </span>
-        <span className="gp-legend-gates">
-          <span><i className="gp-key-kd is-closure" /> Closure</span>
-          <span><i className="gp-key-kd is-holiday" /> Holiday</span>
-          <span><i className="gp-key-kd is-event" /> Special event</span>
-          <span><i className="gp-key-kd is-other" /> Other key date</span>
-        </span>
+        <LegendSection title="Phases" items={[
+          [<i className="gp-key-bar is-done" />, "Done"],
+          [<i className="gp-key-bar is-active" />, "Underway"],
+          [<i className="gp-key-bar is-locked" />, "Locked"],
+          [<i className="gp-key-bar is-ghost" />, "Original dates"],
+          [<i className="gp-key-bar gp-key-run" />, "Open to public"]
+        ]} />
+        <LegendSection title="Gates" items={[
+          [<GateMark state="passed" size={14} />, "Passed"],
+          [<GateMark state="conditional" size={14} />, "With conditions"],
+          [<GateMark state="upcoming" readiness={40} size={14} />, "Upcoming", "The fill shows how many requirements are met"],
+          [<GateMark state="overdue" size={14} />, "Overdue or on hold"]
+        ]} />
+        <LegendSection title="Key dates" items={[
+          [<i className="gp-key-kd is-holiday" />, "Holiday"],
+          [<i className="gp-key-kd is-event" />, "Special event"],
+          [<i className="gp-key-kd is-other" />, "Other"]
+        ]} />
       </div>
     </details>
   );

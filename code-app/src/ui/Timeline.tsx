@@ -2,7 +2,7 @@
 import { Tooltip } from "@fluentui/react-components";
 import { Add16Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { KEY_DATE_TYPE_LABEL, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
@@ -221,7 +221,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
               </div>
             ))}
             {model.keyDates.map((m) => {
-              const label = `${m.keyDate.name} · ${KEY_DATE_TYPE_LABEL[m.keyDate.type ?? 0] ?? "Key date"} · ${m.end > m.start ? fmtRange(m.start, m.end) : fmtDay(m.start)}`;
+              const label = `${m.keyDate.name} · ${KEY_DATE_TYPE_LABEL[keyDateKind(m.keyDate.type) ?? 0] ?? "Key date"} · ${m.end > m.start ? fmtRange(m.start, m.end) : fmtDay(m.start)}`;
               return (
                 <Tooltip key={m.keyDate.id} content={label} relationship="label" positioning="below">
                   <span className={"gp-kd-head " + keyDateClass(m.keyDate.type)} style={{ left: m.x, width: m.width }} role="img" />

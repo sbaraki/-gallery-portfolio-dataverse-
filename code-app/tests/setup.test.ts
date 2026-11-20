@@ -232,10 +232,13 @@ test("sites and galleries: unique names, safe deletes", () => {
 });
 
 test("key dates: a named day or span of a known kind; a one-day span is a day", () => {
-  refused(saveKeyDate(undefined, { name: " ", type: KeyDateType.Closure, start: "2027-01-11" }, newId), /name/);
+  refused(saveKeyDate(undefined, { name: " ", type: KeyDateType.Holiday, start: "2027-01-11" }, newId), /name/);
   refused(saveKeyDate(undefined, { name: "Gala", start: "2027-04-24" }, newId), /kind/);
   refused(saveKeyDate(undefined, { name: "Gala", type: KeyDateType.SpecialEvent }, newId), /Pick the date/);
-  refused(saveKeyDate(undefined, { name: "Closure", type: KeyDateType.Closure, start: "2027-01-15", end: "2027-01-11" }, newId), /before the start/);
+  refused(saveKeyDate(undefined, { name: "Break", type: KeyDateType.Holiday, start: "2027-01-15", end: "2027-01-11" }, newId), /before the start/);
+  // Closure is retired: a stored one (or a stale form) saves as a holiday.
+  const old = must(saveKeyDate(undefined, { name: "Winter break", type: KeyDateType.Closure, start: "2026-12-24" }, newId));
+  assert.equal(old.creates[0].record.type, KeyDateType.Holiday);
   const day = must(saveKeyDate(undefined, { name: " Gala ", type: KeyDateType.SpecialEvent, start: "2027-04-24", end: "2027-04-24" }, newId));
   assert.deepEqual({ ...day.creates[0].record, id: "x" }, { id: "x", name: "Gala", type: KeyDateType.SpecialEvent, start: "2027-04-24", end: undefined });
   const kd = data.keyDates.find((k) => k.end)!;

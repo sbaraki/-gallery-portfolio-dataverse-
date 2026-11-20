@@ -3,7 +3,7 @@
 import { Button, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
-import { KEY_DATE_TYPE_LABEL, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
+import { KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { removeGallery, removeKeyDate, removeLocation } from "../domain/setup.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
@@ -147,7 +147,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               {keyDates.map((k) => (
                 <TableRow key={k.id} className={k.start && (k.end ?? k.start) < today ? "is-past" : undefined}>
                   <TableCell><span className="gp-cell-main">{k.name}</span></TableCell>
-                  <TableCell><span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[k.type ?? 0] ?? "Other"}</span></TableCell>
+                  <TableCell><span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[keyDateKind(k.type) ?? 0] ?? "Other"}</span></TableCell>
                   <TableCell>{k.start ? (k.end ? fmtRange(k.start, k.end) : fmtDay(k.start)) : <span className="gp-muted">No date</span>}</TableCell>
                   <TableCell>
                     {admin && (

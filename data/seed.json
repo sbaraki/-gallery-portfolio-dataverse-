@@ -199,7 +199,7 @@
   {"tag": "ex-sga-case-l1", "table": "muse_expenselines", "data": {"muse_name": "Casework deposit (50%)", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-sga-case@)", "muse_lineamount": 7250, "muse_expensedate": "2026-09-15", "muse_vendor": "Muirhead & Co.", "muse_assignee": "Marcus Webb", "muse_reference": "PO-2231"}},
   {"tag": "ex-vis-plant-l1", "table": "muse_expenselines", "data": {"muse_name": "Plant & controls · first stage payment", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-vis-plant@)", "muse_lineamount": 84000, "muse_expensedate": "2026-10-01", "muse_vendor": "Arcadia Mechanical", "muse_assignee": "Tom Nakamura", "muse_reference": "PO-2199"}},
   {"tag": "kd-remembrance", "table": "muse_keydates", "data": {"muse_name": "Remembrance Day", "muse_keydatetype": 100000001, "muse_start": "2026-11-11"}},
-  {"tag": "kd-winter", "table": "muse_keydates", "data": {"muse_name": "Winter closure", "muse_keydatetype": 100000000, "muse_start": "2026-12-24", "muse_end": "2026-12-26"}},
+  {"tag": "kd-winter", "table": "muse_keydates", "data": {"muse_name": "Winter closure", "muse_keydatetype": 100000001, "muse_start": "2026-12-24", "muse_end": "2026-12-26"}},
   {"tag": "kd-family", "table": "muse_keydates", "data": {"muse_name": "Family Day", "muse_keydatetype": 100000001, "muse_start": "2027-02-15"}},
   {"tag": "kd-gala", "table": "muse_keydates", "data": {"muse_name": "Spring gala", "muse_keydatetype": 100000002, "muse_start": "2027-04-24"}},
   {"tag":"pm-408-priya","table":"muse_projectmembers","data":{"muse_name":"Priya Raghavan","muse_ProjectId@odata.bind":"/muse_projects(@prj-408@)"}},

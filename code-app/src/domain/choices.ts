@@ -26,9 +26,12 @@ export const PHASE_ORDER: number[] = [
   PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall
 ];
 
+/** The kinds offered. Closure (100000000) is retired, not renumbered: a holiday or "Other" says the same thing, so a
+ *  stored closure reads as a holiday everywhere (keyDateKind) and becomes one when it is next saved. */
 export const KEY_DATE_TYPE_LABEL: Record<number, string> = {
-  [KeyDateType.Closure]: "Closure", [KeyDateType.Holiday]: "Holiday", [KeyDateType.SpecialEvent]: "Special event", [KeyDateType.Other]: "Other"
+  [KeyDateType.Holiday]: "Holiday", [KeyDateType.SpecialEvent]: "Special event", [KeyDateType.Other]: "Other"
 };
+export const keyDateKind = (type: number | undefined): number | undefined => type === KeyDateType.Closure ? KeyDateType.Holiday : type;
 export const RECORD_STATUS_LABEL: Record<number, string> = {
   [RecordStatus.NotStarted]: "Not started", [RecordStatus.InProgress]: "In progress", [RecordStatus.AtRisk]: "At risk",
   [RecordStatus.Complete]: "Complete", [RecordStatus.Upcoming]: "Upcoming"

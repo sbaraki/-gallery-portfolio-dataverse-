@@ -197,7 +197,7 @@ roadmap timeline. Standalone: no lookups. Not yet used by the working-day arithm
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | e.g. "Winter closure" |
-| muse_keydatetype | Choice (muse_keydatetype) | Closure · Holiday · Special event · Other |
+| muse_keydatetype | Choice (muse_keydatetype) | Holiday · Special event · Other (Closure is retired: stored closures show as holidays) |
 | muse_start | Date only | The day, or the first day of a span |
 | muse_end | Date only | Last day of a span (inclusive); empty for a single day |
 
@@ -241,7 +241,7 @@ column and any data in it; the next release then removes it from PROD.
 | muse_criterionstatus | Pending · Met · Not met · Waived |
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
-| muse_keydatetype | Closure (100000000) · Holiday (100000001) · Special event (100000002) · Other (100000003) |
+| muse_keydatetype | Closure (100000000, retired — shown and saved as Holiday) · Holiday (100000001) · Special event (100000002) · Other (100000003) |
 
 All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
 

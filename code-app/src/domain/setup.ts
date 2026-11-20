@@ -15,7 +15,7 @@
  * - Nothing is invented: a gate starts with the requirements and approver the planner gave (by hand or from a saved
  *   template, domain/templates.ts), and none when they gave none.
  */
-import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
+import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addWorkdays, fmtDay, isISODay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
 import type { Changes, NewRecord, Outcome, Patch, Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
@@ -601,11 +601,12 @@ export function saveKeyDate(kd: KeyDate | undefined, input: { name: string; type
   const start = input.start || undefined;
   const end = input.end && input.end !== start ? input.end : undefined;
   if (!name) return no("Give the key date a name.");
-  if (input.type === undefined || !KEY_DATE_TYPE_LABEL[input.type]) return no("Choose what kind of date this is.");
+  const type = keyDateKind(input.type);
+  if (type === undefined || !KEY_DATE_TYPE_LABEL[type]) return no("Choose what kind of date this is.");
   if (!start || !ISO.test(start)) return no("Pick the date.");
   if (end && !ISO.test(end)) return no("The end date isn't a valid date.");
   if (end && end < start) return no("The end date is before the start date.");
-  const next: Partial<KeyDate> = { name, type: input.type, start, end };
+  const next: Partial<KeyDate> = { name, type, start, end };
   if (!kd) return ok([], [{ collection: "keyDates", record: { id: newId("kd"), ...next } }], [`${name} added.`]);
   return diff("keyDates", kd, next, `${name} saved.`);
 }
