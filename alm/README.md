@@ -38,6 +38,17 @@ client secrets or connection secrets — connection *references* (logical names)
 
 ## Release flow
 
+**Normal path — one command:** `./scripts/release.ps1` (PowerShell 7). It checks you're on a clean `main` that
+matches `origin/main`, pushes the code app to DEV, bumps the DEV solution's patch version (or `-Version x.y.z.w`),
+exports the managed zip to `alm/out/`, imports it into PROD with `--stage-and-upgrade`, reads the version back,
+and appends the release to `ledgers/deployed.prod.json` (committed and pushed). PROD is single-user for now, so
+asking for a PROD deploy is the authorization; there is no separate review step. Revisit before sharing PROD.
+
+If a step fails, fix the cause and re-run (`-SkipDevPush` skips a DEV push that already went through). The
+manual steps below are what the script runs.
+
+### Manual steps (reference)
+
 1. The publisher (`muse`) and the unmanaged **`dataverse-pmo`** solution are created in DEV by
    `scripts/ensure-solution.ps1` (run automatically by `deploy-schema.ps1`), which also adds the
    12 choices, 12 tables, their columns and 15 relationships to the solution. The code app
@@ -45,9 +56,9 @@ client secrets or connection secrets — connection *references* (logical names)
    in the environment is touched.
 2. Export unmanaged + managed zips to `alm/out/`:
    `pac solution export --environment <DEV url> --name dataversepmo --path alm/out/<v>.zip --managed false|true --overwrite`
-3. Review the unpacked diff (`pac solution unpack`), commit, push.
-4. Import the managed zip into PROD only with explicit release authorization:
-   `pac solution import --environment <PROD url> --path alm/out/<v>_managed.zip --settings-file alm/settings/prod.json --publish-changes --activate-plugins --async --max-async-wait-time 60`
+3. (Optional) review the unpacked diff (`pac solution unpack`).
+4. Import the managed zip into PROD (an upgrade: removed components go too):
+   `pac solution import --environment <PROD url> --path alm/out/<v>_managed.zip --settings-file alm/settings/prod.json --stage-and-upgrade --publish-changes --activate-plugins --async --max-async-wait-time 60`
 5. Post-import: run `scripts/verify-env.ps1 -Env prod -AllowProduction`, probe, then record the
    release fingerprint in `alm/ledgers/deployed.prod.json`.
 

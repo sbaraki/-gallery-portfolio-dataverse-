@@ -7,7 +7,7 @@ One home for environment URLs (shared with the `exhibition-pmo` project):
 | Alias | URL | Use |
 |---|---|---|
 | DEV | https://ts-htg-project-dev.crm3.dynamics.com | All iteration: schema deploy, seed, verify, app testing. Portal environment id `17188f6d-4198-eb4e-9baf-fcb9e49785f3`; WhoAmI OrganizationId `05e099db-27d9-f111-84db-6045bd5bd6f2` (pin with `-ExpectOrgId`) — same environment, two ids |
-| PROD | https://exhibitions.crm3.dynamics.com | Managed environment; receives reviewed releases only |
+| PROD | https://exhibitions.crm3.dynamics.com | Managed environment; receives managed releases from `scripts/release.ps1` only |
 
 **Opening the app in DEV:** use the player link,
 https://apps.powerapps.com/play/e/17188f6d-4198-eb4e-9baf-fcb9e49785f3/app/057e040a-87cf-408f-87a6-f70fcdf86d59.

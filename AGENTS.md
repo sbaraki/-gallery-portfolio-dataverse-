@@ -47,7 +47,12 @@ Two independent tracks:
 - **Deploy only what is merged.** Before (or in the same session as) any deployment to DEV or PROD —
   schema, seed, code app push, solution import — merge the work into `main` and push `main` to origin.
   What runs in an environment must always be a commit on `origin/main`; never deploy from a side
-  branch or a dirty working tree.
+  branch or a dirty working tree. (`scripts/release.ps1` enforces this.)
+- **Releasing to PROD is one command, on request.** PROD has a single user (the owner) until it is shared,
+  so "deploy to PROD" from the owner is the release authorization: run `./scripts/release.ps1` (DEV app push →
+  version bump → managed export → PROD stage-and-upgrade → readback → ledger commit). No separate review or
+  unpack step. Still never edit PROD directly, and still never run schema/seed/reset scripts against it — the
+  schema reaches PROD only inside the managed solution. Revisit this rule before PROD is shared with real users.
 - **Only touch the `dataverse-pmo` solution.** The DEV environment also hosts other teams' work (e.g.
   the `ExhibitionPMO` solution and its Exhibitions App). Scripts and manual changes may create, change
   or delete only `dataverse-pmo` components (publisher `muse`, the `muse_` tables/choices, the Gallery
@@ -62,13 +67,14 @@ Two independent tracks:
 | App test suite alone | `cd app && npm test` |
 | Run the code app (sample data, edits kept in your browser) | `cd code-app && npm install && npm run dev` → http://127.0.0.1:3000/ (`?role=member`, `?today=YYYY-MM-DD`) |
 | Code app tests / type-check / build | `cd code-app && npm test` · `npm run typecheck` · `npm run build` |
+| **Release: DEV + PROD in one go** (guards, DEV app push, solution version bump, managed export, PROD import, ledger). `-DevOnly` stops after DEV; `-SkipDevPush` ships what DEV already has | `.\scripts\release.ps1` |
 | Publish the code app to DEV (build + `pa app push`, updating the existing app in dataversepmo; applies `appSettings` — the purple player header is hidden by default). First publish into the solution: `npm run push:first` | `cd code-app && npm run push` |
 | Run the legacy standalone app | `cd app && npm run serve` → http://localhost:8080/ |
 | Verify a deployed app URL | `node app/scripts/verify-app.mjs https://your-dev-host/app` |
 | Regenerate app data from the seed | `cd app && npm run seed` |
 | Generate Dataverse Web API ops from the model | `node scripts/generate-schema.mjs` |
 | Deploy schema to DEV (also packages into the `dataverse-pmo` solution) | `.\scripts\deploy-schema.ps1` (defaults to DEV via `-Env`; PROD refused) |
-| Environments | DEV `https://ts-htg-project-dev.crm3.dynamics.com` (all scripts target DEV only) · PROD `https://exhibitions.crm3.dynamics.com` (managed, ALM-only) — see `docs/deployment-guide.md#environments` |
+| Environments | DEV `https://ts-htg-project-dev.crm3.dynamics.com` (all scripts target DEV only) · PROD `https://exhibitions.crm3.dynamics.com` (managed; released only by `scripts/release.ps1`) — see `docs/deployment-guide.md#environments` |
 | Seed DEV demo data | `.\scripts\seed-data.ps1` |
 | Verify an environment step by step | `.\scripts\verify-env.ps1` (DEV default; `-Env prod -AllowProduction` for read-only PROD; `-ExpectOrgId <guid>` pins the org) |
 | Package schema into the solution (publisher `muse` + solution `dataverse-pmo` + components) | `.\scripts\ensure-solution.ps1` (idempotent; deploy-schema.ps1 runs both phases) |
