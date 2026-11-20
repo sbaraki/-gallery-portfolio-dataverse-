@@ -82,7 +82,6 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         {project.opening && (
           <p className="gp-plan-run">
             <b>{project.closing ? "Run" : "Opens"}</b> {project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)}
-            {programme.opening?.floatDays !== undefined && !programme.opening.atRisk && <span className="gp-muted"> · {programme.opening.floatDays} days spare</span>}
           </p>
         )}
       </section>
@@ -117,7 +116,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
           <h3>{ph.name}{plan.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}</h3>
           <span className="gp-muted gp-small">
             {ph.start ? fmtRange(ph.start, ph.end) : "No dates"}
-            {plan.slip > 0 && <span className="gp-rel is-overdue"> · {plan.slip} days late</span>}
+            {plan.slip > 0 && <span className="gp-rel is-overdue"> · running late</span>}
             {plan.baselineSlip ? <span> · {plan.baselineSlip > 0 ? `${plan.baselineSlip} days past baseline` : `${-plan.baselineSlip} days ahead`}</span> : null}
           </span>
         </div>

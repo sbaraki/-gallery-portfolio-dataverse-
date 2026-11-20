@@ -79,7 +79,7 @@ export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: Gat
   }
   if (gate.status === GateStatus.Failed) {
     const detail = "Phase repeats, then returns to this gate.";
-    return { ...base, state: "failed", open: false, tone: "danger", verdict: `Recycled: ${detail.toLowerCase()}`, detail };
+    return { ...base, state: "failed", open: false, tone: "danger", verdict: `Sent back: ${detail.toLowerCase()}`, detail };
   }
   if (latest?.decision === GateDecisionValue.Hold) {
     const detail = blockerText(base);
@@ -92,7 +92,7 @@ export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: Gat
   const ready = total > 0 && blockers.length === 0;
   const detail = ready ? "Ready to decide." : total === 0 ? "No requirements yet." : blockerText(base);
   const verdict = state === "overdue" ? `Overdue. ${detail}` : detail;
-  const tone = state === "overdue" ? "danger" : ready ? "success" : state === "due-soon" ? "warning" : "info";
+  const tone = state === "overdue" ? "danger" : ready ? "success" : "info";
   return { ...base, state, open: false, tone, verdict, detail };
 }
 
@@ -128,7 +128,7 @@ export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme
     return { dateLabel: late ? "Was due" : "Due", date: g.due, phrase: `on hold ${s}`, short: s };
   }
   if (a.state === "failed") {
-    return { dateLabel: late ? "Was due" : "Due", date: g.due, phrase: "recycled", short: "recycled" };
+    return { dateLabel: late ? "Was due" : "Due", date: g.due, phrase: "sent back", short: "sent back" };
   }
   if (a.state === "overdue") {
     const p = relDays(a.daysToDecision!);
@@ -146,8 +146,8 @@ export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme
 
 /** "Blocked" only when a criterion has failed; criteria that simply aren't settled yet are "pending". */
 function blockerText(a: { notMet: number; pending: number }): string {
-  if (a.notMet) return `Blocked: ${a.notMet} not met${a.pending ? `, ${a.pending} pending` : ""}.`;
-  if (a.pending) return `${a.pending} requirement${a.pending === 1 ? "" : "s"} pending.`;
+  if (a.notMet) return `Blocked: ${a.notMet} not met${a.pending ? `, ${a.pending} open` : ""}.`;
+  if (a.pending) return `${a.pending} requirement${a.pending === 1 ? "" : "s"} open.`;
   return "Ready to decide.";
 }
 
@@ -406,7 +406,7 @@ function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined,
     const len = workdaysBetween(p.start, p.end);
     const moved = workdaysBetween(p.start, earliest);
     const ne = shiftWorkdays(earliest, len);
-    summary.push(`${p.name} moves ${moved} working days, to ${fmtDay(earliest, true)} – ${fmtDay(ne)}.`);
+    summary.push(`${p.name} moves to ${fmtDay(earliest, true)} – ${fmtDay(ne)}.`);
     patches.push({ collection: "phases", id: p.id, set: { start: earliest, end: ne }, prev: pick(p, ["start", "end"]) });
     const g = gateByPhase.get(p.id);
     if (g && !isGateOpen(g)) {
@@ -504,7 +504,7 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Add a reason." };
   if (input.decision === GateDecisionValue.Approved && a.blockers.length) {
     // Say "not met" and "pending" apart: a pending criterion hasn't failed, it just isn't settled yet.
-    const counts = [a.notMet ? `${a.notMet} not met` : "", a.pending ? `${a.pending} pending` : ""].filter(Boolean).join(", ");
+    const counts = [a.notMet ? `${a.notMet} not met` : "", a.pending ? `${a.pending} open` : ""].filter(Boolean).join(", ");
     return { ok: false, reason: `${counts}: ${a.blockers.map((b) => b.name).join("; ")}.` };
   }
   if (!input.by.trim()) return { ok: false, reason: "Add who decided." };
@@ -515,13 +515,11 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
     ? { status, decision: input.decision, decisionDate: input.date, decisionBy: `${input.date} · ${input.by}` }
     : { status, decision: undefined, decisionDate: undefined, decisionBy: undefined };
   const label = gate.label ?? gate.name;
-  const verb = { [GateDecisionValue.Approved]: "approved", [GateDecisionValue.Conditional]: "conditional go", [GateDecisionValue.Hold]: "hold", [GateDecisionValue.Recycle]: "recycle" }[input.decision] ?? "decision";
+  const verb = { [GateDecisionValue.Approved]: "passed", [GateDecisionValue.Conditional]: "passed with conditions", [GateDecisionValue.Hold]: "put on hold", [GateDecisionValue.Recycle]: "sent back" }[input.decision] ?? "decided";
   const summary = [`${label} ${verb} on ${fmtDay(input.date)}.`];
   const next = programme.phases[plan.index + 1];
   if (passes && next) summary.push(`${next.phase.name} is unlocked.`);
   if (!passes && next) summary.push(`${next.phase.name} stays locked.`);
-  const opening = openingImpact(programme, gate.due, passes);
-  if (opening) summary.push(opening);
   return {
     ok: true,
     patches: [{ collection: "gates", id: gate.id, set, prev: pick(gate, ["status", "decision", "decisionDate", "decisionBy"]) }],
@@ -548,22 +546,6 @@ export function gateMarkDay(plan: PhasePlan): ISODay | undefined {
   const a = plan.assessment;
   if (plan.gate?.due && a && !a.open && (a.state === "overdue" || a.state === "hold")) return plan.gate.due;
   return plan.gateForecast ?? plan.gate?.due;
-}
-
-/** What a decision means for opening day, shown before it is recorded. Only gates due before the opening count:
- *  a post-run gate (deinstall) can't threaten it. Uses the programme's current forecast; it never claims a recovery. */
-export function openingImpact(programme: Programme, gateDue: ISODay | undefined, passes: boolean): string | undefined {
-  const o = programme.opening;
-  if (!o || (gateDue && gateDue >= o.date)) return undefined;
-  const day = fmtDay(o.date);
-  if (o.atRisk) {
-    const why = o.lastGateForecast ? `: the last gate is forecast ${fmtDay(o.lastGateForecast)}` : "";
-    return passes ? `Opening ${day} is still at risk${why}.` : `Opening ${day} stays at risk${why}.`;
-  }
-  if (o.floatDays === undefined) return undefined;
-  const float = `${o.floatDays} working day${o.floatDays === 1 ? "" : "s"} of float`;
-  return passes ? `Opening ${day} keeps ${float}.`
-    : `Opening ${day} has ${float}; while this gate stays open, later phases slip into it.`;
 }
 
 /** Set one exit criterion's status (and optionally evidence). */

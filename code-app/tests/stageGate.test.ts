@@ -8,8 +8,8 @@ import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType,
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, isGateOverride, openingImpact, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
-  setPhaseStatus, type Programme
+  assessGate, decisionsDue, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
+  setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
 const TODAY = "2026-11-18";
@@ -67,7 +67,7 @@ test("gate assessment: criteria drive readiness, blockers and the verdict", () =
   assert.equal(a.readiness, 33);
   assert.equal(a.blockers[0].name, "Operations & maintenance manual", "not-met criteria lead");
   assert.equal(a.state, "in-review");
-  assert.match(a.verdict, /Blocked: 1 not met, 1 pending/);
+  assert.match(a.verdict, /Blocked: 1 not met, 1 open/);
   const e308 = data.gates.find((x) => x.id === "gate-e308-g4")!;
   assert.equal(assessGate(e308, ix.criteriaByGate.get(e308.id)!, [], TODAY).state, "due-soon", "Dec 8 is 20 days out");
 });
@@ -175,33 +175,17 @@ test("decisions: a refused approval says not met and pending apart", () => {
   const out = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee" }, () => "n");
   assert.equal(out.ok, false);
   const reason = (out as { reason: string }).reason;
-  assert.match(reason, /1 not met, 1 pending/);
-  if (a.pending) assert.match(reason, new RegExp(`${a.pending} pending`));
+  assert.match(reason, /1 not met, 1 open/);
+  if (a.pending) assert.match(reason, new RegExp(`${a.pending} open`));
   if (a.notMet) assert.match(reason, new RegExp(`${a.notMet} not met`));
   if (!a.notMet) assert.doesNotMatch(reason, /not met/);
 });
 
-test("decisions: the preview says what the decision means for opening day", () => {
-  const prog = (opening: Programme["opening"]) => ({ opening } as Programme);
-  const OPEN = "2026-12-12";
-  // at risk: never claims a recovery
-  const risk = prog({ date: OPEN, lastGateForecast: "2026-12-18", floatDays: 0, atRisk: true });
-  assert.match(openingImpact(risk, "2026-11-01", false)!, /^Opening Dec 12, 2026 stays at risk: the last gate is forecast Dec 18, 2026\.$/);
-  assert.match(openingImpact(risk, "2026-11-01", true)!, /is still at risk/);
-  // float: kept on a pass, spent while a hold keeps the gate open
-  const ok = prog({ date: OPEN, lastGateForecast: "2026-11-27", floatDays: 11, atRisk: false });
-  assert.equal(openingImpact(ok, "2026-11-01", true), "Opening Dec 12, 2026 keeps 11 working days of float.");
-  assert.match(openingImpact(ok, "2026-11-01", false)!, /has 11 working days of float; while this gate stays open/);
-  assert.match(openingImpact(prog({ date: OPEN, floatDays: 1, atRisk: false }), undefined, true)!, /1 working day of float/);
-  // a gate due on or after the opening (deinstall) and a project with no opening say nothing
-  assert.equal(openingImpact(ok, "2027-01-15", false), undefined);
-  assert.equal(openingImpact(prog(undefined), "2026-11-01", false), undefined);
-  // and it rides in the decision's summary
+test("decisions: the preview says what was decided and what it unlocks, nothing about opening risk", () => {
   const p = plan("prj-408");
   const hold = recordDecision(p.phases[3], p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Wait" }, () => "n");
   assert.ok(hold.ok);
-  const expected = openingImpact(p, p.phases[3].gate!.due, false);
-  if (expected) assert.equal(hold.summary.at(-1), expected);
+  assert.ok(hold.summary.every((s) => !/float|working day|at risk/i.test(s)), hold.summary.join(" "));
 });
 
 test("gate timing: one date rule for every gate, and no state said twice", () => {
@@ -213,7 +197,7 @@ test("gate timing: one date rule for every gate, and no state said twice", () =>
     const t = gateTiming(pl, TODAY, prog)!;
     seen.add(a.state);
     // The detail never repeats the state the badge already shows.
-    assert.doesNotMatch(a.detail, /^(On hold|Overdue|Passed|Recycled)/, `${pl.gate.id} detail`);
+    assert.doesNotMatch(a.detail, /^(On hold|Overdue|Passed|Sent back)/, `${pl.gate.id} detail`);
     assert.ok(a.verdict.toLowerCase().endsWith(a.detail.toLowerCase()), `${pl.gate.id} verdict ends with its detail`);
     if (a.open) { assert.equal(t.dateLabel, "Decided"); continue; }
     if (a.state === "hold") {
@@ -288,7 +272,7 @@ test("blocked means a requirement failed; pending is said as pending", () => {
     if (!a || a.open) continue;
     if (a.notMet) assert.match(a.detail, /^Blocked: /);
     else assert.doesNotMatch(a.detail, /Blocked/);
-    if (!a.notMet && a.pending) assert.match(a.detail, new RegExp(`^${a.pending} requirements? pending\\.$`));
+    if (!a.notMet && a.pending) assert.match(a.detail, new RegExp(`^${a.pending} requirements? open\\.$`));
   }
 });
 

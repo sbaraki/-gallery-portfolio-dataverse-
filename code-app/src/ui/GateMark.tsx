@@ -7,12 +7,13 @@ import type { GateState } from "../domain/stageGate.ts";
 
 const TONE: Record<GateState, string> = {
   passed: "var(--gp-ok)", conditional: "var(--gp-warn)", hold: "var(--gp-bad)", failed: "var(--gp-bad)",
-  overdue: "var(--gp-bad)", "due-soon": "var(--gp-warn-strong)", "in-review": "var(--gp-brand)", upcoming: "var(--gp-muted)"
+  overdue: "var(--gp-bad)", "due-soon": "var(--gp-brand)", "in-review": "var(--gp-brand)", upcoming: "var(--gp-brand)"
 };
 
 export const GATE_STATE_LABEL: Record<GateState, string> = {
-  passed: "Passed", conditional: "Conditional go", hold: "On hold", failed: "Recycled", overdue: "Decision overdue",
-  "due-soon": "Decision due soon", "in-review": "In review", upcoming: "Upcoming"
+  // Six words, one meaning each. Undecided gates are all "Upcoming": how soon is said by the date, not the status.
+  passed: "Passed", conditional: "Passed with conditions", hold: "On hold", failed: "Sent back", overdue: "Overdue",
+  "due-soon": "Upcoming", "in-review": "Upcoming", upcoming: "Upcoming"
 };
 
 export function GateMark({ state, readiness = 0, size = 18, locked = false }: { state: GateState; readiness?: number; size?: number; locked?: boolean }) {

@@ -281,9 +281,9 @@ function Legend() {
         <span><i className="gp-key-bar gp-key-run" />Open to public</span>
         <span className="gp-legend-gates">
           <span><GateMark state="passed" size={14} /> Passed</span>
-          <span><GateMark state="conditional" size={14} /> Conditional go</span>
-          <span><GateMark state="upcoming" readiness={40} size={14} /> Requirements met</span>
-          <span><GateMark state="overdue" size={14} /> Late or on hold</span>
+          <span><GateMark state="conditional" size={14} /> Passed with conditions</span>
+          <span><GateMark state="upcoming" readiness={40} size={14} /> Upcoming (fill = requirements met)</span>
+          <span><GateMark state="overdue" size={14} /> Overdue or on hold</span>
         </span>
         <span className="gp-legend-gates">
           <span><i className="gp-key-kd is-closure" /> Closure</span>

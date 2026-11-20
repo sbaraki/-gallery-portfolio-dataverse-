@@ -5,7 +5,7 @@ import {
 import { CheckmarkCircle16Filled, Circle16Regular, DismissCircle16Filled, SubtractCircle16Filled, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CRITERION_LABEL, CriterionStatus, DECISION_LABEL, PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
+  CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
@@ -118,9 +118,6 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
         <Fact label="Unlocks">
           {unlock?.kind === "phase" ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
             : unlock ? <>Opening {fmtDay(unlock.date)}</> : "—"}
-          {unlock?.kind === "opening" && programme.opening && !a.open && !programme.opening.atRisk && programme.opening.floatDays !== undefined && (
-            <span className="gp-muted"> · {programme.opening.floatDays} days spare</span>
-          )}
         </Fact>
       </dl>
 
@@ -159,7 +156,7 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
           {trail.map((d) => (
             <li key={d.id} className={"is-" + (d.decision ?? 0)}>
               <span className="gp-trail-head">
-                <b>{DECISION_LABEL[d.decision ?? 0] ?? "Decision"}</b>
+                <b>{DECIDED_LABEL[d.decision ?? 0] ?? "Decision"}</b>
                 <span className="gp-muted">{fmtDay(d.date)}{d.by ? ` · ${d.by}` : ""}</span>
               </span>
               {d.rationale && <span className="gp-trail-why">{d.rationale}</span>}
@@ -207,7 +204,7 @@ function PhaseDetails({ ix, programmes, selection, canEdit, onSelect, apply, ref
       {plan.startedEarly && <MessageBar intent="error"><MessageBarBody>Marked {RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before {plan.waitsOn?.label} passed.</MessageBarBody></MessageBar>}
       {plan.slip > 0 && (
         <MessageBar intent="warning" layout="multiline"><MessageBarBody>
-          Forecast {plan.slip} working days late: {prevPlan?.gate && !prevPlan.assessment?.open ? `${prevPlan.gate.label} is forecast ${fmtDay(prevPlan.gateForecast, true)}, so this phase can't start before ${fmtDay(plan.forecastStart, true)}.` : `its gate can't be decided before today.`}
+          Running late: {prevPlan?.gate && !prevPlan.assessment?.open ? `${prevPlan.gate.label} is forecast ${fmtDay(prevPlan.gateForecast, true)}, so this phase can't start before ${fmtDay(plan.forecastStart, true)}.` : `its gate can't be decided before today.`}
         </MessageBarBody></MessageBar>
       )}
       <dl className="gp-facts">
@@ -348,7 +345,6 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
           {pr.opening ? (permanent || !pr.closing ? fmtDay(pr.opening) : fmtRange(pr.opening, pr.closing)) : "—"}
           {programme?.opening && !programme.phases.every((pl) => pl.assessment?.open) && (
             <span className="gp-muted">
-              {!programme.opening.atRisk && programme.opening.floatDays !== undefined ? ` · ${programme.opening.floatDays} working days float` : ""}
             </span>
           )}
         </Fact>
@@ -366,7 +362,7 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
               <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === programme.currentGate ? " is-now" : "")}>
                 <button className="gp-step-phase" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
                   <span className="gp-step-num">{pl.index + 1}</span>
-                  <span><b>{pl.phase.name}</b><span className="gp-muted">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip ? ` · +${pl.slip}d` : ""}</span></span>
+                  <span><b>{pl.phase.name}</b><span className="gp-muted">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip ? " · late" : ""}</span></span>
                   {pl.locked && <LockClosed16Regular className="gp-lock" />}
                 </button>
                 {pl.gate && pl.assessment && (

@@ -365,7 +365,6 @@ body { background: #faf9f8; }
 }
 .gp-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
 .gp-run > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-float { position: absolute; top: 9px; font-size: 11px; color: var(--gp-warn-strong); white-space: nowrap; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
 
 /* pills */

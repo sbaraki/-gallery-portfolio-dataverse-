@@ -12,10 +12,11 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 
-type Sort = "health" | "name" | "opening" | "budget";
+/** Every column of both tables sorts. */
+type Sort = "health" | "name" | "opening" | "budget" | "committed" | "remaining" | "raid" | "gate";
 type Dir = "asc" | "desc";
 const HEALTH_RANK: Record<string, number> = { off: 0, risk: 1, ok: 2, none: 3, done: 4 };
-const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc" };
+const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", committed: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
 export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const { data, today } = ctx;
@@ -95,17 +96,15 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
       <section className="gp-panel gp-panel-flush" aria-labelledby="gp-projects-h">
         <div className="gp-tabletools">
           <h2 id="gp-projects-h">Projects</h2><span className="gp-count">{projects.length}</span>
-          <span className="gp-spacer" />
-          <span className="gp-muted gp-small">Sorted by {SORT_LABEL[psort]}: pick a column heading to re-sort</span>
         </div>
         <Table size="small" aria-label="Projects" className="gp-table">
           <TableHeader><TableRow>
             <SortHead col="name" sort={psort} dir={pdir} onSort={psortBy("name")}>Project</SortHead>
             <SortHead col="opening" sort={psort} dir={pdir} onSort={psortBy("opening")} className="gp-col-m">Opening</SortHead>
             <SortHead col="budget" sort={psort} dir={pdir} onSort={psortBy("budget")} className="gp-col-s gp-num">Budget</SortHead>
-            <TableHeaderCell className="gp-col-s gp-num">Committed</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s gp-num">Remaining</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s">RAID</TableHeaderCell>
+            <SortHead col="committed" sort={psort} dir={pdir} onSort={psortBy("committed")} className="gp-col-s gp-num">Committed</SortHead>
+            <SortHead col="remaining" sort={psort} dir={pdir} onSort={psortBy("remaining")} className="gp-col-s gp-num">Remaining</SortHead>
+            <SortHead col="raid" sort={psort} dir={pdir} onSort={psortBy("raid")} className="gp-col-s">RAID</SortHead>
             <SortHead col="health" sort={psort} dir={pdir} onSort={psortBy("health")} className="gp-col-l">Health</SortHead>
           </TableRow></TableHeader>
           <TableBody>
@@ -142,16 +141,14 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
       <section className="gp-panel gp-panel-flush" aria-labelledby="gp-galleries-h">
         <div className="gp-tabletools">
           <h2 id="gp-galleries-h">Galleries</h2><span className="gp-count">{galleries.length}</span>
-          <span className="gp-spacer" />
-          <span className="gp-muted gp-small">Sorted by {SORT_LABEL[sort]}: pick a column heading to re-sort</span>
         </div>
         <Table size="small" aria-label="Galleries" className="gp-table">
           <TableHeader><TableRow>
             <SortHead col="name" sort={sort} dir={dir} onSort={sortBy("name")}>Gallery</SortHead>
-            <TableHeaderCell className="gp-col-gate">Next gate · stage</TableHeaderCell>
+            <SortHead col="gate" sort={sort} dir={dir} onSort={sortBy("gate")} className="gp-col-gate">Next gate · stage</SortHead>
             <SortHead col="opening" sort={sort} dir={dir} onSort={sortBy("opening")} className="gp-col-m">Opening</SortHead>
             <SortHead col="budget" sort={sort} dir={dir} onSort={sortBy("budget")} className="gp-col-l">Budget</SortHead>
-            <TableHeaderCell className="gp-col-s">RAID</TableHeaderCell>
+            <SortHead col="raid" sort={sort} dir={dir} onSort={sortBy("raid")} className="gp-col-s">RAID</SortHead>
             <SortHead col="health" sort={sort} dir={dir} onSort={sortBy("health")} className="gp-col-s">Health</SortHead>
           </TableRow></TableHeader>
           <TableBody>
@@ -276,7 +273,7 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
       <TableCell>
         {o ? (<>
           <span className="gp-cell-main">{fmtDay(o.date, true)}{permanent ? " · permanent" : ""}</span>
-          <span className="gp-cell-sub">{o.date <= ctx.today ? "Open now" : !o.atRisk && o.floatDays !== undefined && next ? `${o.floatDays} working days float` : relDays(daysBetween(ctx.today, o.date))}</span>
+          <span className="gp-cell-sub">{o.date <= ctx.today ? "Open now" : relDays(daysBetween(ctx.today, o.date))}</span>
         </>) : <span className="gp-cell-sub">—</span>}
       </TableCell>
       <TableCell>
@@ -291,8 +288,6 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
 }
 
 const worst = (a: string, b: string) => (HEALTH_RANK[a] <= HEALTH_RANK[b] ? a : b);
-
-const SORT_LABEL: Record<Sort, string> = { health: "health", name: "name", opening: "opening", budget: "budget" };
 
 /** A column heading that sorts the table it heads; state shows through the caret and aria-sort. */
 function SortHead({ col, sort, dir, onSort, children, className }: { col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode; className?: string }) {
@@ -316,6 +311,9 @@ function projectSorter(s: Sort, dir: Dir) {
     if (s === "name") return flip(a.project.name.localeCompare(b.project.name));
     if (s === "opening") return flip(opening(a).localeCompare(opening(b))) || a.project.name.localeCompare(b.project.name);
     if (s === "budget") return flip(a.budget.budget - b.budget.budget) || a.project.name.localeCompare(b.project.name);
+    if (s === "committed") return flip(a.budget.committed - b.budget.committed) || a.project.name.localeCompare(b.project.name);
+    if (s === "remaining") return flip(a.budget.remaining - b.budget.remaining) || a.project.name.localeCompare(b.project.name);
+    if (s === "raid") return flip(a.counts.alerts - b.counts.alerts || a.counts.open - b.counts.open) || a.project.name.localeCompare(b.project.name);
     return flip(health(a) - health(b)) || opening(a).localeCompare(opening(b)) || a.project.name.localeCompare(b.project.name);
   };
 }
@@ -331,6 +329,8 @@ function sorter(s: Sort, dir: Dir) {
     if (s === "name") return flip(a.gallery.name.localeCompare(b.gallery.name)) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
     if (s === "opening") return flip(opening(a).localeCompare(opening(b))) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
     if (s === "budget") return flip(a.budget.budget - b.budget.budget) || a.gallery.name.localeCompare(b.gallery.name);
+    if (s === "gate") return flip(nextDue(a).localeCompare(nextDue(b))) || a.gallery.name.localeCompare(b.gallery.name);
+    if (s === "raid") return flip(a.raidAlerts - b.raidAlerts || a.openRaid - b.openRaid) || a.gallery.name.localeCompare(b.gallery.name);
     // Health: attention first ascending; a due gate then name settle ties in both directions.
     const rank = flip(HEALTH_RANK[a.health] - HEALTH_RANK[b.health]);
     return rank || nextDue(a).localeCompare(nextDue(b)) || a.gallery.name.localeCompare(b.gallery.name);

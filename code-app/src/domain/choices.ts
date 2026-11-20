@@ -33,12 +33,18 @@ export const RECORD_STATUS_LABEL: Record<number, string> = {
 export const GATE_STATUS_LABEL: Record<number, string> = {
   [GateStatus.Upcoming]: "Upcoming", [GateStatus.InReview]: "In review", [GateStatus.Passed]: "Passed", [GateStatus.Failed]: "Failed"
 };
+/** What the committee can decide (the choices in the decision dialog). */
 export const DECISION_LABEL: Record<number, string> = {
-  [GateDecisionValue.Approved]: "Approved", [GateDecisionValue.Conditional]: "Conditional go",
-  [GateDecisionValue.Hold]: "Hold", [GateDecisionValue.Recycle]: "Recycle"
+  [GateDecisionValue.Approved]: "Pass", [GateDecisionValue.Conditional]: "Pass with conditions",
+  [GateDecisionValue.Hold]: "Hold", [GateDecisionValue.Recycle]: "Send back"
+};
+/** A recorded decision, as the history reads it. */
+export const DECIDED_LABEL: Record<number, string> = {
+  [GateDecisionValue.Approved]: "Passed", [GateDecisionValue.Conditional]: "Passed with conditions",
+  [GateDecisionValue.Hold]: "On hold", [GateDecisionValue.Recycle]: "Sent back"
 };
 export const CRITERION_LABEL: Record<number, string> = {
-  [CriterionStatus.Pending]: "Pending", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met", [CriterionStatus.Waived]: "Waived"
+  [CriterionStatus.Pending]: "Open", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met", [CriterionStatus.Waived]: "Waived"
 };
 
 /** Work is under way or done: what a locked phase may not be. */

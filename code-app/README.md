@@ -42,10 +42,10 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 
 ## What the roadmap shows
 
-- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates and float, never an "opening at risk" banner. The **Due in 45 days** focus tab narrows the timeline to the gates needing a decision soon.
+- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates, never an "opening at risk" banner. The **Due in 45 days** focus tab narrows the timeline to the gates needing a decision soon.
 - **Gallery rows** — phase segments, gate diamonds and the public run on one lane; health (At risk / Watch / On track / Gates complete) and what it's waiting on.
 - **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
-- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks (with opening float), the requirements (admins set Met / Waived / Not met / Pending), the decision trail, **Record decision**.
+- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Met / Waived / Not met / Open), the decision trail, **Record decision**.
 - **Editing on the chart** (admins) — drag a phase bar to move it or either end to change its start or finish; drag a
   gate diamond, a milestone dot, or the public run (or its ends) to re-date it. A chip shows the new dates while dragging;
   Escape cancels. Drops run the same rules as the side panel (push-forward cascade, refusals explained) and can be undone.
@@ -54,6 +54,9 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   The width is remembered per browser.
 - **Naming** — gates are named in full ("Gate 1", never "G1"; short labels read from older rows are shown in full), and
   what a gate needs is a **requirement** (stored in `muse_gatecriterion` — the table name is unchanged).
+- **Gate statuses** — six, one meaning each: Upcoming (every undecided gate; how soon is said by its date), Overdue,
+  On hold, Passed, Passed with conditions, Sent back. A requirement is Open, Met, Not met or Waived. Decisions are Pass,
+  Pass with conditions, Hold or Send back. No float or working-day counts are shown: just dates.
 - **Phase panel** — planned/forecast/baseline, lock, and **Reschedule** with a live preview of what it pushes.
 
 ## Project page and portfolio
@@ -72,8 +75,8 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   hover; April 1 draws a dashed fiscal-year line, and weekends are shaded at day and month zoom. Rules: `buildAxis`
   in `src/domain/roadmap.ts`.
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
-  next opening), then **projects** first (opening, money and health; sortable), **galleries** second (next gate and
-  stage, opening with float, budget, RAID, health; sortable), and the approvals queue (Director first) beside RAID —
+  next opening), then **projects** first (opening, money, RAID and health; every column sorts), **galleries** second (next gate and
+  stage, opening, budget, RAID, health; every column sorts), and the approvals queue (Director first) beside RAID —
   both lists share one row shape: label and owner, title, context | the figure that matters (amount, due date) | actions.
 - **Settings → Key dates** (same page): closures, holidays and special days — a name, a type and a day or span.
   They appear as shaded bands down the roadmap timeline with a strip on the axis (hover for the name); admins add,
@@ -81,7 +84,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Settings → Sites & galleries** (gear in the header, `#/settings`; `#/setup` still works): every site with its galleries and the projects in each. Admins add, rename and
   delete sites (code, roadmap colour) and galleries, and start a project in a gallery.
 - **New project** (Roadmap, Portfolio, Settings; admins): name, gallery, kind, start, opening, closing,
-  budget and gate forum; the phase plan is drafted live (back from the opening with float, fitted to the start when
+  budget and gate forum; the phase plan is drafted live (back from the opening with a few days in hand, fitted to the start when
   given; deinstall after closing) and can be adjusted row by row before **Create project** writes the project, its
   phases, gates and starting criteria to Dataverse in one change (parent first: children are re-pointed at the ids
   Dataverse issues). Deletes can't be undone, so they are confirmed; everything else can be.

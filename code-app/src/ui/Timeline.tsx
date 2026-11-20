@@ -345,7 +345,6 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     }
     case "run": {
       const project = row.programme.project;
-      const o = row.programme.opening!;
       const end = runEnd(project.opening!, project.closing);
       const closed = !!project.closing && project.closing >= project.opening!;
       const dragId = "run:" + project.id;
@@ -376,9 +375,6 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               <span title={barText}>{barText}</span>
               {api && closed && <Grips api={api} spec={runSpec} />}
             </div>
-            {o.lastGateForecast && !o.atRisk && o.floatDays !== undefined && o.floatDays < 15 && (
-              <span className="gp-float" style={{ left: x1 + 6 + Math.max(4, x2 - x1) }}>{o.floatDays} days spare</span>
-            )}
           </div>
         </div>
       );
@@ -511,7 +507,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   const prevGateX = prev?.gateForecast ? scale.x(prev.gateForecast) : undefined;
   const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;
   const bsx = pl.phase.baselineStart ? scale.x(pl.phase.baselineStart) : px1;
-  const label = `${pl.phase.name}${pl.slip > 0 ? ` · +${pl.slip} working days` : ""}`;
+  const label = `${pl.phase.name}${pl.slip > 0 ? " · running late" : ""}`;
   return (
     <>
       {prevGateX !== undefined && x1 > prevGateX && !linkAcrossRun && (
@@ -523,7 +519,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
         onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
         onPointerDown={movable ? (e) => api!.begin(e, phaseSpec("move")) : undefined}
         title={movable ? "Drag to move · drag an end to change it" : undefined}
-        aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? `, forecast ${pl.slip} working days late` : ""}`}>
+        aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? ", running late" : ""}`}>
         {pl.locked && <LockClosed12Regular />}
         {movable && <Grips api={api!} spec={phaseSpec} />}
       </button>
@@ -547,7 +543,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
       {isHeld(pl) && <Overrun pl={pl} scale={scale} top={18} />}
       {pl.gate && gateMarkDay(pl) && (
         <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!) + gateShift} size={18} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel extra={pl.slip > 0 ? `+${pl.slip}d` : undefined}
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel
           onPointerDown={gateMovable ? (e) => {
             const base = pl.gate!.due ?? ph.end!;
             api!.begin(e, {
