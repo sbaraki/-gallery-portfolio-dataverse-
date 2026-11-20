@@ -91,6 +91,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.5.0 True",
       "notes": "Roadmap drill-down filters (site/gallery/project, in link + remembered), quieter rows, Legend, shorter gate cards"
+    },
+    {
+      "date": "2026-11-20",
+      "solution": "dataversepmo",
+      "version": "1.0.6.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "0fe93c9",
+      "package": "alm/out/dataversepmo_1_0_6_0_managed.zip",
+      "sha256": "08939c541d25a0c080681dab044a11dd562d84736f5fe43e3e13b09ea4e7c54e",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.6.0 True",
+      "notes": "Shared roadmap/portfolio filter, quieter project rows, readable chart labels, phone toolbar"
     }
   ]
 }
