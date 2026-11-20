@@ -49,6 +49,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.2.0 True",
       "notes": "Plan on the roadmap, plan templates, project types, quieter portfolio; security roles, project teams, conflict-safe saves"
+    },
+    {
+      "date": "2026-11-20",
+      "solution": "dataversepmo",
+      "version": "1.0.3.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "c0f69e7",
+      "package": "alm/out/dataversepmo_1_0_3_0_managed.zip",
+      "sha256": "517ee6177762c6f149b20eee8eafe39226a7f43e207dadedc988e1142140d583",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.3.0 True",
+      "notes": ""
     }
   ]
 }
