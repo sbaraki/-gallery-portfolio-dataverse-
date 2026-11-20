@@ -14,6 +14,9 @@ https://apps.powerapps.com/play/e/17188f6d-4198-eb4e-9baf-fcb9e49785f3/app/057e0
 The org URL above opens model-driven apps only. It lands on the one a user can see (today the other team's
 Exhibitions App) or an app list, and there is no environment setting that makes a code app the landing app.
 
+**Opening the app in PROD** (managed `dataversepmo`, first installed 1.0.0.0 on 2026-11-20; see `alm/ledgers/deployed.prod.json`):
+https://apps.powerapps.com/play/e/eb1ba2eb-9ee4-ee06-8a79-73af45594df5/app/49163b53-733c-437f-bf91-5fae500a262f
+
 Rules: every mutating script targets **DEV only** — `deploy-schema.ps1`, `seed-data.ps1` and
 `reset-schema.ps1` resolve `-Env dev|prod|<url>` (default `dev`) through `scripts/env.ps1` and
 **refuse a PROD target** (they also refuse to run while the active auth profile is PROD);

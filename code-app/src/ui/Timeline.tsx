@@ -141,7 +141,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={selection} onSelect={onSelect}
               onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
-          {!rows.length && <div className="gp-empty">Nothing here. Choose All.</div>}
+          {!rows.length && <div className="gp-empty">{model.total ? "Nothing here. Choose All." : "No projects yet."}</div>}
         </div>
       </div>
     </div>
