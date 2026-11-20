@@ -2,11 +2,11 @@
 
 ## Direction (decided 2026-11-18)
 
-Merge the strongest parts of exhibition-pmo (the PROD model-driven app on `ram_`) into this code app:
+Merge the strongest parts of exhibition-pmo (the model-driven app on `ram_`, retired from DEV and PROD on 2026-11-20) into this code app:
 
 | Question | Decision |
 |---|---|
-| Schema | Keep `muse_`. Port exhibition-pmo ideas as additive tables/columns (done: phases, gate criteria, decision log, public run dates). **2026-11-19 re-shape (non-additive)**: operating model baked in — sites + galleries, projects are exhibitions or permanents, phases and gates re-parented to projects (see the [operating model](schema.md#operating-model)). PROD `ram_` is untouched. |
+| Schema | Keep `muse_`. Port exhibition-pmo ideas as additive tables/columns (done: phases, gate criteria, decision log, public run dates). **2026-11-19 re-shape (non-additive)**: operating model baked in — sites + galleries, projects are exhibitions or permanents, phases and gates re-parented to projects (see the [operating model](schema.md#operating-model)). The `ram_` tables were removed with ExhibitionPMO on 2026-11-20. |
 | Stack | React + TypeScript + Fluent UI 9 + Vite in `code-app/`. The zero-dependency `app/` stays as a legacy demo. |
 | Navigation | Roadmap is home → click into a project (RAID + spending) → portfolio level holds rollups. Notifications in-app first, M365 later. |
 | Gates | Hard stage-gate: a phase can't start until the gate before it passes; slipping a gate pushes later phases. Gate clarity = readiness at a glance + gate as the phase boundary + a decision trail. |

@@ -53,10 +53,10 @@ Two independent tracks:
   version bump → managed export → PROD stage-and-upgrade → readback → ledger commit). No separate review or
   unpack step. Still never edit PROD directly, and still never run schema/seed/reset scripts against it — the
   schema reaches PROD only inside the managed solution. Revisit this rule before PROD is shared with real users.
-- **Only touch the `dataverse-pmo` solution.** The DEV environment also hosts other teams' work (e.g.
-  the `ExhibitionPMO` solution and its Exhibitions App). Scripts and manual changes may create, change
-  or delete only `dataverse-pmo` components (publisher `muse`, the `muse_` tables/choices, the Gallery
-  Portfolio code app) and rows in those tables. If a change would affect anything outside it, stop and ask.
+- **Only touch the `dataverse-pmo` solution.** The DEV and PROD environments may host other work.
+  (The old `ExhibitionPMO` model-driven app was retired from both on 2026-11-20.) Scripts and manual changes may create, change
+  or delete only `dataverse-pmo` components (publisher `muse`, the `muse_` tables/choices, the Exhibitions
+  Roadmap code app) and rows in those tables. If a change would affect anything outside it, stop and ask.
 
 ## Commands
 
