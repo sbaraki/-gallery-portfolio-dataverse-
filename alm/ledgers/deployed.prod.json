@@ -15,9 +15,26 @@
       "importJob": "4201c43b-83e4-f111-84ea-7c1e52540387",
       "settingsFile": "alm/settings/prod.json",
       "components": "12 muse_ tables, 12 choices, 15 relationships, code app ram2_galleryportfolio_2ab57, connection reference ram2_dataverse (unbound; the app reads Dataverse as the signed-in user)",
-      "app": { "name": "Gallery Portfolio", "canvasAppId": "49163b53-733c-437f-bf91-5fae500a262f" },
+      "app": {
+        "name": "Gallery Portfolio",
+        "canvasAppId": "49163b53-733c-437f-bf91-5fae500a262f"
+      },
       "readback": "pac solution list: dataversepmo 1.0.0.0 managed; ExhibitionPMO 1.4.0.0 unchanged; muse_ tables queryable (empty, no seed in PROD); app played and loaded Live as admin",
       "notes": "No demo data in PROD. Users need a security role with access to the muse_ tables before they can use the app."
+    },
+    {
+      "date": "2026-11-19",
+      "solution": "dataversepmo",
+      "version": "1.0.1.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "1c670d5",
+      "package": "alm/out/dataversepmo_1_0_1_0_managed.zip",
+      "sha256": "f82fc7925a51c47e1421682f7d2980b7ecee14425e225cc9b2e1e8073c4f3f60",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.1.0 True",
+      "notes": "Chart date editing, fill-to-window, resizable column; plain-language statuses; requirements; Gate N labels; portfolio projects-first, sortable columns, matched Approvals/RAID; higher contrast; no float or opening-risk jargon."
     }
   ]
 }
