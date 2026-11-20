@@ -2,7 +2,8 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 import { KeyDateType, keyDateKind } from "../domain/choices.ts";
-import { programmeHealth, type GateAssessment, type Programme } from "../domain/stageGate.ts";
+import type { GateAssessment } from "../domain/stageGate.ts";
+import type { ProjectView } from "../domain/project.ts";
 import type { Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 
@@ -11,18 +12,6 @@ export const keyDateClass = (type: number | undefined): string => {
   const kind = keyDateKind(type);
   return kind === KeyDateType.Holiday ? "is-holiday" : kind === KeyDateType.SpecialEvent ? "is-event" : "is-other";
 };
-
-const HEALTH: Record<ReturnType<typeof programmeHealth>, { label: string; cls: string }> = {
-  risk: { label: "At risk", cls: "is-bad" },
-  watch: { label: "Watch", cls: "is-warn" },
-  ok: { label: "On track", cls: "is-ok" },
-  done: { label: "Gates complete", cls: "is-neutral" }
-};
-
-export function HealthBadge({ programme }: { programme: Programme }) {
-  const h = HEALTH[programmeHealth(programme)];
-  return <span className={"gp-pill " + h.cls}>{h.label}</span>;
-}
 
 export function GateStateBadge({ a }: { a: GateAssessment }) {
   return (
@@ -47,6 +36,20 @@ export const money = (n: number) =>
 
 const HEALTH_CLASS: Record<string, string> = { done: "is-neutral", ok: "is-ok", risk: "is-warn", off: "is-bad", none: "is-neutral" };
 const HEALTH_TEXT: Record<string, string> = { done: "Done", ok: "On track", risk: "At risk", off: "Off track", none: "Not assessed" };
+
+export const HEALTH_RANK: Record<string, number> = { off: 0, risk: 1, ok: 2, none: 3, done: 4 };
+/** The worse of two healths. */
+export const worstHealth = (a: string, b: string) => (HEALTH_RANK[a] <= HEALTH_RANK[b] ? a : b);
+const HEALTH_WORD: Record<string, string> = { done: "done", ok: "on track", risk: "at risk", off: "off track", none: "not assessed" };
+
+/** A project's health — the worse of its schedule and its budget — the same everywhere it shows. */
+export function ProjectHealthPill({ view }: { view: Pick<ProjectView, "schedule" | "budget"> }) {
+  return (
+    <span title={`Schedule: ${HEALTH_WORD[view.schedule]} · Budget: ${HEALTH_WORD[view.budget.health]}`}>
+      <HealthPill health={worstHealth(view.schedule, view.budget.health)} />
+    </span>
+  );
+}
 
 /** Schedule / budget health as a labelled pill. */
 export function HealthPill({ health, label }: { health: string; label?: string }) {

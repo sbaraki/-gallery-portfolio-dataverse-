@@ -10,7 +10,7 @@ import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateTiming } from "../domain/stageGate.ts";
 import { applyApproval, approvalActions, budgetOf, type Budget, type ProjectView } from "../domain/project.ts";
-import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
+import { BudgetMeter, HEALTH_RANK, HealthPill, ProjectHealthPill, UndoLink, worstHealth as worst, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -18,7 +18,6 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 /** Every column of both tables sorts. */
 type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
 type Dir = "asc" | "desc";
-const HEALTH_RANK: Record<string, number> = { off: 0, risk: 1, ok: 2, none: 3, done: 4 };
 const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
 export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
@@ -125,7 +124,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                     <TableCell className="gp-num">{money(b.spent)}</TableCell>
                     <TableCell className={"gp-num" + (b.remaining < 0 ? " gp-cell-bad" : "")}>{b.budget ? money(b.remaining) : <span className="gp-muted">—</span>}</TableCell>
                     <TableCell>
-                      <span title={`Schedule: ${HEALTH_WORD[v.schedule]} · Budget: ${HEALTH_WORD[b.health]}`}><HealthPill health={worst(v.schedule, b.health)} /></span>
+                      <ProjectHealthPill view={v} />
                     </TableCell>
                   </TableRow>
                 );
@@ -225,8 +224,6 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   );
 }
 
-const HEALTH_WORD: Record<string, string> = { done: "done", ok: "on track", risk: "at risk", off: "off track", none: "not assessed" };
-
 function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
   // The room aggregates its projects: the next gate due and the earliest opening are what a committee reads.
   const gates = g.projects.map((p) => ({ plan: p.programme.currentGate, project: p }))
@@ -258,8 +255,6 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
     </TableRow>
   );
 }
-
-const worst = (a: string, b: string) => (HEALTH_RANK[a] <= HEALTH_RANK[b] ? a : b);
 
 /** A column heading that sorts the table it heads; state shows through the caret and aria-sort. */
 function SortHead({ col, sort, dir, onSort, children, className }: { col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode; className?: string }) {

@@ -7,14 +7,17 @@ import { KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL 
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { removeGallery, removeKeyDate, removeLocation } from "../domain/setup.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
+import { projectView } from "../domain/project.ts";
 import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
-import { HealthBadge, UndoLink, keyDateClass } from "./bits.tsx";
+import { ProjectHealthPill, UndoLink, keyDateClass } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ConfirmDialog, GalleryDialog, KeyDateDialog, LocationDialog, RenameTemplateDialog } from "./setupForms.tsx";
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
 
 /** A phase's usual length in plain words: "about 6 weeks", or days when it's shorter than a week. */
 const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
+
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 type Confirm = { title: string; body: string; action: string; run(): void };
 
@@ -30,6 +33,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const keyDates = useMemo(() => [...data.keyDates].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name)), [data.keyDates]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const programmes = useMemo(() => new Map(data.projects.map((p) => [p.id, planProject(p, ix, today)])), [data, ix, today]);
+  const views = useMemo(() => new Map(data.projects.map((p) => [p.id, projectView(data, p, today)])), [data, today]);
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
@@ -42,7 +46,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         <div>
           <h1 className="gp-page-title">Settings</h1>
           <h2 className="gp-page-sub">Sites &amp; galleries</h2>
-          <p className="gp-page-meta">{data.locations.length} sites · {data.galleries.length} galleries · {data.projects.length} projects</p>
+          <p className="gp-page-meta">{plural(data.locations.length, "site")} · {plural(data.galleries.length, "gallery", "galleries")} · {plural(data.projects.length, "project")}</p>
         </div>
         {admin && (
           <div className="gp-page-pills">
@@ -66,7 +70,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               <span className="gp-swatch" style={{ background: l.color ?? "var(--gp-line)" }} aria-hidden="true" />
               <h2>{l.name}</h2>
               {l.code && <span className="gp-pill is-neutral">{l.code}</span>}
-              <span className="gp-muted gp-small">{galleries.length} galler{galleries.length === 1 ? "y" : "ies"}</span>
+              <span className="gp-muted gp-small">{plural(galleries.length, "gallery", "galleries")}</span>
               <span className="gp-spacer" />
               {admin && <>
                 <Button size="small" icon={<Add20Regular />} onClick={() => setGal({ locationId: l.id })}>Gallery</Button>
@@ -93,7 +97,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                         <TableCell colSpan={5}>
                           <div className="gp-setup-galhead">
                             <span className="gp-setup-galname">{g.name}</span>
-                            <span className="gp-muted gp-small">{projects.length ? `${projects.length} project${projects.length === 1 ? "" : "s"}` : "No projects"}</span>
+                            <span className="gp-muted gp-small">{projects.length ? plural(projects.length, "project") : "No projects"}</span>
                             <span className="gp-spacer" />
                             {admin && <>
                               <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
@@ -119,7 +123,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                               {p.opening ? (p.closing ? fmtRange(p.opening, p.closing) : `Opens ${fmtDay(p.opening)}`) : <span className="gp-muted">Opening not set</span>}
                             </TableCell>
                             <TableCell>{prog.currentGate?.phase.name ?? <span className="gp-muted">{prog.phases.length ? "All gates passed" : "No phases yet"}</span>}</TableCell>
-                            <TableCell><HealthBadge programme={prog} /></TableCell>
+                            <TableCell><ProjectHealthPill view={views.get(p.id)!} /></TableCell>
                           </TableRow>
                         );
                       }),
@@ -134,10 +138,12 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 
       <h2 className="gp-page-sub gp-settings-section" id="key-dates">Key dates</h2>
       <section className="gp-panel gp-panel-flush" aria-labelledby="key-dates">
-        <div className="gp-tabletools">
-          <span className="gp-spacer" />
-          {admin && <Button size="small" icon={<Add20Regular />} onClick={() => setKd("new")}>Key date</Button>}
-        </div>
+        {admin && (
+          <div className="gp-tabletools">
+            <span className="gp-spacer" />
+            <Button size="small" icon={<Add20Regular />} onClick={() => setKd("new")}>Key date</Button>
+          </div>
+        )}
         {keyDates.length ? (
           <Table size="small" className="gp-table" aria-label="Key dates">
             <TableHeader><TableRow>

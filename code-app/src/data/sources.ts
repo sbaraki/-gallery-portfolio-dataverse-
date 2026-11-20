@@ -60,7 +60,7 @@ function dataverseSource(): Source {
   return {
     kind: "dataverse",
     adapter: createDataverseAdapter(client, { before: ensureHost }),
-    badge: { label: "Live", title: "Reading and saving the muse_ tables in this environment's Dataverse" },
+    badge: { label: "Live", title: "Connected to GoA Dataverse" },
     async user() {
       const ctx = await (await ensureHost()).getContext();
       return ctx?.user?.fullName || ctx?.user?.userPrincipalName;
