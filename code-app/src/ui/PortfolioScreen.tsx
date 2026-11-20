@@ -9,7 +9,10 @@ import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateTiming } from "../domain/stageGate.ts";
-import { applyApproval, approvalActions, budgetOf, type Budget, type ProjectView } from "../domain/project.ts";
+import { applyApproval, approvalActions, budgetOf, type ApprovalAction, type Budget, type ProjectView } from "../domain/project.ts";
+import type { Expense } from "../domain/types.ts";
+import { approvalLog } from "./approval.ts";
+import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import { BudgetMeter, HEALTH_RANK, HealthPill, ProjectHealthPill, UndoLink, worstHealth as worst, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
@@ -29,7 +32,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const [view, setView] = useState<"projects" | "galleries">("projects");
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
-  const [confirming, setConfirming] = useState<string>();
+  const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction; budget: Budget; project: string }>();
   const [raidAll, setRaidAll] = useState(false);
   const t = r.totals;
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
@@ -46,8 +49,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const projects = [...r.projects].sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId))));
   const galleries = [...r.galleries].sort(sorter(sort, dir));
   const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.go({ view: "project", id, tab });
-  const decide = (e: typeof r.approvals[number]["expense"], a: ReturnType<typeof approvalActions>[number], b: Budget) => {
-    const out = applyApproval(e, a, b, { today, by: ctx.user ?? "Admin" });
+  const decide = (e: Expense, a: ApprovalAction, b: Budget, extras?: ApprovalExtras) => {
+    const out = applyApproval(e, a, b, approvalLog(ctx, extras));
     if (out.ok) ctx.apply(`${e.name}: ${a.label}`, out, "admin");
   };
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
@@ -159,25 +162,17 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
               const pb = budgetOf(project.project.budget, project.expenses);
               const over = (e.amount ?? 0) > pb.remaining;
               return (
-                <li key={e.id} className={confirming === e.id ? "is-confirming" : undefined}>
+                <li key={e.id}>
                   <button className="gp-queue-line" onClick={() => openProject(project.project.id, "spending")} title={e.justification || undefined}>
                     <span className="gp-cell-main gp-nowrap">{e.name}</span>
                     <span className="gp-cell-sub">{project.project.name}</span>
                   </button>
                   <b className={"gp-num gp-queue-amt" + (over ? " gp-cell-bad" : "")} title={pb.budget > 0 ? `${money(pb.remaining)} left in the budget` : "No budget set"}>{money(e.amount ?? 0)}</b>
-                  {confirming === e.id ? (
-                    <div className="gp-queue-confirm">
-                      <span className={"gp-cell-sub gp-impact" + (over ? " is-over" : "")}>{approveImpact(e.amount ?? 0, pb.remaining, pb.budget)}</span>
-                      <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Cancel</Button>
-                      {acts.filter((a) => a.key === "approve").map((a) => (
-                        <Button key={a.key} size="small" appearance="primary" autoFocus onClick={() => { setConfirming(undefined); decide(e, a, pb); }}>Approve {money(e.amount ?? 0)}</Button>
-                      ))}
-                    </div>
-                  ) : acts.length > 0 && (
+                  {acts.length > 0 && (
                     <span className="gp-queue-acts">
                       {acts.map((a) => (
                         <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "subtle"}
-                          onClick={() => a.key === "approve" ? setConfirming(e.id) : decide(e, a, pb)}>{a.label}</Button>
+                          onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name }) : decide(e, a, pb)}>{a.label}</Button>
                       ))}
                     </span>
                   )}
@@ -219,6 +214,13 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
       <footer className="gp-page-foot">
         <span>{saveText(ctx.save)}</span>
         <UndoLink ctx={ctx} />
+        {approving && (
+          <ApproveDialog expense={approving.expense} project={approving.project} users={ctx.users}
+            impact={approveImpact(approving.expense.amount ?? 0, approving.budget.remaining, approving.budget.budget)}
+            over={(approving.expense.amount ?? 0) > approving.budget.remaining}
+            onCancel={() => setApproving(undefined)}
+            onApprove={(x) => { decide(approving.expense, approving.action, approving.budget, x); setApproving(undefined); }} />
+        )}
       </footer>
     </div>
   );

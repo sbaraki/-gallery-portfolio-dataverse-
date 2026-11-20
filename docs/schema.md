@@ -146,21 +146,40 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_assignee | String (100) | Owner: the M365 user's display name (text mirror of the strategy's systemuser lookup; pickers list live `systemusers`) |
 
 ### muse_expense — a spend request against a project budget
+
+Fields follow the museum's approval template (docs/backlog.md): TITLE, TOTAL COST, PAYMENT METHOD, SOURCE OF FUNDS (IO),
+RATIONALE, OWNER, CATEGORY. Payment method, source of funds, owner and category are required on **new** requests by the
+app (`saveExpense`); Dataverse keeps them optional so older rows load.
+
 | Column | Type | Notes |
 |---|---|---|
-| muse_name | String (200) | Expense description |
+| muse_name | String (200) | TITLE |
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
-| muse_requestedby | Lookup → systemuser | |
-| muse_vendor | String (100) | |
-| muse_budgetline | Choice | Fabrication & casework, AV & media, Art handling & logistics, Interpretation & graphics, Insurance, Conservation, Other |
-| muse_amount | Currency | |
-| muse_expensedate | Date only | |
+| muse_amount | Currency | TOTAL COST ("spend up to") |
+| muse_paymentmethod | Choice | PAYMENT METHOD: PO (100000000) · P-Card (100000001) |
+| muse_sourceoffunds | String (100) | SOURCE OF FUNDS: the IO number as typed (shown as "IO: <number>") |
+| muse_justification | Memo | RATIONALE |
+| muse_assignee | String (100) | OWNER: display name. Not the submitter |
+| muse_spendowner | Lookup → systemuser | OWNER as a directory user, when picked from the directory |
+| muse_budgetline | Choice | CATEGORY (see muse_budgetline below) |
+| muse_requestedby | Lookup → systemuser | Who submitted it: the signed-in user, stamped on create |
+| muse_vendor | String (100) | Optional |
+| muse_expensedate | Date only | Needed by (optional) |
 | muse_expensestatus | Choice | Submitted / In review / Approved / Returned |
 | muse_approvalstep | Whole number | 0 Returned · 1 Submitted · 2 Approved. (The legacy standalone app wrote a longer 0-4 curator/director route.) |
-| muse_justification | Memo | |
-| muse_assignee | String (100) | Requester: the M365 user's display name (text mirror of the strategy's systemuser lookup) |
-| muse_decisiondate | Date only | Approval decision: when an admin approved it |
-| muse_decisionby | String (100) | Approval decision: who approved it |
+| muse_decisiondate | Date only | Approval: the day an admin approved it |
+| muse_decisionby | String (100) | Approval: who approved it (name) |
+| muse_approvedby | Lookup → systemuser | Approval: the approver as a directory user (their job title goes on the record) |
+| muse_approvedon | Date and time | Approval: the moment of approval |
+| muse_budgetreference | String (200) | Approval: the EO's budget coding, optional |
+| muse_decisionnote | Memo | Approval: the EO's note, optional |
+| muse_approvalcc | String (1000) | Approval: who else was told, "; "-separated |
+| muse_approvalrecordstatus | Choice | Approval record: Pending · Saved · Emailed · Failed (for the email step, not yet used) |
+| muse_recordsentat | Date and time | Approval record: when its email went (not yet used) |
+
+The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, and anyone who can
+see the request can download it. The app reads every approval column as optional: an environment whose schema
+predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.js`).
 
 ### muse_expenseline — an expense logged against an approved request
 | Column | Type | Notes |
@@ -237,7 +256,9 @@ column and any data in it; the next release then removes it from PROD.
 | muse_raidstatus | Open · In progress · Closed |
 | muse_priority | High · Medium · Low |
 | muse_expensestatus | Submitted · In review · Approved · Returned |
-| muse_budgetline | Fabrication & casework · AV & media · Art handling & logistics · Interpretation & graphics · Insurance · Conservation · Other |
+| muse_budgetline | Fabrication (100000000) · AVIT (100000001) · Graphics (100000003) · Other (100000006) · Base building (100000007) · Media production (100000008) · General supplies (100000009) · Licensing and translation (100000010) · Engagement (100000011). Retired, kept so old rows load: Art handling & logistics (100000002) · Insurance (100000004) · Conservation (100000005) |
+| muse_paymentmethod | PO (100000000) · P-Card (100000001) |
+| muse_approvalrecordstatus | Pending (100000000) · Saved (100000001) · Emailed (100000002) · Failed (100000003) |
 | muse_criterionstatus | Pending · Met · Not met · Waived |
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |

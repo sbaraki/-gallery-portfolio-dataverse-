@@ -159,12 +159,32 @@ export function approvalActions(e: Expense): ApprovalAction[] {
   return [];
 }
 
-export interface DecisionLog { today: ISODay; by: string }
+/** Who decided and when; an approval may also carry the EO's budget reference, a note and extra CCs. */
+export interface DecisionLog {
+  today: ISODay; by: string;
+  /** The approver's directory id and the moment of approval (ISO date-time). */
+  byId?: string; at?: string;
+  budgetReference?: string; note?: string;
+  /** Extra recipients, as the approver chose them ("RAM FIN; Madeleine Finlay"). */
+  cc?: string[];
+}
 
-/** Apply a decision. Approving logs the decision: who made it and when. */
+/** The approval stamp a decision log puts on a request. Empty extras are left off. */
+export function approvalStamp(log: DecisionLog): Partial<Expense> {
+  const cc = (log.cc ?? []).map((c) => c.trim()).filter(Boolean);
+  const out: Partial<Expense> = { decisionDate: log.today, decisionBy: log.by };
+  if (log.byId) out.approvedById = log.byId;
+  if (log.at) out.approvedOn = log.at;
+  if (log.budgetReference?.trim()) out.budgetReference = log.budgetReference.trim();
+  if (log.note?.trim()) out.decisionNote = log.note.trim();
+  if (cc.length) out.approvalCc = [...new Set(cc)].join("; ");
+  return out;
+}
+
+/** Apply a decision. Approving stamps the request: who, when, and anything the approver added. */
 export function applyApproval(e: Expense, action: ApprovalAction, budget: Budget, log?: DecisionLog): Changes {
   if (action.key === "approve") {
-    const set = { ...action.set, ...(log ? { decisionDate: log.today, decisionBy: log.by } : {}) };
+    const set = { ...action.set, ...(log ? approvalStamp(log) : {}) };
     if (action.set.status === ExpenseStatus.Approved && budget.budget > 0 && budget.committed + (e.amount ?? 0) > budget.budget) {
       // Allowed, but said out loud: committing past the budget makes the project Off track.
       return { ok: true, patches: [patchExpense(e, set)], creates: [], summary: [`${e.name} approved. Committed now exceeds the budget.`] };
@@ -179,20 +199,41 @@ const patchExpense = (e: Expense, set: Partial<Expense>): Patch => ({
   collection: "expenses", id: e.id, set, prev: Object.fromEntries(Object.keys(set).map((k) => [k, (e as unknown as Record<string, unknown>)[k]]))
 });
 
-export interface ExpenseInput { name: string; vendor?: string; budgetLine?: number; amount: number; date?: ISODay; justification?: string; assignee: string }
+/** A spending request, in the approval template's terms: Title (name), Total cost (amount), Payment method,
+ *  Source of funds (IO), Rationale (justification), Owner (assignee/ownerId) and Category (budgetLine). */
+export interface ExpenseInput {
+  name: string; amount: number; paymentMethod?: number; sourceOfFunds?: string; justification?: string;
+  assignee: string; ownerId?: string; budgetLine?: number;
+  vendor?: string; date?: ISODay;
+  /** Who is submitting: stamped on a new request only. */
+  requestedById?: string;
+}
 
-/** Create a request (Submitted, step 1) or edit one that isn't approved. */
+/** "IO: 1009093" and "1009093" are the same source of funds: keep the number. */
+export const cleanIo = (v: string | undefined) => v?.trim().replace(/^IO\s*[:#-]?\s*/i, "").trim() || undefined;
+
+/** Create a request (Submitted, step 1) or edit one that isn't approved. A new request needs every template field;
+ *  an older one raised before the template can still be edited without them. */
 export function saveExpense(existing: Expense | undefined, projectId: string, input: ExpenseInput, newId: () => string): Outcome {
-  if (!input.name.trim()) return { ok: false, reason: "Describe what the money is for." };
-  if (!input.assignee?.trim()) return { ok: false, reason: "Add a requester." };
-  if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
+  if (!input.name.trim()) return { ok: false, reason: "Give the request a title." };
+  if (!(input.amount > 0)) return { ok: false, reason: "Enter a total cost above zero." };
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
+  const template = !existing || existing.paymentMethod !== undefined || existing.sourceOfFunds !== undefined;
+  if (template && input.paymentMethod === undefined) return { ok: false, reason: "Choose a payment method." };
+  if (template && !cleanIo(input.sourceOfFunds)) return { ok: false, reason: "Enter the source of funds (IO)." };
+  if (!input.assignee?.trim()) return { ok: false, reason: "Add an owner." };
+  if (template && input.budgetLine === undefined) return { ok: false, reason: "Choose a category." };
   if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "Approved requests can't change. Raise a new one." };
   if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "In review. Return it to edit." };
-  const fields = { name: input.name.trim(), vendor: input.vendor?.trim() || undefined, budgetLine: input.budgetLine, amount: input.amount, date: input.date || undefined, justification: input.justification?.trim() || undefined, assignee: input.assignee.trim() };
+  const fields = {
+    name: input.name.trim(), amount: input.amount, paymentMethod: input.paymentMethod, sourceOfFunds: cleanIo(input.sourceOfFunds),
+    justification: input.justification?.trim() || undefined, assignee: input.assignee.trim(), ownerId: input.ownerId || undefined,
+    budgetLine: input.budgetLine, vendor: input.vendor?.trim() || undefined, date: input.date || undefined
+  };
   if (!existing) {
-    return { ok: true, patches: [], creates: [{ collection: "expenses", record: { id: newId(), projectId, ...fields, status: ExpenseStatus.Submitted, step: 1 } }],
-      summary: [`Request “${fields.name}” submitted.`] };
+    const record = { id: newId(), projectId, status: ExpenseStatus.Submitted, step: 1 } as Record<string, unknown> & { id: string };
+    for (const [k, v] of Object.entries({ ...fields, requestedById: input.requestedById || undefined })) if (v !== undefined) record[k] = v;
+    return { ok: true, patches: [], creates: [{ collection: "expenses", record }], summary: [`Request “${fields.name}” submitted.`] };
   }
   const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {

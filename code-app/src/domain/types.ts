@@ -74,10 +74,21 @@ export interface RaidItem {
 export interface Expense {
   id: string; name: string; projectId: string; vendor?: string; budgetLine?: number; amount?: number;
   date?: ISODay; status?: number; step?: number; justification?: string;
-  /** The member who raised the request (display name from the environment directory). */
+  /** The request's owner (display name from the environment directory). Not necessarily who submitted it. */
   assignee?: string;
-  /** The decision once an admin approves the request: who and when. */
+  /** The owner and the submitter as directory users (systemuser ids). */
+  ownerId?: string; requestedById?: string;
+  /** How it will be paid (PaymentMethod) and the internal order the money comes from, as typed. */
+  paymentMethod?: number; sourceOfFunds?: string;
+  /** The decision once an admin approves the request: who and when (date for lists, moment for the record). */
   decisionDate?: ISODay; decisionBy?: string;
+  approvedById?: string; approvedOn?: string;
+  /** What the approver added: budget coding, a note, and who else was told. */
+  budgetReference?: string; decisionNote?: string; approvalCc?: string;
+  /** The day the request was first raised (the row's created date; read-only). */
+  submittedOn?: ISODay;
+  /** The approval record's progress (ApprovalRecordStatus) and when its email went. */
+  recordStatus?: number; recordSentAt?: string;
 }
 
 export interface ExpenseLine {

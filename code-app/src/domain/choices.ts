@@ -72,7 +72,18 @@ export const PHASE_TYPE_LABEL: Record<number, string> = {
   [PhaseType.DesignDevelopment]: "Design development", [PhaseType.Implementation]: "Implementation",
   [PhaseType.Deinstall]: "Deinstall"
 };
+/** Cost categories (muse_budgetline), named as on the approval template. */
 export const BUDGET_LINE_LABEL: Record<number, string> = {
-  100000000: "Fabrication & casework", 100000001: "AV & media", 100000002: "Art handling & logistics",
-  100000003: "Interpretation & graphics", 100000004: "Insurance", 100000005: "Conservation", 100000006: "Other"
+  100000000: "Fabrication", 100000001: "AVIT", 100000002: "Art handling & logistics",
+  100000003: "Graphics", 100000004: "Insurance", 100000005: "Conservation", 100000006: "Other",
+  100000007: "Base building", 100000008: "Media production", 100000009: "General supplies",
+  100000010: "Licensing and translation", 100000011: "Engagement"
 };
+/** The categories a new request can pick, in the template's order. Art handling, Insurance and Conservation are
+ *  retired: old rows keep them (and still show their label), new requests can't choose them. */
+export const BUDGET_LINE_ORDER: number[] = [100000007, 100000001, 100000008, 100000000, 100000003, 100000009, 100000010, 100000011, 100000006];
+/** How a request will be paid. */
+export const PaymentMethod = { PO: 100000000, PCard: 100000001 } as const;
+export const PAYMENT_METHOD_LABEL: Record<number, string> = { [PaymentMethod.PO]: "PO", [PaymentMethod.PCard]: "P-Card" };
+/** Where an approval's paper trail has got to: the PDF saved on the request, then the email sent. */
+export const ApprovalRecordStatus = { Pending: 100000000, Saved: 100000001, Emailed: 100000002, Failed: 100000003 } as const;

@@ -104,7 +104,8 @@ for (const r of seed) {
         vendor: s(d.muse_vendor), budgetLine: n(d.muse_budgetline), amount: n(d.muse_amount),
         date: s(d.muse_expensedate), status: n(d.muse_expensestatus), step: n(d.muse_approvalstep),
         justification: s(d.muse_justification), assignee: s(d.muse_assignee),
-        decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby)
+        decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby),
+        paymentMethod: n(d.muse_paymentmethod), sourceOfFunds: s(d.muse_sourceoffunds)
       });
       break;
     case "muse_expenselines":

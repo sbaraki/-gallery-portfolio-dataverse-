@@ -63,13 +63,18 @@ export const EXPENSE_STATUS = {
 };
 
 export const BUDGET_LINE = {
-  100000000: "Fabrication & casework",
-  100000001: "AV & media",
+  100000000: "Fabrication",
+  100000001: "AVIT",
   100000002: "Art handling & logistics",
-  100000003: "Interpretation & graphics",
+  100000003: "Graphics",
   100000004: "Insurance",
   100000005: "Conservation",
-  100000006: "Other"
+  100000006: "Other",
+  100000007: "Base building",
+  100000008: "Media production",
+  100000009: "General supplies",
+  100000010: "Licensing and translation",
+  100000011: "Engagement"
 };
 
 /** Approval steps 1-4 (muse_approvalstep); 0 = returned / not in the process. */

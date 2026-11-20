@@ -4,7 +4,7 @@ import {
   Option, Textarea
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
-import { BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { saveExpense, saveLine, saveRaid } from "../domain/project.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
@@ -99,23 +99,32 @@ export function RaidDialog({ item, projectId, users, me, onCancel, onSave }: {
   );
 }
 
-export function ExpenseDialog({ expense, projectId, today, remaining, users, me, onCancel, onSave }: {
-  expense?: Expense; projectId: string; today: ISODay; remaining: number; users: User[]; me?: string;
+/** A spending request in the approval template's words and order: Title, Total cost, Payment method, Source of funds
+ *  (IO), Rationale, Owner, Category. Vendor and Needed by are optional extras after them. */
+export function ExpenseDialog({ expense, projectId, today, remaining, users, me, meId, onCancel, onSave }: {
+  expense?: Expense; projectId: string; today: ISODay; remaining: number; users: User[]; me?: string; meId?: string;
   onCancel(): void; onSave(label: string, c: Changes): void;
 }) {
   const [name, setName] = useState(expense?.name ?? "");
-  const [vendor, setVendor] = useState(expense?.vendor ?? "");
-  const [line, setLine] = useState<number | undefined>(expense?.budgetLine);
   const [amount, setAmount] = useState(expense?.amount ? String(expense.amount) : "");
-  const [date, setDate] = useState(expense?.date ?? today);
+  const [method, setMethod] = useState<number | undefined>(expense?.paymentMethod);
+  const [io, setIo] = useState(expense?.sourceOfFunds ?? "");
   const [why, setWhy] = useState(expense?.justification ?? "");
-  const [assignee, setAssignee] = useState(expense?.assignee ?? me ?? "");
+  const [owner, setOwner] = useState(expense?.assignee ?? me ?? "");
+  const [line, setLine] = useState<number | undefined>(expense?.budgetLine);
+  const [vendor, setVendor] = useState(expense?.vendor ?? "");
+  const [date, setDate] = useState(expense?.date ?? today);
   const [tried, setTried] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
   const n = Number(amount.replace(/[$,\s]/g, ""));
-  const out = useMemo(() => saveExpense(expense, projectId, { name, vendor, budgetLine: line, amount: n, date, justification: why, assignee }, () => tempId("exp")),
-    [expense, projectId, name, vendor, line, n, date, why, assignee]);
+  const ownerId = users.find((u) => u.name === owner)?.id ?? (owner === expense?.assignee ? expense?.ownerId : undefined);
+  const out = useMemo(() => saveExpense(expense, projectId, {
+    name, amount: n, paymentMethod: method, sourceOfFunds: io, justification: why, assignee: owner, ownerId, budgetLine: line, vendor, date,
+    requestedById: meId
+  }, () => tempId("exp")), [expense, projectId, name, n, method, io, why, owner, ownerId, line, vendor, date, meId]);
   const over = n > 0 && n > remaining;
+  // A retired category stays visible on the request that already has it; new picks come from the current list.
+  const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
@@ -123,25 +132,77 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
           <DialogBody>
             <DialogTitle>{expense ? "Edit request" : "New request"}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <Field label="Item" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+              <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two">
-                <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
-                <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} onChange={setLine} />
-              </div>
-              <div className="gp-two">
-                <Field label="Amount" required
+                <Field label="Total cost" required
                   validationState={over ? "warning" : undefined} validationMessage={over ? `Only ${money(remaining)} left` : undefined}>
                   <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
                 </Field>
+                <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
+              </div>
+              <Field label="Source of funds (IO)" required>
+                <Input value={io} onChange={(_, d) => setIo(d.value)} contentBefore="IO:" inputMode="numeric" />
+              </Field>
+              <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
+              <div className="gp-two">
+                <AssigneeField users={users} me={me} value={owner} onChange={setOwner} label="Owner" />
+                <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} order={categories} onChange={setLine} required />
+              </div>
+              <div className="gp-two">
+                <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
                 <Field label="Needed by"><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
               </div>
-              <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Requester" />
-              <Field label="Why"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
               {!out.ok && (tried || !!expense) && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
               <Button appearance="primary" type="submit">{expense ? "Save" : "Submit request"}</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/** What the approver adds when approving: all optional. */
+export interface ApprovalExtras { budgetReference?: string; note?: string; cc: string[] }
+
+/** Approve one request. The amount and its effect on the budget are the decision; a budget reference, a note and
+ *  extra people to tell are optional, and go on the approval record. */
+export function ApproveDialog({ expense, project, impact, over, users, onCancel, onApprove }: {
+  expense: Expense; project: string; impact: string; over: boolean; users: User[];
+  onCancel(): void; onApprove(x: ApprovalExtras): void;
+}) {
+  const [ref, setRef] = useState("");
+  const [note, setNote] = useState("");
+  const [cc, setCc] = useState("");
+  useReturnFocus();
+  const list = cc.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={(e) => { e.preventDefault(); onApprove({ budgetReference: ref, note, cc: list }); }}>
+          <DialogBody>
+            <DialogTitle>Approve {expense.name}?</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <p className="gp-dialog-sub">
+                {money(expense.amount ?? 0)} for {project}
+                {expense.assignee ? ` · owner ${expense.assignee}` : ""}
+                <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
+              </p>
+              <Field label="Budget reference" hint="For example VE27-03 (Feature – install)">
+                <Input value={ref} onChange={(_, d) => setRef(d.value)} />
+              </Field>
+              <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
+              <Field label="Also tell" hint="Names or mailboxes, separated by semicolons">
+                <Input value={cc} onChange={(_, d) => setCc(d.value)} list="gp-approve-people" />
+                <datalist id="gp-approve-people">{users.map((u) => <option key={u.id} value={u.name} />)}</datalist>
+              </Field>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel}>Cancel</Button>
+              <Button appearance="primary" type="submit">Approve {money(expense.amount ?? 0)}</Button>
             </DialogActions>
           </DialogBody>
         </form>

@@ -3,7 +3,7 @@ import {
   Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Link, MessageBar, MessageBarBody, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular, Edit20Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular, DocumentPdf16Regular, Edit20Regular } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
 import {
   BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
@@ -11,14 +11,16 @@ import {
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
   applyApproval, approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
-  type ProjectView
+  type ApprovalAction, type ProjectView
 } from "../domain/project.ts";
+import { hasRecord } from "../domain/approvalRecord.ts";
+import { approvalLog, downloadRecord } from "./approval.ts";
 import { gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
-import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
+import { ApproveDialog, ExpenseDialog, ExpenseLineDialog, RaidDialog, type ApprovalExtras } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
@@ -121,7 +123,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
           onSave={(l, c) => { ctx.apply(l, c, "member"); setRaidEdit(undefined); }} />
       )}
       {expEdit && (
-        <ExpenseDialog expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+        <ExpenseDialog expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
           remaining={view.budget.remaining - view.budget.inApproval}
           onCancel={() => setExpEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setExpEdit(undefined); }} />
       )}
@@ -270,15 +272,15 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
 function SpendingTab({ ctx, view, onEdit, onLog }: {
   ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
 }) {
-  const { data, today } = ctx;
+  const { data } = ctx;
   const b = view.budget;
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [confirming, setConfirming] = useState<string>(); // request id awaiting a second click on Approve
+  const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
   const toggleOpen = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const isAdmin = ctx.can("admin");
   const canLog = ctx.can("member", view.project.id);
-  const decide = (e: Expense, action: ReturnType<typeof approvalActions>[number]) =>
-    ctx.apply(`${e.name}: ${action.label}`, applyApproval(e, action, b, { today, by: ctx.user ?? "Admin" }), "admin");
+  const decide = (e: Expense, action: ApprovalAction, extras?: ApprovalExtras) =>
+    ctx.apply(`${e.name}: ${action.label}`, applyApproval(e, action, b, approvalLog(ctx, extras)), "admin");
   return (
     <>
       <section className="gp-panel gp-budgetstrip">
@@ -327,7 +329,7 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
               const { spent, over } = spentOf(e, data.expenseLines);
               return (
                 <Fragment key={e.id}>
-                  <TableRow className={"is-" + st + (confirming === e.id ? " is-confirming" : "")}>
+                  <TableRow className={"is-" + st}>
                     <TableCell>
                       <span className="gp-cell-main">
                         {(logging || lines.length > 0) && (
@@ -337,7 +339,7 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
                           </button>
                         )}
                         <span title={e.justification || undefined}>{e.name}</span>
-                        {e.assignee && <span className="gp-assignee" title={`Requested by ${e.assignee}`}>{e.assignee}</span>}
+                        {e.assignee && <span className="gp-assignee" title={`Owner: ${e.assignee}`}>{e.assignee}</span>}
                       </span>
                       <span className="gp-cell-sub">
                         {[
@@ -356,22 +358,19 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
                     <TableCell>
                       <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                       {e.decisionDate && <span className="gp-cell-sub">{fmtDay(e.decisionDate, true)}{e.decisionBy ? ` · ${e.decisionBy}` : ""}</span>}
-                      {confirming === e.id && <span className={"gp-cell-sub gp-impact" + ((e.amount ?? 0) > b.remaining ? " is-over" : "")}>{approveImpact(e.amount ?? 0, b.remaining, b.budget)}</span>}
                     </TableCell>
                     <TableCell><span className="gp-actions-cell">
-                      {confirming === e.id ? (
-                        <>
-                          <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Cancel</Button>
-                          {actions.filter((a) => a.key === "approve").map((a) => (
-                            <Button key={a.key} size="small" appearance="primary" autoFocus onClick={() => { setConfirming(undefined); decide(e, a); }}>Approve {money(e.amount ?? 0)}</Button>
-                          ))}
-                        </>
-                      ) : actions.map((a) => (
+                      {actions.map((a) => (
                         <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "secondary"}
-                          onClick={() => a.key === "approve" ? setConfirming(e.id) : decide(e, a)}>{a.label}</Button>
+                          onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a }) : decide(e, a)}>{a.label}</Button>
                       ))}
-                      {confirming !== e.id && logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); onLog({ expense: e }); }}>Log expense</Button>}
-                      {confirming !== e.id && editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
+                      {logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); onLog({ expense: e }); }}>Log expense</Button>}
+                      {editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
+                      {hasRecord(e) && (
+                        <Tooltip content="Approval record (PDF)" relationship="label">
+                          <Button size="small" appearance="subtle" icon={<DocumentPdf16Regular />} onClick={() => downloadRecord(ctx, e)} />
+                        </Tooltip>
+                      )}
                     </span></TableCell>
                   </TableRow>
                   {isOpen && lines.map((l) => (
@@ -404,6 +403,12 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
         </Table>
         {!view.expenses.length && <p className="gp-empty">No requests yet.</p>}
       </section>
+      {approving && (
+        <ApproveDialog expense={approving.expense} project={view.project.name} users={ctx.users}
+          impact={approveImpact(approving.expense.amount ?? 0, b.remaining, b.budget)} over={(approving.expense.amount ?? 0) > b.remaining}
+          onCancel={() => setApproving(undefined)}
+          onApprove={(x) => { decide(approving.expense, approving.action, x); setApproving(undefined); }} />
+      )}
     </>
   );
 }

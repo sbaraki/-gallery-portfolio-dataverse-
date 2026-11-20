@@ -2,10 +2,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ExpenseStatus, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
+import { ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
-  applyApproval, approvalActions, budgetOf, canLogExpenses, isRaidAlert, projectView, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
+  applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 import { rollup } from "../src/domain/portfolio.ts";
 
@@ -65,21 +65,50 @@ test("approval route: one admin decision per request, and approving logs it", ()
   assert.match(returned.summary[0], /returned/);
 });
 
-test("expense requests: validation, approved requests locked, returned ones resubmit on edit", () => {
-  assert.equal(saveExpense(undefined, "p", { name: "", amount: 10, assignee: "Avery Chen" }, id).ok, false);
-  assert.equal(saveExpense(undefined, "p", { name: "x", amount: 0, assignee: "Avery Chen" }, id).ok, false);
-  assert.equal(saveExpense(undefined, "p", { name: "x", amount: 10, assignee: " " }, id).ok, false, "a request without a requester is refused");
-  const created = saveExpense(undefined, "p", { name: "Lighting gels", amount: 6200, assignee: "Avery Chen" }, id);
+test("expense requests: the approval template's fields, approved requests locked, returned ones resubmit on edit", () => {
+  const full = { name: "Smudging honorarium", amount: 600, paymentMethod: PaymentMethod.PO, sourceOfFunds: "IO: 1009093", assignee: "Avery Chen", budgetLine: 100000011 };
+  assert.equal(saveExpense(undefined, "p", { ...full, name: "" }, id).ok, false);
+  assert.equal(saveExpense(undefined, "p", { ...full, amount: 0 }, id).ok, false);
+  assert.equal(saveExpense(undefined, "p", { ...full, assignee: " " }, id).ok, false, "a request without an owner is refused");
+  for (const missing of ["paymentMethod", "sourceOfFunds", "budgetLine"] as const) {
+    assert.equal(saveExpense(undefined, "p", { ...full, [missing]: undefined }, id).ok, false, `a new request needs ${missing}`);
+  }
+  assert.equal(saveExpense(undefined, "p", { ...full, sourceOfFunds: "IO: " }, id).ok, false, "an IO with no number is no IO");
+  const created = saveExpense(undefined, "p", { ...full, requestedById: "u-sub", ownerId: "u-own" }, id);
   assert.ok(created.ok);
-  assert.equal(created.creates[0].record.status, ExpenseStatus.Submitted);
-  assert.equal(created.creates[0].record.assignee, "Avery Chen");
+  const rec = created.creates[0].record;
+  assert.equal(rec.status, ExpenseStatus.Submitted);
+  assert.equal(rec.assignee, "Avery Chen");
+  assert.equal(rec.sourceOfFunds, "1009093", "the IO is stored as the number; the record adds the IO: prefix");
+  assert.equal(rec.requestedById, "u-sub", "the submitter is stamped on create");
+  assert.equal(rec.ownerId, "u-own");
+  assert.ok(!("vendor" in rec), "empty optional fields are left off");
   assert.match(created.summary[0], /submitted/, "created requests await one admin decision");
   const approved = data.expenses.find((e) => e.status === ExpenseStatus.Approved)!;
-  assert.equal(saveExpense(approved, approved.projectId, { name: approved.name, amount: approved.amount! + 1, assignee: approved.assignee ?? "Avery Chen" }, id).ok, false);
-  const returned = data.expenses.find((e) => e.status === ExpenseStatus.Returned)!;
-  const edit = saveExpense(returned, returned.projectId, { name: returned.name, amount: 5000, vendor: returned.vendor, budgetLine: returned.budgetLine, date: returned.date, justification: returned.justification, assignee: returned.assignee ?? "Avery Chen" }, id);
+  assert.equal(saveExpense(approved, approved.projectId, { ...full, name: approved.name, amount: approved.amount! + 1 }, id).ok, false);
+  // A request raised before the template can still be edited without the new fields.
+  const returned: Expense = { id: "old", name: "Old request", projectId: "p", amount: 900, status: ExpenseStatus.Returned, step: 0, assignee: "Avery Chen" };
+  const edit = saveExpense(returned, returned.projectId, { name: returned.name, amount: 5000, assignee: "Avery Chen" }, id);
   assert.ok(edit.ok);
   assert.equal(edit.patches[0].set.status, ExpenseStatus.Submitted);
+  assert.ok(!("requestedById" in edit.patches[0].set), "editing never changes who submitted it");
+  // Once a request has template fields, they stay required.
+  const tmpl: Expense = { ...returned, paymentMethod: PaymentMethod.PCard, sourceOfFunds: "1", budgetLine: 100000000 };
+  assert.equal(saveExpense(tmpl, "p", { name: "Old request", amount: 5000, assignee: "Avery Chen" }, id).ok, false);
+});
+
+test("IO numbers: the prefix is optional when typed", () => {
+  assert.equal(cleanIo("IO: 1009093"), "1009093");
+  assert.equal(cleanIo("io#1009093 "), "1009093");
+  assert.equal(cleanIo("1009093"), "1009093");
+  assert.equal(cleanIo("  "), undefined);
+});
+
+test("approval stamp: approver, moment, and only the extras given", () => {
+  const stamp = approvalStamp({ today: TODAY, by: "Michael Thome", byId: "u-eo", at: "2026-11-18T20:46:00.000Z",
+    budgetReference: " VE27-03 (Feature - Hockey) ", note: "", cc: ["RAM FIN", " Madeleine Finlay", "RAM FIN", ""] });
+  assert.deepEqual(stamp, { decisionDate: TODAY, decisionBy: "Michael Thome", approvedById: "u-eo", approvedOn: "2026-11-18T20:46:00.000Z",
+    budgetReference: "VE27-03 (Feature - Hockey)", approvalCc: "RAM FIN; Madeleine Finlay" });
 });
 
 test("expenses against a request: only approved ones accept lines; detail and owner are on record", () => {

@@ -12,7 +12,7 @@ const seed = read("../../data/seed.json");
 const model = read("../../schema/model.json");
 const portfolio = read("../../app/data/portfolio.json");
 /** Columns Dataverse keeps on every row; read for conflict checks, never written. */
-const SYSTEM_COLUMNS = new Set(["modifiedon"]);
+const SYSTEM_COLUMNS = new Set(["modifiedon", "createdon"]);
 
 /* Turn seed records into what the Web API returns: GUID primary keys, _x_value lookups. */
 function seedAsDataverse() {
@@ -254,4 +254,44 @@ test("retired schema stays retired: not in the model's relationships, not read o
     for (const q of Object.values(QUERIES)) assert.ok(!q.select.includes("_" + r.lookupLogical + "_value") || q.table !== r.referencing + "s", r.lookupLogical + " is still read");
     for (const m of Object.values(WRITE_MAP)) for (const [nav] of Object.values(m.lookups ?? {})) assert.notEqual(nav.toLowerCase(), r.lookupLogical, r.lookupLogical + " is still written");
   }
+});
+
+test("an environment without the approval-template columns still loads, and writes leave those columns out", async () => {
+  const { out } = seedAsDataverse();
+  const base = fakeClient(out);
+  // Dataverse answers 400 when a query names a column the table doesn't have.
+  const client = {
+    ...base,
+    async retrieveMultipleRecordsAsync(table, opts) {
+      if (table === "muse_expenses" && opts.select?.includes("muse_paymentmethod")) return { success: false, error: { status: 400, message: "Could not find a property named 'muse_paymentmethod'" } };
+      return base.retrieveMultipleRecordsAsync(table, opts);
+    },
+    writes: [],
+    async createRecordAsync(t, body) { this.writes.push(body); return { success: true, data: { muse_expenseid: "E-1" } }; },
+    async updateRecordAsync(t, id, body) { this.writes.push(body); return { success: true }; }
+  };
+  const warn = console.warn; console.warn = () => {};
+  try {
+    const adapter = createDataverseAdapter(client, { sleep: async () => {} });
+    const data = await adapter.load();
+    assert.ok(data.expenses.length > 0, "expenses still load");
+    assert.ok(data.missing.expenses.has("paymentMethod"));
+    await adapter.create("expenses", { name: "x", projectId: "p1", amount: 5, paymentMethod: 100000000, sourceOfFunds: "1" });
+    assert.deepEqual(Object.keys(client.writes[0]).sort(), ["muse_ProjectId@odata.bind", "muse_amount", "muse_name"].sort());
+    await adapter.update("expenses", "E-1", { approvedOn: "2026-11-20T18:00:00Z" });
+    assert.equal(client.writes.length, 1, "a patch of only missing columns sends nothing");
+  } finally { console.warn = warn; }
+});
+
+test("expenses read the template columns, the people as lookups, and the day the request was raised", () => {
+  const q = QUERIES.expenses.select;
+  for (const c of ["muse_paymentmethod", "muse_sourceoffunds", "muse_approvedon", "_muse_spendowner_value", "_muse_requestedby_value", "_muse_approvedby_value", "createdon"]) assert.ok(q.includes(c), c);
+  const p = toPortfolio({ ...Object.fromEntries(Object.keys(QUERIES).map((k) => [k, []])),
+    locations: [{ muse_locationid: "L1", muse_name: "L" }], galleries: [{ muse_galleryid: "G1", muse_name: "G", _muse_locationid_value: "L1" }],
+    projects: [{ muse_projectid: "P1", muse_name: "P", _muse_galleryid_value: "G1" }],
+    expenses: [{ muse_expenseid: "E1", muse_name: "x", _muse_projectid_value: "P1", _muse_approvedby_value: "U-9", muse_approvedon: "2026-11-20T18:00:00Z", createdon: "2026-11-18T15:00:00Z" }] });
+  assert.equal(p.expenses[0].approvedById, "u-9");
+  assert.equal(p.expenses[0].approvedOn, "2026-11-20T18:00:00Z");
+  assert.equal(p.expenses[0].submittedOn, "2026-11-18");
+  assert.deepEqual(toDataverse("expenses", { approvedById: "u-9" }), { "muse_ApprovedBy@odata.bind": "/systemusers(u-9)" });
 });

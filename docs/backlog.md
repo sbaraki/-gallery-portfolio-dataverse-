@@ -124,6 +124,25 @@ Not recommended: Dataverse's built-in SharePoint document management. It uses on
 5. 1.8 and 2.3, then 2.4.
 6. Parked until there's a service account: 1.9, and email notifications for assignments.
 
+## Progress
+
+**2026-11-20: the template and the record, without email (code on `main`; schema not yet deployed to DEV).**
+- ✅ 1.2 Schema in `schema/model.json`: the approval columns on `muse_expense`, `muse_spendowner` and `muse_approvedby` lookups, the
+  `muse_paymentmethod` and `muse_approvalrecordstatus` choices, and the new cost categories. The record status column is
+  `muse_approvalrecordstatus`, not `muse_recordstatus`: that name is already the global record-status choice. **Not added yet:**
+  the `muse_approvalrecord` file column, which waits for spike 0.1(b).
+- ✅ 1.2b Request form in template order (Title, Total cost, Payment method, Source of funds (IO), Rationale, Owner, Category),
+  with retired categories hidden. The submitter is stamped on create.
+- ✅ 1.3 `code-app/src/domain/approvalRecord.ts`. The status transitions wait until the email step exists.
+- ✅ 1.4 PDF in the browser (`code-app/src/ui/approvalPdf.ts`, pdf-lib, loaded on demand).
+- ✅ 1.5 Approve dialog with optional budget reference, note and CCs. It stamps the approver, their user id and the moment.
+- 🟡 1.6 Anyone who can see an approved request can download its record (PDF icon on the request). The PDF is built from
+  the request's locked approval fields each time. Keeping the file on the request, and "Try again", wait for 0.1.
+- 🟡 1.7 Approved requests can't be edited (`saveExpense`). The role-privilege lock waits for the file column.
+- ⏳ The email itself, and 0.1–0.3, need the connectors spike in DEV.
+
+The app reads every new column as optional, so it can be deployed before or after the schema without breaking.
+
 ## Verification
 
 - **Code:** `cd code-app && npm test` (record content, status transitions, approval stamping, lock-down), then `npm run typecheck` and `npm run build`, then root `npm run check`.

@@ -34,6 +34,7 @@ const ATTRIBUTE_TYPES = {
   memo: 'Microsoft.Dynamics.CRM.MemoAttributeMetadata',
   choice: 'Microsoft.Dynamics.CRM.PicklistAttributeMetadata',
   date: 'Microsoft.Dynamics.CRM.DateTimeAttributeMetadata',
+  datetime: 'Microsoft.Dynamics.CRM.DateTimeAttributeMetadata',
   int: 'Microsoft.Dynamics.CRM.IntegerAttributeMetadata',
   money: 'Microsoft.Dynamics.CRM.MoneyAttributeMetadata'
 };
@@ -56,6 +57,11 @@ function attributePayload(a) {
       break;
     case 'date':
       o.Format = 'DateOnly';
+      break;
+    case 'datetime':
+      // A moment (approval stamps): stored in UTC, shown in each user's time zone.
+      o.Format = 'DateAndTime';
+      o.DateTimeBehavior = { Value: 'UserLocal' };
       break;
     case 'int':
       o.MinValue = a.min ?? -2147483648;

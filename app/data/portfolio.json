@@ -1523,7 +1523,9 @@
       "step": 4,
       "assignee": "Marcus Webb",
       "decisionDate": "2026-03-16",
-      "decisionBy": "Exhibitions committee"
+      "decisionBy": "Exhibitions committee",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009093"
     },
     {
       "id": "ex-205-graphics",
@@ -1537,20 +1539,24 @@
       "step": 4,
       "assignee": "Avery Chen",
       "decisionDate": "2026-07-10",
-      "decisionBy": "N. Kapoor"
+      "decisionBy": "N. Kapoor",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009093"
     },
     {
       "id": "ex-205-rotate",
       "name": "Mid-run rotation · art handling",
       "projectId": "prj-205",
       "vendor": "Pace Installation Ltd",
-      "budgetLine": 100000002,
+      "budgetLine": 100000009,
       "amount": 3400,
       "date": "2026-11-16",
       "status": 100000000,
       "step": 1,
       "justification": "Swap three works on paper at the end of January.",
-      "assignee": "Marcus Webb"
+      "assignee": "Marcus Webb",
+      "paymentMethod": 100000001,
+      "sourceOfFunds": "1009093"
     },
     {
       "id": "ex-408i-av",
@@ -1565,7 +1571,9 @@
       "justification": "Four laser projectors and a distributed audio system for the special exhibition.",
       "assignee": "Jules Moreau",
       "decisionDate": "2026-10-05",
-      "decisionBy": "Exhibitions committee"
+      "decisionBy": "Exhibitions committee",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009117"
     },
     {
       "id": "ex-408m-case",
@@ -1579,19 +1587,23 @@
       "step": 4,
       "assignee": "Marcus Webb",
       "decisionDate": "2026-10-23",
-      "decisionBy": "N. Kapoor"
+      "decisionBy": "N. Kapoor",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009117"
     },
     {
       "id": "ex-408m-cons",
       "name": "Conservation treatment · three works",
       "projectId": "prj-408",
       "vendor": "In-house conservation lab",
-      "budgetLine": 100000005,
+      "budgetLine": 100000006,
       "amount": 8900,
       "date": "2026-11-03",
       "status": 100000001,
       "step": 3,
-      "assignee": "Elena Ortiz"
+      "assignee": "Elena Ortiz",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009117"
     },
     {
       "id": "ex-408m-dehum",
@@ -1603,7 +1615,9 @@
       "date": "2026-11-15",
       "status": 100000000,
       "step": 1,
-      "assignee": "Tom Nakamura"
+      "assignee": "Tom Nakamura",
+      "paymentMethod": 100000001,
+      "sourceOfFunds": "1009117"
     },
     {
       "id": "ex-408m-glass",
@@ -1616,7 +1630,9 @@
       "status": 100000003,
       "step": 0,
       "justification": "Returned: needs a second quote.",
-      "assignee": "Priya Raghavan"
+      "assignee": "Priya Raghavan",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009117"
     },
     {
       "id": "ex-e214-plinth",
@@ -1630,7 +1646,9 @@
       "step": 4,
       "assignee": "Marcus Webb",
       "decisionDate": "2026-05-25",
-      "decisionBy": "Exhibitions committee"
+      "decisionBy": "Exhibitions committee",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1008862"
     },
     {
       "id": "ex-e214-light",
@@ -1644,7 +1662,9 @@
       "step": 4,
       "assignee": "Jules Moreau",
       "decisionDate": "2026-07-06",
-      "decisionBy": "N. Kapoor"
+      "decisionBy": "N. Kapoor",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1008862"
     },
     {
       "id": "ex-e308-hw",
@@ -1658,21 +1678,25 @@
       "step": 4,
       "assignee": "Jules Moreau",
       "decisionDate": "2026-10-26",
-      "decisionBy": "Exhibitions committee"
+      "decisionBy": "Exhibitions committee",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009140"
     },
     {
       "id": "ex-e308-content",
       "name": "Media content production",
       "projectId": "prj-e308",
       "vendor": "Studio Meridian",
-      "budgetLine": 100000003,
+      "budgetLine": 100000008,
       "amount": 31500,
       "date": "2026-10-29",
       "status": 100000002,
       "step": 4,
       "assignee": "Avery Chen",
       "decisionDate": "2026-11-02",
-      "decisionBy": "N. Kapoor"
+      "decisionBy": "N. Kapoor",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009140"
     },
     {
       "id": "ex-e308-a11y",
@@ -1684,7 +1708,9 @@
       "date": "2026-11-13",
       "status": 100000001,
       "step": 2,
-      "assignee": "Avery Chen"
+      "assignee": "Avery Chen",
+      "paymentMethod": 100000001,
+      "sourceOfFunds": "1009140"
     },
     {
       "id": "ex-sga-case",
@@ -1698,7 +1724,9 @@
       "step": 4,
       "assignee": "Marcus Webb",
       "decisionDate": "2026-09-03",
-      "decisionBy": "N. Kapoor"
+      "decisionBy": "N. Kapoor",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009021"
     },
     {
       "id": "ex-sga-light",
@@ -1710,47 +1738,55 @@
       "date": "2026-11-10",
       "status": 100000001,
       "step": 2,
-      "assignee": "Jules Moreau"
+      "assignee": "Jules Moreau",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1009021"
     },
     {
       "id": "ex-vis-plant",
       "name": "Chilled-water plant & controls",
       "projectId": "prj-vis",
       "vendor": "Arcadia Mechanical",
-      "budgetLine": 100000006,
+      "budgetLine": 100000007,
       "amount": 112000,
       "date": "2026-08-20",
       "status": 100000002,
       "step": 4,
       "assignee": "Tom Nakamura",
       "decisionDate": "2026-08-24",
-      "decisionBy": "Exhibitions committee"
+      "decisionBy": "Exhibitions committee",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1007755"
     },
     {
       "id": "ex-vis-elec",
       "name": "Electrical distribution upgrade",
       "projectId": "prj-vis",
       "vendor": "Volta Electrical",
-      "budgetLine": 100000006,
+      "budgetLine": 100000007,
       "amount": 41500,
       "date": "2026-09-14",
       "status": 100000002,
       "step": 4,
       "assignee": "Tom Nakamura",
       "decisionDate": "2026-09-16",
-      "decisionBy": "N. Kapoor"
+      "decisionBy": "N. Kapoor",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1007755"
     },
     {
       "id": "ex-vis-comm",
       "name": "Commissioning engineer",
       "projectId": "prj-vis",
       "vendor": "Arcadia Mechanical",
-      "budgetLine": 100000006,
+      "budgetLine": 100000007,
       "amount": 14200,
       "date": "2026-11-10",
       "status": 100000000,
       "step": 1,
-      "assignee": "Tom Nakamura"
+      "assignee": "Tom Nakamura",
+      "paymentMethod": 100000000,
+      "sourceOfFunds": "1007755"
     }
   ],
   "expenseLines": [

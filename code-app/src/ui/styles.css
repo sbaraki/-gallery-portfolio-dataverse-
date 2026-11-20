@@ -636,7 +636,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-queue-why { max-width: 420px; }
 .gp-impact { font-weight: 600; color: var(--gp-text2); }
 .gp-impact.is-over { color: var(--gp-bad); }
-.gp-queue li.is-confirming { background: var(--gp-hover); }
 .gp-queue-acts { display: flex; gap: 6px; flex: none; }
 
 @media (max-width: 1000px) {
@@ -789,8 +788,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-msmark:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 /* Approving from the queue: the confirm step takes its own full-width line under the request. */
 .gp-queue li { flex-wrap: wrap; }
-.gp-queue-confirm { flex-basis: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 2px; }
-.gp-queue-confirm .gp-impact { margin-right: auto; }
 .gp-ms-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .gp-ms-list li { display: flex; align-items: center; gap: 8px; }
 .gp-ms-list li > span:nth-child(2) { flex: 1; min-width: 0; }

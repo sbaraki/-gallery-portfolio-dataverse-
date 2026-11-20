@@ -60,8 +60,15 @@ export const TABLES = {
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
   expenses: { entity: "muse_expense", set: "muse_expenses", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled expense)",
     fields: { vendor: ["muse_vendor", "text"], budgetLine: ["muse_budgetline", "int"], amount: ["muse_amount", "num"], date: ["muse_expensedate", "date"], status: ["muse_expensestatus", "int"], step: ["muse_approvalstep", "int"],
-      justification: ["muse_justification", "text"], assignee: ["muse_assignee", "text"], decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"] },
-    lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
+      justification: ["muse_justification", "text"], assignee: ["muse_assignee", "text"], decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"],
+      paymentMethod: ["muse_paymentmethod", "int"], sourceOfFunds: ["muse_sourceoffunds", "text"], approvedOn: ["muse_approvedon", "text"],
+      budgetReference: ["muse_budgetreference", "text"], decisionNote: ["muse_decisionnote", "text"], approvalCc: ["muse_approvalcc", "text"],
+      recordStatus: ["muse_approvalrecordstatus", "int"], recordSentAt: ["muse_recordsentat", "text"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"] },
+    /** When the row was created: the day the request was first submitted, for the approval record. */
+    created: "submittedOn",
+    // The approval template's columns (docs/backlog.md 1.2): an environment whose schema predates them still loads.
+    optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById"] },
   expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",
     fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"] },
     lookups: { expenseId: ["muse_ExpenseId", "expenses", "drop"] } },
@@ -85,12 +92,16 @@ const lookupColumn = (nav) => "_" + nav.toLowerCase() + "_value";
 const pkOf = (t) => t.entity + "id";
 const setOf = (parent) => (parent ? TABLES[parent].set : "systemusers");
 
-/** One query per table: the key first, then every mapped column, then lookups and the change stamp. */
-export const QUERIES = Object.fromEntries(Object.entries(TABLES).map(([k, t]) => [k, {
-  table: t.set,
-  select: [pkOf(t), "muse_name", ...Object.values(t.fields).map(([c]) => c), ...Object.values(t.lookups ?? {}).map(([nav]) => lookupColumn(nav)), "modifiedon"],
-  orderBy: t.order
-}]));
+/** The columns one table reads, leaving out the app fields in `skip` (columns the environment doesn't have yet). */
+function selectOf(t, skip = new Set()) {
+  return [pkOf(t), "muse_name",
+    ...Object.entries(t.fields).filter(([f]) => !skip.has(f)).map(([, [c]]) => c),
+    ...Object.entries(t.lookups ?? {}).filter(([f]) => !skip.has(f)).map(([, [nav]]) => lookupColumn(nav)),
+    ...(t.created ? ["createdon"] : []), "modifiedon"];
+}
+
+/** One query per table: the key first, then every mapped column, then lookups and the change stamps. */
+export const QUERIES = Object.fromEntries(Object.entries(TABLES).map(([k, t]) => [k, { table: t.set, select: selectOf(t), orderBy: t.order }]));
 
 /** App field -> Dataverse column, per collection; lookups bind through the navigation property to the parent's entity set. */
 export const WRITE_MAP = Object.fromEntries(Object.entries(TABLES).map(([k, t]) => [k, {
@@ -106,13 +117,14 @@ export const DATA_SOURCES_INFO = Object.fromEntries([
   ["systemusers", { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }]
 ]);
 
-/** App record/patch -> Dataverse body. Cleared fields (null or "") are sent as null; unknown keys are dropped. */
-export function toDataverse(collection, patch) {
+/** App record/patch -> Dataverse body. Cleared fields (null or "") are sent as null; unknown keys are dropped, and so
+ *  are fields in `skip` (columns this environment doesn't have yet). */
+export function toDataverse(collection, patch, skip) {
   const m = WRITE_MAP[collection];
   if (!m) throw new Error("Unknown collection " + collection);
   const body = {};
   for (const [k, v] of Object.entries(patch)) {
-    if (v === undefined) continue;
+    if (v === undefined || skip?.has(k)) continue;
     if (m.fields[k]) body[m.fields[k]] = v === "" ? null : v;
     else if (m.lookups && m.lookups[k]) {
       const [nav, set] = m.lookups[k];
@@ -141,6 +153,7 @@ export function toPortfolio(raw) {
         rec[f] = v && known ? v : undefined;
       }
       if (orphan) { out.dropped++; continue; }
+      if (t.created) rec[t.created] = date(r.createdon);
       if (typeof r.modifiedon === "string") stamps[rec.id] = r.modifiedon;
       list.push(rec);
     }
@@ -246,16 +259,28 @@ export async function listSystemUsers(client, { timeoutMs = 30000, sleep } = {})
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Read every table in parallel and map them. */
+/** Read every table in parallel and map them. `missing` lists, per collection, the optional fields this environment
+ *  doesn't have yet: a table with newer columns that fails to read is read again without them. */
 export async function loadPortfolio(client, { timeoutMs = 90000, sleep } = {}) {
   const keys = Object.keys(QUERIES);
-  const results = await Promise.all(keys.map((k) => readAll(client, QUERIES[k], { timeoutMs, sleep }).catch((err) => {
+  const missing = {};
+  const read = (k) => readAll(client, QUERIES[k], { timeoutMs, sleep }).catch((err) => {
+    const optional = TABLES[k].optional;
+    if (!optional?.length || err.accessDenied) throw err;
+    const skip = new Set(optional);
+    return readAll(client, { ...QUERIES[k], select: selectOf(TABLES[k], skip) }, { timeoutMs, sleep }).then((rows) => {
+      missing[k] = skip;
+      console.warn("[gallery-portfolio] " + QUERIES[k].table + ": reading without its newer columns (deploy the schema to add them)");
+      return rows;
+    }, () => { throw err; });
+  });
+  const results = await Promise.all(keys.map((k) => read(k).catch((err) => {
     if (!OPTIONAL_TABLES.has(k)) throw err;
     // Admin-only and not-yet-deployed tables both land here; neither stops the portfolio loading.
     if (!err.accessDenied) console.warn("[gallery-portfolio] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
     return [];
   })));
-  return toPortfolio(Object.fromEntries(keys.map((k, i) => [k, results[i]])));
+  return Object.assign(toPortfolio(Object.fromEntries(keys.map((k, i) => [k, results[i]]))), { missing });
 }
 
 /**
@@ -297,6 +322,8 @@ export async function readVersions(client, collection, ids, { timeoutMs = 30000,
  */
 export function createDataverseAdapter(client, { timeoutMs = 90000, before, sleep } = {}) {
   const ready = async () => { if (before) await before(); };
+  /** Columns the last load found missing: writes leave them out rather than fail. */
+  let missing = {};
   /** "gateCriteria" -> "gate criteria", "projects" -> "project" for messages. */
   const noun = (collection) => collection.replace(/ies$/, "y").replace(/s$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
   return {
@@ -305,20 +332,21 @@ export function createDataverseAdapter(client, { timeoutMs = 90000, before, slee
     async load() {
       await ready();
       const data = await loadPortfolio(client, { timeoutMs, sleep });
+      missing = data.missing;
       if (data.dropped) console.warn("[gallery-portfolio] skipped " + data.dropped + " row(s) whose parent record is inactive or not readable");
       return data;
     },
     async create(collection, record) {
       await ready();
       const m = WRITE_MAP[collection];
-      const res = await call(() => client.createRecordAsync(m.table, toDataverse(collection, record)), { what: "Creating the " + noun(collection), timeoutMs, write: true, sleep });
+      const res = await call(() => client.createRecordAsync(m.table, toDataverse(collection, record, missing[collection])), { what: "Creating the " + noun(collection), timeoutMs, write: true, sleep });
       const newId = res.data && (res.data[m.pk] ?? res.data.id);
       return newId ? { id: String(newId).toLowerCase() } : null;
     },
     async update(collection, recordId, patch) {
       await ready();
       const m = WRITE_MAP[collection];
-      const body = toDataverse(collection, patch);
+      const body = toDataverse(collection, patch, missing[collection]);
       if (!Object.keys(body).length) return;
       await call(() => client.updateRecordAsync(m.table, recordId, body), { what: "Saving the " + noun(collection), timeoutMs, write: true, sleep });
     },

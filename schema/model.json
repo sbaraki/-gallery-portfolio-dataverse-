@@ -154,15 +154,15 @@
     },
     {
       "name": "muse_budgetline",
-      "display": "Budget line",
+      "display": "Category",
       "options": [
         [
           100000000,
-          "Fabrication & casework"
+          "Fabrication"
         ],
         [
           100000001,
-          "AV & media"
+          "AVIT"
         ],
         [
           100000002,
@@ -170,7 +170,7 @@
         ],
         [
           100000003,
-          "Interpretation & graphics"
+          "Graphics"
         ],
         [
           100000004,
@@ -183,6 +183,62 @@
         [
           100000006,
           "Other"
+        ],
+        [
+          100000007,
+          "Base building"
+        ],
+        [
+          100000008,
+          "Media production"
+        ],
+        [
+          100000009,
+          "General supplies"
+        ],
+        [
+          100000010,
+          "Licensing and translation"
+        ],
+        [
+          100000011,
+          "Engagement"
+        ]
+      ]
+    },
+    {
+      "name": "muse_paymentmethod",
+      "display": "Payment method",
+      "options": [
+        [
+          100000000,
+          "PO"
+        ],
+        [
+          100000001,
+          "P-Card"
+        ]
+      ]
+    },
+    {
+      "name": "muse_approvalrecordstatus",
+      "display": "Approval record status",
+      "options": [
+        [
+          100000000,
+          "Pending"
+        ],
+        [
+          100000001,
+          "Saved"
+        ],
+        [
+          100000002,
+          "Emailed"
+        ],
+        [
+          100000003,
+          "Failed"
         ]
       ]
     },
@@ -630,7 +686,7 @@
         },
         {
           "schemaName": "muse_budgetline",
-          "displayName": "Budget line",
+          "displayName": "Category",
           "type": "choice",
           "optionSet": "muse_budgetline"
         },
@@ -659,7 +715,7 @@
         },
         {
           "schemaName": "muse_justification",
-          "displayName": "Justification",
+          "displayName": "Rationale",
           "type": "memo",
           "maxLength": 2000
         },
@@ -676,10 +732,60 @@
         },
         {
           "schemaName": "muse_assignee",
-          "displayName": "Requester",
+          "displayName": "Owner",
           "type": "string",
           "maxLength": 100,
-          "description": "The member who raised the request (name from the environment's M365 directory)."
+          "description": "The person who owns the spend (name from the environment's M365 directory). Not the submitter: that is Requested by."
+        },
+        {
+          "schemaName": "muse_paymentmethod",
+          "displayName": "Payment method",
+          "type": "choice",
+          "optionSet": "muse_paymentmethod"
+        },
+        {
+          "schemaName": "muse_sourceoffunds",
+          "displayName": "Source of funds (IO)",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The internal order the spend comes from, typed by the requester."
+        },
+        {
+          "schemaName": "muse_approvedon",
+          "displayName": "Approved on",
+          "type": "datetime",
+          "description": "When the EO approved the request (date and time)."
+        },
+        {
+          "schemaName": "muse_budgetreference",
+          "displayName": "Budget reference",
+          "type": "string",
+          "maxLength": 200,
+          "description": "The EO's budget coding, given at approval (optional)."
+        },
+        {
+          "schemaName": "muse_decisionnote",
+          "displayName": "Approval note",
+          "type": "memo",
+          "maxLength": 2000
+        },
+        {
+          "schemaName": "muse_approvalcc",
+          "displayName": "Approval CC",
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Who else the approval email went to, as the approver chose them."
+        },
+        {
+          "schemaName": "muse_approvalrecordstatus",
+          "displayName": "Approval record",
+          "type": "choice",
+          "optionSet": "muse_approvalrecordstatus"
+        },
+        {
+          "schemaName": "muse_recordsentat",
+          "displayName": "Approval email sent",
+          "type": "datetime"
         }
       ]
     },
@@ -988,6 +1094,26 @@
       "lookupSchemaName": "muse_RequestedBy",
       "lookupLogical": "muse_requestedby",
       "lookupDisplay": "Requested by",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_systemuser_expense_spendowner",
+      "referenced": "systemuser",
+      "referencing": "muse_expense",
+      "lookupSchemaName": "muse_SpendOwner",
+      "lookupLogical": "muse_spendowner",
+      "lookupDisplay": "Owner (user)",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_systemuser_expense_approvedby",
+      "referenced": "systemuser",
+      "referencing": "muse_expense",
+      "lookupSchemaName": "muse_ApprovedBy",
+      "lookupLogical": "muse_approvedby",
+      "lookupDisplay": "Approved by",
       "required": false,
       "cascade": false
     },
