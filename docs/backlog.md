@@ -126,7 +126,7 @@ Not recommended: Dataverse's built-in SharePoint document management. It uses on
 
 ## Progress
 
-**2026-11-20: the template and the record, without email (code on `main`; schema not yet deployed to DEV).**
+**2026-11-20: the template and the record, without email.**
 - ✅ 1.2 Schema in `schema/model.json`: the approval columns on `muse_expense`, `muse_spendowner` and `muse_approvedby` lookups, the
   `muse_paymentmethod` and `muse_approvalrecordstatus` choices, and the new cost categories. The record status column is
   `muse_approvalrecordstatus`, not `muse_recordstatus`: that name is already the global record-status choice. **Not added yet:**
@@ -156,6 +156,9 @@ The app reads every new column as optional, so it can be deployed before or afte
 - ⏳ 0.3: the shared mailbox is a constant (`APPROVALS_INBOX`), because the value is the same in DEV and PROD.
   The environment variable and the PROD connection reference come with the first PROD release that has the connector.
 - ⏳ 1.7 role-privilege lock on the file column.
+- ✅ DEV: the app (with the Outlook connector) and the schema are deployed, and the new columns, choices and
+  relationships are in the `dataversepmo` solution. The player's Outlook consent prompt shows Allow enabled.
+  **Still to do in DEV:** allow the connection, approve one test request, and check the `[DEV]` email in the shared mailbox.
 
 ## Verification
 
