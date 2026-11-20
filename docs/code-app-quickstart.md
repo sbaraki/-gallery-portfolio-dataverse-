@@ -42,8 +42,11 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
    lookups); a role with read only gets a clear "access denied" toast and the change is rolled back.
 6. Local dev loop: `npm run dev` in `code-app/` (http://127.0.0.1:3000/, sample data in a
    plain tab) or `pac code run` for live connections.
-7. Publish: `npm run push` — builds `dist/`, then runs the npm-based Power Apps CLI
-   (`pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`) and prints the play URL.
+7. Publish: `npm run push` — builds `dist/`, then runs the npm-based Power Apps CLI (`pa app push`), which
+   updates the existing app (`power.config.json` `appId`) in place and prints the play URL. The very first
+   publish uses `npm run push:first` (adds `--solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92` so the app
+   lands in dataversepmo); that lookup needs a Dataverse token the CLI is refused under conditional access,
+   so updates skip it.
    The push also publishes `power.config.json`'s `appSettings`: the purple Power Apps header above
    the app is **hidden by default** (`appSettings.showHeader` is `false`).
    `npx -y @microsoft/power-apps-cli app set-setting --show-header true` (then push) shows it again;

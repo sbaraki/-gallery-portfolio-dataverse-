@@ -26,7 +26,8 @@ npm install        # once
 npm run dev        # http://127.0.0.1:3000 — sample data, hot reload
 npm test           # node --test: stage-gate rules + Dataverse mapping (+ dist layout once built)
 npm run build      # tsc + vite build -> dist/ (power.config.json buildPath)
-npm run push       # build + `pa app push` to DEV, into the dataversepmo solution
+npm run push       # build + `pa app push`: updates the existing DEV app in place (already in dataversepmo)
+npm run push:first # first publish only: also adds the app to the dataversepmo solution (--solution-id)
 ```
 
 URL parameters for checking by hand: `?role=member` (read-only view), `?today=2026-11-18` (pin the date the rules use).
@@ -90,7 +91,12 @@ signed-in user is treated as admin; a UI check is never the security boundary (D
 
 Associating the app with the **dataversepmo** solution is a portal step:
 make.powerapps.com → **Solutions** → **dataverse-pmo** → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
-(or `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`).
+(or `npm run push:first`, i.e. `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`).
+
+Why two scripts: `--solution-id` makes the CLI look the solution up in the DEV org, which needs a Dataverse
+token. Conditional access refuses that token to the CLI ("sign-in session has expired ... non-interactive"),
+while the Power Apps token works. The app (`power.config.json` `appId`) is already a dataversepmo component,
+so `npm run push` skips the lookup and updates it in place; it stays in the solution.
 
 ## Wiring Dataverse data
 
