@@ -63,6 +63,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.3.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-11-20",
+      "solution": "dataversepmo",
+      "version": "1.0.4.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "a15b8fa",
+      "package": "alm/out/dataversepmo_1_0_4_0_managed.zip",
+      "sha256": "c042d9de8fecfbed7ac892360f1b9fdb71fa2df3e043c72e0358f49c7bb5a86f",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.4.0 True",
+      "notes": "muse_assignee on muse_gatecriterion + muse_milestone; Assign menu in the roadmap side panel and Plan tab; side panel reuses the project page editors and dialogs (edit gate/phase/gallery/project, RAID inline)"
     }
   ]
 }
