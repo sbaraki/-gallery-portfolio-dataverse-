@@ -77,6 +77,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.4.0 True",
       "notes": "muse_assignee on muse_gatecriterion + muse_milestone; Assign menu in the roadmap side panel and Plan tab; side panel reuses the project page editors and dialogs (edit gate/phase/gallery/project, RAID inline)"
+    },
+    {
+      "date": "2026-11-20",
+      "solution": "dataversepmo",
+      "version": "1.0.5.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "517cc07",
+      "package": "alm/out/dataversepmo_1_0_5_0_managed.zip",
+      "sha256": "1fbf0673ff6de40716e745ecbe0a84e847482b8999ebb0a28ebb12d07517f266",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.5.0 True",
+      "notes": "Roadmap drill-down filters (site/gallery/project, in link + remembered), quieter rows, Legend, shorter gate cards"
     }
   ]
 }
