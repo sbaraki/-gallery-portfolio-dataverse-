@@ -21,6 +21,8 @@ erDiagram
     systemuser |o--o{ muse_gate : "owns"
     systemuser |o--o{ muse_raiditem : "owns"
     systemuser |o--o{ muse_expense : "requests"
+    muse_project ||--o{ muse_projectmember : "team"
+    systemuser |o--o{ muse_projectmember : "assigned as"
 ```
 
 ## Operating model
@@ -199,11 +201,21 @@ roadmap timeline. Standalone: no lookups. Not yet used by the working-day arithm
 
 ### muse_plantemplate — a reusable phase plan
 Saved by a planner from a project's plan (**Save as template**), listed under **Settings → Plan templates**, and
-offered when creating a project. Standalone: no lookups; projects made from it are copies.
+offered when creating a project. Standalone: no lookups; projects made from it are copies. Admins only: members have no access, and the app uses that to tell the roles apart ([security](security.md#how-the-app-knows-your-role)).
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | e.g. "Travelling show" |
 | muse_definition | Multiline (100000) | JSON `{ version, phases: [{ type, name, days, approver?, requirements[] }] }` — lengths in Mon–Fri days; no dates, statuses or decisions. Read tolerantly (code-app/src/domain/templates.ts) |
+
+### muse_projectmember — a person assigned to a project
+Admins manage it on the project's **Team** tab. Members can change a project's work (RAID items, spending requests,
+expenses, milestones) only when they have a row here ([security](security.md)).
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | The person's display name (a mirror for showing the team) |
+| muse_projectid | Lookup → muse_project | Required, cascade delete |
+| muse_userid | Lookup → systemuser | The Dataverse user: what access checks match. Remove-link if the user is deleted. Seeded rows have none and match by name |
+| muse_projectrole | Choice | muse_projectrole: Project lead / Team member |
 
 ## Global choices
 
@@ -221,6 +233,7 @@ offered when creating a project. Standalone: no lookups; projects made from it a
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
 | muse_keydatetype | Closure (100000000) · Holiday (100000001) · Special event (100000002) · Other (100000003) |
+| muse_projectrole | Project lead (100000000) · Team member (100000001) |
 
 All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
 
@@ -236,4 +249,4 @@ All choice values start at 100000000 (the safe custom range, above Microsoft's r
 ## Deliberate exclusions (MVP)
 
 - No rollup columns yet (gallery progress could aggregate its projects).
-- No security roles yet (DEV testing with System Customizer).
+- Security: two roles (Gallery Portfolio Admin / Member) from `schema/security.json`; auditing on for every table (`auditAllTables`). See [security.md](security.md).

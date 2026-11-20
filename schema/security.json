@@ -1,0 +1,29 @@
+{
+  "$comment": "Who can do what, enforced by Dataverse. Source of truth for scripts/ensure-security.ps1 (via scripts/security-plan.mjs). Every privilege is Organization depth ('Global'): access is decided per table here, and per project inside the app (members edit only projects they are assigned to). See docs/security.md.",
+  "baseRole": "App Opener",
+  "adminProbeTable": "muse_plantemplate",
+  "roles": {
+    "admin": {
+      "name": "Gallery Portfolio Admin",
+      "description": "Gallery Portfolio: manages sites, galleries, projects, schedules, gates, budgets, spending approvals and who is assigned to each project. Pair with App Opener.",
+      "grants": {
+        "*": ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"]
+      },
+      "extra": ["prvReadUser"]
+    },
+    "member": {
+      "name": "Gallery Portfolio Member",
+      "description": "Gallery Portfolio: reads the whole portfolio; on assigned projects logs RAID items, raises spending requests, records expenses and ticks milestones. Cannot delete. Pair with App Opener.",
+      "grants": {
+        "*": ["Read"],
+        "muse_plantemplate": [],
+        "muse_project": ["Read", "AppendTo"],
+        "muse_raiditem": ["Read", "Create", "Write", "Append"],
+        "muse_expense": ["Read", "Create", "Write", "Append", "AppendTo"],
+        "muse_expenseline": ["Read", "Create", "Write", "Append"],
+        "muse_milestone": ["Read", "Write"]
+      },
+      "extra": ["prvReadUser"]
+    }
+  }
+}

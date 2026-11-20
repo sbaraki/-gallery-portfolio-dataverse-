@@ -1,0 +1,59 @@
+/* The security roles (schema/security.json, resolved by scripts/security-plan.mjs) match what the app does:
+ * every table is covered, members do only member work and never delete, and the admin probe holds. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { planRoles } from "../../scripts/security-plan.mjs";
+import { ADMIN_PROBE, TABLES } from "../src/dataverse.js";
+
+const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
+const model = read("../../schema/model.json");
+const security = read("../../schema/security.json");
+const roles = planRoles(model, security);
+const role = (k) => roles.find((r) => r.key === k);
+
+test("both roles cover every table in the model", () => {
+  for (const r of roles) assert.deepEqual(Object.keys(r.byTable).sort(), model.tables.map((t) => t.schemaName).sort(), r.name);
+});
+
+test("members change only project work: RAID, spending requests, expenses, milestones", () => {
+  const writable = Object.entries(role("member").byTable).filter(([, a]) => a.includes("Create") || a.includes("Write")).map(([t]) => t).sort();
+  assert.deepEqual(writable, ["muse_expense", "muse_expenseline", "muse_milestone", "muse_raiditem"]);
+  for (const t of ["muse_project", "muse_phase", "muse_gate", "muse_gatecriterion", "muse_gatedecisionlog", "muse_projectmember", "muse_location", "muse_gallery", "muse_keydate"]) {
+    assert.deepEqual(role("member").byTable[t].filter((a) => a !== "Read" && a !== "AppendTo"), [], t + " is admin-only to change");
+  }
+});
+
+test("a member's creates can attach to their parents (Append on the child, AppendTo on the parent)", () => {
+  const m = role("member").byTable;
+  for (const [child, parent] of [["muse_raiditem", "muse_project"], ["muse_expense", "muse_project"], ["muse_expenseline", "muse_expense"]]) {
+    assert.ok(m[child].includes("Append"), child + " Append");
+    assert.ok(m[parent].includes("AppendTo"), parent + " AppendTo");
+  }
+});
+
+test("the app's admin probe is the table only admins can read", () => {
+  assert.equal(TABLES[ADMIN_PROBE].entity, security.adminProbeTable);
+  assert.deepEqual(role("member").byTable[security.adminProbeTable], []);
+  assert.ok(role("admin").byTable[security.adminProbeTable].includes("Read"));
+});
+
+test("privilege names follow Dataverse's prv<Action><table> and both roles can read people", () => {
+  for (const r of roles) {
+    assert.ok(r.privileges.every((p) => /^prv(Create|Read|Write|Delete|Append|AppendTo|Assign|Share)muse_\w+$|^prvReadUser$/.test(p.name)), r.name);
+    assert.ok(r.privileges.some((p) => p.name === "prvReadUser"));
+    assert.ok(r.privileges.every((p) => p.depth === "Global"));
+  }
+});
+
+test("an unsound plan is refused before it reaches Dataverse", () => {
+  const bad = structuredClone(security);
+  bad.roles.member.grants.muse_raiditem = ["Read", "Delete"];
+  assert.throws(() => planRoles(model, bad), /never delete/);
+  const probe = structuredClone(security);
+  probe.roles.member.grants.muse_plantemplate = ["Read"];
+  assert.throws(() => planRoles(model, probe), /admin probe/);
+  const typo = structuredClone(security);
+  typo.roles.member.grants.muse_raidtiem = ["Read"];
+  assert.throws(() => planRoles(model, typo), /not in model.json/);
+});

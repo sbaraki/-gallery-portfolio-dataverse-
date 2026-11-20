@@ -76,6 +76,8 @@ Two independent tracks:
 | Deploy schema to DEV (also packages into the `dataverse-pmo` solution) | `.\scripts\deploy-schema.ps1` (defaults to DEV via `-Env`; PROD refused) |
 | Environments | DEV `https://ts-htg-project-dev.crm3.dynamics.com` (all scripts target DEV only) · PROD `https://exhibitions.crm3.dynamics.com` (managed; released only by `scripts/release.ps1`) — see `docs/deployment-guide.md#environments` |
 | Seed DEV demo data | `.\scripts\seed-data.ps1` |
+| Security roles + auditing in DEV (from `schema/security.json`; idempotent, packages the roles into the solution) | `.\scripts\ensure-security.ps1` |
+| Give people access: Entra groups → group teams → roles (DEV default; PROD with `-Env prod -AllowProduction`) — see `docs/security.md` | `.\scripts\setup-access.ps1 -AdminGroupId <id> -MemberGroupId <id>` |
 | Verify an environment step by step | `.\scripts\verify-env.ps1` (DEV default; `-Env prod -AllowProduction` for read-only PROD; `-ExpectOrgId <guid>` pins the org) |
 | Package schema into the solution (publisher `muse` + solution `dataverse-pmo` + components) | `.\scripts\ensure-solution.ps1` (idempotent; deploy-schema.ps1 runs both phases) |
 | Start the browser bridge (when the Dataverse CLI is blocked) | `node tools/browser-bridge/server.cjs`, inject `tab.js` in a signed-in tab on the org origin, `export GP_BRIDGE_TOKEN=<token>` — see `tools/browser-bridge/README.md` |
@@ -93,6 +95,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/roadmap.ts    roadmap rows + time scale (pure)
   src/domain/setup.ts      create/shape projects, phase plans, gates, criteria, sites, galleries (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
+  src/domain/access.ts     roles, project teams, who may apply a change (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
   src/domain/templates.ts  plan templates: save from a project, read tolerantly, apply to a new project (pure, tested)
   src/dataverse.js         Dataverse adapter (12 muse_ tables), Node-tested with a fake SDK client
@@ -111,7 +114,8 @@ app/                       legacy standalone Gantt app, zero-dependency (see app
   data/portfolio.json      GENERATED from data/seed.json — do not hand-edit
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
-schema/model.json          single source of truth for the Dataverse schema (12 choices, 13 tables, 15 rels)
+schema/model.json          single source of truth for the Dataverse schema (13 choices, 14 tables, 17 rels)
+schema/security.json       the two security roles' privileges (resolved and checked by scripts/security-plan.mjs)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script
 scripts/api.ps1            Web API transport: browser bridge when GP_BRIDGE_TOKEN is set, else the Dataverse CLI

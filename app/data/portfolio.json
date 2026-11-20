@@ -1997,5 +1997,98 @@
       "date": "2027-04-30",
       "status": 100000000
     }
+  ],
+  "projectMembers": [
+    {
+      "id": "pm-408-priya",
+      "name": "Priya Raghavan",
+      "projectId": "prj-408",
+      "userId": "u-priya",
+      "role": 100000000
+    },
+    {
+      "id": "pm-408-avery",
+      "name": "Avery Chen",
+      "projectId": "prj-408",
+      "userId": "u-avery",
+      "role": 100000001
+    },
+    {
+      "id": "pm-408-jules",
+      "name": "Jules Moreau",
+      "projectId": "prj-408",
+      "userId": "u-jules",
+      "role": 100000001
+    },
+    {
+      "id": "pm-408-sana",
+      "name": "Sana Iqbal",
+      "projectId": "prj-408",
+      "userId": "u-sana",
+      "role": 100000001
+    },
+    {
+      "id": "pm-e308-jules",
+      "name": "Jules Moreau",
+      "projectId": "prj-e308",
+      "userId": "u-jules",
+      "role": 100000000
+    },
+    {
+      "id": "pm-e308-marcus",
+      "name": "Marcus Webb",
+      "projectId": "prj-e308",
+      "userId": "u-marcus",
+      "role": 100000001
+    },
+    {
+      "id": "pm-205-avery",
+      "name": "Avery Chen",
+      "projectId": "prj-205",
+      "userId": "u-avery",
+      "role": 100000000
+    },
+    {
+      "id": "pm-205-elena",
+      "name": "Elena Ortiz",
+      "projectId": "prj-205",
+      "userId": "u-elena",
+      "role": 100000001
+    },
+    {
+      "id": "pm-e214-marcus",
+      "name": "Marcus Webb",
+      "projectId": "prj-e214",
+      "userId": "u-marcus",
+      "role": 100000000
+    },
+    {
+      "id": "pm-e214-tom",
+      "name": "Tom Nakamura",
+      "projectId": "prj-e214",
+      "userId": "u-tom",
+      "role": 100000001
+    },
+    {
+      "id": "pm-sga-elena",
+      "name": "Elena Ortiz",
+      "projectId": "prj-sga",
+      "userId": "u-elena",
+      "role": 100000000
+    },
+    {
+      "id": "pm-vis-tom",
+      "name": "Tom Nakamura",
+      "projectId": "prj-vis",
+      "userId": "u-tom",
+      "role": 100000000
+    },
+    {
+      "id": "pm-vis-sana",
+      "name": "Sana Iqbal",
+      "projectId": "prj-vis",
+      "userId": "u-sana",
+      "role": 100000001
+    }
   ]
 }

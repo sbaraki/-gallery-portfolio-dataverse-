@@ -22,6 +22,8 @@ import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
+import { TeamTab } from "./TeamTab.tsx";
+import { teamOf } from "../domain/access.ts";
 import { ProjectDetailsDialog } from "./setupForms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
@@ -93,6 +95,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
         <Tab value="raid">RAID <span className="gp-tabcount">{view.counts.open}</span></Tab>
         <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
+        <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
       </TabList>
 
       {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>}
@@ -100,6 +103,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
       {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} gallery={gallery} location={location ?? undefined} />}
       {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
       {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
+      {tab === "team" && <TeamTab ctx={ctx} project={project} />}
       {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} onLog={setLineEdit} />}
 
       <footer className="gp-page-foot">
@@ -227,7 +231,7 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
           <Tab value="all">All</Tab>
         </TabList>
         <span className="gp-spacer" />
-        <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member")}>New item</Button>
+        <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member", view.project.id)}>New item</Button>
       </div>
       <Table size="small" aria-label="RAID log" className="gp-table">
         <TableHeader><TableRow>
@@ -272,7 +276,7 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
   const [confirming, setConfirming] = useState<string>(); // request id awaiting a second click on Approve
   const toggleOpen = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const isAdmin = ctx.can("admin");
-  const canLog = ctx.can("member");
+  const canLog = ctx.can("member", view.project.id);
   const decide = (e: Expense, action: ReturnType<typeof approvalActions>[number]) =>
     ctx.apply(`${e.name}: ${action.label}`, applyApproval(e, action, b, { today, by: ctx.user ?? "Admin" }), "admin");
   return (
@@ -301,7 +305,7 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
       <section className="gp-panel gp-panel-flush">
         <div className="gp-tabletools">
           <span className="gp-spacer" />
-          <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member")}>New request</Button>
+          <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member", view.project.id)}>New request</Button>
         </div>
         <Table size="small" aria-label="Spending requests" className="gp-table gp-table-spend">
           <TableHeader><TableRow>

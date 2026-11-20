@@ -30,8 +30,13 @@ const out = {
   expenses: [],
   expenseLines: [],
   keyDates: [],
-  milestones: []
+  milestones: [],
+  projectMembers: []
 };
+
+/* The sample directory's user ids (code-app/src/data/sources.ts SAMPLE_TEAM): "Avery Chen" -> "u-avery". The seed
+ * carries names only, because seeding DEV can't know real Dataverse users; admins link real people in the app. */
+const sampleUserId = (name) => "u-" + String(name).split(" ")[0].toLowerCase();
 
 for (const r of seed) {
   const d = r.data;
@@ -115,6 +120,9 @@ for (const r of seed) {
     case "muse_keydates":
       out.keyDates.push({ id: r.tag, name: d.muse_name, type: n(d.muse_keydatetype), start: s(d.muse_start), end: s(d.muse_end) });
       break;
+    case "muse_projectmembers":
+      out.projectMembers.push({ id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]), userId: sampleUserId(d.muse_name), role: n(d.muse_projectrole) });
+      break;
     default:
       break;
   }
@@ -151,6 +159,7 @@ for (const l of out.gateDecisions) if (!gateIds.has(l.gateId)) problems.push("ga
 const expIds = new Set(out.expenses.map((e) => e.id));
 for (const r of out.raidItems) if (!prjIds.has(r.projectId)) problems.push("raid item " + r.id + " -> unknown project " + r.projectId);
 for (const e of out.expenses) if (!prjIds.has(e.projectId)) problems.push("expense " + e.id + " -> unknown project " + e.projectId);
+for (const m of out.projectMembers) if (!prjIds.has(m.projectId)) problems.push("project member " + m.id + " -> unknown project " + m.projectId);
 for (const l of out.expenseLines) if (!expIds.has(l.expenseId)) problems.push("expense line " + l.id + " -> unknown expense " + l.expenseId);
 if (problems.length) {
   console.error("seed.json has dangling references: " + problems.join("; "));
@@ -165,5 +174,5 @@ console.log(
   "wrote " + target + ": " + out.locations.length + " locations, " + out.galleries.length +
   " galleries, " + out.phases.length + " phases, " + out.projects.length + " projects, " + out.gates.length + " gates, " +
   out.gateCriteria.length + " criteria, " + out.gateDecisions.length + " gate decisions, " +
-  out.raidItems.length + " RAID items, " + out.expenses.length + " expenses, " + out.expenseLines.length + " expense lines, " + out.keyDates.length + " key dates, " + out.milestones.length + " milestones"
+  out.raidItems.length + " RAID items, " + out.expenses.length + " expenses, " + out.expenseLines.length + " expense lines, " + out.keyDates.length + " key dates, " + out.milestones.length + " milestones, " + out.projectMembers.length + " assignments"
 );

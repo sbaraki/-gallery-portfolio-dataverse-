@@ -4,7 +4,8 @@
  * - opened directly (vite dev / preview): the seeded sample (app/data/portfolio.json) with edits kept in this browser.
  * Override with ?source=dataverse or ?source=sample.
  */
-import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.js";
+import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.js";
+import type { Me, Role } from "../domain/access.ts";
 import samplePortfolio from "../../../app/data/portfolio.json";
 import { COLLECTIONS, normalizePortfolio, type Portfolio, type User } from "../domain/types.ts";
 
@@ -16,6 +17,9 @@ export interface Source {
   user(): Promise<string | undefined>;
   /** The environment's user directory (M365): who can be assigned things. */
   users(): Promise<User[]>;
+  /** Who is signed in and what Dataverse lets them do. Live: the security role decides (a failed check means
+   *  the safer Member view); sample: ?role=member previews a member, ?user=<name> picks who. */
+  access(): Promise<{ role: Role; me: Me }>;
 }
 
 const HOST_TIMEOUT_MS = 10_000;
@@ -29,7 +33,7 @@ export function pickSource(): Source {
 }
 
 function dataverseSource(): Source {
-  type Sdk = { getContext: () => Promise<{ user?: { fullName?: string; userPrincipalName?: string } }>; client: SdkClient };
+  type Sdk = { getContext: () => Promise<{ user?: { fullName?: string; userPrincipalName?: string; systemUserId?: string; objectId?: string } }>; client: SdkClient };
   let sdk: Sdk | undefined;
   let ready: Promise<Sdk> | undefined;
   const ensureHost = (): Promise<Sdk> => (ready ??= (async () => {
@@ -67,6 +71,20 @@ function dataverseSource(): Source {
       } catch {
         return []; // the systemusers data source may not be wired yet; pickers degrade to free text
       }
+    },
+    async access() {
+      const u = (await (await ensureHost()).getContext())?.user ?? {};
+      const role: Role = await probeRole(client).catch((e: Error) => {
+        console.warn("[gallery-portfolio] couldn't check your role, showing the member view: " + e.message);
+        return "member" as const;
+      });
+      let id = u.systemUserId ? u.systemUserId.toLowerCase() : undefined;
+      if (!id && u.objectId) {
+        // Older hosts don't say which Dataverse user this is: find them in the directory by their Entra id.
+        const oid = u.objectId.toLowerCase();
+        id = (await listSystemUsers(client).catch(() => [] as User[])).find((x) => x.objectId === oid)?.id;
+      }
+      return { role, me: { id, name: u.fullName || u.userPrincipalName } };
     }
   };
 }
@@ -84,7 +102,7 @@ export const SAMPLE_TEAM: User[] = [
 
 const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
-const SAMPLE_KEY = "gallery-portfolio.sample.v4";
+const SAMPLE_KEY = "gallery-portfolio.sample.v5"; // v5: project assignments in the seed
 
 /** The seeded sample, with edits kept in this browser's storage (it may be unavailable: then edits last the session). */
 export function createSampleAdapter(seed: Portfolio = normalizePortfolio(samplePortfolio as never), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {
@@ -129,6 +147,11 @@ function sampleSource(): Source {
     adapter: createSampleAdapter(),
     badge: { label: "Sample data", title: "Not running inside Power Apps: edits are kept in this browser only" },
     user: async () => sampleUser(),
-    users: async () => SAMPLE_TEAM
+    users: async () => SAMPLE_TEAM,
+    access: async () => {
+      const name = sampleUser();
+      const role: Role = new URLSearchParams(location.search).get("role") === "member" ? "member" : "admin";
+      return { role, me: { id: SAMPLE_TEAM.find((u) => u.name.toLowerCase() === name.toLowerCase())?.id, name } };
+    }
   };
 }

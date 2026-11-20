@@ -4,15 +4,19 @@ import type { SaveState } from "../data/store.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, User } from "../domain/types.ts";
 import type { Route } from "./route.ts";
+import type { Me } from "../domain/access.ts";
 
 export type Role = "admin" | "member";
-/** Admin: schedules, gates, approvals. Member: project work (RAID, spending requests). */
+/** Admin: schedules, gates, approvals, assignments. Member: project work (RAID, spending requests, expenses,
+ *  milestones) on the projects they are assigned to (domain/access.ts). */
 export type Need = "admin" | "member";
 
 export interface Ctx {
   data: Portfolio;
   today: ISODay;
   role: Role;
+  /** Who is signed in: their Dataverse user id (matches project assignments) and name. */
+  me: Me;
   user?: string;
   /** The environment's user directory (M365): pickers list these as assignees. */
   users: User[];
@@ -21,8 +25,9 @@ export interface Ctx {
   canUndo: boolean;
   undoLabel?: string;
   undo(): void;
-  can(need: Need): boolean;
-  /** Apply a rules outcome; refused (with a toast) when the role can't. */
+  /** Admin work: can("admin"). A project's work: can("member", projectId) — admins anywhere, members on their projects. */
+  can(need: Need, projectId?: string): boolean;
+  /** Apply a rules outcome; refused (with a toast) when the role can't, or a member's change reaches outside their projects. */
   apply(label: string, c: Changes, need?: Need): void;
   toast(title: string, intent?: "success" | "warning" | "error" | "info"): void;
   go(r: Route): void;

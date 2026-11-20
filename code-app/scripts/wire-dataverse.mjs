@@ -18,7 +18,10 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const model = JSON.parse(readFileSync(join(root, '..', 'schema', 'model.json'), 'utf8'));
-const tables = model.tables.map((t) => ({ entitySetName: t.entitySet, logicalName: t.schemaName }));
+// Dataverse system tables the app reads besides the muse_ ones (src/dataverse.js DATA_SOURCES_INFO):
+// systemusers feeds the people pickers and project assignment. Rewiring without it silently empties both.
+const SYSTEM_TABLES = [{ entitySetName: 'systemusers', logicalName: 'systemuser' }];
+const tables = [...model.tables.map((t) => ({ entitySetName: t.entitySet, logicalName: t.schemaName })), ...SYSTEM_TABLES];
 
 const configPath = join(root, 'power.config.json');
 const config = JSON.parse(readFileSync(configPath, 'utf8'));

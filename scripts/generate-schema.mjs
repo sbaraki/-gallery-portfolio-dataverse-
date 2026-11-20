@@ -158,6 +158,9 @@ for (const t of model.tables) {
       OwnershipType: 'UserOwned',
       HasActivities: false,
       HasNotes: false,
+      // Every change is recorded (who, when, old -> new) once auditing is on for the environment.
+      // Tables that already exist get this from scripts/ensure-security.ps1.
+      IsAuditEnabled: { Value: model.auditAllTables === true, CanBeChanged: true, ManagedPropertyLogicalName: 'canmodifyauditsettings' },
       IsActivity: false,
       CanCreateForms: { Value: true, CanBeChanged: true, ManagedPropertyLogicalName: 'cancreateforms' },
       CanCreateViews: { Value: true, CanBeChanged: true, ManagedPropertyLogicalName: 'cancreateviews' },

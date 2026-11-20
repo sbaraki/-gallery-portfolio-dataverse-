@@ -1,8 +1,8 @@
 /** Hash routes, so the Power Apps player's own URL is never touched:
- *  #/ roadmap · #/portfolio · #/settings (sites & galleries; #/setup still opens it) · #/project/<id>[/plan|/raid|/spending] · #/?gate=<id> (roadmap with a gate open). */
+ *  #/ roadmap · #/portfolio · #/settings (sites & galleries; #/setup still opens it) · #/project/<id>[/plan|/raid|/spending|/team] · #/?gate=<id> (roadmap with a gate open). */
 import { useCallback, useEffect, useState } from "react";
 
-export type ProjectTab = "overview" | "plan" | "raid" | "spending";
+export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
 export type Route =
   | { view: "roadmap"; select?: { type: "gate" | "phase" | "gallery" | "project"; id: string } }
   | { view: "portfolio" }
@@ -15,7 +15,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "portfolio") return { view: "portfolio" };
   if (parts[0] === "settings" || parts[0] === "setup") return { view: "settings" };
   if (parts[0] === "project" && parts[1]) {
-    const tab = parts[2] === "plan" || parts[2] === "raid" || parts[2] === "spending" ? parts[2] : "overview";
+    const tab = parts[2] === "plan" || parts[2] === "raid" || parts[2] === "spending" || parts[2] === "team" ? parts[2] : "overview";
     return { view: "project", id: parts[1], tab };
   }
   const q = new URLSearchParams(query);

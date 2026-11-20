@@ -1,155 +1,112 @@
-/* Dataverse adapter for the code app. Reads every muse_ table through the Power Apps SDK
- * data client (native Dataverse, power.config.json databaseReferences["default.cds"]) and maps
- * rows to the portfolio.json shape so app/src renders live data unchanged; writes go back through
- * createRecordAsync / updateRecordAsync / deleteRecordAsync (app/src/store.js adapter contract).
- * Column names come from schema/model.json.
+/* Dataverse adapter for the code app. Reads every muse_ table through the Power Apps SDK data client
+ * (native Dataverse, power.config.json databaseReferences["default.cds"]) as the signed-in user, maps rows
+ * to the portfolio shape (domain/types.ts), and writes back through create/update/delete.
+ *
+ * One spec per table (TABLES) drives everything: the columns read, the row -> record mapping, the
+ * record -> body mapping and how orphans are handled, so reads and writes can't drift apart. Column names
+ * come from schema/model.json (tests check every one).
+ *
+ * Resilience: transient failures (throttling 429, 502/503/504, timeouts) are retried with backoff — reads
+ * always, writes only on 429, when Dataverse guarantees nothing ran. Every row carries its modifiedon stamp
+ * so the store can refuse to overwrite someone else's newer change (versions()).
  *
  * Pure apart from the injected client: Node tests drive it with a fake client. */
 
-/** dataSourcesInfo for getClient(): keyed by entity set, as `pac code add-data-source` generates. */
-export const DATA_SOURCES_INFO = {
-  muse_locations: { tableId: "", version: "", primaryKey: "muse_locationid", dataSourceType: "Dataverse", apis: {} },
-  muse_galleries: { tableId: "", version: "", primaryKey: "muse_galleryid", dataSourceType: "Dataverse", apis: {} },
-  muse_phases: { tableId: "", version: "", primaryKey: "muse_phaseid", dataSourceType: "Dataverse", apis: {} },
-  muse_gatecriterions: { tableId: "", version: "", primaryKey: "muse_gatecriterionid", dataSourceType: "Dataverse", apis: {} },
-  muse_gatedecisionlogs: { tableId: "", version: "", primaryKey: "muse_gatedecisionlogid", dataSourceType: "Dataverse", apis: {} },
-  muse_projects: { tableId: "", version: "", primaryKey: "muse_projectid", dataSourceType: "Dataverse", apis: {} },
-  muse_gates: { tableId: "", version: "", primaryKey: "muse_gateid", dataSourceType: "Dataverse", apis: {} },
-  muse_raiditems: { tableId: "", version: "", primaryKey: "muse_raiditemid", dataSourceType: "Dataverse", apis: {} },
-  muse_expenses: { tableId: "", version: "", primaryKey: "muse_expenseid", dataSourceType: "Dataverse", apis: {} },
-  muse_expenselines: { tableId: "", version: "", primaryKey: "muse_expenselineid", dataSourceType: "Dataverse", apis: {} },
-  muse_keydates: { tableId: "", version: "", primaryKey: "muse_keydateid", dataSourceType: "Dataverse", apis: {} },
-  muse_milestones: { tableId: "", version: "", primaryKey: "muse_milestoneid", dataSourceType: "Dataverse", apis: {} },
-  muse_plantemplates: { tableId: "", version: "", primaryKey: "muse_plantemplateid", dataSourceType: "Dataverse", apis: {} },
-  /** The environment's own user directory (M365), for assignee pickers. Add with `pac code add-data-source systemusers`. */
-  systemusers: { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }
-};
+/* ------------------------------------------------------------------ table spec */
 
-const ACTIVE = "statecode eq 0";
+/** Column kinds: text (empty -> undefined), int/num (finite numbers), date (DateOnly "YYYY-MM-DD"). */
+const text = (v) => (typeof v === "string" && v !== "" ? v : undefined);
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+const date = (v) => (typeof v === "string" && v.length >= 10 ? v.slice(0, 10) : undefined);
+const id = (v) => (typeof v === "string" ? v.toLowerCase() : "");
+const READ = { text, int: num, num, date };
 
-/** One query per table: only the columns the timeline renders, active rows, stable order. */
-export const QUERIES = {
-  locations: {
-    table: "muse_locations",
-    select: ["muse_locationid", "muse_name", "muse_code", "muse_colorhex", "muse_status", "muse_start", "muse_end", "muse_progress"],
-    orderBy: ["muse_start asc", "muse_name asc"]
-  },
-  galleries: {
-    table: "muse_galleries",
-    select: ["muse_galleryid", "muse_name", "_muse_locationid_value", "muse_status", "muse_start", "muse_end",
-      "muse_baselinestart", "muse_baselineend", "muse_progress"],
-    orderBy: ["muse_start asc", "muse_name asc"]
-  },
-  phases: {
-    table: "muse_phases",
-    select: ["muse_phaseid", "muse_name", "_muse_projectid_value", "muse_phasetype", "muse_sequence", "muse_start", "muse_end",
-      "muse_baselinestart", "muse_baselineend", "muse_status"],
-    orderBy: ["muse_sequence asc", "muse_start asc"]
-  },
-  projects: {
-    table: "muse_projects",
-    select: ["muse_projectid", "muse_name", "_muse_galleryid_value", "muse_projecttype", "muse_status", "muse_start", "muse_end",
-      "muse_baselinestart", "muse_baselineend", "muse_progress", "muse_budgetapproved", "muse_opening", "muse_closing"],
-    orderBy: ["muse_start asc", "muse_name asc"]
-  },
-  gates: {
-    table: "muse_gates",
-    select: ["muse_gateid", "muse_name", "muse_label", "_muse_projectid_value", "_muse_phaseid_value", "muse_scheduledate", "muse_gatestatus",
-      "muse_readiness", "muse_gatedecision", "muse_decisiondate", "muse_decisionby", "muse_forum", "muse_criterianote"],
-    orderBy: ["muse_scheduledate asc", "muse_name asc"]
-  },
-  gateCriteria: {
-    table: "muse_gatecriterions",
-    select: ["muse_gatecriterionid", "muse_name", "_muse_gateid_value", "muse_sequence", "muse_criterionstatus", "muse_evidence"],
-    orderBy: ["muse_sequence asc", "muse_name asc"]
-  },
-  gateDecisions: {
-    table: "muse_gatedecisionlogs",
-    select: ["muse_gatedecisionlogid", "muse_name", "_muse_gateid_value", "muse_decision", "muse_decisiondate", "muse_decidedby", "muse_rationale"],
-    orderBy: ["muse_decisiondate asc", "createdon asc"]
-  },
-  raidItems: {
-    table: "muse_raiditems",
-    select: ["muse_raiditemid", "muse_name", "_muse_projectid_value", "muse_raidtype", "muse_priority", "muse_raidstatus",
-      "muse_duedate", "muse_details", "muse_assignee"],
-    orderBy: ["muse_duedate asc", "muse_name asc"]
-  },
-  expenses: {
-    table: "muse_expenses",
-    select: ["muse_expenseid", "muse_name", "_muse_projectid_value", "muse_vendor", "muse_budgetline", "muse_amount",
-      "muse_expensedate", "muse_expensestatus", "muse_approvalstep", "muse_justification", "muse_assignee", "muse_decisiondate", "muse_decisionby"],
-    orderBy: ["muse_expensedate asc", "muse_name asc"]
-  },
-  expenseLines: {
-    table: "muse_expenselines",
-    select: ["muse_expenselineid", "muse_name", "_muse_expenseid_value", "muse_lineamount",
-      "muse_expensedate", "muse_vendor", "muse_reference", "muse_notes", "muse_assignee"],
-    orderBy: ["muse_expensedate asc", "muse_name asc"]
-  },
-  keyDates: {
-    table: "muse_keydates",
-    select: ["muse_keydateid", "muse_name", "muse_keydatetype", "muse_start", "muse_end"],
-    orderBy: ["muse_start asc", "muse_name asc"]
-  },
-  milestones: {
-    table: "muse_milestones",
-    select: ["muse_milestoneid", "muse_name", "_muse_phaseid_value", "muse_date", "muse_status"],
-    orderBy: ["muse_date asc", "muse_name asc"]
-  },
-  templates: {
-    table: "muse_plantemplates",
-    select: ["muse_plantemplateid", "muse_name", "muse_definition"],
-    orderBy: ["muse_name asc"]
-  }
+/**
+ * Per collection: entity (logical name; the key is <entity>id), entity set, sort order, the fallback name,
+ * fields { appField: [column, kind] } (`name` is always muse_name), and lookups
+ * { appField: [navigationProperty, parentCollection, orphan] } where orphan says what a row whose parent is
+ * missing (inactive or unreadable) becomes: "drop" the row, "clear" the link, or "keep" it (parent not loaded).
+ * Parents are listed before their children.
+ */
+export const TABLES = {
+  locations: { entity: "muse_location", set: "muse_locations", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed location)",
+    fields: { code: ["muse_code", "text"], color: ["muse_colorhex", "text"], status: ["muse_status", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], progress: ["muse_progress", "int"] } },
+  galleries: { entity: "muse_gallery", set: "muse_galleries", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed gallery)",
+    fields: { status: ["muse_status", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"], progress: ["muse_progress", "int"] },
+    lookups: { locationId: ["muse_LocationId", "locations", "drop"] } },
+  projects: { entity: "muse_project", set: "muse_projects", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed project)",
+    fields: { type: ["muse_projecttype", "int"], status: ["muse_status", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"],
+      progress: ["muse_progress", "int"], budget: ["muse_budgetapproved", "num"], opening: ["muse_opening", "date"], closing: ["muse_closing", "date"] },
+    lookups: { galleryId: ["muse_GalleryId", "galleries", "drop"] } },
+  phases: { entity: "muse_phase", set: "muse_phases", order: ["muse_sequence asc", "muse_start asc"], unnamed: "(unnamed phase)",
+    fields: { type: ["muse_phasetype", "int"], sequence: ["muse_sequence", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"], status: ["muse_status", "int"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
+  milestones: { entity: "muse_milestone", set: "muse_milestones", order: ["muse_date asc", "muse_name asc"], unnamed: "(unnamed milestone)",
+    fields: { date: ["muse_date", "date"], status: ["muse_status", "int"] },
+    lookups: { phaseId: ["muse_PhaseId", "phases", "drop"] } },
+  // An undated gate on a live project is kept: it is a decision waiting for its date, and the app asks for one.
+  gates: { entity: "muse_gate", set: "muse_gates", order: ["muse_scheduledate asc", "muse_name asc"], unnamed: "(unnamed gate)",
+    fields: { label: ["muse_label", "text"], due: ["muse_scheduledate", "date"], status: ["muse_gatestatus", "int"], readiness: ["muse_readiness", "int"], decision: ["muse_gatedecision", "int"],
+      decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"], forum: ["muse_forum", "text"], criteriaNote: ["muse_criterianote", "text"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], phaseId: ["muse_PhaseId", "phases", "clear"] } },
+  gateCriteria: { entity: "muse_gatecriterion", set: "muse_gatecriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed requirement)",
+    fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"] },
+    lookups: { gateId: ["muse_GateId", "gates", "drop"] } },
+  gateDecisions: { entity: "muse_gatedecisionlog", set: "muse_gatedecisionlogs", order: ["muse_decisiondate asc", "createdon asc"], unnamed: "(decision)",
+    fields: { decision: ["muse_decision", "int"], date: ["muse_decisiondate", "date"], by: ["muse_decidedby", "text"], rationale: ["muse_rationale", "text"] },
+    lookups: { gateId: ["muse_GateId", "gates", "drop"] } },
+  raidItems: { entity: "muse_raiditem", set: "muse_raiditems", order: ["muse_duedate asc", "muse_name asc"], unnamed: "(untitled item)",
+    fields: { type: ["muse_raidtype", "int"], priority: ["muse_priority", "int"], status: ["muse_raidstatus", "int"], due: ["muse_duedate", "date"], details: ["muse_details", "text"], assignee: ["muse_assignee", "text"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
+  expenses: { entity: "muse_expense", set: "muse_expenses", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled expense)",
+    fields: { vendor: ["muse_vendor", "text"], budgetLine: ["muse_budgetline", "int"], amount: ["muse_amount", "num"], date: ["muse_expensedate", "date"], status: ["muse_expensestatus", "int"], step: ["muse_approvalstep", "int"],
+      justification: ["muse_justification", "text"], assignee: ["muse_assignee", "text"], decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
+  expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",
+    fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"] },
+    lookups: { expenseId: ["muse_ExpenseId", "expenses", "drop"] } },
+  keyDates: { entity: "muse_keydate", set: "muse_keydates", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed date)",
+    fields: { type: ["muse_keydatetype", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"] } },
+  templates: { entity: "muse_plantemplate", set: "muse_plantemplates", order: ["muse_name asc"], unnamed: "(unnamed template)",
+    fields: { body: ["muse_definition", "text"] } },
+  /** Who is assigned to which project: members edit only their projects' work. */
+  projectMembers: { entity: "muse_projectmember", set: "muse_projectmembers", order: ["muse_name asc"], unnamed: "(unnamed person)",
+    fields: { role: ["muse_projectrole", "int"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], userId: ["muse_UserId", null, "keep"] } }
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers"]);
 
-/**
- * App field -> Dataverse column, per collection (the inverse of toPortfolio). Lookups bind through
- * the navigation property (lookupSchemaName in schema/model.json) to the parent entity set.
- */
-export const WRITE_MAP = {
-  locations: { table: "muse_locations", pk: "muse_locationid",
-    fields: { name: "muse_name", code: "muse_code", color: "muse_colorhex", status: "muse_status", start: "muse_start", end: "muse_end", progress: "muse_progress" } },
-  galleries: { table: "muse_galleries", pk: "muse_galleryid",
-    fields: { name: "muse_name", status: "muse_status", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", progress: "muse_progress" },
-    lookups: { locationId: ["muse_LocationId", "muse_locations"] } },
-  phases: { table: "muse_phases", pk: "muse_phaseid",
-    fields: { name: "muse_name", type: "muse_phasetype", sequence: "muse_sequence", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", status: "muse_status" },
-    lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
-  projects: { table: "muse_projects", pk: "muse_projectid",
-    fields: { name: "muse_name", type: "muse_projecttype", status: "muse_status", start: "muse_start", end: "muse_end", baselineStart: "muse_baselinestart", baselineEnd: "muse_baselineend", progress: "muse_progress", budget: "muse_budgetapproved", opening: "muse_opening", closing: "muse_closing" },
-    lookups: { galleryId: ["muse_GalleryId", "muse_galleries"] } },
-  gates: { table: "muse_gates", pk: "muse_gateid",
-    fields: { name: "muse_name", label: "muse_label", due: "muse_scheduledate", status: "muse_gatestatus", readiness: "muse_readiness", decision: "muse_gatedecision", decisionDate: "muse_decisiondate", decisionBy: "muse_decisionby", forum: "muse_forum", criteriaNote: "muse_criterianote" },
-    lookups: { projectId: ["muse_ProjectId", "muse_projects"], phaseId: ["muse_PhaseId", "muse_phases"] } },
-  gateCriteria: { table: "muse_gatecriterions", pk: "muse_gatecriterionid",
-    fields: { name: "muse_name", sequence: "muse_sequence", status: "muse_criterionstatus", evidence: "muse_evidence" },
-    lookups: { gateId: ["muse_GateId", "muse_gates"] } },
-  gateDecisions: { table: "muse_gatedecisionlogs", pk: "muse_gatedecisionlogid",
-    fields: { name: "muse_name", decision: "muse_decision", date: "muse_decisiondate", by: "muse_decidedby", rationale: "muse_rationale" },
-    lookups: { gateId: ["muse_GateId", "muse_gates"] } },
-  raidItems: { table: "muse_raiditems", pk: "muse_raiditemid",
-    fields: { name: "muse_name", type: "muse_raidtype", priority: "muse_priority", status: "muse_raidstatus", due: "muse_duedate", details: "muse_details", assignee: "muse_assignee" },
-    lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
-  expenses: { table: "muse_expenses", pk: "muse_expenseid",
-    fields: { name: "muse_name", vendor: "muse_vendor", budgetLine: "muse_budgetline", amount: "muse_amount", date: "muse_expensedate", status: "muse_expensestatus", step: "muse_approvalstep", justification: "muse_justification", assignee: "muse_assignee", decisionDate: "muse_decisiondate", decisionBy: "muse_decisionby" },
-    lookups: { projectId: ["muse_ProjectId", "muse_projects"] } },
-  expenseLines: { table: "muse_expenselines", pk: "muse_expenselineid",
-    fields: { name: "muse_name", amount: "muse_lineamount", date: "muse_expensedate", vendor: "muse_vendor", reference: "muse_reference", notes: "muse_notes", assignee: "muse_assignee" },
-    lookups: { expenseId: ["muse_ExpenseId", "muse_expenses"] } },
-  keyDates: { table: "muse_keydates", pk: "muse_keydateid",
-    fields: { name: "muse_name", type: "muse_keydatetype", start: "muse_start", end: "muse_end" } },
-  milestones: { table: "muse_milestones", pk: "muse_milestoneid",
-    fields: { name: "muse_name", date: "muse_date", status: "muse_status" },
-    lookups: { phaseId: ["muse_PhaseId", "muse_phases"] } },
-  templates: { table: "muse_plantemplates", pk: "muse_plantemplateid",
-    fields: { name: "muse_name", body: "muse_definition" } }
-};
+/** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
+export const ADMIN_PROBE = "templates";
 
-/** App record/patch -> Dataverse body. Cleared fields (null) are sent as null; unknown keys are dropped. */
+const lookupColumn = (nav) => "_" + nav.toLowerCase() + "_value";
+const pkOf = (t) => t.entity + "id";
+const setOf = (parent) => (parent ? TABLES[parent].set : "systemusers");
+
+/** One query per table: the key first, then every mapped column, then lookups and the change stamp. */
+export const QUERIES = Object.fromEntries(Object.entries(TABLES).map(([k, t]) => [k, {
+  table: t.set,
+  select: [pkOf(t), "muse_name", ...Object.values(t.fields).map(([c]) => c), ...Object.values(t.lookups ?? {}).map(([nav]) => lookupColumn(nav)), "modifiedon"],
+  orderBy: t.order
+}]));
+
+/** App field -> Dataverse column, per collection; lookups bind through the navigation property to the parent's entity set. */
+export const WRITE_MAP = Object.fromEntries(Object.entries(TABLES).map(([k, t]) => [k, {
+  table: t.set, pk: pkOf(t),
+  fields: { name: "muse_name", ...Object.fromEntries(Object.entries(t.fields).map(([f, [c]]) => [f, c])) },
+  ...(t.lookups ? { lookups: Object.fromEntries(Object.entries(t.lookups).map(([f, [nav, parent]]) => [f, [nav, setOf(parent)]])) } : {})
+}]));
+
+/** dataSourcesInfo for getClient(): keyed by entity set, as `pa app add data-source` generates. */
+export const DATA_SOURCES_INFO = Object.fromEntries([
+  ...Object.values(TABLES).map((t) => [t.set, { tableId: "", version: "", primaryKey: pkOf(t), dataSourceType: "Dataverse", apis: {} }]),
+  /** The environment's own user directory (M365), for assignee pickers and assigning people to projects. */
+  ["systemusers", { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }]
+]);
+
+/** App record/patch -> Dataverse body. Cleared fields (null or "") are sent as null; unknown keys are dropped. */
 export function toDataverse(collection, patch) {
   const m = WRITE_MAP[collection];
   if (!m) throw new Error("Unknown collection " + collection);
@@ -159,109 +116,62 @@ export function toDataverse(collection, patch) {
     if (m.fields[k]) body[m.fields[k]] = v === "" ? null : v;
     else if (m.lookups && m.lookups[k]) {
       const [nav, set] = m.lookups[k];
-      if (v === null || v === "") body[nav + "@odata.bind"] = null;
-      else body[nav + "@odata.bind"] = "/" + set + "(" + v + ")";
+      body[nav + "@odata.bind"] = v === null || v === "" ? null : "/" + set + "(" + v + ")";
     }
   }
   return body;
 }
 
-const MAX_PAGES = 50; // 500 rows/page default -> 25k rows per table before we stop paging
-
-/* Dataverse returns DateOnly columns as "YYYY-MM-DD"; tolerate a full timestamp too. */
-const date = (v) => (typeof v === "string" && v.length >= 10 ? v.slice(0, 10) : undefined);
-const text = (v) => (typeof v === "string" && v !== "" ? v : undefined);
-const int = (v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-const id = (v) => (typeof v === "string" ? v.toLowerCase() : "");
-
-/** Map raw Dataverse rows (per table) to the portfolio payload shape (see app/src/model.js). */
+/** Map raw Dataverse rows (per collection) to the portfolio. Orphans are dropped or unlinked per the spec;
+ *  `versions` holds each row's modifiedon stamp ({ collection: { id: stamp } }) for conflict checks. */
 export function toPortfolio(raw) {
-  // Orphaned children (parent inactive or not readable) are dropped instead of failing validation.
-  const locations = (raw.locations ?? []).map((r) => ({
-    id: id(r.muse_locationid), name: text(r.muse_name) ?? "(unnamed location)", code: text(r.muse_code),
-    color: text(r.muse_colorhex), status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
-    progress: int(r.muse_progress)
-  }));
-  const locIds = new Set(locations.map((l) => l.id));
-  const galleries = (raw.galleries ?? []).map((r) => ({
-    id: id(r.muse_galleryid), name: text(r.muse_name) ?? "(unnamed gallery)", locationId: id(r._muse_locationid_value),
-    status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
-    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), progress: int(r.muse_progress)
-  })).filter((g) => locIds.has(g.locationId));
-  const galIds = new Set(galleries.map((g) => g.id));
-  const projects = (raw.projects ?? []).map((r) => ({
-    id: id(r.muse_projectid), name: text(r.muse_name) ?? "(unnamed project)", galleryId: id(r._muse_galleryid_value), type: int(r.muse_projecttype),
-    status: int(r.muse_status), start: date(r.muse_start), end: date(r.muse_end),
-    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), progress: int(r.muse_progress),
-    budget: int(r.muse_budgetapproved), opening: date(r.muse_opening), closing: date(r.muse_closing)
-  })).filter((p) => galIds.has(p.galleryId));
-  const prjIds = new Set(projects.map((p) => p.id));
-  const phases = (raw.phases ?? []).map((r) => ({
-    id: id(r.muse_phaseid), name: text(r.muse_name) ?? "(unnamed phase)", projectId: id(r._muse_projectid_value),
-    type: int(r.muse_phasetype), sequence: int(r.muse_sequence), start: date(r.muse_start), end: date(r.muse_end),
-    baselineStart: date(r.muse_baselinestart), baselineEnd: date(r.muse_baselineend), status: int(r.muse_status)
-  })).filter((p) => prjIds.has(p.projectId));
-  const phIds = new Set(phases.map((p) => p.id));
-  const milestones = (raw.milestones ?? []).map((r) => ({
-    id: id(r.muse_milestoneid), name: text(r.muse_name) ?? "(unnamed milestone)", phaseId: id(r._muse_phaseid_value),
-    date: date(r.muse_date), status: int(r.muse_status)
-  })).filter((m) => phIds.has(m.phaseId));
-  const gates = (raw.gates ?? []).map((r) => ({
-    id: id(r.muse_gateid), name: text(r.muse_name) ?? "(unnamed gate)", label: text(r.muse_label),
-    projectId: id(r._muse_projectid_value), phaseId: phIds.has(id(r._muse_phaseid_value)) ? id(r._muse_phaseid_value) : undefined,
-    due: date(r.muse_scheduledate), status: int(r.muse_gatestatus),
-    readiness: int(r.muse_readiness), decision: int(r.muse_gatedecision), decisionDate: date(r.muse_decisiondate),
-    decisionBy: text(r.muse_decisionby), forum: text(r.muse_forum), criteriaNote: text(r.muse_criterianote)
-  })).filter((g) => prjIds.has(g.projectId)); // orphans only: an undated gate is a decision waiting for its date, and the app asks for one
-  const gateIds = new Set(gates.map((g) => g.id));
-  const gateCriteria = (raw.gateCriteria ?? []).map((r) => ({
-    id: id(r.muse_gatecriterionid), name: text(r.muse_name) ?? "(unnamed requirement)", gateId: id(r._muse_gateid_value),
-    sequence: int(r.muse_sequence), status: int(r.muse_criterionstatus), evidence: text(r.muse_evidence)
-  })).filter((c) => gateIds.has(c.gateId));
-  const gateDecisions = (raw.gateDecisions ?? []).map((r) => ({
-    id: id(r.muse_gatedecisionlogid), name: text(r.muse_name) ?? "(decision)", gateId: id(r._muse_gateid_value),
-    decision: int(r.muse_decision), date: date(r.muse_decisiondate), by: text(r.muse_decidedby), rationale: text(r.muse_rationale)
-  })).filter((l) => gateIds.has(l.gateId));
-  const raidItems = (raw.raidItems ?? []).map((r) => ({
-    id: id(r.muse_raiditemid), name: text(r.muse_name) ?? "(untitled item)", projectId: id(r._muse_projectid_value),
-    type: int(r.muse_raidtype), priority: int(r.muse_priority), status: int(r.muse_raidstatus),
-    due: date(r.muse_duedate), details: text(r.muse_details), assignee: text(r.muse_assignee)
-  })).filter((r) => prjIds.has(r.projectId));
-  const expenses = (raw.expenses ?? []).map((r) => ({
-    id: id(r.muse_expenseid), name: text(r.muse_name) ?? "(untitled expense)", projectId: id(r._muse_projectid_value),
-    vendor: text(r.muse_vendor), budgetLine: int(r.muse_budgetline), amount: int(r.muse_amount), date: date(r.muse_expensedate),
-    status: int(r.muse_expensestatus), step: int(r.muse_approvalstep), justification: text(r.muse_justification), assignee: text(r.muse_assignee),
-    decisionDate: date(r.muse_decisiondate), decisionBy: text(r.muse_decisionby)
-  })).filter((e) => prjIds.has(e.projectId));
-  const expIds = new Set(expenses.map((e) => e.id));
-  const expenseLines = (raw.expenseLines ?? []).map((r) => ({
-    id: id(r.muse_expenselineid), name: text(r.muse_name) ?? "(untitled line)", expenseId: id(r._muse_expenseid_value),
-    amount: int(r.muse_lineamount), date: date(r.muse_expensedate), vendor: text(r.muse_vendor),
-    reference: text(r.muse_reference), notes: text(r.muse_notes), assignee: text(r.muse_assignee)
-  })).filter((l) => expIds.has(l.expenseId));
-  const keyDates = (raw.keyDates ?? []).map((r) => ({
-    id: id(r.muse_keydateid), name: text(r.muse_name) ?? "(unnamed date)", type: int(r.muse_keydatetype),
-    start: date(r.muse_start), end: date(r.muse_end)
-  }));
-  const templates = (raw.templates ?? []).map((r) => ({
-    id: id(r.muse_plantemplateid), name: text(r.muse_name) ?? "(unnamed template)", body: text(r.muse_definition)
-  }));
-  const dropped = (raw.galleries?.length ?? 0) - galleries.length + (raw.phases?.length ?? 0) - phases.length +
-    (raw.gateCriteria?.length ?? 0) - gateCriteria.length + (raw.gateDecisions?.length ?? 0) - gateDecisions.length + (raw.projects?.length ?? 0) - projects.length +
-    (raw.gates?.length ?? 0) - gates.length + (raw.raidItems?.length ?? 0) - raidItems.length +
-    (raw.expenses?.length ?? 0) - expenses.length + (raw.expenseLines?.length ?? 0) - expenseLines.length;
-  return { locations, galleries, phases, milestones, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, keyDates, templates, dropped };
+  const out = { dropped: 0, versions: {} };
+  const kept = {};
+  for (const [k, t] of Object.entries(TABLES)) {
+    const list = [];
+    const stamps = {};
+    for (const r of raw[k] ?? []) {
+      const rec = { id: id(r[pkOf(t)]), name: text(r.muse_name) ?? t.unnamed };
+      for (const [f, [c, kind]] of Object.entries(t.fields)) rec[f] = READ[kind](r[c]);
+      let orphan = false;
+      for (const [f, [nav, parent, mode]] of Object.entries(t.lookups ?? {})) {
+        const v = id(r[lookupColumn(nav)]);
+        const known = !parent || kept[parent].has(v);
+        if (mode === "drop" && !known) orphan = true;
+        rec[f] = v && known ? v : undefined;
+      }
+      if (orphan) { out.dropped++; continue; }
+      if (typeof r.modifiedon === "string") stamps[rec.id] = r.modifiedon;
+      list.push(rec);
+    }
+    out[k] = list;
+    out.versions[k] = stamps;
+    kept[k] = new Set(list.map((x) => x.id));
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ errors, timeouts, retries */
+
+const first = (err) => (Array.isArray(err) ? err[0] : err);
+const statusOf = (err) => { const e = first(err); return e?.status ?? e?.statusCode ?? e?.response?.status; };
+
+/** Dataverse's "missing privilege" errors, however the host reports them. */
+export function isAccessDenied(err) {
+  const e = first(err);
+  const s = statusOf(err);
+  const msg = String(e?.message ?? e?.error?.message ?? "");
+  return s === 401 || s === 403 || /prv(Read|Write|Create|Delete|Append)|missing .*privilege|0x80040220|-2147220960/i.test(msg);
 }
 
 /** Turn an SDK error (Error, PowerDataRuntimeHttpError, or plugin reject args) into one readable line. */
 export function describeError(err) {
-  const e = Array.isArray(err) ? err[0] : err;
+  const e = first(err);
   if (!e) return "unknown error";
-  const status = e.status ?? e.statusCode ?? e.response?.status;
+  const status = statusOf(err);
+  if (isAccessDenied(err)) return "access denied" + (status ? " (" + status + ")" : "") + " — your Gallery Portfolio role doesn't allow this";
+  if (status === 429) return "Dataverse is busy (too many requests) — try again in a minute";
   const msg = e.message ?? e.error?.message ?? (typeof e === "string" ? e : JSON.stringify(e));
-  if (status === 401 || status === 403) {
-    return "access denied (" + status + ") — your account needs a security role with access to the muse_ tables";
-  }
   return (status ? "HTTP " + status + ": " : "") + msg;
 }
 
@@ -270,94 +180,138 @@ export function withTimeout(promise, ms, what) {
   let timer;
   return Promise.race([
     promise.finally(() => clearTimeout(timer)),
-    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(what + " timed out after " + Math.round(ms / 1000) + "s")), ms); })
+    new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error(what + " timed out after " + Math.round(ms / 1000) + "s"), { timeout: true })), ms); })
   ]);
 }
 
-async function readAll(client, q, timeoutMs) {
+const TRANSIENT = new Set([429, 502, 503, 504]);
+const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Run one SDK call, retrying only what is safe to retry: reads on throttling, gateway errors and timeouts;
+ * writes only on 429 (service protection refuses a request before running it). A failed result
+ * ({ success: false }) and a throw share one path. The final error says what failed and why.
+ */
+async function call(fn, { what, timeoutMs, write = false, retries = 3, sleep = realSleep }) {
+  for (let attempt = 0; ; attempt++) {
+    let err;
+    try {
+      const res = await withTimeout(Promise.resolve().then(fn), timeoutMs, what);
+      if (res && res.success !== false) return res;
+      err = res ? res.error ?? new Error("no details") : new Error("no response");
+    } catch (e) { err = e; }
+    const status = statusOf(err);
+    const retryable = write ? status === 429 : TRANSIENT.has(status) || err?.timeout === true;
+    if (!retryable || attempt >= retries) {
+      const e = new Error(what + " failed: " + (err?.timeout ? err.message : describeError(err)));
+      e.status = status;
+      e.accessDenied = isAccessDenied(err);
+      if (err?.timeout && !write) e.hint = "if Power Apps asked you to allow access to Microsoft Dataverse, choose Allow, then press Try again.";
+      throw e;
+    }
+    const retryAfter = Number(first(err)?.retryAfter);
+    await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** attempt);
+  }
+}
+
+/* ------------------------------------------------------------------ reads */
+
+const ACTIVE = "statecode eq 0";
+const MAX_PAGES = 200;
+
+async function readAll(client, q, opts) {
   const rows = [];
   let nextLink;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const opts = nextLink ? { nextLink } : { select: q.select, filter: ACTIVE, orderBy: q.orderBy };
-    let res;
-    try {
-      res = await withTimeout(client.retrieveMultipleRecordsAsync(q.table, opts), timeoutMs, "the request");
-    } catch (err) {
-      const e = new Error("Reading " + q.table + " failed: " + describeError(err));
-      if (/timed out/.test(e.message)) {
-        e.hint = "if Power Apps asked you to allow access to Microsoft Dataverse, choose Allow, then press Try again.";
-      }
-      throw e;
-    }
-    if (!res || !res.success) throw new Error("Reading " + q.table + " failed: " + describeError(res && res.error));
+    const o = nextLink ? { nextLink } : { select: q.select, filter: q.filter ?? ACTIVE, orderBy: q.orderBy, ...(q.top ? { top: q.top } : {}) };
+    const res = await call(() => client.retrieveMultipleRecordsAsync(q.table, o), { what: "Reading " + q.table, ...opts });
     rows.push(...(res.data ?? []));
     nextLink = res.nextLink;
-    if (!nextLink) break;
+    if (!nextLink || q.top) return rows;
   }
-  return rows;
+  // Never show part of a table as if it were all of it.
+  throw new Error("Reading " + q.table + " stopped after " + MAX_PAGES + " pages: too many rows to load at once.");
 }
 
 /**
- * The environment's user directory (M365 systemusers): the list assignee pickers
- * choose from. Active interactive users only. If the systemusers data source isn't
- * wired yet the caller treats the failure as an empty directory, not an app error.
+ * The environment's user directory (M365 systemusers): who can be assigned. Active interactive users only.
+ * If the systemusers data source isn't wired the caller treats the failure as an empty directory.
  */
-export async function listSystemUsers(client, { timeoutMs = 30000 } = {}) {
-  const q = {
-    table: "systemusers",
-    select: ["systemuserid", "fullname", "title", "isdisabled", "accessmode"],
-    orderBy: ["fullname asc"]
-  };
-  const rows = await readAll(client, q, timeoutMs);
+export async function listSystemUsers(client, { timeoutMs = 30000, sleep } = {}) {
+  const q = { table: "systemusers", select: ["systemuserid", "fullname", "title", "isdisabled", "accessmode", "azureactivedirectoryobjectid"], orderBy: ["fullname asc"], filter: "isdisabled eq false" };
+  const rows = await readAll(client, q, { timeoutMs, sleep });
   return rows
     .filter((r) => !(r.isdisabled ?? false) && (r.accessmode ?? 0) === 0)
-    .map((r) => ({ id: id(r.systemuserid), name: text(r.fullname) ?? "(unnamed user)", title: text(r.title) }))
+    .map((r) => ({ id: id(r.systemuserid), name: text(r.fullname) ?? "(unnamed user)", title: text(r.title), objectId: id(r.azureactivedirectoryobjectid) || undefined }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Read every table in parallel and map them. */
-export async function loadPortfolio(client, { timeoutMs = 90000 } = {}) {
+export async function loadPortfolio(client, { timeoutMs = 90000, sleep } = {}) {
   const keys = Object.keys(QUERIES);
-  const results = await Promise.all(keys.map((k) => readAll(client, QUERIES[k], timeoutMs).catch((err) => {
+  const results = await Promise.all(keys.map((k) => readAll(client, QUERIES[k], { timeoutMs, sleep }).catch((err) => {
     if (!OPTIONAL_TABLES.has(k)) throw err;
-    console.warn("[gallery-portfolio] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
+    // Admin-only and not-yet-deployed tables both land here; neither stops the portfolio loading.
+    if (!err.accessDenied) console.warn("[gallery-portfolio] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
     return [];
   })));
-  const raw = Object.fromEntries(keys.map((k, i) => [k, results[i]]));
-  return toPortfolio(raw);
-}
-
-async function write(what, promise, timeoutMs) {
-  let res;
-  try {
-    res = await withTimeout(promise, timeoutMs, what);
-  } catch (err) {
-    throw new Error(what + " failed: " + describeError(err));
-  }
-  if (!res || res.success === false) throw new Error(what + " failed: " + describeError(res && res.error));
-  return res;
+  return toPortfolio(Object.fromEntries(keys.map((k, i) => [k, results[i]])));
 }
 
 /**
- * The app's data adapter (app/src/store.js contract) backed by Dataverse.
+ * Is the signed-in user an admin? Dataverse decides, not the app: only the Admin role (and system
+ * administrators) can read the probe table. "member" on access denied; any other failure throws (the
+ * caller keeps the safer Member view).
+ */
+export async function probeRole(client, { timeoutMs = 30000, sleep } = {}) {
+  const t = TABLES[ADMIN_PROBE];
+  try {
+    await readAll(client, { table: t.set, select: [pkOf(t)], orderBy: [], top: 1 }, { timeoutMs, sleep });
+    return "admin";
+  } catch (e) {
+    if (e.accessDenied) return "member";
+    throw e;
+  }
+}
+
+/** Current modifiedon stamps for some rows ({ id: stamp }); a row missing from the answer was deleted. */
+export async function readVersions(client, collection, ids, { timeoutMs = 30000, sleep } = {}) {
+  const t = TABLES[collection];
+  if (!t) throw new Error("Unknown collection " + collection);
+  const out = {};
+  for (let i = 0; i < ids.length; i += 15) {
+    const filter = ids.slice(i, i + 15).map((x) => pkOf(t) + " eq " + x).join(" or ");
+    // Deactivated rows still count as present: what matters is whether the row changed underneath us.
+    const rows = await readAll(client, { table: t.set, select: [pkOf(t), "modifiedon"], orderBy: [], filter }, { timeoutMs, sleep });
+    for (const r of rows) out[id(r[pkOf(t)])] = r.modifiedon;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ adapter */
+
+/**
+ * The app's data adapter backed by Dataverse.
  * @param {{ retrieveMultipleRecordsAsync: Function, createRecordAsync: Function,
  *   updateRecordAsync: Function, deleteRecordAsync: Function }} client Power Apps SDK data client
  */
-export function createDataverseAdapter(client, { timeoutMs = 90000, before } = {}) {
+export function createDataverseAdapter(client, { timeoutMs = 90000, before, sleep } = {}) {
   const ready = async () => { if (before) await before(); };
+  /** "gateCriteria" -> "gate criteria", "projects" -> "project" for messages. */
+  const noun = (collection) => collection.replace(/ies$/, "y").replace(/s$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
   return {
     kind: "dataverse",
     label: "Live · Dataverse",
     async load() {
       await ready();
-      const data = await loadPortfolio(client, { timeoutMs });
+      const data = await loadPortfolio(client, { timeoutMs, sleep });
       if (data.dropped) console.warn("[gallery-portfolio] skipped " + data.dropped + " row(s) whose parent record is inactive or not readable");
       return data;
     },
     async create(collection, record) {
       await ready();
       const m = WRITE_MAP[collection];
-      const res = await write("Creating the " + collection.replace(/s$/, ""), client.createRecordAsync(m.table, toDataverse(collection, record)), timeoutMs);
+      const res = await call(() => client.createRecordAsync(m.table, toDataverse(collection, record)), { what: "Creating the " + noun(collection), timeoutMs, write: true, sleep });
       const newId = res.data && (res.data[m.pk] ?? res.data.id);
       return newId ? { id: String(newId).toLowerCase() } : null;
     },
@@ -366,12 +320,16 @@ export function createDataverseAdapter(client, { timeoutMs = 90000, before } = {
       const m = WRITE_MAP[collection];
       const body = toDataverse(collection, patch);
       if (!Object.keys(body).length) return;
-      await write("Saving the " + collection.replace(/s$/, ""), client.updateRecordAsync(m.table, recordId, body), timeoutMs);
+      await call(() => client.updateRecordAsync(m.table, recordId, body), { what: "Saving the " + noun(collection), timeoutMs, write: true, sleep });
     },
     async remove(collection, recordId) {
       await ready();
       const m = WRITE_MAP[collection];
-      await write("Deleting the " + collection.replace(/s$/, ""), client.deleteRecordAsync(m.table, recordId), timeoutMs);
+      await call(() => client.deleteRecordAsync(m.table, recordId), { what: "Deleting the " + noun(collection), timeoutMs, write: true, sleep });
+    },
+    async versions(collection, ids) {
+      await ready();
+      return ids.length ? readVersions(client, collection, ids, { timeoutMs, sleep }) : {};
     }
   };
 }

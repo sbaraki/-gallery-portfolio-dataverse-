@@ -61,6 +61,7 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 
 - [App strategy (the Gantt is the landing)](docs/app-strategy.md)
 - [Schema catalog & ERD](docs/schema.md)
+- [Security, access and assignment (roles, Entra groups, PROD setup)](docs/security.md)
 - [Deployment guide](docs/deployment-guide.md)
 - [Code app quickstart (pac code, dataverse-pmo solution)](docs/code-app-quickstart.md)
 - [DEV test plan](docs/dev-test-plan.md)

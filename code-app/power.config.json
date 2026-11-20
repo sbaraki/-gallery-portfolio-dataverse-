@@ -66,11 +66,6 @@
           "logicalName": "muse_gatedecisionlog",
           "isHidden": false
         },
-        "systemusers": {
-          "entitySetName": "systemusers",
-          "logicalName": "systemuser",
-          "isHidden": false
-        },
         "muse_keydates": {
           "entitySetName": "muse_keydates",
           "logicalName": "muse_keydate",
@@ -84,6 +79,16 @@
         "muse_plantemplates": {
           "entitySetName": "muse_plantemplates",
           "logicalName": "muse_plantemplate",
+          "isHidden": false
+        },
+        "muse_projectmembers": {
+          "entitySetName": "muse_projectmembers",
+          "logicalName": "muse_projectmember",
+          "isHidden": false
+        },
+        "systemusers": {
+          "entitySetName": "systemusers",
+          "logicalName": "systemuser",
           "isHidden": false
         }
       },

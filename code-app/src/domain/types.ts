@@ -57,6 +57,8 @@ export interface User {
   id: string;
   name: string;
   title?: string;
+  /** Their Microsoft Entra object id, when the directory knows it. */
+  objectId?: string;
 }
 
 export interface RaidItem {
@@ -93,6 +95,12 @@ export interface PlanTemplate {
   id: string; name: string; body?: string;
 }
 
+/** Someone assigned to a project (the `muse_projectmembers` table). `userId` is their Dataverse user and is what
+ *  access checks match; `name` mirrors their display name for showing the team. Rules: domain/access.ts. */
+export interface ProjectMember {
+  id: string; name: string; projectId: string; userId?: string; role?: number;
+}
+
 export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
@@ -107,11 +115,12 @@ export interface Portfolio {
   expenseLines: ExpenseLine[];
   keyDates: KeyDate[];
   templates: PlanTemplate[];
+  projectMembers: ProjectMember[];
 }
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates"
+  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

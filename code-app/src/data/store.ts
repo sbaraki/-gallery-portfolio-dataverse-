@@ -1,9 +1,14 @@
 /**
  * App state: the portfolio, its save state, undo. Changes are applied optimistically and written through the adapter
  * one record at a time; a failed write rolls the whole change back and says what failed.
+ *
+ * Many people edit the same data, so in live mode every row carries the stamp Dataverse gave it (modifiedon).
+ * Before a change is written, the rows it updates or deletes are checked: if someone else changed or deleted one
+ * since we read it, nothing is written, the change is rolled back and the latest data is loaded, so nobody
+ * silently overwrites a colleague. The data also refreshes when the tab comes back into view, and every few minutes.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { WRITE_MAP, type DataAdapter } from "../dataverse.js";
+import { WRITE_MAP, type DataAdapter, type Versions } from "../dataverse.js";
 import { normalizePortfolio, type Collection, type Portfolio } from "../domain/types.ts";
 import type { Changes, Patch, Removal } from "../domain/stageGate.ts";
 
@@ -36,6 +41,10 @@ export function clearPersistedUndo(): void {
   try { localStorage.removeItem(UNDO_KEY); } catch { /* no storage: nothing persisted anyway */ }
 }
 
+/** Background refresh: when the tab is shown again after this long, and at most this often while it stays open. */
+const REFRESH_AFTER_MS = 60_000;
+const REFRESH_EVERY_MS = 5 * 60_000;
+
 type Rows = Record<string, Array<Record<string, unknown>>>;
 
 function applyLocal(data: Portfolio, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[] = []): Portfolio {
@@ -58,6 +67,27 @@ function applyLocal(data: Portfolio, patches: Patch[], creates: { collection: Co
 /** undefined -> null so the adapter clears the column. */
 const forWrite = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v === undefined ? null : v]));
 
+type Ref = { collection: Collection; id: string };
+
+/** Rows whose stamp moved since we read them (someone else's change), or that are gone (deleted). Rows we hold no
+ *  stamp for (created this session and not yet re-read, or sample data) can't be checked and are skipped. */
+export function staleRows(known: Versions, current: Versions, rows: Ref[]): (Ref & { deleted: boolean })[] {
+  return rows.filter((r) => known[r.collection]?.[r.id] !== undefined && current[r.collection]?.[r.id] !== known[r.collection]?.[r.id])
+    .map((r) => ({ ...r, deleted: current[r.collection]?.[r.id] === undefined }));
+}
+
+/** After a refresh, keep only undo steps whose rows nobody else has touched: undoing the rest would revert a colleague. */
+export function pruneUndo<T extends { patches: { collection: Collection; id: string }[] }>(stack: T[], before: Versions, after: Versions, real: (id: string) => string): T[] {
+  return stack.filter((a) => a.patches.every((p) => {
+    const id = real(p.id);
+    return before[p.collection]?.[id] === after[p.collection]?.[id];
+  }));
+}
+
+export class ConflictError extends Error {
+  constructor(message: string) { super(message); this.name = "ConflictError"; }
+}
+
 export function useStore(adapter: DataAdapter) {
   const [data, setData] = useState<Portfolio | undefined>();
   const [loadError, setLoadError] = useState<(Error & { hint?: string }) | undefined>();
@@ -67,6 +97,11 @@ export function useStore(adapter: DataAdapter) {
   const dataRef = useRef(data);
   dataRef.current = data;
   const queue = useRef(Promise.resolve());
+  /** Writes queued or running: a background refresh waits for none. */
+  const pending = useRef(0);
+  const loadedAt = useRef(0);
+  /** modifiedon per row, as last read or written by us (live mode only). */
+  const versions = useRef<Versions>({});
   /** Temporary id -> the id Dataverse issued. Kept for the session so a screen still holding a temporary id
    *  (a route, an open dialog, a queued edit) reaches the real row. */
   const aliases = useRef(new Map<string, string>());
@@ -77,19 +112,71 @@ export function useStore(adapter: DataAdapter) {
     try { localStorage.setItem(UNDO_KEY, JSON.stringify(undoStack)); } catch { /* quota: undo stays in memory */ }
   }, [undoStack, persistUndo]);
 
-  const load = useCallback(async () => {
-    setLoadError(undefined);
+  /** Load (or reload) everything. A background reload keeps the current screen if it fails. */
+  const load = useCallback(async (background = false) => {
+    if (!background) setLoadError(undefined);
     try {
       const d = await adapter.load();
+      const before = versions.current;
+      versions.current = d.versions ?? {};
+      loadedAt.current = Date.now();
+      if (Object.keys(before).length) setUndoStack((s) => pruneUndo(s, before, versions.current, real));
       setData(normalizePortfolio(d as never));
     } catch (e) {
-      setLoadError(e as Error);
+      if (background) console.warn("[gallery-portfolio] background refresh failed: " + (e as Error).message);
+      else setLoadError(e as Error);
     }
-  }, [adapter]);
+  }, [adapter, real]);
 
   useEffect(() => { void load(); }, [load]);
 
+  // Stay current with colleagues' changes: refresh when the tab comes back, and every few minutes while open.
+  useEffect(() => {
+    if (adapter.kind !== "dataverse") return;
+    const maybe = (minAge: number) => {
+      if (document.visibilityState !== "visible" || pending.current > 0 || !dataRef.current) return;
+      if (Date.now() - loadedAt.current >= minAge) void load(true);
+    };
+    const onVisible = () => maybe(REFRESH_AFTER_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(() => maybe(REFRESH_EVERY_MS), 30_000);
+    return () => { document.removeEventListener("visibilitychange", onVisible); clearInterval(timer); };
+  }, [adapter, load]);
+
+  /** Refuse to write over rows someone else changed (or deleted) since we read them. */
+  const checkFresh = useCallback(async (rows: Ref[]) => {
+    if (!adapter.versions) return;
+    const byCollection = new Map<Collection, string[]>();
+    for (const r of rows) if (versions.current[r.collection]?.[r.id] !== undefined) byCollection.set(r.collection, [...(byCollection.get(r.collection) ?? []), r.id]);
+    const current: Versions = {};
+    for (const [c, ids] of byCollection) current[c] = await adapter.versions(c, [...new Set(ids)]);
+    const stale = staleRows(versions.current, current, rows);
+    if (!stale.length) return;
+    const s = stale[0];
+    const row = (dataRef.current as unknown as Rows | undefined)?.[s.collection]?.find((x) => x.id === s.id);
+    const what = row?.name ? `“${String(row.name)}”` : "Something you changed";
+    throw new ConflictError(`${what} was ${s.deleted ? "deleted" : "changed"} by someone else since you opened it. You're now seeing the latest: make your change again if it's still needed.`);
+  }, [adapter]);
+
+  /** Record the stamps of rows we just wrote, so our own next change isn't mistaken for a conflict. */
+  const restamp = useCallback(async (rows: Ref[], removed: Ref[]) => {
+    for (const r of removed) delete versions.current[r.collection]?.[r.id];
+    if (!adapter.versions) return;
+    const byCollection = new Map<Collection, string[]>();
+    for (const r of rows) byCollection.set(r.collection, [...(byCollection.get(r.collection) ?? []), r.id]);
+    for (const [c, ids] of byCollection) {
+      try {
+        const now = await adapter.versions(c, [...new Set(ids)]);
+        versions.current[c] = { ...versions.current[c], ...now };
+      } catch {
+        // Unknown stamp: forget it, so the next change to these rows is written without a check rather than refused.
+        for (const id of ids) delete versions.current[c]?.[id];
+      }
+    }
+  }, [adapter]);
+
   const write = useCallback((label: string, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[], onDone: (ok: boolean) => void) => {
+    pending.current++;
     queue.current = queue.current.then(async () => {
       setSave({ kind: "saving" });
       /** What already reached the server, so a later failure in the same change can be compensated
@@ -97,6 +184,7 @@ export function useStore(adapter: DataAdapter) {
       const updated: { collection: Collection; id: string; prev: Record<string, unknown> }[] = [];
       const created: { collection: Collection; id: string }[] = [];
       try {
+        await checkFresh([...patches.map((p) => ({ collection: p.collection, id: real(p.id) })), ...removes.map((r) => ({ collection: r.collection, id: real(r.id) }))]);
         for (const r of removes) await adapter.remove(r.collection, real(r.id));
         for (const p of patches) {
           await adapter.update(p.collection, real(p.id), forWrite(p.set as Record<string, unknown>));
@@ -115,6 +203,7 @@ export function useStore(adapter: DataAdapter) {
           }
           created.push({ collection: c.collection, id: String(c.record.id) });
         }
+        await restamp([...updated, ...created], removes.map((r) => ({ collection: r.collection, id: real(r.id) })));
         setSave({ kind: "saved", label });
         onDone(true);
       } catch (e) {
@@ -125,11 +214,14 @@ export function useStore(adapter: DataAdapter) {
         } catch { /* best effort: the error below still tells the user the save failed */ }
         setSave({ kind: "error", message: (e as Error).message });
         onDone(false);
+        if (e instanceof ConflictError) void load(true);
+      } finally {
+        pending.current--;
       }
     });
-  }, [adapter, real]);
+  }, [adapter, real, checkFresh, restamp, load]);
 
-  /** Apply an outcome from the stage-gate rules. Returns false when nothing was applied. */
+  /** Apply an outcome from the rules. Returns false when nothing was applied. */
   const apply = useCallback((label: string, change: Changes) => {
     const d = dataRef.current;
     if (!d) return false;
@@ -151,7 +243,7 @@ export function useStore(adapter: DataAdapter) {
           // Put back what the failed change removed (removes run first, so none or some reached the server; reload to be sure).
           return applyLocal(back, [], removedRows.map((x) => ({ collection: x.r.collection, record: x.row! })));
         });
-        if (removes.length) void load();
+        if (removes.length) void load(true);
       }
     });
     return true;

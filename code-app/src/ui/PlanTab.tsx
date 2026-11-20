@@ -167,7 +167,7 @@ function Milestones({ ctx, phase, gate, list, admin, run }: {
   const [draft, setDraft] = useState({ name: "", date: "" });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string; date: string }>();
-  const canTick = ctx.can("member") || admin;
+  const canTick = ctx.can("member", phase.projectId);
   if (!list.length && !admin) return null;
   const add = () => {
     const out = saveMilestone(undefined, phase, gate, { name: draft.name, date: draft.date || undefined }, tempId);

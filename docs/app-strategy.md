@@ -11,13 +11,13 @@ Merge the strongest parts of exhibition-pmo (the PROD model-driven app on `ram_`
 | Navigation | Roadmap is home → click into a project (RAID + spending) → portfolio level holds rollups. Notifications in-app first, M365 later. |
 | Gates | Hard stage-gate: a phase can't start until the gate before it passes; slipping a gate pushes later phases. Gate clarity = readiness at a glance + gate as the phase boundary + a decision trail. |
 | Look | Fluent 2, refined, M365-native. |
-| Roles (v1) | Admin (schedule, gates, money) and Member (their projects' work). Role checks are not wired yet: everyone is admin in the UI. |
+| Roles (v1) | Admin (schedule, gates, money, assignments) and Member (their projects' work), from Dataverse security roles granted through two Entra groups; projects carry a team (`muse_projectmember`). See [security.md](security.md). |
 
 Delivered: the roadmap slice (stage-gate rules + roadmap UI); the project page (RAID log, spending with the approval
 route, health) and the portfolio screen (rollups, approvals queue, RAID alerts). Spending approvals: one admin decision
 per request, the decision logged (who/when), then the team logs expenses against the approved request. Descriptive UI
-copy is minimal on purpose and added back deliberately. Next: notifications, security-role-driven
-Admin/Member with project membership, deploying the stage-gate schema to DEV.
+copy is minimal on purpose and added back deliberately. Delivered since: security-role-driven
+Admin/Member with project teams, conflict-safe saves for many users ([security.md](security.md)). Next: notifications.
 
 Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** The Dataverse track
 (schema, seed, solution packaging) stays as the data backbone; the UI is a code app living in the

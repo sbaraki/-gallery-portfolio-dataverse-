@@ -11,6 +11,8 @@ const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "ut
 const seed = read("../../data/seed.json");
 const model = read("../../schema/model.json");
 const portfolio = read("../../app/data/portfolio.json");
+/** Columns Dataverse keeps on every row; read for conflict checks, never written. */
+const SYSTEM_COLUMNS = new Set(["modifiedon"]);
 
 /* Turn seed records into what the Web API returns: GUID primary keys, _x_value lookups. */
 function seedAsDataverse() {
@@ -60,7 +62,7 @@ test("every selected column exists in schema/model.json", () => {
   for (const r of model.relationships) cols.get(model.tables.find((t) => t.schemaName === r.referencing).entitySet).add("_" + r.lookupLogical + "_value");
   for (const q of Object.values(QUERIES)) {
     assert.ok(cols.has(q.table), "unknown entity set " + q.table);
-    for (const c of q.select) assert.ok(cols.get(q.table).has(c), q.table + "." + c + " not in model.json");
+    for (const c of q.select.filter((c) => !SYSTEM_COLUMNS.has(c))) assert.ok(cols.get(q.table).has(c), q.table + "." + c + " not in model.json");
     assert.ok(DATA_SOURCES_INFO[q.table], q.table + " missing from DATA_SOURCES_INFO");
   }
 });
@@ -183,7 +185,7 @@ test("an environment without the key-dates table still loads (schema not yet dep
 
 test("a host that never answers times out instead of hanging", async () => {
   const never = { retrieveMultipleRecordsAsync: () => new Promise(() => {}) };
-  await assert.rejects(loadPortfolio(never, { timeoutMs: 30 }), /timed out/);
+  await assert.rejects(loadPortfolio(never, { timeoutMs: 30, sleep: async () => {} }), /timed out/);
   assert.equal(await withTimeout(Promise.resolve(7), 1000, "x"), 7);
 });
 
@@ -209,10 +211,10 @@ test("WRITE_MAP columns and lookup navigation properties exist in schema/model.j
     for (const [nav, set] of Object.values(m.lookups ?? {})) {
       const rel = model.relationships.find((r) => r.referencing === t.schemaName && r.lookupSchemaName === nav);
       assert.ok(rel, m.table + ": no relationship with lookup " + nav);
-      assert.equal(model.tables.find((x) => x.schemaName === rel.referenced).entitySet, set);
+      assert.equal(rel.referenced === "systemuser" ? "systemusers" : model.tables.find((x) => x.schemaName === rel.referenced).entitySet, set);
     }
     // every read column is written back (round-trip) except the key and lookups
-    const read = new Set(QUERIES[collection].select.filter((c) => c !== m.pk && !c.startsWith("_")));
+    const read = new Set(QUERIES[collection].select.filter((c) => c !== m.pk && !c.startsWith("_") && !SYSTEM_COLUMNS.has(c)));
     assert.deepEqual([...read].sort(), Object.values(m.fields).sort(), collection + ": read and write columns differ");
   }
 });

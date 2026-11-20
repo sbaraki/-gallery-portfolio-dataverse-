@@ -9,6 +9,7 @@ import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
 import { todayISO } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
+import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
 import type { Ctx, Need, Role } from "./ctx.ts";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
@@ -19,19 +20,16 @@ import { useRoute } from "./route.ts";
 
 export type { Role } from "./ctx.ts";
 
-function readRole(): Role {
-  const r = new URLSearchParams(location.search).get("role");
-  // Until security-role checks are wired, everyone is an admin (one editor today); ?role=member previews a member.
-  // A UI check is never the security boundary: Dataverse roles are.
-  return r === "member" ? "member" : "admin";
-}
 
 import type { User } from "../domain/types.ts";
 
 export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
   const [route, go] = useRoute();
-  const [role, setRole] = useState<Role>(readRole);
+  // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
+  // security roles; it is never the boundary itself.
+  const [role, setRole] = useState<Role>("member");
+  const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
   const [users, setUsers] = useState<User[]>([]);
   const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
@@ -42,12 +40,15 @@ export function App({ source }: { source: Source }) {
   useEffect(() => {
     source.user().then(setUser).catch(() => undefined);
     source.users().then(setUsers).catch(() => undefined);
+    source.access().then((a) => { setRole(a.role); setMe(a.me); }).catch(() => undefined);
   }, [source]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
     dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);
 
-  const can = useCallback((need: Need) => need === "member" || role === "admin", [role]);
+  /** Admin work needs an admin; project work (need "member") needs the project: admins everywhere, members where assigned. */
+  const can = useCallback((need: Need, projectId?: string) =>
+    role === "admin" || (need === "member" && !!store.data && canWorkOn(role, store.data, projectId, me)), [role, me, store.data]);
 
   /** Undo says what it did — it is the safety net for every irreversible click. */
   const undo = useCallback(() => {
@@ -58,11 +59,15 @@ export function App({ source }: { source: Source }) {
   }, [store, toast]);
 
   const apply = useCallback((label: string, c: Changes, need: Need = "admin") => {
-    if (!can(need)) { toast(need === "admin" ? "Only an admin can do that." : "You can't change this project.", "warning"); return; }
+    // One check for every change: a member's change must stay inside projects they're assigned to.
+    if (!store.data || !mayApply(role, store.data, c, me, need)) {
+      toast(need === "admin" ? "Only an admin can do that." : "Only people assigned to this project can change it.", "warning");
+      return;
+    }
     if (!c.patches.length && !c.creates.length && !c.removes?.length) return;
     store.apply(label, c);
     toast(c.summary.length ? c.summary.join(" ") : label, "success");
-  }, [can, store, toast]);
+  }, [role, me, store, toast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,9 +94,9 @@ export function App({ source }: { source: Source }) {
   }, [can, toast]);
 
   const ctx: Ctx | undefined = useMemo(() => store.data && {
-    data: store.data, today, role, user, users, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
+    data: store.data, today, role, me, user, users, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
     undo, can, apply, toast, go, newProject, resolveId: store.resolveId
-  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, user, users, source, can, apply, toast, go, newProject, store.resolveId]);
+  }, [store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, newProject, store.resolveId]);
 
   // A project opened under its temporary id moves to the id Dataverse issued once the create lands.
   useEffect(() => {

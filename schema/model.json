@@ -1,5 +1,6 @@
 {
   "publisherPrefix": "muse",
+  "auditAllTables": true,
   "choices": [
     {
       "name": "muse_recordstatus",
@@ -274,6 +275,20 @@
         [
           100000003,
           "Other"
+        ]
+      ]
+    },
+    {
+      "name": "muse_projectrole",
+      "display": "Project role",
+      "options": [
+        [
+          100000000,
+          "Project lead"
+        ],
+        [
+          100000001,
+          "Team member"
         ]
       ]
     }
@@ -871,6 +886,25 @@
           "maxLength": 100000
         }
       ]
+    },
+    {
+      "schemaName": "muse_projectmember",
+      "displayName": "Project Member",
+      "displayCollection": "Project Members",
+      "entitySet": "muse_projectmembers",
+      "description": "A person assigned to a project. Members can edit the work (RAID, spending requests, expenses, milestones) only on projects they are assigned to; admins assign people.",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Person"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_projectrole",
+          "displayName": "Role on project",
+          "type": "choice",
+          "optionSet": "muse_projectrole"
+        }
+      ]
     }
   ],
   "relationships": [
@@ -1023,6 +1057,26 @@
       "lookupDisplay": "Phase",
       "required": true,
       "cascade": true
+    },
+    {
+      "schemaName": "muse_project_members",
+      "referenced": "muse_project",
+      "referencing": "muse_projectmember",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_systemuser_projectmember",
+      "referenced": "systemuser",
+      "referencing": "muse_projectmember",
+      "lookupSchemaName": "muse_UserId",
+      "lookupLogical": "muse_userid",
+      "lookupDisplay": "User",
+      "required": false,
+      "cascade": false
     }
   ]
 }
