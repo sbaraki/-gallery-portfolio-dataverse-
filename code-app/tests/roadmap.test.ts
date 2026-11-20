@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, CHAR_PX, filterOptions, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
+import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
 import { PhaseType, ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
@@ -159,7 +159,10 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
   const p0 = data.projects[0];
   const g0 = data.galleries.find((g) => g.id === p0.galleryId)!;
   const bySite = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { site: g0.locationId } });
-  assert.ok(bySite.rows.filter((r) => r.kind === "location").length === 1, "a site filter shows that site only");
+  assert.equal(bySite.rows.filter((r) => r.kind === "location").length, 0, "a chosen site needs no header row");
+  assert.ok(bySite.rows.filter((r) => r.kind === "gallery").every((r) => r.kind === "gallery" && r.gallery.locationId === g0.locationId), "a site filter shows that site only");
+  const folded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set([g0.locationId]), expanded: new Set(), filter: { site: g0.locationId } });
+  assert.ok(folded.rows.some((r) => r.kind === "project"), "a folded site still shows when it is the one chosen");
   const byGallery = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { gallery: g0.id } });
   assert.ok(byGallery.rows.filter((r) => r.kind === "gallery").every((r) => r.kind === "gallery" && r.gallery.id === g0.id));
   const byProject = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { project: p0.id } });
@@ -219,4 +222,20 @@ test("filterOptions: each level is narrowed by the one above", () => {
   assert.ok(s.galleries.every((g) => data.galleries.find((x) => x.id === g.id)!.locationId === site));
   const gallery = s.galleries[0].id;
   assert.ok(filterOptions(data, { site, gallery }).projects.every((p) => data.projects.find((x) => x.id === p.id)!.galleryId === gallery));
+});
+
+test("filterOptions: galleries carry their site while every site is listed", () => {
+  assert.ok(filterOptions(data, {}).galleries.every((g) => !!g.hint));
+  assert.ok(filterOptions(data, { site: data.locations[0].id }).galleries.every((g) => !g.hint));
+});
+
+test("cleanFilter: drops unknown ids and levels that no longer fit", () => {
+  const p0 = data.projects[0];
+  const g0 = data.galleries.find((g) => g.id === p0.galleryId)!;
+  assert.deepEqual(cleanFilter(data, { site: g0.locationId, gallery: g0.id, project: p0.id }), { site: g0.locationId, gallery: g0.id, project: p0.id });
+  assert.deepEqual(cleanFilter(data, { site: "nope", project: "gone" }), {});
+  const otherSite = data.locations.find((l) => l.id !== g0.locationId && data.galleries.some((g) => g.locationId === l.id))!;
+  assert.deepEqual(cleanFilter(data, { site: otherSite.id, gallery: g0.id, project: p0.id }), { site: otherSite.id }, "a gallery from another site is cleared, and its project with it");
+  assert.equal(isFiltered({}), false);
+  assert.equal(isFiltered({ gallery: g0.id }), true);
 });

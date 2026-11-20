@@ -8,7 +8,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearPersistedUndo, tempId } from "../data/store.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
-import { buildModel, filterOptions, type RoadmapFilter, type Zoom } from "../domain/roadmap.ts";
+import { buildModel, cleanFilter, filterOptions, isFiltered, type FilterOption, type RoadmapFilter, type Zoom } from "../domain/roadmap.ts";
 import { decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { placePhase, saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PHASE_TYPE_LABEL } from "../domain/choices.ts";
@@ -20,7 +20,7 @@ import { GateMark } from "./GateMark.tsx";
 import { UndoLink } from "./bits.tsx";
 import { ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
 import { escapeClosesPanel } from "./keys.ts";
-import type { Route } from "./route.ts";
+import { formatRoute, type Route } from "./route.ts";
 import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function useWide(min = 900) {
@@ -36,7 +36,9 @@ export function useWide(min = 900) {
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
   const { data, today } = ctx;
   const [zoom, setZoom] = useState<Zoom>("quarter");
-  const [filter, setFilter] = useState<RoadmapFilter>({});
+  // The filter in the link wins; otherwise this browser's last one. Either is cleaned against the data (stale ids drop).
+  const [filter, setFilterRaw] = useState<RoadmapFilter>(() =>
+    cleanFilter(data, (route.view === "roadmap" && route.filter) || initialFilter()));
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     // Projects with an undecided gate start expanded: the work in flight is what the roadmap is for.
@@ -48,6 +50,27 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     }
     return open;
   });
+  const setFilter = useCallback((f: RoadmapFilter) => {
+    const clean = cleanFilter(data, f);
+    setFilterRaw(clean);
+    rememberFilter(clean);
+    // Picking one project means looking at its phases.
+    if (clean.project) setExpanded((e) => (e.has(clean.project!) ? e : new Set([...e, clean.project!])));
+  }, [data]);
+  // A pasted link with a filter, while the app is already open.
+  const routeFilter = route.view === "roadmap" ? route.filter : undefined;
+  useEffect(() => { if (routeFilter) setFilter(routeFilter); }, [routeFilter]);
+  // A record deleted under the filter (or a temp id swapped for a real one) cleans the filter.
+  useEffect(() => {
+    const clean = cleanFilter(data, filter);
+    if (JSON.stringify(clean) !== JSON.stringify(filter)) setFilterRaw(clean);
+  }, [data, filter]);
+  // The link follows the filter, without adding history entries or re-running the route.
+  useEffect(() => {
+    if (!active || route.view !== "roadmap") return;
+    const h = formatRoute({ view: "roadmap", select: route.select, filter: isFiltered(filter) ? filter : undefined });
+    if (location.hash !== h && (location.hash || h !== "#/")) history.replaceState(history.state, "", h);
+  }, [filter, active, route]);
   const [selection, setSelection] = useState<Selection>();
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -108,11 +131,13 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       }
     };
   }, [canEdit, ctx, ix, data]);
-  const agenda = useMemo(() => {
-    // The cards follow the filters: only the projects the timeline shows.
+  // The cards and the footer follow the filters: only the projects the timeline shows.
+  const shownProgrammes = useMemo(() => {
+    if (!isFiltered(filter)) return model.programmes;
     const shown = new Set(filter.project ? [filter.project] : filterOptions(data, filter).projects.map((p) => p.id));
-    return decisionsDue(model.programmes.filter((p) => shown.has(p.project.id)));
+    return model.programmes.filter((p) => shown.has(p.project.id));
   }, [model, filter, data]);
+  const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
 
   const scrolled = useRef(false);
   useEffect(() => {
@@ -185,7 +210,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     </Drawer>
   );
 
-  const nextOpening = model.programmes.map((p) => p.project.opening).filter((d): d is string => !!d && d >= today).sort()[0];
+  const nextOpening = shownProgrammes.map((p) => p.project.opening).filter((d): d is string => !!d && d >= today).sort()[0];
 
   return (
     <div className="gp-main" hidden={!active}>
@@ -193,6 +218,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <div className="gp-toolbar" role="toolbar" aria-label="Roadmap tools">
           <h1 className="gp-sr-only">Roadmap</h1>
           <Filters data={data} filter={filter} onChange={setFilter} />
+          {isFiltered(filter) && <Button appearance="transparent" size="small" onClick={() => setFilter({})}>Clear filters</Button>}
           <span className="gp-spacer" />
           {/* View: how the timeline is framed. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
@@ -258,34 +284,43 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   );
 }
 
-/** Site → gallery → project drill-down. Choosing a level clears the levels below it that no longer fit. */
+/** Site → gallery → project drill-down. Each list is narrowed by the level above; the caller cleans what no longer fits. */
 function Filters({ data, filter, onChange }: { data: Ctx["data"]; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void }) {
   const opts = useMemo(() => filterOptions(data, filter), [data, filter]);
-  const pick = (label: string, all: string, list: { id: string; name: string }[], value: string | undefined, set: (v?: string) => void) => {
+  const pick = (label: string, all: string, list: FilterOption[], value: string | undefined, set: (v?: string) => void) => {
     const current = list.find((o) => o.id === value);
     return (
-      <Dropdown size="small" className="gp-filter" aria-label={label} value={current?.name ?? all} selectedOptions={[value ?? ""]}
+      <Dropdown size="small" className="gp-filter" listbox={{ className: "gp-filter-list" }} aria-label={label} value={current?.name ?? all} selectedOptions={[value ?? ""]}
         onOptionSelect={(_, d) => set(d.optionValue || undefined)}>
         <Option value="" text={all}>{all}</Option>
-        {list.map((o) => <Option key={o.id} value={o.id} text={o.name}>{o.name}</Option>)}
+        {list.map((o) => (
+          <Option key={o.id} value={o.id} text={o.name}>
+            {o.hint ? <span className="gp-filter-opt">{o.name}<span className="gp-muted">{o.hint}</span></span> : o.name}
+          </Option>
+        ))}
       </Dropdown>
     );
   };
-  const galleryFits = (site?: string, gallery?: string) => !gallery || !site || data.galleries.find((g) => g.id === gallery)?.locationId === site;
   return (
     <div className="gp-toolgroup gp-filters" role="group" aria-label="Filter">
-      {pick("Site", "All sites", opts.sites, filter.site, (site) => {
-        const gallery = galleryFits(site, filter.gallery) ? filter.gallery : undefined;
-        const project = filter.project && (gallery || site) && !filterOptions(data, { site, gallery }).projects.some((p) => p.id === filter.project) ? undefined : filter.project;
-        onChange({ site, gallery, project });
-      })}
-      {pick("Gallery", "All galleries", opts.galleries, filter.gallery, (gallery) => {
-        const project = filter.project && !filterOptions(data, { site: filter.site, gallery }).projects.some((p) => p.id === filter.project) ? undefined : filter.project;
-        onChange({ ...filter, gallery, project });
-      })}
+      {pick("Site", "All sites", opts.sites, filter.site, (site) => onChange({ ...filter, site }))}
+      {pick("Gallery", "All galleries", opts.galleries, filter.gallery, (gallery) => onChange({ ...filter, gallery }))}
       {pick("Project", "All projects", opts.projects, filter.project, (project) => onChange({ ...filter, project }))}
     </div>
   );
+}
+
+/* The roadmap filter, remembered per browser (a viewer convenience; a link with a filter overrides it). */
+const FILTER_KEY = "gp.roadmapFilter";
+function initialFilter(): RoadmapFilter {
+  try {
+    const v = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "{}");
+    return v && typeof v === "object" ? { site: str(v.site), gallery: str(v.gallery), project: str(v.project) } : {};
+  } catch { return {}; }
+}
+const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+function rememberFilter(f: RoadmapFilter) {
+  try { if (isFiltered(f)) localStorage.setItem(FILTER_KEY, JSON.stringify(f)); else localStorage.removeItem(FILTER_KEY); } catch { /* not remembered */ }
 }
 
 const ZOOMS: Zoom[] = ["day", "month", "quarter", "year"];

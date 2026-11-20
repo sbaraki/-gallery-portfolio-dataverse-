@@ -14,7 +14,7 @@ import {
   type Programme
 } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, RaidItem } from "../domain/types.ts";
-import { Fact, GateStateBadge, HealthBadge, money } from "./bits.tsx";
+import { Fact, GateStateBadge, money } from "./bits.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
@@ -324,9 +324,6 @@ function ProjectDetails({ ctx, data, ix, programmes, selection, today, canEdit, 
   const canRaid = ctx.can("member", pr.id);
   return (
     <div className="gp-details">
-      {programme && (
-        <div className="gp-verdict"><HealthBadge programme={programme} /></div>
-      )}
       {programme?.warnings.map((w) => <MessageBar key={w} intent="warning" layout="multiline"><MessageBarBody>{w}</MessageBarBody></MessageBar>)}
       <dl className="gp-facts">
         <Fact label={permanent ? "Opening milestone" : "Public run"}>

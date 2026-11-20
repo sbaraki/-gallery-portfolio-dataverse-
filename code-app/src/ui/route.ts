@@ -1,10 +1,14 @@
 /** Hash routes, so the Power Apps player's own URL is never touched:
- *  #/ roadmap · #/portfolio · #/settings (sites & galleries; #/setup still opens it) · #/project/<id>[/plan|/raid|/spending|/team] · #/?gate=<id> (roadmap with a gate open). */
+ *  #/ roadmap · #/portfolio · #/settings (sites & galleries; #/setup still opens it) · #/project/<id>[/plan|/raid|/spending|/team] · #/?gate=<id> (roadmap with a gate open).
+ *  Roadmap filters ride along as f.site / f.gallery / f.project, so a filtered roadmap can be shared as a link. */
 import { useCallback, useEffect, useState } from "react";
+
+export interface RouteFilter { site?: string; gallery?: string; project?: string }
+const FILTER_KEYS = ["site", "gallery", "project"] as const;
 
 export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
 export type Route =
-  | { view: "roadmap"; select?: { type: "gate" | "phase" | "gallery" | "project"; id: string } }
+  | { view: "roadmap"; select?: { type: "gate" | "phase" | "gallery" | "project"; id: string }; filter?: RouteFilter }
   | { view: "portfolio" }
   | { view: "settings" }
   | { view: "project"; id: string; tab: ProjectTab };
@@ -19,18 +23,26 @@ export function parseRoute(hash: string): Route {
     return { view: "project", id: parts[1], tab };
   }
   const q = new URLSearchParams(query);
+  const filter: RouteFilter = {};
+  for (const k of FILTER_KEYS) { const v = q.get("f." + k); if (v) filter[k] = v; }
+  const r: Route = { view: "roadmap" };
+  if (Object.keys(filter).length) r.filter = filter;
   for (const type of ["gate", "phase", "gallery", "project"] as const) {
     const id = q.get(type);
-    if (id) return { view: "roadmap", select: { type, id } };
+    if (id) { r.select = { type, id }; break; }
   }
-  return { view: "roadmap" };
+  return r;
 }
 
 export function formatRoute(r: Route): string {
   if (r.view === "portfolio") return "#/portfolio";
   if (r.view === "settings") return "#/settings";
   if (r.view === "project") return `#/project/${encodeURIComponent(r.id)}${r.tab === "overview" ? "" : "/" + r.tab}`;
-  return r.select ? `#/?${r.select.type}=${encodeURIComponent(r.select.id)}` : "#/";
+  const q = new URLSearchParams();
+  for (const k of FILTER_KEYS) if (r.filter?.[k]) q.set("f." + k, r.filter[k]!);
+  if (r.select) q.set(r.select.type, r.select.id);
+  const qs = q.toString();
+  return qs ? `#/?${qs}` : "#/";
 }
 
 function safeDecode(s: string): string {

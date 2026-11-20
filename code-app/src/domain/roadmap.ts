@@ -183,19 +183,32 @@ export type Row =
 /** Drill-down filter: a site, a gallery, a project. Each narrows the next; an unset level shows everything. */
 export interface RoadmapFilter { site?: string; gallery?: string; project?: string }
 
-export interface FilterOption { id: string; name: string }
+/** `hint` tells look-alike options apart: a gallery's site while every site is listed. */
+export interface FilterOption { id: string; name: string; hint?: string }
 
 /** The choices each filter offers, narrowed by the levels above it (a gallery list for the chosen site, and so on). */
 export function filterOptions(data: Portfolio, f: RoadmapFilter): { sites: FilterOption[]; galleries: FilterOption[]; projects: FilterOption[] } {
-  const byName = (a: FilterOption, b: FilterOption) => a.name.localeCompare(b.name);
+  const byName = (a: FilterOption, b: FilterOption) => a.name.localeCompare(b.name) || (a.hint ?? "").localeCompare(b.hint ?? "");
+  const siteName = new Map(data.locations.map((l) => [l.id, l.name]));
   const sites = data.locations.filter((l) => data.galleries.some((g) => g.locationId === l.id)).map((l) => ({ id: l.id, name: l.name })).sort(byName);
   const gals = data.galleries.filter((g) => !f.site || g.locationId === f.site);
-  const galleries = gals.map((g) => ({ id: g.id, name: g.name })).sort(byName);
+  const galleries = gals.map((g) => ({ id: g.id, name: g.name, hint: f.site ? undefined : siteName.get(g.locationId) })).sort(byName);
   const galIds = new Set(gals.map((g) => g.id));
-  const projects = data.projects.filter((p) => (f.gallery ? p.galleryId === f.gallery : galIds.has(p.galleryId ?? "")))
+  const projects = data.projects.filter((p) => (f.gallery ? p.galleryId === f.gallery : galIds.has(p.galleryId)))
     .map((p) => ({ id: p.id, name: p.name })).sort(byName);
   return { sites, galleries, projects };
 }
+
+/** A filter that fits the data: unknown ids are dropped (a deleted project, a stale link), and a lower level that
+ *  no longer sits under the level above it is cleared. Order matters — site, then gallery, then project. */
+export function cleanFilter(data: Portfolio, f: RoadmapFilter): RoadmapFilter {
+  const site = f.site && data.locations.some((l) => l.id === f.site) ? f.site : undefined;
+  const gallery = f.gallery && filterOptions(data, { site }).galleries.some((g) => g.id === f.gallery) ? f.gallery : undefined;
+  const project = f.project && filterOptions(data, { site, gallery }).projects.some((p) => p.id === f.project) ? f.project : undefined;
+  return { ...(site && { site }), ...(gallery && { gallery }), ...(project && { project }) };
+}
+
+export const isFiltered = (f: RoadmapFilter) => !!(f.site || f.gallery || f.project);
 
 /** A key date placed on the time scale: a band covering its whole day(s). */
 export interface KeyDateMark { keyDate: KeyDate; start: ISODay; end: ISODay; x: number; width: number }
@@ -277,8 +290,9 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
       .filter((entry) => entry.projects.length > 0)
       .sort((a, b) => (a.projects[0]?.start ?? "").localeCompare(b.projects[0]?.start ?? ""));
     if (!galleries.length) continue;
-    rows.push({ kind: "location", key: "loc:" + site.id, location: site, galleries: galleries.length });
-    if (opts.collapsed.has(site.id)) { shown += galleries.reduce((s, g) => s + g.projects.length, 0); continue; }
+    // With a site chosen the filter already names it: no header row, and nothing to fold.
+    if (!f.site) rows.push({ kind: "location", key: "loc:" + site.id, location: site, galleries: galleries.length });
+    if (!f.site && opts.collapsed.has(site.id)) { shown += galleries.reduce((s, g) => s + g.projects.length, 0); continue; }
     for (const entry of galleries) {
       const g = entry.gallery;
       entry.projects.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.project.name.localeCompare(b.project.name));
