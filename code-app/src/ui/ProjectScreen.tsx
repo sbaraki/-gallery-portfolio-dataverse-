@@ -3,7 +3,7 @@ import {
   Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Link, MessageBar, MessageBarBody, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular, DocumentPdf16Regular, Edit20Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular, DocumentPdf16Regular, Edit20Regular, Folder20Regular } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
 import {
   BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
@@ -72,6 +72,10 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
           </p>
         </div>
         <div className="gp-page-pills">
+          {project.libraryUrl && (
+            <Button as="a" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />}
+              title="Open the project's SharePoint library in a new tab">Files</Button>
+          )}
           {ctx.can("admin") && <Button icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit details</Button>}
           <HealthPill health={view.schedule} label="Schedule" />
           <HealthPill health={view.budget.health} label="Budget" />

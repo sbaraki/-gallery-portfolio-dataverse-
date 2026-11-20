@@ -36,8 +36,11 @@ export const TABLES = {
     lookups: { locationId: ["muse_LocationId", "locations", "drop"] } },
   projects: { entity: "muse_project", set: "muse_projects", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed project)",
     fields: { type: ["muse_projecttype", "int"], status: ["muse_status", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"],
-      progress: ["muse_progress", "int"], budget: ["muse_budgetapproved", "num"], opening: ["muse_opening", "date"], closing: ["muse_closing", "date"] },
-    lookups: { galleryId: ["muse_GalleryId", "galleries", "drop"] } },
+      progress: ["muse_progress", "int"], budget: ["muse_budgetapproved", "num"], opening: ["muse_opening", "date"], closing: ["muse_closing", "date"],
+      libraryUrl: ["muse_documentlibraryurl", "text"] },
+    lookups: { galleryId: ["muse_GalleryId", "galleries", "drop"] },
+    // The SharePoint library link (backlog 2.1): an environment whose schema predates it still loads.
+    optional: ["libraryUrl"] },
   phases: { entity: "muse_phase", set: "muse_phases", order: ["muse_sequence asc", "muse_start asc"], unnamed: "(unnamed phase)",
     fields: { type: ["muse_phasetype", "int"], sequence: ["muse_sequence", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"], status: ["muse_status", "int"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },

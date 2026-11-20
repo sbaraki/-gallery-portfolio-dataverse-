@@ -77,6 +77,7 @@ projects over time, and each project carries its own run — or, for permanents,
 | muse_budgetapproved | Currency | The approved budget expenses draw down |
 | muse_opening | Date only | Exhibitions: first public day. Permanents: the opening milestone. The schedule never moves it; a late last gate shows as an opening risk |
 | muse_closing | Date only | Exhibitions: last public day. Empty for permanents, which run indefinitely after opening |
+| muse_documentlibraryurl | String (1000) | The project's SharePoint library on the exhibitions site. An admin pastes it in Edit details; the app trims it to the library and refuses sharing links, lists and other sites. The project's **Files** button opens it |
 
 ### muse_phase — one development phase of a project
 | Column | Type | Notes |

@@ -155,7 +155,13 @@ The app reads every new column as optional, so it can be deployed before or afte
   PDF. In the sample, or where the schema isn't deployed yet, approvals stay undoable and send nothing.
 - ⏳ 0.3: the shared mailbox is a constant (`APPROVALS_INBOX`), because the value is the same in DEV and PROD.
   The environment variable and the PROD connection reference come with the first PROD release that has the connector.
-- ⏳ 1.7 role-privilege lock on the file column.
+- ✅ 1.7 Decided 2026-11-20: the app's lock is enough for now (approved requests and their PDF can't change in
+  the app; Dataverse auditing covers the rest). No column security profile.
+- ✅ 2.1 (links only, decided 2026-11-20): `muse_documentlibraryurl` on the project. An admin pastes the library's
+  address in Edit details; the app keeps only links to a library on the exhibitions site. A **Files** button in the
+  project header opens it in SharePoint. Admins link each project themselves: no automatic matching.
+- ⏸ 2.2–2.4 (Files tab, upload, PDF copy to the library, creating libraries) wait for SharePoint access from the
+  app: the `pa` CLI sign-in hasn't worked from this machine. Testing writes, when it comes, only touches a test library.
 - ✅ DEV: the app (with the Outlook connector) and the schema are deployed, and the new columns, choices and
   relationships are in the `dataversepmo` solution. The player's Outlook consent prompt shows Allow enabled.
   **Still to do in DEV:** allow the connection, approve one test request, and check the `[DEV]` email in the shared mailbox.

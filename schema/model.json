@@ -497,6 +497,13 @@
           "displayName": "Closes to public",
           "type": "date",
           "description": "Last public day of the run; empty for a permanent project."
+        },
+        {
+          "schemaName": "muse_documentlibraryurl",
+          "displayName": "Document library",
+          "type": "string",
+          "maxLength": 1000,
+          "description": "The project's SharePoint document library on the exhibitions site, as linked by an admin."
         }
       ]
     },

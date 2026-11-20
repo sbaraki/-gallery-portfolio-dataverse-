@@ -7,7 +7,7 @@ import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts"
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
   addCriterion, addPhase, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
-  removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline
+  removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
@@ -306,4 +306,34 @@ test("assignments: requirements and milestones go to someone on the project's te
   assert.deepEqual(must(assignMilestone(ms, team, " Sam Okafor ")).patches[0].set, { assignee: "Sam Okafor" }, "names are trimmed");
   refused(assignMilestone(ms, team, "Lee Chan"), /Team tab/);
   assert.equal(must(assignMilestone(ms, team, undefined)).patches.length, 0, "already unassigned");
+});
+
+test("files: a project links to its SharePoint library, pasted from the browser and trimmed to the library", () => {
+  const site = "https://abgov.sharepoint.com/sites/S500D30-RAMVE";
+  const lib = `${site}/Hockey%20Faster%20Than%20Ever`;
+  assert.deepEqual(parseLibraryUrl(`${lib}/Forms/AllItems.aspx?id=%2Fsites%2FS500D30-RAMVE%2FHockey&viewid=abc`), { ok: true, url: lib, name: "Hockey Faster Than Ever" });
+  assert.deepEqual(parseLibraryUrl(`  ${lib}/Design/Drawings  `), { ok: true, url: lib, name: "Hockey Faster Than Ever" }, "a folder links its library");
+  assert.deepEqual(parseLibraryUrl("https://ABGOV.sharepoint.com/sites/s500d30-ramve/Dance"), { ok: true, url: `${site}/Dance`, name: "Dance" });
+  assert.deepEqual(parseLibraryUrl(""), { ok: true }, "empty clears the link");
+  for (const [bad, why] of [
+    ["not a url", /starts with https/],
+    ["https://abgov.sharepoint.com/:f:/s/S500D30-RAMVE/EabcXYZ", /sharing link/],
+    ["https://abgov.sharepoint.com/sites/OtherSite/Docs", /exhibitions site/],
+    ["https://evil.example/sites/S500D30-RAMVE/Docs", /exhibitions site/],
+    [`${site}/Lists/Tasks/AllItems.aspx`, /isn't a document library/],
+    [`${site}/SitePages/Home.aspx`, /isn't a document library/],
+    [`${site}/`, /home page/]
+  ] as const) {
+    const r = parseLibraryUrl(bad);
+    assert.equal(r.ok, false, bad);
+    assert.match((r as { reason: string }).reason, why, bad);
+  }
+  const p = data.projects[0];
+  const base = { name: p.name, galleryId: p.galleryId, type: p.type!, status: p.status, budget: p.budget, progress: p.progress, opening: p.opening, closing: p.closing };
+  const linked = must(saveProjectDetails(p, { ...base, libraryUrl: `${lib}/Forms/AllItems.aspx` }, data));
+  assert.deepEqual(linked.patches[0].set, { libraryUrl: lib });
+  assert.match(linked.summary.join(" "), /Files linked/);
+  assert.equal(saveProjectDetails(p, { ...base, libraryUrl: "https://abgov.sharepoint.com/:f:/s/x/y" }, data).ok, false);
+  assert.equal(must(saveProjectDetails({ ...p, libraryUrl: lib }, { ...base, libraryUrl: "" }, data)).patches[0].set.libraryUrl, undefined, "clearing removes the link");
+  assert.equal(must(saveProjectDetails({ ...p, libraryUrl: lib }, base, data)).patches.length, 0, "leaving the field out keeps the link");
 });

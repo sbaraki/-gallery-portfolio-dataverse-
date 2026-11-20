@@ -11,7 +11,7 @@ import {
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails
+  addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl, EXHIBITIONS_SITE
 } from "../domain/setup.ts";
 import { describeTemplate, readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
@@ -232,13 +232,16 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
   const [progress, setProgress] = useState(project.progress !== undefined ? String(project.progress) : "");
   const [opening, setOpening] = useState(project.opening ?? "");
   const [closing, setClosing] = useState(project.closing ?? "");
+  const [library, setLibrary] = useState(project.libraryUrl ?? "");
   const [tried, setTried] = useState(false);
   const [deleting, setDeleting] = useState(false);
   useReturnFocus();
   const out = saveProjectDetails(project, {
     name, galleryId: gallery, type, status, budget: num(budget), progress: num(progress),
-    opening: opening || undefined, closing: type === ProjectType.Permanent ? undefined : closing || undefined
+    opening: opening || undefined, closing: type === ProjectType.Permanent ? undefined : closing || undefined,
+    libraryUrl: library
   }, data);
+  const lib = parseLibraryUrl(library);
   const del = useMemo(() => removeProject(project, data), [project, data]);
 
   return (
@@ -271,6 +274,10 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
                   ? <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
                   : null}
               </div>
+              <Field label="Files" hint={lib.ok ? (lib.name ? `SharePoint library: ${lib.name}` : "Paste the address of the project's SharePoint library") : undefined}
+                validationState={lib.ok ? undefined : "error"} validationMessage={lib.ok ? undefined : lib.reason}>
+                <Input value={library} onChange={(_, d) => setLibrary(d.value)} placeholder={`${EXHIBITIONS_SITE}/…`} />
+              </Field>
               <Problems reason={out.ok ? undefined : out.reason} show={tried} />
               <details className="gp-danger gp-form-group">
                 <summary>Delete project</summary>

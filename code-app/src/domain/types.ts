@@ -54,6 +54,8 @@ export interface Project {
   opening?: ISODay;
   /** Last public day of the run; empty for a permanent project. */
   closing?: ISODay;
+  /** The project's SharePoint document library on the exhibitions site (domain/setup.ts parseLibraryUrl). */
+  libraryUrl?: string;
 }
 
 /** A user from the environment's directory (M365: Dataverse systemusers in live mode). */

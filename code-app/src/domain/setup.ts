@@ -307,6 +307,31 @@ export const projectApprover = (projectId: string, data: Pick<Portfolio, "gates"
 export interface DetailsInput {
   name: string; galleryId: string; type: number; status?: number; budget?: number; progress?: number;
   opening?: ISODay; closing?: ISODay;
+  /** The project's SharePoint library, as pasted (empty clears it). */
+  libraryUrl?: string;
+}
+
+/** The exhibitions SharePoint site: every project's library lives here (docs/backlog.md). */
+export const EXHIBITIONS_SITE = "https://abgov.sharepoint.com/sites/S500D30-RAMVE";
+
+/** A library address an admin pasted, checked and trimmed to the library itself: the browser address of the library or
+ *  any folder or view in it. Sharing links, lists and pages elsewhere are refused with what to copy instead. */
+export function parseLibraryUrl(raw: string, site = EXHIBITIONS_SITE): { ok: true; url?: string; name?: string } | { ok: false; reason: string } {
+  const text = raw.trim();
+  if (!text) return { ok: true };
+  let u: URL;
+  try { u = new URL(text); } catch { return { ok: false, reason: "Paste the library's address from your browser (it starts with https://)." }; }
+  const s = new URL(site);
+  if (u.protocol !== "https:" || u.host.toLowerCase() !== s.host.toLowerCase()) return { ok: false, reason: `Use a library on the exhibitions site (${s.host}${s.pathname}).` };
+  if (/^\/:[a-z]:\//i.test(u.pathname)) return { ok: false, reason: "That's a sharing link. Open the library in SharePoint and copy the address from the browser instead." };
+  const base = s.pathname.replace(/\/$/, "").toLowerCase();
+  if (!u.pathname.toLowerCase().startsWith(base + "/")) return { ok: false, reason: `Use a library on the exhibitions site (${s.host}${s.pathname}).` };
+  const segment = u.pathname.slice(base.length + 1).split("/")[0];
+  let name: string;
+  try { name = decodeURIComponent(segment); } catch { name = segment; }
+  if (!segment) return { ok: false, reason: "That's the site's home page. Open the project's library and copy its address." };
+  if (/^(lists|sitepages|_layouts|_api|siteassets)$/i.test(name)) return { ok: false, reason: "That isn't a document library. Open the project's library in SharePoint and copy its address." };
+  return { ok: true, url: `${s.origin}${s.pathname.replace(/\/$/, "")}/${segment}`, name };
 }
 
 /** Edit a project's details. Moving the opening or closing is an admin's explicit act: it never happens by itself. */
@@ -314,9 +339,12 @@ export function saveProjectDetails(project: Project, input: DetailsInput, data: 
   const bad = checkProjectFields(input, data, project);
   if (bad) return no(bad);
   if (input.progress !== undefined && (!Number.isFinite(input.progress) || input.progress < 0 || input.progress > 100)) return no("Progress is a percentage from 0 to 100.");
+  const library = input.libraryUrl === undefined ? { ok: true as const, url: project.libraryUrl } : parseLibraryUrl(input.libraryUrl);
+  if (!library.ok) return no(library.reason);
   const next: Partial<Project> = {
     name: input.name.trim(), galleryId: input.galleryId, type: input.type, status: input.status, budget: input.budget,
-    progress: input.progress, opening: input.opening || undefined, closing: input.type === ProjectType.Permanent ? undefined : input.closing || undefined
+    progress: input.progress, opening: input.opening || undefined, closing: input.type === ProjectType.Permanent ? undefined : input.closing || undefined,
+    libraryUrl: library.url
   };
   const set: Partial<Project> = {};
   const prev: Partial<Project> = {};
@@ -327,6 +355,7 @@ export function saveProjectDetails(project: Project, input: DetailsInput, data: 
   const summary = [`${input.name.trim()} saved.`];
   if ("opening" in set) summary.push(set.opening ? `Opening is now ${fmtDay(set.opening)}.` : "Opening cleared.");
   if ("galleryId" in set) summary.push(`Moved to ${data.galleries.find((g) => g.id === input.galleryId)?.name}.`);
+  if ("libraryUrl" in set) summary.push(set.libraryUrl ? "Files linked." : "Files link removed.");
   return ok([{ collection: "projects", id: project.id, set, prev }], [], summary);
 }
 
