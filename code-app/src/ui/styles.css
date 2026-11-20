@@ -750,8 +750,13 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* ------------------------------------------------- setup: sites & galleries */
 .gp-site { margin-bottom: 12px; }
 .gp-swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
-.gp-setup-projects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.gp-setup-projects li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-setup-table .gp-setup-gallery,
+.gp-setup-table .gp-setup-gallery:hover { background: var(--colorNeutralBackground2); }
+.gp-setup-galhead { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.gp-setup-galname { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); }
+.gp-setup-galhead .fui-Button { color: var(--gp-text2); }
+.gp-setup-project .fui-TableCell:first-child { padding-left: 20px; }
+.gp-setup-project .gp-link-btn { font-size: 14px; font-weight: 600; }
 .gp-col-actions { width: 240px; }
 @media (max-width: 560px) {
   .gp-planedit-head { display: none; }

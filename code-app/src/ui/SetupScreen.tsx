@@ -77,50 +77,53 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               </>}
             </div>
             {galleries.length ? (
-              <Table size="small" className="gp-table" aria-label={`Galleries at ${l.name}`}>
+              <Table size="small" className="gp-table gp-setup-table" aria-label={`Projects at ${l.name}`}>
                 <TableHeader><TableRow>
-                  <TableHeaderCell>Gallery</TableHeaderCell>
-                  <TableHeaderCell>Projects</TableHeaderCell>
-                  <TableHeaderCell className="gp-col-actions"><span className="gp-sr">Actions</span></TableHeaderCell>
+                  <TableHeaderCell>Project</TableHeaderCell>
+                  <TableHeaderCell>Type</TableHeaderCell>
+                  <TableHeaderCell>Runs</TableHeaderCell>
+                  <TableHeaderCell>Current phase</TableHeaderCell>
+                  <TableHeaderCell>Health</TableHeaderCell>
                 </TableRow></TableHeader>
                 <TableBody>
-                  {galleries.map((g) => {
-                    const projects = data.projects.filter((p) => p.galleryId === g.id);
-                    return (
-                      <TableRow key={g.id}>
-                        <TableCell><span className="gp-cell-main">{g.name}</span></TableCell>
-                        <TableCell>
-                          {projects.length ? (
-                            <ul className="gp-setup-projects">
-                              {projects.map((p) => {
-                                const prog = programmes.get(p.id)!;
-                                return (
-                                  <li key={p.id}>
-                                    <button type="button" className="gp-link-btn" onClick={() => ctx.go({ view: "project", id: p.id, tab: "plan" })}>{p.name}</button>
-                                    <span className="gp-muted gp-small">
-                                      {PROJECT_TYPE_LABEL[p.type ?? 0] ?? "Project"}
-                                      {p.opening ? ` · ${p.closing ? fmtRange(p.opening, p.closing) : `opens ${fmtDay(p.opening)}`}` : " · opening not set"}
-                                    </span>
-                                    <HealthBadge programme={prog} />
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : <span className="gp-muted">No projects</span>}
-                        </TableCell>
-                        <TableCell>
-                          {admin && (
-                            <div className="gp-actions-cell">
-                              <Button size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
-                              <Button size="small" icon={<Edit16Regular />} onClick={() => setGal({ gallery: g })}>Edit</Button>
+                  {galleries.flatMap((g) => {
+                    const projects = data.projects.filter((p) => p.galleryId === g.id).sort((a, b) => (a.opening ?? "9999").localeCompare(b.opening ?? "9999") || a.name.localeCompare(b.name));
+                    return [
+                      <TableRow key={g.id} className="gp-setup-gallery">
+                        <TableCell colSpan={5}>
+                          <div className="gp-setup-galhead">
+                            <span className="gp-setup-galname">{g.name}</span>
+                            <span className="gp-muted gp-small">{projects.length ? `${projects.length} project${projects.length === 1 ? "" : "s"}` : "No projects"}</span>
+                            <span className="gp-spacer" />
+                            {admin && <>
+                              <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
+                              <Tooltip content={`Edit ${g.name}`} relationship="label">
+                                <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setGal({ gallery: g })} />
+                              </Tooltip>
                               <Tooltip content={`Delete ${g.name}`} relationship="label">
                                 <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => askRemove(`Delete ${g.name}?`, removeGallery(g, data), `Deleted ${g.name}`)} />
                               </Tooltip>
-                            </div>
-                          )}
+                            </>}
+                          </div>
                         </TableCell>
-                      </TableRow>
-                    );
+                      </TableRow>,
+                      ...projects.map((p) => {
+                        const prog = programmes.get(p.id)!;
+                        return (
+                          <TableRow key={p.id} className="gp-setup-project">
+                            <TableCell>
+                              <button type="button" className="gp-link-btn" onClick={() => ctx.go({ view: "project", id: p.id, tab: "plan" })}>{p.name}</button>
+                            </TableCell>
+                            <TableCell>{PROJECT_TYPE_LABEL[p.type ?? 0] ?? "Project"}</TableCell>
+                            <TableCell>
+                              {p.opening ? (p.closing ? fmtRange(p.opening, p.closing) : `Opens ${fmtDay(p.opening)}`) : <span className="gp-muted">Opening not set</span>}
+                            </TableCell>
+                            <TableCell>{prog.currentGate?.phase.name ?? <span className="gp-muted">{prog.phases.length ? "All gates passed" : "No phases yet"}</span>}</TableCell>
+                            <TableCell><HealthBadge programme={prog} /></TableCell>
+                          </TableRow>
+                        );
+                      }),
+                    ];
                   })}
                 </TableBody>
               </Table>
