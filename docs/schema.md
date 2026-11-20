@@ -174,11 +174,13 @@ app (`saveExpense`); Dataverse keeps them optional so older rows load.
 | muse_budgetreference | String (200) | Approval: the EO's budget coding, optional |
 | muse_decisionnote | Memo | Approval: the EO's note, optional |
 | muse_approvalcc | String (1000) | Approval: who else was told, "; "-separated |
-| muse_approvalrecordstatus | Choice | Approval record: Pending · Saved · Emailed · Failed (for the email step, not yet used) |
-| muse_recordsentat | Date and time | Approval record: when its email went (not yet used) |
+| muse_approvalrecord | File (10 MB) | Approval record: the PDF as approved, saved by the app as the approver |
+| muse_approvalrecordstatus | Choice | Approval record: Pending (decision saved) · Saved (PDF on the request) · Emailed · Failed (PDF saved, email not sent; Try again sends the email only) |
+| muse_recordsentat | Date and time | Approval record: when its email went |
 
-The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, and anyone who can
-see the request can download it. The app reads every approval column as optional: an environment whose schema
+The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, saved on the request,
+and emailed from the approver to the shared mailbox (`code-app/src/ui/approval.ts`). Anyone who can see the request can
+download it. The app reads every approval column as optional: an environment whose schema
 predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.js`).
 
 ### muse_expenseline — an expense logged against an approved request

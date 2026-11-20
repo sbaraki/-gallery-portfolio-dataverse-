@@ -29,7 +29,7 @@ export interface Ctx {
   /** Admin work: can("admin"). A project's work: can("member", projectId) — admins anywhere, members on their projects. */
   can(need: Need, projectId?: string): boolean;
   /** Apply a rules outcome; refused (with a toast) when the role can't, or a member's change reaches outside their projects. */
-  apply(label: string, c: Changes, need?: Need): void;
+  apply(label: string, c: Changes, need?: Need, opts?: ApplyOptions): void;
   toast(title: string, intent?: "success" | "warning" | "error" | "info"): void;
   go(r: Route): void;
   /** Open the new-project dialog (admins), optionally in a given gallery. */
@@ -40,6 +40,9 @@ export interface Ctx {
   filter: RoadmapFilter;
   setFilter(f: RoadmapFilter): void;
 }
+
+/** final: not undoable (an approval whose record is emailed). quiet: no toast (bookkeeping). onDone: whether it saved. */
+export interface ApplyOptions { final?: boolean; quiet?: boolean; onDone?(ok: boolean): void }
 
 export const saveText = (s: SaveState) =>
   s.kind === "saving" ? "Saving…" : s.kind === "saved" ? "All changes saved" : s.kind === "error" ? "Not saved" : "";

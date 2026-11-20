@@ -10,7 +10,7 @@ import type { Source } from "../data/sources.ts";
 import { todayISO } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
-import type { Ctx, Need, Role } from "./ctx.ts";
+import type { ApplyOptions, Ctx, Need, Role } from "./ctx.ts";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
@@ -61,15 +61,16 @@ export function App({ source }: { source: Source }) {
     toast(`Undid: ${label}`, "info");
   }, [store, toast]);
 
-  const apply = useCallback((label: string, c: Changes, need: Need = "admin") => {
+  const apply = useCallback((label: string, c: Changes, need: Need = "admin", opts?: ApplyOptions) => {
     // One check for every change: a member's change must stay inside projects they're assigned to.
     if (!store.data || !mayApply(role, store.data, c, me, need)) {
       toast(need === "admin" ? "Only an admin can do that." : "Only people assigned to this project can change it.", "warning");
+      opts?.onDone?.(false);
       return;
     }
-    if (!c.patches.length && !c.creates.length && !c.removes?.length) return;
-    store.apply(label, c);
-    toast(c.summary.length ? c.summary.join(" ") : label, "success");
+    if (!c.patches.length && !c.creates.length && !c.removes?.length) { opts?.onDone?.(true); return; }
+    store.apply(label, c, opts);
+    if (!opts?.quiet) toast(c.summary.length ? c.summary.join(" ") : label, "success");
   }, [role, me, store, toast]);
 
   useEffect(() => {

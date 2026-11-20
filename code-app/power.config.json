@@ -12,7 +12,17 @@
   "appSettings": {
     "showHeader": false
   },
-  "connectionReferences": {},
+  "connectionReferences": {
+    "6b2a8f80-c7fc-42b7-81c3-60b4ab017bac": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_office365",
+      "displayName": "Office 365 Outlook",
+      "dataSources": [
+        "office365"
+      ],
+      "authenticationType": "oauthDelegated",
+      "dataSets": {}
+    }
+  },
   "databaseReferences": {
     "default.cds": {
       "dataSources": {

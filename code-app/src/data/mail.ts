@@ -1,0 +1,61 @@
+/** Approval emails through the Office 365 Outlook connector (power.config.json connectionReferences), sent as the
+ *  signed-in user. Loaded only when an approval is sent, so the connector client stays out of the first load. */
+import { Office365OutlookService } from "../generated/services/Office365OutlookService";
+
+export interface OutgoingMail {
+  to: string;
+  cc?: string[];
+  subject: string;
+  html: string;
+  attachment: { name: string; bytes: Uint8Array };
+  /** The sensitivity label to look for by name ("Protected A"); sent without one if the tenant has none by that name. */
+  label?: string;
+}
+
+/** Bytes as base64, in chunks so a large PDF doesn't overflow the call stack. */
+export function toBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+const why = (r: { error?: unknown }) => {
+  const e = r.error as { message?: string } | string | undefined;
+  return typeof e === "string" ? e : e?.message ?? "no details";
+};
+
+let labels: Promise<{ id: string; name: string }[]> | undefined;
+/** The tenant's sensitivity labels, flattened (sub-labels included). Asked once a session. */
+function sensitivityLabels(): Promise<{ id: string; name: string }[]> {
+  return (labels ??= Office365OutlookService.GetSensitivityLabels().then((r) => {
+    const out: { id: string; name: string }[] = [];
+    const walk = (list?: { Id?: string; DisplayName?: string; SubLabels?: unknown[] }[]) => {
+      for (const l of list ?? []) {
+        if (l.Id && l.DisplayName) out.push({ id: l.Id, name: l.DisplayName });
+        walk(l.SubLabels as typeof list);
+      }
+    };
+    walk(r.success ? r.data?.value : []);
+    return out;
+  }).catch(() => []));
+}
+
+/** The label whose name matches, ignoring case and punctuation ("Protected A", "PROTECTED A", "Protected - A"). */
+export function findLabel(list: { id: string; name: string }[], name: string): string | undefined {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return list.find((l) => norm(l.name) === norm(name))?.id;
+}
+
+export async function sendMail(m: OutgoingMail): Promise<void> {
+  const sensitivity = m.label ? findLabel(await sensitivityLabels(), m.label) : undefined;
+  const r = await Office365OutlookService.SendEmailV2({
+    To: m.to,
+    ...(m.cc?.length ? { Cc: m.cc.join(";") } : {}),
+    Subject: m.subject,
+    Body: m.html,
+    Importance: "Normal",
+    Attachments: [{ Name: m.attachment.name, ContentBytes: toBase64(m.attachment.bytes) }],
+    ...(sensitivity ? { Sensitivity: sensitivity } : {})
+  });
+  if (!r.success) throw new Error("The approval email wasn't sent: " + why(r));
+}

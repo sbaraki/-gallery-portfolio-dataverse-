@@ -1,7 +1,7 @@
 /** The approval record: the paper trail of one approved spending request, laid out as the museum's approval
  *  email thread (the requester's "FOR APPROVAL" email and the EO's reply). The PDF and the approval email are
  *  both drawn from this one structure, so they can't say different things. Pure (tests/approvalRecord.test.ts). */
-import { BUDGET_LINE_LABEL, ExpenseStatus, PAYMENT_METHOD_LABEL } from "./choices.ts";
+import { ApprovalRecordStatus, BUDGET_LINE_LABEL, ExpenseStatus, PAYMENT_METHOD_LABEL } from "./choices.ts";
 import type { Expense, User } from "./types.ts";
 
 export const CLASSIFICATION = "Protected A";
@@ -118,4 +118,57 @@ export function recordText(r: ApprovalRecord): string {
   ];
   const req = [r.request.intro, "", ...r.request.lines.map((l) => `${l.label}: ${l.value}`), ...(r.request.submitted ? ["", r.request.submitted] : [])];
   return [...top, "", "―――――――――――――――――――――", "", ...req, "", `Classification: ${r.classification}`].join("\n");
+}
+
+/* ------------------------------------------------------------- the email and the steps after approval */
+
+/** Where approval records go. The same shared mailbox for DEV and PROD (docs/backlog.md); DEV subjects say [DEV]. */
+export const APPROVALS_INBOX = "ExhibitionProjects@gov.ab.ca";
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const para = (s: string) => esc(s).replace(/\n/g, "<br>");
+
+export const emailSubject = (r: ApprovalRecord, dev: boolean) => (dev ? "[DEV] " : "") + r.subject;
+
+/** The approval email: the approval block, then the request quoted below a rule, as the template lays it out. */
+export function emailHtml(r: ApprovalRecord): string {
+  const a = r.approval;
+  const red = 'style="color:#C00000;font-weight:bold"';
+  const top = [
+    "<p><b>Approved.</b></p>",
+    `<p>${esc(a.by)}${a.title ? `, ${esc(a.title)}` : ""}<br>${esc(a.when)}</p>`,
+    a.budgetReference ? `<p><span ${red}>BUDGET REFERENCE:</span> ${esc(a.budgetReference)}</p>` : "",
+    a.note ? `<p>${para(a.note)}</p>` : ""
+  ].join("");
+  const req = [
+    `<p>${esc(r.request.intro)}</p>`,
+    `<p>${r.request.lines.map((l) => `<span ${red}>${esc(l.label)}:</span> ${para(l.value)}`).join("<br>")}</p>`,
+    r.request.submitted ? `<p style="color:#666">${esc(r.request.submitted)}</p>` : ""
+  ].join("");
+  return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:11pt">${top}<hr style="border:none;border-top:1px solid #ccc">${req}`
+    + `<p style="color:#666;font-size:9pt">Classification: ${esc(r.classification)} · Record ${esc(r.recordId)}</p></div>`;
+}
+
+const isEmail = (s: string) => /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/.test(s);
+
+/** The approver's "Also tell" entries as addresses: typed addresses as they are, names through the directory.
+ *  Names nobody can be found for come back in `unknown`, so the approver can fix them before approving. */
+export function resolveCc(entries: string[], users: { name: string; email?: string }[]): { emails: string[]; unknown: string[] } {
+  const emails: string[] = [], unknown: string[] = [];
+  for (const raw of entries) {
+    const e = raw.trim();
+    if (!e) continue;
+    if (isEmail(e)) { emails.push(e); continue; }
+    const u = users.find((x) => x.name.toLowerCase() === e.toLowerCase());
+    if (u?.email) emails.push(u.email); else unknown.push(e);
+  }
+  return { emails: [...new Set(emails.map((x) => x.toLowerCase()))], unknown };
+}
+
+/** What's left to do for an approved request's record. Saving the PDF comes first, then the email; "Failed" means
+ *  the PDF is saved and the email didn't go, so a retry sends the email only (never a second PDF). */
+export function nextRecordStep(status: number | undefined): "save" | "email" | undefined {
+  if (status === ApprovalRecordStatus.Emailed) return undefined;
+  if (status === ApprovalRecordStatus.Saved || status === ApprovalRecordStatus.Failed) return "email";
+  return "save";
 }

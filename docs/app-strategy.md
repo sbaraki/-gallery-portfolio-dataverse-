@@ -84,3 +84,21 @@ Then the team records expenses against the commitment in a modal (what, amount, 
 reference, recorded by, notes). Roll-ups measure spent of committed at every level: request
 (spent of its amount), project strip (spent + earmarked), gallery cell and portfolio totals.
 Spending past a commitment warns — recorded honestly, never blocked.
+
+## Connectors spike (backlog 0.1, 2026-11-20)
+
+What the code app can do as the signed-in user, checked in DEV:
+
+| Question | Answer |
+|---|---|
+| (a) Send mail with a PDF attached, as the approver | **Yes.** Office 365 Outlook `SendEmailV2` takes base64 attachments. Its `Sensitivity` field takes a label id, and `GetSensitivityLabels` lists the tenant's labels, so the email carries the real "Protected A" label when the tenant has one by that name. Added with `pac code add-data-source -a shared_office365 -c <connection>`. |
+| (b) Upload and download a Dataverse file column | **Yes.** The SDK's data client has `uploadFileToRecord` / `downloadFileFromRecord` (128 MB per file), through the same native Dataverse data sources. No connector needed. |
+| (c) List, upload and open files in a SharePoint library | **Not with `pac`.** `pac code add-data-source` binds SharePoint as one fixed library (list-item CRUD only), which doesn't fit a library per project. The npm `pa` CLI generates the full SharePoint service (`ListFolder`, `GetFileContent`, `CreateFile`) taking the site and path per call. Redo with `pa app add data-source --connector sharepointonline` when `pa` is signed in. |
+
+**Open risk: consent.** Each connector in `power.config.json` makes the player ask every user to allow it on first
+open. In 2026-11 the Dataverse *connector* left that dialog's Allow button disabled, which is why Dataverse is native.
+Outlook is the first connector back in. Check it in the DEV player as an admin and as a member before releasing.
+If Allow is disabled again, the fallback is the backlog's later design: a solution flow sends the email (1.9).
+
+**ALM.** The Outlook connection is per environment. DEV has one. PROD needs its own connection, mapped to the app's
+connection reference when the managed solution is imported (backlog 0.3).

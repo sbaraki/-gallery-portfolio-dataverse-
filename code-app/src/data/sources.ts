@@ -20,7 +20,13 @@ export interface Source {
   /** Who is signed in and what Dataverse lets them do. Live: the security role decides (a failed check means
    *  the safer Member view); sample: ?role=member previews a member, ?user=<name> picks who. */
   access(): Promise<{ role: Role; me: Me }>;
+  /** Approval records go out by email as the signed-in user (live only). `dev` is true in the DEV environment,
+   *  whose emails say [DEV] so test approvals stand apart in the shared mailbox. */
+  mail?: { send(m: import("./mail.ts").OutgoingMail): Promise<void>; dev(): Promise<boolean> };
 }
+
+/** The DEV environment (power.config.json environmentId): the same build runs in DEV and PROD. */
+const DEV_ENVIRONMENT_ID = "17188f6d-4198-eb4e-9baf-fcb9e49785f3";
 
 const HOST_TIMEOUT_MS = 10_000;
 
@@ -33,7 +39,7 @@ export function pickSource(): Source {
 }
 
 function dataverseSource(): Source {
-  type Sdk = { getContext: () => Promise<{ user?: { fullName?: string; userPrincipalName?: string; systemUserId?: string; objectId?: string } }>; client: SdkClient };
+  type Sdk = { getContext: () => Promise<{ app?: { environmentId?: string; dataverseOrgUrl?: string }; user?: { fullName?: string; userPrincipalName?: string; systemUserId?: string; objectId?: string } }>; client: SdkClient };
   let sdk: Sdk | undefined;
   let ready: Promise<Sdk> | undefined;
   const ensureHost = (): Promise<Sdk> => (ready ??= (async () => {
@@ -53,7 +59,7 @@ function dataverseSource(): Source {
     });
   }));
   const client = {} as SdkClient;
-  for (const m of ["retrieveMultipleRecordsAsync", "createRecordAsync", "updateRecordAsync", "deleteRecordAsync"] as const) {
+  for (const m of ["retrieveMultipleRecordsAsync", "createRecordAsync", "updateRecordAsync", "deleteRecordAsync", "uploadFileToRecord", "downloadFileFromRecord"] as const) {
     (client as unknown as Record<string, unknown>)[m] = async (...args: unknown[]) =>
       ((await ensureHost()).client[m] as (...a: unknown[]) => Promise<unknown>)(...args);
   }
@@ -70,6 +76,17 @@ function dataverseSource(): Source {
         return await listSystemUsers(client);
       } catch {
         return []; // the systemusers data source may not be wired yet; pickers degrade to free text
+      }
+    },
+    mail: {
+      async send(m) {
+        await ensureHost();
+        const { sendMail } = await import("./mail.ts");
+        await sendMail(m);
+      },
+      async dev() {
+        const app = (await (await ensureHost()).getContext())?.app ?? {};
+        return app.environmentId?.toLowerCase() === DEV_ENVIRONMENT_ID || /-dev\./i.test(app.dataverseOrgUrl ?? "");
       }
     },
     async access() {

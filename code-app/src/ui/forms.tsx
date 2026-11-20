@@ -6,6 +6,7 @@ import {
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { saveExpense, saveLine, saveRaid } from "../domain/project.ts";
+import { resolveCc } from "../domain/approvalRecord.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
@@ -170,19 +171,24 @@ export interface ApprovalExtras { budgetReference?: string; note?: string; cc: s
 
 /** Approve one request. The amount and its effect on the budget are the decision; a budget reference, a note and
  *  extra people to tell are optional, and go on the approval record. */
-export function ApproveDialog({ expense, project, impact, over, users, onCancel, onApprove }: {
+export function ApproveDialog({ expense, project, impact, over, users, emailsTo, onCancel, onApprove }: {
   expense: Expense; project: string; impact: string; over: boolean; users: User[];
+  /** Where the record is emailed, when this environment sends it. */
+  emailsTo?: string;
   onCancel(): void; onApprove(x: ApprovalExtras): void;
 }) {
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
   const [cc, setCc] = useState("");
+  const [tried, setTried] = useState(false);
   useReturnFocus();
   const list = cc.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
+  // Every name must reach someone: an email can't go to a name the directory doesn't know.
+  const unknown = emailsTo ? resolveCc(list, users).unknown : [];
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); onApprove({ budgetReference: ref, note, cc: list }); }}>
+        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!unknown.length) onApprove({ budgetReference: ref, note, cc: list }); }}>
           <DialogBody>
             <DialogTitle>Approve {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -195,10 +201,13 @@ export function ApproveDialog({ expense, project, impact, over, users, onCancel,
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <Field label="Also tell" hint="Names or mailboxes, separated by semicolons">
+              <Field label="Also tell" hint={unknown.length && tried ? undefined : "Names or mailboxes, separated by semicolons"}
+                validationState={unknown.length && tried ? "error" : undefined}
+                validationMessage={unknown.length && tried ? `Not in the directory: ${unknown.join(", ")}. Use an email address.` : undefined}>
                 <Input value={cc} onChange={(_, d) => setCc(d.value)} list="gp-approve-people" />
                 <datalist id="gp-approve-people">{users.map((u) => <option key={u.id} value={u.name} />)}</datalist>
               </Field>
+              {emailsTo && <p className="gp-dialog-note">The approval record (PDF) is saved on the request and emailed from you to {emailsTo}. Approving can't be undone.</p>}
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>

@@ -71,8 +71,10 @@ test("data sources match power.config.json databaseReferences", () => {
   const cfg = read("../power.config.json");
   const ds = cfg.databaseReferences["default.cds"].dataSources;
   for (const t of Object.keys(DATA_SOURCES_INFO)) assert.ok(ds[t], t + " not wired in power.config.json (npm run wire)");
-  // Native Dataverse only: a connector connection here blocked the player's consent dialog.
-  assert.deepEqual(cfg.connectionReferences ?? {}, {}, "connectionReferences must stay empty for native Dataverse");
+  // Dataverse stays native: the shared_commondataservice connector here left the player's consent Allow button
+  // disabled (2026-11-18). The only connector is Office 365 Outlook, for approval emails (docs/backlog.md 0.1).
+  const apis = Object.values(cfg.connectionReferences ?? {}).map((r) => r.id);
+  assert.deepEqual(apis, ["/providers/Microsoft.PowerApps/apis/shared_office365"], "only the Outlook connector is referenced");
 });
 
 test("seed rows shaped like Dataverse map to the same portfolio as app/data/portfolio.json", async () => {

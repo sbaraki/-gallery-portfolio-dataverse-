@@ -61,6 +61,8 @@ export interface User {
   id: string;
   name: string;
   title?: string;
+  /** Their work email, for approval CCs. */
+  email?: string;
   /** Their Microsoft Entra object id, when the directory knows it. */
   objectId?: string;
 }

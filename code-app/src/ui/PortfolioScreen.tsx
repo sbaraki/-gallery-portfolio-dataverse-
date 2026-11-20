@@ -11,7 +11,8 @@ import { Filters } from "./Filters.tsx";
 import { gateTiming } from "../domain/stageGate.ts";
 import { applyApproval, approvalActions, budgetOf, type ApprovalAction, type Budget, type ProjectView } from "../domain/project.ts";
 import type { Expense } from "../domain/types.ts";
-import { approvalLog } from "./approval.ts";
+import { approvalLog, approve, keepsRecords } from "./approval.ts";
+import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import { BudgetMeter, HEALTH_RANK, HealthPill, ProjectHealthPill, UndoLink, worstHealth as worst, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
@@ -219,7 +220,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             impact={approveImpact(approving.expense.amount ?? 0, approving.budget.remaining, approving.budget.budget)}
             over={(approving.expense.amount ?? 0) > approving.budget.remaining}
             onCancel={() => setApproving(undefined)}
-            onApprove={(x) => { decide(approving.expense, approving.action, approving.budget, x); setApproving(undefined); }} />
+            emailsTo={keepsRecords(ctx) ? APPROVALS_INBOX : undefined}
+            onApprove={(x) => { approve(ctx, approving.expense, approving.action, approving.budget, x); setApproving(undefined); }} />
         )}
       </footer>
     </div>

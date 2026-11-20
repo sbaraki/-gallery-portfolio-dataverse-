@@ -13,8 +13,8 @@ import {
   applyApproval, approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
   type ApprovalAction, type ProjectView
 } from "../domain/project.ts";
-import { hasRecord } from "../domain/approvalRecord.ts";
-import { approvalLog, downloadRecord } from "./approval.ts";
+import { APPROVALS_INBOX, hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
+import { approvalLog, approve, downloadRecord, keepsRecords, runRecord } from "./approval.ts";
 import { gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
@@ -358,6 +358,12 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
                     <TableCell>
                       <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                       {e.decisionDate && <span className="gp-cell-sub">{fmtDay(e.decisionDate, true)}{e.decisionBy ? ` · ${e.decisionBy}` : ""}</span>}
+                      {st === "approved" && e.recordStatus !== undefined && nextRecordStep(e.recordStatus) && isAdmin && (
+                        <span className="gp-cell-sub gp-record-warn">
+                          {nextRecordStep(e.recordStatus) === "save" ? "Record not saved" : "Email not sent"} ·{" "}
+                          <Button size="small" appearance="transparent" className="gp-inline-btn" onClick={() => void runRecord(ctx, e)}>Try again</Button>
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell><span className="gp-actions-cell">
                       {actions.map((a) => (
@@ -367,7 +373,7 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
                       {logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); onLog({ expense: e }); }}>Log expense</Button>}
                       {editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
                       {hasRecord(e) && (
-                        <Tooltip content="Approval record (PDF)" relationship="label">
+                        <Tooltip content={e.recordSentAt ? `Approval record (PDF) · emailed ${fmtDay(e.recordSentAt.slice(0, 10), true)}` : "Approval record (PDF)"} relationship="label">
                           <Button size="small" appearance="subtle" icon={<DocumentPdf16Regular />} onClick={() => downloadRecord(ctx, e)} />
                         </Tooltip>
                       )}
@@ -407,7 +413,8 @@ function SpendingTab({ ctx, view, onEdit, onLog }: {
         <ApproveDialog expense={approving.expense} project={view.project.name} users={ctx.users}
           impact={approveImpact(approving.expense.amount ?? 0, b.remaining, b.budget)} over={(approving.expense.amount ?? 0) > b.remaining}
           onCancel={() => setApproving(undefined)}
-          onApprove={(x) => { decide(approving.expense, approving.action, x); setApproving(undefined); }} />
+          emailsTo={keepsRecords(ctx) ? APPROVALS_INBOX : undefined}
+          onApprove={(x) => { approve(ctx, approving.expense, approving.action, b, x); setApproving(undefined); }} />
       )}
     </>
   );

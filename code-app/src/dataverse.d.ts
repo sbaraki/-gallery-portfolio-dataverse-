@@ -6,6 +6,9 @@ export interface SdkClient {
   createRecordAsync(table: string, body: unknown): Promise<unknown>;
   updateRecordAsync(table: string, id: string, body: unknown): Promise<unknown>;
   deleteRecordAsync(table: string, id: string): Promise<unknown>;
+  /** File columns (the approval record PDF). */
+  uploadFileToRecord?(table: string, id: string, column: string, fileName: string, data: Uint8Array): Promise<unknown>;
+  downloadFileFromRecord?(table: string, id: string, column: string): Promise<unknown>;
 }
 
 /** modifiedon stamps per collection and row id. */
@@ -20,6 +23,11 @@ export interface DataAdapter {
   remove(collection: string, id: string): Promise<void>;
   /** Current change stamps for some rows (live only); a row missing from the answer was deleted. */
   versions?(collection: Collection, ids: string[]): Promise<Record<string, string>>;
+  /** A file column on one row (live only): save replaces it, read gives undefined when it is empty. */
+  saveFile?(collection: Collection, id: string, column: string, fileName: string, data: Uint8Array): Promise<void>;
+  readFile?(collection: Collection, id: string, column: string): Promise<Uint8Array | undefined>;
+  /** Whether this environment has a field's column (false for an optional column the schema doesn't have yet). */
+  hasField?(collection: Collection, field: string): boolean;
 }
 
 export const DATA_SOURCES_INFO: Record<string, unknown>;

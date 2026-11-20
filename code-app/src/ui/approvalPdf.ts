@@ -107,13 +107,12 @@ export async function approvalPdf(r: ApprovalRecord, generatedAt: string): Promi
   return doc.save();
 }
 
-/** Build the PDF and hand it to the browser as a download. */
-export async function downloadApprovalPdf(r: ApprovalRecord): Promise<void> {
-  const bytes = await approvalPdf(r, new Date().toISOString());
+/** Hand a PDF to the browser as a download. */
+export function downloadPdf(bytes: Uint8Array, fileName: string): void {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = r.fileName;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -221,16 +221,19 @@ export function useStore(adapter: DataAdapter) {
     });
   }, [adapter, real, checkFresh, restamp, load]);
 
-  /** Apply an outcome from the rules. Returns false when nothing was applied. */
-  const apply = useCallback((label: string, change: Changes) => {
+  /** Apply an outcome from the rules. Returns false when nothing was applied. `final` changes (an approval whose
+   *  record goes out by email) don't join the undo stack; `onDone` hears whether the write reached the server. */
+  const apply = useCallback((label: string, change: Changes, opts?: { final?: boolean; onDone?(ok: boolean): void }) => {
     const d = dataRef.current;
-    if (!d) return false;
+    if (!d) { opts?.onDone?.(false); return false; }
     const creates = change.creates.map((c) => ({ collection: c.collection as Collection, record: c.record }));
     const removes: Removal[] = (change.removes ?? []).map((r) => ({ collection: r.collection, id: real(r.id) }));
     const removedRows = removes.map((r) => ({ r, row: rowOf(d, r) })).filter((x) => x.row);
     setData(applyLocal(d, change.patches, creates, removes));
     const entry: Applied = { label, patches: change.patches, creates };
     write(label, change.patches, creates, removes, (ok) => {
+      opts?.onDone?.(ok);
+      if (ok && opts?.final) return;
       if (ok && !removes.length) setUndoStack((s) => [...s.slice(-49), entry]);
       // A delete can't be undone, and older steps that touch deleted rows would fail: drop them.
       else if (ok) {

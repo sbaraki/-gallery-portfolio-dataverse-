@@ -677,6 +677,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 /* Dialog commitment context: one quiet line under the title. */
 .gp-dialog-sub { margin: -4px 0 0; font-size: 12px; color: var(--gp-muted); }
+.gp-dialog-note { margin: 4px 0 0; font-size: 12px; color: var(--gp-muted); }
+.gp-record-warn { color: var(--colorPaletteDarkOrangeForeground1); }
+.gp-inline-btn.fui-Button { min-width: 0; height: auto; padding: 0; font-size: inherit; vertical-align: baseline; text-decoration: underline; color: inherit; }
 
 /* Figure notes (e.g. "· earmarked") stay muted and out of the number's way. */
 .gp-figs-note { font-style: normal; font-size: 11px; color: var(--gp-muted); }

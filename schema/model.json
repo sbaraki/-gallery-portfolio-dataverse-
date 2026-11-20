@@ -777,6 +777,13 @@
           "description": "Who else the approval email went to, as the approver chose them."
         },
         {
+          "schemaName": "muse_approvalrecord",
+          "displayName": "Approval record (PDF)",
+          "type": "file",
+          "maxSizeKB": 10240,
+          "description": "The approval record as approved: kept on the request, read-only once saved."
+        },
+        {
           "schemaName": "muse_approvalrecordstatus",
           "displayName": "Approval record",
           "type": "choice",

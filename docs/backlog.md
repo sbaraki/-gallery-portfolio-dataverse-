@@ -143,6 +143,20 @@ Not recommended: Dataverse's built-in SharePoint document management. It uses on
 
 The app reads every new column as optional, so it can be deployed before or after the schema without breaking.
 
+**2026-11-20, later: the connectors spike and the record pipeline.**
+- ✅ 0.1 Spike, written up in `docs/app-strategy.md`: Outlook yes (with sensitivity labels), Dataverse file column
+  yes, SharePoint needs the `pa` CLI (not `pac`). **Open:** the consent prompt in the player (see the write-up).
+- ✅ 0.2 The directory now reads `internalemailaddress`, so CC names resolve to addresses. The approve dialog refuses
+  names it can't resolve.
+- ✅ 1.2 `muse_approvalrecord` file column added.
+- ✅ 1.5–1.6 Live, approving runs: decision (Pending, can't be undone) → PDF saved on the request (Saved) → email from
+  the approver to the shared mailbox with CCs and the PDF (Emailed). A failure shows "Record not saved" or "Email not
+  sent · Try again" to admins, and Try again resumes without a second PDF or a second email. Downloads use the saved
+  PDF. In the sample, or where the schema isn't deployed yet, approvals stay undoable and send nothing.
+- ⏳ 0.3: the shared mailbox is a constant (`APPROVALS_INBOX`), because the value is the same in DEV and PROD.
+  The environment variable and the PROD connection reference come with the first PROD release that has the connector.
+- ⏳ 1.7 role-privilege lock on the file column.
+
 ## Verification
 
 - **Code:** `cd code-app && npm test` (record content, status transitions, approval stamping, lock-down), then `npm run typecheck` and `npm run build`, then root `npm run check`.

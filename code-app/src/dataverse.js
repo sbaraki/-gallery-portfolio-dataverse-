@@ -251,11 +251,11 @@ async function readAll(client, q, opts) {
  * If the systemusers data source isn't wired the caller treats the failure as an empty directory.
  */
 export async function listSystemUsers(client, { timeoutMs = 30000, sleep } = {}) {
-  const q = { table: "systemusers", select: ["systemuserid", "fullname", "title", "isdisabled", "accessmode", "azureactivedirectoryobjectid"], orderBy: ["fullname asc"], filter: "isdisabled eq false" };
+  const q = { table: "systemusers", select: ["systemuserid", "fullname", "title", "internalemailaddress", "isdisabled", "accessmode", "azureactivedirectoryobjectid"], orderBy: ["fullname asc"], filter: "isdisabled eq false" };
   const rows = await readAll(client, q, { timeoutMs, sleep });
   return rows
     .filter((r) => !(r.isdisabled ?? false) && (r.accessmode ?? 0) === 0)
-    .map((r) => ({ id: id(r.systemuserid), name: text(r.fullname) ?? "(unnamed user)", title: text(r.title), objectId: id(r.azureactivedirectoryobjectid) || undefined }))
+    .map((r) => ({ id: id(r.systemuserid), name: text(r.fullname) ?? "(unnamed user)", title: text(r.title), email: text(r.internalemailaddress), objectId: id(r.azureactivedirectoryobjectid) || undefined }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -358,6 +358,26 @@ export function createDataverseAdapter(client, { timeoutMs = 90000, before, slee
     async versions(collection, ids) {
       await ready();
       return ids.length ? readVersions(client, collection, ids, { timeoutMs, sleep }) : {};
+    },
+    hasField(collection, field) {
+      return !missing[collection]?.has(field);
+    },
+    async saveFile(collection, recordId, column, fileName, data) {
+      await ready();
+      if (!client.uploadFileToRecord) throw new Error("This version of Power Apps can't save files.");
+      await call(() => client.uploadFileToRecord(WRITE_MAP[collection].table, recordId, column, fileName, data), { what: "Saving " + fileName, timeoutMs, write: true, sleep });
+    },
+    async readFile(collection, recordId, column) {
+      await ready();
+      if (!client.downloadFileFromRecord) throw new Error("This version of Power Apps can't read files.");
+      try {
+        const res = await call(() => client.downloadFileFromRecord(WRITE_MAP[collection].table, recordId, column), { what: "Reading the file", timeoutMs, sleep });
+        const d = res.data;
+        return d instanceof Uint8Array && d.length ? d : d instanceof ArrayBuffer && d.byteLength ? new Uint8Array(d) : undefined;
+      } catch (e) {
+        if (e.status === 404) return undefined; // an empty file column
+        throw e;
+      }
     }
   };
 }

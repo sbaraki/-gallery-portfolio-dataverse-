@@ -36,7 +36,8 @@ const ATTRIBUTE_TYPES = {
   date: 'Microsoft.Dynamics.CRM.DateTimeAttributeMetadata',
   datetime: 'Microsoft.Dynamics.CRM.DateTimeAttributeMetadata',
   int: 'Microsoft.Dynamics.CRM.IntegerAttributeMetadata',
-  money: 'Microsoft.Dynamics.CRM.MoneyAttributeMetadata'
+  money: 'Microsoft.Dynamics.CRM.MoneyAttributeMetadata',
+  file: 'Microsoft.Dynamics.CRM.FileAttributeMetadata'
 };
 
 function attributePayload(a) {
@@ -67,6 +68,10 @@ function attributePayload(a) {
       o.MinValue = a.min ?? -2147483648;
       o.MaxValue = a.max ?? 2147483647;
       o.Format = 'None';
+      break;
+    case 'file':
+      // A file column (the approval record PDF). Size in KB; Dataverse allows up to 10 GB, records need far less.
+      o.MaxSizeInKB = a.maxSizeKB ?? 32768;
       break;
     case 'money':
       o.MinValue = 0;

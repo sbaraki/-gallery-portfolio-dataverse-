@@ -1,8 +1,8 @@
 /* The approval record: the same content for the PDF and the email, in the template's words. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
-import { buildApprovalRecord, hasRecord, recordMoment, recordText } from "../src/domain/approvalRecord.ts";
+import { ApprovalRecordStatus, ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
+import { buildApprovalRecord, emailHtml, emailSubject, hasRecord, nextRecordStep, recordMoment, recordText, resolveCc } from "../src/domain/approvalRecord.ts";
 import type { Expense, User } from "../src/domain/types.ts";
 
 const users: User[] = [
@@ -69,4 +69,28 @@ test("the PDF renders the record: a titled US Letter document", async () => {
   assert.equal(doc.getTitle(), "APPROVED - Hockey: Faster Than Ever - Smudging Honorarium");
   assert.ok(doc.getPageCount() >= 2, "a long note flows onto another page");
   assert.deepEqual(doc.getPage(0).getSize(), { width: 612, height: 792 });
+});
+
+test("the email: DEV subjects say so, the body quotes the request, and typed text can't become markup", () => {
+  const r = buildApprovalRecord({ expense: { ...approved, decisionNote: "Use <b>PO</b> & copy FIN" }, project: "Hockey", users });
+  assert.equal(emailSubject(r, true), "[DEV] APPROVED - Hockey - Smudging Honorarium");
+  assert.equal(emailSubject(r, false), "APPROVED - Hockey - Smudging Honorarium");
+  const html = emailHtml(r);
+  assert.ok(html.includes("Use &lt;b&gt;PO&lt;/b&gt; &amp; copy FIN"), "the note is escaped");
+  assert.ok(html.indexOf("Approved.") < html.indexOf("<hr") && html.indexOf("<hr") < html.indexOf("TITLE:"), "approval, rule, request");
+  assert.ok(html.includes("Classification: Protected A"));
+});
+
+test("CCs: addresses as typed, names through the directory, the rest flagged", () => {
+  const dir = [{ name: "Madeleine Finlay", email: "Madeleine.Finlay@gov.ab.ca" }, { name: "No Mail" }];
+  assert.deepEqual(resolveCc(["RAM.FIN@gov.ab.ca", " madeleine finlay ", "No Mail", "Nobody", "", "ram.fin@gov.ab.ca"], dir),
+    { emails: ["ram.fin@gov.ab.ca", "madeleine.finlay@gov.ab.ca"], unknown: ["No Mail", "Nobody"] });
+});
+
+test("record steps: save the PDF once, then email; a failed email retries the email only", () => {
+  assert.equal(nextRecordStep(undefined), "save");
+  assert.equal(nextRecordStep(ApprovalRecordStatus.Pending), "save");
+  assert.equal(nextRecordStep(ApprovalRecordStatus.Saved), "email");
+  assert.equal(nextRecordStep(ApprovalRecordStatus.Failed), "email");
+  assert.equal(nextRecordStep(ApprovalRecordStatus.Emailed), undefined);
 });
