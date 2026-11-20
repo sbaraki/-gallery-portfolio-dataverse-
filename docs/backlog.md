@@ -35,16 +35,30 @@ These categories are non-negotiable. Every spending request stores each one, and
 | Project (intro + subject) | Hockey: Faster Than Ever | project name (exists) |
 | TITLE | Smudging Honorarium | `muse_name` (exists) |
 | TOTAL COST / "spend up to" | $600 | `muse_amount` (exists) |
-| PAYMENT METHOD | Cash | **new** choice `muse_paymentmethod` |
-| SOURCE OF FUNDS | IO: 1009093 | **new** lookup to **new** admin-kept list table `muse_fundingsource` (IO number, name, active); the requester picks one |
+| PAYMENT METHOD | PO | **new** choice `muse_paymentmethod`: 100000000 PO, 100000001 P-Card |
+| SOURCE OF FUNDS | IO: 1009093 | **new** text `muse_sourceoffunds` (100), typed by the requester; shown as "IO: <value>" |
 | RATIONALE | Budget allocated for… | `muse_justification` (exists; relabelled "Rationale") |
 | OWNER | Krystal Newcombe | `muse_assignee` relabelled **Owner**, plus **new** `muse_spendowner` systemuser lookup. The owner isn't the submitter: the submitter is `muse_requestedby`, the signed-in user, set automatically. |
-| CATEGORY | Engagement and Education | `muse_budgetline` relabelled **Category** with the owner's categories. Existing values are kept and new ones added from 100000007. |
+| CATEGORY | Fabrication | `muse_budgetline` relabelled **Category** (see the category list below) |
 | EO approval: who and when | Michael Thome, Director of Visitor Experience, 2026-11-19 1:46 PM | **new** `muse_approvedby` lookup, `muse_decisionby` name, **new** `muse_approvedon` datetime, and the approver's job title from systemuser `title` |
 | EO budget reference | VE27-03 (Feature - Hockey - install & augment) | **new** text `muse_budgetreference`, **optional** at approval |
 | EO note | "Approved. Please use…" | **new** memo `muse_decisionnote`, optional |
 | Extra CCs | RAM FIN, Madeleine Finlay | **new** text `muse_approvalcc`. The approver picks people or mailboxes at the approve step; they're saved so the record shows who was told. |
 | Classification | Protected A | fixed footer on the email and PDF |
+
+**Cost categories** (`muse_budgetline`, shown as "Category"). Choice values never change, so existing values get the new names where they match, and the rest of the list is added as new values.
+
+| Value | Today | New label |
+|---|---|---|
+| 100000000 | Fabrication & casework | Fabrication |
+| 100000001 | AV & media | AVIT |
+| 100000003 | Interpretation & graphics | Graphics |
+| 100000006 | Other | Other |
+| 100000007 | — | Base building |
+| 100000008 | — | Media production |
+| 100000009 | — | General supplies |
+| 100000010 | — | Licensing and translation |
+| 100000002 / 100000004 / 100000005 | Art handling & logistics / Insurance / Conservation | **Retired.** Keep the values so old rows still load. New requests can't pick them. Map seed rows using them to the new categories; existing DEV/PROD rows keep their stored value. |
 
 **Email:**
 - **To:** the shared mailbox.
@@ -77,9 +91,9 @@ What happens on approval:
 
 | # | Item | Notes |
 |---|---|---|
-| 1.1 | **Confirm the lists** with the owner: the payment method options, the category list, and the starting IO numbers. | ⏳ Waiting on the owner |
-| 1.2 | **Schema** (additive):<br>On `muse_expense`: `muse_paymentmethod`, `muse_fundingsourceid`, `muse_spendowner`, `muse_approvedby`, `muse_approvedon`, `muse_budgetreference`, `muse_decisionnote`, `muse_approvalcc`, `muse_approvalrecord` (file column, PDF), `muse_recordstatus` (Pending / Saved / Emailed / Failed), `muse_recordsentat`.<br>New table `muse_fundingsource`.<br>Relabel Category, Rationale and Owner.<br>Payment method, source of funds, owner and category are required on **new** requests (domain check); Dataverse keeps them optional so existing rows load. | `node scripts/generate-schema.mjs`, deploy to DEV, `verify-env.ps1`, and sample IOs in `data/seed.json`. |
-| 1.2b | **Request form** in the template's words and order. **Admin list editor** for sources of funds. | `code-app/src/ui/forms.tsx` |
+| 1.1 | **Lists confirmed** (2026-11-20): payment methods PO and P-Card; the cost categories above; source of funds is free text. | ✅ Done |
+| 1.2 | **Schema** (additive):<br>On `muse_expense`: `muse_paymentmethod`, `muse_sourceoffunds`, `muse_spendowner`, `muse_approvedby`, `muse_approvedon`, `muse_budgetreference`, `muse_decisionnote`, `muse_approvalcc`, `muse_approvalrecord` (file column, PDF), `muse_recordstatus` (Pending / Saved / Emailed / Failed), `muse_recordsentat`.<br>New choice `muse_paymentmethod`. Category options relabelled and added (table above).<br>Relabel Category, Rationale and Owner.<br>Payment method, source of funds, owner and category are required on **new** requests (domain check); Dataverse keeps them optional so existing rows load. | `node scripts/generate-schema.mjs`, deploy to DEV, `verify-env.ps1`, and new fields and categories in `data/seed.json` (then `cd app && npm run seed`). |
+| 1.2b | **Request form** in the template's words and order: Title, Total cost, Payment method, Source of funds (IO), Rationale, Owner, Category. Retired categories are hidden from the picker. | `code-app/src/ui/forms.tsx` |
 | 1.3 | **`code-app/src/domain/approvalRecord.ts`** (pure, tested): builds the record content shared by the email and the PDF, and the `recordstatus` transitions. | Reuses `budgetOf` and `stageOf` from `project.ts`. |
 | 1.4 | **PDF in the browser.** A small lazy-loaded library (e.g. `pdf-lib` or `jsPDF`). File name: `Approval – <project> – <title> – <date>.pdf`. | `code-app/` may have dependencies; `app/` may not. |
 | 1.5 | **Approve action.** The approve step has optional fields: budget reference, note, and CCs (person picker or a typed mailbox). `applyApproval` records them with the approver and the date and time, then sets Pending. The store then uploads the PDF (Saved), then sends the email (Emailed). | UI: `PortfolioScreen.tsx` and `ProjectScreen.tsx` |
