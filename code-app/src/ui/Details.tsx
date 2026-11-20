@@ -118,14 +118,14 @@ function GateDetails({ ix, programmes, selection, today, canEdit, onSelect, appl
         <Fact label="Unlocks">
           {unlock?.kind === "phase" ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
             : unlock ? <>Opening {fmtDay(unlock.date)}</> : "—"}
-          {unlock?.kind === "opening" && programme.opening && !a.open && programme.opening.floatDays !== undefined && (
-            <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}> · {programme.opening.atRisk ? "at risk" : `${programme.opening.floatDays} days spare`}</span>
+          {unlock?.kind === "opening" && programme.opening && !a.open && !programme.opening.atRisk && programme.opening.floatDays !== undefined && (
+            <span className="gp-muted"> · {programme.opening.floatDays} days spare</span>
           )}
         </Fact>
       </dl>
 
       <section className="gp-sec">
-        <h3>Criteria <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
+        <h3>Requirements <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
         {!criteria.length && <p className="gp-muted">None{g.criteriaNote ? ` · ${g.criteriaNote}` : ""}</p>}
         <ul className="gp-crit">
           {criteria.map((c) => (
@@ -347,8 +347,8 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
         <Fact label={permanent ? "Opening milestone" : "Public run"}>
           {pr.opening ? (permanent || !pr.closing ? fmtDay(pr.opening) : fmtRange(pr.opening, pr.closing)) : "—"}
           {programme?.opening && !programme.phases.every((pl) => pl.assessment?.open) && (
-            <span className={programme.opening.atRisk ? "gp-rel is-overdue" : "gp-muted"}>
-              {programme.opening.atRisk ? " · opening at risk" : programme.opening.floatDays !== undefined ? ` · ${programme.opening.floatDays} working days float` : ""}
+            <span className="gp-muted">
+              {!programme.opening.atRisk && programme.opening.floatDays !== undefined ? ` · ${programme.opening.floatDays} working days float` : ""}
             </span>
           )}
         </Fact>
@@ -360,7 +360,7 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
 
       {programme && (
         <section className="gp-sec">
-          <h3>Stage gates <span className="gp-count">{programme.phases.filter((pl) => pl.gate).length} gates · {criteriaCount} criteria</span></h3>
+          <h3>Stage gates <span className="gp-count">{programme.phases.filter((pl) => pl.gate).length} gates · {criteriaCount} requirements</span></h3>
           <ol className="gp-stepper">
             {programme.phases.map((pl) => (
               <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === programme.currentGate ? " is-now" : "")}>
@@ -378,7 +378,7 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
               </li>
             ))}
             {pr.opening && (
-              <li className={"is-run" + (programme.opening?.atRisk ? " is-risk" : "")}>
+              <li className="is-run">
                 <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
                   <span><b>{permanent ? "Opens to public" : "Open to public"}</b>
                     <span className="gp-muted">{permanent ? `${fmtDay(pr.opening)} · permanent` : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – closing to confirm`}</span></span>

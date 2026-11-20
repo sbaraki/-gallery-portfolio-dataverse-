@@ -462,7 +462,7 @@
     {
       "id": "gate-205-g1",
       "name": "Idea development gate",
-      "label": "G1",
+      "label": "Gate 1",
       "projectId": "prj-205",
       "phaseId": "ph-205-1",
       "due": "2026-02-27",
@@ -476,7 +476,7 @@
     {
       "id": "gate-205-g2",
       "name": "Content development gate",
-      "label": "G2",
+      "label": "Gate 2",
       "projectId": "prj-205",
       "phaseId": "ph-205-2",
       "due": "2026-04-10",
@@ -490,7 +490,7 @@
     {
       "id": "gate-205-g3",
       "name": "Design development gate",
-      "label": "G3",
+      "label": "Gate 3",
       "projectId": "prj-205",
       "phaseId": "ph-205-3",
       "due": "2026-05-29",
@@ -504,7 +504,7 @@
     {
       "id": "gate-205-g4",
       "name": "Opening readiness gate",
-      "label": "G4",
+      "label": "Gate 4",
       "projectId": "prj-205",
       "phaseId": "ph-205-4",
       "due": "2026-10-09",
@@ -518,7 +518,7 @@
     {
       "id": "gate-408-g1",
       "name": "Idea development gate",
-      "label": "G1",
+      "label": "Gate 1",
       "projectId": "prj-408",
       "phaseId": "ph-408-1",
       "due": "2026-04-24",
@@ -532,7 +532,7 @@
     {
       "id": "gate-408-g2",
       "name": "Content development gate",
-      "label": "G2",
+      "label": "Gate 2",
       "projectId": "prj-408",
       "phaseId": "ph-408-2",
       "due": "2026-06-26",
@@ -546,7 +546,7 @@
     {
       "id": "gate-408-g3",
       "name": "Design development gate",
-      "label": "G3",
+      "label": "Gate 3",
       "projectId": "prj-408",
       "phaseId": "ph-408-3",
       "due": "2026-09-25",
@@ -560,7 +560,7 @@
     {
       "id": "gate-408-g4",
       "name": "Opening readiness gate",
-      "label": "G4",
+      "label": "Gate 4",
       "projectId": "prj-408",
       "phaseId": "ph-408-4",
       "due": "2027-01-29",
@@ -571,7 +571,7 @@
     {
       "id": "gate-e214-g1",
       "name": "Idea development gate",
-      "label": "G1",
+      "label": "Gate 1",
       "projectId": "prj-e214",
       "phaseId": "ph-e214-1",
       "due": "2026-02-13",
@@ -585,7 +585,7 @@
     {
       "id": "gate-e214-g2",
       "name": "Content development gate",
-      "label": "G2",
+      "label": "Gate 2",
       "projectId": "prj-e214",
       "phaseId": "ph-e214-2",
       "due": "2026-04-03",
@@ -599,7 +599,7 @@
     {
       "id": "gate-e214-g3",
       "name": "Design development gate",
-      "label": "G3",
+      "label": "Gate 3",
       "projectId": "prj-e214",
       "phaseId": "ph-e214-3",
       "due": "2026-07-24",
@@ -613,7 +613,7 @@
     {
       "id": "gate-e214-g4",
       "name": "Opening",
-      "label": "G4",
+      "label": "Gate 4",
       "projectId": "prj-e214",
       "phaseId": "ph-e214-4",
       "due": "2026-09-25",
@@ -627,7 +627,7 @@
     {
       "id": "gate-e308-g1",
       "name": "Idea development gate",
-      "label": "G1",
+      "label": "Gate 1",
       "projectId": "prj-e308",
       "phaseId": "ph-e308-1",
       "due": "2026-03-27",
@@ -641,7 +641,7 @@
     {
       "id": "gate-e308-g2",
       "name": "Content development gate",
-      "label": "G2",
+      "label": "Gate 2",
       "projectId": "prj-e308",
       "phaseId": "ph-e308-2",
       "due": "2026-05-01",
@@ -655,7 +655,7 @@
     {
       "id": "gate-e308-g3",
       "name": "Design development gate",
-      "label": "G3",
+      "label": "Gate 3",
       "projectId": "prj-e308",
       "phaseId": "ph-e308-3",
       "due": "2026-08-14",
@@ -669,7 +669,7 @@
     {
       "id": "gate-e308-g4",
       "name": "Opening readiness gate",
-      "label": "G4",
+      "label": "Gate 4",
       "projectId": "prj-e308",
       "phaseId": "ph-e308-4",
       "due": "2026-12-08",
@@ -680,7 +680,7 @@
     {
       "id": "gate-sga-g1",
       "name": "Idea development gate",
-      "label": "G1",
+      "label": "Gate 1",
       "projectId": "prj-sga",
       "phaseId": "ph-sga-1",
       "due": "2026-06-05",
@@ -694,7 +694,7 @@
     {
       "id": "gate-sga-g2",
       "name": "Content development gate",
-      "label": "G2",
+      "label": "Gate 2",
       "projectId": "prj-sga",
       "phaseId": "ph-sga-2",
       "due": "2026-08-14",
@@ -708,7 +708,7 @@
     {
       "id": "gate-sga-g3",
       "name": "Design development gate",
-      "label": "G3",
+      "label": "Gate 3",
       "projectId": "prj-sga",
       "phaseId": "ph-sga-3",
       "due": "2026-10-30",
@@ -719,7 +719,7 @@
     {
       "id": "gate-sga-g4",
       "name": "Opening readiness gate",
-      "label": "G4",
+      "label": "Gate 4",
       "projectId": "prj-sga",
       "phaseId": "ph-sga-4",
       "due": "2027-01-20",
@@ -730,7 +730,7 @@
     {
       "id": "gate-vis-g1",
       "name": "Idea development gate",
-      "label": "G1",
+      "label": "Gate 1",
       "projectId": "prj-vis",
       "phaseId": "ph-vis-1",
       "due": "2026-08-14",
@@ -744,7 +744,7 @@
     {
       "id": "gate-vis-g2",
       "name": "Content development gate",
-      "label": "G2",
+      "label": "Gate 2",
       "projectId": "prj-vis",
       "phaseId": "ph-vis-2",
       "due": "2026-10-30",
@@ -758,7 +758,7 @@
     {
       "id": "gate-vis-g3",
       "name": "Design development gate",
-      "label": "G3",
+      "label": "Gate 3",
       "projectId": "prj-vis",
       "phaseId": "ph-vis-3",
       "due": "2027-02-26",
@@ -769,7 +769,7 @@
     {
       "id": "gate-vis-g4",
       "name": "Opening",
-      "label": "G4",
+      "label": "Gate 4",
       "projectId": "prj-vis",
       "phaseId": "ph-vis-4",
       "due": "2027-05-28",

@@ -95,6 +95,16 @@ test("axis: quarter and year zoom — calendar years, then months; a new fiscal 
   assert.deepEqual(y.names, ["Fiscal (Apr–Mar)", "Year", "Month"]);
 });
 
+test("scale: a minimum width stretches the end so the chart fills its frame; never shrinks it", () => {
+  const natural = makeScale(["2026-11-01", "2026-12-15"], "year");
+  const filled = makeScale(["2026-11-01", "2026-12-15"], "year", 1200);
+  assert.equal(filled.start, natural.start);
+  assert.ok(filled.width >= 1200 && filled.width < 1202, `width ${filled.width}`);
+  assert.ok(filled.end > natural.end);
+  const wide = makeScale(["2026-02-01", "2028-05-01"], "day", 500);
+  assert.deepEqual(wide, { ...makeScale(["2026-02-01", "2028-05-01"], "day"), x: wide.x });
+});
+
 test("gallery names split into room and project title", () => {
   assert.deepEqual(splitGalleryName("Gallery E2-14 · Sculpture Court"), { gallery: "Gallery E2-14", project: "Sculpture Court" });
   assert.deepEqual(splitGalleryName("Study Gallery A"), { gallery: "Study Gallery A", project: "Study Gallery A" });

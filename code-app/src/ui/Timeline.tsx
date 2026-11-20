@@ -1,16 +1,97 @@
 /** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
 import { Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { KEY_DATE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
+import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildAxis, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
-import { gateMarkDay, gateTiming, gateUnlocks, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { ISODay } from "../domain/types.ts";
+import { gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import type { ISODay, Milestone } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { HealthBadge, keyDateClass } from "./bits.tsx";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
+
+/** Date edits made by dragging on the chart (admins). Each runs the same rules as the side panel's date fields. */
+export interface TimelineEdit {
+  phase(pl: PhasePlan, p: Programme, start: ISODay, end: ISODay): void;
+  gate(pl: PhasePlan, p: Programme, date: ISODay): void;
+  milestone(pl: PhasePlan, m: Milestone, date: ISODay): void;
+  run(p: Programme, opening: ISODay, closing?: ISODay): void;
+}
+
+/* ------------------------------------------------------------- dragging */
+
+type DragMode = "move" | "start" | "end";
+interface DragSpec {
+  id: string;
+  mode: DragMode;
+  /** What the dates would become after moving `days`, for the chip that follows the pointer. */
+  label(days: number): string;
+  commit(days: number): void;
+}
+interface DragState { id: string; mode: DragMode; days: number; x: number; y: number; text: string }
+interface DragApi {
+  drag?: DragState;
+  edit: TimelineEdit;
+  /** Pixel offsets of an item's left and right edges while it is being dragged. */
+  shift(id: string): { dl: number; dr: number };
+  begin(e: React.PointerEvent, spec: DragSpec): void;
+}
+const DragCtx = createContext<DragApi | undefined>(undefined);
+const NO_SHIFT = { dl: 0, dr: 0 };
+const useDragApi = () => useContext(DragCtx);
+
+/** Drag to change dates: a press that travels more than a few pixels becomes a drag (and not a click); Escape cancels. */
+function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean>) {
+  const [drag, setDrag] = useState<DragState>();
+  const begin = useCallback((e: React.PointerEvent, spec: DragSpec) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const x0 = e.clientX;
+    let moved = false, days = 0;
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) < 4) return;
+      moved = true;
+      days = Math.round(dx / pxPerDay);
+      setDrag({ id: spec.id, mode: spec.mode, days, x: ev.clientX, y: ev.clientY, text: spec.label(days) });
+    };
+    const end = (commit: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", key, true);
+      document.body.classList.remove("gp-dragging");
+      setDrag(undefined);
+      if (!moved) return;
+      suppressClick.current = true;
+      setTimeout(() => { suppressClick.current = false; }, 0);
+      if (commit && days !== 0) spec.commit(days);
+    };
+    const up = () => end(true);
+    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); end(false); } };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("keydown", key, true);
+    document.body.classList.add("gp-dragging");
+  }, [pxPerDay, suppressClick]);
+  const shift = useCallback((id: string) => {
+    if (!drag || drag.id !== id) return NO_SHIFT;
+    const px = drag.days * pxPerDay;
+    return drag.mode === "move" ? { dl: px, dr: px } : drag.mode === "start" ? { dl: px, dr: 0 } : { dl: 0, dr: px };
+  }, [drag, pxPerDay]);
+  return { drag, shift, begin };
+}
+
+/** The two edge handles that make a bar resizable; the bar itself moves. */
+function Grips({ api, spec }: { api: DragApi; spec(mode: DragMode): DragSpec }) {
+  return (<>
+    <span className="gp-grip is-start" onPointerDown={(e) => api.begin(e, spec("start"))} aria-hidden="true" />
+    <span className="gp-grip is-end" onPointerDown={(e) => api.begin(e, spec("end"))} aria-hidden="true" />
+  </>);
+}
+const shiftLabel = (a: ISODay, b: ISODay, mode: DragMode, days: number) =>
+  fmtRange(mode === "end" ? a : addDays(a, days), mode === "start" ? b : addDays(b, days));
 
 interface Props {
   model: Model;
@@ -22,15 +103,24 @@ interface Props {
   onToggleProject(id: string): void;
   collapsed: Set<string>;
   scrollRef: React.RefObject<HTMLDivElement | null>;
+  /** Present when the viewer may change dates by dragging on the chart. */
+  edit?: TimelineEdit;
+  /** The project column's width in px (undefined: the stylesheet's default for the screen size). */
+  outline?: number;
+  onOutline(px: number | undefined): void;
 }
 
 const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, run: 34, milestone: 30, project: 52 };
 
-export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef }: Props) {
+export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
   const { scale, rows } = model;
   const axis = useMemo(() => buildAxis(scale, zoom), [scale, zoom]);
   const height = rows.reduce((h, r) => h + ROW_H[r.kind], 0);
   const todayX = scale.x(today);
+  const suppressClick = useRef(false);
+  const dragging = useDrag(scale.pxPerDay, suppressClick);
+  const dragApi = useMemo<DragApi | undefined>(() => edit ? { ...dragging, edit } : undefined, [dragging, edit]);
+  const frameRef = useRef<HTMLDivElement>(null);
   // Bring the selected item into view (e.g. after picking a card in the decisions strip).
   useEffect(() => {
     if (!selection) return;
@@ -101,7 +191,10 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
     return () => { mo.disconnect(); el.removeEventListener("focusin", onFocusIn); el.removeEventListener("keydown", move); };
   }, [scrollRef]);
   return (
-    <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}>
+    <DragCtx.Provider value={dragApi}>
+    <div className={"gp-tl-frame" + (edit ? " is-editable" : "")} ref={frameRef} style={outline ? { "--gp-outline": `${outline}px` } as CSSProperties : undefined}>
+    <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
+      onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row">
           <div className="gp-tl-corner" role="columnheader">
@@ -130,7 +223,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
             <div className="gp-today-flag" style={{ left: todayX }}>Today</div>
           </div>
         </div>
-        <div className="gp-tl-body" style={{ height }}>
+        <div className="gp-tl-body" style={{ minHeight: height }}>
           <div className="gp-grid" style={{ width: scale.width }} aria-hidden="true">
             {axis.weekends.map((w) => <s key={w.x} style={{ left: w.x, width: w.width }} />)}
             {axis.lines.map((l) => <i key={l.day} className={"is-" + l.kind} style={{ left: l.x }} />)}
@@ -142,9 +235,50 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
               onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
           {!rows.length && <div className="gp-empty">{model.total ? "Nothing here. Choose All." : "No projects yet."}</div>}
+          {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
+          <div className="gp-row gp-row-fill" aria-hidden="true"><div className="gp-cell" /><div className="gp-chart" /></div>
         </div>
       </div>
     </div>
+    <OutlineGrip frameRef={frameRef} outline={outline} onOutline={onOutline} />
+    {dragging.drag && <div className="gp-dragchip" style={{ left: dragging.drag.x, top: dragging.drag.y }} role="status">{dragging.drag.text}</div>}
+    </div>
+    </DragCtx.Provider>
+  );
+}
+
+const OUTLINE_MIN = 180, OUTLINE_STEP = 16;
+const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 340;
+
+/** Drag (or arrow keys) to widen or narrow the project column; double-click puts it back to the default. */
+function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObject<HTMLDivElement | null>; outline?: number; onOutline(px: number | undefined): void }) {
+  const clamp = (px: number) => {
+    const max = Math.max(OUTLINE_MIN, Math.min(760, (frameRef.current?.clientWidth ?? 1200) - 160));
+    return Math.round(Math.min(max, Math.max(OUTLINE_MIN, px)));
+  };
+  const now = outline ?? currentOutline(frameRef.current);
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const x0 = e.clientX, w0 = currentOutline(frameRef.current);
+    const move = (ev: PointerEvent) => onOutline(clamp(w0 + ev.clientX - x0));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("gp-resizing");
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    document.body.classList.add("gp-resizing");
+  };
+  return (
+    <div className="gp-outline-grip" role="separator" aria-orientation="vertical" aria-label="Resize the project column"
+      aria-valuenow={Math.round(now)} aria-valuemin={OUTLINE_MIN} tabIndex={0} title="Drag to resize · double-click to reset"
+      onPointerDown={down} onDoubleClick={() => onOutline(undefined)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); onOutline(clamp(now + (e.key === "ArrowRight" ? OUTLINE_STEP : -OUTLINE_STEP))); }
+        else if (e.key === "Home") { e.preventDefault(); onOutline(undefined); }
+      }} />
   );
 }
 
@@ -152,6 +286,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection): void;
   onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
 }) {
+  const api = useDragApi();
   const style: CSSProperties = { height: ROW_H[row.kind] };
   const aria = { role: "row" as const, "aria-rowindex": index + 2 };
   switch (row.kind) {
@@ -202,7 +337,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
             </button>
           </div>
           <div className="gp-chart" role="gridcell">
-            <PhaseBar pl={pl} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection}
+            <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection}
               linkAcrossRun={!!prevPlan && gateUnlocks(prevPlan, row.programme)?.kind === "opening"} />
           </div>
         </div>
@@ -212,10 +347,18 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       const project = row.programme.project;
       const o = row.programme.opening!;
       const end = runEnd(project.opening!, project.closing);
-      const x1 = scale.x(project.opening!), x2 = scale.x(end);
-      const barText = o.atRisk
-        ? `${project.name} · Opening at risk · ${fmtDay(project.opening!, true)}`
-        : project.closing
+      const closed = !!project.closing && project.closing >= project.opening!;
+      const dragId = "run:" + project.id;
+      const { dl, dr } = api?.shift(dragId) ?? NO_SHIFT;
+      const x1 = scale.x(project.opening!) + dl, x2 = scale.x(end) + dr;
+      // An open-ended run has no closing to drag: it moves by its opening only.
+      const runSpec = (mode: DragMode): DragSpec => ({
+        id: dragId, mode: closed ? mode : "start",
+        label: (d) => closed ? `Open ${shiftLabel(project.opening!, project.closing!, mode, d)}` : `Opens ${fmtDay(addDays(project.opening!, d))}`,
+        commit: (d) => api!.edit.run(row.programme, mode === "end" ? project.opening! : addDays(project.opening!, d),
+          closed ? (mode === "start" ? project.closing! : addDays(project.closing!, d)) : project.closing)
+      });
+      const barText = project.closing
           ? `${project.name} · Open ${fmtDay(project.opening!, true)} – ${fmtDay(project.closing, true)}`
           : `${project.name} · Opens ${fmtDay(project.opening!, true)}`;
       return (
@@ -227,8 +370,11 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
-            <div className={"gp-run" + (o.atRisk ? " is-risk" : "") + (project.closing && project.closing >= project.opening! ? "" : " is-open")} style={{ left: x1, width: Math.max(4, x2 - x1) }}>
+            <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}
+              onPointerDown={api ? (e) => api.begin(e, runSpec("move")) : undefined}
+              title={api ? "Drag to move the run · drag an end to change it" : undefined}>
               <span title={barText}>{barText}</span>
+              {api && closed && <Grips api={api} spec={runSpec} />}
             </div>
             {o.lastGateForecast && !o.atRisk && o.floatDays !== undefined && o.floatDays < 15 && (
               <span className="gp-float" style={{ left: x1 + 6 + Math.max(4, x2 - x1) }}>{o.floatDays} days spare</span>
@@ -240,8 +386,8 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     case "milestone": {
       // A permanent project has no public run: its opening milestone is the point it opens.
       const project = row.programme.project;
-      const o = row.programme.opening!;
-      const x = scale.x(project.opening!);
+      const dragId = "run:" + project.id;
+      const x = scale.x(project.opening!) + (api?.shift(dragId).dl ?? 0);
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
@@ -251,10 +397,13 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
-            <button className={"gp-mile is-open" + (o.atRisk ? " is-risk" : "")} style={{ left: x }}
+            <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} style={{ left: x }}
               onClick={() => onSelect({ type: "project", id: project.id })}
+              onPointerDown={api ? (e) => api.begin(e, {
+                id: dragId, mode: "start", label: (d) => `Opens ${fmtDay(addDays(project.opening!, d))}`,
+                commit: (d) => api.edit.run(row.programme, addDays(project.opening!, d))
+              }) : undefined}
               title={`Opens ${fmtDay(project.opening!)}`} aria-label={`${project.name} opens ${fmtDay(project.opening!)}`} />
-            {o.atRisk && <span className="gp-flag" style={{ left: x + 12 }} title="Opening at risk" />}
           </div>
         </div>
       );
@@ -312,7 +461,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
       ))}
       {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
       {pr.opening && runEndDay && (
-        <span className={"gp-seg gp-seg-run" + (p.opening?.atRisk ? " is-risk" : "") + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")}
+        <span className={"gp-seg gp-seg-run" + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")}
           style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }} />
       )}
       {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} top={25} />)}
@@ -320,7 +469,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
         <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} />
       ))}
-      {pr.opening && !p.opening?.atRisk && (
+      {pr.opening && (
         <button className="gp-mile" style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
           title={`Opens ${fmtDay(pr.opening)}`}
           aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
@@ -329,7 +478,6 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
         <button className="gp-mile is-close" style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
           title={`Closes ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
       )}
-      {p.opening?.atRisk && <span className="gp-flag" style={{ left: scale.x(pr.opening!) }} title="Opening at risk" />}
     </div>
   );
 }
@@ -337,12 +485,28 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
 const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
 
-function PhaseBar({ pl, prev, scale, today, onSelect, selection, linkAcrossRun }: {
-  pl: PhasePlan; prev?: PhasePlan; scale: Scale; today: ISODay; onSelect(s: Selection): void; selection: Selection; linkAcrossRun?: boolean;
+function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, linkAcrossRun }: {
+  pl: PhasePlan; programme: Programme; prev?: PhasePlan; scale: Scale; today: ISODay; onSelect(s: Selection): void; selection: Selection; linkAcrossRun?: boolean;
 }) {
+  const api = useDragApi();
   const end = barEnd(pl);
   if (!pl.forecastStart || !end) return null;
-  const x1 = scale.x(pl.forecastStart), x2 = scale.x(end);
+  const ph = pl.phase;
+  // A phase whose gate has passed is history: its dates are the record. Undated phases are set in the side panel.
+  const movable = !!api && !!ph.start && !!ph.end && !(pl.gate && pl.assessment?.open);
+  const dragId = "ph:" + ph.id;
+  const { dl, dr } = api?.shift(dragId) ?? NO_SHIFT;
+  const x1 = scale.x(pl.forecastStart) + dl, x2 = scale.x(end) + dr;
+  const phaseSpec = (mode: DragMode): DragSpec => ({
+    id: dragId, mode,
+    label: (d) => `${ph.name} · ${shiftLabel(ph.start!, ph.end!, mode, d)}`,
+    commit: (d) => api!.edit.phase(pl, programme, mode === "end" ? ph.start! : addDays(ph.start!, d), mode === "start" ? ph.end! : addDays(ph.end!, d))
+  });
+  // A gate on its phase's last day follows the end while the bar is dragged; a gate set on another day stays put.
+  const gateFollows = !!pl.gate && !isGateOverride(pl.gate, ph);
+  const gateId = pl.gate ? "gate:" + pl.gate.id : "";
+  const gateShift = gateFollows ? dr : (api?.shift(gateId).dl ?? 0);
+  const gateMovable = !!api && !!pl.gate && !pl.assessment?.open && !!(pl.gate.due ?? ph.end);
   const px1 = pl.phase.start ? scale.x(pl.phase.start) : x1, px2 = pl.phase.end ? scale.x(pl.phase.end) : x2;
   const prevGateX = prev?.gateForecast ? scale.x(prev.gateForecast) : undefined;
   const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;
@@ -355,24 +519,42 @@ function PhaseBar({ pl, prev, scale, today, onSelect, selection, linkAcrossRun }
       )}
       {pl.slip > 0 && <span className="gp-ghost" style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
       {bx !== undefined && <span className="gp-baseline" style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
-      <button className={"gp-phasebar " + segClass(pl)} style={{ left: x1, width: Math.max(6, x2 - x1) }}
+      <button className={"gp-phasebar " + segClass(pl) + (movable ? " is-draggable" : "")} style={{ left: x1, width: Math.max(6, x2 - x1) }}
         onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
+        onPointerDown={movable ? (e) => api!.begin(e, phaseSpec("move")) : undefined}
+        title={movable ? "Drag to move · drag an end to change it" : undefined}
         aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? `, forecast ${pl.slip} working days late` : ""}`}>
         {pl.locked && <LockClosed12Regular />}
+        {movable && <Grips api={api!} spec={phaseSpec} />}
       </button>
-      {pl.milestones.filter((m) => m.forecast).map(({ milestone: m, forecast, done }) => (
-        <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
-          <button className={"gp-msmark" + (done ? " is-done" : "")} style={{ left: scale.x(forecast!) }}
-            onClick={() => onSelect({ type: "phase", id: pl.phase.id })} />
-        </Tooltip>
-      ))}
+      {pl.milestones.filter((m) => m.forecast).map(({ milestone: m, forecast, done }) => {
+        const msId = "ms:" + m.id;
+        const can = !!api && !!m.date;
+        return (
+          <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}${can ? " · drag to move" : ""}`} relationship="label">
+            <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} style={{ left: scale.x(forecast!) + (api?.shift(msId).dl ?? 0) }}
+              onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
+              onPointerDown={can ? (e) => api!.begin(e, {
+                id: msId, mode: "move", label: (d) => `${m.name} · ${fmtDay(addDays(m.date!, d))}`,
+                commit: (d) => api!.edit.milestone(pl, m, addDays(m.date!, d))
+              }) : undefined} />
+          </Tooltip>
+        );
+      })}
       <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
         {pl.gate ? null : label}
       </span>
       {isHeld(pl) && <Overrun pl={pl} scale={scale} top={18} />}
       {pl.gate && gateMarkDay(pl) && (
-        <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={18} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel extra={pl.slip > 0 ? `+${pl.slip}d` : undefined} />
+        <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!) + gateShift} size={18} onSelect={onSelect}
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel extra={pl.slip > 0 ? `+${pl.slip}d` : undefined}
+          onPointerDown={gateMovable ? (e) => {
+            const base = pl.gate!.due ?? ph.end!;
+            api!.begin(e, {
+              id: gateId, mode: "move", label: (d) => `${pl.gate!.label ?? pl.gate!.name} · ${fmtDay(addDays(base, d))}`,
+              commit: (d) => api!.edit.gate(pl, programme, addDays(base, d))
+            });
+          } : undefined} />
       )}
     </>
   );
@@ -390,19 +572,21 @@ function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number 
   return <span className="gp-overrun" style={{ left: from, width: to - from, top }} aria-hidden="true" />;
 }
 
-function GateButton({ pl, today, x, size, onSelect, selected, showLabel, extra }: {
+function GateButton({ pl, today, x, size, onSelect, selected, showLabel, extra, onPointerDown }: {
   pl: PhasePlan; today: ISODay; x: number; size: number; onSelect(s: Selection): void; selected: boolean; showLabel?: boolean; extra?: string;
+  onPointerDown?: (e: React.PointerEvent) => void;
 }) {
   const g = pl.gate!;
   const a = pl.assessment!;
   const label = g.label ?? g.name;
   const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
   const t = gateTiming(pl, today)!;
-  const tip = `${label} · ${g.name} — ${GATE_STATE_LABEL[a.state]}. ${a.detail} ${t.dateLabel} ${t.date ? fmtDay(t.date) : "undated"}${!a.open && t.date ? ` (${t.phrase})` : ""}.`;
+  const tip = `${label} · ${g.name} — ${GATE_STATE_LABEL[a.state]}. ${a.detail} ${t.dateLabel} ${t.date ? fmtDay(t.date) : "undated"}${!a.open && t.date ? ` (${t.phrase})` : ""}.${onPointerDown ? " Drag to move it." : ""}`;
   return (
     <>
       <Tooltip content={tip} relationship="description" withArrow>
-        <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
+        <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
+          onPointerDown={onPointerDown}
           onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={`${label} ${g.name}: ${GATE_STATE_LABEL[a.state]}`}>
           <GateMark state={a.state} readiness={a.readiness} size={size} locked={pl.locked} />
         </button>

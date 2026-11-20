@@ -42,10 +42,18 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 
 ## What the roadmap shows
 
-- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, criteria bar, what it unlocks (the opening, for the last gate before the run), opening risk. The **Due in 45 days** focus tab narrows the timeline to the gates needing a decision soon.
+- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates and float, never an "opening at risk" banner. The **Due in 45 days** focus tab narrows the timeline to the gates needing a decision soon.
 - **Gallery rows** — phase segments, gate diamonds and the public run on one lane; health (At risk / Watch / On track / Gates complete) and what it's waiting on.
 - **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
-- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks (with opening float), the exit criteria (admins set Met / Waived / Not met / Pending), the decision trail, **Record decision**.
+- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks (with opening float), the requirements (admins set Met / Waived / Not met / Pending), the decision trail, **Record decision**.
+- **Editing on the chart** (admins) — drag a phase bar to move it or either end to change its start or finish; drag a
+  gate diamond, a milestone dot, or the public run (or its ends) to re-date it. A chip shows the new dates while dragging;
+  Escape cancels. Drops run the same rules as the side panel (push-forward cascade, refusals explained) and can be undone.
+- **Frame** — the chart always fills the window (the time scale stretches to the frame's width; the grid runs to its
+  foot). Drag the project column's right edge (or focus it and use the arrow keys) to resize it; double-click resets.
+  The width is remembered per browser.
+- **Naming** — gates are named in full ("Gate 1", never "G1"; short labels read from older rows are shown in full), and
+  what a gate needs is a **requirement** (stored in `muse_gatecriterion` — the table name is unchanged).
 - **Phase panel** — planned/forecast/baseline, lock, and **Reschedule** with a live preview of what it pushes.
 
 ## Project page and portfolio
@@ -53,9 +61,9 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Project** (`#/project/<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
   health, **Edit details** for admins (name, gallery, kind, status, budget, progress, opening/closing; delete a project
   with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
-  (`/plan`: every phase with its gate and exit criteria — admins edit and reschedule phases with a preview of what
+  (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what
   the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
-  remove criteria and set their status, set the baseline), **RAID log** (filter by
+  remove requirements and set their status, set the baseline), **RAID log** (filter by
   open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
   with counts, requests with lines; approve / return / resubmit; new and edit requests).
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.
@@ -64,8 +72,9 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   hover; April 1 draws a dashed fiscal-year line, and weekends are shaded at day and month zoom. Rules: `buildAxis`
   in `src/domain/roadmap.ts`.
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
-  next opening), galleries (stage and next gate, opening with float or risk, budget, RAID, health; sortable),
-  projects (money and health), the approvals queue (Director first) and RAID alerts across projects.
+  next opening), then **projects** first (opening, money and health; sortable), **galleries** second (next gate and
+  stage, opening with float, budget, RAID, health; sortable), and the approvals queue (Director first) beside RAID —
+  both lists share one row shape: label and owner, title, context | the figure that matters (amount, due date) | actions.
 - **Settings → Key dates** (same page): closures, holidays and special days — a name, a type and a day or span.
   They appear as shaded bands down the roadmap timeline with a strip on the axis (hover for the name); admins add,
   edit and delete them. An environment whose schema predates `muse_keydate` still loads, without key dates.

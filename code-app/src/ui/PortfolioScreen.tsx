@@ -6,7 +6,7 @@ import { PRIORITY_LABEL, Priority, ProjectType, RAID_TYPE_LABEL } from "../domai
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
 import { gateTiming } from "../domain/stageGate.ts";
-import { applyApproval, approvalActions, budgetOf, stageOf, STAGE_LABEL, type Budget } from "../domain/project.ts";
+import { applyApproval, approvalActions, budgetOf, stageOf, STAGE_LABEL, type Budget, type ProjectView } from "../domain/project.ts";
 import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
@@ -22,6 +22,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const r = useMemo(() => rollup(data, today), [data, today]);
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
+  const [psort, setPsort] = useState<Sort>("health");
+  const [pdir, setPdir] = useState<Dir>("asc");
   const [confirming, setConfirming] = useState<string>();
   const [raidAll, setRaidAll] = useState(false);
   const t = r.totals;
@@ -35,6 +37,13 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
     else { setSort(c); setDir(DEFAULT_DIR[c]); }
   };
+  const psortBy = (c: Sort) => () => {
+    if (psort === c) setPdir(pdir === "asc" ? "desc" : "asc");
+    else { setPsort(c); setPdir(DEFAULT_DIR[c]); }
+  };
+  const projects = [...r.projects].sort(projectSorter(psort, pdir));
+  const galleryOf = (id: string) => data.galleries.find((g) => g.id === id)?.name ?? "";
+  const openProject = (id: string) => ctx.go({ view: "project", id, tab: "overview" });
   const decide = (e: typeof r.approvals[number]["expense"], a: ReturnType<typeof approvalActions>[number], b: Budget) => {
     const out = applyApproval(e, a, b, { today, by: ctx.user ?? "Admin" });
     if (out.ok) ctx.apply(`${e.name}: ${a.label}`, out, "admin");
@@ -83,20 +92,67 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         </div>
       </section>
 
-      <section className="gp-panel gp-panel-flush">
+      <section className="gp-panel gp-panel-flush" aria-labelledby="gp-projects-h">
         <div className="gp-tabletools">
-          <h2>Galleries</h2>
+          <h2 id="gp-projects-h">Projects</h2><span className="gp-count">{projects.length}</span>
+          <span className="gp-spacer" />
+          <span className="gp-muted gp-small">Sorted by {SORT_LABEL[psort]}: pick a column heading to re-sort</span>
+        </div>
+        <Table size="small" aria-label="Projects" className="gp-table">
+          <TableHeader><TableRow>
+            <SortHead col="name" sort={psort} dir={pdir} onSort={psortBy("name")}>Project</SortHead>
+            <SortHead col="opening" sort={psort} dir={pdir} onSort={psortBy("opening")} className="gp-col-m">Opening</SortHead>
+            <SortHead col="budget" sort={psort} dir={pdir} onSort={psortBy("budget")} className="gp-col-s gp-num">Budget</SortHead>
+            <TableHeaderCell className="gp-col-s gp-num">Committed</TableHeaderCell>
+            <TableHeaderCell className="gp-col-s gp-num">Remaining</TableHeaderCell>
+            <TableHeaderCell className="gp-col-s">RAID</TableHeaderCell>
+            <SortHead col="health" sort={psort} dir={pdir} onSort={psortBy("health")} className="gp-col-l">Health</SortHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {projects.map((v) => {
+              const pr = v.project;
+              const permanent = pr.type === ProjectType.Permanent;
+              return (
+                <TableRow key={pr.id} className="gp-row-link" tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
+                  <TableCell>
+                    <span className="gp-cell-main">{pr.name}</span>
+                    <span className="gp-cell-sub">{shortName(galleryOf(pr.galleryId)) || "No gallery"}{permanent ? " · permanent" : ""}</span>
+                  </TableCell>
+                  <TableCell>
+                    {pr.opening ? (<>
+                      <span className="gp-cell-main">{fmtDay(pr.opening, true)}</span>
+                      <span className="gp-cell-sub">{pr.opening <= today ? (pr.closing && pr.closing < today ? "Closed" : "Open now") : relDays(daysBetween(today, pr.opening))}</span>
+                    </>) : <span className="gp-cell-sub">—</span>}
+                  </TableCell>
+                  <TableCell className="gp-num">{v.budget.budget ? money(v.budget.budget) : "—"}</TableCell>
+                  <TableCell className="gp-num">
+                    {money(v.budget.committed)}
+                    {v.budget.spent > 0 && <span className="gp-cell-sub">{money(v.budget.spent)} spent</span>}
+                  </TableCell>
+                  <TableCell className={"gp-num" + (v.budget.remaining < 0 ? " gp-cell-bad" : "")}>{v.budget.budget ? money(v.budget.remaining) : "—"}</TableCell>
+                  <TableCell>{v.counts.open}{v.counts.alerts > 0 && <span className="gp-pill is-bad gp-ml">{v.counts.alerts}</span>}</TableCell>
+                  <TableCell><span className="gp-pills"><HealthPill health={v.schedule} label="Sched" /><HealthPill health={v.budget.health} label="Budget" /></span></TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </section>
+
+      <section className="gp-panel gp-panel-flush" aria-labelledby="gp-galleries-h">
+        <div className="gp-tabletools">
+          <h2 id="gp-galleries-h">Galleries</h2><span className="gp-count">{galleries.length}</span>
           <span className="gp-spacer" />
           <span className="gp-muted gp-small">Sorted by {SORT_LABEL[sort]}: pick a column heading to re-sort</span>
         </div>
         <Table size="small" aria-label="Galleries" className="gp-table">
           <TableHeader><TableRow>
-            <TableHeaderCell><SortHead col="name" sort={sort} dir={dir} onSort={sortBy("name")}>Gallery</SortHead></TableHeaderCell>
-            <TableHeaderCell className="gp-col-m">Stage · next gate</TableHeaderCell>
-            <TableHeaderCell className="gp-col-m"><SortHead col="opening" sort={sort} dir={dir} onSort={sortBy("opening")}>Opening</SortHead></TableHeaderCell>
-            <TableHeaderCell className="gp-col-l"><SortHead col="budget" sort={sort} dir={dir} onSort={sortBy("budget")}>Budget</SortHead></TableHeaderCell>
+            <SortHead col="name" sort={sort} dir={dir} onSort={sortBy("name")}>Gallery</SortHead>
+            <TableHeaderCell className="gp-col-gate">Next gate · stage</TableHeaderCell>
+            <SortHead col="opening" sort={sort} dir={dir} onSort={sortBy("opening")} className="gp-col-m">Opening</SortHead>
+            <SortHead col="budget" sort={sort} dir={dir} onSort={sortBy("budget")} className="gp-col-l">Budget</SortHead>
             <TableHeaderCell className="gp-col-s">RAID</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s"><SortHead col="health" sort={sort} dir={dir} onSort={sortBy("health")}>Health</SortHead></TableHeaderCell>
+            <SortHead col="health" sort={sort} dir={dir} onSort={sortBy("health")} className="gp-col-s">Health</SortHead>
           </TableRow></TableHeader>
           <TableBody>
             {galleries.map((g) => <GalleryRow key={g.gallery.id} g={g} ctx={ctx} />)}
@@ -104,41 +160,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         </Table>
       </section>
 
-      <section className="gp-panel gp-panel-flush">
-        <div className="gp-tabletools"><h2>Projects</h2></div>
-        <Table size="small" aria-label="Projects" className="gp-table">
-          <TableHeader><TableRow>
-            <TableHeaderCell>Project</TableHeaderCell>
-            <TableHeaderCell className="gp-col-m">Gallery</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s gp-num">Budget</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s gp-num">Committed</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s gp-num">Remaining</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s">RAID</TableHeaderCell>
-            <TableHeaderCell className="gp-col-l">Health</TableHeaderCell>
-          </TableRow></TableHeader>
-          <TableBody>
-            {[...r.projects].sort((a, b) => HEALTH_RANK[worst(a.schedule, a.budget.health)] - HEALTH_RANK[worst(b.schedule, b.budget.health)] || a.project.name.localeCompare(b.project.name)).map((v) => (
-              <TableRow key={v.project.id} className="gp-row-link" tabIndex={0} onClick={() => ctx.go({ view: "project", id: v.project.id, tab: "overview" })}
-                onKeyDown={rowActivate(() => ctx.go({ view: "project", id: v.project.id, tab: "overview" }))}>
-                <TableCell><span className="gp-cell-main">{v.project.name}</span></TableCell>
-                <TableCell>{shortName(data.galleries.find((g) => g.id === v.project.galleryId)?.name ?? "")}</TableCell>
-                <TableCell className="gp-num">{v.budget.budget ? money(v.budget.budget) : "—"}</TableCell>
-                <TableCell className="gp-num">
-                  {money(v.budget.committed)}
-                  {v.budget.spent > 0 && <span className="gp-cell-sub">{money(v.budget.spent)} spent</span>}
-                </TableCell>
-                <TableCell className={"gp-num" + (v.budget.remaining < 0 ? " gp-cell-bad" : "")}>{v.budget.budget ? money(v.budget.remaining) : "—"}</TableCell>
-                <TableCell>{v.counts.open}{v.counts.alerts > 0 && <span className="gp-pill is-bad gp-ml">{v.counts.alerts}</span>}</TableCell>
-                <TableCell><span className="gp-pills"><HealthPill health={v.schedule} label="Sched" /><HealthPill health={v.budget.health} label="Budget" /></span></TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </section>
-
       <div className="gp-cols">
         <section className="gp-panel gp-panel-flush" id="gp-approvals">
-          <div className="gp-tabletools"><h2>Approvals</h2><span className="gp-count">{r.approvals.length}</span></div>
+          <div className="gp-tabletools gp-queue-head"><h2>Approvals</h2><span className="gp-count">{r.approvals.length}</span></div>
           {!r.approvals.length && <p className="gp-empty">Nothing to approve.</p>}
           <ul className="gp-queue">
             {r.approvals.map(({ expense: e, project, gallery }) => {
@@ -149,12 +173,12 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
               return (
                 <li key={e.id} className={confirming === e.id ? "is-confirming" : undefined}>
                   <div className="gp-queue-main">
-                    <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+                    <span className="gp-queue-tags"><span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>{e.assignee && <span className="gp-assignee" title={`Requested by ${e.assignee}`}>{e.assignee}</span>}</span>
                     <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "spending" })}>{e.name}</button>
-                    <span className="gp-cell-sub">{[project.project.name, shortName(gallery), fmtDay(e.date, true)].filter(Boolean).join(" · ")}{e.assignee && <span className="gp-assignee" title={`Requested by ${e.assignee}`}>{e.assignee}</span>}</span>
+                    <span className="gp-cell-sub">{[project.project.name, shortName(gallery), e.date && "requested " + fmtDay(e.date, true)].filter(Boolean).join(" · ")}</span>
                     {e.justification && <span className="gp-cell-sub gp-queue-why" title={e.justification}>{e.justification}</span>}
                   </div>
-                  <span className="gp-num gp-queue-amt">
+                  <span className="gp-num gp-queue-side">
                     <b>{money(e.amount ?? 0)}</b>
                     <span className={"gp-cell-sub" + (over ? " gp-cell-bad" : "")}>{pb.budget > 0 ? `${money(pb.remaining)} left` : "No budget"}</span>
                     {pb.budget > 0 && <BudgetMeter pctCommitted={pb.pctCommitted} pctInApproval={pb.pctInApproval} health={pb.health} />}
@@ -182,27 +206,35 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         </section>
 
         <section className="gp-panel gp-panel-flush" id="gp-raid">
-          <div className="gp-tabletools">
-            <h2>RAID</h2>
+          <div className="gp-tabletools gp-queue-head">
+            <h2>RAID</h2><span className="gp-count">{raid.length}</span>
             <span className="gp-spacer" />
             <TabList size="small" selectedValue={raidAll ? "all" : "alerts"} onTabSelect={(_, d) => setRaidAll(d.value === "all")} aria-label="RAID filter">
               <Tab value="alerts">Alerts ({t.raidAlerts})</Tab><Tab value="all">All open ({t.openRaid})</Tab>
             </TabList>
           </div>
-          {!raid.length && <p className="gp-empty">No alerts.</p>}
+          {!raid.length && <p className="gp-empty">{raidAll ? "Nothing open." : "No alerts."}</p>}
           <ul className="gp-queue">
-            {raid.map(({ item, project, gallery, alert }) => (
-              <li key={item.id} className={alert ? "is-alert" : undefined}>
-                <div className="gp-queue-main">
-                  <span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{RAID_TYPE_LABEL[item.type ?? 100000000]} · {PRIORITY_LABEL[item.priority ?? 0]}</span>
-                  <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "raid" })}>{item.name}</button>
-                  <span className="gp-cell-sub">
-                    {[project.project.name, shortName(gallery), item.due ? (item.due < today ? relDays(daysBetween(today, item.due)) : "due " + fmtDay(item.due, true)) : undefined].filter(Boolean).join(" · ")}
-                    {item.assignee && <span className="gp-assignee" title={`Owner: ${item.assignee}`}>{item.assignee}</span>}
+            {raid.map(({ item, project, gallery, alert }) => {
+              const late = !!item.due && item.due < today;
+              return (
+                <li key={item.id} className={alert ? "is-alert" : undefined}>
+                  <div className="gp-queue-main">
+                    <span className="gp-queue-tags"><span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{RAID_TYPE_LABEL[item.type ?? 100000000]} · {PRIORITY_LABEL[item.priority ?? 0]}</span>
+                      {item.assignee && <span className="gp-assignee" title={`Owner: ${item.assignee}`}>{item.assignee}</span>}</span>
+                    <button className="gp-link-btn gp-cell-main" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "raid" })}>{item.name}</button>
+                    <span className="gp-cell-sub">{[project.project.name, shortName(gallery)].filter(Boolean).join(" · ")}</span>
+                  </div>
+                  <span className="gp-num gp-queue-side">
+                    <b className={late ? "gp-cell-bad" : undefined}>{item.due ? fmtDay(item.due, true) : "No due date"}</b>
+                    <span className={"gp-cell-sub" + (late ? " gp-cell-bad" : "")}>{item.due ? (late ? relDays(daysBetween(today, item.due)) : "due " + relDays(daysBetween(today, item.due))) : "—"}</span>
                   </span>
-                </div>
-              </li>
-            ))}
+                  <span className="gp-queue-acts">
+                    <Button size="small" appearance="secondary" onClick={() => ctx.go({ view: "project", id: project.project.id, tab: "raid" })}>Open</Button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       </div>
@@ -236,15 +268,15 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
         {next?.gate && a ? (
           <button className="gp-link-btn gp-gatecell" onClick={(e) => { e.stopPropagation(); ctx.go({ view: "roadmap", select: { type: "gate", id: next.gate!.id } }); }}>
             <GateMark state={a.state} readiness={a.readiness} size={14} />
-            <span><span className="gp-cell-main">{g.stage ?? next.phase.name} · {next.gate.label}</span>
+            <span><span className="gp-cell-main gp-nowrap">{next.gate.label} · {g.stage ?? next.phase.name}</span>
               <span className={"gp-cell-sub is-" + a.state}>{GATE_STATE_LABEL[a.state]} · {gateTiming(next, ctx.today, gates[0].project.programme)!.short}{a.total ? ` · ${a.met + a.waived}/${a.total}` : ""}</span></span>
           </button>
         ) : <span className="gp-cell-sub">All gates passed</span>}
       </TableCell>
       <TableCell>
         {o ? (<>
-          <span className={"gp-cell-main" + (o.atRisk ? " gp-cell-bad" : "")}>{fmtDay(o.date, true)}{permanent ? " · permanent" : ""}</span>
-          <span className={"gp-cell-sub" + (o.atRisk ? " gp-cell-bad" : "")}>{o.atRisk ? "At risk" : o.date <= ctx.today ? "Open now" : o.floatDays !== undefined && next ? `${o.floatDays} working days float` : relDays(daysBetween(ctx.today, o.date))}</span>
+          <span className="gp-cell-main">{fmtDay(o.date, true)}{permanent ? " · permanent" : ""}</span>
+          <span className="gp-cell-sub">{o.date <= ctx.today ? "Open now" : !o.atRisk && o.floatDays !== undefined && next ? `${o.floatDays} working days float` : relDays(daysBetween(ctx.today, o.date))}</span>
         </>) : <span className="gp-cell-sub">—</span>}
       </TableCell>
       <TableCell>
@@ -263,16 +295,29 @@ const worst = (a: string, b: string) => (HEALTH_RANK[a] <= HEALTH_RANK[b] ? a : 
 const SORT_LABEL: Record<Sort, string> = { health: "health", name: "name", opening: "opening", budget: "budget" };
 
 /** A column heading that sorts the table it heads; state shows through the caret and aria-sort. */
-function SortHead({ col, sort, dir, onSort, children }: { col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode }) {
+function SortHead({ col, sort, dir, onSort, children, className }: { col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode; className?: string }) {
   const active = sort === col;
   return (
-    <TableHeaderCell aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+    <TableHeaderCell className={className} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
       <button type="button" className="gp-sortbtn" onClick={onSort} aria-label={active ? `Sorted by ${children}, ${dir === "asc" ? "ascending" : "descending"}. Select to reverse.` : `Sort by ${children}`}>
         {children}
         <i className={"gp-sortcaret" + (active ? " is-active" : "")} aria-hidden="true">{active ? (dir === "asc" ? "▴" : "▾") : "▴"}</i>
       </button>
     </TableHeaderCell>
   );
+}
+
+/** Projects: health puts schedule or budget trouble first; ties settle by opening, then name. */
+function projectSorter(s: Sort, dir: Dir) {
+  const flip = (v: number) => (dir === "asc" ? v : -v);
+  const opening = (v: ProjectView) => v.project.opening ?? "9999";
+  const health = (v: ProjectView) => HEALTH_RANK[worst(v.schedule, v.budget.health)];
+  return (a: ProjectView, b: ProjectView) => {
+    if (s === "name") return flip(a.project.name.localeCompare(b.project.name));
+    if (s === "opening") return flip(opening(a).localeCompare(opening(b))) || a.project.name.localeCompare(b.project.name);
+    if (s === "budget") return flip(a.budget.budget - b.budget.budget) || a.project.name.localeCompare(b.project.name);
+    return flip(health(a) - health(b)) || opening(a).localeCompare(opening(b)) || a.project.name.localeCompare(b.project.name);
+  };
 }
 
 function sorter(s: Sort, dir: Dir) {

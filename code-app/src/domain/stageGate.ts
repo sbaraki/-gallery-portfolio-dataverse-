@@ -90,7 +90,7 @@ export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: Gat
     : daysToDecision !== undefined && daysToDecision <= DUE_SOON_DAYS ? "due-soon"
       : gate.status === GateStatus.InReview ? "in-review" : "upcoming";
   const ready = total > 0 && blockers.length === 0;
-  const detail = ready ? "Ready to decide." : total === 0 ? "No criteria yet." : blockerText(base);
+  const detail = ready ? "Ready to decide." : total === 0 ? "No requirements yet." : blockerText(base);
   const verdict = state === "overdue" ? `Overdue. ${detail}` : detail;
   const tone = state === "overdue" ? "danger" : ready ? "success" : state === "due-soon" ? "warning" : "info";
   return { ...base, state, open: false, tone, verdict, detail };
@@ -147,7 +147,7 @@ export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme
 /** "Blocked" only when a criterion has failed; criteria that simply aren't settled yet are "pending". */
 function blockerText(a: { notMet: number; pending: number }): string {
   if (a.notMet) return `Blocked: ${a.notMet} not met${a.pending ? `, ${a.pending} pending` : ""}.`;
-  if (a.pending) return `${a.pending} criteri${a.pending === 1 ? "on" : "a"} pending.`;
+  if (a.pending) return `${a.pending} requirement${a.pending === 1 ? "" : "s"} pending.`;
   return "Ready to decide.";
 }
 

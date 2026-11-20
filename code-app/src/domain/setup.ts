@@ -5,7 +5,7 @@
  *
  * What the rules protect:
  * - A project follows the canonical phase set, one phase per type, in canonical order. Every phase but Deinstall is
- *   closed by a gate labelled by its phase (G1 Idea … G4 Implementation), dated on the phase's last day by default
+ *   closed by a gate labelled by its phase (Gate 1 Idea … Gate 4 Implementation), dated on the phase's last day by default
  *   (an admin can set another day: stageGate.setGateDate).
  * - Milestones are dated checkpoints inside a phase: on or after its start, on or before its gate.
  * - Phases don't overlap: each starts after the phase before it ends (its gate).
@@ -79,7 +79,7 @@ export const DEFAULT_FORUM = "Exhibitions committee";
 /** Every canonical phase but Deinstall closes with a gate. */
 export const isGated = (type: number | undefined): boolean => type !== PhaseType.Deinstall;
 /** The gate label follows the phase's place in the canonical set, so inserting a phase never relabels a decided gate. */
-export const gateLabel = (type: number): string => `G${PHASE_ORDER.indexOf(type) + 1}`;
+export const gateLabel = (type: number): string => `Gate ${PHASE_ORDER.indexOf(type) + 1}`;
 export const phaseSequence = (type: number): number => PHASE_ORDER.indexOf(type) + 1;
 const isPreRun = (type: number) => type !== PhaseType.Deinstall;
 
@@ -451,30 +451,30 @@ export function saveGateDetails(gate: Gate, input: { name: string; forum?: strin
   return ok([{ collection: "gates", id: gate.id, set, prev }], [], [`${gate.label ?? name} saved.`]);
 }
 
-const frozen = (g: Gate) => `${g.label ?? g.name} has been decided: its criteria are the record of that decision.`;
+const frozen = (g: Gate) => `${g.label ?? g.name} has been decided: its requirements are the record of that decision.`;
 
 export function addCriterion(gate: Gate, existing: GateCriterion[], name: string, newId: NewId): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = name.trim();
   if (!n) return no("Say what has to be true to pass the gate.");
-  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gate.label ?? gate.name} already has that criterion.`);
+  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gate.label ?? gate.name} already has that requirement.`);
   const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
   return ok([], [{ collection: "gateCriteria", record: { id: newId("crit"), name: n, gateId: gate.id, sequence, status: CriterionStatus.Pending } }],
-    [`Criterion added to ${gate.label ?? gate.name}.`]);
+    [`Requirement added to ${gate.label ?? gate.name}.`]);
 }
 
 export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCriterion[], name: string): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = name.trim();
-  if (!n) return no("A criterion needs wording.");
+  if (!n) return no("A requirement needs wording.");
   if (n === c.name) return ok([], [], []);
-  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gate.label ?? gate.name} already has that criterion.`);
-  return ok([{ collection: "gateCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Criterion saved."]);
+  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gate.label ?? gate.name} already has that requirement.`);
+  return ok([{ collection: "gateCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Requirement saved."]);
 }
 
 export function removeCriterion(gate: Gate, c: GateCriterion): Outcome {
   if (decided(gate)) return no(frozen(gate));
-  return ok([], [], [`Criterion removed from ${gate.label ?? gate.name}.`], [{ collection: "gateCriteria", id: c.id }]);
+  return ok([], [], [`Requirement removed from ${gate.label ?? gate.name}.`], [{ collection: "gateCriteria", id: c.id }]);
 }
 
 /** Move a criterion up or down the list (swaps sequence with its neighbour). */

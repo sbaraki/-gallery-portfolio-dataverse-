@@ -30,7 +30,7 @@ test("seed: the museum's canonical phases run idea → content → design → im
   const deinstall = data.phases.filter((p) => p.type === 100000004);
   assert.equal(deinstall.length, 4, "each exhibition closes through a deinstall phase");
   for (const ph of deinstall) assert.equal(ix.gateByPhase.has(ph.id), false, "the small deinstall phase carries no gate");
-  // Every gated phase: its gate sits on the last day by default; the seed overrides one (sga G4, set after install).
+  // Every gated phase: its gate sits on the last day by default; the seed overrides one (sga Gate 4, set after install).
   for (const ph of data.phases) {
     const g = ix.gateByPhase.get(ph.id);
     if (!g) continue;
@@ -131,11 +131,11 @@ test("reschedule: moving earlier never pulls later phases, and a phase can't ove
   const earlier = reschedulePhase(phases, ix.gateByPhase, design.id, design.start!, "2027-02-12");
   assert.ok(earlier.ok);
   assert.equal(earlier.patches.filter((p) => p.id === "ph-vis-4").length, 0);
-  // vis's G2 was decided a day early (Oct 29), so its decision date — not its due — is the boundary
+  // vis's Gate 2 was decided a day early (Oct 29), so its decision date — not its due — is the boundary
   // the next phase starts after. Starting ON that day must refuse; starting after it is legal.
   const overlap = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-29", "2027-02-26");
   assert.equal(overlap.ok, false);
-  assert.match((overlap as { reason: string }).reason, /must start after G2/);
+  assert.match((overlap as { reason: string }).reason, /must start after Gate 2/);
   const legal = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-30", "2027-02-26");
   assert.ok(legal.ok, "the working day after the decision is a legal start");
 });
@@ -144,7 +144,7 @@ test("hard stage-gate: no starting work in a locked phase", () => {
   const impl = plan("prj-sga").phases[3];
   const out = setPhaseStatus(impl, RecordStatus.InProgress);
   assert.equal(out.ok, false);
-  assert.match((out as { reason: string }).reason, /waits on G3/);
+  assert.match((out as { reason: string }).reason, /waits on Gate 3/);
   assert.ok(setPhaseStatus(impl, RecordStatus.NotStarted).ok);
 });
 
@@ -260,7 +260,7 @@ test("gate unlocks: the last gate before the run unlocks the opening, not the de
     }
   }
   const p = plan("prj-408");
-  const g4 = p.phases.find((x) => x.gate?.label === "G4")!;
+  const g4 = p.phases.find((x) => x.gate?.label === "Gate 4")!;
   assert.equal(gateUnlocks(g4, p)?.kind, "opening");
 });
 
@@ -282,13 +282,13 @@ test("gate mark: held and overdue gates are drawn on the day they were due; the 
   assert.ok(checked > 0, "the seed has a held or overdue gate");
 });
 
-test("blocked means a criterion failed; pending is said as pending", () => {
+test("blocked means a requirement failed; pending is said as pending", () => {
   for (const prog of data.projects.map((p) => plan(p.id))) for (const pl of prog.phases) {
     const a = pl.assessment;
     if (!a || a.open) continue;
     if (a.notMet) assert.match(a.detail, /^Blocked: /);
     else assert.doesNotMatch(a.detail, /Blocked/);
-    if (!a.notMet && a.pending) assert.match(a.detail, new RegExp(`^${a.pending} criteri(on|a) pending\\.$`));
+    if (!a.notMet && a.pending) assert.match(a.detail, new RegExp(`^${a.pending} requirements? pending\\.$`));
   }
 });
 
@@ -315,8 +315,8 @@ test("a gate's phase belongs to its project: foreign or missing phaseIds re-seat
       { id: "b1", name: "Idea development", projectId: "B", sequence: 1, start: "2026-05-01", end: "2026-06-15" }
     ],
     gates: [
-      { id: "gx", name: "Stray", label: "G9", projectId: "A", phaseId: "b1", due: "2026-06-15", status: GateStatus.InReview },
-      { id: "ga1", name: "A gate", label: "G1", projectId: "A", phaseId: "a1", due: "2026-02-27", status: GateStatus.Passed, decision: GateDecisionValue.Approved }
+      { id: "gx", name: "Stray", label: "Gate 9", projectId: "A", phaseId: "b1", due: "2026-06-15", status: GateStatus.InReview },
+      { id: "ga1", name: "A gate", label: "Gate 1", projectId: "A", phaseId: "a1", due: "2026-02-27", status: GateStatus.Passed, decision: GateDecisionValue.Approved }
     ] as Gate[]
   });
   const ixLocal = indexPortfolio(pf);
@@ -324,10 +324,10 @@ test("a gate's phase belongs to its project: foreign or missing phaseIds re-seat
   const gxA = progA.phases.find((p) => p.gate?.id === "gx");
   assert.ok(gxA, "the stray gate stays visible in ITS OWN project");
   assert.equal(gxA!.phase.id, "a2", "re-seated on the project's first free phase");
-  assert.ok(progA.warnings.some((w) => /G9 is shown on Content development but isn't linked/.test(w)));
+  assert.ok(progA.warnings.some((w) => /Gate 9 is shown on Content development but isn't linked/.test(w)));
   const progB = planProject(pf.projects[1], ixLocal, TODAY);
   assert.equal(progB.phases.find((p) => p.gate?.id === "gx"), undefined, "it does not contaminate project B's bench");
-  assert.equal(progB.warnings.filter((w: string) => w.includes("G9")).length, 0);
+  assert.equal(progB.warnings.filter((w: string) => w.includes("Gate 9")).length, 0);
 });
 
 test("a loose gate with no phase to close is called out, not silently dropped", () => {
@@ -335,25 +335,25 @@ test("a loose gate with no phase to close is called out, not silently dropped", 
     projects: [{ id: "A", name: "A", galleryId: "G" }],
     phases: [{ id: "a1", name: "Idea development", projectId: "A", sequence: 1, start: "2026-01-05", end: "2026-02-27" }],
     gates: [
-      { id: "ga1", name: "A gate", label: "G1", projectId: "A", phaseId: "a1", due: "2026-02-27", status: GateStatus.Passed, decision: GateDecisionValue.Approved },
-      { id: "g-loose", name: "Loose", label: "G7", projectId: "A", due: "2026-05-30", status: GateStatus.InReview }
+      { id: "ga1", name: "A gate", label: "Gate 1", projectId: "A", phaseId: "a1", due: "2026-02-27", status: GateStatus.Passed, decision: GateDecisionValue.Approved },
+      { id: "g-loose", name: "Loose", label: "Gate 7", projectId: "A", due: "2026-05-30", status: GateStatus.InReview }
     ] as Gate[]
   });
   const ixLocal = indexPortfolio(pf);
   const prog = planProject(pf.projects[0], ixLocal, TODAY);
   assert.equal(prog.phases.find((p) => p.gate?.id === "g-loose"), undefined, "every phase is taken; the loose gate has no seat");
-  assert.ok(prog.warnings.some((w) => /G7 has no phase/.test(w)));
+  assert.ok(prog.warnings.some((w) => /Gate 7 has no phase/.test(w)));
 });
 
 test("a gate on the post-run deinstall phase never threatens the opening", () => {
-  const p205 = plan("prj-205"); // open exhibition: G1..G4 all passed, run live, deinstall ungated
+  const p205 = plan("prj-205"); // open exhibition: Gate 1..Gate 4 all passed, run live, deinstall ungated
   assert.equal(p205.opening!.atRisk, false);
   const withDeinstallGate = normalizePortfolio({
     ...JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")),
     gates: [
       ...data.gates.filter((g) => g.projectId !== "prj-205"),
       ...data.gates.filter((g) => g.projectId === "prj-205"),
-      { id: "gate-205-g5", name: "De-install complete gate", label: "G5", projectId: "prj-205", phaseId: "ph-205-5", due: "2027-08-31", status: GateStatus.Upcoming }
+      { id: "gate-205-g5", name: "De-install complete gate", label: "Gate 5", projectId: "prj-205", phaseId: "ph-205-5", due: "2027-08-31", status: GateStatus.Upcoming }
     ]
   });
   const ix5 = indexPortfolio(withDeinstallGate);
@@ -368,7 +368,7 @@ test("a gate on the post-run deinstall phase never threatens the opening", () =>
     gates: [
       ...data.gates.filter((g) => g.projectId !== "prj-205"),
       ...data.gates.filter((g) => g.projectId === "prj-205"),
-      { id: "gate-205-stray", name: "Stray gate", label: "G9", projectId: "prj-205", due: "2027-06-01", status: GateStatus.Upcoming }
+      { id: "gate-205-stray", name: "Stray gate", label: "Gate 9", projectId: "prj-205", due: "2027-06-01", status: GateStatus.Upcoming }
     ]
   });
   const ixS = indexPortfolio(withStray);
@@ -385,13 +385,13 @@ test("forecast pushes keep a phase's exact length even when its recorded end is 
       { id: "a2", name: "Design development", projectId: "A", sequence: 2, start: "2026-10-01", end: "2026-12-12", type: 100000002 }
     ],
     gates: [
-      { id: "ga1", name: "G1", label: "G1", projectId: "A", phaseId: "a1", due: "2026-09-30", status: GateStatus.Passed, decision: GateDecisionValue.Approved, decisionDate: "2026-10-01" },
-      { id: "ga2", name: "G2", label: "G2", projectId: "A", phaseId: "a2", due: "2026-12-12", status: GateStatus.InReview }
+      { id: "ga1", name: "Gate 1", label: "Gate 1", projectId: "A", phaseId: "a1", due: "2026-09-30", status: GateStatus.Passed, decision: GateDecisionValue.Approved, decisionDate: "2026-10-01" },
+      { id: "ga2", name: "Gate 2", label: "Gate 2", projectId: "A", phaseId: "a2", due: "2026-12-12", status: GateStatus.InReview }
     ]
   });
   const prog = planProject(pf.projects[0], indexPortfolio(pf), TODAY);
   const [, design] = prog.phases;
-  assert.equal(design.forecastStart, "2026-10-02", "the working day after the late G1 decision");
+  assert.equal(design.forecastStart, "2026-10-02", "the working day after the late Gate 1 decision");
   assert.equal(design.forecastEnd, "2026-12-14", "one workday past the Saturday end, not rolled an extra day");
   assert.equal(workdaysBetween(design.phase.start!, design.phase.end!), workdaysBetween(design.forecastStart!, design.forecastEnd!),
     "the push preserves the phase's working-day length (no weekend inflation)");
@@ -426,10 +426,10 @@ test("data-hygiene warnings: duplicate sequences, inverted runs, dateless exhibi
 
 test("reschedule: a phase whose gate already passed is history and refuses to move", () => {
   const phases = ix.phasesByProject.get("prj-205")!;
-  const idea = phases[0]; // its G1 passed long ago
+  const idea = phases[0]; // its Gate 1 passed long ago
   const out = reschedulePhase(phases, ix.gateByPhase, idea.id, "2026-05-01", "2026-06-30");
   assert.equal(out.ok, false);
-  assert.match((out as { reason: string }).reason, /G1 has passed/);
+  assert.match((out as { reason: string }).reason, /Gate 1 has passed/);
 });
 
 /* ---------------------------------------------------- gate overrides & milestones (hand-built) */

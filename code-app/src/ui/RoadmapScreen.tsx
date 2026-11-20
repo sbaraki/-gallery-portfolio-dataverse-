@@ -7,9 +7,10 @@ import {
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearPersistedUndo, tempId } from "../data/store.ts";
-import { fmtDay } from "../domain/dates.ts";
+import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, type Focus, type Zoom } from "../domain/roadmap.ts";
-import { decisionsDue, indexPortfolio, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus } from "../domain/choices.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
@@ -20,7 +21,7 @@ import { UndoLink } from "./bits.tsx";
 import { ConfirmDialog } from "./setupForms.tsx";
 import { escapeClosesPanel } from "./keys.ts";
 import type { Route } from "./route.ts";
-import { Timeline, type Selection } from "./Timeline.tsx";
+import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function useWide(min = 900) {
   const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= min);
@@ -55,9 +56,51 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const [resetting, setResetting] = useState(false);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
+  // The project column's width: the viewer's own (remembered per browser) on wide screens, the stylesheet's otherwise.
+  const [outlinePref, setOutlinePref] = useState<number | undefined>(initialOutline);
+  const outline = wide ? outlinePref : undefined;
+  const changeOutline = useCallback((px: number | undefined) => { setOutlinePref(px); rememberOutline(px); }, []);
+  // The chart's visible width, so the time scale can stretch to fill the frame.
+  const [chartWidth, setChartWidth] = useState(0);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const col = parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) || 0;
+      setChartWidth(Math.max(0, Math.floor(el.clientWidth - col)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [outline, active]);
 
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus }), [data, today, zoom, collapsed, expanded, focus]);
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus, minWidth: chartWidth }), [data, today, zoom, collapsed, expanded, focus, chartWidth]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
+  // Dragging on the chart runs the same rules as the side panel: refusals explain themselves, cascades are applied.
+  const edit = useMemo<TimelineEdit | undefined>(() => {
+    if (!canEdit) return undefined;
+    const run = (label: string, out: Outcome) => {
+      if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+      if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, "admin");
+    };
+    const phasesOf = (p: Programme) => ix.phasesByProject.get(p.project.id) ?? [];
+    return {
+      phase: (pl, p, start, end) => run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
+        reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones)),
+      gate: (pl, p, date) => run(`${pl.gate!.label ?? pl.gate!.name} moved to ${fmtDay(date)}`,
+        setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)),
+      milestone: (pl, m, date) => run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId)),
+      run: (p, opening, closing) => {
+        const pr = p.project;
+        if (closing && closing < opening) { ctx.toast("The run would close before it opens.", "warning"); return; }
+        run(closing ? `${pr.name} runs ${fmtRange(opening, closing)}` : `${pr.name} opens ${fmtDay(opening)}`, {
+          ok: true, creates: [], summary: [],
+          patches: [{ collection: "projects", id: pr.id, set: { opening, closing }, prev: { opening: pr.opening, closing: pr.closing } }]
+        });
+      }
+    };
+  }, [canEdit, ctx, ix]);
   const agenda = useMemo(() => decisionsDue(model.programmes), [model]);
 
   const scrolled = useRef(false);
@@ -160,7 +203,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         )}
         {focus === "all" && <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />}
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-          collapsed={collapsed}
+          collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
           onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
           onToggleProject={(id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
         <footer className="gp-status" role="status">
@@ -214,6 +257,18 @@ function rememberStrip(collapsed: boolean) {
   try { localStorage.setItem(STRIP_KEY, collapsed ? "collapsed" : "open"); } catch { /* not remembered; still works */ }
 }
 
+/* The project column's width, remembered per browser once the viewer drags it. */
+const OUTLINE_KEY = "gp.outlineWidth";
+function initialOutline(): number | undefined {
+  try {
+    const v = Number(localStorage.getItem(OUTLINE_KEY));
+    return v >= 120 && v <= 1000 ? v : undefined;
+  } catch { return undefined; }
+}
+function rememberOutline(px: number | undefined) {
+  try { if (px) localStorage.setItem(OUTLINE_KEY, String(px)); else localStorage.removeItem(OUTLINE_KEY); } catch { /* not remembered */ }
+}
+
 function Legend() {
   return (
     <details className="gp-legend">
@@ -227,7 +282,7 @@ function Legend() {
         <span className="gp-legend-gates">
           <span><GateMark state="passed" size={14} /> Passed</span>
           <span><GateMark state="conditional" size={14} /> Conditional go</span>
-          <span><GateMark state="upcoming" readiness={40} size={14} /> Criteria met</span>
+          <span><GateMark state="upcoming" readiness={40} size={14} /> Requirements met</span>
           <span><GateMark state="overdue" size={14} /> Late or on hold</span>
         </span>
         <span className="gp-legend-gates">

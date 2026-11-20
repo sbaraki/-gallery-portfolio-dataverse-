@@ -73,7 +73,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
                 const out = removePhase(pl.phase, data);
                 if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
                 setConfirm({ title: `Remove ${pl.phase.name}?`, action: "Remove",
-                  body: "This deletes the phase with its gate, criteria and milestones. It can't be undone.",
+                  body: "This deletes the phase with its gate, requirements and milestones. It can't be undone.",
                   run: () => run(`Removed ${pl.phase.name}`, out) });
               }}
               onAddGate={() => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
@@ -83,7 +83,6 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
           <p className="gp-plan-run">
             <b>{project.closing ? "Run" : "Opens"}</b> {project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)}
             {programme.opening?.floatDays !== undefined && !programme.opening.atRisk && <span className="gp-muted"> · {programme.opening.floatDays} days spare</span>}
-            {programme.opening?.atRisk && <span className="gp-rel is-overdue"> · at risk</span>}
           </p>
         )}
       </section>
@@ -228,18 +227,18 @@ function Criteria({ gate, criteria, admin, decided, run }: {
   const editable = admin && !decided;
   const add = () => {
     const out = addCriterion(gate, criteria, draft, tempId);
-    run(`Criterion added to ${gate.label}`, out);
+    run(`Requirement added to ${gate.label}`, out);
     if (out.ok) { setDraft(""); setAdding(false); }
   };
   const saveName = () => {
     if (!editing) return;
     const c = criteria.find((x) => x.id === editing.id);
-    if (c) run("Criterion renamed", renameCriterion(gate, c, criteria, editing.name));
+    if (c) run("Requirement renamed", renameCriterion(gate, c, criteria, editing.name));
     setEditing(undefined);
   };
   return (
     <div className="gp-plan-crit">
-      {!criteria.length && <p className="gp-muted gp-small">No criteria yet.</p>}
+      {!criteria.length && <p className="gp-muted gp-small">No requirements yet.</p>}
       <ul>
         {criteria.map((c, i) => (
           <li key={c.id}>
@@ -251,7 +250,7 @@ function Criteria({ gate, criteria, admin, decided, run }: {
               </Dropdown>
             ) : <span className={"gp-pill " + pillClass(c.status)}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>}
             {editing?.id === c.id ? (
-              <Input size="small" className="gp-crit-name" value={editing.name} autoFocus aria-label="Criterion"
+              <Input size="small" className="gp-crit-name" value={editing.name} autoFocus aria-label="Requirement"
                 onChange={(_, d) => setEditing({ id: c.id, name: d.value })} onBlur={saveName}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } if (e.key === "Escape") setEditing(undefined); }} />
             ) : (
@@ -260,9 +259,9 @@ function Criteria({ gate, criteria, admin, decided, run }: {
             {editable && (
               <span className="gp-crit-tools">
                 <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, name: c.name })} /></Tooltip>
-                <Tooltip content="Move up" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Criteria reordered", moveCriterion(gate, criteria, c.id, -1))} /></Tooltip>
-                <Tooltip content="Move down" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowDown16Regular />} disabled={i === criteria.length - 1} onClick={() => run("Criteria reordered", moveCriterion(gate, criteria, c.id, 1))} /></Tooltip>
-                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run(`Criterion removed from ${gate.label}`, removeCriterion(gate, c))} /></Tooltip>
+                <Tooltip content="Move up" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Requirements reordered", moveCriterion(gate, criteria, c.id, -1))} /></Tooltip>
+                <Tooltip content="Move down" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowDown16Regular />} disabled={i === criteria.length - 1} onClick={() => run("Requirements reordered", moveCriterion(gate, criteria, c.id, 1))} /></Tooltip>
+                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run(`Requirement removed from ${gate.label}`, removeCriterion(gate, c))} /></Tooltip>
               </span>
             )}
           </li>
@@ -270,12 +269,12 @@ function Criteria({ gate, criteria, admin, decided, run }: {
       </ul>
       {editable && (adding ? (
         <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Criterion" aria-label={`New criterion for ${gate.label}`} />
+          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Requirement" aria-label={`New requirement for ${gate.label}`} />
           <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
           <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Cancel</Button>
         </form>
       ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Criterion</Button>
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Requirement</Button>
       ))}
     </div>
   );

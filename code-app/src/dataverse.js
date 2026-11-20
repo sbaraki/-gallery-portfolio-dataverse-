@@ -207,7 +207,7 @@ export function toPortfolio(raw) {
   })).filter((g) => prjIds.has(g.projectId)); // orphans only: an undated gate is a decision waiting for its date, and the app asks for one
   const gateIds = new Set(gates.map((g) => g.id));
   const gateCriteria = (raw.gateCriteria ?? []).map((r) => ({
-    id: id(r.muse_gatecriterionid), name: text(r.muse_name) ?? "(unnamed criterion)", gateId: id(r._muse_gateid_value),
+    id: id(r.muse_gatecriterionid), name: text(r.muse_name) ?? "(unnamed requirement)", gateId: id(r._muse_gateid_value),
     sequence: int(r.muse_sequence), status: int(r.muse_criterionstatus), evidence: text(r.muse_evidence)
   })).filter((c) => gateIds.has(c.gateId));
   const gateDecisions = (raw.gateDecisions ?? []).map((r) => ({

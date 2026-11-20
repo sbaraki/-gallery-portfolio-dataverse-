@@ -34,7 +34,7 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
             return (
               <li key={g.id}>
                 <button className={"gp-chip is-" + a.state + (isSel(g.id) ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}
-                  aria-label={`${project.name}, ${g.label ?? "gate"} ${g.name ?? ""}: ${t.phrase}${programme.opening?.atRisk ? ", opening at risk" : ""}`}>
+                  aria-label={`${project.name}, ${g.label ?? "gate"} ${g.name ?? ""}: ${t.phrase}`}>
                   <GateMark state={a.state} readiness={a.readiness} size={14} />
                   <span className="gp-chip-name">{project.name}</span>
                   <span className={"gp-card-when is-" + a.state}>{t.phrase}</span>
@@ -62,10 +62,9 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
                   </span>
                   <span className="gp-card-name" title={project.name}>{project.name}</span>
                   <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
-                  <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} criteria met` : "No criteria recorded"}{a.notMet ? ` · ${a.notMet} not met` : ""}</span>
+                  <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} requirements met` : "No requirements recorded"}{a.notMet ? ` · ${a.notMet} not met` : ""}</span>
                   <span className="gp-card-foot">
                     {t.date ? <>{t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}{unlocks ? " · " : ""}</> : null}{unlocks ? <>unlocks <b>{unlocks}</b></> : null}
-                    {programme.opening?.atRisk && <em className="gp-card-risk">Opening at risk</em>}
                   </span>
                 </button>
               </li>

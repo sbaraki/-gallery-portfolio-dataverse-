@@ -111,5 +111,13 @@ export const COLLECTIONS: Collection[] = [
 export function normalizePortfolio(raw: Partial<Portfolio> & Record<string, unknown>): Portfolio {
   const out = {} as Portfolio;
   for (const c of COLLECTIONS) (out as unknown as Record<string, unknown[]>)[c] = Array.isArray(raw[c]) ? [...(raw[c] as unknown[])] : [];
+  // Gates are named in full ("Gate 1", never "G1"): rows saved with the old short label read as the full one.
+  out.gates = out.gates.map((g) => { const label = fullGateLabel(g.label); return label === g.label ? g : { ...g, label }; });
   return out;
 }
+
+/** "G1" -> "Gate 1"; any other label is kept as written. */
+export const fullGateLabel = (label: string | undefined): string | undefined => {
+  const m = label?.trim().match(/^G\s*(\d+)$/i);
+  return m ? `Gate ${m[1]}` : label;
+};

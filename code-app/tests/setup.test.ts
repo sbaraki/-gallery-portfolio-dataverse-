@@ -61,7 +61,7 @@ test("check plan: overlap, half dates, duplicates and order are refused; late la
   assert.match(checkPlan([rows[1], rows[0]], { type: ProjectType.Exhibition }).reason!, /canonical order|before|must start after/);
   const late = checkPlan(rows, { type: ProjectType.Exhibition, opening: rows[3].end });
   assert.equal(late.reason, undefined);
-  assert.match(late.warnings.join(" "), /G4 is on or after opening/);
+  assert.match(late.warnings.join(" "), /Gate 4 is on or after opening/);
 });
 
 test("create project: project, phases, gates on phase ends, starting criteria; renders as a programme", () => {
@@ -79,7 +79,7 @@ test("create project: project, phases, gates on phase ends, starting criteria; r
   assert.equal(c.creates[0].collection, "projects", "parent first: the store swaps its id before children are written");
   assert.equal(by("phases").length, 5);
   const gates = by("gates");
-  assert.deepEqual(gates.map((g) => g.label), ["G1", "G2", "G3", "G4"], "deinstall has no gate");
+  assert.deepEqual(gates.map((g) => g.label), ["Gate 1", "Gate 2", "Gate 3", "Gate 4"], "deinstall has no gate");
   for (const g of gates) {
     const ph = by("phases").find((p) => p.id === g.phaseId)!;
     assert.equal(g.due, ph.end, "the gate sits on its phase's last day");
@@ -89,7 +89,7 @@ test("create project: project, phases, gates on phase ends, starting criteria; r
   const next = applyTo(data, c);
   const prog = planProject(next.projects.find((p) => p.id === prj.id)!, indexPortfolio(next), TODAY);
   assert.equal(prog.phases.length, 5);
-  assert.equal(prog.currentGate?.gate?.label, "G1");
+  assert.equal(prog.currentGate?.gate?.label, "Gate 1");
   assert.equal(prog.opening?.atRisk, false);
   assert.deepEqual(prog.warnings, []);
   const bare = must(createProject({ name: "Bare", galleryId: "gal-408", type: ProjectType.Exhibition, criteria: false }, rows, data, newId));
@@ -139,7 +139,7 @@ test("add phase: missing type in canonical place with its gate; must fit; not be
   // Make room by moving Design later? Here: a short content phase squeezed in would need room; use an undated insert instead.
   const added = must(addPhase(prj, base, { type: PhaseType.ContentDevelopment }, newId));
   const gate = added.creates.find((x) => x.collection === "gates")!.record;
-  assert.equal(gate.label, "G2");
+  assert.equal(gate.label, "Gate 2");
   assert.equal(added.creates[0].record.sequence, 2);
   const next = applyTo(base, added);
   const prog = planProject(prj, indexPortfolio(next), TODAY);
@@ -236,4 +236,15 @@ test("milestones: dated inside their phase (up to its gate), toggled done, remov
   const plan = data.phases.find((p) => p.id === "ph-vis-4")!;
   const out = removePhase(plan, data) as Changes;
   assert.ok(out.removes!.some((r) => r.collection === "milestones" && r.id === "ms-vis-cases"), "removing a phase removes its milestones");
+});
+
+test("gates are named in full: new gates say Gate N, and short labels read from storage become Gate N", async () => {
+  const { fullGateLabel, normalizePortfolio } = await import("../src/domain/types.ts");
+  assert.equal(fullGateLabel("G1"), "Gate 1");
+  assert.equal(fullGateLabel(" g12 "), "Gate 12");
+  assert.equal(fullGateLabel("Gate 3"), "Gate 3");
+  assert.equal(fullGateLabel("Funding approval"), "Funding approval");
+  assert.equal(fullGateLabel(undefined), undefined);
+  const p = normalizePortfolio({ gates: [{ id: "g", name: "x", label: "G2", projectId: "p" }] } as never);
+  assert.equal(p.gates[0].label, "Gate 2");
 });

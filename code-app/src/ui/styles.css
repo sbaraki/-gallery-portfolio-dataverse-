@@ -10,14 +10,14 @@ body { background: #faf9f8; }
 .gp-theme {
   --gp-surface: var(--colorNeutralBackground1);
   --gp-canvas: var(--colorNeutralBackground2);
-  --gp-subtle: var(--colorNeutralBackground3);
+  --gp-subtle: #ebebeb; /* tracks and neutral chips: visibly off the white surface */
   --gp-hover: var(--colorNeutralBackground1Hover);
   --gp-selected: var(--colorBrandBackground2);
-  --gp-line: var(--colorNeutralStroke2);
-  --gp-line-soft: var(--colorNeutralStroke3);
+  --gp-line: var(--colorNeutralStroke1);
+  --gp-line-soft: #e3e3e3;
   --gp-text: var(--colorNeutralForeground1);
   --gp-text2: var(--colorNeutralForeground2);
-  --gp-muted: var(--colorNeutralForeground3);
+  --gp-muted: #595959; /* secondary text: 7:1 on white (Fluent's Foreground3 is 5.4:1 and read as faint) */
   --gp-brand: var(--colorBrandForeground1);
   --gp-brand-bg: var(--colorBrandBackground);
   --gp-brand-soft: var(--colorBrandBackground2);
@@ -31,7 +31,10 @@ body { background: #faf9f8; }
   --gp-on-solid: #fff;
   --gp-run: #7a5bb5;
   --gp-run-strong: #5e4389; /* text-only violet: 6.5:1 on white */
-  --gp-run-soft: rgba(122, 91, 181, 0.16);
+  --gp-run-soft: rgba(122, 91, 181, 0.26);
+  /* Chart states, each a clear step from the next: done (mid grey) · underway (brand) · late (amber) · locked (hatched). */
+  --gp-done: #8f8f8f;
+  --gp-hatch: #9e9e9e;
   --gp-outline: 340px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
@@ -135,21 +138,50 @@ body { background: #faf9f8; }
 .gp-card-verdict { font-size: 12px; color: var(--gp-text2); }
 .gp-card-foot { font-size: 12px; color: var(--gp-muted); display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .gp-card-foot b { color: var(--gp-text2); font-weight: 600; }
-.gp-card-risk { color: var(--gp-bad); font-style: normal; font-weight: 600; }
 
 .gp-critbar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--gp-subtle); }
 .gp-critbar span { display: block; min-width: 4px; }
 .gp-critbar .is-met { background: var(--gp-ok); }
 .gp-critbar .is-waived { background: var(--gp-warn); }
 .gp-critbar .is-notmet { background: var(--gp-bad); }
-.gp-critbar .is-pending { background: var(--colorNeutralStroke1); }
+.gp-critbar .is-pending { background: #c2c2c2; }
 
 /* --------------------------------------------------------------- timeline */
+/* The frame fills the space under the toolbar whatever the rows: the chart stretches to its width (the scale is
+   widened to fit) and the grid and project column run to its foot. */
+.gp-tl-frame { flex: 1; min-height: 0; display: flex; position: relative; }
 .gp-tl {
-  flex: 1; min-height: 0; overflow: auto; background: var(--gp-surface);
+  flex: 1; min-height: 0; min-width: 0; overflow: auto; background: var(--gp-surface);
   border: 1px solid var(--gp-line); border-radius: 8px 8px 0 0; position: relative;
 }
-.gp-tl-inner { position: relative; }
+.gp-tl-inner { position: relative; min-height: 100%; display: flex; flex-direction: column; }
+.gp-tl-head { flex: none; }
+.gp-tl-body { flex: 1; display: flex; flex-direction: column; }
+.gp-tl-body > .gp-row { flex: none; }
+.gp-tl-body > .gp-row-fill { flex: 1; min-height: 0; border-bottom: 0; }
+.gp-row-fill:hover, .gp-row-fill:hover .gp-cell { background: var(--gp-surface); }
+/* The project column's right edge: drag to resize (sits over the outline's border, outside the scroller). */
+.gp-outline-grip {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--gp-outline) - 3px); width: 7px; z-index: 9;
+  cursor: col-resize; touch-action: none; border-radius: 3px;
+}
+.gp-outline-grip:hover, .gp-outline-grip:focus-visible, .gp-resizing .gp-outline-grip { background: color-mix(in srgb, var(--gp-brand) 35%, transparent); outline: none; }
+.gp-resizing, .gp-resizing * { cursor: col-resize !important; user-select: none; }
+/* Dragging dates on the chart (admins). */
+.is-draggable { cursor: grab; touch-action: none; }
+.gp-dragging, .gp-dragging * { cursor: grabbing !important; user-select: none; }
+.gp-grip { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; z-index: 1; }
+.gp-grip.is-start { left: -2px; }
+.gp-grip.is-end { right: -2px; }
+.gp-grip:hover { background: color-mix(in srgb, var(--gp-text) 22%, transparent); border-radius: 3px; }
+.gp-phasebar.is-draggable:hover, .gp-run.is-draggable:hover { box-shadow: 0 0 0 1.5px var(--gp-brand); }
+.gp-run .gp-grip { top: -1px; bottom: -1px; }
+.gp-dragchip {
+  position: fixed; z-index: 1000; transform: translate(12px, -130%); pointer-events: none; white-space: nowrap;
+  font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 4px;
+  background: var(--colorNeutralBackgroundInverted, #292929); color: var(--colorNeutralForegroundInverted, #fff);
+  box-shadow: var(--shadow8);
+}
 /* Layers: chart marks (1-3) < the sticky outline column (5) < the sticky axis head (7) < the corner (8). */
 .gp-tl-head { position: sticky; top: 0; z-index: 7; display: flex; height: 60px; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
 .gp-tl-corner {
@@ -194,7 +226,7 @@ body { background: #faf9f8; }
 /* A new fiscal year (April 1) gets the strongest line, in the fiscal row's colour. */
 .gp-grid i.is-fiscal { border-left: 2px dashed color-mix(in srgb, var(--gp-brand) 40%, transparent); }
 .gp-grid s { position: absolute; top: 0; bottom: 0; background: var(--colorNeutralBackground3); opacity: .55; text-decoration: none; }
-.gp-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--gp-brand); opacity: .55; z-index: 1; }
+.gp-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--gp-brand); opacity: .85; z-index: 1; }
 
 /* Key dates: a strip along the foot of the axis (hover for the name) and a light band down the chart. */
 .gp-tl-axis, .gp-grid, .gp-kd-chip { --kd: var(--colorNeutralForeground3); }
@@ -204,7 +236,7 @@ body { background: #faf9f8; }
 .is-other { --kd: var(--colorPaletteTealForeground2, #00666d); }
 .gp-kd-head { position: absolute; bottom: 0; height: 5px; min-width: 3px; background: var(--kd); border-radius: 2px 2px 0 0; z-index: 1; cursor: default; }
 .gp-kd-head:hover { height: 8px; }
-.gp-kd-band { position: absolute; top: 0; bottom: 0; min-width: 2px; background: color-mix(in srgb, var(--kd) 18%, transparent); }
+.gp-kd-band { position: absolute; top: 0; bottom: 0; min-width: 2px; background: color-mix(in srgb, var(--kd) 26%, transparent); }
 .gp-kd-band.is-closure {
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--kd) 16%, transparent) 0 4px, transparent 4px 8px);
 }
@@ -261,15 +293,12 @@ body { background: #faf9f8; }
 /* lane (gallery summary) */
 .gp-lane { position: absolute; inset: 0; }
 .gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
-.gp-seg.is-done { background: var(--colorNeutralStroke1); }
+.gp-seg.is-done { background: var(--gp-done); }
 .gp-seg.is-active { background: var(--gp-brand-bg); }
 .gp-seg.is-late { background: var(--gp-warn); }
-.gp-seg.is-locked { background: repeating-linear-gradient(135deg, var(--colorNeutralStroke2) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--colorNeutralStroke2); }
-.gp-seg-run { background: var(--gp-run); opacity: .85; }
+.gp-seg.is-locked { background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--gp-hatch); }
+.gp-seg-run { background: var(--gp-run); }
 .gp-seg-run.is-open { background: linear-gradient(90deg, var(--gp-run) 60%, transparent); }
-.gp-seg-run.is-risk { box-shadow: 0 0 0 2px var(--gp-bad); }
-.gp-flag { position: absolute; top: 12px; width: 2px; height: 28px; background: var(--gp-bad); }
-.gp-flag::after { content: ""; position: absolute; left: 2px; top: 0; border: 5px solid transparent; border-left: 8px solid var(--gp-bad); border-right: 0; }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
  * (.gp-mile/.gp-gatebtn are position:absolute already; ::after offsets from them.) */
@@ -292,18 +321,18 @@ body { background: #faf9f8; }
   display: flex; align-items: center; justify-content: center; color: var(--gp-muted);
 }
 .gp-phasebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-phasebar.is-done { background: var(--colorNeutralStroke1); }
+.gp-phasebar.is-done { background: var(--gp-done); }
 .gp-phasebar.is-active { background: var(--gp-brand-bg); }
 .gp-phasebar.is-late { background: var(--gp-warn); }
 .gp-phasebar.is-locked {
-  background: repeating-linear-gradient(135deg, var(--colorNeutralStroke2) 0 4px, var(--gp-surface) 4px 8px);
-  box-shadow: inset 0 0 0 1px var(--colorNeutralStroke1);
+  background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 4px, var(--gp-surface) 4px 8px);
+  box-shadow: inset 0 0 0 1.5px var(--gp-done);
 }
 /* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
 .gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
 .gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
-.gp-ghost { position: absolute; top: 11px; height: 16px; border-radius: 4px; border: 1px dashed var(--gp-muted); box-sizing: border-box; opacity: .7; }
-.gp-baseline { position: absolute; top: 30px; height: 3px; border-radius: 2px; background: var(--colorNeutralStroke1); opacity: .8; }
+.gp-ghost { position: absolute; top: 11px; height: 16px; border-radius: 4px; border: 1.5px dashed var(--gp-muted); box-sizing: border-box; }
+.gp-baseline { position: absolute; top: 30px; height: 3px; border-radius: 2px; background: var(--gp-done); }
 .gp-link {
   position: absolute; top: -19px; height: 38px; box-sizing: border-box; pointer-events: none;
   border-left: 1.5px dashed var(--colorNeutralStroke1); border-bottom: 1.5px dashed var(--colorNeutralStroke1); border-bottom-left-radius: 6px;
@@ -332,10 +361,9 @@ body { background: #faf9f8; }
 /* run + projects */
 .gp-run {
   position: absolute; top: 8px; height: 18px; border-radius: 9px; background: var(--gp-run-soft); box-sizing: border-box;
-  border: 1px solid var(--gp-run); color: var(--gp-run-strong); font-size: 11px; font-weight: 600; display: flex; align-items: center; padding: 0 8px; overflow: hidden;
+  border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); font-size: 11px; font-weight: 600; display: flex; align-items: center; padding: 0 8px; overflow: hidden;
 }
 .gp-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
-.gp-run.is-risk { border-color: var(--gp-bad); color: var(--gp-bad); background: var(--gp-bad-bg); }
 .gp-run > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-float { position: absolute; top: 9px; font-size: 11px; color: var(--gp-warn-strong); white-space: nowrap; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
@@ -362,9 +390,9 @@ body { background: #faf9f8; }
 }
 .gp-legend-pop span { display: flex; align-items: center; gap: 8px; }
 .gp-key-bar { width: 28px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
-.gp-key-bar.is-done { background: var(--colorNeutralStroke1); }
+.gp-key-bar.is-done { background: var(--gp-done); }
 .gp-key-bar.is-active { background: var(--gp-brand-bg); }
-.gp-key-bar.is-locked { background: repeating-linear-gradient(135deg, var(--colorNeutralStroke2) 0 3px, var(--gp-surface) 3px 6px); box-shadow: inset 0 0 0 1px var(--colorNeutralStroke1); }
+.gp-key-bar.is-locked { background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 3px, var(--gp-surface) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--gp-done); }
 .gp-key-bar.is-ghost { border: 1px dashed var(--gp-muted); box-sizing: border-box; }
 .gp-key-run { background: var(--gp-run); }
 .gp-legend-gates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--gp-line-soft); }
@@ -514,19 +542,19 @@ body { background: #faf9f8; }
 .gp-attn .gp-muted { margin-left: auto; font-size: 12px; white-space: nowrap; }
 
 .gp-meter { position: relative; display: flex; height: 8px; border-radius: 4px; background: var(--gp-subtle); overflow: hidden; }
-.gp-meter-spent { position: absolute; left: 0; top: 0; bottom: 0; background: var(--colorNeutralForeground1); opacity: .38; border-radius: 4px 0 0 4px; }
+.gp-meter-spent { position: absolute; left: 0; top: 0; bottom: 0; background: var(--colorNeutralForeground1); opacity: .55; border-radius: 4px 0 0 4px; }
 .gp-meter span { display: block; height: 100%; }
 .gp-meter-committed { background: var(--gp-brand-bg); }
 .gp-meter.is-risk .gp-meter-committed { background: var(--gp-warn); }
 .gp-meter.is-off .gp-meter-committed { background: var(--gp-bad); }
-.gp-meter.is-done .gp-meter-committed { background: var(--colorNeutralStroke1); }
-.gp-meter-pending { background: repeating-linear-gradient(135deg, var(--gp-brand-bg) 0 2px, transparent 2px 5px); opacity: .7; }
+.gp-meter.is-done .gp-meter-committed { background: var(--gp-done); }
+.gp-meter-pending { background: repeating-linear-gradient(135deg, var(--gp-brand-bg) 0 2px, transparent 2px 5px); }
 
 .gp-tabletools { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--gp-line); flex-wrap: wrap; }
 .gp-table { width: 100%; }
 .gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-muted); font-weight: 600; }
 .gp-table .fui-TableCell { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; }
-.gp-col-type { width: 90px; } .gp-col-s { width: 112px; } .gp-col-m { width: 190px; } .gp-col-l { width: 210px; }
+.gp-col-type { width: 90px; } .gp-col-s { width: 112px; } .gp-col-m { width: 190px; } .gp-col-gate { width: 250px; } .gp-col-l { width: 210px; }
 /* Spending table: a wide Request column (name + sub-line), the rest take what they need.
  * Fixed layout: the header widths are exact, and long sub-lines ellipsize inside their column. */
 .gp-table-spend { table-layout: fixed; }
@@ -594,8 +622,14 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-queue li { display: flex; align-items: center; gap: 12px; padding: 9px 16px; border-bottom: 1px solid var(--gp-line-soft); }
 .gp-queue li:last-child { border-bottom: 0; }
 .gp-queue-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.gp-queue-amt { font-size: 13px; font-weight: 600; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 96px; }
-.gp-queue-amt .gp-meter { width: 92px; }
+/* Approvals and RAID share one row: label, title and context | the figure that matters (amount, due date) | actions. */
+.gp-queue-head { min-height: 52px; box-sizing: border-box; }
+.gp-queue-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-nowrap { white-space: nowrap; }
+.gp-queue-main > .gp-cell-sub { max-width: 100%; }
+.gp-queue-side { font-size: 13px; font-weight: 600; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 104px; flex: none; }
+.gp-queue-side b { font-weight: 600; }
+.gp-queue-side .gp-meter { width: 92px; }
 .gp-queue-why { max-width: 420px; }
 .gp-impact { font-weight: 600; color: var(--gp-text2); }
 .gp-impact.is-over { color: var(--gp-bad); }
@@ -648,9 +682,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 /* A request's spend meter inside the Commitment cell: spent against its own commitment. */
 .gp-meter-line { margin-top: 4px; width: 84px; margin-left: auto; }
-.gp-meter-line .gp-meter-committed { background: var(--colorNeutralStroke2); }
-.gp-meter-line.is-ok .gp-meter-committed { background: var(--gp-ok); opacity: .5; }
-.gp-meter-line.is-off .gp-meter-committed { background: var(--gp-bad); opacity: .55; }
+.gp-meter-line .gp-meter-committed { background: var(--gp-done); }
+.gp-meter-line.is-ok .gp-meter-committed { background: var(--gp-ok); opacity: .8; }
+.gp-meter-line.is-off .gp-meter-committed { background: var(--gp-bad); opacity: .85; }
 
 /* Logged-expense rows: the detail line sits under the name. */
 .gp-subrow-main { font-weight: 500; color: var(--gp-text); }

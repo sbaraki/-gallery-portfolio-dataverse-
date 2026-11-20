@@ -48,9 +48,9 @@ test("app renders the seeded portfolio, filters and exports", async () => {
 
   // gate chips name their project's short code and run in date order
   assert.deepEqual(collect(root, "gt-chip-label").map((c) => c.textContent),
-    ["G1 · SCR", "G1 · 205", "G1 · NME", "G2 · SCR", "G2 · 205", "G1 · 4SE", "G2 · NME", "G3 · 205", "G1 · SGR",
-     "G2 · 4SE", "G3 · SCR", "G3 · NME", "G2 · SGR", "G1 · VSR", "G3 · 4SE", "G4 · SCR", "G4 · 205", "G3 · SGR",
-     "G2 · VSR", "G4 · NME", "G4 · SGR", "G4 · 4SE", "G3 · VSR", "G4 · VSR"]);
+    ["Gate 1 · SCR", "Gate 1 · 205", "Gate 1 · NME", "Gate 2 · SCR", "Gate 2 · 205", "Gate 1 · 4SE", "Gate 2 · NME", "Gate 3 · 205", "Gate 1 · SGR",
+     "Gate 2 · 4SE", "Gate 3 · SCR", "Gate 3 · NME", "Gate 2 · SGR", "Gate 1 · VSR", "Gate 3 · 4SE", "Gate 4 · SCR", "Gate 4 · 205", "Gate 3 · SGR",
+     "Gate 2 · VSR", "Gate 4 · NME", "Gate 4 · SGR", "Gate 4 · 4SE", "Gate 3 · VSR", "Gate 4 · VSR"]);
 
   // legend explains the encodings
   assert.equal(collect(root, "gt-legend").length, 1);
@@ -206,7 +206,7 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
 
   // gate review: readiness, criteria checklist, committee briefing, read-only decision panel
   app.navigate({ screen: "gate", id: "gate-408-g4" });
-  assert.equal(collect(root, "gt-badge")[0].textContent, "G4");
+  assert.equal(collect(root, "gt-badge")[0].textContent, "Gate 4");
   assert.equal(collect(root, "gt-crit-item").length, 3);
   assert.deepEqual(collect(root, "gt-crit-item").map((c) => c.className.split(" ")[1]), ["pass", "pending", "fail"]);
   assert.equal(collect(root, "gt-brief-row").length, 1, "the gate's gallery has one project");

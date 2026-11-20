@@ -164,7 +164,7 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
                   <Field label="Approver" orientation="horizontal"><Input size="small" value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
                 </div>
                 <div className="gp-planedit-foot">
-                  <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard criteria" />
+                  <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard requirements" />
                   {datesEdited && <Button size="small" appearance="subtle" onClick={() => setEdits((e) => Object.fromEntries(Object.entries(e).flatMap(([k, v]) => (v.name !== undefined ? [[k, { name: v.name }]] : []))))}>Reset dates</Button>}
                 </div>
               </fieldset>
@@ -290,7 +290,7 @@ export function AddPhaseDialog({ ctx, project, onCancel }: { ctx: Ctx; project: 
                 <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
                 <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
               </div>
-              {type !== undefined && isGated(type) && <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard criteria" />}
+              {type !== undefined && isGated(type) && <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard requirements" />}
               <Problems reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
             </DialogContent>
             <DialogActions>

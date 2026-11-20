@@ -15,12 +15,15 @@ export interface Scale { start: ISODay; end: ISODay; pxPerDay: number; width: nu
 const monthStart = (d: ISODay) => d.slice(0, 7) + "-01";
 const nextMonth = (d: ISODay) => { const y = +d.slice(0, 4), m = +d.slice(5, 7); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`; };
 
-export function makeScale(dates: ISODay[], zoom: Zoom): Scale {
+/** The time scale over `dates`, padded to whole months. `minWidth` (px) stretches the end so the chart fills the frame
+ *  it is drawn in even when the work spans less than the window — at wide zooms, or when a filter leaves a few rows. */
+export function makeScale(dates: ISODay[], zoom: Zoom, minWidth = 0): Scale {
   const sorted = dates.filter(Boolean).sort();
   const start = monthStart(addDays(sorted[0], -14));
   let end = nextMonth(addDays(sorted[sorted.length - 1], 21));
   if (daysBetween(start, end) < 120) end = addDays(start, 120);
   const pxPerDay = PX_PER_DAY[zoom];
+  if (daysBetween(start, end) * pxPerDay < minWidth) end = addDays(start, Math.ceil(minWidth / pxPerDay));
   return { start, end, pxPerDay, width: Math.round(daysBetween(start, end) * pxPerDay), x: (d) => Math.round((toMs(d) - toMs(start)) / DAY_MS * pxPerDay) };
 }
 
@@ -229,7 +232,7 @@ export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> 
   return out;
 }
 
-export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; focus: Focus }): Model {
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; focus: Focus; minWidth?: number }): Model {
   const ix = indexPortfolio(data);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
@@ -283,7 +286,7 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
     }
   }
   for (const p of programmes) for (const d of [p.start, p.end]) if (d) dates.push(d);
-  const scale = makeScale(dates, opts.zoom);
+  const scale = makeScale(dates, opts.zoom, opts.minWidth);
   return { rows, programmes, scale, keyDates: keyDateMarks(data.keyDates, scale), total: programmes.length, shown };
 }
 
