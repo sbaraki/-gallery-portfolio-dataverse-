@@ -9,6 +9,11 @@ One home for environment URLs (shared with the `exhibition-pmo` project):
 | DEV | https://ts-htg-project-dev.crm3.dynamics.com | All iteration: schema deploy, seed, verify, app testing. Portal environment id `17188f6d-4198-eb4e-9baf-fcb9e49785f3`; WhoAmI OrganizationId `05e099db-27d9-f111-84db-6045bd5bd6f2` (pin with `-ExpectOrgId`) — same environment, two ids |
 | PROD | https://exhibitions.crm3.dynamics.com | Managed environment; receives reviewed releases only |
 
+**Opening the app in DEV:** use the player link,
+https://apps.powerapps.com/play/e/17188f6d-4198-eb4e-9baf-fcb9e49785f3/app/057e040a-87cf-408f-87a6-f70fcdf86d59.
+The org URL above opens model-driven apps only. It lands on the one a user can see (today the other team's
+Exhibitions App) or an app list, and there is no environment setting that makes a code app the landing app.
+
 Rules: every mutating script targets **DEV only** — `deploy-schema.ps1`, `seed-data.ps1` and
 `reset-schema.ps1` resolve `-Env dev|prod|<url>` (default `dev`) through `scripts/env.ps1` and
 **refuse a PROD target** (they also refuse to run while the active auth profile is PROD);
