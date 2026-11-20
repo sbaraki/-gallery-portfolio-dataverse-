@@ -1,5 +1,5 @@
 /** "Next gates": every project's current gate as a card, overdue and on-hold first — the roadmap's agenda, however
- *  far off. (The "Due in 3 months" focus tab is the narrower to-do list; the two are named apart on purpose.)
+ *  far off.
  *  Collapsible to one line of chips (same gates, same order, still one click to the gate) so the timeline keeps the
  *  room on a laptop screen. */
 import { ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";

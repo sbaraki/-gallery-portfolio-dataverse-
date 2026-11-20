@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, CHAR_PX, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
+import { buildAxis, buildModel, CHAR_PX, filterOptions, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
 import { PhaseType, ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
@@ -115,8 +115,8 @@ test("runEnd: a closing day wins; a permanent run draws one year, faded", () => 
   assert.equal(runEnd("2026-10-03"), "2027-10-03");
 });
 
-test("buildModel: sites → galleries → project programmes; the focus filters what is shown", () => {
-  const all = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), focus: "all" });
+test("buildModel: sites → galleries → project programmes; the filters drill down", () => {
+  const all = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
   assert.equal(all.total, 6);
   assert.equal(all.shown, 6);
   assert.ok(all.rows.some((r) => r.kind === "location"), "the outline groups by site");
@@ -124,7 +124,7 @@ test("buildModel: sites → galleries → project programmes; the focus filters 
   assert.ok(all.rows.some((r) => r.kind === "gallery" && r.gallery.name.includes("Sculure") === false), "galleries head their project groups");
 
   // An exhibition expands to its canonical phases and the public run.
-  const expanded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), focus: "all" });
+  const expanded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]) });
   const pi = expanded.rows.findIndex((r) => r.kind === "project" && (r as { key: string }).key === "prj:prj-408");
   assert.ok(pi >= 0, "the exhibition project is a row on the roadmap");
   assert.deepEqual(expanded.rows.slice(pi + 1, pi + 7).map((r) => r.kind), ["phase", "phase", "phase", "phase", "run", "phase"],
@@ -135,12 +135,12 @@ test("buildModel: sites → galleries → project programmes; the focus filters 
   // Admins see the phases a project is missing as empty rows to draw on; a project with none is always open.
   const ix = data.phases.findIndex((p) => p.projectId === "prj-408" && p.type === PhaseType.ContentDevelopment);
   const gap = { ...data, phases: data.phases.filter((_, i) => i !== ix) };
-  const slots = buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), focus: "all", slots: true });
+  const slots = buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), slots: true });
   const si = slots.rows.findIndex((r) => r.kind === "project" && r.key === "prj:prj-408");
   assert.deepEqual(slots.rows.slice(si + 1, si + 7).map((r) => r.kind), ["phase", "slot", "phase", "phase", "run", "phase"]);
-  assert.equal(buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), focus: "all" }).rows.filter((r) => r.kind === "slot").length, 0, "no empty rows for viewers");
+  assert.equal(buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]) }).rows.filter((r) => r.kind === "slot").length, 0, "no empty rows for viewers");
   const bare = { ...data, phases: data.phases.filter((p) => p.projectId !== "prj-e214") };
-  const b = buildModel(bare, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), focus: "all", slots: true });
+  const b = buildModel(bare, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), slots: true });
   const bi = b.rows.findIndex((r) => r.key === "prj:prj-e214");
   assert.ok(b.rows[bi].kind === "project" && b.rows[bi].expanded, "a project with no phases opens by itself");
   assert.deepEqual(b.rows.slice(bi + 1, bi + 6).map((r) => r.kind), ["slot", "slot", "slot", "slot", "milestone"], "a permanent project is offered no deinstall");
@@ -148,15 +148,23 @@ test("buildModel: sites → galleries → project programmes; the focus filters 
   assert.ok(run.kind === "run" && run.programme.project.id === "prj-408", "run rows carry the project's public dates");
 
   // A permanent project has no run: a single opening milestone row instead.
-  const perm = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-e214"]), focus: "all" });
+  const perm = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-e214"]) });
   const mi = perm.rows.findIndex((r) => r.kind === "milestone");
   assert.ok(mi >= 0, "a permanent project draws its opening milestone");
   assert.ok(perm.rows.every((r) => r.kind !== "run"), "no public-run bar for a permanent");
   const ms = perm.rows[mi]!;
   assert.ok(ms.kind === "milestone" && ms.programme.project.opening === "2026-10-03", "the milestone sits on the opening date");
 
-  const due = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), focus: "decisions" });
-  assert.ok(due.shown < due.total, "the decisions focus filters projects");
+  // Filters drill down: site → gallery → project.
+  const p0 = data.projects[0];
+  const g0 = data.galleries.find((g) => g.id === p0.galleryId)!;
+  const bySite = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { site: g0.locationId } });
+  assert.ok(bySite.rows.filter((r) => r.kind === "location").length === 1, "a site filter shows that site only");
+  const byGallery = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { gallery: g0.id } });
+  assert.ok(byGallery.rows.filter((r) => r.kind === "gallery").every((r) => r.kind === "gallery" && r.gallery.id === g0.id));
+  const byProject = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { project: p0.id } });
+  assert.equal(byProject.shown, 1);
+  assert.equal(byProject.total, all.total, "the total still counts the whole portfolio");
 });
 
 test("the project type, not its dates, decides run vs milestone", () => {
@@ -169,7 +177,7 @@ test("the project type, not its dates, decides run vs milestone", () => {
     ],
     phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
   } as never);
-  const m = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["E", "P"]), focus: "all" });
+  const m = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["E", "P"]) });
   const run = m.rows.find((r) => r.kind === "run" && r.programme.project.id === "E");
   const ms = m.rows.find((r) => r.kind === "milestone" && r.programme.project.id === "P");
   assert.ok(run, "an exhibition draws a run bar even while its closing is unscheduled (open-ended)");
@@ -197,8 +205,18 @@ test("key dates: bands cover whole days, clip to the scale, and never widen it",
   const straddle = marks.find((m) => m.keyDate.id === "e")!;
   assert.equal(straddle.x, 0);
   assert.equal(straddle.width, 2 * s.pxPerDay);
-  const m = buildModel(data, { today: TODAY, zoom: "month", collapsed: new Set(), expanded: new Set(), focus: "all" });
-  const without = buildModel({ ...data, keyDates: [] }, { today: TODAY, zoom: "month", collapsed: new Set(), expanded: new Set(), focus: "all" });
+  const m = buildModel(data, { today: TODAY, zoom: "month", collapsed: new Set(), expanded: new Set() });
+  const without = buildModel({ ...data, keyDates: [] }, { today: TODAY, zoom: "month", collapsed: new Set(), expanded: new Set() });
   assert.deepEqual(m.scale.start + m.scale.end, without.scale.start + without.scale.end);
   assert.ok(m.keyDates.length > 0 && m.keyDates.every((k) => k.end >= m.scale.start && k.start < m.scale.end));
+});
+
+test("filterOptions: each level is narrowed by the one above", () => {
+  const all = filterOptions(data, {});
+  assert.equal(all.projects.length, data.projects.length);
+  const site = all.sites[0].id;
+  const s = filterOptions(data, { site });
+  assert.ok(s.galleries.every((g) => data.galleries.find((x) => x.id === g.id)!.locationId === site));
+  const gallery = s.galleries[0].id;
+  assert.ok(filterOptions(data, { site, gallery }).projects.every((p) => data.projects.find((x) => x.id === p.id)!.galleryId === gallery));
 });

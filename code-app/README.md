@@ -42,8 +42,9 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 
 ## What the roadmap shows
 
-- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates, never an "opening at risk" banner. The **Due in 45 days** focus tab narrows the timeline to the gates needing a decision soon.
-- **Gallery rows** — phase segments, gate diamonds and the public run on one lane; health (At risk / Watch / On track / Gates complete) and what it's waiting on.
+- **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates, never an "opening at risk" banner.
+- **Filters** — Site, Gallery and Project dropdowns drill the roadmap down; each list is narrowed by the one above it. Health and RAID stay on the project page, not on roadmap rows.
+- **Gallery rows** — phase segments, gate diamonds and the public run on one lane, and what it's waiting on (next gate or opening date).
 - **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
 - **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Met / Waived / Not met / Open and assign them while the gate is undecided), the decision trail, **Record decision**, **Edit gate**.
 - **Editing on the chart** (admins) — drag a phase bar to move it or either end to change its start or finish; drag a

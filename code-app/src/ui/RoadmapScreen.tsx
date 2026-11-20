@@ -1,6 +1,6 @@
 /** Home: the stage-gated roadmap, the decisions strip, the side panel and the decision dialog. */
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Link, MessageBar, MessageBarBody, Option, Tab, TabList, Tooltip
+  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Link, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
@@ -8,7 +8,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { clearPersistedUndo, tempId } from "../data/store.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
-import { buildModel, type Focus, type Zoom } from "../domain/roadmap.ts";
+import { buildModel, filterOptions, type RoadmapFilter, type Zoom } from "../domain/roadmap.ts";
 import { decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { placePhase, saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PHASE_TYPE_LABEL } from "../domain/choices.ts";
@@ -36,7 +36,7 @@ export function useWide(min = 900) {
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
   const { data, today } = ctx;
   const [zoom, setZoom] = useState<Zoom>("quarter");
-  const [focus, setFocus] = useState<Focus>("all");
+  const [filter, setFilter] = useState<RoadmapFilter>({});
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     // Projects with an undecided gate start expanded: the work in flight is what the roadmap is for.
@@ -76,8 +76,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return () => ro.disconnect();
   }, [outline, active]);
 
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus, minWidth: chartWidth, slots: canEdit }),
-    [data, today, zoom, collapsed, expanded, focus, chartWidth, canEdit]);
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, minWidth: chartWidth, slots: canEdit }),
+    [data, today, zoom, collapsed, expanded, filter, chartWidth, canEdit]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   // Dragging on the chart runs the same rules as the side panel: refusals explain themselves, cascades are applied.
   const edit = useMemo<TimelineEdit | undefined>(() => {
@@ -108,7 +108,11 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       }
     };
   }, [canEdit, ctx, ix, data]);
-  const agenda = useMemo(() => decisionsDue(model.programmes), [model]);
+  const agenda = useMemo(() => {
+    // The cards follow the filters: only the projects the timeline shows.
+    const shown = new Set(filter.project ? [filter.project] : filterOptions(data, filter).projects.map((p) => p.id));
+    return decisionsDue(model.programmes.filter((p) => shown.has(p.project.id)));
+  }, [model, filter, data]);
 
   const scrolled = useRef(false);
   useEffect(() => {
@@ -187,12 +191,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     <div className="gp-main" hidden={!active}>
       <div className="gp-work">
         <div className="gp-toolbar" role="toolbar" aria-label="Roadmap tools">
-          <h1 className="gp-title">Roadmap</h1>
-          <TabList size="small" selectedValue={focus} onTabSelect={(_, d) => setFocus(d.value as Focus)} aria-label="Focus">
-            <Tab value="all">All</Tab>
-            <Tab value="decisions">Due in 3 months</Tab>
-            <Tab value="risk">At risk</Tab>
-          </TabList>
+          <h1 className="gp-sr-only">Roadmap</h1>
+          <Filters data={data} filter={filter} onChange={setFilter} />
           <span className="gp-spacer" />
           {/* View: how the timeline is framed. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
@@ -217,7 +217,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         {ctx.save.kind === "error" && (
           <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>
         )}
-        {focus === "all" && <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />}
+        <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
           collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
           onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
@@ -258,6 +258,36 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   );
 }
 
+/** Site → gallery → project drill-down. Choosing a level clears the levels below it that no longer fit. */
+function Filters({ data, filter, onChange }: { data: Ctx["data"]; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void }) {
+  const opts = useMemo(() => filterOptions(data, filter), [data, filter]);
+  const pick = (label: string, all: string, list: { id: string; name: string }[], value: string | undefined, set: (v?: string) => void) => {
+    const current = list.find((o) => o.id === value);
+    return (
+      <Dropdown size="small" className="gp-filter" aria-label={label} value={current?.name ?? all} selectedOptions={[value ?? ""]}
+        onOptionSelect={(_, d) => set(d.optionValue || undefined)}>
+        <Option value="" text={all}>{all}</Option>
+        {list.map((o) => <Option key={o.id} value={o.id} text={o.name}>{o.name}</Option>)}
+      </Dropdown>
+    );
+  };
+  const galleryFits = (site?: string, gallery?: string) => !gallery || !site || data.galleries.find((g) => g.id === gallery)?.locationId === site;
+  return (
+    <div className="gp-toolgroup gp-filters" role="group" aria-label="Filter">
+      {pick("Site", "All sites", opts.sites, filter.site, (site) => {
+        const gallery = galleryFits(site, filter.gallery) ? filter.gallery : undefined;
+        const project = filter.project && (gallery || site) && !filterOptions(data, { site, gallery }).projects.some((p) => p.id === filter.project) ? undefined : filter.project;
+        onChange({ site, gallery, project });
+      })}
+      {pick("Gallery", "All galleries", opts.galleries, filter.gallery, (gallery) => {
+        const project = filter.project && !filterOptions(data, { site: filter.site, gallery }).projects.some((p) => p.id === filter.project) ? undefined : filter.project;
+        onChange({ ...filter, gallery, project });
+      })}
+      {pick("Project", "All projects", opts.projects, filter.project, (project) => onChange({ ...filter, project }))}
+    </div>
+  );
+}
+
 const ZOOMS: Zoom[] = ["day", "month", "quarter", "year"];
 const ZOOM_LABEL: Record<Zoom, string> = { day: "Days", month: "Months", quarter: "Quarters", year: "Years" };
 
@@ -291,7 +321,7 @@ function rememberOutline(px: number | undefined) {
 function Legend() {
   return (
     <details className="gp-legend">
-      <summary>Key</summary>
+      <summary>Legend</summary>
       <div className="gp-legend-pop">
         <span><i className="gp-key-bar is-done" />Phase done</span>
         <span><i className="gp-key-bar is-active" />Phase underway</span>

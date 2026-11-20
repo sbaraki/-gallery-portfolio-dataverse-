@@ -1,11 +1,8 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { PHASE_ORDER, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
-import { addDays, addMonths as addCalendarMonths, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
-import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
+import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
+import { indexPortfolio, planProject, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
-
-/** The "Due in 3 months" focus: gates to decide within this many calendar months. */
-export const DECISION_WINDOW_MONTHS = 3;
 
 export type Zoom = "day" | "month" | "quarter" | "year";
 export const PX_PER_DAY: Record<Zoom, number> = { day: 20, month: 5, quarter: 1.8, year: 0.7 };
@@ -183,7 +180,22 @@ export type Row =
   | { kind: "run"; key: string; programme: Programme }
   | { kind: "milestone"; key: string; programme: Programme };
 
-export type Focus = "all" | "decisions" | "risk";
+/** Drill-down filter: a site, a gallery, a project. Each narrows the next; an unset level shows everything. */
+export interface RoadmapFilter { site?: string; gallery?: string; project?: string }
+
+export interface FilterOption { id: string; name: string }
+
+/** The choices each filter offers, narrowed by the levels above it (a gallery list for the chosen site, and so on). */
+export function filterOptions(data: Portfolio, f: RoadmapFilter): { sites: FilterOption[]; galleries: FilterOption[]; projects: FilterOption[] } {
+  const byName = (a: FilterOption, b: FilterOption) => a.name.localeCompare(b.name);
+  const sites = data.locations.filter((l) => data.galleries.some((g) => g.locationId === l.id)).map((l) => ({ id: l.id, name: l.name })).sort(byName);
+  const gals = data.galleries.filter((g) => !f.site || g.locationId === f.site);
+  const galleries = gals.map((g) => ({ id: g.id, name: g.name })).sort(byName);
+  const galIds = new Set(gals.map((g) => g.id));
+  const projects = data.projects.filter((p) => (f.gallery ? p.galleryId === f.gallery : galIds.has(p.galleryId ?? "")))
+    .map((p) => ({ id: p.id, name: p.name })).sort(byName);
+  return { sites, galleries, projects };
+}
 
 /** A key date placed on the time scale: a band covering its whole day(s). */
 export interface KeyDateMark { keyDate: KeyDate; start: ISODay; end: ISODay; x: number; width: number }
@@ -240,20 +252,18 @@ export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> 
  * place, to be drawn on; a permanent project, which has no run to take down, is offered no Deinstall.
  * A project with no phases yet is always shown expanded, so its empty rows are there to draw on.
  */
-export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; focus: Focus; minWidth?: number; slots?: boolean }): Model {
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; minWidth?: number; slots?: boolean }): Model {
   const ix = indexPortfolio(data);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
   const byProject = new Map(programmes.map((p) => [p.project.id, p]));
   const summaries = summarizeProjects(data);
+  const f = opts.filter ?? {};
+  const galleryById = new Map(data.galleries.map((g) => [g.id, g]));
   const matches = (p: Programme) => {
-    if (opts.focus === "decisions") {
-      const a = p.currentGate?.assessment;
-      // Undated in-review gates are awaiting a decision too — don't hide them behind the 3-month window.
-      const window = daysBetween(opts.today, addCalendarMonths(opts.today, DECISION_WINDOW_MONTHS));
-      if (!a || !(a.state === "overdue" || a.state === "hold" || a.state === "due-soon" || a.state === "in-review" || (a.daysToDecision ?? 999) <= window)) return false;
-    }
-    if (opts.focus === "risk" && !["risk", "watch"].includes(programmeHealth(p))) return false;
+    if (f.project && p.project.id !== f.project) return false;
+    if (f.gallery && p.project.galleryId !== f.gallery) return false;
+    if (f.site && galleryById.get(p.project.galleryId ?? "")?.locationId !== f.site) return false;
     return true;
   };
 

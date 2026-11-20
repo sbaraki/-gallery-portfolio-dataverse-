@@ -9,7 +9,7 @@ import { buildAxis, runEnd, splitGalleryName, type Model, type Row, type Scale, 
 import { gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { HealthBadge, keyDateClass } from "./bits.tsx";
+import { keyDateClass } from "./bits.tsx";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
 
@@ -429,7 +429,6 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     }
     case "project": {
       const p = row.programme;
-      const s = row.summary;
       const pr = p.project;
       const sel = selection?.type === "project" && selection.id === pr.id;
       return (
@@ -440,11 +439,10 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
             <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })}>
-              <span className="gp-gal-name">{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}
-                {s.highRaid > 0 && <span className="gp-pill is-bad">{s.highRaid} high</span>}</span>
+              <span className="gp-gal-name">{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}</span>
               <span className="gp-gal-sub">
                 <span className="gp-gal-room" title={row.gallery.name}>{splitGalleryName(row.gallery.name).gallery}</span>
-                <HealthBadge programme={p} /> {waitingText(p, today)}
+                {waitingText(p, today)}
               </span>
             </button>
           </div>
