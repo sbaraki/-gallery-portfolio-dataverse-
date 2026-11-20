@@ -145,9 +145,9 @@ function GateDetails({ ctx, ix, programmes, selection, today, canEdit, onSelect,
 
       {canEdit && (
         <div className="gp-actions">
-          <Tooltip content={plan.locked ? `Waits on ${plan.waitsOn?.label ?? "the previous gate"}` : "Decide"} relationship="description">
+          <Tooltip content={plan.locked ? `Waits on ${plan.waitsOn?.label ?? "the previous gate"}` : "Close this gate"} relationship="description">
             <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
-              {a.open ? "Change decision" : "Decide"}
+              {a.open ? "Change decision" : "Close Gate"}
             </Button>
           </Tooltip>
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
