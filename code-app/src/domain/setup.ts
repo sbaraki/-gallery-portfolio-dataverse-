@@ -12,6 +12,8 @@
  * - The record of a decision is kept: a decided gate's criteria are frozen, and a phase, gate or project with a
  *   decision or approved spending on it cannot be deleted — change its status instead.
  * - Dates of an existing phase change through the reschedule rule (stageGate.ts), which pushes later phases.
+ * - Nothing is invented: a gate starts with the requirements and approver the planner gave (by hand or from a saved
+ *   template, domain/templates.ts), and none when they gave none.
  */
 import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addWorkdays, fmtDay, isISODay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
@@ -55,9 +57,9 @@ export function removeMilestone(m: Milestone): Outcome {
   return ok([], [], [`${m.name} removed.`], [{ collection: "milestones", id: m.id }]);
 }
 
-/* -------------------------------------------------------------- templates */
+/* ---------------------------------------------------------- phase lengths */
 
-/** Working days a phase takes by default when a plan is drafted. */
+/** Working days a phase takes when it is placed without a length (a click on the roadmap, a template phase with none). */
 export const DEFAULT_WORKDAYS: Record<number, number> = {
   [PhaseType.IdeaDevelopment]: 20, [PhaseType.ContentDevelopment]: 30, [PhaseType.DesignDevelopment]: 40,
   [PhaseType.Implementation]: 50, [PhaseType.Deinstall]: 10
@@ -65,16 +67,6 @@ export const DEFAULT_WORKDAYS: Record<number, number> = {
 
 /** Working days of float a drafted plan leaves between the last gate and opening day. */
 export const OPENING_FLOAT = 5;
-
-/** The exit criteria a new gate starts with. Planners edit them per project. */
-export const DEFAULT_CRITERIA: Record<number, string[]> = {
-  [PhaseType.IdeaDevelopment]: ["Concept direction approved by curatorial panel", "Interpretation themes agreed", "Indicative budget endorsed"],
-  [PhaseType.ContentDevelopment]: ["Object list finalised", "Loans list confirmed", "Interpretive text drafted"],
-  [PhaseType.DesignDevelopment]: ["Design frozen for fabrication", "Budget confirmed against design", "Conservation requirements agreed"],
-  [PhaseType.Implementation]: ["Snag list: zero critical items", "Security & insurance sign-off", "Front-of-house briefed"]
-};
-
-export const DEFAULT_FORUM = "Exhibitions committee";
 
 /** Every canonical phase but Deinstall closes with a gate. */
 export const isGated = (type: number | undefined): boolean => type !== PhaseType.Deinstall;
@@ -89,7 +81,8 @@ export const defaultTypes = (projectType: number): number[] =>
 
 /* ------------------------------------------------------------ plan drafts */
 
-export interface PlanRow { type: number; name: string; start?: ISODay; end?: ISODay }
+/** One phase of a plan about to be created. A template carries the gate's approver and requirements with it. */
+export interface PlanRow { type: number; name: string; start?: ISODay; end?: ISODay; approver?: string; requirements?: string[] }
 
 export interface DraftInput {
   types: number[];
@@ -98,6 +91,8 @@ export interface DraftInput {
   opening?: ISODay;
   closing?: ISODay;
   today: ISODay;
+  /** Working days per phase type (a template's); DEFAULT_WORKDAYS fills the rest. */
+  lengths?: Record<number, number>;
 }
 
 /**
@@ -111,7 +106,7 @@ export function draftPlan(input: DraftInput): PlanRow[] {
   const types = PHASE_ORDER.filter((t) => input.types.includes(t));
   const pre = types.filter(isPreRun);
   const rows = new Map<number, PlanRow>(types.map((t) => [t, { type: t, name: PHASE_TYPE_LABEL[t] }]));
-  const len = (t: number) => DEFAULT_WORKDAYS[t] ?? 20;
+  const len = (t: number) => Math.max(1, Math.round(input.lengths?.[t] ?? DEFAULT_WORKDAYS[t] ?? 20));
 
   if (pre.length) {
     const lastEnd = input.opening ? addWorkdays(input.opening, -(OPENING_FLOAT + 1)) : undefined;
@@ -189,7 +184,6 @@ export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay
   const de = rows.find((r) => r.type === PhaseType.Deinstall);
   if (de?.start && run.closing && de.start <= run.closing) warnings.push(`Deinstall starts before closing.`);
   if (de && !de.start) warnings.push("Deinstall has no dates.");
-  if (!rows.length) warnings.push("No phases.");
   return { warnings };
 }
 
@@ -198,10 +192,6 @@ export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay
 export interface ProjectInput {
   name: string; galleryId: string; type: number; budget?: number;
   opening?: ISODay; closing?: ISODay;
-  /** Who sits on the gate decisions; defaults to the Exhibitions committee. */
-  forum?: string;
-  /** Start every gate with the default exit criteria for its phase. */
-  criteria?: boolean;
 }
 
 type NewId = (prefix: string) => string;
@@ -222,8 +212,9 @@ function checkProjectFields(input: Pick<ProjectInput, "name" | "galleryId" | "ty
 }
 
 /**
- * Create a project with its phase plan: the project, one phase per row, a gate closing every gated phase (on its
- * last day), and each gate's starting criteria. Baselines are set to the plan as created.
+ * Create a project, with the phase plan given (from a template) or none: phases are then drawn on the roadmap.
+ * Each row becomes a phase, with a gate closing every gated phase (on its last day) carrying the row's approver and
+ * requirements. Nothing is added that the planner didn't choose. Baselines are set to the plan as created.
  * Records are created parent-first; the store swaps temporary ids for Dataverse's as they come back.
  */
 export function createProject(input: ProjectInput, rows: PlanRow[], data: Pick<Portfolio, "galleries" | "projects">, newId: NewId): Outcome {
@@ -253,12 +244,14 @@ export function createProject(input: ProjectInput, rows: PlanRow[], data: Pick<P
         start: r.start, end: r.end, baselineStart: r.start, baselineEnd: r.end }
     });
     if (!isGated(r.type)) continue;
-    const gate = newGate(r.type, r.name.trim(), projectId, phaseId, r.end, input.forum, newId);
+    const gate = newGate(r.type, r.name.trim(), projectId, phaseId, r.end, r.approver, newId);
     gates.push(gate);
-    if (input.criteria !== false) criteria.push(...defaultCriteria(r.type, gate.record.id, newId));
+    criteria.push(...requirementRecords(r.requirements, gate.record.id, newId));
   }
   creates.push(...gates, ...criteria);
-  const summary = [`${input.name.trim()} created with ${rows.length} phase${rows.length === 1 ? "" : "s"} and ${gates.length} gate${gates.length === 1 ? "" : "s"}.`, ...check.warnings];
+  const summary = [rows.length
+    ? `${input.name.trim()} created with ${rows.length} phase${rows.length === 1 ? "" : "s"} and ${gates.length} gate${gates.length === 1 ? "" : "s"}.`
+    : `${input.name.trim()} created. Add its phases on the roadmap.`, ...check.warnings];
   return ok([], creates, summary);
 }
 
@@ -266,16 +259,23 @@ function newGate(type: number, phaseName: string, projectId: string, phaseId: st
   return {
     collection: "gates",
     record: { id: newId("gate"), name: `${phaseName} gate`, label: gateLabel(type), projectId, phaseId, due, status: GateStatus.Upcoming,
-      forum: forum?.trim() || DEFAULT_FORUM }
+      forum: forum?.trim() || undefined }
   };
 }
 
-function defaultCriteria(type: number, gateId: string, newId: NewId): NewRecord[] {
-  return (DEFAULT_CRITERIA[type] ?? []).map((name, i) => ({
+/** A gate's requirements, as given (a template's): blank and repeated wording is skipped. */
+function requirementRecords(names: string[] | undefined, gateId: string, newId: NewId): NewRecord[] {
+  const seen = new Set<string>();
+  const list = (names ?? []).map((n) => n.trim()).filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+  return list.map((name, i) => ({
     collection: "gateCriteria" as const,
     record: { id: newId("crit"), name, gateId, sequence: i + 1, status: CriterionStatus.Pending }
   }));
 }
+
+/** The approver a project's gates already use: a new gate in the project starts with it. */
+export const projectApprover = (projectId: string, data: Pick<Portfolio, "gates">): string | undefined =>
+  data.gates.find((g) => g.projectId === projectId && g.forum?.trim())?.forum;
 
 export interface DetailsInput {
   name: string; galleryId: string; type: number; status?: number; budget?: number; progress?: number;
@@ -357,7 +357,7 @@ export function setBaseline(project: Project, phases: Phase[]): Outcome {
 
 /* ----------------------------------------------------------------- phases */
 
-export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; criteria?: boolean }
+export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; requirements?: string[] }
 
 /**
  * Add a missing canonical phase to a project, in its canonical place, with its gate (and starting criteria).
@@ -389,11 +389,39 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
       start: input.start, end: input.end, baselineStart: input.start, baselineEnd: input.end }
   }];
   if (isGated(input.type)) {
-    const gate = newGate(input.type, name, project.id, phaseId, input.end, input.forum, newId);
+    const gate = newGate(input.type, name, project.id, phaseId, input.end, input.forum ?? projectApprover(project.id, data), newId);
     creates.push(gate);
-    if (input.criteria !== false) creates.push(...defaultCriteria(input.type, gate.record.id, newId));
+    creates.push(...requirementRecords(input.requirements, gate.record.id, newId));
   }
-  return ok([], creates, [`${name} added to ${project.name}${isGated(input.type) ? ` with ${gateLabel(input.type)}` : ""}.`]);
+  // The project's own span widens to take the new phase in (a project created empty has none until its first phase).
+  const set: Partial<Project> = {}, prev: Partial<Project> = {};
+  if (input.start && (!project.start || input.start < project.start)) { set.start = input.start; prev.start = project.start; }
+  if (input.end && (!project.end || input.end > project.end)) { set.end = input.end; prev.end = project.end; }
+  if (!project.baselineStart && set.start) { set.baselineStart = set.start; prev.baselineStart = undefined; }
+  if (!project.baselineEnd && set.end) { set.baselineEnd = set.end; prev.baselineEnd = undefined; }
+  const patches: Patch[] = Object.keys(set).length ? [{ collection: "projects", id: project.id, set, prev }] : [];
+  return ok(patches, creates, [`${name} added to ${project.name}${isGated(input.type) ? ` with ${gateLabel(input.type)}` : ""}.`]);
+}
+
+/**
+ * Place a missing phase on the roadmap, Gantt-style: from a drag (start and end as drawn) or a click (start only:
+ * the phase gets its usual length). A click inside the previous phase starts the new one the working day after that
+ * phase's gate, so a quick click always lands somewhere the rules allow; a drawn range is taken as drawn and
+ * addPhase refuses it with a reason if it overlaps a neighbour.
+ */
+export function placePhase(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, start: ISODay, end?: ISODay, newId: NewId = (p) => p): Outcome {
+  if (!isISODay(start) || (end !== undefined && !isISODay(end))) return no("Pick a valid date.");
+  if (end !== undefined) {
+    const [a, b] = start <= end ? [start, end] : [end, start];
+    return addPhase(project, data, { type, start: rollForward(a), end: rollBack(b) < rollForward(a) ? rollForward(a) : rollBack(b) }, newId);
+  }
+  const mine = data.phases.filter((p) => p.projectId === project.id);
+  const pos = PHASE_ORDER.indexOf(type);
+  const before = mine.filter((p) => PHASE_ORDER.indexOf(p.type ?? -1) < pos && p.end).sort((a, b) => PHASE_ORDER.indexOf(a.type!) - PHASE_ORDER.indexOf(b.type!)).pop();
+  const prevEnd = before ? (data.gates.find((g) => g.phaseId === before.id)?.due ?? before.end) : undefined;
+  let s = rollForward(start);
+  if (prevEnd && s <= prevEnd) s = nextWorkday(prevEnd);
+  return addPhase(project, data, { type, start: s, end: addWorkdays(s, (DEFAULT_WORKDAYS[type] ?? 20) - 1) }, newId);
 }
 
 /** Rename a phase. Dates move through the reschedule rule, status through setPhaseStatus. */
@@ -427,7 +455,7 @@ export function addGate(phase: Phase, data: Pick<Portfolio, "gates">, newId: New
   if (data.gates.some((g) => g.phaseId === phase.id)) return no(`${phase.name} already has a gate.`);
   const type = phase.type ?? PhaseType.IdeaDevelopment;
   const gate = newGate(type, phase.name, phase.projectId, phase.id, phase.end, forum, newId);
-  return ok([], [gate, ...defaultCriteria(type, gate.record.id, newId)], [`${gate.record.label} added to ${phase.name}.`]);
+  return ok([], [gate], [`${gate.record.label} added to ${phase.name}.`]);
 }
 
 /* ------------------------------------------------------- gates & criteria */

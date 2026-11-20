@@ -142,7 +142,7 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 
 - `pac code list` shows **Gallery Portfolio**
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
-  next to the connection reference (type **10169**) and the 12 tables (type 1) / 12 choices (type 9)
+  next to the connection reference (type **10169**) and the 13 tables (type 1) / 12 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
 - Apps → play **Gallery Portfolio** in DEV: badge **Live**, **no purple Power Apps header** above the app, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
 - Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

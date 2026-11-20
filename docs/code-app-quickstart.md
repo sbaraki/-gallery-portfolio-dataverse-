@@ -61,7 +61,7 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 
 - `pac code list` shows **Gallery Portfolio**
 - make.powerapps.com → DEV → **Solutions** → **dataverse-pmo**: the code app is listed as a component
-  alongside the 12 tables / 12 choices / 15 relationships.
+  alongside the 13 tables / 12 choices / 15 relationships.
 - `.\scripts\verify-env.ps1` still passes (schema checks are unchanged).
 - **Apps** → play **Gallery Portfolio**; sign in; the Gantt renders the seeded locations, galleries,
   projects and gate chips. The purple Power Apps header stays hidden above the app.

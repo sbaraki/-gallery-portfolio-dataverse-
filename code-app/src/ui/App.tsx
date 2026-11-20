@@ -157,7 +157,7 @@ export function App({ source }: { source: Source }) {
       {route.view === "settings" && <SetupScreen ctx={ctx} />}
       {creating && (
         <NewProjectDialog ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
-          onCreated={(id) => { setCreating(undefined); go({ view: "project", id, tab: "plan" }); }} />
+          onCreated={(id) => { setCreating(undefined); go({ view: "roadmap", select: { type: "project", id } }); }} />
       )}
     </div>
   );

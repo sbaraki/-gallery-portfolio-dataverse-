@@ -31,7 +31,12 @@ through four development phases — idea development, content development, desig
 each closed by a **gate that belongs to the project** (`muse_project_gates`). The development phases are
 followed by the **public run** (the exhibition's opening to closing dates, held on the project, not a phase),
 and exhibitions close through a small **deinstall** phase. Permanent projects skip the run: they have a
-single **opening milestone** instead, which for them is the project's last gate.
+single **opening milestone** instead, which for them is the project's last gate. Only Permanent has no run;
+Traveller, Capital and Other projects can all have one.
+
+A new project starts empty or from a saved **plan template** (`muse_plantemplate`). Nothing is invented: a gate
+starts with the requirements and approver the planner gave, by hand or from the template. Phases a project lacks
+are drawn on the roadmap.
 
 ## Tables
 
@@ -63,7 +68,7 @@ projects over time, and each project carries its own run — or, for permanents,
 |---|---|---|
 | muse_name | String (200) | Primary name, e.g. "408 special exhibition" |
 | muse_galleryid | Lookup → muse_gallery | Required, cascade delete |
-| muse_projecttype | Choice | Exhibition / Permanent |
+| muse_projecttype | Choice | Traveller / Capital / Permanent / Other |
 | muse_owner | Lookup → systemuser | Project lead |
 | muse_status | Choice | muse_recordstatus |
 | muse_start / muse_end | Date only | |
@@ -192,6 +197,14 @@ roadmap timeline. Standalone: no lookups. Not yet used by the working-day arithm
 | muse_start | Date only | The day, or the first day of a span |
 | muse_end | Date only | Last day of a span (inclusive); empty for a single day |
 
+### muse_plantemplate — a reusable phase plan
+Saved by a planner from a project's plan (**Save as template**), listed under **Settings → Plan templates**, and
+offered when creating a project. Standalone: no lookups; projects made from it are copies.
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | e.g. "Travelling show" |
+| muse_definition | Multiline (100000) | JSON `{ version, phases: [{ type, name, days, approver?, requirements[] }] }` — lengths in Mon–Fri days; no dates, statuses or decisions. Read tolerantly (code-app/src/domain/templates.ts) |
+
 ## Global choices
 
 | Choice | Values |
@@ -205,7 +218,7 @@ roadmap timeline. Standalone: no lookups. Not yet used by the working-day arithm
 | muse_expensestatus | Submitted · In review · Approved · Returned |
 | muse_budgetline | Fabrication & casework · AV & media · Art handling & logistics · Interpretation & graphics · Insurance · Conservation · Other |
 | muse_criterionstatus | Pending · Met · Not met · Waived |
-| muse_projecttype | Exhibition (100000000) · Permanent (100000001) |
+| muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
 | muse_keydatetype | Closure (100000000) · Holiday (100000001) · Special event (100000002) · Other (100000003) |
 

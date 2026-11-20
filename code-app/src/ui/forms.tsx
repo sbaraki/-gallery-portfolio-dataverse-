@@ -36,12 +36,13 @@ export function AssigneeField({ users, me, value, onChange, label = "Assignee", 
   );
 }
 
-export function Choice({ label, value, options, onChange, required }: { label: string; value: number | undefined; options: Record<number, string>; onChange(v: number | undefined): void; required?: boolean }) {
+export function Choice({ label, value, options, onChange, required, order }: { label: string; value: number | undefined; options: Record<number, string>; onChange(v: number | undefined): void; required?: boolean; order?: number[] }) {
+  const entries = order ? order.filter((v) => options[v] !== undefined).map((v) => [String(v), options[v]] as const) : Object.entries(options);
   return (
     <Field label={label} required={required}>
       <Dropdown value={value !== undefined ? options[value] ?? "" : ""} selectedOptions={value !== undefined ? [String(value)] : []}
         onOptionSelect={(_, d) => onChange(d.optionValue ? Number(d.optionValue) : undefined)}>
-        {Object.entries(options).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
+        {entries.map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
       </Dropdown>
     </Field>
   );

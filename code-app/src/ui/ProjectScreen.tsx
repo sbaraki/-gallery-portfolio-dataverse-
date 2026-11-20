@@ -63,7 +63,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <div>
           <h1 className="gp-page-title">{project.name}</h1>
           <p className="gp-page-meta">
-            {fmtRange(project.start, project.end)} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
+            {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
             {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
           </p>
         </div>

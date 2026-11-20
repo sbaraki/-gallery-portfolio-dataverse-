@@ -51,7 +51,7 @@ manual steps below are what the script runs.
 
 1. The publisher (`muse`) and the unmanaged **`dataverse-pmo`** solution are created in DEV by
    `scripts/ensure-solution.ps1` (run automatically by `deploy-schema.ps1`), which also adds the
-   12 choices, 12 tables, their columns and 15 relationships to the solution. The code app
+   12 choices, 13 tables, their columns and 15 relationships to the solution. The code app
    (`pac code push -s dataversepmo`) and flows built later go into the same solution. Nothing else
    in the environment is touched.
 2. Export unmanaged + managed zips to `alm/out/`:

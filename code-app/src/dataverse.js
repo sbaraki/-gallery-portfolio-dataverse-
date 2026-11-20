@@ -1,4 +1,4 @@
-/* Dataverse adapter for the code app. Reads all eleven muse_ tables through the Power Apps SDK
+/* Dataverse adapter for the code app. Reads every muse_ table through the Power Apps SDK
  * data client (native Dataverse, power.config.json databaseReferences["default.cds"]) and maps
  * rows to the portfolio.json shape so app/src renders live data unchanged; writes go back through
  * createRecordAsync / updateRecordAsync / deleteRecordAsync (app/src/store.js adapter contract).
@@ -20,6 +20,7 @@ export const DATA_SOURCES_INFO = {
   muse_expenselines: { tableId: "", version: "", primaryKey: "muse_expenselineid", dataSourceType: "Dataverse", apis: {} },
   muse_keydates: { tableId: "", version: "", primaryKey: "muse_keydateid", dataSourceType: "Dataverse", apis: {} },
   muse_milestones: { tableId: "", version: "", primaryKey: "muse_milestoneid", dataSourceType: "Dataverse", apis: {} },
+  muse_plantemplates: { tableId: "", version: "", primaryKey: "muse_plantemplateid", dataSourceType: "Dataverse", apis: {} },
   /** The environment's own user directory (M365), for assignee pickers. Add with `pac code add-data-source systemusers`. */
   systemusers: { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }
 };
@@ -94,11 +95,16 @@ export const QUERIES = {
     table: "muse_milestones",
     select: ["muse_milestoneid", "muse_name", "_muse_phaseid_value", "muse_date", "muse_status"],
     orderBy: ["muse_date asc", "muse_name asc"]
+  },
+  templates: {
+    table: "muse_plantemplates",
+    select: ["muse_plantemplateid", "muse_name", "muse_definition"],
+    orderBy: ["muse_name asc"]
   }
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates"]);
 
 /**
  * App field -> Dataverse column, per collection (the inverse of toPortfolio). Lookups bind through
@@ -138,7 +144,9 @@ export const WRITE_MAP = {
     fields: { name: "muse_name", type: "muse_keydatetype", start: "muse_start", end: "muse_end" } },
   milestones: { table: "muse_milestones", pk: "muse_milestoneid",
     fields: { name: "muse_name", date: "muse_date", status: "muse_status" },
-    lookups: { phaseId: ["muse_PhaseId", "muse_phases"] } }
+    lookups: { phaseId: ["muse_PhaseId", "muse_phases"] } },
+  templates: { table: "muse_plantemplates", pk: "muse_plantemplateid",
+    fields: { name: "muse_name", body: "muse_definition" } }
 };
 
 /** App record/patch -> Dataverse body. Cleared fields (null) are sent as null; unknown keys are dropped. */
@@ -235,11 +243,14 @@ export function toPortfolio(raw) {
     id: id(r.muse_keydateid), name: text(r.muse_name) ?? "(unnamed date)", type: int(r.muse_keydatetype),
     start: date(r.muse_start), end: date(r.muse_end)
   }));
+  const templates = (raw.templates ?? []).map((r) => ({
+    id: id(r.muse_plantemplateid), name: text(r.muse_name) ?? "(unnamed template)", body: text(r.muse_definition)
+  }));
   const dropped = (raw.galleries?.length ?? 0) - galleries.length + (raw.phases?.length ?? 0) - phases.length +
     (raw.gateCriteria?.length ?? 0) - gateCriteria.length + (raw.gateDecisions?.length ?? 0) - gateDecisions.length + (raw.projects?.length ?? 0) - projects.length +
     (raw.gates?.length ?? 0) - gates.length + (raw.raidItems?.length ?? 0) - raidItems.length +
     (raw.expenses?.length ?? 0) - expenses.length + (raw.expenseLines?.length ?? 0) - expenseLines.length;
-  return { locations, galleries, phases, milestones, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, keyDates, dropped };
+  return { locations, galleries, phases, milestones, projects, gates, gateCriteria, gateDecisions, raidItems, expenses, expenseLines, keyDates, templates, dropped };
 }
 
 /** Turn an SDK error (Error, PowerDataRuntimeHttpError, or plugin reject args) into one readable line. */

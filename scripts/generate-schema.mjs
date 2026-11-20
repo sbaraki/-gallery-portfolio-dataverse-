@@ -101,6 +101,30 @@ for (const c of model.choices) {
   });
 }
 
+// 1b. Options of an existing choice: a choice is created whole once, so an option added to model.json later (or a
+//     relabelled one) needs its own step. Insert when the value is missing; relabel when the wording differs.
+//     Values never change (they are the contract); only labels do.
+for (const c of model.choices) {
+  for (const [value, text] of c.options) {
+    ops.push({
+      type: 'option',
+      label: `Option ${c.name} ${value} (${text})`,
+      checkPath: `${API}/GlobalOptionSetDefinitions(Name='${c.name}')`,
+      checkNeedle: `"Value":${value}`,
+      path: `${API}/InsertOptionValue`,
+      body: { OptionSetName: c.name, Value: value, Label: label(text) }
+    });
+    ops.push({
+      type: 'optionlabel',
+      label: `Label ${c.name} ${value} = ${text}`,
+      checkPath: `${API}/GlobalOptionSetDefinitions(Name='${c.name}')`,
+      checkNeedle: `"Label":${JSON.stringify(text)}`,
+      path: `${API}/UpdateOptionValue`,
+      body: { OptionSetName: c.name, Value: value, Label: label(text), MergeLabels: true }
+    });
+  }
+}
+
 // 2. Tables
 for (const t of model.tables) {
   const attributes = [
@@ -214,6 +238,7 @@ writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), a
 
 console.log(`Generated ${ops.length} operations -> ${outPath}`);
 console.log(`  choices:       ${ops.filter((o) => o.type === 'choice').length}`);
+console.log(`  options:       ${ops.filter((o) => o.type === 'option' || o.type === 'optionlabel').length}`);
 console.log(`  tables:        ${ops.filter((o) => o.type === 'table').length}`);
 console.log(`  columns:       ${ops.filter((o) => o.type === 'column').length}`);
 console.log(`  relationships: ${ops.filter((o) => o.type === 'relationship').length}`);

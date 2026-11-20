@@ -80,6 +80,11 @@
           "entitySetName": "muse_milestones",
           "logicalName": "muse_milestone",
           "isHidden": false
+        },
+        "muse_plantemplates": {
+          "entitySetName": "muse_plantemplates",
+          "logicalName": "muse_plantemplate",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

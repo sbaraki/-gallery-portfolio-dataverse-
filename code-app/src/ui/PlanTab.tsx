@@ -16,7 +16,7 @@ import { tempId } from "../data/store.ts";
 import type { Gate, GateCriterion, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { AddPhaseDialog, ConfirmDialog, EditPhaseDialog, GateDialog } from "./setupForms.tsx";
+import { AddPhaseDialog, ConfirmDialog, EditPhaseDialog, GateDialog, SaveTemplateDialog } from "./setupForms.tsx";
 
 type Confirm = { title: string; body: string; action: string; run(): void };
 type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
@@ -25,6 +25,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   const { data } = ctx;
   const admin = ctx.can("admin");
   const [adding, setAdding] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [editPhase, setEditPhase] = useState<PhasePlan>();
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
@@ -47,6 +48,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         <div className="gp-tabletools">
           <h2>Plan</h2>
           <span className="gp-spacer" />
+          {admin && <Button onClick={() => setSavingTemplate(true)} disabled={!phases.length}>Save as template</Button>}
           {admin && <Button onClick={baseline} disabled={!phases.length}>Set baseline</Button>}
           {admin && (
             <Tooltip content={missing.length ? `Add ${missing.map((t) => PHASE_TYPE_LABEL[t]).join(", ")}` : "All phases added"} relationship="description">
@@ -87,6 +89,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
       </section>
 
       {adding && <AddPhaseDialog ctx={ctx} project={project} onCancel={() => setAdding(false)} />}
+      {savingTemplate && <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />}
       {editPhase && <EditPhaseDialog ctx={ctx} plan={editPhase} onCancel={() => setEditPhase(undefined)} />}
       {editGate && <GateDialog ctx={ctx} gate={editGate} onCancel={() => setEditGate(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
@@ -111,7 +114,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
   return (
     <li className={"gp-plan-phase" + (plan.locked ? " is-locked" : "")}>
       <div className="gp-plan-phase-head">
-        <span className="gp-plan-step" aria-hidden="true">{ph.sequence ?? plan.index + 1}</span>
+        <span className="gp-plan-step" aria-hidden="true" />
         <div className="gp-plan-phase-main">
           <h3>{ph.name}{plan.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}</h3>
           <span className="gp-muted gp-small">

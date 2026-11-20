@@ -213,11 +213,19 @@
       "options": [
         [
           100000000,
-          "Exhibition"
+          "Traveller"
         ],
         [
           100000001,
           "Permanent"
+        ],
+        [
+          100000002,
+          "Capital"
+        ],
+        [
+          100000003,
+          "Other"
         ]
       ]
     },
@@ -842,6 +850,25 @@
           "displayName": "Status",
           "type": "choice",
           "optionSet": "muse_recordstatus"
+        }
+      ]
+    },
+    {
+      "schemaName": "muse_plantemplate",
+      "displayName": "Plan Template",
+      "displayCollection": "Plan Templates",
+      "entitySet": "muse_plantemplates",
+      "description": "A reusable phase plan saved by a planner: phases, their usual lengths, approvers and gate requirements. New projects can start from one.",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Template"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_definition",
+          "displayName": "Plan",
+          "type": "memo",
+          "maxLength": 100000
         }
       ]
     }

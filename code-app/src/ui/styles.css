@@ -183,36 +183,37 @@ body { background: #faf9f8; }
   box-shadow: var(--shadow8);
 }
 /* Layers: chart marks (1-3) < the sticky outline column (5) < the sticky axis head (7) < the corner (8). */
-.gp-tl-head { position: sticky; top: 0; z-index: 7; display: flex; height: 60px; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
+.gp-tl-head {
+  position: sticky; top: 0; z-index: 7; display: flex; height: calc(var(--gp-axis-rows, 3) * 24px + 8px);
+  background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
+}
 .gp-tl-corner {
   position: sticky; left: 0; z-index: 8; width: var(--gp-outline); flex: none; box-sizing: border-box;
   padding: 0 0 0 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
   font-size: 12px; color: var(--gp-muted); background: var(--gp-surface); border-right: 1px solid var(--gp-line);
 }
-.gp-corner-title { padding-bottom: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-corner-title { padding-bottom: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Names the axis rows, aligned with them: fiscal · calendar · finest division. */
-.gp-corner-rows { display: flex; flex-direction: column; align-items: flex-end; padding: 2px 8px 0 0; flex: none; }
-.gp-corner-rows span { height: 18px; line-height: 18px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
+.gp-corner-rows { display: flex; flex-direction: column; align-items: flex-end; padding: 4px 10px 4px 0; flex: none; }
+.gp-corner-rows span { height: 24px; line-height: 24px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
 .gp-corner-rows span:first-child { color: var(--gp-brand); }
 .gp-tl-axis { position: relative; flex: none; }
-/* Three rows: fiscal quarters · months or years · days, weeks or months. Each cell spans its period; its label
-   sticks to the left edge of the chart while the period is on screen, so a long span stays named as you scroll. */
-.gp-axis-row { position: absolute; left: 0; right: 0; height: 18px; }
-.gp-axis-row.is-r0 { top: 2px; }
-.gp-axis-row.is-r1 { top: 20px; }
-.gp-axis-row.is-r2 { top: 38px; }
+/* Rows: fiscal quarters, then months (and days or weeks up close); tops are set inline (24px apart). Each cell
+   spans its period; its label sticks to the left edge of the chart while the period is on screen. */
+.gp-axis-row { position: absolute; left: 0; right: 0; height: 24px; }
 .gp-axis-row > span {
   position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-left: 1px solid var(--gp-line-soft);
-  font-size: 11px; line-height: 18px; white-space: nowrap; cursor: default;
+  font-size: 12px; line-height: 24px; white-space: nowrap; cursor: default;
 }
+.gp-axis-row b { padding: 0 6px !important; }
 .gp-axis-row > span.is-major { border-left-color: var(--gp-line); }
 .gp-axis-row b { position: sticky; left: var(--gp-outline); display: inline-block; padding: 0 3px; font-weight: inherit; }
 .gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; background: color-mix(in srgb, var(--gp-brand) 5%, transparent); }
 .gp-axis-row.is-r0 > span.is-major { border-left: 2px solid var(--gp-brand); }
-.gp-axis-row.is-r1 > span { color: var(--gp-text2); font-weight: 600; }
-.gp-axis-row.is-r2 > span { color: var(--gp-muted); }
+.gp-axis-row.is-r1 > span { color: var(--gp-text2); }
+.gp-axis-row.is-last > span { color: var(--gp-muted); font-weight: 400; }
 .gp-today-flag {
-  position: absolute; top: 21px; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
+  position: absolute; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
   padding: 0 6px; border-radius: 8px; background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand);
 }
 /* The today line continues through the header so the grid line meets the pill. */
@@ -279,10 +280,6 @@ body { background: #faf9f8; }
 .gp-gal-room { color: var(--gp-muted); flex: none; }
 
 .gp-indent { padding-left: 30px; }
-.gp-seq {
-  flex: none; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 600; display: grid; place-items: center;
-  background: var(--gp-subtle); color: var(--gp-text2);
-}
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-row-phase.is-locked .gp-phase-name { color: var(--gp-muted); }
 .gp-lock { color: var(--gp-muted); flex: none; }
@@ -297,8 +294,9 @@ body { background: #faf9f8; }
 .gp-seg.is-active { background: var(--gp-brand-bg); }
 .gp-seg.is-late { background: var(--gp-warn); }
 .gp-seg.is-locked { background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--gp-hatch); }
-.gp-seg-run { background: var(--gp-run); }
-.gp-seg-run.is-open { background: linear-gradient(90deg, var(--gp-run) 60%, transparent); }
+/* The run is drawn like its expanded row, tall enough to carry the project's name. */
+.gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; background: var(--gp-run-soft); border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); }
+.gp-seg-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
  * (.gp-mile/.gp-gatebtn are position:absolute already; ::after offsets from them.) */
@@ -462,7 +460,7 @@ body { background: #faf9f8; }
 .gp-step-phase > span:not(.gp-step-num), .gp-step-gate > span { display: flex; flex-direction: column; flex: 1; }
 .gp-step-phase .gp-muted, .gp-step-gate .gp-muted { font-size: 12px; }
 .gp-step-gate { padding-left: 34px; }
-.gp-step-num { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--gp-subtle); flex: none; }
+.gp-step-num { width: 10px; height: 10px; margin: 0 5px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--gp-subtle); flex: none; }
 .gp-stepper li.is-done .gp-step-num { background: var(--colorNeutralStroke1); color: var(--gp-surface); }
 .gp-stepper li.is-now .gp-step-num { background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand); }
 .gp-stepper li.is-locked { opacity: .75; }
@@ -718,8 +716,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-plan-phase { border-top: 1px solid var(--gp-line-soft); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 .gp-plan-phase:first-child { border-top: 0; }
 .gp-plan-phase-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.gp-plan-step { width: 24px; height: 24px; border-radius: 12px; background: var(--gp-brand-soft); color: var(--gp-brand); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.gp-plan-phase.is-locked .gp-plan-step { background: var(--gp-subtle); color: var(--gp-muted); }
+.gp-plan-step { width: 10px; height: 10px; margin: 7px; border-radius: 5px; background: var(--gp-brand); color: var(--gp-brand); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.gp-plan-phase.is-locked .gp-plan-step { background: var(--colorNeutralStroke1); color: var(--gp-muted); }
 .gp-plan-phase-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .gp-plan-phase-main h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .gp-plan-lock { color: var(--gp-muted); }
@@ -787,3 +785,51 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-ms-list li > span:nth-child(2) { flex: 1; min-width: 0; }
 .gp-ms-list li.is-done .gp-ms-mark { background: var(--gp-brand); }
 .gp-add-inline.fui-Button { align-self: flex-start; min-width: 0; padding-left: 4px; color: var(--gp-muted); }
+
+/* Missing phases (admins): a quiet row to draw the phase on, Gantt-style. */
+.gp-row-slot .gp-cell { color: var(--gp-muted); }
+.gp-slot-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-muted); }
+.gp-slot-btn:hover, .gp-slot-btn:focus-visible { color: var(--gp-brand); }
+.gp-draw { position: absolute; inset: 4px 0; cursor: crosshair; touch-action: none; border-radius: 4px; }
+.gp-row-slot .gp-draw { background: repeating-linear-gradient(90deg, transparent 0 11px, color-mix(in srgb, var(--gp-line) 45%, transparent) 11px 12px); opacity: .5; }
+.gp-row-slot:hover .gp-draw, .gp-row-phase:hover .gp-draw { opacity: 1; background-color: color-mix(in srgb, var(--gp-brand) 5%, transparent); }
+.gp-draw-band {
+  position: absolute; top: 3px; bottom: 3px; border-radius: 4px; pointer-events: none; display: flex; align-items: center;
+  background: color-mix(in srgb, var(--gp-brand) 30%, transparent); border: 1.5px dashed var(--gp-brand);
+}
+.gp-draw-band span { position: absolute; left: calc(100% + 6px); font-size: 12px; font-weight: 600; color: var(--gp-text); white-space: nowrap; }
+.gp-drawing, .gp-drawing * { cursor: crosshair !important; user-select: none; }
+/* The run on a collapsed project carries the project's name. */
+.gp-seg-run { overflow: hidden; display: flex; align-items: center; }
+.gp-seg-name { padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Settings: a template's phases open on demand. */
+.gp-tpl summary { cursor: pointer; color: var(--gp-text2); }
+.gp-tpl > ul { margin: 6px 0 2px; padding-left: 16px; display: grid; gap: 4px; font-size: 12px; }
+.gp-tpl ul ul { margin: 2px 0 0; padding-left: 16px; color: var(--gp-text2); }
+
+/* Portfolio: flat, one-line rows — numbers in their own right-aligned columns; detail opens on click. */
+.gp-kpis { grid-template-columns: 2fr repeat(3, 1fr); }
+.gp-table-flat .fui-TableCell { height: 40px; white-space: nowrap; }
+.gp-table-flat .gp-num { font-variant-numeric: tabular-nums; }
+.gp-cell-quiet { color: var(--gp-text2); }
+.gp-queue-flat li { padding: 6px 12px 6px 16px; gap: 12px; flex-wrap: wrap; }
+.gp-queue-line {
+  flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; text-align: left;
+  background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer;
+}
+.gp-queue-line .gp-cell-main { display: block; flex: 0 1 auto; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-queue-line .gp-cell-sub { flex: 1; min-width: 0; }
+.gp-queue-line:hover .gp-cell-main, .gp-queue-line:focus-visible .gp-cell-main { color: var(--gp-brand); text-decoration: underline; }
+.gp-queue-amt { flex: none; min-width: 84px; font-size: 13px; font-weight: 600; }
+.gp-dot-pri { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; margin-right: 4px; background: var(--gp-muted); }
+.gp-dot-pri.is-bad { background: var(--gp-bad); }
+.gp-dot-pri.is-warn { background: var(--gp-warn); }
+@media (max-width: 1000px) { .gp-kpis { grid-template-columns: repeat(2, 1fr); } }
+.gp-table-flat .gp-col-l { width: 130px; }
+.gp-table-flat .gp-col-m { width: 72px; }
+.gp-table-flat .gp-col-s { width: 84px; }
+.gp-table-flat .gp-col-gate { width: 170px; }
+.gp-table-flat .fui-TableCell { overflow: hidden; text-overflow: ellipsis; }
+.gp-table-flat .gp-cell-main { display: block; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1000px) { .gp-table-flat .gp-col-l, .gp-table-flat .gp-cell-quiet { display: none; } }

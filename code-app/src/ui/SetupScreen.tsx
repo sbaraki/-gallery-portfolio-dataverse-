@@ -3,14 +3,18 @@
 import { Button, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
-import { KEY_DATE_TYPE_LABEL, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
+import { KEY_DATE_TYPE_LABEL, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { removeGallery, removeKeyDate, removeLocation } from "../domain/setup.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
-import type { Gallery, KeyDate, Location } from "../domain/types.ts";
+import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
 import { HealthBadge, UndoLink, keyDateClass } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
-import { ConfirmDialog, GalleryDialog, KeyDateDialog, LocationDialog } from "./setupForms.tsx";
+import { ConfirmDialog, GalleryDialog, KeyDateDialog, LocationDialog, RenameTemplateDialog } from "./setupForms.tsx";
+import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
+
+/** A phase's usual length in plain words: "about 6 weeks", or days when it's shorter than a week. */
+const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
 
 type Confirm = { title: string; body: string; action: string; run(): void };
 
@@ -21,6 +25,8 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const [gal, setGal] = useState<{ gallery?: Gallery; locationId?: string }>();
   const [confirm, setConfirm] = useState<Confirm>();
   const [kd, setKd] = useState<KeyDate | "new">();
+  const [renaming, setRenaming] = useState<PlanTemplate>();
+  const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
   const keyDates = useMemo(() => [...data.keyDates].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name)), [data.keyDates]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const programmes = useMemo(() => new Map(data.projects.map((p) => [p.id, planProject(p, ix, today)])), [data, ix, today]);
@@ -160,6 +166,52 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         ) : <p className="gp-empty">No key dates yet.</p>}
       </section>
 
+      <h2 className="gp-page-sub gp-settings-section" id="templates">Plan templates</h2>
+      <section className="gp-panel gp-panel-flush" aria-labelledby="templates">
+        {templates.length ? (
+          <Table size="small" className="gp-table" aria-label="Plan templates">
+            <TableHeader><TableRow>
+              <TableHeaderCell>Name</TableHeaderCell>
+              <TableHeaderCell>Phases</TableHeaderCell>
+              <TableHeaderCell className="gp-col-actions"><span className="gp-sr">Actions</span></TableHeaderCell>
+            </TableRow></TableHeader>
+            <TableBody>
+              {templates.map((t) => {
+                const plan = readTemplate(t);
+                return (
+                  <TableRow key={t.id}>
+                    <TableCell><span className="gp-cell-main">{t.name}</span></TableCell>
+                    <TableCell>
+                      <details className="gp-tpl">
+                        <summary>{describeTemplate(plan)}</summary>
+                        <ul>
+                          {plan.phases.map((ph) => (
+                            <li key={ph.type}>
+                              <b>{ph.name}</b> <span className="gp-muted">{PHASE_TYPE_LABEL[ph.type] !== ph.name ? `${PHASE_TYPE_LABEL[ph.type]} · ` : ""}{about(ph.days)}{ph.approver ? ` · ${ph.approver}` : ""}</span>
+                              {ph.requirements.length > 0 && <ul>{ph.requirements.map((r) => <li key={r}>{r}</li>)}</ul>}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </TableCell>
+                    <TableCell>
+                      {admin && (
+                        <div className="gp-actions-cell">
+                          <Button size="small" icon={<Edit16Regular />} onClick={() => setRenaming(t)}>Rename</Button>
+                          <Tooltip content={`Delete ${t.name}`} relationship="label">
+                            <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => askRemove(`Delete ${t.name}?`, removeTemplate(t), `Deleted ${t.name}`)} />
+                          </Tooltip>
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        ) : <p className="gp-empty">No templates yet. Build a project's phases on the roadmap, then choose Save as template.</p>}
+      </section>
+
       <footer className="gp-page-foot">
         <span>{saveText(ctx.save)}</span>
         <UndoLink ctx={ctx} />
@@ -168,6 +220,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 
       {loc && <LocationDialog ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}
       {gal && <GalleryDialog ctx={ctx} gallery={gal.gallery} locationId={gal.locationId} onCancel={() => setGal(undefined)} />}
+      {renaming && <RenameTemplateDialog ctx={ctx} template={renaming} onCancel={() => setRenaming(undefined)} />}
       {kd && <KeyDateDialog ctx={ctx} keyDate={kd === "new" ? undefined : kd} onCancel={() => setKd(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
     </div>

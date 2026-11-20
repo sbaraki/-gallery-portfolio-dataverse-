@@ -3,8 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
-import { ProjectType } from "../src/domain/choices.ts";
+import { buildAxis, buildModel, CHAR_PX, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
+import { PhaseType, ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-18";
@@ -36,14 +36,14 @@ test("fitLabel: the longest wording that fits, else nothing", () => {
   assert.equal(fitLabel(["Nov"], 5), "");
 });
 
-test("axis: every zoom shows fiscal quarters, then calendar, then its finest division; cells tile the scale", () => {
+test("axis: every zoom shows fiscal quarters first, then its divisions; cells tile the scale", () => {
   for (const z of ["day", "month", "quarter", "year"] as Zoom[]) {
     const s = scale(z), a = buildAxis(s, z);
     for (const row of a.rows) {
       assert.equal(row[0].x, 0, `${z}: first cell starts at the left edge`);
       assert.equal(row[row.length - 1].x + row[row.length - 1].width, s.width, `${z}: last cell ends at the right edge`);
       for (let i = 1; i < row.length; i++) assert.equal(row[i].x, row[i - 1].x + row[i - 1].width, `${z}: no gaps or overlaps`);
-      for (const c of row) assert.ok(c.title.length > 0 && c.label.length * 6.2 + 6 <= c.width + 0.01, `${z}: "${c.label}" fits ${c.width}px`);
+      for (const c of row) assert.ok(c.title.length > 0 && c.label.length * CHAR_PX + 6 <= c.width + 0.01, `${z}: "${c.label}" fits ${c.width}px`);
     }
     // 2026-10-01 → 2027-02-01: fiscal Q3 (Oct–Dec) and Q4 (Jan–Mar) of FY 2026-27.
     assert.deepEqual(a.rows[0].map((c) => c.start), ["2026-10-01", "2027-01-01"], z);
@@ -54,7 +54,7 @@ test("axis: every zoom shows fiscal quarters, then calendar, then its finest div
 
 test("axis: day zoom — fiscal quarter in full, month and year, each day; weekends shaded, Mondays major", () => {
   const a = buildAxis(scale("day"), "day");
-  assert.equal(a.rows[0][0].label, "Q3 · FY 2026-27 · Oct–Dec");
+  assert.equal(a.rows[0][0].label, "Q3 · FY 2026-27", "the quarter and its year: the months are in the row below");
   assert.equal(a.rows[1].find((c) => c.start === "2026-11-01")?.label, "November 2026");
   const day = a.rows[2].find((c) => c.start === "2026-11-18")!;
   assert.equal(day.label, "18");
@@ -78,11 +78,11 @@ test("axis: month zoom — months with their year, weeks from Monday", () => {
   assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Week"]);
 });
 
-test("axis: quarter and year zoom — calendar years, then months; a new fiscal year draws the strongest line", () => {
+test("axis: quarter and year zoom — fiscal quarters over months; calendar years and a new fiscal year still draw lines", () => {
   const wide = makeScale(["2026-02-01", "2028-05-01"], "quarter");
   const q = buildAxis(wide, "quarter");
-  assert.deepEqual(q.rows[1].map((c) => c.label), ["2026", "2027", "2028"]);
-  assert.equal(q.rows[2].find((c) => c.start === "2026-11-01")?.label, "Nov");
+  assert.equal(q.rows.length, 2, "no calendar-year row: the fiscal row already names the year");
+  assert.equal(q.rows[1].find((c) => c.start === "2026-11-01")?.label, "Nov");
   assert.equal(q.lines.find((l) => l.day === "2026-04-01")?.kind, "fiscal");
   assert.equal(q.lines.find((l) => l.day === "2027-01-01")?.kind, "year");
   assert.equal(q.lines.find((l) => l.day === "2026-07-01")?.kind, "major", "fiscal Q2 starts");
@@ -91,8 +91,8 @@ test("axis: quarter and year zoom — calendar years, then months; a new fiscal 
   const q1 = y.rows[0].find((c) => c.start === "2027-04-01")!;
   assert.match(q1.label, /FY/, "a narrow Q1 still names its fiscal year");
   assert.equal(y.rows[0].find((c) => c.start === "2027-07-01")?.label, "Q2");
-  assert.equal(y.rows[2].find((c) => c.start === "2027-05-01")?.label, "M");
-  assert.deepEqual(y.names, ["Fiscal (Apr–Mar)", "Year", "Month"]);
+  assert.equal(y.rows[1].find((c) => c.start === "2027-05-01")?.label, "M");
+  assert.deepEqual(y.names, ["Fiscal (Apr–Mar)", "Month"]);
 });
 
 test("scale: a minimum width stretches the end so the chart fills its frame; never shrinks it", () => {
@@ -127,8 +127,23 @@ test("buildModel: sites → galleries → project programmes; the focus filters 
   const expanded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), focus: "all" });
   const pi = expanded.rows.findIndex((r) => r.kind === "project" && (r as { key: string }).key === "prj:prj-408");
   assert.ok(pi >= 0, "the exhibition project is a row on the roadmap");
-  assert.deepEqual(expanded.rows.slice(pi + 1, pi + 7).map((r) => r.kind), ["phase", "phase", "phase", "phase", "phase", "run"],
-    "an expanded exhibition shows its four development phases, deinstall and the public run");
+  assert.deepEqual(expanded.rows.slice(pi + 1, pi + 7).map((r) => r.kind), ["phase", "phase", "phase", "phase", "run", "phase"],
+    "an expanded exhibition shows its four development phases, the public run, then deinstall (after the run closes)");
+  const last = expanded.rows[pi + 6];
+  assert.ok(last.kind === "phase" && last.plan.phase.type === PhaseType.Deinstall);
+
+  // Admins see the phases a project is missing as empty rows to draw on; a project with none is always open.
+  const ix = data.phases.findIndex((p) => p.projectId === "prj-408" && p.type === PhaseType.ContentDevelopment);
+  const gap = { ...data, phases: data.phases.filter((_, i) => i !== ix) };
+  const slots = buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), focus: "all", slots: true });
+  const si = slots.rows.findIndex((r) => r.kind === "project" && r.key === "prj:prj-408");
+  assert.deepEqual(slots.rows.slice(si + 1, si + 7).map((r) => r.kind), ["phase", "slot", "phase", "phase", "run", "phase"]);
+  assert.equal(buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), focus: "all" }).rows.filter((r) => r.kind === "slot").length, 0, "no empty rows for viewers");
+  const bare = { ...data, phases: data.phases.filter((p) => p.projectId !== "prj-e214") };
+  const b = buildModel(bare, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), focus: "all", slots: true });
+  const bi = b.rows.findIndex((r) => r.key === "prj:prj-e214");
+  assert.ok(b.rows[bi].kind === "project" && b.rows[bi].expanded, "a project with no phases opens by itself");
+  assert.deepEqual(b.rows.slice(bi + 1, bi + 6).map((r) => r.kind), ["slot", "slot", "slot", "slot", "milestone"], "a permanent project is offered no deinstall");
   const run = expanded.rows.find((r) => r.kind === "run")!;
   assert.ok(run.kind === "run" && run.programme.project.id === "prj-408", "run rows carry the project's public dates");
 
@@ -149,7 +164,7 @@ test("the project type, not its dates, decides run vs milestone", () => {
     locations: [{ id: "L", name: "Main" }],
     galleries: [{ id: "G", name: "Gallery", locationId: "L" }],
     projects: [
-      { id: "E", name: "Exhibition missing its closing", galleryId: "G", type: ProjectType.Exhibition, opening: "2026-06-01" },
+      { id: "E", name: "Exhibition missing its closing", galleryId: "G", type: ProjectType.Traveller, opening: "2026-06-01" },
       { id: "P", name: "Permanent with a stray closing", galleryId: "G", type: ProjectType.Permanent, opening: "2026-06-01", closing: "2027-06-01" }
     ],
     phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []

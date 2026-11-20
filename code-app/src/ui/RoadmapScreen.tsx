@@ -10,15 +10,15 @@ import { clearPersistedUndo, tempId } from "../data/store.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, type Focus, type Zoom } from "../domain/roadmap.ts";
 import { decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import { saveMilestone } from "../domain/setup.ts";
-import { GateStatus } from "../domain/choices.ts";
+import { placePhase, saveMilestone } from "../domain/setup.ts";
+import { GateStatus, PHASE_TYPE_LABEL } from "../domain/choices.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
 import { GateMark } from "./GateMark.tsx";
 import { UndoLink } from "./bits.tsx";
-import { ConfirmDialog } from "./setupForms.tsx";
+import { ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
 import { escapeClosesPanel } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
@@ -55,6 +55,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const [resetting, setResetting] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState<string>();
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
   // The project column's width: the viewer's own (remembered per browser) on wide screens, the stylesheet's otherwise.
   const [outlinePref, setOutlinePref] = useState<number | undefined>(initialOutline);
@@ -75,7 +76,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return () => ro.disconnect();
   }, [outline, active]);
 
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus, minWidth: chartWidth }), [data, today, zoom, collapsed, expanded, focus, chartWidth]);
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, focus, minWidth: chartWidth, slots: canEdit }),
+    [data, today, zoom, collapsed, expanded, focus, chartWidth, canEdit]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   // Dragging on the chart runs the same rules as the side panel: refusals explain themselves, cascades are applied.
   const edit = useMemo<TimelineEdit | undefined>(() => {
@@ -91,6 +93,11 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       gate: (pl, p, date) => run(`${pl.gate!.label ?? pl.gate!.name} moved to ${fmtDay(date)}`,
         setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)),
       milestone: (pl, m, date) => run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId)),
+      place: (p, type, start, end) => {
+        const out = placePhase(p.project, data, type, start, end, tempId);
+        const added = out.ok ? out.creates[0]?.record : undefined;
+        run(added ? `${PHASE_TYPE_LABEL[type]} added · ${fmtRange(String(added.start), String(added.end))}` : `${PHASE_TYPE_LABEL[type]} added`, out);
+      },
       run: (p, opening, closing) => {
         const pr = p.project;
         if (closing && closing < opening) { ctx.toast("The run would close before it opens.", "warning"); return; }
@@ -100,7 +107,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         });
       }
     };
-  }, [canEdit, ctx, ix]);
+  }, [canEdit, ctx, ix, data]);
   const agenda = useMemo(() => decisionsDue(model.programmes), [model]);
 
   const scrolled = useRef(false);
@@ -124,6 +131,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       if (projectId) setExpanded((e) => (e.has(projectId) ? e : new Set([...e, projectId])));
     }
   }, [data]);
+  // A record selected under its temporary id (a project just created) follows it to the id Dataverse issues.
+  useEffect(() => {
+    if (!selection) return;
+    const list = selection.type === "project" ? data.projects : selection.type === "phase" ? data.phases : selection.type === "gate" ? data.gates : data.galleries;
+    if (list.some((x) => x.id === selection.id)) return;
+    const real = ctx.resolveId(selection.id);
+    if (real !== selection.id) setSelection({ ...selection, id: real });
+  }, [data, selection, ctx]);
   useEffect(() => {
     selectionRef.current = selection;
     if (!selection && openerRef.current?.isConnected) { openerRef.current.focus?.(); openerRef.current = null; }
@@ -160,7 +175,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <Details data={data} ix={ix} programmes={model.programmes} selection={selection} today={today} canEdit={canEdit}
           onSelect={select} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
           onDecide={(plan, programme) => setDeciding({ plan, programme })}
-          onOpenProject={(id) => ctx.go({ view: "project", id, tab: "overview" })} />
+          onOpenProject={(id) => ctx.go({ view: "project", id, tab: "overview" })}
+          onSaveTemplate={(id) => setSavingTemplate(id)} />
       </DrawerBody>
     </Drawer>
   );
@@ -225,6 +241,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         (ctx.source.adapter as { reset?: () => void }).reset?.();
         location.reload();
       }} />}
+      {savingTemplate && data.projects.some((p) => p.id === savingTemplate) && (
+        <SaveTemplateDialog ctx={ctx} project={data.projects.find((p) => p.id === savingTemplate)!} onCancel={() => setSavingTemplate(undefined)} />
+      )}
       {deciding && (
         <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={ctx.user ?? "Exhibitions committee"}
           onCancel={() => setDeciding(undefined)}

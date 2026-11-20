@@ -1,9 +1,10 @@
 /** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
 import { Tooltip } from "@fluentui/react-components";
-import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
+import { Add16Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { KEY_DATE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
-import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
+import { KEY_DATE_TYPE_LABEL, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
+import { DEFAULT_WORKDAYS } from "../domain/setup.ts";
 import { buildAxis, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
@@ -18,6 +19,8 @@ export interface TimelineEdit {
   gate(pl: PhasePlan, p: Programme, date: ISODay): void;
   milestone(pl: PhasePlan, m: Milestone, date: ISODay): void;
   run(p: Programme, opening: ISODay, closing?: ISODay): void;
+  /** Add a missing phase: as drawn (start and end), or at its usual length from a click (start only). */
+  place(p: Programme, type: number, start: ISODay, end?: ISODay): void;
 }
 
 /* ------------------------------------------------------------- dragging */
@@ -110,7 +113,9 @@ interface Props {
   onOutline(px: number | undefined): void;
 }
 
-const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, run: 34, milestone: 30, project: 52 };
+/** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
+const AXIS_ROW = 24, AXIS_PAD = 4;
+const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, slot: 32, run: 34, milestone: 30, project: 52 };
 
 export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
   const { scale, rows } = model;
@@ -196,14 +201,14 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
-        <div className="gp-tl-head" role="row">
+        <div className="gp-tl-head" role="row" style={{ "--gp-axis-rows": axis.rows.length } as CSSProperties}>
           <div className="gp-tl-corner" role="columnheader">
             <span className="gp-corner-title" >Projects</span>
             <span className="gp-corner-rows" aria-hidden="true">{axis.names.map((n) => <span key={n}>{n}</span>)}</span>
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             {axis.rows.map((cells, r) => (
-              <div key={r} className={"gp-axis-row is-r" + r} aria-label={axis.names[r]}>
+              <div key={r} className={"gp-axis-row is-r" + r + (r === axis.rows.length - 1 ? " is-last" : "")} style={{ top: AXIS_PAD + r * AXIS_ROW }} aria-label={axis.names[r]}>
                 {cells.map((c) => (
                   <span key={c.start} className={c.major ? "is-major" : undefined} style={{ left: c.x, width: c.width }} title={c.title}>
                     {c.label && <b>{c.label}</b>}
@@ -220,7 +225,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
               );
             })}
             <i className="gp-today gp-today-head" style={{ left: todayX }} aria-hidden="true" />
-            <div className="gp-today-flag" style={{ left: todayX }}>Today</div>
+            <div className="gp-today-flag" style={{ left: todayX, top: AXIS_PAD + (axis.rows.length - 1) * AXIS_ROW + 4 }}>Today</div>
           </div>
         </div>
         <div className="gp-tl-body" style={{ minHeight: height }}>
@@ -329,7 +334,6 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
         <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
-              <span className="gp-seq">{pl.index + 1}</span>
               <span className="gp-phase-name">{pl.phase.name}</span>
               {pl.locked && <Tooltip content={`Waits on ${pl.waitsOn?.label ?? "the previous gate"}`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Started before its gate" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
@@ -339,6 +343,25 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
           <div className="gp-chart" role="gridcell">
             <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection}
               linkAcrossRun={!!prevPlan && gateUnlocks(prevPlan, row.programme)?.kind === "opening"} />
+          </div>
+        </div>
+      );
+    }
+    case "slot": {
+      const label = PHASE_TYPE_LABEL[row.type] ?? "Phase";
+      const p = row.programme;
+      return (
+        <div className="gp-row gp-row-slot" style={style} {...aria}>
+          <div className="gp-cell" role="rowheader">
+            {api ? (
+              <button className="gp-namebtn gp-indent gp-slot-btn" onClick={() => api.edit.place(p, row.type, today)}
+                aria-label={`Add ${label} to ${p.project.name}`}>
+                <Add16Regular /><span>{label}</span>
+              </button>
+            ) : <span className="gp-indent gp-slot-btn"><span>{label}</span></span>}
+          </div>
+          <div className="gp-chart" role="gridcell">
+            {api && <DrawSurface scale={scale} label={label} onDraw={(a, b) => api.edit.place(p, row.type, a, b)} />}
           </div>
         </div>
       );
@@ -458,7 +481,10 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
       {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
       {pr.opening && runEndDay && (
         <span className={"gp-seg gp-seg-run" + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")}
-          style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }} />
+          style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }}
+          title={`${pr.name} · ${pr.closing ? `Open ${fmtRange(pr.opening, pr.closing)}` : `Opens ${fmtDay(pr.opening)}`}`}>
+          <span className="gp-seg-name">{pr.name}</span>
+        </span>
       )}
       {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} top={25} />)}
       {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
@@ -478,6 +504,58 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
   );
 }
 
+/**
+ * An empty stretch of a row to draw a phase on, Gantt-style: press and drag across the days it should take, or
+ * click to place it at its usual length from that day. Escape cancels a drag. The rules decide whether it fits.
+ */
+function DrawSurface({ scale, label, onDraw }: { scale: Scale; label: string; onDraw(start: ISODay, end?: ISODay): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [band, setBand] = useState<{ a: ISODay; b: ISODay }>();
+  const dayAt = (clientX: number): ISODay => {
+    const left = ref.current?.getBoundingClientRect().left ?? 0;
+    return addDays(scale.start, Math.max(0, Math.floor((clientX - left) / scale.pxPerDay)));
+  };
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const x0 = e.clientX, a = dayAt(e.clientX);
+    let moved = false, b = a;
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.abs(ev.clientX - x0) < 4) return;
+      moved = true;
+      b = dayAt(ev.clientX);
+      setBand({ a, b });
+    };
+    const finish = (commit: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", key, true);
+      document.body.classList.remove("gp-drawing");
+      setBand(undefined);
+      if (!commit) return;
+      if (moved) onDraw(a < b ? a : b, a < b ? b : a);
+      else onDraw(a);
+    };
+    const up = () => finish(true);
+    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); finish(false); } };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("keydown", key, true);
+    document.body.classList.add("gp-drawing");
+  };
+  const lo = band ? (band.a < band.b ? band.a : band.b) : undefined, hi = band ? (band.a < band.b ? band.b : band.a) : undefined;
+  return (
+    <div ref={ref} className="gp-draw" onPointerDown={down} title={`Drag to draw ${label} · click to place it`} aria-hidden="true">
+      {lo && hi && (
+        <span className="gp-draw-band" style={{ left: scale.x(lo), width: Math.max(4, scale.x(addDays(hi, 1)) - scale.x(lo)) }}>
+          <span>{fmtRange(lo, hi)}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
 
@@ -486,7 +564,15 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
 }) {
   const api = useDragApi();
   const end = barEnd(pl);
-  if (!pl.forecastStart || !end) return null;
+  if (!pl.forecastStart || !end) {
+    // An undated phase is drawn like a missing one: drag its dates, or click for its usual length.
+    if (!api || (pl.gate && pl.assessment?.open)) return null;
+    const ph = pl.phase;
+    return <DrawSurface scale={scale} label={ph.name} onDraw={(a, b) => {
+      const s0 = rollForward(a);
+      api.edit.phase(pl, programme, s0, b ?? addWorkdays(s0, (DEFAULT_WORKDAYS[ph.type ?? 0] ?? 20) - 1));
+    }} />;
+  }
   const ph = pl.phase;
   // A phase whose gate has passed is history: its dates are the record. Undated phases are set in the side panel.
   const movable = !!api && !!ph.start && !!ph.end && !(pl.gate && pl.assessment?.open);

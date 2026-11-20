@@ -76,7 +76,8 @@ if (!quick) {
     const ops = JSON.parse(readFileSync(opsFile, "utf8")).operations;
     const model = JSON.parse(readFileSync(join(root, "schema", "model.json"), "utf8"));
     const columns = model.tables.reduce((n, t) => n + t.attributes.length, 0);
-    const expected = model.choices.length + model.tables.length + columns + model.relationships.length + 1; // + publish
+    const options = model.choices.reduce((n, c) => n + c.options.length, 0);
+    const expected = model.choices.length + 2 * options + model.tables.length + columns + model.relationships.length + 1; // insert + relabel per option, + publish
     assert(ops.length === expected, "expected " + expected + " operations, got " + ops.length);
     return ops.length + " operations";
   });

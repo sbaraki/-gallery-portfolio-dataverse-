@@ -10,7 +10,7 @@ Transport: Dataverse CLI, or the browser bridge when the CLI is blocked — `nod
 - [ ] `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` — ends with `Done. Created: 26`, then `ensure-solution.ps1` packages everything into the `dataverse-pmo` solution (publisher `muse`)
 - [ ] `.\scripts\seed-data.ps1` — ends with `Done. Created 72 records`
 - [ ] Re-run deploy-schema.ps1: schema operations report SKIP, exit 0 (idempotency check)
-- [ ] `.\scripts\verify-env.ps1 -ExpectOrgId <dev-env-guid>` — all checks PASS (transport, auth, WhoAmI org id, publisher, solution + component count, 12 tables, 12 choices, seed counts)
+- [ ] `.\scripts\verify-env.ps1 -ExpectOrgId <dev-env-guid>` — all checks PASS (transport, auth, WhoAmI org id, publisher, solution + component count, 13 tables, 12 choices, seed counts)
 
 ## 1. Schema verification (10 min)
 
@@ -22,7 +22,7 @@ Transport: Dataverse CLI, or the browser bridge when the CLI is blocked — `nod
 
 ## 2. Code app build (per [code-app-quickstart.md](code-app-quickstart.md))
 
-- [ ] `pac code init` + Dataverse data sources for the 12 tables, app associated with the `dataverse-pmo` solution via `pac code push -s dataversepmo`
+- [ ] `pac code init` + Dataverse data sources for the 13 tables, app associated with the `dataverse-pmo` solution via `pac code push -s dataversepmo`
 - [ ] Gantt landing renders seeded locations → galleries → projects + gate lane; badge **Live · Dataverse**
 - [ ] Record editing round-trips against Dataverse: drag a project bar, create a RAID item, create an expense with two lines and approve it, record a gate decision — press Refresh and each change comes back; the model-driven forms show the same values
 - [ ] With a read-only security role, an edit shows "Couldn't save … access denied (403)" and is rolled back

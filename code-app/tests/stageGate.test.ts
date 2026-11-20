@@ -42,7 +42,7 @@ test("seed: the museum's canonical phases run idea → content → design → im
 });
 
 test("seed: permanents open at a milestone, exhibitions run between opening and closing", () => {
-  const exhibitions = data.projects.filter((p) => p.type === ProjectType.Exhibition);
+  const exhibitions = data.projects.filter((p) => p.type === ProjectType.Traveller);
   const permanents = data.projects.filter((p) => p.type === ProjectType.Permanent);
   assert.equal(exhibitions.length, 4);
   assert.equal(permanents.length, 2);
@@ -363,7 +363,7 @@ test("a gate on the post-run deinstall phase never threatens the opening", () =>
 
 test("forecast pushes keep a phase's exact length even when its recorded end is a weekend day", () => {
   const pf = normalizePortfolio({
-    projects: [{ id: "A", name: "A", galleryId: "G", type: ProjectType.Exhibition, opening: "2027-01-15", closing: "2027-03-15" }],
+    projects: [{ id: "A", name: "A", galleryId: "G", type: ProjectType.Traveller, opening: "2027-01-15", closing: "2027-03-15" }],
     phases: [
       { id: "a1", name: "Idea development", projectId: "A", sequence: 1, start: "2026-08-03", end: "2026-09-30" },
       { id: "a2", name: "Design development", projectId: "A", sequence: 2, start: "2026-10-01", end: "2026-12-12", type: 100000002 }
@@ -385,7 +385,7 @@ test("forecast pushes keep a phase's exact length even when its recorded end is 
 test("data-hygiene warnings: duplicate sequences, inverted runs, dateless exhibitions, stray closings", () => {
   const pf = normalizePortfolio({
     projects: [
-      { id: "X", name: "X", galleryId: "G", type: ProjectType.Exhibition },
+      { id: "X", name: "X", galleryId: "G", type: ProjectType.Traveller },
       { id: "Y", name: "Y", galleryId: "G", type: ProjectType.Permanent, opening: "2026-08-01", closing: "2027-08-01" }
     ],
     phases: [
@@ -401,7 +401,7 @@ test("data-hygiene warnings: duplicate sequences, inverted runs, dateless exhibi
   const wy = planProject(pf.projects[1], ix, TODAY).warnings;
   assert.ok(wy.some((w) => /Permanent projects don't close/.test(w)), "permanent with a closing called out");
   const pfInverted = normalizePortfolio({
-    projects: [{ id: "Z", name: "Z", galleryId: "G", type: ProjectType.Exhibition, opening: "2026-11-30", closing: "2026-09-15" }],
+    projects: [{ id: "Z", name: "Z", galleryId: "G", type: ProjectType.Traveller, opening: "2026-11-30", closing: "2026-09-15" }],
     phases: [], gates: []
   });
   const wz = planProject(pfInverted.projects[0], indexPortfolio(pfInverted), TODAY).warnings;

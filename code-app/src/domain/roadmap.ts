@@ -1,5 +1,5 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
-import { ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
+import { PHASE_ORDER, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
 import { addDays, addMonths as addCalendarMonths, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
 import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
@@ -53,17 +53,17 @@ export interface AxisCell { start: ISODay; end: ISODay; x: number; width: number
 /** A gridline down the chart. Strongest first: fiscal-year start, calendar-year start, a header boundary, a fine division. */
 export interface AxisLine { day: ISODay; x: number; kind: "fiscal" | "year" | "major" | "minor" }
 export interface Axis {
-  /** Fiscal quarters · calendar months or years · the finest division the zoom can label. */
-  rows: [AxisCell[], AxisCell[], AxisCell[]];
+  /** Fiscal quarters, then what the zoom needs under them: month and day/week up close, months further out. */
+  rows: AxisCell[][];
   /** What each row counts, for the corner. */
-  names: [string, string, string];
+  names: string[];
   lines: AxisLine[];
   /** Saturday–Sunday spans, when the zoom is close enough to show them. */
   weekends: { x: number; width: number }[];
 }
 
-/** Approximate width of an 11px label: average glyph plus the cell's padding. Errs wide so labels never collide. */
-const CHAR_PX = 6.2, PAD_PX = 6;
+/** Approximate width of a 12px label: average glyph plus the cell's padding. Errs wide so labels never collide. */
+export const CHAR_PX = 6.8, PAD_PX = 6;
 export const fitLabel = (candidates: string[], width: number): string =>
   candidates.find((c) => c.length * CHAR_PX + PAD_PX <= width) ?? "";
 
@@ -99,13 +99,14 @@ function spans(scale: Scale, first: ISODay, next: (d: ISODay) => ISODay,
 }
 
 /**
- * The header: three rows whose detail follows the zoom, and the gridlines they imply.
+ * The header: rows whose detail follows the zoom, and the gridlines they imply. Nothing is said twice: the fiscal
+ * row names the quarter and its year, and the rows under it divide it.
  *   day      fiscal quarter · month and year · day (weekends shaded)
  *   month    fiscal quarter · month and year · week from Monday (weekends shaded)
- *   quarter  fiscal quarter · calendar year  · month
- *   year     fiscal quarter · calendar year  · month (initial)
- * Fiscal quarters label themselves as fully as their width allows ("Q3 · FY 2026-27 · Oct–Dec" down to "Q3");
- * a Q1 too narrow for both shows its fiscal year instead, so every fiscal year stays named.
+ *   quarter  fiscal quarter · month
+ *   year     fiscal quarter · month (initial)
+ * Fiscal quarters label themselves as fully as their width allows ("Q3 · FY 2026-27" down to "Q3"); a Q1 too
+ * narrow for both shows its fiscal year instead, so every fiscal year stays named. Calendar years still draw lines.
  */
 export function buildAxis(scale: Scale, zoom: Zoom): Axis {
   const last = (e: ISODay) => addDays(e, -1);
@@ -113,9 +114,8 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
 
   const fiscal = spans(scale, fiscalQuarterStart(scale.start), (d) => addMonths(d, 3), (s, e) => {
     const fy = fiscalYearOf(s), q = fiscalQuarterOf(s);
-    const months = `${MONTHS[+s.slice(5, 7) - 1]}–${MONTHS[+last(e).slice(5, 7) - 1]}`;
     // Same levels for every quarter; at the narrowest, Q1 names its fiscal year rather than "Q1".
-    const labels = [`Q${q} · ${fiscalLabel(fy)} · ${months}`, `Q${q} · ${fiscalLabel(fy)}`, `Q${q} ${fiscalLabel(fy, true)}`,
+    const labels = [`Q${q} · ${fiscalLabel(fy)}`, `Q${q} ${fiscalLabel(fy, true)}`,
       q === 1 ? fiscalLabel(fy, true) : `Q${q}`, `Q${q}`];
     return { labels, title: `Q${q} of fiscal ${fiscalLabel(fy)} · ${range(s, e)}`, major: q === 1 };
   });
@@ -164,8 +164,8 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
   }
 
   return {
-    rows: [fiscal, calendar, fine],
-    names: ["Fiscal (Apr–Mar)", close ? "Month" : "Year", zoom === "day" ? "Day" : zoom === "month" ? "Week" : "Month"],
+    rows: close ? [fiscal, calendar, fine] : [fiscal, fine],
+    names: close ? ["Fiscal (Apr–Mar)", "Month", zoom === "day" ? "Day" : "Week"] : ["Fiscal (Apr–Mar)", "Month"],
     lines: [...lines.values()].sort((a, b) => a.day.localeCompare(b.day)),
     weekends
   };
@@ -178,6 +178,8 @@ export type Row =
   | { kind: "gallery"; key: string; gallery: Gallery; projects: number; start?: ISODay }
   | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean }
   | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
+  /** A phase the project doesn't have yet: an empty row an admin draws it on. */
+  | { kind: "slot"; key: string; type: number; programme: Programme }
   | { kind: "run"; key: string; programme: Programme }
   | { kind: "milestone"; key: string; programme: Programme };
 
@@ -232,7 +234,13 @@ export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> 
   return out;
 }
 
-export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; focus: Focus; minWidth?: number }): Model {
+/**
+ * The roadmap's rows. An expanded project lists its phases in order, then its public run (or opening), then
+ * Deinstall — which follows the run. With `slots` (admins), the phases it is missing appear as empty rows in their
+ * place, to be drawn on; a permanent project, which has no run to take down, is offered no Deinstall.
+ * A project with no phases yet is always shown expanded, so its empty rows are there to draw on.
+ */
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; focus: Focus; minWidth?: number; slots?: boolean }): Model {
   const ix = indexPortfolio(data);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
@@ -268,18 +276,32 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
       for (const programme of entry.projects) {
         shown++;
         const project = programme.project;
-        const expanded = opts.expanded.has(project.id);
+        const expanded = opts.expanded.has(project.id) || programme.phases.length === 0;
         rows.push({ kind: "project", key: "prj:" + project.id, summary: summaries.get(project.id)!, programme, gallery: g, expanded });
         for (const d of [project.start, project.end]) if (d) dates.push(d);
         if (!expanded) continue;
-        for (const plan of programme.phases) {
+        const permanent = project.type === ProjectType.Permanent;
+        const phaseRows = (types: number[]) => {
+          for (const t of types) {
+            const plan = programme.phases.find((pl) => pl.phase.type === t);
+            if (plan) {
+              rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme });
+              for (const d of [plan.phase.start, plan.phase.end, plan.gateForecast]) if (d) dates.push(d);
+            } else if (opts.slots && !(permanent && t === PhaseType.Deinstall)) {
+              rows.push({ kind: "slot", key: `slot:${project.id}:${t}`, type: t, programme });
+            }
+          }
+        };
+        // Phases outside the canonical set (legacy rows) keep their place before the run.
+        for (const plan of programme.phases.filter((pl) => !PHASE_ORDER.includes(pl.phase.type ?? -1))) {
           rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme });
-          for (const d of [plan.phase.start, plan.phase.end, plan.gateForecast]) if (d) dates.push(d);
         }
+        phaseRows(PHASE_ORDER.filter((t) => t !== PhaseType.Deinstall));
         // The type decides the row, not the dates: an exhibition runs (closing missing -> open-ended via runEnd);
         // a permanent project has only its opening milestone.
-        if (project.opening && project.type === ProjectType.Permanent) rows.push({ kind: "milestone", key: "ms:" + project.id, programme });
+        if (project.opening && permanent) rows.push({ kind: "milestone", key: "ms:" + project.id, programme });
         else if (project.opening) rows.push({ kind: "run", key: "run:" + project.id, programme });
+        phaseRows([PhaseType.Deinstall]);
         if (project.opening) dates.push(project.opening);
         if (project.closing) dates.push(project.closing);
       }

@@ -87,6 +87,12 @@ export interface KeyDate {
   id: string; name: string; type?: number; start?: ISODay; end?: ISODay;
 }
 
+/** A reusable phase plan a planner saved (the `muse_plantemplates` table). `body` is the plan as JSON:
+ *  domain/templates.ts reads and writes it. */
+export interface PlanTemplate {
+  id: string; name: string; body?: string;
+}
+
 export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
@@ -100,11 +106,12 @@ export interface Portfolio {
   expenses: Expense[];
   expenseLines: ExpenseLine[];
   keyDates: KeyDate[];
+  templates: PlanTemplate[];
 }
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates"
+  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

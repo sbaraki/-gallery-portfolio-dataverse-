@@ -11,7 +11,10 @@ export const ExpenseStatus = { Submitted: 100000000, InReview: 100000001, Approv
 /** What a project is. Almost every project in the programme is an exhibition. */
 /** What a key date marks on the roadmap. */
 export const KeyDateType = { Closure: 100000000, Holiday: 100000001, SpecialEvent: 100000002, Other: 100000003 } as const;
-export const ProjectType = { Exhibition: 100000000, Permanent: 100000001 } as const;
+/** Traveller was "Exhibition" (same value): a show with a public run. Only a permanent project has no closing. */
+export const ProjectType = { Traveller: 100000000, Permanent: 100000001, Capital: 100000002, Other: 100000003 } as const;
+/** The order project types are offered in. */
+export const PROJECT_TYPE_ORDER: number[] = [ProjectType.Traveller, ProjectType.Capital, ProjectType.Permanent, ProjectType.Other];
 /** The museum's canonical phases, in order. The public run is not a phase: it is the project's opening→closing.
  *  A permanent project has no run — its single opening milestone is the last gate + the opening date. */
 export const PhaseType = {
@@ -59,7 +62,7 @@ export const RAID_STATUS_LABEL: Record<number, string> = {
 };
 export const PRIORITY_LABEL: Record<number, string> = { [Priority.High]: "High", [Priority.Medium]: "Medium", [Priority.Low]: "Low" };
 export const PROJECT_TYPE_LABEL: Record<number, string> = {
-  [ProjectType.Exhibition]: "Exhibition", [ProjectType.Permanent]: "Permanent"
+  [ProjectType.Traveller]: "Traveller", [ProjectType.Permanent]: "Permanent", [ProjectType.Capital]: "Capital", [ProjectType.Other]: "Other"
 };
 export const PHASE_TYPE_LABEL: Record<number, string> = {
   [PhaseType.IdeaDevelopment]: "Idea development", [PhaseType.ContentDevelopment]: "Content development",

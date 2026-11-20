@@ -1,21 +1,21 @@
-/** Setup dialogs: new project (with its phase plan), project details, phases, gates, sites and galleries.
+/** Setup dialogs: new project (optionally from a plan template), project details, phases, gates, sites and galleries.
  *  The rules (domain/setup.ts, domain/stageGate.ts) decide; these dialogs show their refusals and warnings live. */
 import {
-  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
   MessageBarBody, Option, OptionGroup, Textarea
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  KEY_DATE_TYPE_LABEL, KeyDateType, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL
+  KEY_DATE_TYPE_LABEL, KeyDateType, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
-import { fmtDay } from "../domain/dates.ts";
+import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  DEFAULT_FORUM, addPhase, checkPlan, createProject, defaultTypes, draftPlan, gateLabel, isGated, removeProject, renamePhase,
-  saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, type PlanRow
+  addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails
 } from "../domain/setup.ts";
+import { describeTemplate, readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
-import type { Gallery, Gate, KeyDate, Location, Portfolio, Project } from "../domain/types.ts";
+import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
 import { useReturnFocus } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Choice } from "./forms.tsx";
@@ -78,31 +78,27 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
   const { data, today } = ctx;
   const [name, setName] = useState("");
   const [gallery, setGallery] = useState(galleryId ?? "");
-  const [type, setType] = useState<number>(ProjectType.Exhibition);
+  const [type, setType] = useState<number>(ProjectType.Traveller);
   const [budget, setBudget] = useState("");
-  const [start, setStart] = useState("");
   const [opening, setOpening] = useState("");
   const [closing, setClosing] = useState("");
-  const [forum, setForum] = useState(DEFAULT_FORUM);
-  const [criteria, setCriteria] = useState(true);
-  const [types, setTypes] = useState<number[]>(() => defaultTypes(ProjectType.Exhibition));
-  /** Rows the planner has edited by hand; untouched rows follow the draft. */
-  const [edits, setEdits] = useState<Record<number, Partial<PlanRow>>>({});
+  /** A saved template to start the phase plan from; none means the phases are drawn on the roadmap. */
+  const [templateId, setTemplateId] = useState("");
+  const [start, setStart] = useState("");
   const [tried, setTried] = useState(false);
   useReturnFocus();
 
-  const draft = useMemo(() => draftPlan({ types, start: start || undefined, opening: opening || undefined, closing: type === ProjectType.Permanent ? undefined : closing || undefined, today }),
-    [types, start, opening, closing, type, today]);
-  const rows: PlanRow[] = draft.map((r) => ({ ...r, ...edits[r.type] }));
-  const input = { name, galleryId: gallery, type, budget: num(budget), opening: opening || undefined,
-    closing: type === ProjectType.Permanent ? undefined : closing || undefined, forum, criteria };
-  const check = checkPlan(rows, input);
+  const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
+  const template = templates.find((t) => t.id === templateId);
+  const plan = useMemo(() => (template ? readTemplate(template) : undefined), [template]);
+  const permanent = type === ProjectType.Permanent;
+  const runClosing = permanent ? undefined : closing || undefined;
+  const rows = useMemo(() => (plan ? templateRows(plan, { start: start || undefined, opening: opening || undefined, closing: runClosing, today }) : []),
+    [plan, start, opening, runClosing, today]);
+  const input = { name, galleryId: gallery, type, budget: num(budget), opening: opening || undefined, closing: runClosing };
   const out = useMemo(() => createProject(input, rows, data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
-    [JSON.stringify(input), JSON.stringify(rows), data]);
-  const edit = (t: number, patch: Partial<PlanRow>) => setEdits((e) => ({ ...e, [t]: { ...e[t], ...patch } }));
-  const toggle = (t: number, on: boolean) => setTypes((ts) => PHASE_ORDER.filter((x) => (x === t ? on : ts.includes(x))));
-  const setKind = (t: number) => { setType(t); setTypes(defaultTypes(t)); setEdits({}); if (t === ProjectType.Permanent) setClosing(""); };
-  const datesEdited = Object.values(edits).some((e) => e.start !== undefined || e.end !== undefined);
+    [JSON.stringify(input), rows, data]);
+  const first = rows.find((r) => r.start)?.start, last = [...rows].reverse().find((r) => r.end)?.end;
 
   const submit = () => {
     setTried(true);
@@ -114,65 +110,108 @@ export function NewProjectDialog({ ctx, galleryId, onCancel, onCreated }: {
 
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
-      <DialogSurface className="gp-dialog gp-dialog-wide">
+      <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
           <DialogBody>
             <DialogTitle>New project</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              {/* Name and budget share a row so the phase plan fits without scrolling on a laptop screen. */}
               <div className="gp-two is-wide-first">
                 <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
                 <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
               </div>
               <div className="gp-two">
                 <GalleryField data={data} value={gallery} onChange={setGallery} />
-                <Choice label="Kind" value={type} options={PROJECT_TYPE_LABEL} onChange={(v) => setKind(v ?? ProjectType.Exhibition)} required />
+                <Choice label="Type" value={type} options={PROJECT_TYPE_LABEL} order={PROJECT_TYPE_ORDER} required
+                  onChange={(v) => { const t = v ?? ProjectType.Traveller; setType(t); if (t === ProjectType.Permanent) setClosing(""); }} />
               </div>
-              <div className="gp-three">
-                <Field label="Start">
-                  <Input type="date" value={start} onChange={(_, d) => setStart(d.value)} />
-                </Field>
-                <Field label="Opens">
-                  <Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} />
-                </Field>
-                {type !== ProjectType.Permanent && (
-                  <Field label="Closes">
-                    <Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} />
-                  </Field>
-                )}
+              <div className="gp-two">
+                <Field label="Opens"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
+                {!permanent && <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>}
               </div>
-              <fieldset className="gp-planedit gp-form-group">
-                <legend>Phases</legend>
-                <div className="gp-planedit-head" aria-hidden="true"><span /><span>Phase</span><span>Start</span><span>End</span></div>
-                {PHASE_ORDER.map((t) => {
-                  const on = types.includes(t);
-                  const r = rows.find((x) => x.type === t);
-                  return (
-                    <div key={t} className={"gp-planedit-row" + (on ? "" : " is-off")}>
-                      <Checkbox checked={on} onChange={(_, d) => toggle(t, !!d.checked)} aria-label={`Include ${PHASE_TYPE_LABEL[t]}`} />
-                      <Input size="small" value={r?.name ?? PHASE_TYPE_LABEL[t]} disabled={!on} aria-label={`${PHASE_TYPE_LABEL[t]} name`}
-                        onChange={(_, d) => edit(t, { name: d.value })}
-                        contentAfter={isGated(t) ? <span className="gp-muted gp-small">{gateLabel(t)}</span> : <span className="gp-muted gp-small">–</span>} />
-                      <Input size="small" type="date" value={r?.start ?? ""} disabled={!on} aria-label={`${PHASE_TYPE_LABEL[t]} start`}
-                        onChange={(_, d) => edit(t, { start: d.value || undefined })} />
-                      <Input size="small" type="date" value={r?.end ?? ""} disabled={!on} aria-label={`${PHASE_TYPE_LABEL[t]} end`}
-                        onChange={(_, d) => edit(t, { end: d.value || undefined })} />
-                    </div>
-                  );
-                })}
-                <div className="gp-planedit-gates">
-                  <Field label="Approver" orientation="horizontal"><Input size="small" value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
-                </div>
-                <div className="gp-planedit-foot">
-                  <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard requirements" />
-                  {datesEdited && <Button size="small" appearance="subtle" onClick={() => setEdits((e) => Object.fromEntries(Object.entries(e).flatMap(([k, v]) => (v.name !== undefined ? [[k, { name: v.name }]] : []))))}>Reset dates</Button>}
-                </div>
-              </fieldset>
-              <Problems reason={out.ok ? undefined : out.reason} warnings={check.reason ? [] : check.warnings} show={tried || !!check.reason} />
+              <div className="gp-two">
+                <Field label="Phases" hint={plan ? describeTemplate(plan) + (first && last ? ` · ${fmtRange(first, last)}` : "") : "Add them on the roadmap"}>
+                  <Dropdown value={template?.name ?? "None"} selectedOptions={[templateId]} onOptionSelect={(_, d) => setTemplateId(d.optionValue ?? "")}>
+                    <Option value="" text="None">None</Option>
+                    {templates.map((t) => <Option key={t.id} value={t.id} text={t.name}>{t.name}</Option>)}
+                  </Dropdown>
+                </Field>
+                {plan && <Field label="Work starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>}
+              </div>
+              <Problems reason={out.ok ? undefined : out.reason} show={tried} />
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
               <Button appearance="primary" type="submit">Create project</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/* ---------------------------------------------------------------- templates */
+
+/** Save a project's plan (phases, lengths, approvers, requirements — not dates) as a new template or over one. */
+export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; project: Project; onCancel(): void }) {
+  const { data } = ctx;
+  const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
+  const [target, setTarget] = useState("");
+  const [name, setName] = useState("");
+  const [tried, setTried] = useState(false);
+  useReturnFocus();
+  const existing = templates.find((t) => t.id === target);
+  const plan = useMemo(() => templateFromProject(project, data), [project, data]);
+  const out = saveTemplate(existing, name, plan, data, tempId);
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(`Template ${name.trim()} saved`, out, "admin"); onCancel(); }}>
+          <DialogBody>
+            <DialogTitle>Save as template</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <p className="gp-muted gp-small">{describeTemplate(plan)} from {project.name}. Dates aren't kept.</p>
+              {templates.length > 0 && (
+                <Field label="Save as">
+                  <Dropdown value={existing ? `Replace ${existing.name}` : "New template"} selectedOptions={[target]}
+                    onOptionSelect={(_, d) => { const id = d.optionValue ?? ""; setTarget(id); setName(templates.find((t) => t.id === id)?.name ?? ""); }}>
+                    <Option value="" text="New template">New template</Option>
+                    {templates.map((t) => <Option key={t.id} value={t.id} text={`Replace ${t.name}`}>Replace {t.name}</Option>)}
+                  </Dropdown>
+                </Field>
+              )}
+              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+              <Problems reason={out.ok ? undefined : out.reason} show={tried || !plan.phases.length} />
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel}>Cancel</Button>
+              <Button appearance="primary" type="submit">Save template</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; template: PlanTemplate; onCancel(): void }) {
+  const [name, setName] = useState(template.name);
+  const [tried, setTried] = useState(false);
+  useReturnFocus();
+  const out = renameTemplate(template, name, ctx.data);
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`Renamed to ${name.trim()}`, out, "admin"); onCancel(); }}>
+          <DialogBody>
+            <DialogTitle>Rename template</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+              <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel}>Cancel</Button>
+              <Button appearance="primary" type="submit">Save</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -187,7 +226,7 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
   const { data } = ctx;
   const [name, setName] = useState(project.name);
   const [gallery, setGallery] = useState(project.galleryId);
-  const [type, setType] = useState<number>(project.type ?? ProjectType.Exhibition);
+  const [type, setType] = useState<number>(project.type ?? ProjectType.Traveller);
   const [status, setStatus] = useState<number | undefined>(project.status);
   const [budget, setBudget] = useState(project.budget !== undefined ? String(project.budget) : "");
   const [progress, setProgress] = useState(project.progress !== undefined ? String(project.progress) : "");
@@ -217,7 +256,7 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
               <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <div className="gp-two">
                 <GalleryField data={data} value={gallery} onChange={setGallery} />
-                <Choice label="Kind" value={type} options={PROJECT_TYPE_LABEL} onChange={(v) => setType(v ?? ProjectType.Exhibition)} required />
+                <Choice label="Type" value={type} options={PROJECT_TYPE_LABEL} order={PROJECT_TYPE_ORDER} onChange={(v) => setType(v ?? ProjectType.Traveller)} required />
               </div>
               <div className="gp-three">
                 <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
@@ -269,11 +308,10 @@ export function AddPhaseDialog({ ctx, project, onCancel }: { ctx: Ctx; project: 
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [criteria, setCriteria] = useState(true);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const out = type === undefined ? { ok: false as const, reason: "Choose a phase type." }
-    : addPhase(project, data, { type, name, start: start || undefined, end: end || undefined, criteria }, tempId);
+    : addPhase(project, data, { type, name, start: start || undefined, end: end || undefined }, tempId);
   const options = Object.fromEntries(missing.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
@@ -290,7 +328,6 @@ export function AddPhaseDialog({ ctx, project, onCancel }: { ctx: Ctx; project: 
                 <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
                 <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
               </div>
-              {type !== undefined && isGated(type) && <Checkbox checked={criteria} onChange={(_, d) => setCriteria(!!d.checked)} label="Add standard requirements" />}
               <Problems reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
             </DialogContent>
             <DialogActions>

@@ -30,6 +30,8 @@ export interface DetailsProps {
   refuse(reason: string): void;
   onDecide(plan: PhasePlan, programme: Programme): void;
   onOpenProject(id: string): void;
+  /** Admins: save this project's plan as a template. */
+  onSaveTemplate?(id: string): void;
 }
 
 const MSG_INTENT = { success: "success", warning: "warning", danger: "error", info: "info", neutral: "info" } as const;
@@ -47,7 +49,7 @@ export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, progr
   }
   if (sel.type === "phase") {
     const f = findPlan(programmes, (pl) => pl.phase.id === sel.id);
-    return { kicker: f ? `Phase ${f.plan.index + 1} · ${f.programme.project.name}` : "Phase", title: f?.plan.phase.name ?? "Phase" };
+    return { kicker: f ? `Phase · ${f.programme.project.name}` : "Phase", title: f?.plan.phase.name ?? "Phase" };
   }
   if (sel.type === "gallery") {
     const g = data.galleries.find((x) => x.id === sel.id);
@@ -57,7 +59,7 @@ export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, progr
   const p = data.projects.find((x) => x.id === sel.id);
   const gallery = data.galleries.find((g) => g.id === p?.galleryId);
   const site = data.locations.find((l) => l.id === gallery?.locationId);
-  const kicker = (p?.type === ProjectType.Permanent ? "Permanent · " : "Exhibition · ") + (site ? `${site.name} · ` : "") + (gallery?.name ?? "");
+  const kicker = (PROJECT_TYPE_LABEL[p?.type ?? ProjectType.Traveller] ?? "Project") + " · " + (site ? `${site.name} · ` : "") + (gallery?.name ?? "");
   return { kicker, title: p?.name ?? "Project" };
 }
 
@@ -318,7 +320,7 @@ function GalleryDetails({ data, programmes, selection, today, onSelect, onOpenPr
 
 /* --------------------------------------------------------------- project */
 
-function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSelect, apply, onOpenProject }: DetailsProps) {
+function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSelect, apply, onOpenProject, onSaveTemplate }: DetailsProps) {
   const pr = data.projects.find((x) => x.id === selection.id);
   const programme = programmes.find((p) => p.project.id === pr?.id);
   const g = pr ? data.galleries.find((x) => x.id === pr.galleryId) : undefined;
@@ -349,7 +351,7 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
           )}
         </Fact>
         <Fact label="Site · gallery">{site ? `${site.name} · ` : ""}{g ? g.name : "—"}</Fact>
-        <Fact label="Status">{PROJECT_TYPE_LABEL[pr.type ?? ProjectType.Exhibition]} · {RECORD_STATUS_LABEL[pr.status ?? 0] ?? "—"} · {pr.progress ?? 0}%</Fact>
+        <Fact label="Status">{PROJECT_TYPE_LABEL[pr.type ?? ProjectType.Traveller]} · {RECORD_STATUS_LABEL[pr.status ?? 0] ?? "—"} · {pr.progress ?? 0}%</Fact>
         <Fact label="Budget">{pr.budget !== undefined ? money(pr.budget) : "—"}</Fact>
         <Fact label="Spending">{money(s.approvedSpend)} committed{s.spend ? ` · ${money(s.spend)} spent` : ""}{s.pendingSpend ? ` · ${money(s.pendingSpend)} in approval` : ""}</Fact>
       </dl>
@@ -361,7 +363,7 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
             {programme.phases.map((pl) => (
               <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === programme.currentGate ? " is-now" : "")}>
                 <button className="gp-step-phase" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
-                  <span className="gp-step-num">{pl.index + 1}</span>
+                  <span className="gp-step-num" aria-hidden="true" />
                   <span><b>{pl.phase.name}</b><span className="gp-muted">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip ? " · late" : ""}</span></span>
                   {pl.locked && <LockClosed16Regular className="gp-lock" />}
                 </button>
@@ -418,7 +420,10 @@ function ProjectDetails({ data, ix, programmes, selection, today, canEdit, onSel
           </div>
         </section>
       )}
-      <div className="gp-actions"><Button appearance={canEdit && dirty ? "secondary" : "primary"} onClick={() => onOpenProject(pr.id)}>Open project</Button></div>
+      <div className="gp-actions">
+        <Button appearance={canEdit && dirty ? "secondary" : "primary"} onClick={() => onOpenProject(pr.id)}>Open project</Button>
+        {canEdit && onSaveTemplate && programme?.phases.length ? <Button onClick={() => onSaveTemplate(pr.id)}>Save as template</Button> : null}
+      </div>
     </div>
   );
 }
