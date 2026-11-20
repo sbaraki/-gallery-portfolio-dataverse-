@@ -56,6 +56,12 @@ $commit = (git rev-parse --short HEAD).Trim()
 if (-not $SkipDevPush) {
   Invoke-Step "DEV: build and push the code app" { Push-Location code-app; try { npm run push } finally { Pop-Location } }
 }
+# `pa app push` rewrites power.config.json (it drops the final newline). Undo a whitespace-only rewrite so the tree
+# stays clean; a real change (new app id, data source) is left for you to review and commit.
+git diff --quiet --ignore-all-space --ignore-blank-lines -- code-app/power.config.json
+if ($LASTEXITCODE -eq 0) { git checkout -q -- code-app/power.config.json }
+else { Write-Warning "code-app/power.config.json changed during the push: review and commit it." }
+$global:LASTEXITCODE = 0
 if ($DevOnly) { Write-Host "`nDEV updated at $commit. Done (-DevOnly)." -ForegroundColor Green; return }
 
 # 3. Version and export.
