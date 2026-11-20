@@ -61,7 +61,7 @@ body { background: #faf9f8; }
   background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
 }
 .gp-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
-.gp-logo { color: var(--gp-brand); font-size: 14px; }
+.gp-logo { height: 20px; width: auto; aspect-ratio: 656 / 414; flex: none; color: #D8272F; margin-top: -2px; }
 .gp-nav { margin-left: 8px; }
 .gp-header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .gp-user { font-size: 12px; color: var(--gp-text2); }

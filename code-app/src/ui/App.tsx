@@ -18,6 +18,7 @@ import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectDialog } from "./setupForms.tsx";
 import { useRoute } from "./route.ts";
 import { useSharedFilter } from "./Filters.tsx";
+import { Logo } from "./Logo.tsx";
 
 export type { Role } from "./ctx.ts";
 
@@ -112,7 +113,7 @@ export function App({ source }: { source: Source }) {
   const header = (
     <header className="gp-header">
       <div className="gp-brand">
-        <span className="gp-logo" aria-hidden="true">◆</span>
+        <Logo className="gp-logo" />
         <span className="gp-appname">Exhibitions Roadmap</span>
       </div>
       <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
