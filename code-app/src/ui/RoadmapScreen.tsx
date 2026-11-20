@@ -5,10 +5,10 @@ import {
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
 } from "@fluentui/react-icons";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clearPersistedUndo, tempId } from "../data/store.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
-import { buildModel, filterOptions, isFiltered, type Zoom } from "../domain/roadmap.ts";
+import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
+import { buildModel, filterOptions, filterPortfolio, isFiltered, type Zoom } from "../domain/roadmap.ts";
 import { decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { placePhase, saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PHASE_TYPE_LABEL } from "../domain/choices.ts";
@@ -128,8 +128,20 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   useEffect(() => {
     if (!active || scrolled.current || !scrollRef.current) return;
     scrolled.current = true;
-    scrollRef.current.scrollLeft = Math.max(0, model.scale.x(today) - scrollRef.current.clientWidth * 0.35);
+    scrollRef.current.scrollLeft = Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35));
   }, [model, today, active]);
+  // A new zoom (or a scale that starts elsewhere) keeps the day in the middle of the chart in the middle, instead of
+  // leaving the scroll offset pointing at a different date.
+  const prevScale = useRef(model.scale);
+  useLayoutEffect(() => {
+    const prev = prevScale.current, next = model.scale, el = scrollRef.current;
+    prevScale.current = next;
+    if (!el || !scrolled.current || (prev.start === next.start && prev.pxPerDay === next.pxPerDay)) return;
+    const col = parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) || 0;
+    const half = Math.max(0, el.clientWidth - col) / 2;
+    const centre = addDays(prev.start, Math.round((el.scrollLeft + half) / prev.pxPerDay));
+    el.scrollLeft = Math.max(0, Math.round(next.x(centre) - half));
+  }, [model.scale]);
 
   const selectionRef = useRef<Selection>(undefined);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -143,8 +155,19 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
           : s.type === "gate" ? data.gates.find((g) => g.id === s.id)?.projectId : undefined;
       if (projectId) setExpanded((e) => (e.has(projectId) ? e : new Set([...e, projectId])));
+      // Something the filter hides (a link from the project page, a new project elsewhere): show it rather than open
+      // a panel for a row that isn't on screen.
+      if (hiddenByFilter(data, filter, s)) { setFilter({}); ctx.toast("Filters cleared to show your selection.", "info"); }
     }
-  }, [data]);
+  }, [data, filter, setFilter, ctx]);
+  // The filter changed under an open panel and now hides what it shows: close the panel rather than show a record
+  // whose row isn't on screen. (Selecting a hidden record clears the filter instead — see select.)
+  const lastFilter = useRef(filter);
+  useEffect(() => {
+    if (lastFilter.current === filter) return;
+    lastFilter.current = filter;
+    if (hiddenByFilter(data, filter, selectionRef.current)) setSelection(undefined);
+  }, [filter, data]);
   // A record selected under its temporary id (a project just created) follows it to the id Dataverse issues.
   useEffect(() => {
     if (!selection) return;
@@ -172,7 +195,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return () => window.removeEventListener("keydown", onKey);
   }, [selection, deciding, active]);
 
-  const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, model.scale.x(today) - scrollRef.current.clientWidth * 0.35), behavior: "smooth" }); };
+  const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: "smooth" }); };
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
   const t = selection ? detailsTitle(selection, data, model.programmes) : undefined;
@@ -275,6 +298,16 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       )}
     </div>
   );
+}
+
+/** Does the filter hide the selected record's row? (A gallery by itself; a project, phase or gate by its project.) */
+function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection): boolean {
+  if (!s || !isFiltered(filter)) return false;
+  const shown = filterPortfolio(data, filter);
+  if (s.type === "gallery") return !shown.galleries.some((g) => g.id === s.id);
+  const projectId = s.type === "project" ? s.id : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
+    : data.gates.find((g) => g.id === s.id)?.projectId;
+  return !!projectId && !shown.projects.some((p) => p.id === projectId);
 }
 
 const ZOOMS: Zoom[] = ["day", "month", "quarter", "year"];

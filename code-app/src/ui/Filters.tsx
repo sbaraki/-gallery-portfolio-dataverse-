@@ -10,8 +10,10 @@ export function Filters({ data, filter, onChange }: { data: Portfolio; filter: R
   const opts = useMemo(() => filterOptions(data, filter), [data, filter]);
   const pick = (label: string, all: string, list: FilterOption[], value: string | undefined, set: (v?: string) => void) => {
     const current = list.find((o) => o.id === value);
+    const text = current?.name ?? all;
     return (
-      <Dropdown size="small" className="gp-filter" listbox={{ className: "gp-filter-list" }} aria-label={label} value={current?.name ?? all}
+      <Dropdown size="small" className="gp-filter" listbox={{ className: "gp-filter-list" }} aria-label={label} value={text}
+        button={{ children: <span className="gp-filter-value" title={text}>{text}</span> }}
         selectedOptions={[value ?? ""]} onOptionSelect={(_, d) => set(d.optionValue || undefined)}>
         <Option value="" text={all}>{all}</Option>
         {list.map((o) => (
@@ -42,8 +44,11 @@ export function useSharedFilter(data: Portfolio | undefined, route: Route): [Roa
     setRaw(clean);
     rememberFilter(clean);
   }, [data]);
-  // A link with a filter, opened while the app is already running.
-  useEffect(() => { if (routeFilter) setFilter(routeFilter); }, [routeFilter]);
+  // A link with a filter, opened while the app is already running — applied only when it differs from the current one,
+  // so a link that repeats the filter (and also opens a record) can't undo a change a screen made in the same moment.
+  useEffect(() => {
+    if (routeFilter && JSON.stringify(data ? cleanFilter(data, routeFilter) : routeFilter) !== JSON.stringify(filter)) setFilter(routeFilter);
+  }, [routeFilter]);
   // The link follows the filter on the screens that use it, without adding history entries or re-running the route.
   useEffect(() => {
     if (route.view !== "roadmap" && route.view !== "portfolio") return;

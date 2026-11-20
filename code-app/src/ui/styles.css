@@ -113,6 +113,8 @@ body { background: #faf9f8; }
 .gp-toolgroup + .gp-toolgroup { padding-left: 8px; border-left: 1px solid var(--gp-line); }
 .gp-zoom.fui-Dropdown { min-width: 112px; }
 .gp-filter.fui-Dropdown { min-width: 140px; max-width: 220px; }
+/* One line, however long the name: the full name is in the list and the tooltip. */
+.gp-filter-value { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gp-filter-list { min-width: 260px; max-width: 360px; }
 .gp-filter-opt { display: flex; flex-direction: column; line-height: 1.25; }
 .gp-filter-opt .gp-muted { font-size: 11px; }
@@ -156,6 +158,13 @@ body { background: #faf9f8; }
 /* The frame fills the space under the toolbar whatever the rows: the chart stretches to its width (the scale is
    widened to fit) and the grid and project column run to its foot. */
 .gp-tl-frame { flex: 1; min-height: 0; display: flex; position: relative; }
+/* The project column sticks to the scroller's edge, but scroll offsets land on fractions of a pixel (display scaling,
+   smooth scrolling), and the scroller's clip then rounds a pixel outward: bars peek out over its left border. A 3px
+   cover along that edge (redrawing the border) hides them. It starts below the rounded corner. */
+.gp-tl-frame::before {
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 0; width: 3px; z-index: 10; pointer-events: none;
+  background: var(--gp-surface); box-shadow: inset 1px 0 0 var(--gp-line);
+}
 .gp-tl {
   flex: 1; min-height: 0; min-width: 0; overflow: auto; background: var(--gp-surface);
   border: 1px solid var(--gp-line); border-radius: 8px 8px 0 0; position: relative;
