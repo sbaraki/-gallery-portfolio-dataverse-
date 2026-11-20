@@ -129,8 +129,8 @@ test("forms: parse typed values, expenses total their lines, cascade summary", (
   dlg.lines.push({ name: "", amount: -5 });
   assert.deepEqual(readForm(d, dlg).lineErrors[2], { name: "Required", amount: "Amount" });
   const edit = formState(d, "expenses", { id: "ex-408i-av" });
-  assert.equal(edit.lines.length, 3, "editing an expense loads its lines");
-  assert.equal(cascadeSummary(d, "projects", "prj-408"), "This also deletes 7 RAID items, 14 expense lines, 9 expenses, 4 gates.");
+  assert.equal(edit.lines.length, 2, "editing an expense loads its lines");
+  assert.equal(cascadeSummary(d, "projects", "prj-408"), "This also deletes 4 RAID items, 5 expense lines, 5 expenses, 4 gates.");
   assert.equal(cascadeSummary(d, "gates", "gate-408-g3"), "");
 });
 
@@ -146,7 +146,7 @@ test("gate decision and criteria round-trip", () => {
   assert.deepEqual(parseCriteria(serializeCriteria(items), g.status), items, "serialize is the inverse of parse");
   const edited = serializeCriteria([{ text: "Signage (final) · installed", state: "pass" }, { text: "  ", state: "pending" }]);
   assert.equal(edited, "Signage final - installed (pass)", "separators and parens in text can't corrupt the memo");
-  assert.equal(criteriaReadiness(items), 40, "2 of 5 criteria met");
+  assert.equal(criteriaReadiness(items), 33, "1 of 3 criteria met");
 });
 
 test("expense approval actions follow the $5,000 threshold", () => {

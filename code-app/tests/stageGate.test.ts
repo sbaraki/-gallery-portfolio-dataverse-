@@ -60,14 +60,14 @@ test("seed: permanents open at a milestone, exhibitions run between opening and 
 test("gate assessment: criteria drive readiness, blockers and the verdict", () => {
   const g = data.gates.find((x) => x.id === "gate-408-g4")!;
   const a = assessGate(g, ix.criteriaByGate.get(g.id)!, [], TODAY);
-  assert.equal(a.total, 5);
-  assert.equal(a.met, 2);
+  assert.equal(a.total, 3);
+  assert.equal(a.met, 1);
   assert.equal(a.notMet, 1);
-  assert.equal(a.pending, 2);
-  assert.equal(a.readiness, 40);
+  assert.equal(a.pending, 1);
+  assert.equal(a.readiness, 33);
   assert.equal(a.blockers[0].name, "Operations & maintenance manual", "not-met criteria lead");
   assert.equal(a.state, "in-review");
-  assert.match(a.verdict, /Blocked: 1 not met, 2 pending/);
+  assert.match(a.verdict, /Blocked: 1 not met, 1 pending/);
   const e308 = data.gates.find((x) => x.id === "gate-e308-g4")!;
   assert.equal(assessGate(e308, ix.criteriaByGate.get(e308.id)!, [], TODAY).state, "due-soon", "Dec 8 is 20 days out");
 });

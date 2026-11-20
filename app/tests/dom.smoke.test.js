@@ -183,9 +183,9 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
 
   app.navigate({ screen: "project", id: "prj-408", tab: "raid" });
   const raidRows = () => collect(collect(root, "gt-raid")[0], "gt-cell-main");
-  assert.equal(raidRows().length, 7);
+  assert.equal(raidRows().length, 4);
   app.setRaidFilter(100000000);
-  assert.equal(raidRows().length, 2, "Risks only");
+  assert.equal(raidRows().length, 1, "Risks only");
   app.navigate({ screen: "project", id: "prj-e308", tab: "raid" });
   app.setRaidFilter(100000002);
   assert.match(textOf(root), /No items of this type/);
@@ -195,9 +195,9 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
   assert.equal(app.state.raidFilter, undefined, "filter resets per project");
   app.navigate({ screen: "project", id: "prj-408", tab: "budget" });
   assert.equal(collect(root, "gt-step").length, 4);
-  assert.equal(collect(root, "gt-ledger-item").length, 9);
-  assert.equal(collect(root, "gt-lines").length, 6, "expenses with line items expand to a line table");
-  assert.match(textOf(collect(root, "gt-ledger-total")[0]), /\$126,550/);
+  assert.equal(collect(root, "gt-ledger-item").length, 5);
+  assert.equal(collect(root, "gt-lines").length, 3, "expenses with line items expand to a line table");
+  assert.match(textOf(collect(root, "gt-ledger-total")[0]), /\$88,400/);
   // spent segment: approved commitments of prj-408 drawn against its budget
   const seed = JSON.parse(realJson);
   const p408 = seed.projects.find((p) => p.id === "prj-408");
@@ -207,8 +207,8 @@ test("drill-down screens: board, project workspace tabs, gate review, drawer lin
   // gate review: readiness, criteria checklist, committee briefing, read-only decision panel
   app.navigate({ screen: "gate", id: "gate-408-g4" });
   assert.equal(collect(root, "gt-badge")[0].textContent, "G4");
-  assert.equal(collect(root, "gt-crit-item").length, 5);
-  assert.deepEqual(collect(root, "gt-crit-item").map((c) => c.className.split(" ")[1]), ["pass", "pending", "fail", "pass", "pending"]);
+  assert.equal(collect(root, "gt-crit-item").length, 3);
+  assert.deepEqual(collect(root, "gt-crit-item").map((c) => c.className.split(" ")[1]), ["pass", "pending", "fail"]);
   assert.equal(collect(root, "gt-brief-row").length, 1, "the gate's gallery has one project");
   assert.equal(collect(root, "gt-brief-row")[0].attrs.href, "#/project/prj-408");
   assert.equal(collect(root, "gt-opt").length, 4, "four decision outcomes to choose from");

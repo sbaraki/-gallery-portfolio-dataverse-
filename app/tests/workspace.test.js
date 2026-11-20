@@ -51,14 +51,14 @@ test("choices.js matches the schema/model.json choice contract (values and label
 });
 
 test("seeded workspace data: counts, references and line totals", () => {
-  assert.equal(data.raidItems.length, 16);
-  assert.equal(data.expenses.length, 17);
-  assert.equal(data.expenseLines.length, 14);
+  assert.equal(data.raidItems.length, 19);
+  assert.equal(data.expenses.length, 18);
+  assert.equal(data.expenseLines.length, 13);
   // Lines are spend logged against a commitment, not a breakdown that must total it:
   // the seed keeps most requests partially drawn and one (ex-408m-case) overspent by $500.
   const spendByExpense = {
-    "ex-408i-av": 48400, "ex-408i-ins": 5200, "ex-408i-rig": 7080,
-    "ex-408i-cable": 3150, "ex-408m-case": 29000, "ex-408m-cons": 8500
+    "ex-205-case": 38000, "ex-205-graphics": 7900, "ex-408i-av": 43600, "ex-408m-case": 29000, "ex-408m-cons": 3200,
+    "ex-e214-plinth": 46000, "ex-e214-light": 17650, "ex-e308-hw": 38400, "ex-sga-case": 7250, "ex-vis-plant": 84000
   };
   for (const e of data.expenses) {
     const lines = linesOf(data, e.id);
@@ -90,12 +90,12 @@ test("budgetOf: approved draws down by posted spend and pending requests, not re
   const p = data.projects.find((x) => x.id === "prj-408");
   const b = budgetOf(p, expensesOf(data, p.id));
   assert.equal(b.approved, 238000);
-  assert.equal(b.spent, 115250, "the six posted requests' committed spend");
+  assert.equal(b.spent, 77100, "the two posted requests' committed spend");
   assert.equal(b.pending, 2400 + 8900, "dehum submitted and conservation in flight");
-  assert.equal(b.remaining, 238000 - 115250 - 11300);
+  assert.equal(b.remaining, 238000 - 77100 - 11300);
   assert.equal(b.returned, 6800, "the returned glass re-order is not committed");
   assert.equal(b.overCommitted, false);
-  assert.ok(Math.abs(b.pctSpent - (115250 / 238000) * 100) < 0.01);
+  assert.ok(Math.abs(b.pctSpent - (77100 / 238000) * 100) < 0.01);
 
   const vis = data.projects.find((x) => x.id === "prj-vis");
   const bv = budgetOf(vis, expensesOf(data, vis.id));
@@ -112,10 +112,10 @@ test("budgetOf: approved draws down by posted spend and pending requests, not re
 test("approvalPipeline: requests per step, earliest waiting step is current", () => {
   const ex = expensesOf(data, "prj-408");
   const pipe = approvalPipeline(ex);
-  assert.deepEqual(pipe.steps.map((s) => s.count), [1, 0, 1, 6], "dehum waiting, conservation at the Director, six posted");
-  assert.deepEqual(pipe.steps.map((s) => s.amount), [2400, 0, 8900, 115250]);
+  assert.deepEqual(pipe.steps.map((s) => s.count), [1, 0, 1, 2], "dehum waiting, conservation at the Director, two posted");
+  assert.deepEqual(pipe.steps.map((s) => s.amount), [2400, 0, 8900, 77100]);
   assert.equal(pipe.current, 0, "earliest waiting step is current");
-  assert.deepEqual(ex.map(stepIndex), [3, 3, 3, 2, -1, 3, 3, 0, 3],
+  assert.deepEqual(ex.map(stepIndex), [3, 3, 2, -1, 0],
     "posted 3, with-Director 2, returned -1, submitted 0");
 
   const e308 = approvalPipeline(expensesOf(data, "prj-e308"));
@@ -128,10 +128,10 @@ test("approvalPipeline: requests per step, earliest waiting step is current", ()
 test("RAID: open first, then priority, then due; overdue only when open and past due", () => {
   const items = raidOf(data, "prj-408");
   assert.deepEqual(items.map((r) => r.id),
-    ["rd-408m-hum", "rd-408i-av", "rd-408m-fab", "rd-408i-walk", "rd-408i-fire", "rd-408m-cons", "rd-408i-proj"]);
+    ["rd-408i-av", "rd-408i-walk", "rd-408i-fire", "rd-408i-proj"]);
   assert.equal(items[items.length - 1].status, 100000002, "closed item last");
   const c = raidCounts(raidOf(data, "prj-408"), TODAY);
-  assert.deepEqual(c, { all: 7, byType: { 100000000: 2, 100000001: 2, 100000002: 2, 100000003: 1 }, open: 6, openRisks: 2, openHigh: 3, overdue: 1 });
+  assert.deepEqual(c, { all: 4, byType: { 100000000: 1, 100000001: 1, 100000002: 1, 100000003: 1 }, open: 3, openRisks: 1, openHigh: 1, overdue: 0 });
   assert.equal(isOverdue({ status: 100000002, due: "2020-01-01" }, TODAY), false, "closed items are never overdue");
   assert.deepEqual(sortRaid([
     { name: "b", status: 100000000, priority: 100000002, due: "2026-01-01" },
@@ -142,11 +142,11 @@ test("RAID: open first, then priority, then due; overdue only when open and past
 test("parseCriteria reads state and evidence from the exit-criteria memo", () => {
   const g = data.gates.find((x) => x.id === "gate-408-g4");
   const items = parseCriteria(g.criteriaNote, g.status);
-  assert.equal(items.length, 5);
+  assert.equal(items.length, 3);
   assert.deepEqual(items[0], { text: "Visitor pilot NPS of 45 or higher", state: "pass", evidence: undefined });
   assert.deepEqual(items[1], { text: "Snag list: zero critical items", state: "pending", evidence: undefined });
   assert.deepEqual(items[2], { text: "Operations & maintenance manual", state: "fail", evidence: "Draft with AV integrator; sections 3–4 outstanding." });
-  assert.deepEqual(criteriaSummary(items), { pass: 2, fail: 1, pending: 2 });
+  assert.deepEqual(criteriaSummary(items), { pass: 1, fail: 1, pending: 1 });
 
   // memo items whose parenthetical is not a state read as evidence and inherit the gate's state
   assert.deepEqual(parseCriteria("Gallery readiness 80% (74% today)", 100000002),
@@ -165,7 +165,7 @@ test("galleryBriefing sums the gallery's projects for the committee", () => {
   const b = galleryBriefing(data, ctx.gallery.id, TODAY);
   assert.equal(b.rows.length, 1);
   assert.equal(b.totals.approved, 238000);
-  assert.equal(b.totals.openRaid, 6);
+  assert.equal(b.totals.openRaid, 3);
   assert.equal(gateContext(data, "nope"), null);
 });
 

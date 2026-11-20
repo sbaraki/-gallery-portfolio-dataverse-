@@ -18,7 +18,7 @@ scripts/generate-schema.mjs  Compiles model.json into Web API operations (schema
 scripts/deploy-schema.ps1    Idempotent schema deployment + packaging into the dataverse-pmo solution
 scripts/ensure-solution.ps1  Publisher `muse` + solution dataverse-pmo + AddSolutionComponent (idempotent)
 scripts/api.ps1              Web API transport: browser bridge (GP_BRIDGE_TOKEN) or Dataverse CLI
-scripts/seed-data.ps1        Demo data: 3 sites, 6 galleries, 6 gates, 10 projects, 16 RAID items, 17 expenses (+14 lines)
+scripts/seed-data.ps1        Demo data: 3 sites, 6 galleries, 6 projects (24 gates), 19 RAID items, 18 expenses (+13 lines), 4 key dates
 scripts/reset-schema.ps1     Tears everything down (DEV only)
 tools/browser-bridge/        Loopback bridge: reach Dataverse via a signed-in browser tab (README.md)
 data/seed.json               Ordered, tagged seed records with lookup bindings

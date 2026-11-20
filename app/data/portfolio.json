@@ -513,7 +513,7 @@
       "decisionDate": "2026-10-08",
       "decisionBy": "2026-10-08 · Director",
       "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated and inspected (pass) · Mounts signed off by registrar (pass) · Snag list: zero critical items (pass) · Front-of-house briefed (pass) · Security & insurance sign-off (pass)"
+      "criteriaNote": "Casework fabricated and inspected (pass) · Mounts signed off by registrar (pass) · Snag list: zero critical items (pass)"
     },
     {
       "id": "gate-408-g1",
@@ -566,7 +566,7 @@
       "due": "2027-01-29",
       "status": 100000001,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Visitor pilot NPS of 45 or higher (pass) · Snag list: zero critical items (pending) · Operations & maintenance manual (fail, Draft with AV integrator; sections 3–4 outstanding.) · Security & insurance sign-off (pass) · Gallery readiness 80% (pending)"
+      "criteriaNote": "Visitor pilot NPS of 45 or higher (pass) · Snag list: zero critical items (pending) · Operations & maintenance manual (fail, Draft with AV integrator; sections 3–4 outstanding.)"
     },
     {
       "id": "gate-e214-g1",
@@ -675,7 +675,7 @@
       "due": "2026-12-08",
       "status": 100000001,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Interactive uptime 99.5% in soak tests (pass) · Front-of-house walkthrough complete (pass) · Media content QC 100% (pass) · Gallery readiness 80% (pending)"
+      "criteriaNote": "Interactive uptime 99.5% in soak tests (pass) · Front-of-house walkthrough complete (pass) · Gallery readiness 80% (pending)"
     },
     {
       "id": "gate-sga-g1",
@@ -850,20 +850,6 @@
       "status": 100000001
     },
     {
-      "id": "cr-205-g4-4",
-      "name": "Front-of-house briefed",
-      "gateId": "gate-205-g4",
-      "sequence": 4,
-      "status": 100000001
-    },
-    {
-      "id": "cr-205-g4-5",
-      "name": "Security & insurance sign-off",
-      "gateId": "gate-205-g4",
-      "sequence": 5,
-      "status": 100000001
-    },
-    {
       "id": "cr-408-g1-1",
       "name": "Concept design approved by curatorial panel",
       "gateId": "gate-408-g1",
@@ -934,20 +920,6 @@
       "sequence": 3,
       "status": 100000002,
       "evidence": "Draft with AV integrator; sections 3–4 outstanding."
-    },
-    {
-      "id": "cr-408-g4-4",
-      "name": "Security & insurance sign-off",
-      "gateId": "gate-408-g4",
-      "sequence": 4,
-      "status": 100000001
-    },
-    {
-      "id": "cr-408-g4-5",
-      "name": "Gallery readiness 80%",
-      "gateId": "gate-408-g4",
-      "sequence": 5,
-      "status": 100000000
     },
     {
       "id": "cr-e214-g1-1",
@@ -1048,17 +1020,10 @@
       "status": 100000001
     },
     {
-      "id": "cr-e308-g4-3",
-      "name": "Media content QC 100%",
-      "gateId": "gate-e308-g4",
-      "sequence": 3,
-      "status": 100000001
-    },
-    {
       "id": "cr-e308-g4-4",
       "name": "Gallery readiness 80%",
       "gateId": "gate-e308-g4",
-      "sequence": 4,
+      "sequence": 3,
       "status": 100000000
     },
     {
@@ -1351,6 +1316,37 @@
   ],
   "raidItems": [
     {
+      "id": "rd-205-mount",
+      "name": "Mount style switched to concealed bracket",
+      "projectId": "prj-205",
+      "type": 100000003,
+      "priority": 100000002,
+      "status": 100000002,
+      "due": "2026-04-10",
+      "assignee": "Marcus Webb"
+    },
+    {
+      "id": "rd-205-rotate",
+      "name": "Rotate light-sensitive works at mid-run",
+      "projectId": "prj-205",
+      "type": 100000001,
+      "priority": 100000001,
+      "status": 100000000,
+      "due": "2027-01-29",
+      "details": "Three works on paper reach their annual light budget in late January.",
+      "assignee": "Elena Ortiz"
+    },
+    {
+      "id": "rd-205-loan",
+      "name": "Lender may recall a key loan before closing",
+      "projectId": "prj-205",
+      "type": 100000000,
+      "priority": 100000002,
+      "status": 100000000,
+      "due": "2027-02-26",
+      "assignee": "Priya Raghavan"
+    },
+    {
       "id": "rd-408i-av",
       "name": "AV hardware lead times exceed the install window",
       "projectId": "prj-408",
@@ -1392,35 +1388,35 @@
       "assignee": "Avery Chen"
     },
     {
-      "id": "rd-408m-fab",
-      "name": "Specialist fabricator availability this quarter",
-      "projectId": "prj-408",
-      "type": 100000000,
-      "priority": 100000000,
-      "status": 100000000,
-      "due": "2026-12-04",
-      "assignee": "Marcus Webb"
+      "id": "rd-e214-plinth",
+      "name": "Plinth finish changed to honed limestone",
+      "projectId": "prj-e214",
+      "type": 100000003,
+      "priority": 100000002,
+      "status": 100000002,
+      "due": "2026-06-12",
+      "assignee": "Avery Chen"
     },
     {
-      "id": "rd-408m-hum",
-      "name": "Humidity readings outside tolerance in the mock-up bay",
-      "projectId": "prj-408",
+      "id": "rd-e214-drain",
+      "name": "Courtyard drainage pooled near two plinths",
+      "projectId": "prj-e214",
       "type": 100000002,
-      "priority": 100000000,
-      "status": 100000001,
-      "due": "2026-11-14",
-      "details": "Dehumidifier hire requested; readings logged twice daily.",
-      "assignee": "Elena Ortiz"
+      "priority": 100000001,
+      "status": 100000002,
+      "due": "2026-09-04",
+      "details": "Regraded by facilities before opening.",
+      "assignee": "Tom Nakamura"
     },
     {
-      "id": "rd-408m-cons",
-      "name": "Book conservation assessment for fragile works",
-      "projectId": "prj-408",
+      "id": "rd-e214-hand",
+      "name": "Hand over cleaning schedule to facilities",
+      "projectId": "prj-e214",
       "type": 100000001,
-      "priority": 100000001,
-      "status": 100000000,
-      "due": "2026-12-01",
-      "assignee": "Elena Ortiz"
+      "priority": 100000002,
+      "status": 100000002,
+      "due": "2026-10-09",
+      "assignee": "Tom Nakamura"
     },
     {
       "id": "rd-e308-up",
@@ -1453,6 +1449,37 @@
       "assignee": "Avery Chen"
     },
     {
+      "id": "rd-sga-case",
+      "name": "Casework fabricator two weeks late",
+      "projectId": "prj-sga",
+      "type": 100000002,
+      "priority": 100000000,
+      "status": 100000000,
+      "due": "2026-11-27",
+      "details": "Held at G3 until casework is delivered and inspected.",
+      "assignee": "Marcus Webb"
+    },
+    {
+      "id": "rd-sga-rebase",
+      "name": "Agree a revised install date with the registrar",
+      "projectId": "prj-sga",
+      "type": 100000001,
+      "priority": 100000001,
+      "status": 100000001,
+      "due": "2026-11-13",
+      "assignee": "Priya Raghavan"
+    },
+    {
+      "id": "rd-sga-lux",
+      "name": "New fixtures may exceed 50 lux on works on paper",
+      "projectId": "prj-sga",
+      "type": 100000000,
+      "priority": 100000001,
+      "status": 100000000,
+      "due": "2026-12-11",
+      "assignee": "Elena Ortiz"
+    },
+    {
       "id": "rd-vis-plant",
       "name": "Late delivery of chilled-water plant components",
       "projectId": "prj-vis",
@@ -1473,16 +1500,6 @@
       "assignee": "Avery Chen"
     },
     {
-      "id": "rd-vis-start",
-      "name": "Fit-out start depends on M&E commissioning",
-      "projectId": "prj-vis",
-      "type": 100000000,
-      "priority": 100000000,
-      "status": 100000000,
-      "due": "2026-12-18",
-      "assignee": "Avery Chen"
-    },
-    {
       "id": "rd-vis-fund",
       "name": "Fundraising shortfall against approved budget",
       "projectId": "prj-vis",
@@ -1491,29 +1508,50 @@
       "status": 100000000,
       "due": "2027-01-15",
       "assignee": "Avery Chen"
-    },
-    {
-      "id": "rd-205-mount",
-      "name": "Mount style switched to concealed bracket",
-      "projectId": "prj-205",
-      "type": 100000003,
-      "priority": 100000002,
-      "status": 100000002,
-      "due": "2026-04-10",
-      "assignee": "Marcus Webb"
-    },
-    {
-      "id": "rd-205-text",
-      "name": "Lock interpretive text sign-off date",
-      "projectId": "prj-205",
-      "type": 100000001,
-      "priority": 100000001,
-      "status": 100000000,
-      "due": "2026-05-15",
-      "assignee": "Avery Chen"
     }
   ],
   "expenses": [
+    {
+      "id": "ex-205-case",
+      "name": "Custom casework · vitrines",
+      "projectId": "prj-205",
+      "vendor": "Muirhead & Co.",
+      "budgetLine": 100000000,
+      "amount": 38000,
+      "date": "2026-03-12",
+      "status": 100000002,
+      "step": 4,
+      "assignee": "Marcus Webb",
+      "decisionDate": "2026-03-16",
+      "decisionBy": "Exhibitions committee"
+    },
+    {
+      "id": "ex-205-graphics",
+      "name": "Interpretive graphics & labels",
+      "projectId": "prj-205",
+      "vendor": "Northern Print Studio",
+      "budgetLine": 100000003,
+      "amount": 9600,
+      "date": "2026-07-08",
+      "status": 100000002,
+      "step": 4,
+      "assignee": "Avery Chen",
+      "decisionDate": "2026-07-10",
+      "decisionBy": "N. Kapoor"
+    },
+    {
+      "id": "ex-205-rotate",
+      "name": "Mid-run rotation · art handling",
+      "projectId": "prj-205",
+      "vendor": "Pace Installation Ltd",
+      "budgetLine": 100000002,
+      "amount": 3400,
+      "date": "2026-11-16",
+      "status": 100000000,
+      "step": 1,
+      "justification": "Swap three works on paper at the end of January.",
+      "assignee": "Marcus Webb"
+    },
     {
       "id": "ex-408i-av",
       "name": "AV equipment · projection & audio",
@@ -1530,65 +1568,8 @@
       "decisionBy": "Exhibitions committee"
     },
     {
-      "id": "ex-408i-crew",
-      "name": "Art handling & installation crew",
-      "projectId": "prj-408",
-      "vendor": "Pace Installation Ltd",
-      "budgetLine": 100000002,
-      "amount": 22400,
-      "date": "2026-10-20",
-      "status": 100000002,
-      "step": 4,
-      "assignee": "Marcus Webb",
-      "decisionDate": "2026-10-22",
-      "decisionBy": "N. Kapoor"
-    },
-    {
-      "id": "ex-408i-ins",
-      "name": "Insurance rider · loan objects",
-      "projectId": "prj-408",
-      "vendor": "Aurum Mutual",
-      "budgetLine": 100000004,
-      "amount": 5200,
-      "date": "2026-11-09",
-      "status": 100000002,
-      "step": 4,
-      "justification": "Rider for three inbound loans.",
-      "assignee": "Priya Raghavan",
-      "decisionDate": "2026-11-11",
-      "decisionBy": "N. Kapoor"
-    },
-    {
-      "id": "ex-408i-rig",
-      "name": "Lighting instruments & rigging",
-      "projectId": "prj-408",
-      "vendor": "LuxStage",
-      "budgetLine": 100000001,
-      "amount": 7400,
-      "date": "2026-11-12",
-      "status": 100000002,
-      "step": 4,
-      "assignee": "Marcus Webb",
-      "decisionDate": "2026-11-14",
-      "decisionBy": "N. Kapoor"
-    },
-    {
-      "id": "ex-408i-cable",
-      "name": "Cabling & rack hardware",
-      "projectId": "prj-408",
-      "vendor": "Northline Systems",
-      "budgetLine": 100000001,
-      "amount": 3150,
-      "date": "2026-11-16",
-      "status": 100000002,
-      "step": 4,
-      "assignee": "Jules Moreau",
-      "decisionDate": "2026-11-17",
-      "decisionBy": "N. Kapoor"
-    },
-    {
       "id": "ex-408m-case",
-      "name": "Mock-up casework · vitrines",
+      "name": "Casework · vitrines",
       "projectId": "prj-408",
       "vendor": "Muirhead & Co.",
       "budgetLine": 100000000,
@@ -1613,6 +1594,18 @@
       "assignee": "Elena Ortiz"
     },
     {
+      "id": "ex-408m-dehum",
+      "name": "Dehumidifier hire",
+      "projectId": "prj-408",
+      "vendor": "ClimateCare Rentals",
+      "budgetLine": 100000006,
+      "amount": 2400,
+      "date": "2026-11-15",
+      "status": 100000000,
+      "step": 1,
+      "assignee": "Tom Nakamura"
+    },
+    {
       "id": "ex-408m-glass",
       "name": "Vitrine glass re-order",
       "projectId": "prj-408",
@@ -1626,16 +1619,32 @@
       "assignee": "Priya Raghavan"
     },
     {
-      "id": "ex-408m-dehum",
-      "name": "Dehumidifier hire",
-      "projectId": "prj-408",
-      "vendor": "ClimateCare Rentals",
-      "budgetLine": 100000006,
-      "amount": 2400,
-      "date": "2026-11-15",
-      "status": 100000000,
-      "step": 1,
-      "assignee": "Tom Nakamura"
+      "id": "ex-e214-plinth",
+      "name": "Limestone plinths (8)",
+      "projectId": "prj-e214",
+      "vendor": "Granite & Grain",
+      "budgetLine": 100000000,
+      "amount": 46000,
+      "date": "2026-05-20",
+      "status": 100000002,
+      "step": 4,
+      "assignee": "Marcus Webb",
+      "decisionDate": "2026-05-25",
+      "decisionBy": "Exhibitions committee"
+    },
+    {
+      "id": "ex-e214-light",
+      "name": "Courtyard lighting",
+      "projectId": "prj-e214",
+      "vendor": "LuxStage",
+      "budgetLine": 100000001,
+      "amount": 18500,
+      "date": "2026-07-02",
+      "status": 100000002,
+      "step": 4,
+      "assignee": "Jules Moreau",
+      "decisionDate": "2026-07-06",
+      "decisionBy": "N. Kapoor"
     },
     {
       "id": "ex-e308-hw",
@@ -1678,6 +1687,32 @@
       "assignee": "Avery Chen"
     },
     {
+      "id": "ex-sga-case",
+      "name": "Study gallery casework",
+      "projectId": "prj-sga",
+      "vendor": "Muirhead & Co.",
+      "budgetLine": 100000000,
+      "amount": 14500,
+      "date": "2026-09-01",
+      "status": 100000002,
+      "step": 4,
+      "assignee": "Marcus Webb",
+      "decisionDate": "2026-09-03",
+      "decisionBy": "N. Kapoor"
+    },
+    {
+      "id": "ex-sga-light",
+      "name": "Low-UV lighting fixtures",
+      "projectId": "prj-sga",
+      "vendor": "LuxStage",
+      "budgetLine": 100000001,
+      "amount": 6200,
+      "date": "2026-11-10",
+      "status": 100000001,
+      "step": 2,
+      "assignee": "Jules Moreau"
+    },
+    {
       "id": "ex-vis-plant",
       "name": "Chilled-water plant & controls",
       "projectId": "prj-vis",
@@ -1716,37 +1751,38 @@
       "status": 100000000,
       "step": 1,
       "assignee": "Tom Nakamura"
-    },
-    {
-      "id": "ex-205-case",
-      "name": "Custom casework · vitrines",
-      "projectId": "prj-205",
-      "vendor": "Muirhead & Co.",
-      "budgetLine": 100000000,
-      "amount": 38000,
-      "date": "2026-03-12",
-      "status": 100000002,
-      "step": 4,
-      "assignee": "Marcus Webb",
-      "decisionDate": "2026-03-16",
-      "decisionBy": "Exhibitions committee"
-    },
-    {
-      "id": "ex-205-mount",
-      "name": "Mount fabrication & fitting",
-      "projectId": "prj-205",
-      "vendor": "Atelier Mounts",
-      "budgetLine": 100000000,
-      "amount": 9800,
-      "date": "2026-04-15",
-      "status": 100000002,
-      "step": 4,
-      "assignee": "Marcus Webb",
-      "decisionDate": "2026-04-20",
-      "decisionBy": "N. Kapoor"
     }
   ],
   "expenseLines": [
+    {
+      "id": "ex-205-case-l1",
+      "name": "Vitrines (4)",
+      "expenseId": "ex-205-case",
+      "amount": 34200,
+      "date": "2026-04-20",
+      "vendor": "Muirhead & Co.",
+      "reference": "PO-2108",
+      "assignee": "Marcus Webb"
+    },
+    {
+      "id": "ex-205-case-l2",
+      "name": "Delivery & install",
+      "expenseId": "ex-205-case",
+      "amount": 3800,
+      "date": "2026-05-04",
+      "vendor": "Muirhead & Co.",
+      "assignee": "Marcus Webb"
+    },
+    {
+      "id": "ex-205-graphics-l1",
+      "name": "Wall text & labels",
+      "expenseId": "ex-205-graphics",
+      "amount": 7900,
+      "date": "2026-09-02",
+      "vendor": "Northern Print Studio",
+      "reference": "INV-5521",
+      "assignee": "Avery Chen"
+    },
     {
       "id": "ex-408i-av-l1",
       "name": "Laser projectors (4)",
@@ -1765,74 +1801,6 @@
       "date": "2026-10-15",
       "vendor": "Brightsignal AV",
       "reference": "PO-2261",
-      "assignee": "Jules Moreau"
-    },
-    {
-      "id": "ex-408i-av-l3",
-      "name": "Mounting & installation",
-      "expenseId": "ex-408i-av",
-      "amount": 4800,
-      "date": "2026-10-19",
-      "vendor": "Brightsignal AV",
-      "reference": "INV-88231",
-      "assignee": "Jules Moreau"
-    },
-    {
-      "id": "ex-408i-ins-l1",
-      "name": "Rider premium",
-      "expenseId": "ex-408i-ins",
-      "amount": 4700,
-      "date": "2026-11-17",
-      "vendor": "Aurum Mutual",
-      "reference": "POL-77120",
-      "assignee": "Priya Raghavan"
-    },
-    {
-      "id": "ex-408i-ins-l2",
-      "name": "Broker fee",
-      "expenseId": "ex-408i-ins",
-      "amount": 500,
-      "date": "2026-11-21",
-      "vendor": "Aurum Mutual",
-      "assignee": "Priya Raghavan"
-    },
-    {
-      "id": "ex-408i-rig-l1",
-      "name": "Fixtures & lamps",
-      "expenseId": "ex-408i-rig",
-      "amount": 5900,
-      "date": "2026-11-20",
-      "vendor": "LuxStage",
-      "reference": "INV-88412",
-      "assignee": "Marcus Webb"
-    },
-    {
-      "id": "ex-408i-rig-l2",
-      "name": "Rigging labour",
-      "expenseId": "ex-408i-rig",
-      "amount": 1180,
-      "date": "2026-11-24",
-      "vendor": "LuxStage",
-      "assignee": "Marcus Webb"
-    },
-    {
-      "id": "ex-408i-cable-l1",
-      "name": "Cabling",
-      "expenseId": "ex-408i-cable",
-      "amount": 1950,
-      "date": "2026-11-23",
-      "vendor": "Northline Systems",
-      "reference": "PO-2294",
-      "notes": "Five bundles returned unused; credit pending.",
-      "assignee": "Jules Moreau"
-    },
-    {
-      "id": "ex-408i-cable-l2",
-      "name": "Rack hardware",
-      "expenseId": "ex-408i-cable",
-      "amount": 1200,
-      "date": "2026-11-27",
-      "vendor": "Northline Systems",
       "assignee": "Jules Moreau"
     },
     {
@@ -1867,23 +1835,54 @@
       "assignee": "Elena Ortiz"
     },
     {
-      "id": "ex-408m-cons-l2",
-      "name": "Treatment · textile",
-      "expenseId": "ex-408m-cons",
-      "amount": 2900,
-      "date": "2026-11-13",
-      "vendor": "In-house conservation lab",
-      "reference": "INV-88305",
-      "assignee": "Elena Ortiz"
+      "id": "ex-e214-plinth-l1",
+      "name": "Plinths supplied & set",
+      "expenseId": "ex-e214-plinth",
+      "amount": 46000,
+      "date": "2026-08-21",
+      "vendor": "Granite & Grain",
+      "reference": "INV-3307",
+      "assignee": "Marcus Webb"
     },
     {
-      "id": "ex-408m-cons-l3",
-      "name": "Treatment · works on paper",
-      "expenseId": "ex-408m-cons",
-      "amount": 2400,
-      "date": "2026-11-17",
-      "vendor": "In-house conservation lab",
-      "assignee": "Elena Ortiz"
+      "id": "ex-e214-light-l1",
+      "name": "Fixtures & focusing",
+      "expenseId": "ex-e214-light",
+      "amount": 17650,
+      "date": "2026-09-11",
+      "vendor": "LuxStage",
+      "reference": "INV-88190",
+      "assignee": "Jules Moreau"
+    },
+    {
+      "id": "ex-e308-hw-l1",
+      "name": "Touchscreen kiosks (6)",
+      "expenseId": "ex-e308-hw",
+      "amount": 38400,
+      "date": "2026-11-04",
+      "vendor": "Brightsignal AV",
+      "reference": "PO-2280",
+      "assignee": "Jules Moreau"
+    },
+    {
+      "id": "ex-sga-case-l1",
+      "name": "Casework deposit (50%)",
+      "expenseId": "ex-sga-case",
+      "amount": 7250,
+      "date": "2026-09-15",
+      "vendor": "Muirhead & Co.",
+      "reference": "PO-2231",
+      "assignee": "Marcus Webb"
+    },
+    {
+      "id": "ex-vis-plant-l1",
+      "name": "Plant & controls · first stage payment",
+      "expenseId": "ex-vis-plant",
+      "amount": 84000,
+      "date": "2026-10-01",
+      "vendor": "Arcadia Mechanical",
+      "reference": "PO-2199",
+      "assignee": "Tom Nakamura"
     }
   ],
   "keyDates": [
@@ -1901,19 +1900,6 @@
       "end": "2026-12-26"
     },
     {
-      "id": "kd-newyear",
-      "name": "New Year's Day",
-      "type": 100000001,
-      "start": "2027-01-01"
-    },
-    {
-      "id": "kd-maint",
-      "name": "Annual maintenance closure",
-      "type": 100000000,
-      "start": "2027-01-11",
-      "end": "2027-01-15"
-    },
-    {
       "id": "kd-family",
       "name": "Family Day",
       "type": 100000001,
@@ -1924,12 +1910,6 @@
       "name": "Spring gala",
       "type": 100000002,
       "start": "2027-04-24"
-    },
-    {
-      "id": "kd-canada",
-      "name": "Canada Day",
-      "type": 100000001,
-      "start": "2027-07-01"
     }
   ]
 }

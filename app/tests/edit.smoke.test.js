@@ -144,7 +144,7 @@ test("record actions: gate decision, criteria, expense approvals, RAID status, d
 
   // delete the project: confirm dialog names the cascade, then leaves the screen
   app.askDelete("projects", "prj-408");
-  assert.match(textOf(collect(root, "gt-dialog")[0]), /This also deletes 7 RAID items, 14 expense lines, 9 expenses, 4 gates/);
+  assert.match(textOf(collect(root, "gt-dialog")[0]), /This also deletes 4 RAID items, 5 expense lines, 5 expenses, 4 gates/);
   await app.confirmDelete(app.state.dialog);
   await settle();
   assert.deepEqual(adapter.calls.at(-1), ["delete", "projects", "prj-408"]);
