@@ -1,4 +1,4 @@
-# code-app — the Gallery Portfolio Power Apps code app
+# code-app — the Exhibitions Roadmap Power Apps code app
 
 The app on Power Platform, in the **`dataversepmo`** solution ("dataverse-pmo") in DEV. React 19 + TypeScript +
 Fluent UI 9, built with Vite. Home is the **Roadmap**: galleries run through stage-gated phases to their public run,
@@ -102,7 +102,7 @@ signed-in user is treated as admin; a UI check is never the security boundary (D
 - Licensing: all users have premium licenses (the Dataverse connector code apps use is covered)
 
 Associating the app with the **dataversepmo** solution is a portal step:
-make.powerapps.com → **Solutions** → **dataverse-pmo** → **Add existing** → **App** → **Code app** → **Gallery Portfolio**
+make.powerapps.com → **Solutions** → **dataverse-pmo** → **Add existing** → **App** → **Code app** → **Exhibitions Roadmap**
 (or `npm run push:first`, i.e. `pa app push --solution-id 25cd0c4c-65e3-f111-84ea-70a8a5ab7c92`).
 
 Why two scripts: `--solution-id` makes the CLI look the solution up in the DEV org, which needs a Dataverse
@@ -124,7 +124,7 @@ player's consent dialog showed *Allow* disabled for some sessions. `tests/datave
 if a connector entry reappears. The `ram2_dataverse` connection reference can stay in the solution
 for flows; the app doesn't use it.
 
-First run per user: Power Apps may ask *Allow Gallery Portfolio to access your data?* (Microsoft
+First run per user: Power Apps may ask *Allow Exhibitions Roadmap to access your data?* (Microsoft
 Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so; press **Try again**.
 
 ## Troubleshooting
@@ -140,9 +140,9 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 
 ## Verify
 
-- `pac code list` shows **Gallery Portfolio**
+- `pac code list` shows **Exhibitions Roadmap**
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
   next to the connection reference (type **10169**) and the 13 tables (type 1) / 12 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
-- Apps → play **Gallery Portfolio** in DEV: badge **Live**, **no purple Power Apps header** above the app, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
+- Apps → play **Exhibitions Roadmap** in DEV: badge **Live**, **no purple Power Apps header** above the app, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
 - Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

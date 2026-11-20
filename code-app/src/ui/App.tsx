@@ -111,7 +111,7 @@ export function App({ source }: { source: Source }) {
     <header className="gp-header">
       <div className="gp-brand">
         <span className="gp-logo" aria-hidden="true">◆</span>
-        <span className="gp-appname">Gallery Portfolio</span>
+        <span className="gp-appname">Exhibitions Roadmap</span>
       </div>
       <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
         onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : { view: "roadmap" })}>

@@ -169,7 +169,7 @@ export function describeError(err) {
   const e = first(err);
   if (!e) return "unknown error";
   const status = statusOf(err);
-  if (isAccessDenied(err)) return "access denied" + (status ? " (" + status + ")" : "") + " — your Gallery Portfolio role doesn't allow this";
+  if (isAccessDenied(err)) return "access denied" + (status ? " (" + status + ")" : "") + " — your Exhibitions Roadmap role doesn't allow this";
   if (status === 429) return "Dataverse is busy (too many requests) — try again in a minute";
   const msg = e.message ?? e.error?.message ?? (typeof e === "string" ? e : JSON.stringify(e));
   return (status ? "HTTP " + status + ": " : "") + msg;

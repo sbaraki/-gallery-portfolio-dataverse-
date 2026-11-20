@@ -1,6 +1,6 @@
 # Security, access and assignment
 
-Who can use Gallery Portfolio, what each person can change, and how to run it for dozens of people with as
+Who can use Exhibitions Roadmap, what each person can change, and how to run it for dozens of people with as
 little admin work as possible.
 
 ## Two roles
@@ -74,7 +74,7 @@ PROD only ever receives the managed solution, so the roles, the new table and au
    `./scripts/setup-access.ps1 -Env prod -AllowProduction -AdminGroupId <admins-object-id> -MemberGroupId <members-object-id>`
    (needs a PROD transport: `dataverse auth select` the PROD profile, or the browser bridge with `GP_ENV=prod`).
    This creates the two group teams, gives each its roles, and turns on the environment's audit log.
-3. **Share the app** with both groups: make.powerapps.com → PROD environment → Apps → Gallery Portfolio → Share → add
+3. **Share the app** with both groups: make.powerapps.com → PROD environment → Apps → Exhibitions Roadmap → Share → add
    both groups as *users* (not co-owners). Leave "Send an email invitation" as you prefer.
 4. **Licences**: the app uses Dataverse, a premium connector, so every user needs a Power Apps Premium (per user) or
    per-app licence.

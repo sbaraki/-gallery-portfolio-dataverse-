@@ -1,6 +1,6 @@
 # Code app quickstart (command-by-command)
 
-Build the **Gallery Portfolio** code app in DEV and associate it with the **`dataversepmo`** solution
+Build the **Exhibitions Roadmap** code app in DEV and associate it with the **`dataversepmo`** solution
 (friendly name "dataverse-pmo"). The UI starts from the standalone Gantt in `app/` — its pure modules
 (`src/model.js`, `src/view.js`, `src/timelineMath.js`) port directly, and `src/app.js` is the DOM layer
 to rewrite as React components. The app source lives in [`code-app/`](../code-app/README.md).
@@ -23,7 +23,7 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 ## Create the app
 
 1. `mkdir code-app && cd code-app`
-2. `pac code init -n "Gallery Portfolio" -env https://ts-htg-project-dev.crm3.dynamics.com`
+2. `pac code init -n "Exhibitions Roadmap" -env https://ts-htg-project-dev.crm3.dynamics.com`
    — creates `power.config.json` (buildPath `./dist`, entry `index.html`, environmentId = the DEV
    portal id `17188f6d-4198-eb4e-9baf-fcb9e49785f3`) and registers the app in the environment.
 3. `npm install && npm run build` — type-checks and builds `./dist` with Vite (React + TypeScript +
@@ -54,16 +54,16 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
    `appSettings` — publish through `pa`.
 8. Packaging into the solution: the push above already carries the dataversepmo solution GUID
    (the .NET pac `-s` flag doesn't reliably associate). Portal alternative: Solutions →
-   **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Gallery Portfolio**.
+   **dataverse-pmo** ("dataversepmo") → **Add existing** → **App** → **Code app** → **Exhibitions Roadmap**.
    After that, `pac solution export --name dataversepmo` includes the app.
 
 ## Verify
 
-- `pac code list` shows **Gallery Portfolio**
+- `pac code list` shows **Exhibitions Roadmap**
 - make.powerapps.com → DEV → **Solutions** → **dataverse-pmo**: the code app is listed as a component
   alongside the 13 tables / 12 choices / 15 relationships.
 - `.\scripts\verify-env.ps1` still passes (schema checks are unchanged).
-- **Apps** → play **Gallery Portfolio**; sign in; the Gantt renders the seeded locations, galleries,
+- **Apps** → play **Exhibitions Roadmap**; sign in; the Gantt renders the seeded locations, galleries,
   projects and gate chips. The purple Power Apps header stays hidden above the app.
 
 ## Notes

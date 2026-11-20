@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Power Apps code app for the Gallery Portfolio (DEV solution: dataversepmo). React + TypeScript + Fluent 2, built with Vite. Roadmap home with stage-gated phases over the muse_ Dataverse tables.",
+  "description": "Power Apps code app for the Exhibitions Roadmap (DEV solution: dataversepmo). React + TypeScript + Fluent 2, built with Vite. Roadmap home with stage-gated phases over the muse_ Dataverse tables.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

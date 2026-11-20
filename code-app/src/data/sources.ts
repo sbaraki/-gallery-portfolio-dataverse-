@@ -49,7 +49,7 @@ function dataverseSource(): Source {
   })().catch((e: Error) => {
     ready = undefined;
     throw Object.assign(new Error(e.message), {
-      hint: "This page isn't running inside Power Apps. Open Gallery Portfolio from make.powerapps.com, or add ?source=sample for the demo data."
+      hint: "This page isn't running inside Power Apps. Open Exhibitions Roadmap from make.powerapps.com, or add ?source=sample for the demo data."
     });
   }));
   const client = {} as SdkClient;
