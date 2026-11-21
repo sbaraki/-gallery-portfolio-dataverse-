@@ -147,6 +147,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.9.0 True",
       "notes": "Optional source of funds; no Needed by; readable request references (project code + FY + number); mailbox search fix"
+    },
+    {
+      "date": "2026-11-21",
+      "solution": "dataversepmo",
+      "version": "1.0.10.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "e6ca40f",
+      "package": "alm/out/dataversepmo_1_0_10_0_managed.zip",
+      "sha256": "9756a7209caab3dfe28f1f381c55afb6ca831f92a76c1a5079dea4fbd4dbeb10",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.10.0 True",
+      "notes": "Outlook connection reference muse_office365outlook (mapped to the PROD Outlook connection); record forms as side panels"
     }
   ]
 }
