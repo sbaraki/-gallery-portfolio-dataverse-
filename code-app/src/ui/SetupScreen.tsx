@@ -12,7 +12,7 @@ import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.t
 import { FinishedSwitch, ProjectHealthPill, UndoLink, keyDateClass } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
-import { ConfirmDialog, GalleryDialog, KeyDateDialog, LocationDialog, RenameTemplateDialog } from "./setupForms.tsx";
+import { ConfirmDialog, GalleryForm, KeyDateForm, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
 import { SpendingSettings } from "./SpendingSettings.tsx";
 
@@ -248,10 +248,10 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         {!admin && <span className="gp-readonly">View only</span>}
       </footer>
 
-      {loc && <LocationDialog ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}
-      {gal && <GalleryDialog ctx={ctx} gallery={gal.gallery} locationId={gal.locationId} onCancel={() => setGal(undefined)} />}
+      {loc && <LocationForm ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}
+      {gal && <GalleryForm ctx={ctx} gallery={gal.gallery} locationId={gal.locationId} onCancel={() => setGal(undefined)} />}
       {renaming && <RenameTemplateDialog ctx={ctx} template={renaming} onCancel={() => setRenaming(undefined)} />}
-      {kd && <KeyDateDialog ctx={ctx} keyDate={kd === "new" ? undefined : kd} onCancel={() => setKd(undefined)} />}
+      {kd && <KeyDateForm ctx={ctx} keyDate={kd === "new" ? undefined : kd} onCancel={() => setKd(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
     </div>
   );

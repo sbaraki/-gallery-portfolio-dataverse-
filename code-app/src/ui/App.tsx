@@ -15,7 +15,7 @@ import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { ProjectScreen } from "./ProjectScreen.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
-import { NewProjectDialog } from "./setupForms.tsx";
+import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute } from "./route.ts";
 import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
@@ -165,7 +165,7 @@ export function App({ source }: { source: Source }) {
       {route.view === "project" && <ProjectScreen ctx={ctx} id={route.id} tab={route.tab} />}
       {route.view === "settings" && <SetupScreen ctx={ctx} />}
       {creating && (
-        <NewProjectDialog ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
+        <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); go({ view: "roadmap", select: { type: "project", id } }); }} />
       )}
     </div>

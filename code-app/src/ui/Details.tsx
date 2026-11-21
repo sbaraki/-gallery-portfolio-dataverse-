@@ -19,9 +19,9 @@ import { isFinished } from "../domain/list.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
-import { RaidDialog } from "./forms.tsx";
+import { RaidForm } from "./forms.tsx";
 import { Criteria, Milestones, runner } from "./PlanTab.tsx";
-import { EditPhaseDialog, GalleryDialog, GateDialog, ProjectDetailsDialog } from "./setupForms.tsx";
+import { EditPhaseForm, GalleryForm, GateForm, ProjectDetailsForm } from "./setupForms.tsx";
 
 export interface DetailsProps {
   /** The shell: the panel edits through the same rules and dialogs as the project page. */
@@ -154,7 +154,7 @@ function GateDetails({ ctx, ix, programmes, selection, today, canEdit, onSelect,
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
         </div>
       )}
-      {editing && <GateDialog ctx={ctx} gate={g} onCancel={() => setEditing(false)} />}
+      {editing && <GateForm ctx={ctx} gate={g} onCancel={() => setEditing(false)} />}
     </div>
   );
 }
@@ -247,7 +247,7 @@ function PhaseDetails({ ctx, ix, programmes, selection, canEdit, onSelect, apply
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit phase</Button>
         </div>
       )}
-      {editing && <EditPhaseDialog ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />}
+      {editing && <EditPhaseForm ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />}
     </div>
   );
 }
@@ -303,7 +303,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onSe
         {canEdit && <Button icon={<Add16Regular />} onClick={() => ctx.newProject(g.id)}>New project</Button>}
         {canEdit && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gallery</Button>}
       </div>
-      {editing && <GalleryDialog ctx={ctx} gallery={g} onCancel={() => setEditing(false)} />}
+      {editing && <GalleryForm ctx={ctx} gallery={g} onCancel={() => setEditing(false)} />}
     </div>
   );
 }
@@ -423,9 +423,9 @@ function ProjectDetails({ ctx, data, ix, programmes, selection, today, canEdit, 
         {canEdit && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit details</Button>}
         {canEdit && onSaveTemplate && programme?.phases.length ? <Button onClick={() => onSaveTemplate(pr.id)}>Save as template</Button> : null}
       </div>
-      {editing && <ProjectDetailsDialog ctx={ctx} project={pr} onCancel={() => setEditing(false)} onDeleted={() => { setEditing(false); onSelect(undefined); }} />}
+      {editing && <ProjectDetailsForm ctx={ctx} project={pr} onCancel={() => setEditing(false)} onDeleted={() => { setEditing(false); onSelect(undefined); }} />}
       {raidEdit && (
-        <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={pr.id} today={today} users={ctx.users} me={ctx.user}
+        <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={pr.id} today={today} users={ctx.users} me={ctx.user}
           onCancel={() => setRaidEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setRaidEdit(undefined); }} />
       )}
     </div>

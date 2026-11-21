@@ -19,14 +19,14 @@ import type { Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, FindBox, HealthPill, ShowAll, UndoLink, money, rowActivate, useShowAll } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
-import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
+import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { TeamTab } from "./TeamTab.tsx";
 import { teamOf } from "../domain/access.ts";
-import { ProjectDetailsDialog } from "./setupForms.tsx";
+import { ProjectDetailsForm } from "./setupForms.tsx";
 
 
 
@@ -117,21 +117,21 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
       </footer>
 
       {detailsOpen && (
-        <ProjectDetailsDialog ctx={ctx} project={project} onCancel={() => setDetailsOpen(false)}
+        <ProjectDetailsForm ctx={ctx} project={project} onCancel={() => setDetailsOpen(false)}
           onDeleted={() => { setDetailsOpen(false); ctx.go({ view: "portfolio" }); }} />
       )}
       {raidEdit && (
-        <RaidDialog item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+        <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
           onCancel={() => setRaidEdit(undefined)}
           onSave={(l, c) => { ctx.apply(l, c, "member"); setRaidEdit(undefined); }} />
       )}
       {expEdit && (
-        <ExpenseDialog expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
+        <ExpenseForm expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
           remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
           onCancel={() => setExpEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setExpEdit(undefined); }} />
       )}
       {lineEdit && (
-        <ExpenseLineDialog expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
+        <ExpenseLineForm expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
           committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, data.expenseLines).spent}
           onCancel={() => setLineEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setLineEdit(undefined); }} />
       )}

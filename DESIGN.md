@@ -267,6 +267,14 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
   Context about one field is its `hint`; about the whole form, the context line. One primary button per dialog,
   drawer section or panel. Dialogs are 560px (760px `.gp-dialog-wide`), with a 24px gutter at any height. Under
   640px a three-up row becomes one wide field over a pair.
+- **Panels and dialogs: one rule.** Entering or changing a *record* opens a **form panel** (`FormDrawer`: a 592px
+  overlay drawer on the right; title, scrolling fields, primary + Cancel pinned at the foot). That covers New project,
+  Project details, Add/Edit phase, Edit gate, RAID item, spending request, expense, site, gallery and key date. The
+  page stays in view, paired fields get room, and a panel opened from another panel (the roadmap's details, a
+  request) slides over it; Escape closes one layer. A centred **dialog** is kept for three things only: a *decision
+  that commits something* (record a gate decision, approve, send to the EO, record the EO's approval: one answer,
+  often not undoable), a *confirmation* (delete, reset), and a *one-field change* (source of funds, rename or save a
+  template). Viewing is a panel too (the roadmap details, a request), never a dialog. A new form picks by this rule.
 - **Spacing:** a 4px base, used mostly as 4 / 6 / 8 / 10 / 12 / 14 / 16 / 24. Odd values (6, 10, 14) are common and
   deliberate for compact density.
 - **Responsive:** desktop first. Below 1000px tables let columns size themselves and the spending table's first

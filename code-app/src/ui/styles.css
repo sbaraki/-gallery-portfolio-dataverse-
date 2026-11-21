@@ -76,6 +76,11 @@ body { background: #faf9f8; }
 .gp-drawer { border-left: 1px solid var(--gp-line); }
 /* Wide enough for the same requirement and milestone editors the Plan tab uses. */
 .gp-drawer.fui-InlineDrawer { width: 480px; }
+/* A form in a side panel (FormDrawer): header, scrolling fields, actions pinned at the foot. Full width on a phone. */
+.gp-form-drawer { max-width: 100vw; }
+.gp-drawer-form { display: flex; flex-direction: column; flex: 1; min-height: 0; align-self: stretch; }
+.gp-drawer-fields { padding-top: 4px; padding-bottom: 16px; }
+.gp-drawer-foot { border-top: 1px solid var(--gp-line); padding-top: 16px; padding-bottom: 16px; }
 
 .gp-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gp-title { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 8px 0 0; }

@@ -17,7 +17,7 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | `src/dataverse.js` | Dataverse adapter: reads the 12 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
 | `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`../app/data/portfolio.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
 | `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
-| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio`, `#/project/<id>[/raid\|/spending]`, `#/?gate=<id>`), `RoadmapScreen` (timeline, decisions strip, side panel, decision dialog), `ProjectScreen`, `PortfolioScreen`, `forms.tsx` (RAID and request dialogs), styles. |
+| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio`, `#/project/<id>[/raid\|/spending]`, `#/?gate=<id>`), `RoadmapScreen` (timeline, decisions strip, side panel, decision dialog), `ProjectScreen`, `PortfolioScreen`, `forms.tsx` (RAID, request and expense forms; approval dialogs), `FormDrawer.tsx` (the side-panel shell every record form uses), styles. |
 
 ## Commands
 
@@ -64,7 +64,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   Pass with conditions, Hold or Send back. No float or working-day counts are shown: just dates.
 - **Phase panel** — planned/forecast/baseline, lock, its milestones (tick, assign), and **Reschedule** with a live preview of what it pushes; **Edit phase** opens the full form.
 - **Side panel edits** — gates, phases, galleries and projects each get an edit button that opens the project page's own
-  dialog, and the panel reuses its editors wholesale: the same requirements and milestone rows (with assignment), the
+  form panel (it slides over this one), and the panel reuses its editors wholesale: the same requirements and milestone rows (with assignment), the
   date and status fields, and RAID items opened — or added — inline.
 
 ## Project page and portfolio

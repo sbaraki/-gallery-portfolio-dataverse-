@@ -18,7 +18,7 @@ import { tempId } from "../data/store.ts";
 import type { Gate, GateCriterion, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { AddPhaseDialog, ConfirmDialog, EditPhaseDialog, GateDialog, SaveTemplateDialog } from "./setupForms.tsx";
+import { AddPhaseForm, ConfirmDialog, EditPhaseForm, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 
 type Confirm = { title: string; body: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
@@ -118,10 +118,10 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         )}
       </section>
 
-      {adding && <AddPhaseDialog ctx={ctx} project={project} onCancel={() => setAdding(false)} />}
+      {adding && <AddPhaseForm ctx={ctx} project={project} onCancel={() => setAdding(false)} />}
       {savingTemplate && <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />}
-      {editPhase && <EditPhaseDialog ctx={ctx} plan={editPhase} onCancel={() => setEditPhase(undefined)} />}
-      {editGate && <GateDialog ctx={ctx} gate={editGate} onCancel={() => setEditGate(undefined)} />}
+      {editPhase && <EditPhaseForm ctx={ctx} plan={editPhase} onCancel={() => setEditPhase(undefined)} />}
+      {editGate && <GateForm ctx={ctx} gate={editGate} onCancel={() => setEditGate(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
     </div>
   );
