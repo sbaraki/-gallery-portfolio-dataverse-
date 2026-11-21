@@ -473,7 +473,7 @@ function waitingText(p: Programme, today: ISODay): string {
   const cg = p.currentGate;
   if (cg?.gate) {
     const a = cg.assessment!;
-    return `${a.state === "hold" ? "On hold at" : "Next:"} ${cg.gate.label ?? cg.gate.name} · ${gateTiming(cg, today, p)!.short}`;
+    return `${a.state === "hold" ? "On hold at" : "Next:"} ${gateTitle(cg.gate)} · ${gateTiming(cg, today, p)!.short}`;
   }
   const pr = p.project;
   if (pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today)) return "Open to public";
@@ -647,7 +647,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
           onPointerDown={gateMovable ? (e) => {
             const base = pl.gate!.due ?? ph.end!;
             api!.begin(e, {
-              id: gateId, mode: "move", label: (d) => `${pl.gate!.label ?? pl.gate!.name} · ${fmtDay(addDays(base, d))}`,
+              id: gateId, mode: "move", label: (d) => `${gateTitle(pl.gate!)} · ${fmtDay(addDays(base, d))}`,
               commit: (d) => api!.edit.gate(pl, programme, addDays(base, d))
             });
           } : undefined} />
@@ -660,6 +660,9 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
 const isHeld = (pl: PhasePlan) => !!pl.gate && !!pl.gateForecast && gateMarkDay(pl) !== pl.gateForecast;
 /** Where the phase bar ends: with the work, not with a hold that keeps its gate open. */
 const barEnd = (pl: PhasePlan) => (isHeld(pl) ? pl.workEnd ?? pl.forecastEnd : pl.forecastEnd);
+
+/** A gate on the timeline goes by its own title ("Design development gate"), not its number. */
+const gateTitle = (g: { name?: string; label?: string }) => g.name?.trim() || g.label || "Gate";
 
 /** The red line from a held gate's due day to today: how long the decision has been outstanding. */
 function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number }) {
@@ -674,16 +677,18 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, extra, 
 }) {
   const g = pl.gate!;
   const a = pl.assessment!;
-  const label = g.label ?? g.name;
+  const label = gateTitle(g);
+  // The number ("Gate 3") still rides in the tooltip and the accessible name.
+  const num = g.label && g.label !== label ? g.label : undefined;
   const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
   const t = gateTiming(pl, today)!;
-  const tip = `${label} · ${g.name} — ${GATE_STATE_LABEL[a.state]}. ${a.detail} ${t.dateLabel} ${t.date ? fmtDay(t.date) : "undated"}${!a.open && t.date ? ` (${t.phrase})` : ""}.${onPointerDown ? " Drag to move it." : ""}`;
+  const tip = `${label}${num ? ` (${num})` : ""} — ${GATE_STATE_LABEL[a.state]}. ${a.detail} ${t.dateLabel} ${t.date ? fmtDay(t.date) : "undated"}${!a.open && t.date ? ` (${t.phrase})` : ""}.${onPointerDown ? " Drag to move it." : ""}`;
   return (
     <>
       <Tooltip content={tip} relationship="description" withArrow>
         <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
           onPointerDown={onPointerDown}
-          onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={`${label} ${g.name}: ${GATE_STATE_LABEL[a.state]}`}>
+          onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={`${label}${num ? `, ${num}` : ""}: ${GATE_STATE_LABEL[a.state]}`}>
           <GateMark state={a.state} readiness={a.readiness} size={size} locked={pl.locked} />
         </button>
       </Tooltip>
