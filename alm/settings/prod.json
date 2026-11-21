@@ -1,4 +1,10 @@
 {
   "EnvironmentVariables": [],
-  "ConnectionReferences": []
+  "ConnectionReferences": [
+    {
+      "LogicalName": "muse_office365outlook",
+      "ConnectionId": "733b6800a1cd4551a7f97d48edc249f4",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    }
+  ]
 }

@@ -13,14 +13,15 @@
     "showHeader": false
   },
   "connectionReferences": {
-    "6b2a8f80-c7fc-42b7-81c3-60b4ab017bac": {
+    "96223f86-fa37-4ccf-a3ae-390e40a38988": {
       "id": "/providers/Microsoft.PowerApps/apis/shared_office365",
       "displayName": "Office 365 Outlook",
       "dataSources": [
         "office365"
       ],
       "authenticationType": "oauthDelegated",
-      "dataSets": {}
+      "dataSets": {},
+      "xrmConnectionReferenceLogicalName": "muse_office365outlook"
     }
   },
   "databaseReferences": {
