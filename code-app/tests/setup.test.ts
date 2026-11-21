@@ -61,7 +61,7 @@ test("check plan: overlap, half dates, duplicates and order are refused; late la
   assert.match(checkPlan([rows[1], rows[0]], { type: ProjectType.Traveller }).reason!, /canonical order|before|must start after/);
   const late = checkPlan(rows, { type: ProjectType.Traveller, opening: rows[3].end });
   assert.equal(late.reason, undefined);
-  assert.match(late.warnings.join(" "), /Gate 4 is on or after opening/);
+  assert.match(late.warnings.join(" "), /Implementation gate is on or after opening/);
 });
 
 test("create project: project, phases, gates on phase ends with the plan's requirements; renders as a programme", () => {

@@ -15,7 +15,7 @@ import {
   addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl, EXHIBITIONS_SITE
 } from "../domain/setup.ts";
 import { describeTemplate, readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
-import { indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
+import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
 import { FormDrawer } from "./FormDrawer.tsx";
@@ -384,7 +384,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   return (
     <FormDrawer title={`Edit ${gateTitle(gate)}`} kicker={gate.label} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Save</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`${gate.label ?? name} saved`, out, "admin"); onCancel(); }}>
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`${gateName({ ...gate, name })} saved`, out, "admin"); onCancel(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       {phase && (
         <Field label="Date" hint={phase.end && due !== phase.end ? `Phase ends ${fmtDay(phase.end, true)}` : "Phase end"}>

@@ -13,7 +13,7 @@ import {
   addCriterion, addGate, assignableNames, assignCriterion, assignMilestone, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone,
   removePhase, renameCriterion, saveMilestone, setBaseline, setMilestoneDone
 } from "../domain/setup.ts";
-import { isGateOverride, setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, isGateOverride, setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
 import type { Gate, GateCriterion, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
@@ -171,7 +171,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
           <div className="gp-plan-gate-head">
             <GateMark state={a.state} readiness={a.readiness} size={16} />
             <button type="button" className="gp-link-btn" onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: gate.id } })}>
-              <b>{gate.label}</b> {gate.name}
+              <b>{gateName(gate)}</b>
             </button>
             <span className="gp-muted gp-small">
               {GATE_STATE_LABEL[a.state]} · {gate.due ? fmtDay(gate.due) : "No date"}{isGateOverride(gate, ph) ? " (set)" : ""}
@@ -265,7 +265,7 @@ export function Criteria({ ctx, gate, criteria, admin, decided, run }: {
   const team = assignableNames(ctx.data, gate.projectId);
   const add = () => {
     const out = addCriterion(gate, criteria, draft, tempId);
-    run(`Requirement added to ${gate.label}`, out);
+    run(`Requirement added to ${gateName(gate)}`, out);
     if (out.ok) { setDraft(""); setAdding(false); }
   };
   const saveName = () => {
@@ -303,7 +303,7 @@ export function Criteria({ ctx, gate, criteria, admin, decided, run }: {
                 <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, name: c.name })} /></Tooltip>
                 <Tooltip content="Move up" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Requirements reordered", moveCriterion(gate, criteria, c.id, -1))} /></Tooltip>
                 <Tooltip content="Move down" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowDown16Regular />} disabled={i === criteria.length - 1} onClick={() => run("Requirements reordered", moveCriterion(gate, criteria, c.id, 1))} /></Tooltip>
-                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run(`Requirement removed from ${gate.label}`, removeCriterion(gate, c))} /></Tooltip>
+                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run(`Requirement removed from ${gateName(gate)}`, removeCriterion(gate, c))} /></Tooltip>
               </span>
             )}
           </li>
@@ -311,7 +311,7 @@ export function Criteria({ ctx, gate, criteria, admin, decided, run }: {
       </ul>
       {editable && (adding ? (
         <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Requirement" aria-label={`New requirement for ${gate.label}`} />
+          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Requirement" aria-label={`New requirement for ${gateName(gate)}`} />
           <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
           <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Cancel</Button>
         </form>

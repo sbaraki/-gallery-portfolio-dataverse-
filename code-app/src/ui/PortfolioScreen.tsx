@@ -10,7 +10,7 @@ import { fmtDay } from "../domain/dates.ts";
 import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
-import { gateTiming } from "../domain/stageGate.ts";
+import { gateName, gateTiming } from "../domain/stageGate.ts";
 import { applyApproval, approvalActions, budgetOf, STAGE_LABEL, stageOf, type ApprovalAction, type Budget, type ProjectView } from "../domain/project.ts";
 import type { Expense } from "../domain/types.ts";
 import { approvalLog, approve, keepsRecords, routeFor } from "./approval.ts";
@@ -352,7 +352,7 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
         {next?.gate && a ? (
           <span className="gp-gatecell" title={`${GATE_STATE_LABEL[a.state]} · ${gateTiming(next, ctx.today, gates[0].project.programme)!.short}`}>
             <GateMark state={a.state} readiness={a.readiness} size={14} />
-            <span>{next.gate.label}{next.gate.due ? ` · ${fmtDay(next.gate.due, true)}` : ""}</span>
+            <span>{gateName(next.gate)}{next.gate.due ? ` · ${fmtDay(next.gate.due, true)}` : ""}</span>
           </span>
         ) : <span className="gp-muted">All passed</span>}
       </TableCell>

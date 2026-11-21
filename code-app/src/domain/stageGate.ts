@@ -22,6 +22,9 @@ import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType,
 import { addDays, daysBetween, fmtDay, isISODay, isWorkday, nextWorkday, relDays, rollForward, workdaysBetween } from "./dates.ts";
 import type { Collection, Gate, GateCriterion, GateDecision, ISODay, Milestone, Phase, Portfolio, Project } from "./types.ts";
 
+/** What a gate is called everywhere: its own title ("Design development gate"); its number ("Gate 3") only when it has none. */
+export const gateName = (g: { name?: string; label?: string }): string => g.name?.trim() || g.label || "Gate";
+
 /* ------------------------------------------------------------------ gates */
 
 export type GateState = "passed" | "conditional" | "failed" | "hold" | "overdue" | "due-soon" | "in-review" | "upcoming";
@@ -138,7 +141,7 @@ export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme
   if (f && g.due && f > g.due) {
     const before = programme?.phases[plan.index - 1]?.gate ?? plan.waitsOn;
     return { dateLabel: "Forecast", date: f, phrase: relDays(daysBetween(today, f)), short: `forecast ${fmtDay(f, true)}`,
-      note: `planned ${fmtDay(g.due, true)}, pushed by ${before?.label ?? "the gate before it"}` };
+      note: `planned ${fmtDay(g.due, true)}, pushed by ${before ? gateName(before) : "the gate before it"}` };
   }
   if (!g.due) return { dateLabel: "Due", phrase: "undated", short: "undated" };
   return { dateLabel: "Due", date: g.due, phrase: relDays(a.daysToDecision!), short: fmtDay(g.due, true) };
@@ -254,7 +257,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
   const out: PhasePlan[] = [];
   const warnings: string[] = [];
   for (const g of ix.strayGatesByProject.get(project.id) ?? []) {
-    warnings.push(`${g.label ?? g.name} has no phase.`);
+    warnings.push(`${gateName(g)} has no phase.`);
   }
   // Data-hygiene warnings: the operating model's shape, said out loud when the records break it.
   const seenSequences = new Set<number>();
@@ -311,11 +314,11 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     const slip = plannedEnd && forecastEnd ? workdaysBetween(plannedEnd, forecastEnd) : 0;
     const baselineSlip = phase.baselineEnd && phase.end ? daysBetween(phase.baselineEnd, phase.end) : undefined;
     const startedEarly = locked && isStartedStatus(phase.status);
-    if (startedEarly) warnings.push(`${phase.name} started before ${prevGate?.label ?? "the previous gate"} passed.`);
-    if (gate && phase.start && gate.due && gate.due < phase.start) warnings.push(`${gate.label ?? gate.name} is before ${phase.name} starts.`);
-    if (gate && ix.reseat.has(gate.id)) warnings.push(`${gate.label ?? gate.name} is shown on ${phase.name} but isn't linked to it.`);
+    if (startedEarly) warnings.push(`${phase.name} started before ${prevGate ? gateName(prevGate) : "the previous gate"} passed.`);
+    if (gate && phase.start && gate.due && gate.due < phase.start) warnings.push(`${gateName(gate)} is before ${phase.name} starts.`);
+    if (gate && ix.reseat.has(gate.id)) warnings.push(`${gateName(gate)} is shown on ${phase.name} but isn't linked to it.`);
     if (gate && gate.status === GateStatus.Passed && gate.decision === undefined) {
-      warnings.push(`${gate.label ?? gate.name} passed with no decision recorded.`);
+      warnings.push(`${gateName(gate)} passed with no decision recorded.`);
     }
 
     const milestones = (ix.milestonesByPhase.get(phase.id) ?? []).map((m) => {
@@ -340,7 +343,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     const floatDays = lastGateForecast ? workdaysBetween(lastGateForecast, project.opening) : undefined;
     const atRisk = !!lastGateForecast && lastGateForecast >= project.opening && !(last?.assessment?.open);
     opening = { date: project.opening, lastGateForecast, floatDays, atRisk };
-    if (atRisk) warnings.unshift(`Opening ${fmtDay(project.opening)} at risk: ${last?.gate?.label ?? "last gate"} now ${fmtDay(lastGateForecast)}.`);
+    if (atRisk) warnings.unshift(`Opening ${fmtDay(project.opening)} at risk: ${last?.gate ? gateName(last.gate) : "last gate"} now ${fmtDay(lastGateForecast)}.`);
   }
   const dates = [
     ...out.flatMap((p) => [p.phase.start, p.forecastEnd, p.gateForecast]),
@@ -434,12 +437,12 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
   const ph = ordered[i];
   const own = gateByPhase.get(ph.id);
   if (own && isGateOpen(own)) {
-    return { ok: false, reason: `${own.label ?? own.name} has passed. Move the next phase instead.` };
+    return { ok: false, reason: `${gateName(own)} has passed. Move the next phase instead.` };
   }
   const prevGate = i > 0 ? gateByPhase.get(ordered[i - 1].id) : undefined;
   const prevEnd = i > 0 ? boundaryOf(ordered[i - 1], prevGate) : undefined;
   if (prevEnd && start <= prevEnd) {
-    return { ok: false, reason: `${ph.name} must start after ${prevGate?.label ?? ordered[i - 1].name} (${fmtDay(prevEnd)}).` };
+    return { ok: false, reason: `${ph.name} must start after ${prevGate ? gateName(prevGate) : ordered[i - 1].name} (${fmtDay(prevEnd)}).` };
   }
   const patches: Patch[] = [];
   const summary: string[] = [];
@@ -449,7 +452,7 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
     // An override stays on its day; a default gate follows the phase's last day.
     const due = isGateOverride(own, ph) ? own.due! : end;
     if (due !== own.due) patches.push({ collection: "gates", id: own.id, set: { due }, prev: pick(own, ["due"]) });
-    if (due < start) return { ok: false, reason: `${own.label ?? own.name} (${fmtDay(due)}) would be before ${ph.name} starts. Change the gate date first.` };
+    if (due < start) return { ok: false, reason: `${gateName(own)} (${fmtDay(due)}) would be before ${ph.name} starts. Change the gate date first.` };
     boundary = due;
   }
   pushLater(ordered, i, boundary, gateByPhase, milestones, patches, summary);
@@ -467,7 +470,7 @@ export function setGateDate(phases: Phase[], gateByPhase: Map<string, Gate>, gat
   if (i < 0) return { ok: false, reason: "Gate not found." };
   const ph = ordered[i];
   const g = gateByPhase.get(ph.id)!;
-  if (isGateOpen(g)) return { ok: false, reason: `${g.label ?? g.name} has passed.` };
+  if (isGateOpen(g)) return { ok: false, reason: `${gateName(g)} has passed.` };
   if (date !== undefined && !isISODay(date)) return { ok: false, reason: "Pick a valid date." };
   const due = date ?? ph.end;
   if (!due) return { ok: false, reason: `${ph.name} has no end date.` };
@@ -482,7 +485,7 @@ export function setGateDate(phases: Phase[], gateByPhase: Map<string, Gate>, gat
 /** Change a phase's status. Starting work in a locked phase is refused. */
 export function setPhaseStatus(plan: PhasePlan, status: number): Outcome {
   if (plan.locked && isStartedStatus(status)) {
-    return { ok: false, reason: `${plan.phase.name} waits on ${plan.waitsOn?.label ?? "the previous gate"}.` };
+    return { ok: false, reason: `${plan.phase.name} waits on ${plan.waitsOn ? gateName(plan.waitsOn) : "the previous gate"}.` };
   }
   return { ok: true, patches: [{ collection: "phases", id: plan.phase.id, set: { status }, prev: { status: plan.phase.status } }], creates: [], summary: [] };
 }
@@ -498,7 +501,7 @@ export interface DecisionInput { decision: number; date: ISODay; by: string; rat
 export function recordDecision(plan: PhasePlan, programme: Programme, input: DecisionInput, newId: () => string): Outcome {
   const gate = plan.gate;
   if (!gate) return { ok: false, reason: "This phase has no gate." };
-  if (plan.locked) return { ok: false, reason: `Waits on ${plan.waitsOn?.label ?? "the previous gate"}.` };
+  if (plan.locked) return { ok: false, reason: `Waits on ${plan.waitsOn ? gateName(plan.waitsOn) : "the previous gate"}.` };
   const a = plan.assessment!;
   const needsWhy = input.decision !== GateDecisionValue.Approved;
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Add a reason." };
@@ -514,7 +517,7 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   const set: Partial<Gate> = passes
     ? { status, decision: input.decision, decisionDate: input.date, decisionBy: `${input.date} · ${input.by}` }
     : { status, decision: undefined, decisionDate: undefined, decisionBy: undefined };
-  const label = gate.label ?? gate.name;
+  const label = gateName(gate);
   const verb = { [GateDecisionValue.Approved]: "passed", [GateDecisionValue.Conditional]: "passed with conditions", [GateDecisionValue.Hold]: "put on hold", [GateDecisionValue.Recycle]: "sent back" }[input.decision] ?? "decided";
   const summary = [`${label} ${verb} on ${fmtDay(input.date)}.`];
   const next = programme.phases[plan.index + 1];

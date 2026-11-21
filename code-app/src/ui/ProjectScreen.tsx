@@ -13,7 +13,7 @@ import {
   isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
   type ProjectView
 } from "../domain/project.ts";
-import { gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
+import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, FindBox, HealthPill, ShowAll, UndoLink, money, rowActivate, useShowAll } from "./bits.tsx";
@@ -88,7 +88,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         <button className={"gp-stagebar is-" + cg.assessment.state} onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } })}>
           <GateMark state={cg.assessment.state} readiness={cg.assessment.readiness} size={18} />
           <span>
-            <b>{cg.phase.name}</b> · Next: <b>{cg.gate.label}</b> {(() => { const t = gateTiming(cg, today, programme)!; return t.date ? fmtDay(t.date, true) : t.phrase; })()} ·{" "}
+            <b>{cg.phase.name}</b> · Next: <b>{gateName(cg.gate)}</b> {(() => { const t = gateTiming(cg, today, programme)!; return t.date ? fmtDay(t.date, true) : t.phrase; })()} ·{" "}
             {cg.assessment.total ? `${cg.assessment.met + cg.assessment.waived}/${cg.assessment.total} met` : GATE_STATE_LABEL[cg.assessment.state]}
           </span>
           <span className="gp-stagebar-link">Roadmap</span>

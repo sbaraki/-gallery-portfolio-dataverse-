@@ -619,7 +619,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
         onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
         onPointerDown={movable ? (e) => api!.begin(e, phaseSpec("move")) : undefined}
         title={movable ? "Drag to move · drag an end to change it" : undefined}
-        aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + (pl.waitsOn?.label ?? "the previous gate") + " passes" : ""}${pl.slip ? ", running late" : ""}`}>
+        aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + gateTitle(pl.waitsOn) + " passes" : ""}${pl.slip ? ", running late" : ""}`}>
         {pl.locked && <LockClosed12Regular />}
         {movable && <Grips api={api!} spec={phaseSpec} />}
       </button>

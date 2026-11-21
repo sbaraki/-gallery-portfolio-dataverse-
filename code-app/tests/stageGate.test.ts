@@ -135,7 +135,7 @@ test("reschedule: moving earlier never pulls later phases, and a phase can't ove
   // the next phase starts after. Starting ON that day must refuse; starting after it is legal.
   const overlap = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-29", "2027-02-26");
   assert.equal(overlap.ok, false);
-  assert.match((overlap as { reason: string }).reason, /must start after Gate 2/);
+  assert.match((overlap as { reason: string }).reason, /must start after Content development gate/);
   const legal = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-30", "2027-02-26");
   assert.ok(legal.ok, "the working day after the decision is a legal start");
 });
@@ -144,7 +144,7 @@ test("hard stage-gate: no starting work in a locked phase", () => {
   const impl = plan("prj-sga").phases[3];
   const out = setPhaseStatus(impl, RecordStatus.InProgress);
   assert.equal(out.ok, false);
-  assert.match((out as { reason: string }).reason, /waits on Gate 3/);
+  assert.match((out as { reason: string }).reason, /waits on Design development gate/);
   assert.ok(setPhaseStatus(impl, RecordStatus.NotStarted).ok);
 });
 
@@ -308,10 +308,10 @@ test("a gate's phase belongs to its project: foreign or missing phaseIds re-seat
   const gxA = progA.phases.find((p) => p.gate?.id === "gx");
   assert.ok(gxA, "the stray gate stays visible in ITS OWN project");
   assert.equal(gxA!.phase.id, "a2", "re-seated on the project's first free phase");
-  assert.ok(progA.warnings.some((w) => /Gate 9 is shown on Content development but isn't linked/.test(w)));
+  assert.ok(progA.warnings.some((w) => /Stray is shown on Content development but isn't linked/.test(w)));
   const progB = planProject(pf.projects[1], ixLocal, TODAY);
   assert.equal(progB.phases.find((p) => p.gate?.id === "gx"), undefined, "it does not contaminate project B's bench");
-  assert.equal(progB.warnings.filter((w: string) => w.includes("Gate 9")).length, 0);
+  assert.equal(progB.warnings.filter((w: string) => w.includes("Stray")).length, 0);
 });
 
 test("a loose gate with no phase to close is called out, not silently dropped", () => {
@@ -326,7 +326,7 @@ test("a loose gate with no phase to close is called out, not silently dropped", 
   const ixLocal = indexPortfolio(pf);
   const prog = planProject(pf.projects[0], ixLocal, TODAY);
   assert.equal(prog.phases.find((p) => p.gate?.id === "g-loose"), undefined, "every phase is taken; the loose gate has no seat");
-  assert.ok(prog.warnings.some((w) => /Gate 7 has no phase/.test(w)));
+  assert.ok(prog.warnings.some((w) => /Loose has no phase/.test(w)));
 });
 
 test("a gate on the post-run deinstall phase never threatens the opening", () => {
@@ -413,7 +413,7 @@ test("reschedule: a phase whose gate already passed is history and refuses to mo
   const idea = phases[0]; // its Gate 1 passed long ago
   const out = reschedulePhase(phases, ix.gateByPhase, idea.id, "2026-05-01", "2026-06-30");
   assert.equal(out.ok, false);
-  assert.match((out as { reason: string }).reason, /Gate 1 has passed/);
+  assert.match((out as { reason: string }).reason, /Idea development gate has passed/);
 });
 
 /* ---------------------------------------------------- gate overrides & milestones (hand-built) */

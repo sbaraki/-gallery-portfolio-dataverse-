@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { clearPersistedUndo, tempId } from "../data/store.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterOptions, filterPortfolio, isFiltered, type Zoom } from "../domain/roadmap.ts";
-import { decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { placePhase, saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PHASE_TYPE_LABEL } from "../domain/choices.ts";
 import { saveText, type Ctx } from "./ctx.ts";
@@ -99,7 +99,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return {
       phase: (pl, p, start, end) => run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
         reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones)),
-      gate: (pl, p, date) => run(`${pl.gate!.label ?? pl.gate!.name} moved to ${fmtDay(date)}`,
+      gate: (pl, p, date) => run(`${gateName(pl.gate!)} moved to ${fmtDay(date)}`,
         setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)),
       milestone: (pl, m, date) => run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId)),
       place: (p, type, start, end) => {
@@ -293,7 +293,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           onSubmit={(out) => {
             const g = deciding.plan.gate!;
             out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-            ctx.apply(`${g.label ?? g.name} decision recorded`, out, "admin");
+            ctx.apply(`${gateName(g)} decision recorded`, out, "admin");
             setDeciding(undefined);
           }} />
       )}

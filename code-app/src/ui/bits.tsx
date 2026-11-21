@@ -4,7 +4,7 @@ import { Search20Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { KeyDateType, keyDateKind } from "../domain/choices.ts";
-import type { GateAssessment } from "../domain/stageGate.ts";
+import { gateName, type GateAssessment } from "../domain/stageGate.ts";
 import type { ProjectView } from "../domain/project.ts";
 import type { Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
@@ -16,7 +16,7 @@ export const keyDateClass = (type: number | undefined): string => {
 };
 
 /** A gate goes by its own title ("Design development gate"); its number ("Gate 3") is secondary. */
-export const gateTitle = (g?: { name?: string; label?: string }) => g?.name?.trim() || g?.label || "the previous gate";
+export const gateTitle = (g?: { name?: string; label?: string }) => g ? gateName(g) : "the previous gate";
 
 export function GateStateBadge({ a }: { a: GateAssessment }) {
   return (

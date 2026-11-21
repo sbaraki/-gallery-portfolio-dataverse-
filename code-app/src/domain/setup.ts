@@ -17,7 +17,7 @@
  */
 import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addWorkdays, fmtDay, isISODay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
-import type { Changes, NewRecord, Outcome, Patch, Removal } from "./stageGate.ts";
+import { gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
 
@@ -199,7 +199,7 @@ export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay
     }
     if (r.end) prev = r;
     if (r.start && !isWorkday(r.start)) warnings.push(`${r.name} starts on a weekend.`);
-    if (r.end && isGated(r.type) && !isWorkday(r.end)) warnings.push(`${gateLabel(r.type)} is on a weekend.`);
+    if (r.end && isGated(r.type) && !isWorkday(r.end)) warnings.push(`${rowGate(r)} is on a weekend.`);
   }
   const order = rows.map((r) => PHASE_ORDER.indexOf(r.type));
   if (order.some((o, i) => i > 0 && o < order[i - 1])) return { reason: "Phases must follow the canonical order.", warnings };
@@ -207,7 +207,7 @@ export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay
   if (run.opening && run.closing && run.closing < run.opening) return { reason: `Closes before it opens.`, warnings };
   const lastPre = rows.filter((r) => isPreRun(r.type) && r.end).pop();
   if (run.opening && lastPre?.end && lastPre.end >= run.opening) {
-    warnings.push(`${gateLabel(lastPre.type)} is on or after opening.`);
+    warnings.push(`${rowGate(lastPre)} is on or after opening.`);
   }
   const de = rows.find((r) => r.type === PhaseType.Deinstall);
   if (de?.start && run.closing && de.start <= run.closing) warnings.push(`Deinstall starts before closing.`);
@@ -282,6 +282,9 @@ export function createProject(input: ProjectInput, rows: PlanRow[], data: Pick<P
     : `${input.name.trim()} created. Add its phases on the roadmap.`, ...check.warnings];
   return ok([], creates, summary);
 }
+
+/** The gate a planned row will get, by the name it will have (newGate). */
+const rowGate = (r: { name: string; type: number }) => r.name.trim() ? `${r.name.trim()} gate` : gateLabel(r.type);
 
 function newGate(type: number, phaseName: string, projectId: string, phaseId: string, due: ISODay | undefined, forum: string | undefined, newId: NewId): NewRecord & { record: { id: string } } {
   return {
@@ -501,7 +504,7 @@ export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateC
   if (isStartedStatus(phase.status)) return no(`${phase.name} has started.`);
   const gate = data.gates.find((g) => g.phaseId === phase.id && g.projectId === phase.projectId);
   if (gate && (gate.status === GateStatus.Passed || gate.status === GateStatus.Failed || data.gateDecisions.some((d) => d.gateId === gate.id))) {
-    return no(`${gate.label ?? gate.name} has a decision.`);
+    return no(`${gateName(gate)} has a decision.`);
   }
   const removes: Removal[] = [];
   if (gate) {
@@ -510,7 +513,7 @@ export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateC
   }
   removes.push(...(data.milestones ?? []).filter((m) => m.phaseId === phase.id).map((m) => ({ collection: "milestones" as const, id: m.id })));
   removes.push({ collection: "phases", id: phase.id });
-  return ok([], [], [`${phase.name} removed${gate ? ` with ${gate.label ?? gate.name}` : ""}.`], removes);
+  return ok([], [], [`${phase.name} removed${gate ? ` with ${gateName(gate)}` : ""}.`], removes);
 }
 
 /** Give an ungated phase its gate back (e.g. after data entry outside the app). */
@@ -519,7 +522,7 @@ export function addGate(phase: Phase, data: Pick<Portfolio, "gates">, newId: New
   if (data.gates.some((g) => g.phaseId === phase.id)) return no(`${phase.name} already has a gate.`);
   const type = phase.type ?? PhaseType.IdeaDevelopment;
   const gate = newGate(type, phase.name, phase.projectId, phase.id, phase.end, forum, newId);
-  return ok([], [gate], [`${gate.record.label} added to ${phase.name}.`]);
+  return ok([], [gate], [`${gate.record.name} added to ${phase.name}.`]);
 }
 
 /* ------------------------------------------------------- gates & criteria */
@@ -540,19 +543,19 @@ export function saveGateDetails(gate: Gate, input: { name: string; forum?: strin
     if (next[k] !== gate[k]) { (set as Record<string, unknown>)[k] = next[k]; (prev as Record<string, unknown>)[k] = gate[k]; }
   }
   if (!Object.keys(set).length) return ok([], [], []);
-  return ok([{ collection: "gates", id: gate.id, set, prev }], [], [`${gate.label ?? name} saved.`]);
+  return ok([{ collection: "gates", id: gate.id, set, prev }], [], [`${gateName({ ...gate, name })} saved.`]);
 }
 
-const frozen = (g: Gate) => `${g.label ?? g.name} has been decided: its requirements are the record of that decision.`;
+const frozen = (g: Gate) => `${gateName(g)} has been decided: its requirements are the record of that decision.`;
 
 export function addCriterion(gate: Gate, existing: GateCriterion[], name: string, newId: NewId): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = name.trim();
   if (!n) return no("Say what has to be true to pass the gate.");
-  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gate.label ?? gate.name} already has that requirement.`);
+  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that requirement.`);
   const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
   return ok([], [{ collection: "gateCriteria", record: { id: newId("crit"), name: n, gateId: gate.id, sequence, status: CriterionStatus.Pending } }],
-    [`Requirement added to ${gate.label ?? gate.name}.`]);
+    [`Requirement added to ${gateName(gate)}.`]);
 }
 
 export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCriterion[], name: string): Outcome {
@@ -560,13 +563,13 @@ export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCrit
   const n = name.trim();
   if (!n) return no("A requirement needs wording.");
   if (n === c.name) return ok([], [], []);
-  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gate.label ?? gate.name} already has that requirement.`);
+  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that requirement.`);
   return ok([{ collection: "gateCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Requirement saved."]);
 }
 
 export function removeCriterion(gate: Gate, c: GateCriterion): Outcome {
   if (decided(gate)) return no(frozen(gate));
-  return ok([], [], [`Requirement removed from ${gate.label ?? gate.name}.`], [{ collection: "gateCriteria", id: c.id }]);
+  return ok([], [], [`Requirement removed from ${gateName(gate)}.`], [{ collection: "gateCriteria", id: c.id }]);
 }
 
 /** Move a criterion up or down the list (swaps sequence with its neighbour). */
