@@ -98,6 +98,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/access.ts     roles, project teams, who may apply a change (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
   src/domain/list.ts       long lists: search, "Show all" pages, finished projects (pure, tested)
+  src/domain/scope.ts      Portfolio scope: current projects, a fiscal year (Apr-Mar), or all (pure, tested)
   src/domain/templates.ts  plan templates: save from a project, read tolerantly, apply to a new project (pure, tested)
   src/domain/approvalRecord.ts  the spending approval record (PDF/email content) in the template's words (pure, tested)
   src/dataverse.js         Dataverse adapter (12 muse_ tables), Node-tested with a fake SDK client

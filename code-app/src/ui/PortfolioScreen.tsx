@@ -1,8 +1,10 @@
 /** Portfolio: a quiet summary — money, health, approvals and RAID alerts, one line per row. Detail is a click away:
- *  a row opens its project (or its gallery on the roadmap). */
-import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+ *  a row opens its project (or its gallery on the roadmap).
+ *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count; the work queues
+ *  (approvals, RAID, gates, openings) always show everything that still needs doing. Rules: domain/scope.ts. */
+import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
@@ -15,9 +17,10 @@ import { approvalLog, approve, keepsRecords } from "./approval.ts";
 import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import {
-  BudgetMeter, FindBox, FinishedSwitch, HEALTH_RANK, HealthPill, ProjectHealthPill, ShowAll, UndoLink, worstHealth as worst, approveImpact, money, rowActivate, useShowAll
+  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, ShowAll, UndoLink, worstHealth as worst, approveImpact, money, rowActivate, useShowAll
 } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
+import { readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -31,21 +34,23 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const { today } = ctx;
   // The same Site / Gallery / Project filter as the roadmap: totals, tables and queues all narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter), [ctx.data, ctx.filter]);
-  const r = useMemo(() => rollup(data, today), [data, today]);
+  const [scope, setScope] = useScope();
+  const scoped = useMemo(() => scopePortfolio(data, scope), [data, scope]);
+  // r: what the scope counts (money, tables). w: all the work still to do (queues, gates, openings).
+  const r = useMemo(() => rollup(scoped, today), [scoped, today]);
+  const w = useMemo(() => (scope.kind === "all" ? r : rollup(data, today)), [scope.kind, r, data, today]);
   // One table, two views: the projects (default) or the galleries they're in. Detail lives a click away.
   const [view, setView] = useState<"projects" | "galleries">("projects");
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
   const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction; budget: Budget; project: string }>();
   const [raidAll, setRaidAll] = useState(false);
-  // Finished projects drop out of the table (not the totals) until asked for; long tables get a search box.
-  const [showFinished, setShowFinished] = useState(false);
   const [search, setSearch] = useState("");
   const t = r.totals;
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
-  const raid = raidAll ? r.raid : r.raid.filter((x) => x.alert);
-  const nextOpening = r.openings[0];
+  const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
+  const nextOpening = w.openings[0];
   const attention = r.projects.filter((v) => ["off", "risk"].includes(worst(v.schedule, v.budget.health))).length;
   const sortBy = (c: Sort) => () => {
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
@@ -54,18 +59,16 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const switchView = (v: "projects" | "galleries") => { setView(v); setSort("health"); setDir("asc"); };
   const galleryOf = (id: string) => data.galleries.find((g) => g.id === id)?.name ?? "";
   const siteOf = (galleryId: string) => data.locations.find((l) => l.id === data.galleries.find((g) => g.id === galleryId)?.locationId)?.name;
-  const finished = r.projects.filter((v) => isFinished(v.project)).length;
   const projects = r.projects
-    .filter((v) => showFinished || !isFinished(v.project))
     .filter((v) => matchesSearch(search, [v.project.name, galleryOf(v.project.galleryId), siteOf(v.project.galleryId)]))
     .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId))));
   const galleries = r.galleries.filter((g) => matchesSearch(search, [g.gallery.name, g.gallery.siteName])).sort(sorter(sort, dir));
   const searchable = (view === "projects" ? r.projects.length : r.galleries.length) > SEARCH_FROM;
-  const [tableAll, onTableAll] = useShowAll(view, search, showFinished, sort, dir, ctx.filter);
+  const [tableAll, onTableAll] = useShowAll(view, search, scopeParam(scope), sort, dir, ctx.filter);
   const projectPage = pageOf(projects, tableAll, TABLE_PAGE);
   const galleryPage = pageOf(galleries, tableAll, TABLE_PAGE);
   // Queues: the oldest request first, so nothing waits forever; both show a few, then "Show all".
-  const approvals = [...r.approvals].sort((a, b) => (a.expense.submittedOn ?? a.expense.date ?? "").localeCompare(b.expense.submittedOn ?? b.expense.date ?? ""));
+  const approvals = [...w.approvals].sort((a, b) => (a.expense.submittedOn ?? a.expense.date ?? "").localeCompare(b.expense.submittedOn ?? b.expense.date ?? ""));
   const [approvalsAll, onApprovalsAll] = useShowAll(ctx.filter);
   const approvalPage = pageOf(approvals, approvalsAll, QUEUE_PAGE);
   const [raidListAll, onRaidListAll] = useShowAll(raidAll, ctx.filter);
@@ -83,13 +86,17 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         <div>
           <h1 className="gp-page-title">Portfolio</h1>
           <p className="gp-page-meta">
-            {isFiltered(ctx.filter) ? `${data.projects.length} of ${ctx.data.projects.length}` : data.projects.length} projects · {data.galleries.length} galleries · as of {fmtDay(today)}
+            {isFiltered(ctx.filter) ? `${scoped.projects.length} of ${scopePortfolio(ctx.data, scope).projects.length}` : scoped.projects.length}{" "}
+            {scope.kind === "current" ? "current projects" : scope.kind === "all" ? "projects" : `projects in ${scopeLabel(scope)}`} · {scoped.galleries.length} galleries · as of {fmtDay(today)}
             {attention > 0 && <span className="gp-rel is-overdue"> · {attention} need{attention === 1 ? "s" : ""} attention</span>}
           </p>
         </div>
         {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
       </header>
-      <div className="gp-page-filters"><Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} /></div>
+      <div className="gp-page-filters">
+        <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
+        <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
+      </div>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
         <div className="gp-kpi gp-kpi-money">
@@ -97,17 +104,17 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
           <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
             pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-          <span className="gp-kpi-sub">{money(t.remaining)} left</span>
+          <span className="gp-kpi-sub">{money(t.remaining)} left · {scopeLabel(scope)}</span>
         </div>
         <button className="gp-kpi" onClick={() => document.getElementById("gp-approvals")?.scrollIntoView({ behavior: "smooth" })}>
           <span className="gp-kpi-label">To approve</span>
-          <span className="gp-kpi-value">{t.awaiting}</span>
-          <span className="gp-kpi-sub">{money(t.awaitingAmount)}</span>
+          <span className="gp-kpi-value">{w.totals.awaiting}</span>
+          <span className="gp-kpi-sub">{money(w.totals.awaitingAmount)}</span>
         </button>
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
           <span className="gp-kpi-label">Gates in 30 days</span>
-          <span className={"gp-kpi-value" + (r.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{r.decisionsSoon}</span>
-          <span className="gp-kpi-sub">{r.decisions.length} open</span>
+          <span className={"gp-kpi-value" + (w.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{w.decisionsSoon}</span>
+          <span className="gp-kpi-sub">{w.decisions.length} open</span>
         </button>
         <div className="gp-kpi">
           <span className="gp-kpi-label">Next opening</span>
@@ -123,7 +130,6 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             <Tab value="galleries">Galleries ({galleries.length})</Tab>
           </TabList>
           <span className="gp-spacer" />
-          {view === "projects" && <FinishedSwitch count={finished} on={showFinished} onChange={setShowFinished} />}
           {(searchable || search) && <FindBox label={view === "projects" ? "Find a project" : "Find a gallery"} value={search} onChange={setSearch} />}
         </div>
         {view === "projects" ? (
@@ -176,7 +182,12 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           </Table>
         )}
         {(view === "projects" ? projects : galleries).length === 0 && (
-          <p className="gp-empty">{search ? "Nothing matches." : view === "projects" && finished ? "Every project here is finished." : "Nothing here."}</p>
+          <p className="gp-empty">
+            {search ? "Nothing matches."
+              : scope.kind === "fy" ? `Nothing runs in ${scopeLabel(scope)}.`
+              : scope.kind === "current" && data.projects.some(isFinished) ? "Every project here is finished. Choose All projects to see them."
+              : "Nothing here."}
+          </p>
         )}
         {view === "projects"
           ? <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
@@ -185,8 +196,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
 
       <div className="gp-cols">
         <section className="gp-panel gp-panel-flush" id="gp-approvals">
-          <div className="gp-tabletools gp-queue-head"><h2>Approvals</h2><span className="gp-count">{r.approvals.length}</span></div>
-          {!r.approvals.length && <p className="gp-empty">Nothing to approve.</p>}
+          <div className="gp-tabletools gp-queue-head"><h2>Approvals</h2><span className="gp-count">{approvals.length}</span></div>
+          {!approvals.length && <p className="gp-empty">Nothing to approve.</p>}
           <ul className="gp-queue gp-queue-flat">
             {approvalPage.shown.map(({ expense: e, project }) => {
               const acts = isAdmin ? approvalActions(e) : [];
@@ -219,7 +230,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             <h2>RAID</h2><span className="gp-count">{raid.length}</span>
             <span className="gp-spacer" />
             <TabList size="small" selectedValue={raidAll ? "all" : "alerts"} onTabSelect={(_, d) => setRaidAll(d.value === "all")} aria-label="RAID filter">
-              <Tab value="alerts">Alerts ({t.raidAlerts})</Tab><Tab value="all">All open ({t.openRaid})</Tab>
+              <Tab value="alerts">Alerts ({w.totals.raidAlerts})</Tab><Tab value="all">All open ({w.totals.openRaid})</Tab>
             </TabList>
           </div>
           {!raid.length && <p className="gp-empty">{raidAll ? "Nothing open." : "No alerts."}</p>}
@@ -257,6 +268,42 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         )}
       </footer>
     </div>
+  );
+}
+
+/** The scope, remembered for the browser session so it holds while you open a project and come back. */
+const SCOPE_KEY = "gp.portfolioScope";
+function useScope(): [PortfolioScope, (s: PortfolioScope) => void] {
+  const [scope, setScope] = useState<PortfolioScope>(() => {
+    try { return readScope(sessionStorage.getItem(SCOPE_KEY)); } catch { return { kind: "current" }; }
+  });
+  useEffect(() => {
+    try {
+      const v = scopeParam(scope);
+      if (v) sessionStorage.setItem(SCOPE_KEY, v); else sessionStorage.removeItem(SCOPE_KEY);
+    } catch { /* storage off: not remembered */ }
+  }, [scope]);
+  return [scope, setScope];
+}
+
+/** Show: current projects (default), all projects, or the projects running in a fiscal year. */
+function ScopePicker({ scope, onChange, years }: { scope: PortfolioScope; onChange(s: PortfolioScope): void; years: number[] }) {
+  const value = scopeParam(scope) ?? "current";
+  const list = scope.kind === "fy" && !years.includes(scope.year) ? [scope.year, ...years] : years;
+  const text = scopeLabel(scope);
+  return (
+    <span className="gp-scope">
+      <span className="gp-scope-label" id="gp-scope-label">Show</span>
+      <Dropdown size="small" className="gp-filter" aria-labelledby="gp-scope-label" value={text}
+        button={{ children: <span className="gp-filter-value">{text}</span> }}
+        selectedOptions={[value]} onOptionSelect={(_, d) => onChange(readScope(d.optionValue))}>
+        <Option value="current" text="Current projects">Current projects</Option>
+        <Option value="all" text="All projects">All projects</Option>
+        <OptionGroup label="Running in fiscal year">
+          {list.map((y) => <Option key={y} value={`fy${y}`} text={scopeLabel({ kind: "fy", year: y })}>{scopeLabel({ kind: "fy", year: y })}</Option>)}
+        </OptionGroup>
+      </Dropdown>
+    </span>
   );
 }
 

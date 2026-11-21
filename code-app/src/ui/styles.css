@@ -911,4 +911,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-empty-state { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border: 1px dashed var(--gp-line); border-radius: 8px; color: var(--gp-text2); }
 .gp-empty-state p { margin: 0; }
 
-.gp-page-filters { display: flex; margin: -4px 0 12px; }
+.gp-page-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: -4px 0 12px; }
+.gp-scope { display: inline-flex; align-items: center; gap: 6px; }
+.gp-scope-label { font-size: 12px; color: var(--gp-muted); }
