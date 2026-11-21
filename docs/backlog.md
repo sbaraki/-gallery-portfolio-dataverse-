@@ -159,7 +159,8 @@ The app reads every new column as optional, so it can be deployed before or afte
   the app; Dataverse auditing covers the rest). No column security profile.
 - ✅ 2.1 (links only, decided 2026-11-20): `muse_documentlibraryurl` on the project. An admin pastes the library's
   address in Edit details; the app keeps only links to a library on the exhibitions site. A **Files** button in the
-  project header opens it in SharePoint. Admins link each project themselves: no automatic matching.
+  project header opens it in SharePoint. Admins link each project themselves: no automatic matching. The column
+  is in DEV and in the `dataversepmo` solution (2026-11-21).
 - ⏸ 2.2–2.4 (Files tab, upload, PDF copy to the library, creating libraries) wait for SharePoint access from the
   app: the `pa` CLI sign-in hasn't worked from this machine. Testing writes, when it comes, only touches a test library.
 - ✅ DEV: the app (with the Outlook connector) and the schema are deployed, and the new columns, choices and
