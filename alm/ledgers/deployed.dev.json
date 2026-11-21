@@ -7,9 +7,24 @@
       "commit": "967ec7a",
       "schema": "deploy-schema.ps1 via browser bridge: + muse_milestone table, + muse_phase_milestones relationship (112 operations)",
       "data": "12 seed milestones added and gate-sga-g4 dated 2027-01-20, without reseeding (an edited expense kept)",
-      "app": { "name": "Gallery Portfolio", "canvasAppId": "057e040a-87cf-408f-87a6-f70fcdf86d59", "push": "npm run push" },
+      "app": {
+        "name": "Gallery Portfolio",
+        "canvasAppId": "057e040a-87cf-408f-87a6-f70fcdf86d59",
+        "push": "npm run push"
+      },
       "solutionExport": "dataversepmo 1.0.0.0 -> alm/out (managed sha256 ce7b62c2…)",
       "verify": "verify-env.ps1: ALL CHECKS PASS"
+    },
+    {
+      "date": "2026-11-21",
+      "commit": "e948161",
+      "schema": "via signed-in browser tab: + muse_project.muse_projectcode, + muse_expense.muse_requestreference (added to dataversepmo, published)",
+      "app": {
+        "name": "Gallery Portfolio",
+        "canvasAppId": "057e040a-87cf-408f-87a6-f70fcdf86d59",
+        "push": "pac code push (pa sign-in expired)"
+      },
+      "notes": "Optional source of funds, no Needed by, readable request references, mailbox search fix"
     }
   ]
 }
