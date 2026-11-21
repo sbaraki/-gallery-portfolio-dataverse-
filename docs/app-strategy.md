@@ -133,8 +133,9 @@ unchanged, including the quoted chain. Images and signature layouts are simplifi
 The `.eml` stays on the request as the original. If the EO's reply doesn't quote the request (some phone apps trim it),
 the PDF adds the request as it was sent, so the chain is always complete.
 
-**Settings.** The EO's address is set in **Settings → Spending approvals** (new table `muse_setting`; admins edit,
-everyone reads). The shared mailbox stays `ExhibitionProjects@gov.ab.ca` (backlog 0.3). With no EO address set, the
+**Settings.** An admin picks the EO from the user list in **Settings → Spending approvals** (search by name, title or
+email; only people with an email address are offered). The app stores their address (new table `muse_setting`; admins
+edit, everyone reads). If the user list can't be loaded, the address is typed instead. The shared mailbox stays `ExhibitionProjects@gov.ab.ca` (backlog 0.3). With no EO address set, the
 app keeps the earlier one-click admin approval, so nothing breaks before the setting exists.
 
 **Connector use.** Only admins (PMs) send or read mail. They use the Office 365 Outlook connection the app already has:

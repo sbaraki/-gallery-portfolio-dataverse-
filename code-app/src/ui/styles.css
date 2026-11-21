@@ -930,4 +930,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-reply-status .gp-request-why { flex-basis: 100%; margin: 0; }
 .gp-settings-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 8px; }
 .gp-settings-row .fui-Field { flex: 1 1 280px; max-width: 420px; }
+.gp-settings-line { margin: 0 0 8px; }
+.gp-settings-line .gp-muted { margin-right: 8px; }
+.gp-person-opt { display: flex; flex-direction: column; min-width: 0; }
 .gp-dialog-wide { max-width: 640px; }

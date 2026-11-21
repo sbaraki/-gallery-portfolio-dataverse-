@@ -123,7 +123,7 @@ MS Form, the automation button and the manual PDF export. The EO's side is uncha
 | # | Item | Notes |
 |---|---|---|
 | 4.1 | **Status flow:** Submitted (To vet) → With EO → Approved / Returned. 100000001 is relabelled "With EO", and no values are added. | `domain/emailApproval.ts` + tests |
-| 4.2 | **Settings → Spending approvals:** the EO's address, in the new `muse_setting` table (key/value; admins write). | Optional table: environments without it load. |
+| 4.2 | **Settings → Spending approvals:** the EO, picked from the user list (their address is stored in the new `muse_setting` table: key/value; admins write). | Optional table: environments without it load. |
 | 4.3 | **Request reference** `EXP-XXXXXXXX`, taken from the row id, so no column is needed. | Pure |
 | 4.4 | **Send to EO** (PM): the "FOR APPROVAL" email in the template's words, as the PM, to the EO, CC the shared mailbox, with the reference in the subject. Stamps `muse_senttoeoat`. | `SendEmailV2` |
 | 4.5 | **Reply matching:** search the PM's mailbox for the reference, keeping only mail from the EO received after the send; newest first. **Pick the reply** lists recent EO mail as the fallback. | `GetEmailsV3`; pure matcher + tests |
@@ -137,7 +137,7 @@ MS Form, the automation button and the manual PDF export. The EO's side is uncha
 (text 100) and `muse_approvalemail` (file); the new table `muse_setting` (`muse_name` key, `muse_value` memo).
 
 **DEV test:**
-1. Set the EO address in Settings, using a test colleague or your own second account.
+1. Pick the EO in Settings from the user list: a test colleague or your own second account (it must be a user in the environment).
 2. As a member, submit a request.
 3. As the PM, use Send to EO, then check the email in the EO's inbox and the shared mailbox.
 4. Reply "Approved" as the EO.

@@ -9,6 +9,7 @@ import {
   APPROVALS_INBOX, CLASSIFICATION, RECORD_TIME_ZONE, escapeHtml as esc, isEmail, paragraphHtml as para,
   requestBlock, requestHtml, type RecordInput, type RecordLine, type RequestBlock
 } from "./approvalRecord.ts";
+import { matchesSearch } from "./list.ts";
 import { applyApproval, approvalActions, type ApprovalRoute, type Budget } from "./project.ts";
 import type { Changes, Outcome } from "./stageGate.ts";
 import type { Expense, ISODay, Setting, User } from "./types.ts";
@@ -39,6 +40,13 @@ export const routeOf = (settings: Setting[], canMail: boolean): ApprovalRoute =>
 /** The EO as the directory knows them (for their name and title), by address. */
 export const eoUser = (users: User[], eoEmail: string | undefined) =>
   eoEmail ? users.find((u) => u.email?.toLowerCase() === eoEmail.toLowerCase()) : undefined;
+
+/** Who can be picked as the EO: people in the user list with an email address (the request goes to them by email),
+ *  matching what's typed (name, title or address). The first `limit`, and how many more there are. */
+export function eoChoices(users: User[], search: string, limit = 50): { shown: User[]; more: number } {
+  const all = users.filter((u) => u.email && isEmail(u.email) && matchesSearch(search, [u.name, u.title, u.email]));
+  return { shown: all.slice(0, limit), more: Math.max(0, all.length - limit) };
+}
 
 /* ------------------------------------------------------------------ the reference */
 

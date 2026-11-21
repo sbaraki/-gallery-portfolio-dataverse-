@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
 import { parseEml } from "../src/domain/eml.ts";
 import {
-  buildChainRecord, chainLines, edmontonDay, eoMessages, isStale, markSent, matchReplies, outlookMoment, forApprovalEmail,
+  buildChainRecord, chainLines, edmontonDay, eoChoices, eoMessages, isStale, markSent, matchReplies, outlookMoment, forApprovalEmail,
   recordEoApproval, replyGist, replyHint, requestRef, routeOf, saveSetting, SETTING, settingOf, spenderEmail, waitingDays,
   type MailSummary
 } from "../src/domain/emailApproval.ts";
@@ -153,4 +153,16 @@ test("the spender: the owner by directory id, else by name", () => {
   assert.equal(spenderEmail({ ...req, assignee: "Nobody" }, users), undefined);
   assert.equal(edmontonDay("2026-11-20T04:30:00Z"), "2026-11-19");
   assert.equal(outlookMoment("2026-07-16T19:46:00Z"), "Thursday, July 16, 2026 1:46 PM");
+});
+
+test("the EO is picked from the user list: people with an address, found by name, title or address", () => {
+  const list = [...users, { id: "u-nm", name: "No Mailbox" }, { id: "u-bad", name: "Bad Address", email: "not-an-address" }];
+  assert.deepEqual(eoChoices(list, "").shown.map((u) => u.id), ["u-eo", "u-kn", "u-si"], "no address, no pick");
+  assert.deepEqual(eoChoices(list, "visitor").shown.map((u) => u.id), ["u-eo"], "by title");
+  assert.deepEqual(eoChoices(list, "SANA.IQ").shown.map((u) => u.id), ["u-si"], "by address, any case");
+  assert.deepEqual(eoChoices(list, "thome michael").shown.map((u) => u.id), ["u-eo"], "words in any order");
+  const many = Array.from({ length: 60 }, (_, i) => ({ id: `u${i}`, name: `Person ${i}`, email: `p${i}@gov.ab.ca` }));
+  const page = eoChoices(many, "person");
+  assert.equal(page.shown.length, 50);
+  assert.equal(page.more, 10, "the rest wait for more typing");
 });
