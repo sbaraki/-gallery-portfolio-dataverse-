@@ -165,7 +165,7 @@ approval" has the route; `docs/flows-spec.md` the flow. **Supersedes 4.5, 4.7 an
 **Schema (additive):** on `muse_expense`, `muse_eoreplyat` (datetime), `muse_eoreplyfrom` (text 200), `muse_eoreplytext`
 (memo 2000).
 
-**DEV (2026-11-21):** columns deployed and in the solution; `muse_dataverse` and `muse_ApprovalMailTag` (DEV value
+**DEV and PROD (2026-11-21):** PROD got it in 1.0.12.0 (the flow was turned on after the import). DEV: columns deployed and in the solution; `muse_dataverse` and `muse_ApprovalMailTag` (DEV value
 outside the solution) created; the flow created in the solution and turned on.
 
 ## Sequence

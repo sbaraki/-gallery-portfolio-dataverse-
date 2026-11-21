@@ -27,6 +27,11 @@ Access to the shared mailbox) and `muse_dataverse`. PROD maps both in `alm/setti
 **Environment variable:** `muse_ApprovalMailTag` (text, default `PROD`). DEV has the value `DEV`, created outside the
 solution so it never ships; `alm/settings/prod.json` pins `PROD`.
 
+**Releases that add columns the flow writes:** the import can fail to turn the flow on ("The API operation does not
+contain a definition for parameter 'item/muse_…'"), because the connector reads the table before the new columns
+settle. The import itself succeeds. Turn the flow on afterwards: PATCH the workflow `statecode: 1, statuscode: 2` (it
+worked straight away on 1.0.12.0, 2026-11-21), or use the On switch in make.powerautomate.com.
+
 **When it misses a reply** (the EO wrote a new email without the reference, or replied from another address): the
 request stays With EO with "No reply yet"; the PM ticks "approved, but their reply hasn't shown up" and approves.
 
