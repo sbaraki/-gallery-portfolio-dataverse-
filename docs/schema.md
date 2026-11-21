@@ -178,6 +178,7 @@ app (`saveExpense`); Dataverse keeps them optional so older rows load.
 | muse_approvalrecord | File (10 MB) | Approval record: the PDF as approved, saved by the app as the approver |
 | muse_approvalrecordstatus | Choice | Approval record: Pending (decision saved) · Saved (PDF on the request) · Emailed · Failed (PDF saved, email not sent; Try again sends the email only) |
 | muse_recordsentat | Date and time | Approval record: when its email went |
+| muse_fiscalyear | Whole number | The fiscal year the request is budgeted in, by the calendar year it starts: 2026 = FY 2026-27 (April–March). Defaults from the needed-by date; required on new requests; on the approval record as FISCAL YEAR |
 
 The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, saved on the request,
 and emailed from the approver to the shared mailbox (`code-app/src/ui/approval.ts`). Anyone who can see the request can
@@ -195,6 +196,11 @@ predates them still loads, and writes leave them out (`TABLES.expenses.optional`
 | muse_reference | String (100) | Invoice / purchase-order number |
 | muse_notes | Memo (2000) | |
 | muse_assignee | String (100) | Recorded by: the M365 user's display name |
+| muse_fiscalyear | Whole number | The fiscal year the expense counts in (2026 = FY 2026-27). Defaults from the date incurred and can differ from the request's year (an accrual); required on new expenses |
+
+Fiscal years on costs: a cost without a recorded year counts in the year of its date (`requestYear` / `lineYear` in
+`code-app/src/domain/project.ts`). The Portfolio's fiscal-year view adds up costs by these years
+(`fiscalYearMoney` in `code-app/src/domain/scope.ts`). Both columns are optional to the app, like the approval columns.
 
 Spending terms: `muse_expense.amount` is the **commitment** an admin approves; the team logs
 expenses (`muse_expenseline`) only against approved requests, and every roll-up measures

@@ -105,14 +105,14 @@ for (const r of seed) {
         date: s(d.muse_expensedate), status: n(d.muse_expensestatus), step: n(d.muse_approvalstep),
         justification: s(d.muse_justification), assignee: s(d.muse_assignee),
         decisionDate: s(d.muse_decisiondate), decisionBy: s(d.muse_decisionby),
-        paymentMethod: n(d.muse_paymentmethod), sourceOfFunds: s(d.muse_sourceoffunds)
+        paymentMethod: n(d.muse_paymentmethod), sourceOfFunds: s(d.muse_sourceoffunds), fiscalYear: n(d.muse_fiscalyear)
       });
       break;
     case "muse_expenselines":
       out.expenseLines.push({
         id: r.tag, name: d.muse_name, expenseId: ref(d["muse_ExpenseId@odata.bind"]), amount: n(d.muse_lineamount),
         date: s(d.muse_expensedate), vendor: s(d.muse_vendor), reference: s(d.muse_reference),
-        notes: s(d.muse_notes), assignee: s(d.muse_assignee)
+        notes: s(d.muse_notes), assignee: s(d.muse_assignee), fiscalYear: n(d.muse_fiscalyear)
       });
       break;
     case "muse_milestones":

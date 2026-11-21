@@ -66,15 +66,18 @@ export const TABLES = {
       justification: ["muse_justification", "text"], assignee: ["muse_assignee", "text"], decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"],
       paymentMethod: ["muse_paymentmethod", "int"], sourceOfFunds: ["muse_sourceoffunds", "text"], approvedOn: ["muse_approvedon", "text"],
       budgetReference: ["muse_budgetreference", "text"], decisionNote: ["muse_decisionnote", "text"], approvalCc: ["muse_approvalcc", "text"],
-      recordStatus: ["muse_approvalrecordstatus", "int"], recordSentAt: ["muse_recordsentat", "text"] },
+      recordStatus: ["muse_approvalrecordstatus", "int"], recordSentAt: ["muse_recordsentat", "text"], fiscalYear: ["muse_fiscalyear", "int"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"] },
     /** When the row was created: the day the request was first submitted, for the approval record. */
     created: "submittedOn",
     // The approval template's columns (docs/backlog.md 1.2): an environment whose schema predates them still loads.
-    optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById"] },
+    optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById", "fiscalYear"] },
   expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",
-    fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"] },
-    lookups: { expenseId: ["muse_ExpenseId", "expenses", "drop"] } },
+    fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"],
+      fiscalYear: ["muse_fiscalyear", "int"] },
+    lookups: { expenseId: ["muse_ExpenseId", "expenses", "drop"] },
+    // The fiscal year (2026-11-21): an environment whose schema predates it still loads.
+    optional: ["fiscalYear"] },
   keyDates: { entity: "muse_keydate", set: "muse_keydates", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed date)",
     fields: { type: ["muse_keydatetype", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"] } },
   templates: { entity: "muse_plantemplate", set: "muse_plantemplates", order: ["muse_name asc"], unnamed: "(unnamed template)",

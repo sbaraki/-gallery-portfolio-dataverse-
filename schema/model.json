@@ -800,6 +800,14 @@
           "schemaName": "muse_recordsentat",
           "displayName": "Approval email sent",
           "type": "datetime"
+        },
+        {
+          "schemaName": "muse_fiscalyear",
+          "displayName": "Fiscal year",
+          "type": "int",
+          "min": 2000,
+          "max": 2100,
+          "description": "The fiscal year the request is budgeted in, by the calendar year it starts: 2026 = FY 2026-27 (April 2026 to March 2027). Defaults from the needed-by date."
         }
       ]
     },
@@ -850,6 +858,14 @@
           "type": "string",
           "maxLength": 100,
           "description": "The member who recorded the expense (name from the environment's M365 directory)."
+        },
+        {
+          "schemaName": "muse_fiscalyear",
+          "displayName": "Fiscal year",
+          "type": "int",
+          "min": 2000,
+          "max": 2100,
+          "description": "The fiscal year the expense counts in, by the calendar year it starts: 2026 = FY 2026-27 (April 2026 to March 2027). Defaults from the date incurred."
         }
       ]
     },

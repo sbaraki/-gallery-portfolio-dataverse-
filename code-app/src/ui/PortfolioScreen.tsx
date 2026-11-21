@@ -20,7 +20,7 @@ import {
   BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, ShowAll, UndoLink, worstHealth as worst, approveImpact, money, rowActivate, useShowAll
 } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
-import { readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
+import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -47,6 +47,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const [raidAll, setRaidAll] = useState(false);
   const [search, setSearch] = useState("");
   const t = r.totals;
+  // A fiscal year counts each cost by the year it's recorded in, across every project (budgets aren't split by year).
+  const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
   const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
@@ -99,13 +101,21 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
       </div>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
-        <div className="gp-kpi gp-kpi-money">
-          <span className="gp-kpi-label">Committed of budget</span>
-          <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
-          <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
-            pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-          <span className="gp-kpi-sub">{money(t.remaining)} left · {scopeLabel(scope)}</span>
-        </div>
+        {fyMoney ? (
+          <div className="gp-kpi gp-kpi-money">
+            <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
+            <span className="gp-kpi-value">{money(fyMoney.committed)}</span>
+            <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} in approval</span>
+          </div>
+        ) : (
+          <div className="gp-kpi gp-kpi-money">
+            <span className="gp-kpi-label">Committed of budget</span>
+            <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
+            <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
+              pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
+            <span className="gp-kpi-sub">{money(t.remaining)} left · {scopeLabel(scope)}</span>
+          </div>
+        )}
         <button className="gp-kpi" onClick={() => document.getElementById("gp-approvals")?.scrollIntoView({ behavior: "smooth" })}>
           <span className="gp-kpi-label">To approve</span>
           <span className="gp-kpi-value">{w.totals.awaiting}</span>

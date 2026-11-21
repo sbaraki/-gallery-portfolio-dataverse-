@@ -66,11 +66,11 @@ test("approval route: one admin decision per request, and approving logs it", ()
 });
 
 test("expense requests: the approval template's fields, approved requests locked, returned ones resubmit on edit", () => {
-  const full = { name: "Smudging honorarium", amount: 600, paymentMethod: PaymentMethod.PO, sourceOfFunds: "IO: 1009093", assignee: "Avery Chen", budgetLine: 100000011 };
+  const full = { name: "Smudging honorarium", amount: 600, paymentMethod: PaymentMethod.PO, sourceOfFunds: "IO: 1009093", assignee: "Avery Chen", budgetLine: 100000011, fiscalYear: 2026 };
   assert.equal(saveExpense(undefined, "p", { ...full, name: "" }, id).ok, false);
   assert.equal(saveExpense(undefined, "p", { ...full, amount: 0 }, id).ok, false);
   assert.equal(saveExpense(undefined, "p", { ...full, assignee: " " }, id).ok, false, "a request without an owner is refused");
-  for (const missing of ["paymentMethod", "sourceOfFunds", "budgetLine"] as const) {
+  for (const missing of ["paymentMethod", "sourceOfFunds", "budgetLine", "fiscalYear"] as const) {
     assert.equal(saveExpense(undefined, "p", { ...full, [missing]: undefined }, id).ok, false, `a new request needs ${missing}`);
   }
   assert.equal(saveExpense(undefined, "p", { ...full, sourceOfFunds: "IO: " }, id).ok, false, "an IO with no number is no IO");
@@ -118,9 +118,10 @@ test("expenses against a request: only approved ones accept lines; detail and ow
   assert.equal(canLogExpenses(waiting), false);
   assert.equal(saveLine(waiting, { name: "Nope", amount: 10, date: TODAY, assignee: "Marcus Webb" }, id).ok, false, "nothing is logged until the request is approved");
   const out = saveLine({ ...approved, decisionDate: "2026-11-18", decisionBy: "N. Kapoor" },
-    { name: "Bolts", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231" }, id);
+    { name: "Bolts", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231", fiscalYear: 2026 }, id);
   assert.ok(out.ok);
-  assert.deepEqual(out.creates[0], { collection: "expenseLines", record: { id: out.creates[0].record.id, expenseId: "a", name: "Bolts", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231" } });
+  assert.deepEqual(out.creates[0], { collection: "expenseLines", record: { id: out.creates[0].record.id, expenseId: "a", name: "Bolts", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231", fiscalYear: 2026 } });
+  assert.equal(saveLine(approved, { name: "Bolts", amount: 25, date: TODAY, assignee: "Marcus Webb" }, id).ok, false, "a new expense needs its fiscal year");
   assert.equal(saveLine(approved, { name: "", amount: 10, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
   assert.equal(saveLine(approved, { name: "Bolts", amount: 0, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
   assert.equal(saveLine(approved, { name: "Bolts", amount: 10.5, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
@@ -185,4 +186,25 @@ test("gallery rollup health is computed, not the literal-bug always-risk", () =>
   const r = rollup(data, TODAY);
   const healthCounts = r.galleries.reduce((m, g) => { m[g.health] = (m[g.health] ?? 0) + 1; return m; }, {} as Record<string, number>);
   assert.deepEqual(healthCounts, { ok: 1, done: 1, risk: 4 }, "every health branch is reachable");
+});
+
+test("fiscal year on costs: as recorded, else from the date; forms offer a few years either side", async () => {
+  const { requestYear, lineYear, fiscalYearChoices } = await import("../src/domain/project.ts");
+  const req = { id: "r", name: "r", projectId: "p" } as Expense;
+  assert.equal(requestYear({ ...req, fiscalYear: 2025, date: "2026-11-01" }, TODAY), 2025, "a recorded year wins");
+  assert.equal(requestYear({ ...req, date: "2027-02-10" }, TODAY), 2026, "February 2027 is FY 2026-27");
+  assert.equal(requestYear({ ...req, date: "2027-04-01" }, TODAY), 2027);
+  assert.equal(requestYear({ ...req, submittedOn: "2026-03-31" }, TODAY), 2025, "no needed-by date: the day it was raised");
+  assert.equal(lineYear({ id: "l", name: "l", expenseId: "r", date: "2026-03-15" }, TODAY), 2025);
+  assert.equal(lineYear({ id: "l", name: "l", expenseId: "r", date: "2026-03-15", fiscalYear: 2026 }, TODAY), 2026, "an accrual counts where it's recorded");
+  assert.deepEqual(fiscalYearChoices("2026-11-21"), [2028, 2027, 2026, 2025, 2024]);
+  assert.deepEqual(fiscalYearChoices("2026-11-21", 2019), [2028, 2027, 2026, 2025, 2024, 2019], "a saved older year stays choosable");
+});
+
+test("editing an older request records its fiscal year; a year must be a real one", () => {
+  const old: Expense = { id: "o", name: "Old", projectId: "p", amount: 100, status: ExpenseStatus.Submitted, step: 1, assignee: "Avery Chen" };
+  const out = saveExpense(old, "p", { name: "Old", amount: 100, assignee: "Avery Chen", fiscalYear: 2026 }, id);
+  assert.ok(out.ok);
+  assert.deepEqual(out.patches[0].set, { fiscalYear: 2026 });
+  assert.equal(saveExpense(old, "p", { name: "Old", amount: 100, assignee: "Avery Chen", fiscalYear: 26 }, id).ok, false);
 });

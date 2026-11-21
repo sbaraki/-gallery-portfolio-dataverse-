@@ -1,6 +1,6 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { PHASE_ORDER, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
-import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS } from "./dates.ts";
+import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { indexPortfolio, planProject, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
@@ -30,15 +30,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /* ------------------------------------------------------------ fiscal year */
 
-/** The museum's fiscal year runs April 1 – March 31: FY 2026-27 is 2026-04-01 → 2027-03-31; Q1 is April–June. */
-export const FISCAL_START_MONTH = 4;
-/** The calendar year a day's fiscal year starts in. */
-export const fiscalYearOf = (d: ISODay): number => +d.slice(5, 7) >= FISCAL_START_MONTH ? +d.slice(0, 4) : +d.slice(0, 4) - 1;
-/** "FY 2026-27", or "FY26/27" when short. */
-export const fiscalLabel = (fy: number, short = false): string => {
-  const yy = (n: number) => String(n % 100).padStart(2, "0");
-  return short ? `FY${yy(fy)}/${yy(fy + 1)}` : `FY ${fy}-${yy(fy + 1)}`;
-};
+export { FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 /** 1–4, counted from the fiscal year's first month. */
 export const fiscalQuarterOf = (d: ISODay): number => Math.floor(((+d.slice(5, 7) - FISCAL_START_MONTH + 12) % 12) / 3) + 1;
 

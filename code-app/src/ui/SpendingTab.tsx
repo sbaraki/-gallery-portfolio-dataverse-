@@ -2,7 +2,7 @@
  *  first). Everything else about a request — its details, the approval and record, its expenses — opens in a side
  *  panel, so dozens of requests and expenses stay readable. List rules: domain/project.ts spendRows. */
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Tab, TabList,
+  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import { Add20Regular, Dismiss20Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, requestLines, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, lineYear, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type ApprovalAction, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { APPROVALS_INBOX, hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
@@ -33,14 +33,18 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
   ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
 }) {
   const b = view.budget;
-  const counts = spendCounts(view.expenses);
+  // Costs carry a fiscal year: once a project spans more than one, the list can show one year at a time.
+  const years = requestYears(view.expenses, ctx.today);
+  const [year, setYear] = useState<number>();
+  const expenses = year === undefined ? view.expenses : view.expenses.filter((e) => requestYear(e, ctx.today) === year);
+  const counts = spendCounts(expenses);
   const [filter, setFilter] = useState<SpendFilter>("all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string>();
   const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
   const isAdmin = ctx.can("admin");
-  const rows = useMemo(() => spendRows(view.expenses, filter, search, category), [view.expenses, filter, search]);
-  const [showAll, onShowAll] = useShowAll(filter, search);
+  const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
+  const [showAll, onShowAll] = useShowAll(filter, search, year);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const opened = view.expenses.find((e) => e.id === openId);
   useEffect(() => { if (openId && !opened) setOpenId(undefined); }, [openId, opened]);
@@ -79,6 +83,13 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
             {counts.returned > 0 && <Tab value="returned">Returned ({counts.returned})</Tab>}
           </TabList>
           <span className="gp-spacer" />
+          {(years.length > 1 || year !== undefined) && (
+            <Dropdown size="small" className="gp-filter" aria-label="Fiscal year" value={year === undefined ? "All years" : fiscalLabel(year)}
+              selectedOptions={[year === undefined ? "" : String(year)]} onOptionSelect={(_, d) => setYear(d.optionValue ? Number(d.optionValue) : undefined)}>
+              <Option value="" text="All years">All years</Option>
+              {years.map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
+            </Dropdown>
+          )}
           {view.expenses.length > SEARCH_FROM && (
             <FindBox label="Find a request" value={search} onChange={setSearch} />
           )}
@@ -200,6 +211,7 @@ function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
           {fact("Vendor", e.vendor)}
           {fact("Payment", PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1])}
           {fact("Source of funds (IO)", e.sourceOfFunds)}
+          {fact("Fiscal year", fiscalLabel(requestYear(e, ctx.today)))}
           {fact("Needed by", e.date ? fmtDay(e.date, true) : undefined)}
           {fact("Submitted", e.submittedOn ? fmtDay(e.submittedOn, true) : undefined)}
         </dl>
@@ -245,7 +257,10 @@ function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
                       aria-label={`${l.name}, ${money(l.amount ?? 0)}${logging ? ", edit" : ""}`}>
                       <span className="gp-request-line-main">
                         <span>{l.name}</span>
-                        <span className="gp-cell-sub">{[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference, l.assignee].filter(Boolean).join(" · ")}</span>
+                        <span className="gp-cell-sub">
+                          {[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference, l.assignee,
+                            lineYear(l, ctx.today) !== requestYear(e, ctx.today) ? `counts in ${fiscalLabel(lineYear(l, ctx.today))}` : undefined].filter(Boolean).join(" · ")}
+                        </span>
                       </span>
                       <span className="gp-num">{money(l.amount ?? 0)}</span>
                     </button>

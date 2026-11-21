@@ -52,3 +52,31 @@ test("labels and the page address", () => {
   for (const s of [{ kind: "all" }, { kind: "fy", year: 2026 }, { kind: "current" }] as const) assert.deepEqual(readScope(scopeParam(s)), s);
   assert.deepEqual(readScope("nonsense"), { kind: "current" });
 });
+
+test("money in a fiscal year: each cost counts in its recorded year, else the year of its date", async () => {
+  const { fiscalYearMoney } = await import("../src/domain/scope.ts");
+  const { ExpenseStatus } = await import("../src/domain/choices.ts");
+  const data = {
+    projects: [{ id: "a" }, { id: "b" }],
+    expenses: [
+      { id: "r1", name: "r1", projectId: "a", amount: 1000, status: ExpenseStatus.Approved, fiscalYear: 2026 },
+      { id: "r2", name: "r2", projectId: "a", amount: 500, status: ExpenseStatus.Approved, date: "2027-02-01" },
+      { id: "r3", name: "r3", projectId: "b", amount: 300, status: ExpenseStatus.Submitted, date: "2026-06-01" },
+      { id: "r4", name: "r4", projectId: "b", amount: 9999, status: ExpenseStatus.Approved, fiscalYear: 2025 },
+      { id: "r5", name: "r5", projectId: "elsewhere", amount: 7777, status: ExpenseStatus.Approved, fiscalYear: 2026 }
+    ],
+    expenseLines: [
+      { id: "l1", name: "l1", expenseId: "r1", amount: 200, date: "2026-05-01" },
+      { id: "l2", name: "l2", expenseId: "r4", amount: 50, date: "2026-04-03" },
+      { id: "l3", name: "l3", expenseId: "r1", amount: 70, date: "2026-04-10", fiscalYear: 2025 }
+    ]
+  } as unknown as Parameters<typeof fiscalYearMoney>[0];
+  assert.deepEqual(fiscalYearMoney(data, 2026, "2026-11-21"), { committed: 1500, inApproval: 300, spent: 250 },
+    "r1 recorded + r2 from Feb 2027; r3 awaiting; l1 and l2 by date, l3 recorded in the year before; other projects left out");
+});
+
+test("a project's request years, latest first", async () => {
+  const { requestYears } = await import("../src/domain/project.ts");
+  const e = (id: string, more: object) => ({ id, name: id, projectId: "p", ...more });
+  assert.deepEqual(requestYears([e("a", { fiscalYear: 2025 }), e("b", { date: "2026-05-01" }), e("c", { date: "2026-06-01" })] as never, "2026-11-21"), [2026, 2025]);
+});

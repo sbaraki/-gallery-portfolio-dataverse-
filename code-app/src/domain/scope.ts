@@ -5,6 +5,8 @@ import { ProjectType } from "./choices.ts";
 import { isFinished } from "./list.ts";
 import { fiscalLabel, fiscalYearOf, FISCAL_START_MONTH } from "./roadmap.ts";
 import type { ISODay, Portfolio, Project } from "./types.ts";
+import { ExpenseStatus } from "./choices.ts";
+import { isAwaiting, lineYear, requestYear } from "./project.ts";
 
 export type PortfolioScope = { kind: "current" } | { kind: "all" } | { kind: "fy"; year: number };
 
@@ -41,6 +43,21 @@ export function scopePortfolio(data: Portfolio, scope: PortfolioScope): Portfoli
   const galleries = data.galleries.filter((g) => galIds.has(g.id));
   const siteIds = new Set(galleries.map((g) => g.locationId));
   return { ...data, projects, galleries, locations: data.locations.filter((l) => siteIds.has(l.id)) };
+}
+
+/** Money recorded in a fiscal year across the given projects: requests approved or awaiting that count in it, and
+ *  expenses that count in it (each cost's own fiscal year, else the year of its date). */
+export function fiscalYearMoney(data: Pick<Portfolio, "projects" | "expenses" | "expenseLines">, fy: number, today: ISODay) {
+  const ids = new Set(data.projects.map((p) => p.id));
+  const requests = data.expenses.filter((e) => ids.has(e.projectId));
+  const inYear = requests.filter((e) => requestYear(e, today) === fy);
+  const sum = (xs: { amount?: number }[]) => xs.reduce((s, x) => s + (x.amount ?? 0), 0);
+  const reqIds = new Set(requests.map((e) => e.id));
+  return {
+    committed: sum(inYear.filter((e) => e.status === ExpenseStatus.Approved)),
+    inApproval: sum(inYear.filter(isAwaiting)),
+    spent: sum(data.expenseLines.filter((l) => reqIds.has(l.expenseId) && lineYear(l, today) === fy))
+  };
 }
 
 /** The fiscal years worth offering, latest first: every year some project runs in, plus this one (open-ended
