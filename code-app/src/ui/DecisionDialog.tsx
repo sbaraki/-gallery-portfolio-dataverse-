@@ -7,7 +7,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { DECISION_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { recordDecision, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
-import { useReturnFocus } from "./bits.tsx";
+import { gateTitle, useReturnFocus } from "./bits.tsx";
 
 export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, onSubmit }: {
   plan: PhasePlan; programme: Programme; today: ISODay; defaultBy: string;
@@ -54,7 +54,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
       <DialogSurface className="gp-dialog gp-dialog-pinned">
         <form noValidate onSubmit={submit} ref={formRef}>
           <DialogBody>
-            <DialogTitle>{g.label} · {programme.project.name}</DialogTitle>
+            <DialogTitle>{gateTitle(g)} · {programme.project.name}</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">{a.total ? `${a.met + a.waived} of ${a.total} requirements met` : "No requirements"}{a.blockers.length ? ` · Open: ${a.blockers.map((b) => b.name).join("; ")}` : ""}</p>
               <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>

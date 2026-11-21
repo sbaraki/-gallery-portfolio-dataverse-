@@ -9,7 +9,7 @@ import { buildAxis, CHAR_PX, runEnd, splitGalleryName, type Model, type Row, typ
 import { gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { keyDateClass } from "./bits.tsx";
+import { gateTitle, keyDateClass } from "./bits.tsx";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
 
@@ -339,7 +339,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
           <div className="gp-cell" role="rowheader">
             <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
               <span className="gp-phase-name">{pl.phase.name}</span>
-              {pl.locked && <Tooltip content={`Waits on ${pl.waitsOn?.label ?? "the previous gate"}`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
+              {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Started before its gate" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               <span className="gp-meta">{fmtRange(pl.forecastStart, barEnd(pl))}</span>
             </button>
@@ -503,7 +503,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
       {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} top={25} />)}
       {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
         <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} />
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless />
       ))}
       {pr.opening && (
         <button className="gp-mile" style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
@@ -661,9 +661,6 @@ const isHeld = (pl: PhasePlan) => !!pl.gate && !!pl.gateForecast && gateMarkDay(
 /** Where the phase bar ends: with the work, not with a hold that keeps its gate open. */
 const barEnd = (pl: PhasePlan) => (isHeld(pl) ? pl.workEnd ?? pl.forecastEnd : pl.forecastEnd);
 
-/** A gate on the timeline goes by its own title ("Design development gate"), not its number. */
-const gateTitle = (g: { name?: string; label?: string }) => g.name?.trim() || g.label || "Gate";
-
 /** The red line from a held gate's due day to today: how long the decision has been outstanding. */
 function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number }) {
   const from = scale.x(gateMarkDay(pl)!), to = scale.x(pl.gateForecast!);
@@ -671,8 +668,10 @@ function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number 
   return <span className="gp-overrun" style={{ left: from, width: to - from, top }} aria-hidden="true" />;
 }
 
-function GateButton({ pl, today, x, size, onSelect, selected, showLabel, extra, onPointerDown }: {
+function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, extra, onPointerDown }: {
   pl: PhasePlan; today: ISODay; x: number; size: number; onSelect(s: Selection): void; selected: boolean; showLabel?: boolean; extra?: string;
+  /** A collapsed project row: the status alone, no name (the expanded rows carry it). */
+  nameless?: boolean;
   onPointerDown?: (e: React.PointerEvent) => void;
 }) {
   const g = pl.gate!;
@@ -694,7 +693,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, extra, 
       </Tooltip>
       {showLabel && (
         <span className={"gp-gatelabel is-" + a.state} style={{ left: x + size / 2 + 5 }}>
-          <b>{label}</b> {detail}{extra && <em> {extra}</em>}
+          {!nameless && <><b>{label}</b> </>}{detail}{extra && <em> {extra}</em>}
         </span>
       )}
     </>

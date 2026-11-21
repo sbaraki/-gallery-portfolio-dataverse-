@@ -8,6 +8,7 @@ import { fmtDay } from "../domain/dates.ts";
 import { splitGalleryName } from "../domain/roadmap.ts";
 import { gateTiming, gateUnlocks, type GateAgendaItem } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
+import { gateTitle } from "./bits.tsx";
 import { CriteriaBar, GateMark } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 
@@ -34,7 +35,7 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
             return (
               <li key={g.id}>
                 <button className={"gp-chip is-" + a.state + (isSel(g.id) ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}
-                  aria-label={`${project.name}, ${g.label ?? "gate"} ${g.name ?? ""}: ${t.phrase}`}>
+                  aria-label={`${project.name}, ${gateTitle(g)}: ${t.phrase}`}>
                   <GateMark state={a.state} readiness={a.readiness} size={14} />
                   <span className="gp-chip-name">{project.name}</span>
                   <span className={"gp-card-when is-" + a.state}>{t.phrase}</span>
@@ -57,7 +58,7 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
                 <button className={"gp-card is-" + a.state + (isSel(g.id) ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}>
                   <span className="gp-card-head">
                     <GateMark state={a.state} readiness={a.readiness} size={16} />
-                    <span className="gp-card-gate" title={`${g.label ?? "Gate"}${g.name ? " · " + g.name : ""}`}><b>{g.label ?? "Gate"}</b>{g.name ? ` · ${g.name}` : ""}</span>
+                    <span className="gp-card-gate" title={`${gateTitle(g)}${g.label ? ` (${g.label})` : ""}`}><b>{gateTitle(g)}</b></span>
                     <span className={"gp-card-when is-" + a.state}>{t.phrase}</span>
                   </span>
                   <span className="gp-card-name" title={project.name}>{project.name}</span>

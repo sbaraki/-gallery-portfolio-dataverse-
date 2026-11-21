@@ -17,7 +17,7 @@ import {
 import { describeTemplate, readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
-import { useReturnFocus } from "./bits.tsx";
+import { gateTitle, useReturnFocus } from "./bits.tsx";
 import { FormDrawer } from "./FormDrawer.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Choice } from "./forms.tsx";
@@ -382,7 +382,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
   const decided = isGateOpen(gate);
   return (
-    <FormDrawer title={<>Edit {gate.label ?? "gate"}</>} onCancel={onCancel}
+    <FormDrawer title={`Edit ${gateTitle(gate)}`} kicker={gate.label} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Save</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`${gate.label ?? name} saved`, out, "admin"); onCancel(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>

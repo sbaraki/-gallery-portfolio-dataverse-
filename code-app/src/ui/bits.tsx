@@ -15,6 +15,9 @@ export const keyDateClass = (type: number | undefined): string => {
   return kind === KeyDateType.Holiday ? "is-holiday" : kind === KeyDateType.SpecialEvent ? "is-event" : "is-other";
 };
 
+/** A gate goes by its own title ("Design development gate"); its number ("Gate 3") is secondary. */
+export const gateTitle = (g?: { name?: string; label?: string }) => g?.name?.trim() || g?.label || "the previous gate";
+
 export function GateStateBadge({ a }: { a: GateAssessment }) {
   return (
     <span className={"gp-statebadge is-" + a.state}>

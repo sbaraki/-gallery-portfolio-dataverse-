@@ -14,7 +14,7 @@ import {
   type Programme
 } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, RaidItem } from "../domain/types.ts";
-import { Fact, GateStateBadge, money } from "./bits.tsx";
+import { Fact, GateStateBadge, gateTitle, money } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
@@ -52,7 +52,7 @@ export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, progr
   if (sel.type === "gate") {
     const f = findPlan(programmes, (pl) => pl.gate?.id === sel.id);
     const g = f?.plan.gate ?? data.gates.find((x) => x.id === sel.id);
-    return { kicker: f ? `Gate · ${f.programme.project.name}` : "Gate", title: g ? `${g.label ?? ""} ${g.name}`.trim() : "Gate" };
+    return { kicker: `${g?.label ?? "Gate"}${f ? ` · ${f.programme.project.name}` : ""}`, title: g ? gateTitle(g) : "Gate" };
   }
   if (sel.type === "phase") {
     const f = findPlan(programmes, (pl) => pl.phase.id === sel.id);
@@ -102,7 +102,7 @@ function GateDetails({ ctx, ix, programmes, selection, today, canEdit, onSelect,
       </div>
       {plan.locked && (
         <MessageBar intent="warning" icon={<LockClosed16Regular />}>
-          <MessageBarBody>Waits on {plan.waitsOn?.label ?? "the previous gate"}</MessageBarBody>
+          <MessageBarBody>Waits on {gateTitle(plan.waitsOn)}</MessageBarBody>
         </MessageBar>
       )}
       <dl className="gp-facts">
@@ -146,7 +146,7 @@ function GateDetails({ ctx, ix, programmes, selection, today, canEdit, onSelect,
 
       {canEdit && (
         <div className="gp-actions">
-          <Tooltip content={plan.locked ? `Waits on ${plan.waitsOn?.label ?? "the previous gate"}` : "Close this gate"} relationship="description">
+          <Tooltip content={plan.locked ? `Waits on ${gateTitle(plan.waitsOn)}` : "Close this gate"} relationship="description">
             <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
               {a.open ? "Change decision" : "Close Gate"}
             </Button>
@@ -180,13 +180,13 @@ function PhaseDetails({ ctx, ix, programmes, selection, canEdit, onSelect, apply
     <div className="gp-details">
       {plan.locked && (
         <MessageBar intent="warning" icon={<LockClosed16Regular />} layout="multiline">
-          <MessageBarBody>Locked until <b>{plan.waitsOn?.label} {plan.waitsOn?.name}</b> passes. Work in this phase can't be marked started until then.</MessageBarBody>
+          <MessageBarBody>Locked until <b>{gateTitle(plan.waitsOn)}</b> passes. Work in this phase can't be marked started until then.</MessageBarBody>
         </MessageBar>
       )}
-      {plan.startedEarly && <MessageBar intent="error"><MessageBarBody>Marked {RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before {plan.waitsOn?.label} passed.</MessageBarBody></MessageBar>}
+      {plan.startedEarly && <MessageBar intent="error"><MessageBarBody>Marked {RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before {gateTitle(plan.waitsOn)} passed.</MessageBarBody></MessageBar>}
       {plan.slip > 0 && (
         <MessageBar intent="warning" layout="multiline"><MessageBarBody>
-          Running late: {prevPlan?.gate && !prevPlan.assessment?.open ? `${prevPlan.gate.label} is forecast ${fmtDay(prevPlan.gateForecast, true)}, so this phase can't start before ${fmtDay(plan.forecastStart, true)}.` : `its gate can't be decided before today.`}
+          Running late: {prevPlan?.gate && !prevPlan.assessment?.open ? `${gateTitle(prevPlan.gate)} is forecast ${fmtDay(prevPlan.gateForecast, true)}, so this phase can't start before ${fmtDay(plan.forecastStart, true)}.` : `its gate can't be decided before today.`}
         </MessageBarBody></MessageBar>
       )}
       <dl className="gp-facts">
@@ -197,7 +197,7 @@ function PhaseDetails({ ctx, ix, programmes, selection, canEdit, onSelect, apply
         {plan.gate && a && (
           <Fact label="Closed by">
             <button className="gp-link-btn gp-inline-gate" onClick={() => onSelect({ type: "gate", id: plan.gate!.id })}>
-              <GateMark state={a.state} readiness={a.readiness} size={14} /> {plan.gate.label} {plan.gate.name}
+              <GateMark state={a.state} readiness={a.readiness} size={14} /> {gateTitle(plan.gate)}
             </button>
             <span className="gp-muted"> · {GATE_STATE_LABEL[a.state]}</span>
           </Fact>
@@ -361,7 +361,7 @@ function ProjectDetails({ ctx, data, ix, programmes, selection, today, canEdit, 
                 {pl.gate && pl.assessment && (
                   <button className="gp-step-gate" onClick={() => onSelect({ type: "gate", id: pl.gate!.id })}>
                     <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={16} locked={pl.locked} />
-                    <span><b>{pl.gate.label}</b> {pl.gate.name}<span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {gateTiming(pl, today, programme)!.short}</span></span>
+                    <span><b>{gateTitle(pl.gate)}</b><span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {gateTiming(pl, today, programme)!.short}</span></span>
                   </button>
                 )}
               </li>
