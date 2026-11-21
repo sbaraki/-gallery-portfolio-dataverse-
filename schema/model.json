@@ -849,6 +849,26 @@
           "type": "file",
           "maxSizeKB": 10240,
           "description": "The EO's reply exported from Outlook as .eml, with the earlier emails quoted below it: the original of the approval record."
+        },
+        {
+          "schemaName": "muse_eoreplyat",
+          "displayName": "EO replied",
+          "type": "datetime",
+          "description": "When the EO's reply reached the shared mailbox. Logged by the EO reply flow (docs/flows-spec.md)."
+        },
+        {
+          "schemaName": "muse_eoreplyfrom",
+          "displayName": "EO reply from",
+          "type": "string",
+          "maxLength": 200,
+          "description": "The address the EO's reply came from. Logged by the EO reply flow."
+        },
+        {
+          "schemaName": "muse_eoreplytext",
+          "displayName": "EO reply (start)",
+          "type": "memo",
+          "maxLength": 2000,
+          "description": "The first lines of the EO's reply, so the PM can approve or return without opening Outlook. Logged by the EO reply flow."
         }
       ]
     },

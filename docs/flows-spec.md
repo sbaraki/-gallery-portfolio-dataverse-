@@ -2,7 +2,37 @@
 
 Flows cannot be deployed by script ahead of time: they need interactively created connections and a solution context. What we CAN do in advance is remove all design decisions, so tomorrow each flow is 10 minutes of assembly, not an hour of design. Build these in the DEV environment after the schema is deployed, inside the `dataverse-pmo` solution (the same one the code app is associated with).
 
-## Flow 1 · Expense approval chain
+## EO reply logger (built and deployed, 2026-11-21)
+
+**Purpose.** Log the EO's emailed answer to a "FOR APPROVAL" request on the spending request, so the PM can approve or
+return it with one click (`docs/app-strategy.md`, "Spending approval"). The flow never decides.
+
+**Source of truth:** `flows/eo-reply-logger.json` (the workflow's `clientdata`). It lives in the `dataversepmo` solution
+as the cloud flow **EO reply logger**, so it travels to PROD with the managed solution and `--activate-plugins` turns
+it on. To change it, edit the JSON, then PATCH the DEV workflow's `clientdata` (or edit it in the designer and copy the
+definition back into the file), and release.
+
+| Aspect | Specification |
+|---|---|
+| Trigger | Office 365 Outlook · *When a new email arrives in a shared mailbox (V2)* · `ExhibitionProjects@gov.ab.ca` · Inbox · every 3 minutes · split per email · trigger condition: the subject has `[` and `]` |
+| Reference | The text inside the subject's last brackets (`subjectRef` in `code-app/src/domain/emailApproval.ts` is the same rule, tested) |
+| Checks | From = the EO's address (`muse_setting` `spending.eoEmail`, case-insensitive); `[DEV]` in the subject exactly when `muse_ApprovalMailTag` is `DEV`; a reference was found |
+| Find | Dataverse *List rows* `muse_expenses`: `muse_requestreference eq '<ref>' and muse_expensestatus eq 100000001` (With EO), top 1. None: stop quietly |
+| Log | *Update a row*: `muse_eoreplyid` (message id), `muse_eoreplyat` (received), `muse_eoreplyfrom`, `muse_eoreplytext` (body preview) |
+| Keep | Outlook *Export email (V2)* from the shared mailbox → Dataverse *Upload a file* into `muse_approvalemail` (`EO reply <ref>.eml`) |
+
+**Connections (connection references in the solution):** `muse_office365outlook` (the owner's Outlook; needs Full
+Access to the shared mailbox) and `muse_dataverse`. PROD maps both in `alm/settings/prod.json`.
+
+**Environment variable:** `muse_ApprovalMailTag` (text, default `PROD`). DEV has the value `DEV`, created outside the
+solution so it never ships; `alm/settings/prod.json` pins `PROD`.
+
+**When it misses a reply** (the EO wrote a new email without the reference, or replied from another address): the
+request stays With EO with "No reply yet"; the PM ticks "approved, but their reply hasn't shown up" and approves.
+
+## Flow 1 · Expense approval chain (superseded)
+
+Superseded by the emailed approval route and the EO reply logger above. Kept for the record.
 
 **Purpose.** Replace the manual approval-step integer with a real routed approval, mirroring the concept's approval tracker.
 

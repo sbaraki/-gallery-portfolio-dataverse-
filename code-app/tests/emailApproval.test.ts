@@ -1,17 +1,14 @@
-/* The emailed approval route: settings, the reference, the FOR APPROVAL email, finding the EO's reply, recording the
- * approval, and the record built from the real reply. */
+/* The emailed approval route: settings, the reference, the FOR APPROVAL email from the shared mailbox, the reply as the
+ * EO reply flow logs it, and approving from it. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
-import { parseEml } from "../src/domain/eml.ts";
 import {
-  buildChainRecord, chainLines, edmontonDay, eoChoices, eoMessages, isStale, markSent, matchReplies, outlookMoment, forApprovalEmail,
-  recordEoApproval, replyGist, replyHint, requestRef, routeOf, saveSetting, SETTING, settingOf, spenderEmail, waitingDays,
-  type MailSummary
+  budgetRefIn, edmontonDay, emlName, eoChoices, forApprovalEmail, isStale, loggedReply, markSent, recordEoApproval, replyGist,
+  replyHint, requestRef, routeOf, saveSetting, SETTING, settingOf, subjectRef, waitingDays
 } from "../src/domain/emailApproval.ts";
 import { approvalActions, budgetOf, spendCounts, spendRows, stageOf } from "../src/domain/project.ts";
 import type { Expense } from "../src/domain/types.ts";
-import { OUTLOOK_REPLY } from "./eml.test.ts";
 
 const EO = { id: "u-eo", name: "Michael Thome", title: "Director of Visitor Experience", email: "michael.thome@gov.ab.ca" };
 const users = [EO, { id: "u-kn", name: "Krystal Newcombe", email: "krystal.newcombe@gov.ab.ca" }, { id: "u-si", name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" }];
@@ -21,10 +18,17 @@ const req: Expense = {
   assignee: "Krystal Newcombe", budgetLine: 100000011, requestedById: "u-kn", submittedOn: "2026-11-18"
 };
 const settings = [{ id: "s1", name: SETTING.eoEmail, value: "Michael.Thome@gov.ab.ca" }];
+const sent: Expense = { ...req, status: ExpenseStatus.InReview, step: 1, sentToEoAt: "2026-11-18T16:00:00Z", reference: "HOCKEY-FY26-27-004" };
+/** What the EO reply flow writes on the request when the EO's reply reaches the shared mailbox. */
+const replied: Expense = {
+  ...sent, eoReplyId: "AAMk-reply-1", eoReplyAt: "2026-11-20T04:30:00Z", eoReplyFrom: "michael.thome@gov.ab.ca",
+  eoReplyText: "Approved. Please use VE27-03 (Feature - Hockey). From: ExhibitionProjects Sent: Wednesday, November 18, 2026"
+};
 
 test("settings: the EO address is validated, saved, changed and cleared; the route follows it", () => {
   let n = 0;
   const id = () => `set-${n++}`;
+  assert.equal(SETTING.eoEmail, "spending.eoEmail", "the EO reply flow reads this key");
   assert.equal(saveSetting([], SETTING.eoEmail, "not an address", id).ok, false);
   const created = saveSetting([], SETTING.eoEmail, " eo@gov.ab.ca ", id);
   assert.ok(created.ok && created.creates[0].record.value === "eo@gov.ab.ca");
@@ -39,16 +43,23 @@ test("settings: the EO address is validated, saved, changed and cleared; the rou
   assert.equal(routeOf([], true), "direct", "no EO address: direct");
 });
 
-test("reference: short, stable, from a GUID or hashed from any other id", () => {
+test("reference: a stored one wins; otherwise short and stable, from a GUID or hashed from any other id", () => {
   assert.equal(requestRef(req), "EXP-3F2A9C1B");
   assert.equal(requestRef({ id: "exp-hockey-1" }), requestRef({ id: "exp-hockey-1" }));
   assert.match(requestRef({ id: "exp-hockey-1" }), /^EXP-[0-9A-F]{8}$/);
   assert.notEqual(requestRef({ id: "exp-hockey-1" }), requestRef({ id: "exp-hockey-2" }));
-  assert.equal(requestRef({ id: "exp-hockey-1", reference: "HOCKEY-FY26-27-004" }), "HOCKEY-FY26-27-004", "a stored reference wins");
+  assert.equal(requestRef({ id: "exp-hockey-1", reference: "HOCKEY-FY26-27-004" }), "HOCKEY-FY26-27-004");
 });
 
-test("stages and actions: To vet → Send to EO; With EO → Record approval; direct keeps Approve", () => {
-  const sent = { ...req, status: ExpenseStatus.InReview, sentToEoAt: "2026-11-18T16:00:00Z" };
+test("the flow's subject rule: the reference is what's inside the last brackets", () => {
+  assert.equal(subjectRef("RE: [DEV] FOR APPROVAL - Hockey - Crates [HOCKEY-FY26-27-100]"), "HOCKEY-FY26-27-100");
+  assert.equal(subjectRef("RE: FOR APPROVAL - Hockey - Lights [HOCKEY-FY26-27-1000]"), "HOCKEY-FY26-27-1000", "matched whole, never by prefix");
+  assert.equal(subjectRef("FW: RE: FOR APPROVAL - Hockey [ EXP-3F2A9C1B ]"), "EXP-3F2A9C1B");
+  assert.equal(subjectRef("Quick question"), undefined);
+  assert.equal(subjectRef("Odd [] subject"), undefined);
+});
+
+test("stages and actions: To vet → Send to EO; With EO → Approve; direct keeps Approve", () => {
   assert.equal(stageOf(req), "submitted");
   assert.equal(stageOf(sent), "witheo");
   assert.deepEqual(approvalActions(req, "email").map((a) => a.key), ["send", "return"]);
@@ -59,101 +70,80 @@ test("stages and actions: To vet → Send to EO; With EO → Record approval; di
   assert.deepEqual(spendRows([sent, req], "awaiting").map((e) => e.status), [ExpenseStatus.Submitted, ExpenseStatus.InReview], "to vet comes first");
 });
 
-test("the FOR APPROVAL email: to the EO, CC the shared mailbox, reference in the subject, template body", () => {
-  const m = forApprovalEmail({ expense: req, project: "Hockey: Faster Than Ever", users, submittedOn: req.submittedOn, eoEmail: "michael.thome@gov.ab.ca", note: "Vetted: fits the fabrication line.", dev: true });
+test("the FOR APPROVAL email: from the shared mailbox, to the EO, CC the PM, reference in the subject, template body", () => {
+  const m = forApprovalEmail({
+    expense: req, project: "Hockey: Faster Than Ever", users, submittedOn: req.submittedOn, eoEmail: "michael.thome@gov.ab.ca",
+    note: "Vetted: fits the fabrication line.", pm: { name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" }, dev: true
+  });
+  assert.equal(m.from, "ExhibitionProjects@gov.ab.ca");
   assert.equal(m.to, "michael.thome@gov.ab.ca");
-  assert.deepEqual(m.cc, ["ExhibitionProjects@gov.ab.ca"]);
+  assert.deepEqual(m.cc, ["sana.iqbal@gov.ab.ca"]);
   assert.equal(m.subject, "[DEV] FOR APPROVAL - Hockey: Faster Than Ever - Smudging Honorarium [EXP-3F2A9C1B]");
-  assert.ok(m.html.indexOf("Vetted: fits") < m.html.indexOf("Requesting EO approval to spend up to $600 in support of Hockey: Faster Than Ever."));
+  assert.equal(subjectRef("RE: " + m.subject), "EXP-3F2A9C1B", "the flow finds the reference in a reply to it");
+  assert.ok(m.html.indexOf("Vetted: fits") < m.html.indexOf("<p>Sana Iqbal</p>"), "the note, signed by the PM");
+  assert.ok(m.html.indexOf("<p>Sana Iqbal</p>") < m.html.indexOf("Requesting EO approval to spend up to $600 in support of Hockey: Faster Than Ever."));
   assert.ok(m.html.includes("SOURCE OF FUNDS:</span> IO: 1009093"));
   assert.ok(m.html.includes("Submitted by Krystal Newcombe on Nov 18, 2026"));
   assert.ok(m.html.includes("Protected A"));
+  const noPm = forApprovalEmail({ expense: req, project: "Hockey", users, eoEmail: "michael.thome@gov.ab.ca", dev: false });
+  assert.deepEqual(noPm.cc, [], "a PM without an address isn't CC'd");
+  assert.equal(noPm.subject, "FOR APPROVAL - Hockey - Smudging Honorarium [EXP-3F2A9C1B]");
 });
 
-test("markSent: With EO, stamped; only from To vet", () => {
+test("markSent: With EO, stamped, the reference stored; a reply from an earlier round is cleared", () => {
   const out = markSent(req, "2026-11-18T16:00:00Z");
-  assert.deepEqual(out.patches[0].set, { status: ExpenseStatus.InReview, step: 1, sentToEoAt: "2026-11-18T16:00:00Z" });
+  assert.deepEqual(out.patches[0].set, { status: ExpenseStatus.InReview, step: 1, sentToEoAt: "2026-11-18T16:00:00Z", reference: "EXP-3F2A9C1B" });
   assert.equal(out.patches[0].prev.status, ExpenseStatus.Submitted);
+  const again = markSent({ ...replied, status: ExpenseStatus.Submitted }, "2026-11-25T16:00:00Z");
+  assert.equal(again.patches[0].set.reference, undefined, "a stored reference stays as it is");
+  assert.ok("eoReplyAt" in again.patches[0].set && again.patches[0].set.eoReplyAt === undefined, "the old reply is cleared");
+  assert.equal(again.patches[0].prev.eoReplyId, "AAMk-reply-1");
   assert.equal(markSent({ ...req, status: ExpenseStatus.Approved }, "x").patches.length, 0);
 });
 
-test("waiting: days since the send in Edmonton; 5 or more is stale", () => {
-  const sent = { ...req, status: ExpenseStatus.InReview, sentToEoAt: "2026-11-18T05:00:00Z" }; // Nov 17, 10 PM in Edmonton
-  assert.equal(waitingDays(sent, "2026-11-21"), 4);
-  assert.equal(isStale(sent, "2026-11-21"), false);
-  assert.equal(isStale(sent, "2026-11-22"), true);
+test("waiting: days since the send in Edmonton; 5 or more is stale; a logged reply ends the wait", () => {
+  const s = { ...req, status: ExpenseStatus.InReview, sentToEoAt: "2026-11-18T05:00:00Z" }; // Nov 17, 10 PM in Edmonton
+  assert.equal(waitingDays(s, "2026-11-21"), 4);
+  assert.equal(isStale(s, "2026-11-21"), false);
+  assert.equal(isStale(s, "2026-11-22"), true);
   assert.equal(waitingDays(req, "2026-11-22"), undefined, "not sent, not waiting");
+  assert.equal(isStale({ ...s, eoReplyAt: "2026-11-23T10:00:00Z" }, "2026-11-30"), false);
 });
 
-const mail = (over: Partial<MailSummary>): MailSummary => ({
-  id: "m", from: "michael.thome@gov.ab.ca", subject: "RE: FOR APPROVAL - Hockey - Smudging Honorarium [EXP-3F2A9C1B]",
-  receivedAt: "2026-11-19T20:46:00Z", preview: "Approved. From: Iqbal, Sana Sent: Wednesday…", ...over
-});
-
-test("finding the reply: from the EO, after the send, with the reference; newest first; other mail is a candidate", () => {
-  const msgs = [
-    mail({ id: "old", receivedAt: "2026-11-17T10:00:00Z" }),
-    mail({ id: "other-sender", from: "Someone <someone@gov.ab.ca>" }),
-    mail({ id: "no-ref", subject: "Quick question", receivedAt: "2026-11-19T21:00:00Z" }),
-    mail({ id: "reply", from: "\"Thome, Michael\" <Michael.Thome@gov.ab.ca>" }),
-    mail({ id: "later-reply", receivedAt: "2026-11-20T08:00:00Z", subject: "re: for approval [exp-3f2a9c1b]" })
-  ];
-  const opts = { ref: "EXP-3F2A9C1B", eoEmail: "michael.thome@gov.ab.ca", sentAt: "2026-11-18T16:00:00Z" };
-  assert.deepEqual(matchReplies(msgs, opts).map((m) => m.id), ["later-reply", "reply"]);
-  assert.deepEqual(eoMessages(msgs, opts).map((m) => m.id), ["later-reply", "no-ref", "reply"]);
-});
-
-test("the reply's own words, and a hint (never a decision)", () => {
-  assert.equal(replyGist("Approved. Please use VE27-03. From: Iqbal, Sana Sent: Wednesday"), "Approved. Please use VE27-03.");
+test("the logged reply: its own words, a hint (never a decision), and a budget reference to start with", () => {
+  const r = loggedReply(replied)!;
+  assert.equal(r.at, "2026-11-20T04:30:00Z");
+  assert.equal(r.gist, "Approved. Please use VE27-03 (Feature - Hockey).");
+  assert.equal(r.hint, "approved");
+  assert.equal(budgetRefIn(r.gist), "VE27-03");
+  assert.equal(budgetRefIn("Approved."), "");
+  assert.equal(loggedReply(sent), undefined, "nothing logged yet");
+  assert.equal(loggedReply({ ...replied, status: ExpenseStatus.Approved }), undefined, "only while With EO");
   assert.equal(replyGist("Ok -----Original Message----- From: x"), "Ok");
   assert.equal(replyGist("Approved\n\nSent from my iPhone"), "Approved");
-  assert.equal(replyHint("Approved. Please use VE27-03."), "approved");
   assert.equal(replyHint("Go ahead"), "approved");
   assert.equal(replyHint("Not approved — revisit in Q4"), "declined");
   assert.equal(replyHint("Can we talk first?"), undefined);
 });
 
-test("recording the approval: the EO approved, at the reply's arrival; the PM recorded it; the reply is kept", () => {
-  const sent = { ...req, status: ExpenseStatus.InReview, step: 1, sentToEoAt: "2026-11-18T16:00:00Z" };
-  const out = recordEoApproval(sent, budgetOf(10000, []), { reply: mail({ id: "reply-1", receivedAt: "2026-11-20T04:30:00Z" }), eo: EO, recordedBy: "Sana Iqbal", budgetReference: "VE27-03" });
+test("approving: the EO approved, at the reply's arrival; the PM recorded it; the logged email stays", () => {
+  const out = recordEoApproval(replied, budgetOf(10000, []), { eo: EO, recordedBy: "Sana Iqbal", now: "2026-11-21T18:00:00Z", budgetReference: "VE27-03" });
   assert.ok(out.ok);
   assert.deepEqual(out.patches[0].set, {
     status: ExpenseStatus.Approved, step: 2, decisionDate: "2026-11-19", decisionBy: "Michael Thome", approvedById: "u-eo",
-    approvedOn: "2026-11-20T04:30:00Z", budgetReference: "VE27-03", eoReplyId: "reply-1", recordedBy: "Sana Iqbal"
+    approvedOn: "2026-11-20T04:30:00Z", budgetReference: "VE27-03", recordedBy: "Sana Iqbal"
   }, "the decision day is Edmonton's (Nov 19, 9:30 PM), not UTC's");
-  assert.equal(recordEoApproval(req, budgetOf(10000, []), { reply: mail({}), recordedBy: "x" }).ok, false, "not sent yet");
-  const noDir = recordEoApproval(sent, budgetOf(10000, []), { reply: mail({ fromName: "Thome, Michael" }), recordedBy: "x" });
-  assert.ok(noDir.ok && noDir.patches[0].set.decisionBy === "Thome, Michael", "an EO not in the directory is named from the email");
-});
-
-test("the record from the real reply: Outlook's headers, the chain as written, no duplicate request", () => {
-  const approved = { ...req, status: ExpenseStatus.Approved, approvedOn: "2026-07-16T19:46:00Z", decisionBy: "Michael Thome", sentToEoAt: "2026-07-15T15:02:00Z" };
-  const r = buildChainRecord({ expense: approved, project: "Hockey", users, email: parseEml(OUTLOOK_REPLY), mailbox: "Sana Iqbal" });
-  assert.equal(r.mailbox, "Sana Iqbal");
-  assert.deepEqual(r.headers.map((h) => h.label), ["From", "Sent", "To", "Cc", "Subject"]);
-  assert.equal(r.headers[1].value, "Thursday, July 16, 2026 1:46 PM");
-  assert.ok(r.body.startsWith("Approved. Please use VE27‑03."));
-  assert.equal(r.appended, undefined, "the reply quotes the request: nothing added");
-  assert.equal(r.fileName, "Approval – Hockey – Smudging Honorarium – 2026-07-16.pdf");
-  assert.equal(r.emlName, "Approval – Hockey – Smudging Honorarium – 2026-07-16.eml");
-  assert.equal(r.subject, "APPROVED - Hockey - Smudging Honorarium [EXP-3F2A9C1B]");
-  const kinds = chainLines(r.body);
-  assert.deepEqual(kinds[1], { kind: "rule" });
-  assert.deepEqual(kinds[2], { kind: "field", label: "From", value: "Iqbal, Sana <sana.iqbal@gov.ab.ca>" });
-
-  const trimmed = "From: michael.thome@gov.ab.ca\r\nSubject: RE: [EXP-OTHER]\r\nDate: Thu, 16 Jul 2026 19:46:00 +0000\r\nContent-Type: text/plain\r\n\r\nApproved\r\n";
-  const r2 = buildChainRecord({ expense: approved, project: "Hockey", users, email: parseEml(trimmed), mailbox: "Sana Iqbal" });
-  assert.ok(r2.appended, "a reply that doesn't quote the request gets it added");
-  assert.equal(r2.appended!.heading, "The request as sent on Wednesday, July 15, 2026 9:02 AM");
-  assert.equal(r2.appended!.block.lines[0].value, "Smudging Honorarium");
-});
-
-test("the spender: the owner by directory id, else by name", () => {
-  assert.equal(spenderEmail({ ...req, ownerId: "u-kn" }, users), "krystal.newcombe@gov.ab.ca");
-  assert.equal(spenderEmail(req, users), "krystal.newcombe@gov.ab.ca");
-  assert.equal(spenderEmail({ ...req, assignee: "Nobody" }, users), undefined);
+  assert.equal(recordEoApproval(req, budgetOf(10000, []), { recordedBy: "x", now: "2026-11-21T18:00:00Z" }).ok, false, "not sent yet");
+  const noDir = recordEoApproval(replied, budgetOf(10000, []), { recordedBy: "x", now: "2026-11-21T18:00:00Z" });
+  assert.ok(noDir.ok && noDir.patches[0].set.decisionBy === "michael.thome@gov.ab.ca", "an EO not in the directory is named by address");
+  const outside = recordEoApproval(sent, budgetOf(10000, []), { eo: EO, recordedBy: "Sana Iqbal", now: "2026-11-21T18:00:00Z" });
+  assert.ok(outside.ok && outside.patches[0].set.approvedOn === "2026-11-21T18:00:00Z", "no logged reply: dated now");
   assert.equal(edmontonDay("2026-11-20T04:30:00Z"), "2026-11-19");
-  assert.equal(outlookMoment("2026-07-16T19:46:00Z"), "Thursday, July 16, 2026 1:46 PM");
+});
+
+test("the saved email's name: plain characters, the reply's day", () => {
+  assert.equal(emlName(replied, "Hockey: Faster Than Ever"), "EO approval - Hockey- Faster Than Ever - Smudging Honorarium - 2026-11-19.eml");
+  assert.equal(emlName({ ...sent, name: "Café – crates" }, "Hockey"), "EO approval - Hockey - Caf- - crates.eml");
 });
 
 test("the EO is picked from the user list: people with an address, found by name, title or address", () => {
@@ -166,11 +156,4 @@ test("the EO is picked from the user list: people with an address, found by name
   const page = eoChoices(many, "person");
   assert.equal(page.shown.length, 50);
   assert.equal(page.more, 10, "the rest wait for more typing");
-});
-
-test("replies match the whole reference, not a longer one that starts with it", () => {
-  const msg = (subject: string) => ({ id: subject, from: "michael.thome@gov.ab.ca", subject, receivedAt: "2026-11-19T10:00:00Z", preview: "" });
-  const opts = { ref: "HOCKEY-FY26-27-100", eoEmail: "michael.thome@gov.ab.ca" };
-  const found = matchReplies([msg("RE: FOR APPROVAL - Hockey - Crates [HOCKEY-FY26-27-100]"), msg("RE: FOR APPROVAL - Hockey - Lights [HOCKEY-FY26-27-1000]")], opts);
-  assert.deepEqual(found.map((m) => m.id), ["RE: FOR APPROVAL - Hockey - Crates [HOCKEY-FY26-27-100]"]);
 });

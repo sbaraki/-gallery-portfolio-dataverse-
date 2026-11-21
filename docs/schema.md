@@ -183,9 +183,12 @@ approval, and it can be added or changed at any stage, approved included (`setSo
 | muse_recordsentat | Date and time | Approval record: when its email went |
 | muse_fiscalyear | Whole number | The fiscal year the request is budgeted in, by the calendar year it starts: 2026 = FY 2026-27 (April–March). Defaults from the needed-by date; required on new requests; on the approval record as FISCAL YEAR |
 | muse_senttoeoat | Date and time | Emailed route: when the PM emailed the request to the EO |
-| muse_eoreplyid | String (400) | Emailed route: the Outlook message id of the EO's reply the approval was recorded from |
+| muse_eoreplyid | String (400) | Emailed route: the Outlook message id (in the shared mailbox) of the EO's reply. Logged by the EO reply flow |
+| muse_eoreplyat | Date and time | Emailed route: when the EO's reply reached the shared mailbox. Logged by the EO reply flow; the approval is dated from it |
+| muse_eoreplyfrom | String (200) | Emailed route: the address the EO's reply came from. Logged by the EO reply flow |
+| muse_eoreplytext | Multiline (2000) | Emailed route: the first lines of the EO's reply, shown on the request. Logged by the EO reply flow |
 | muse_recordedby | String (100) | Emailed route: the PM who recorded the EO's emailed approval |
-| muse_approvalemail | File (10 MB) | Emailed route: the EO's reply exported from Outlook (.eml), the earlier emails quoted below it. The PDF in `muse_approvalrecord` is drawn from it |
+| muse_approvalemail | File (10 MB) | Emailed route: the EO's reply exported from the shared mailbox (.eml) by the EO reply flow, the earlier emails quoted below it. The record of an emailed approval (approvals recorded before 2026-11-21 also kept a PDF of it in `muse_approvalrecord`) |
 
 The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, saved on the request,
 and emailed from the approver to the shared mailbox (`code-app/src/ui/approval.ts`). Anyone who can see the request can

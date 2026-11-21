@@ -5,7 +5,7 @@ import {
   Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowSync20Regular, Dismiss20Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add20Regular, Dismiss20Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -14,11 +14,10 @@ import {
   type ApprovalAction, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { APPROVALS_INBOX, hasRecord, nextRecordStep, recordMoment } from "../domain/approvalRecord.ts";
-import { isStale, replyGist, requestRef, waitingDays } from "../domain/emailApproval.ts";
+import { isStale, loggedReply, requestRef, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine } from "../domain/types.ts";
-import { approvalLog, approve, downloadEml, downloadRecord, eoNameOf, keepsRecords, routeFor, runRecord } from "./approval.ts";
+import { approvalLog, approve, downloadEml, downloadRecord, emailedApproval, eoNameOf, keepsRecords, routeFor, runRecord } from "./approval.ts";
 import { useEmailRoute } from "./EmailRoute.tsx";
-import { useReplies, type ReplyState } from "./useReplies.ts";
 import { BudgetMeter, FindBox, HealthPill, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -29,8 +28,8 @@ export type LineEdit = { expense: Expense; line?: ExpenseLine };
 
 const category = (e: Expense) => BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "";
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-/** An admin should act: the approval record didn't finish. */
-const recordTrouble = (e: Expense) => stageOf(e) === "approved" && e.recordStatus !== undefined ? nextRecordStep(e.recordStatus) : undefined;
+/** An admin should act: a direct approval's record didn't finish. (An emailed approval's record is the EO's email.) */
+const recordTrouble = (e: Expense) => stageOf(e) === "approved" && e.recordStatus !== undefined && !emailedApproval(e) ? nextRecordStep(e.recordStatus) : undefined;
 
 export function SpendingTab({ ctx, view, onEdit, onLog }: {
   ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
@@ -47,9 +46,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
   const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
   const isAdmin = ctx.can("admin");
   const route = routeFor(ctx);
-  const emailed = route === "email" && isAdmin;
-  const replies = useReplies(ctx, view.expenses.filter((e) => stageOf(e) === "witheo"), emailed);
-  const emailRoute = useEmailRoute(ctx, replies.get);
+  const emailRoute = useEmailRoute(ctx);
   const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
   const [showAll, onShowAll] = useShowAll(filter, search, year);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
@@ -116,9 +113,9 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
             {shown.map((e) => {
               const st = stageOf(e);
               const { spent, over } = spentOf(e, ctx.data.expenseLines);
-              const reply = replies.get(e.id);
-              // The row's one button: Approve (direct), Send to EO, or Record once the EO has replied.
-              const approveAction = isAdmin ? approvalActions(e, route).find((a) => a.key === "approve" || a.key === "send" || (a.key === "record" && reply?.kind === "found")) : undefined;
+              const reply = loggedReply(e);
+              // The row's one button: Approve (direct), Send to EO, or Approve once the EO's reply is logged.
+              const approveAction = isAdmin ? approvalActions(e, route).find((a) => a.key === "approve" || a.key === "send" || (a.key === "record" && !!reply)) : undefined;
               const stale = st === "witheo" && isStale(e, ctx.today);
               const trouble = isAdmin ? recordTrouble(e) : undefined;
               const n = ctx.data.expenseLines.filter((l) => l.expenseId === e.id).length;
@@ -155,12 +152,12 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
                       </Tooltip>
                     )}
                     <span className="gp-cell-sub">{st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
-                      : st === "witheo" ? (reply?.kind === "found" ? "EO replied" : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
+                      : st === "witheo" ? (reply ? "EO replied" : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
                       : e.decisionDate ? fmtDay(e.decisionDate, true) : " "}</span>
                   </TableCell>
                   <TableCell className="gp-actions-cell-wrap">
                     {approveAction && (
-                      <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); startApproval(e, approveAction); }}>{approveAction.key === "record" ? "Record" : approveAction.label}</Button>
+                      <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); startApproval(e, approveAction); }}>{approveAction.key === "record" ? "Approve" : approveAction.label}</Button>
                     )}
                   </TableCell>
                 </TableRow>
@@ -173,7 +170,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
       {opened && (
-        <RequestPanel ctx={ctx} view={view} e={opened} onClose={() => setOpenId(undefined)} route={route} reply={replies.get(opened.id)} onRecheck={() => replies.recheck(opened)}
+        <RequestPanel ctx={ctx} view={view} e={opened} onClose={() => setOpenId(undefined)} route={route}
           onDecide={(a) => startApproval(opened, a)} onEdit={() => onEdit(opened)} onLog={(line) => onLog({ expense: opened, line })} />
       )}
       {approving && (
@@ -189,14 +186,15 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
 }
 
 /** One request in full: what was asked, the decision and its record, and the expenses logged against it. */
-function RequestPanel({ ctx, view, e, route, reply, onRecheck, onClose, onDecide, onEdit, onLog }: {
-  ctx: Ctx; view: ProjectView; e: Expense; route: "email" | "direct"; reply?: ReplyState; onRecheck(): void;
+function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }: {
+  ctx: Ctx; view: ProjectView; e: Expense; route: "email" | "direct";
   onClose(): void; onDecide(a: ApprovalAction): void; onEdit(): void; onLog(line?: ExpenseLine): void;
 }) {
   const st = stageOf(e);
   const isAdmin = ctx.can("admin");
   const actions = isAdmin ? approvalActions(e, route) : [];
   const days = waitingDays(e, ctx.today);
+  const reply = loggedReply(e);
   const member = ctx.can("member", view.project.id);
   const editable = (st === "submitted" || st === "returned") && member;
   const [funds, setFunds] = useState(false);
@@ -255,13 +253,14 @@ function RequestPanel({ ctx, view, e, route, reply, onRecheck, onClose, onDecide
               {fact("Sent", e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined)}
               {fact("Waiting", days !== undefined ? `${days} day${days === 1 ? "" : "s"}` : undefined)}
             </dl>
-            {isAdmin && route === "email" && (
+            {route === "email" && (
               <div className="gp-reply-status">
-                {reply?.kind === "checking" && <span className="gp-muted gp-small">Looking for the EO's reply in your Inbox…</span>}
-                {reply?.kind === "found" && <p className="gp-request-why"><b>The EO replied {recordMoment(reply.replies[0].receivedAt)}:</b> {replyGist(reply.replies[0].preview) || "(no text)"}</p>}
-                {reply?.kind === "none" && <span className="gp-muted gp-small">No reply in your Inbox yet.</span>}
-                {reply?.kind === "error" && <span className="gp-cell-bad gp-small">{reply.message}</span>}
-                {reply?.kind !== "checking" && <Button size="small" appearance="subtle" icon={<ArrowSync20Regular />} onClick={onRecheck}>Check for replies</Button>}
+                {reply
+                  ? <p className="gp-request-why"><b>The EO replied {recordMoment(reply.at)}:</b> {reply.gist || "(no text)"}</p>
+                  : <span className="gp-muted gp-small">No reply yet. It shows here a few minutes after it reaches {APPROVALS_INBOX}.</span>}
+                {reply && e.eoReplyId && (
+                  <Button size="small" appearance="subtle" icon={<Mail20Regular />} onClick={() => downloadEml(ctx, e)}>EO's email (.eml)</Button>
+                )}
               </div>
             )}
           </>
@@ -287,9 +286,12 @@ function RequestPanel({ ctx, view, e, route, reply, onRecheck, onClose, onDecide
             )}
             {hasRecord(e) && (
               <div className="gp-request-actions">
-                <Button icon={<DocumentPdf20Regular />} onClick={() => downloadRecord(ctx, e)}>Approval record (PDF)</Button>
-                {e.eoReplyId && e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save" && (
-                  <Button appearance="subtle" icon={<Mail20Regular />} onClick={() => downloadEml(ctx, e)}>Original email (.eml)</Button>
+                {/* A direct approval's record is a PDF; an emailed one's is the EO's email (older ones also kept a PDF). */}
+                {(!emailedApproval(e) || (e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save")) && (
+                  <Button icon={<DocumentPdf20Regular />} onClick={() => downloadRecord(ctx, e)}>Approval record (PDF)</Button>
+                )}
+                {e.eoReplyId && (
+                  <Button icon={<Mail20Regular />} onClick={() => downloadEml(ctx, e)}>EO's email (.eml)</Button>
                 )}
               </div>
             )}

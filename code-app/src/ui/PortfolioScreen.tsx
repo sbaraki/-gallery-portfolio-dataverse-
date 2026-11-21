@@ -15,8 +15,7 @@ import { applyApproval, approvalActions, budgetOf, STAGE_LABEL, stageOf, type Ap
 import type { Expense } from "../domain/types.ts";
 import { approvalLog, approve, keepsRecords, routeFor } from "./approval.ts";
 import { useEmailRoute } from "./EmailRoute.tsx";
-import { useReplies } from "./useReplies.ts";
-import { isStale, waitingDays } from "../domain/emailApproval.ts";
+import { isStale, loggedReply, waitingDays } from "../domain/emailApproval.ts";
 import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import {
@@ -55,8 +54,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
   const route = routeFor(ctx);
-  const replies = useReplies(ctx, r.approvals.map((a) => a.expense).filter((e) => stageOf(e) === "witheo"), route === "email" && isAdmin);
-  const emailRoute = useEmailRoute(ctx, replies.get);
+  const emailRoute = useEmailRoute(ctx);
   const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
   const nextOpening = w.openings[0];
   const attention = r.projects.filter((v) => ["off", "risk"].includes(worst(v.schedule, v.budget.health))).length;
@@ -216,10 +214,10 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           {!approvals.length && <p className="gp-empty">Nothing to approve.</p>}
           <ul className="gp-queue gp-queue-flat">
             {approvalPage.shown.map(({ expense: e, project }) => {
-              const reply = replies.get(e.id);
+              const reply = loggedReply(e);
               const st = stageOf(e);
-              // Emailed route: Record shows once the EO has replied; until then the line says how long it's waited.
-              const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "record" || reply?.kind === "found") : [];
+              // Emailed route: Approve shows once the EO reply flow has logged a reply; until then the line says how long it's waited.
+              const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "record" || !!reply) : [];
               const pb = budgetOf(project.project.budget, project.expenses);
               const over = (e.amount ?? 0) > pb.remaining;
               return (
@@ -229,7 +227,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                     <span className="gp-cell-sub">
                       {project.project.name}
                       {route === "email" && <> · <span className={isStale(e, today) ? "gp-cell-bad" : undefined}>{st === "witheo"
-                        ? reply?.kind === "found" ? "EO replied" : `${STAGE_LABEL.witheo}${waitingDays(e, today) !== undefined ? ` · ${waitingDays(e, today)}d` : ""}`
+                        ? reply ? "EO replied" : `${STAGE_LABEL.witheo}${waitingDays(e, today) !== undefined ? ` · ${waitingDays(e, today)}d` : ""}`
                         : STAGE_LABEL[st]}</span></>}
                     </span>
                   </button>
@@ -239,7 +237,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                       {acts.map((a) => (
                         <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
                           onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
-                            : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.key === "record" ? "Record" : a.label}</Button>
+                            : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.label}</Button>
                       ))}
                     </span>
                   )}

@@ -159,7 +159,7 @@ export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "send
 const RETURN: ApprovalAction = { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } };
 
 /** What an approver can do with a request, and the change each makes. Every decision is an admin's.
- *  Emailed route: To vet → Send to EO; With EO → Record approval (from the EO's reply). Direct: Approve. Either way a
+ *  Emailed route: To vet → Send to EO; With EO → Approve (from the EO's logged reply). Direct: Approve. Either way a
  *  waiting request can be returned. A request left With EO when the route is direct can still be approved. */
 export function approvalActions(e: Expense, route: ApprovalRoute = "direct"): ApprovalAction[] {
   const stage = stageOf(e);
@@ -167,7 +167,7 @@ export function approvalActions(e: Expense, route: ApprovalRoute = "direct"): Ap
     { key: "send", label: "Send to EO", set: { status: ExpenseStatus.InReview, step: 1 } }, RETURN
   ];
   if (route === "email" && stage === "witheo") return [
-    { key: "record", label: "Record approval", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN
+    { key: "record", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN
   ];
   if (stage === "submitted" || stage === "witheo") return [
     { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN

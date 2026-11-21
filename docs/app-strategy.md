@@ -104,48 +104,50 @@ If Allow is disabled again, the fallback is the backlog's later design: a soluti
 **ALM.** The Outlook connection is per environment. DEV has one. PROD needs its own connection, mapped to the app's
 connection reference when the managed solution is imported (backlog 0.3).
 
-## Spending approval: PM vets, EO approves by email (decided 2026-11-21)
+## Spending approval: PM vets, EO approves by email (decided 2026-11-21, simplified the same day)
 
 **How spending really works.** Every request goes through the project manager (PM) first. The PM checks it against the
-budget, then sends a pre-formatted "FOR APPROVAL" email to the EO. The EO answers by email. The PM exports that email chain
-as a PDF, and that PDF is the official record. The spender needs it to claim the expense in SAP Concur. Today this runs
-on an MS Form, an automation button and a manual PDF export.
+budget, then sends a pre-formatted "FOR APPROVAL" email to the EO. The EO answers by email, CC admin staff, and that
+email is the official record. The email approval is how the workplace works; the app doesn't replace it.
 
-**The rule: the EO's side doesn't change, and nobody uploads anything.** The app takes over the PM's busy work. The
-EO keeps working in Outlook and never opens the app. A manual upload step was rejected as busy work.
+**The rule: the EO's side doesn't change, and nobody uploads anything.** The EO keeps working in Outlook and never
+opens the app. The app sends the email and logs the answer; a cloud flow does the listening.
 
 | Step | Who | What happens | Status |
 |---|---|---|---|
-| 1. Submit | Team member | Raises the request in the app (replaces the MS Form). | Submitted ("To vet") |
-| 2. Vet | PM (admin) | Checks it against the budget (the commitment meter shows the impact), then **Send to EO**. The app sends the "FOR APPROVAL" email **as the PM**, to the EO, CC the shared mailbox. The subject carries the request reference, e.g. `[HOCKEY-FY26-27-004]` (project code, fiscal year, a number counting up; older requests `[EXP-3F2A9C1B]`). | With EO |
-| 3. Approve | EO | Replies in Outlook, as today. | With EO |
-| 4. Find the reply | App | Searches the **PM's own mailbox** for the reference, keeping only mail from the EO received after the send. The request then shows the reply's first lines. If the EO started a new email instead of replying, **Pick the reply** lists the EO's recent emails. | With EO · reply found |
-| 5. Record | PM | Reads the reply, then **Record approval** (or **Return**, if the EO declined). The PM confirms because replies can carry conditions ("approved, cap at $500"). | Approved |
-| 6. Keep the real chain | App | Exports **that reply** as `.eml` (Outlook connector `ExportEmail_V2`), which is the genuine message with the earlier emails quoted below it. The `.eml` is saved on the request, a PDF of it in Outlook's print layout is saved beside it, and the PDF is emailed to the spender (owner), CC the shared mailbox. | Record: Pending → Saved → Emailed |
-| 7. Claim | Spender | Attaches the PDF to their SAP Concur claim, from the email or from the request. | — |
+| 1. Submit | Team member | Raises the request in the app. | Submitted ("To vet") |
+| 2. Vet and send | PM (admin) | Checks it against the budget, then **Send to EO**. The app sends the "FOR APPROVAL" email **from the shared mailbox** `ExhibitionProjects@gov.ab.ca` (Send As), to the EO, **CC the PM**, the note signed with the PM's name. The subject ends with the reference in brackets, e.g. `[HOCKEY-FY26-27-004]`; sending stores it on the request. | With EO |
+| 3. Approve | EO | Replies in Outlook, as today, CC'ing whoever they like. Because the email came from the shared mailbox, **Reply and Reply All both land there**. | With EO |
+| 4. Log the reply | **EO reply flow** | A solution cloud flow watches the shared mailbox's Inbox. Mail from the EO's address whose subject carries the reference of a request that is With EO is logged on that request: when, from whom, its first lines, and the email itself (`.eml`). See `docs/flows-spec.md`. | With EO · EO replied |
+| 5. Decide | PM | Reads the reply on the request, then **Approve** (or **Return**, if the EO declined). One click: replies can carry conditions ("approved, cap at $500"), so a person decides, never the flow. | Approved |
 
 **What is recorded.** Approver = the EO (name and title from the directory), approved on = when the EO's reply arrived,
-recorded by = the PM. The reply's message id is kept, so the record always points to one real email.
+recorded by = the PM, the budget reference (started from the reply when it gives one, like VE27-03). The EO's email is
+saved on the request (`muse_approvalemail`) and opens in Outlook; the shared mailbox keeps the whole thread. If the EO
+approved some other way (in person, a new email the flow can't match), the PM ticks that box and approves; it is dated
+then, and the email stays in the shared mailbox.
 
-**Why the PDF is drawn by the app.** No Microsoft API produces Outlook's own "Print → PDF". The app renders the
-exported `.eml` itself: the PM's name at the top, the From / Sent / To / Cc / Subject block, then the message body
-unchanged, including the quoted chain. Images and signature layouts are simplified, but the text is the email's own.
-The `.eml` stays on the request as the original. If the EO's reply doesn't quote the request (some phone apps trim it),
-the PDF adds the request as it was sent, so the chain is always complete.
+**Why this shape (2026-11-21).** The first version had the app search the PM's mailbox from the browser, export the
+reply, parse it and draw a PDF of the chain, then email the PDF to the spender: six dependent steps, each run only
+when the PM opened the app and clicked. In PROD it was less reliable than the manual procedure. Sending from the shared
+mailbox removes the dependence on Reply All; a flow listening there removes the searching; keeping the email as the
+record removes the parsing and the PDF.
 
-**Settings.** An admin picks the EO from the user list in **Settings → Spending approvals** (search by name, title or
-email; only people with an email address are offered). The app stores their address (new table `muse_setting`; admins
-edit, everyone reads). If the user list can't be loaded, the address is typed instead. The shared mailbox stays `ExhibitionProjects@gov.ab.ca` (backlog 0.3). With no EO address set, the
-app keeps the earlier one-click admin approval, so nothing breaks before the setting exists.
+**DEV and PROD share the mailbox.** DEV subjects start with `[DEV]`. The environment variable `muse_ApprovalMailTag`
+is `DEV` in DEV (a value kept out of the solution) and `PROD` by default, so each environment's flow logs only its own
+replies.
 
-**Connector use.** Only admins (PMs) send or read mail. They use the Office 365 Outlook connection the app already has:
-`SendEmailV2`, `GetEmailsV3` (search), `ExportEmail_V2`. Members never use Outlook from the app, so they never see the
-consent prompt. No flow and no service account are needed. Mail is read only from the signed-in PM's own mailbox.
+**Settings.** An admin picks the EO from the user list in **Settings → Spending approvals**; the address is stored in
+`muse_setting` (`spending.eoEmail`), which the flow reads too. With no EO set, the app keeps the one-click admin
+approval (with its PDF record emailed to the shared mailbox).
 
-**Choice values.** None added. `muse_expensestatus` 100000001 ("In review") is relabelled **With EO**.
+**Connections.** The app sends through the Outlook connection reference `muse_office365outlook`; the signed-in PM
+needs **Send As** on the shared mailbox (Full Access alone can't send). The flow uses `muse_office365outlook` (it needs
+Full Access to read the shared mailbox) and `muse_dataverse`. Both run as the connection owner until a service
+account exists.
 
 **Limits, accepted:**
-- Replies are found when the PM opens the app (or presses Check for replies), not in the background. A background
-  flow waits for a service account (backlog 1.9).
-- If two PMs share the work, the reply is found in the mailbox of whichever PM sent the request.
-
+- The flow runs as the owner's connections. If a connection expires, replies stop being logged until it is
+  re-authenticated; nothing is lost, because the mail is still in the shared mailbox.
+- A reply shows in the app within a few minutes (the flow checks every 3 minutes).
+- Approvals recorded before this change keep their PDF of the chain; new ones keep the email instead.

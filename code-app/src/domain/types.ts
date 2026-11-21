@@ -100,9 +100,11 @@ export interface Expense {
   recordStatus?: number; recordSentAt?: string;
   /** The fiscal year the request is budgeted in, by the calendar year it starts (2026 = FY 2026-27). */
   fiscalYear?: number;
-  /** The emailed route (domain/emailApproval.ts): when the PM sent it to the EO, the EO reply the approval was
-   *  recorded from (Outlook message id), and the PM who recorded it. */
-  sentToEoAt?: string; eoReplyId?: string; recordedBy?: string;
+  /** The emailed route (domain/emailApproval.ts): when the PM sent it to the EO, and the PM who recorded the approval. */
+  sentToEoAt?: string; recordedBy?: string;
+  /** The EO's reply as the EO reply flow logged it: its Outlook message id (in the shared mailbox), when it arrived,
+   *  the address it came from, and its first lines. The email itself is saved as muse_approvalemail (.eml). */
+  eoReplyId?: string; eoReplyAt?: string; eoReplyFrom?: string; eoReplyText?: string;
 }
 
 export interface ExpenseLine {

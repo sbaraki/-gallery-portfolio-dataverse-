@@ -1,10 +1,20 @@
 {
-  "EnvironmentVariables": [],
+  "EnvironmentVariables": [
+    {
+      "SchemaName": "muse_ApprovalMailTag",
+      "Value": "PROD"
+    }
+  ],
   "ConnectionReferences": [
     {
       "LogicalName": "muse_office365outlook",
       "ConnectionId": "733b6800a1cd4551a7f97d48edc249f4",
       "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    {
+      "LogicalName": "muse_dataverse",
+      "ConnectionId": "4c7e0bc277e54353a5bc02a240dc95d1",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
     }
   ]
 }

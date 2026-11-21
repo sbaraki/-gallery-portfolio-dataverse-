@@ -148,6 +148,26 @@ waits until it passes, then one release carries fiscal year (with its PROD backf
 5. In the app, use Check for replies, then Record approval.
 6. Check that the `.eml` and the PDF are on the request, the PDF email reached the owner, and the PDF matches the Outlook chain.
 
+## Epic 5: simpler and sturdier — send from the shared mailbox, a flow logs the reply (2026-11-21)
+
+Epic 4 in PROD was too brittle: the app searched the PM's mailbox from the browser, exported and parsed the reply, drew
+a PDF and emailed it on, and every step waited for the PM to open the app. The owner's call: the email approval is how
+the workplace works, so the app sends the email and logs the answer, nothing more. `docs/app-strategy.md`, "Spending
+approval" has the route; `docs/flows-spec.md` the flow. **Supersedes 4.5, 4.7 and 4.8.**
+
+| # | Item | Notes |
+|---|---|---|
+| 5.1 | **Send from the shared mailbox** (Send As), to the EO, CC the PM, note signed with the PM's name. Reply and Reply All both land in the shared mailbox. Sending stores the reference. | `SharedMailboxSendEmailV2` |
+| 5.2 | **EO reply logger** cloud flow in `dataversepmo`: shared-mailbox trigger, EO + reference + environment checks, logs the reply and saves the `.eml`. | `flows/eo-reply-logger.json`; connection reference `muse_dataverse`; environment variable `muse_ApprovalMailTag` |
+| 5.3 | **Approve from the logged reply:** the request shows "EO replied" with their words; the PM approves (budget reference started from the reply) or returns. Without a logged reply, a tick box records an approval given some other way. | No PDF, no second email |
+| 5.4 | **Removed:** Check for replies, Pick the reply, `domain/eml.ts`, the chain PDF, the email to the spender. | |
+
+**Schema (additive):** on `muse_expense`, `muse_eoreplyat` (datetime), `muse_eoreplyfrom` (text 200), `muse_eoreplytext`
+(memo 2000).
+
+**DEV (2026-11-21):** columns deployed and in the solution; `muse_dataverse` and `muse_ApprovalMailTag` (DEV value
+outside the solution) created; the flow created in the solution and turned on.
+
 ## Sequence
 
 1. 0.1 spike (go/no-go).

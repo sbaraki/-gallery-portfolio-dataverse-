@@ -1,11 +1,12 @@
-/** Approval emails through the Office 365 Outlook connector (power.config.json connectionReferences), as the
- *  signed-in user: send, search their own mailbox (the EO's replies), and export a message as .eml (the record).
- *  Loaded only when mail is used, so the connector client stays out of the first load. */
+/** Approval emails through the Office 365 Outlook connector (power.config.json connectionReferences): sent as the
+ *  signed-in user, or from the shared mailbox when `from` names it (they need Send As on it). The EO's replies are
+ *  read by the EO reply flow (docs/flows-spec.md), not here. Loaded only when mail is used, so the connector client
+ *  stays out of the first load. */
 import { Office365OutlookService } from "../generated/services/Office365OutlookService";
-import { emlBytes } from "../domain/eml.ts";
-import type { MailSummary } from "../domain/emailApproval.ts";
 
 export interface OutgoingMail {
+  /** A shared mailbox to send from (Send As). Left out: the signed-in user's own mailbox. */
+  from?: string;
   to: string;
   cc?: string[];
   subject: string;
@@ -52,41 +53,17 @@ export function findLabel(list: { id: string; name: string }[], name: string): s
 
 export async function sendMail(m: OutgoingMail): Promise<void> {
   const sensitivity = m.label ? findLabel(await sensitivityLabels(), m.label) : undefined;
-  const r = await Office365OutlookService.SendEmailV2({
+  const message = {
     To: m.to,
     ...(m.cc?.length ? { Cc: m.cc.join(";") } : {}),
     Subject: m.subject,
     Body: m.html,
-    Importance: "Normal",
+    Importance: "Normal" as const,
     ...(m.attachment ? { Attachments: [{ Name: m.attachment.name, ContentBytes: toBase64(m.attachment.bytes) }] } : {}),
     ...(sensitivity ? { Sensitivity: sensitivity } : {})
-  });
-  if (!r.success) throw new Error("The email wasn't sent: " + why(r));
-}
-
-/** What to look for in the signed-in user's Inbox: a search (the request reference) or a sender, or both. */
-export interface MailQuery { search?: string; from?: string; top?: number }
-
-/** Search the signed-in user's Inbox. A search query goes to Outlook's own search, which covers the whole folder
- *  (the sender filter alone only looks at the newest 250 messages). The connector puts the query in quotes itself:
- *  quoting it again made Outlook refuse it ("An identifier was expected at position 0"). If Outlook still refuses a
- *  search and a sender is given, the sender's newest messages are read instead; the caller matches the subject. */
-export async function searchMail(q: MailQuery): Promise<MailSummary[]> {
-  const get = (search?: string) => Office365OutlookService.GetEmailsV3(
-    "Inbox", undefined, undefined, undefined, search ? undefined : q.from, undefined, false, undefined, false, false,
-    undefined, false, search, search ? q.top ?? 25 : Math.max(q.top ?? 25, 50));
-  const term = q.search?.replace(/["\\]/g, "").trim() || undefined;
-  let r = await get(term);
-  if (!r.success && term && q.from) r = await get(undefined);
-  if (!r.success) throw new Error("Couldn't search your mailbox: " + why(r));
-  return (r.data?.value ?? []).filter((m) => m.id).map((m) => ({
-    id: m.id!, from: m.from ?? "", subject: m.subject ?? "", receivedAt: m.receivedDateTime ?? "", preview: m.bodyPreview ?? ""
-  }));
-}
-
-/** One message as .eml: the genuine email, headers and quoted chain included. */
-export async function exportEml(messageId: string): Promise<Uint8Array> {
-  const r = await Office365OutlookService.ExportEmail_V2(messageId);
-  if (!r.success) throw new Error("Couldn't export the email from Outlook: " + why(r));
-  return emlBytes(r.data);
+  };
+  const r = m.from
+    ? await Office365OutlookService.SharedMailboxSendEmailV2({ MailboxAddress: m.from, ...message })
+    : await Office365OutlookService.SendEmailV2(message);
+  if (!r.success) throw new Error(`The email wasn't sent${m.from ? ` from ${m.from}` : ""}: ` + why(r));
 }

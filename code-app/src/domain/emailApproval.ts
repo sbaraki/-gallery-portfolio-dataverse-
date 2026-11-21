@@ -1,13 +1,12 @@
 /** The emailed approval route (docs/app-strategy.md, "Spending approval: PM vets, EO approves by email"):
- *  a member submits, the PM vets it and emails the EO ("FOR APPROVAL", sent as the PM, CC the shared mailbox), the EO
- *  replies in Outlook, the app finds the reply in the PM's mailbox, the PM records the approval, and the reply itself
- *  (exported .eml, with the chain quoted below it) becomes the record, as a PDF for the spender's SAP Concur claim.
- *  Pure, unit-tested (tests/emailApproval.test.ts). */
+ *  a member submits; the PM vets it and the app emails the EO from the shared mailbox ("FOR APPROVAL", CC the PM);
+ *  the EO replies in Outlook as now, and because the email came from the shared mailbox the reply lands there whether
+ *  they Reply or Reply All; the EO reply flow (docs/flows-spec.md) logs it on the request with the email itself
+ *  (.eml); the PM approves or returns it with one click. Pure, unit-tested (tests/emailApproval.test.ts). */
 import { ExpenseStatus } from "./choices.ts";
-import { bodyText, RULE, type ParsedEmail } from "./eml.ts";
 import {
   APPROVALS_INBOX, CLASSIFICATION, RECORD_TIME_ZONE, escapeHtml as esc, isEmail, paragraphHtml as para,
-  requestBlock, requestHtml, type RecordInput, type RecordLine, type RequestBlock
+  requestBlock, requestHtml, type RecordInput
 } from "./approvalRecord.ts";
 import { matchesSearch } from "./list.ts";
 import { applyApproval, approvalActions, type ApprovalRoute, type Budget } from "./project.ts";
@@ -16,7 +15,7 @@ import type { Expense, ISODay, Setting, User } from "./types.ts";
 
 /* ------------------------------------------------------------------ settings */
 
-/** Setting keys (muse_setting.muse_name). */
+/** Setting keys (muse_setting.muse_name). The EO reply flow reads spending.eoEmail too: keep the key. */
 export const SETTING = { eoEmail: "spending.eoEmail" } as const;
 
 export const settingOf = (settings: Setting[], key: string) => settings.find((s) => s.name === key)?.value?.trim() || undefined;
@@ -34,7 +33,7 @@ export function saveSetting(settings: Setting[], key: string, value: string, new
   return { ok: true, patches: [{ collection: "settings", id: row.id, set: { value: v || undefined }, prev: { value: row.value } }], creates: [], summary: [v ? "Setting saved." : "Setting cleared."] };
 }
 
-/** Emailed when there is an EO to email and the app can send and read mail; otherwise one admin decision. */
+/** Emailed when there is an EO to email and the app can send mail; otherwise one admin decision. */
 export const routeOf = (settings: Setting[], canMail: boolean): ApprovalRoute => (canMail && settingOf(settings, SETTING.eoEmail) ? "email" : "direct");
 
 /** The EO as the directory knows them (for their name and title), by address. */
@@ -58,71 +57,79 @@ const hash8 = (s: string) => {
 };
 
 /** The request's reference, as stored (HOCKEY-FY26-27-004). A request raised before references were stored uses
- *  "EXP-3F2A9C1B": short, stable, from the row id, so its emails already sent still match. */
+ *  "EXP-3F2A9C1B": short, stable, from the row id. Sending it stores it, so the flow can find the request by it. */
 export function requestRef(e: Pick<Expense, "id"> & { reference?: string }): string {
   if (e.reference?.trim()) return e.reference.trim();
   const hex = e.id.toLowerCase();
   const head = /^[0-9a-f]{8}-/.test(hex) ? hex.slice(0, 8) : hash8(hex);
   return "EXP-" + head.toUpperCase();
 }
+/** The reference as the subject carries it. The flow reads what's inside the last [ ] of the subject. */
 export const refTag = (e: Pick<Expense, "id"> & { reference?: string }) => `[${requestRef(e)}]`;
+
+/** What the EO reply flow does with a subject, for tests and for anyone reading the flow: the text inside its last
+ *  brackets (so "RE: [DEV] FOR APPROVAL - … [HOCKEY-FY26-27-004]" gives HOCKEY-FY26-27-004). */
+export const subjectRef = (subject: string): string | undefined => {
+  const open = subject.lastIndexOf("[");
+  if (open < 0) return undefined;
+  const ref = subject.slice(open + 1).split("]")[0].trim();
+  return ref || undefined;
+};
 
 /* ------------------------------------------------------------------ step 2: the PM sends it to the EO */
 
-export interface ForApprovalEmail { to: string; cc: string[]; subject: string; html: string }
+export interface ForApprovalEmail { from: string; to: string; cc: string[]; subject: string; html: string }
 
-/** The "FOR APPROVAL" email in the template's words: the PM's note (if any), the request block, the classification.
- *  The reference rides in the subject so the EO's reply can be found. */
-export function forApprovalEmail(input: RecordInput & { eoEmail: string; note?: string; dev: boolean; inbox?: string }): ForApprovalEmail {
-  const { expense: e, project, eoEmail, note, dev } = input;
+/** The "FOR APPROVAL" email in the template's words, from the shared mailbox: the PM's note (if any) signed with
+ *  their name, the request block, the classification. The PM is CC'd so the thread is in their Inbox too. */
+export function forApprovalEmail(input: RecordInput & {
+  eoEmail: string; note?: string; dev: boolean; inbox?: string; pm?: { name?: string; email?: string };
+}): ForApprovalEmail {
+  const { expense: e, project, eoEmail, note, dev, pm } = input;
   const block = requestBlock(input);
   const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:11pt">`
     + (note?.trim() ? `<p>${para(note.trim())}</p>` : "")
+    + (pm?.name?.trim() ? `<p>${esc(pm.name.trim())}</p>` : "")
     + requestHtml(block)
     + `<p style="color:#666;font-size:9pt">Classification: ${esc(CLASSIFICATION)} · Request ${esc(requestRef(e))}</p></div>`;
-  return { to: eoEmail, cc: [input.inbox ?? APPROVALS_INBOX], subject: `${dev ? "[DEV] " : ""}FOR APPROVAL - ${project} - ${e.name} ${refTag(e)}`, html };
+  const cc = pm?.email && isEmail(pm.email) && pm.email.toLowerCase() !== eoEmail.toLowerCase() ? [pm.email.trim()] : [];
+  return { from: input.inbox ?? APPROVALS_INBOX, to: eoEmail, cc, subject: `${dev ? "[DEV] " : ""}FOR APPROVAL - ${project} - ${e.name} ${refTag(e)}`, html };
 }
 
-/** Sent: the request is With EO from this moment. Only after the email went. */
+/** Sent: the request is With EO from this moment. Only after the email went. The reference the email carried is
+ *  stored (older requests had none), and a reply logged in an earlier round is cleared, so a resubmitted request waits
+ *  for a new one. */
 export function markSent(e: Expense, at: string): Changes {
   const send = approvalActions(e, "email").find((a) => a.key === "send");
   if (!send) return { ok: true, patches: [], creates: [], summary: [] };
-  const set = { ...send.set, sentToEoAt: at };
-  return { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev: { status: e.status, step: e.step, sentToEoAt: e.sentToEoAt } }], creates: [], summary: [`${e.name} sent to the EO.`] };
+  const set: Partial<Expense> = { ...send.set, sentToEoAt: at };
+  const prev: Partial<Expense> = { status: e.status, step: e.step, sentToEoAt: e.sentToEoAt };
+  if (!e.reference?.trim()) { set.reference = requestRef(e); prev.reference = e.reference; }
+  if (e.eoReplyAt || e.eoReplyId || e.eoReplyText || e.eoReplyFrom) {
+    Object.assign(set, { eoReplyAt: undefined, eoReplyId: undefined, eoReplyText: undefined, eoReplyFrom: undefined });
+    Object.assign(prev, { eoReplyAt: e.eoReplyAt, eoReplyId: e.eoReplyId, eoReplyText: e.eoReplyText, eoReplyFrom: e.eoReplyFrom });
+  }
+  return { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [`${e.name} sent to the EO.`] };
 }
 
-/** Days the request has waited on the EO, and whether that is too long. */
+/** Days the request has waited on the EO, and whether that is too long. A logged reply ends the wait. */
 export const STALE_DAYS = 5;
 export function waitingDays(e: Expense, today: ISODay): number | undefined {
-  if (e.status !== ExpenseStatus.InReview || !e.sentToEoAt) return undefined;
+  if (e.status !== ExpenseStatus.InReview || !e.sentToEoAt || e.eoReplyAt) return undefined;
   const from = Date.parse(edmontonDay(e.sentToEoAt) + "T12:00:00Z"), to = Date.parse(today + "T12:00:00Z");
   return Number.isNaN(from) || Number.isNaN(to) ? undefined : Math.max(0, Math.round((to - from) / 86_400_000));
 }
 export const isStale = (e: Expense, today: ISODay) => (waitingDays(e, today) ?? 0) >= STALE_DAYS;
 
-/* ------------------------------------------------------------------ step 4: finding the EO's reply */
+/* ------------------------------------------------------------------ step 3: the EO's reply, as the flow logged it */
 
-/** A message as a mailbox search returns it. `from` is an address. */
-export interface MailSummary { id: string; from: string; fromName?: string; subject: string; receivedAt: string; preview: string }
+/** The reply the EO reply flow logged on a request that's With EO: when, from whom, its own words, and a hint. */
+export interface LoggedReply { at: string; from?: string; gist: string; hint?: "approved" | "declined" }
 
-/** "Michael Thome <m.thome@x.ca>" or "m.thome@x.ca" -> "m.thome@x.ca" */
-export const addressOf = (from: string) => (/<([^>]+)>/.exec(from)?.[1] ?? from).trim().toLowerCase();
-
-/** Allow for clocks: a reply can't be older than the request it answers, give or take a minute. */
-const after = (m: MailSummary, sentAt?: string) => !sentAt || Date.parse(m.receivedAt) >= Date.parse(sentAt) - 60_000;
-
-/** Mail from the EO since the request was sent, newest first: the candidates "Pick the reply" offers. */
-export function eoMessages(msgs: MailSummary[], { eoEmail, sentAt }: { eoEmail: string; sentAt?: string }): MailSummary[] {
-  const eo = eoEmail.toLowerCase();
-  return msgs.filter((m) => addressOf(m.from) === eo && after(m, sentAt))
-    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
-}
-
-/** The EO's replies to this request: from the EO, after the send, carrying the reference. Newest first. */
-export function matchReplies(msgs: MailSummary[], { ref, eoEmail, sentAt }: { ref: string; eoEmail: string; sentAt?: string }): MailSummary[] {
-  // The reference whole, not as the start of a longer one (…-004 must not match …-0041).
-  const r = new RegExp(ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![0-9A-Za-z])", "i");
-  return eoMessages(msgs, { eoEmail, sentAt }).filter((m) => r.test(m.subject));
+export function loggedReply(e: Expense): LoggedReply | undefined {
+  if (e.status !== ExpenseStatus.InReview || !e.eoReplyAt) return undefined;
+  const gist = replyGist(e.eoReplyText ?? "");
+  return { at: e.eoReplyAt, from: e.eoReplyFrom, gist, hint: replyHint(gist) };
 }
 
 /** The reply's own words: its preview up to where the quoted chain starts. */
@@ -140,13 +147,19 @@ export function replyHint(gist: string): "approved" | "declined" | undefined {
   return undefined;
 }
 
-/* ------------------------------------------------------------------ step 5: the PM records it */
+/** A budget reference the reply gives, like VE27-03, to start the field with (the PM can change it). */
+export function budgetRefIn(gist: string): string {
+  return /\b[A-Z]{2,4}\d{2}-\d{2,3}\b/.exec(gist)?.[0] ?? "";
+}
+
+/* ------------------------------------------------------------------ step 4: the PM approves */
 
 export interface EoDecision {
-  reply: MailSummary;
   eo?: User;
   /** Who is recording it (the signed-in PM). */
   recordedBy: string;
+  /** This moment: the approval's time when no reply was logged (the EO approved some other way). */
+  now: string;
   budgetReference?: string; note?: string;
 }
 
@@ -157,99 +170,26 @@ export function edmontonDay(iso: string): ISODay {
   return d.toLocaleDateString("en-CA", { timeZone: RECORD_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 }
 
-/** Record the EO's emailed approval: the approver is the EO and the moment is when their reply arrived; who recorded
- *  it and which email it came from are kept, so the record always points to one real message. */
+/** Record the EO's approval: the approver is the EO, and the moment is when their logged reply arrived (or now, when
+ *  the EO approved outside the thread). Who recorded it is kept; the logged email stays on the request as the record. */
 export function recordEoApproval(e: Expense, budget: Budget, d: EoDecision): Outcome {
   const action = approvalActions(e, "email").find((a) => a.key === "record");
   if (!action) return { ok: false, reason: "Only a request that's with the EO can be recorded as approved." };
-  if (!d.reply.id) return { ok: false, reason: "Choose the EO's reply first." };
+  const at = e.eoReplyAt ?? d.now;
   const out = applyApproval(e, { ...action, key: "approve" }, budget, {
-    today: edmontonDay(d.reply.receivedAt), by: d.eo?.name ?? d.reply.fromName ?? d.reply.from, byId: d.eo?.id, at: d.reply.receivedAt,
+    today: edmontonDay(at), by: d.eo?.name ?? e.eoReplyFrom ?? "EO", byId: d.eo?.id, at,
     budgetReference: d.budgetReference, note: d.note
   });
   if (!out.ok) return out;
   const p = out.patches[0];
-  Object.assign(p.set, { eoReplyId: d.reply.id, recordedBy: d.recordedBy });
-  Object.assign(p.prev, { eoReplyId: e.eoReplyId, recordedBy: e.recordedBy });
+  Object.assign(p.set, { recordedBy: d.recordedBy });
+  Object.assign(p.prev, { recordedBy: e.recordedBy });
   return out;
 }
 
-/* ------------------------------------------------------------------ step 6: the record is the real chain */
-
-export interface ChainRecord {
-  ref: string;
-  /** The mailbox owner's name, printed at the top as Outlook does. */
-  mailbox: string;
-  /** From, Sent, To, Cc, Subject. */
-  headers: RecordLine[];
-  /** The reply as its reader sees it, quoted chain included. RULE lines mark the dividers. */
-  body: string;
-  /** The request as it was sent, when the reply doesn't quote it. */
-  appended?: { heading: string; block: RequestBlock };
-  /** "APPROVED - <Project> - <Title> [EXP-…]" */
-  subject: string;
-  fileName: string; emlName: string;
-  classification: string;
-}
-
-/** "Thursday, November 19, 2026 1:46 PM", Outlook's print style, in Edmonton time. */
-export function outlookMoment(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const day = d.toLocaleDateString("en-US", { timeZone: RECORD_TIME_ZONE, weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  const time = d.toLocaleTimeString("en-US", { timeZone: RECORD_TIME_ZONE, hour: "numeric", minute: "2-digit" });
-  return `${day} ${time}`;
-}
-
-const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
-
-/** The record of an emailed approval, from the exported reply. */
-export function buildChainRecord(input: RecordInput & { email: ParsedEmail; mailbox: string }): ChainRecord {
-  const { expense: e, project, email } = input;
-  const ref = requestRef(e);
-  const body = bodyText(email);
-  const sent = email.sentAt ?? e.approvedOn;
-  const headers: RecordLine[] = [
-    { label: "From", value: email.from },
-    { label: "Sent", value: sent ? outlookMoment(sent) : email.headers.date ?? "" },
-    { label: "To", value: email.to },
-    ...(email.cc ? [{ label: "Cc", value: email.cc }] : []),
-    { label: "Subject", value: email.subject }
-  ];
-  const quoted = body.includes(ref) || /Requesting EO approval/i.test(body);
-  const day = (e.approvedOn ? edmontonDay(e.approvedOn) : e.decisionDate) ?? "";
-  const base = safe(`Approval – ${project} – ${e.name}${day ? ` – ${day}` : ""}`);
-  return {
-    ref, mailbox: input.mailbox, headers, body,
-    ...(quoted ? {} : { appended: { heading: `The request as sent${e.sentToEoAt ? ` on ${outlookMoment(e.sentToEoAt)}` : ""}`, block: requestBlock(input) } }),
-    subject: `APPROVED - ${project} - ${e.name} ${refTag(e)}`,
-    fileName: base + ".pdf", emlName: base + ".eml",
-    classification: CLASSIFICATION
-  };
-}
-
-/** The body split for drawing: header-like lines inside the chain ("From: …") keep their label apart. */
-export function chainLines(body: string): ({ kind: "rule" } | { kind: "field"; label: string; value: string } | { kind: "text"; text: string })[] {
-  return body.split("\n").map((l) => {
-    if (l === RULE) return { kind: "rule" as const };
-    const m = /^(From|Sent|Date|To|Cc|Subject):\s*(.*)$/.exec(l);
-    return m ? { kind: "field" as const, label: m[1], value: m[2] } : { kind: "text" as const, text: l };
-  });
-}
-
-/* ------------------------------------------------------------------ step 6b: the record to the spender */
-
-/** Who gets the record: the spend owner (by directory id, then by name). */
-export function spenderEmail(e: Expense, users: User[]): string | undefined {
-  const byId = e.ownerId ? users.find((u) => u.id === e.ownerId) : undefined;
-  const byName = !byId && e.assignee ? users.find((u) => u.name.toLowerCase() === e.assignee!.trim().toLowerCase()) : undefined;
-  return (byId ?? byName)?.email;
-}
-
-/** The email that carries the PDF to the spender (CC the shared mailbox). */
-export function spenderEmailHtml(r: ChainRecord, e: Expense): string {
-  return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:11pt">`
-    + `<p>The EO approved <b>${esc(e.name)}</b>${e.decisionBy ? ` (${esc(e.decisionBy)}` + (e.approvedOn ? `, ${esc(outlookMoment(e.approvedOn))})` : ")") : ""}.</p>`
-    + `<p>The approval record is attached: the EO's email with the request below it. Attach it to your SAP Concur claim.</p>`
-    + `<p style="color:#666;font-size:9pt">Classification: ${esc(r.classification)} · Request ${esc(r.ref)}${e.recordedBy ? ` · Recorded by ${esc(e.recordedBy)}` : ""}</p></div>`;
+/** The saved email's download name: "EO approval - Hockey - Display cases - 2026-11-19.eml", plain characters. */
+export function emlName(e: Expense, project: string): string {
+  const day = e.eoReplyAt ? edmontonDay(e.eoReplyAt) : e.decisionDate ?? "";
+  const base = `EO approval - ${project} - ${e.name}${day ? ` - ${day}` : ""}`;
+  return base.replace(/[\\/:*?"<>|]+/g, "-").replace(/[^\x20-\x7E]+/g, "-").replace(/\s+/g, " ").trim() + ".eml";
 }

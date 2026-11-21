@@ -28,14 +28,12 @@ export interface Source {
   mail?: Mailbox;
 }
 
-/** The signed-in user's mailbox (live: Outlook; sample: data/sampleMail.ts). */
+/** Sending mail (live: Outlook; sample: data/sampleMail.ts). The EO's replies are logged by the EO reply flow. */
 export interface Mailbox {
   send(m: import("./mail.ts").OutgoingMail): Promise<void>;
   dev(): Promise<boolean>;
-  /** Their Inbox, searched (the EO's replies). */
-  search(q: import("./mail.ts").MailQuery): Promise<import("../domain/emailApproval.ts").MailSummary[]>;
-  /** One message as .eml. */
-  exportEml(id: string): Promise<Uint8Array>;
+  /** Sample only: the reply the flow would log for this FOR APPROVAL email (the sample EO answers at once). */
+  sampleReply?(m: import("./mail.ts").OutgoingMail): Pick<import("../domain/types.ts").Expense, "eoReplyId" | "eoReplyAt" | "eoReplyFrom" | "eoReplyText">;
 }
 
 /** The DEV environment (power.config.json environmentId): the same build runs in DEV and PROD. */
@@ -97,14 +95,6 @@ function dataverseSource(): Source {
         await ensureHost();
         const { sendMail } = await import("./mail.ts");
         await sendMail(m);
-      },
-      async search(q) {
-        await ensureHost();
-        return (await import("./mail.ts")).searchMail(q);
-      },
-      async exportEml(id) {
-        await ensureHost();
-        return (await import("./mail.ts")).exportEml(id);
       },
       async dev() {
         const app = (await (await ensureHost()).getContext())?.app ?? {};
@@ -202,10 +192,7 @@ function sampleSource(): Source {
     badge: { label: "Sample data", title: "Not running inside Power Apps: edits are kept in this browser only" },
     user: async () => sampleUser(),
     users: async () => SAMPLE_TEAM,
-    mail: sampleMailbox(() => {
-      const name = sampleUser();
-      return { name, email: SAMPLE_TEAM.find((u) => u.name.toLowerCase() === name.toLowerCase())?.email ?? "you@example.org" };
-    }),
+    mail: sampleMailbox(),
     access: async () => {
       const name = sampleUser();
       const role: Role = new URLSearchParams(location.search).get("role") === "member" ? "member" : "admin";

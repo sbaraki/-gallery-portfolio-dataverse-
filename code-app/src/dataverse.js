@@ -68,13 +68,14 @@ export const TABLES = {
       budgetReference: ["muse_budgetreference", "text"], decisionNote: ["muse_decisionnote", "text"], approvalCc: ["muse_approvalcc", "text"],
       recordStatus: ["muse_approvalrecordstatus", "int"], recordSentAt: ["muse_recordsentat", "text"], fiscalYear: ["muse_fiscalyear", "int"],
       sentToEoAt: ["muse_senttoeoat", "text"], eoReplyId: ["muse_eoreplyid", "text"], recordedBy: ["muse_recordedby", "text"],
+      eoReplyAt: ["muse_eoreplyat", "text"], eoReplyFrom: ["muse_eoreplyfrom", "text"], eoReplyText: ["muse_eoreplytext", "text"],
       reference: ["muse_requestreference", "text"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"] },
     /** When the row was created: the day the request was first submitted, for the approval record. */
     created: "submittedOn",
     // The approval template's columns (docs/backlog.md 1.2): an environment whose schema predates them still loads.
     optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById", "fiscalYear",
-      "sentToEoAt", "eoReplyId", "recordedBy", "reference"] },
+      "sentToEoAt", "eoReplyId", "recordedBy", "reference", "eoReplyAt", "eoReplyFrom", "eoReplyText"] },
   expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",
     fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"],
       fiscalYear: ["muse_fiscalyear", "int"] },

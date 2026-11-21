@@ -54,21 +54,22 @@ Mirrors the concept's budget card and approval tracker.
 - [ ] A ≤ $5,000 request posts on the curator's approval; **Return to requester** → Returned; **Resubmit** puts it back at step 1
 - [ ] Expenses pending approval view: shows your Submitted/In review expenses, not Approved ones
 
-## 5b. Emailed spending approval in the code app (20 min, backlog Epic 4)
+## 5b. Emailed spending approval in the code app (15 min, backlog Epic 4 and 5)
 
-Needs the Outlook connection allowed in the player, and a second mailbox to play the EO (a colleague, or your own
-second account). Every email in DEV starts with `[DEV]`.
+Needs the Outlook connection allowed in the player, Send As on `ExhibitionProjects@gov.ab.ca`, the **EO reply logger**
+flow on in DEV, and a mailbox to play the EO (a colleague, or yourself: set yourself as the EO). Every email in DEV
+starts with `[DEV]`.
 
 - [ ] **Settings → Spending approvals**: search the user list for the test EO, pick them → Save. The hint shows their address and title
 - [ ] As a member, raise a request on a project you're on → **To vet**
-- [ ] As the PM (admin): **Send to EO** → the dialog shows To, Cc `ExhibitionProjects@gov.ab.ca` and the subject with the request reference, e.g. `[408-FY26-27-001]`; send → **With EO**
-- [ ] The EO's inbox and the shared mailbox both have the FOR APPROVAL email, sent from the PM, in the template's words
-- [ ] As the EO, reply "Approved. Please use VE27-03." (reply-all or reply)
-- [ ] In the app, open the request → **Check for replies** → "The EO replied …" with their words → **Record approval** (add VE27-03)
-- [ ] The request is **Approved** by the EO at the reply's time, Recorded by = the PM; the toasts end "saved and emailed to <owner>"
-- [ ] **Approval record (PDF)** reads like Outlook's print of the reply, the request quoted below; **Original email (.eml)** opens in Outlook
-- [ ] The owner received the PDF (CC the shared mailbox), ready for SAP Concur
-- [ ] Fallback: send another request, have the EO answer in a **new** email (no reference) → **Record** → *Show all recent email from the EO* → pick it
+- [ ] As the PM (admin): **Send to EO** → the dialog shows From `ExhibitionProjects@gov.ab.ca`, To the EO, Cc you, and the subject ending with the reference, e.g. `[408-FY26-27-001]`; send → **With EO**
+- [ ] The EO's inbox has the FOR APPROVAL email from the shared mailbox, your note signed with your name; it's in your Inbox too (CC)
+- [ ] As the EO, press **Reply** (not Reply All) and write "Approved. Please use VE27-03."
+- [ ] Within ~3 minutes the request shows **EO replied** with their words; the row's button is **Approve** (the flow's run history in make.powerautomate.com shows a succeeded run)
+- [ ] **EO's email (.eml)** on the request opens the reply in Outlook
+- [ ] **Approve** → the budget reference starts as VE27-03 → the request is **Approved** by the EO at the reply's time, Recorded by = you
+- [ ] Fallback: send another request; have the EO answer in a **new** email (no reference) → it is not logged → **Approve** → tick "approved, but their reply hasn't shown up" → Approved, dated now
+- [ ] A reply whose subject has no `[DEV]` (a PROD request) is not logged in DEV
 - [ ] **Remove EO** in Settings → requests show **Approve** again (one-click route)
 
 ## 6. Reset round-trip (10 min)
