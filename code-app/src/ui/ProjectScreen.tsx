@@ -3,33 +3,31 @@ import {
   Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Link, MessageBar, MessageBarBody, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowUndo20Regular, ChevronDown16Regular, ChevronRight16Regular, DocumentPdf16Regular, Edit20Regular, Folder20Regular } from "@fluentui/react-icons";
-import { Fragment, useMemo, useState } from "react";
+import { Add20Regular, ArrowUndo20Regular, Edit20Regular, Folder20Regular } from "@fluentui/react-icons";
+import { useMemo, useState } from "react";
 import {
-  BUDGET_LINE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
+  PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
-  type ApprovalAction, type ProjectView
+  isAwaiting, isOpenRaid, isRaidAlert, isOverdueRaid, projectView, spentOf, stageOf, STAGE_LABEL,
+  type ProjectView
 } from "../domain/project.ts";
-import { APPROVALS_INBOX, hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
-import { approvalLog, approve, downloadRecord, keepsRecords, runRecord } from "./approval.ts";
 import { gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, Gallery, Location, RaidItem } from "../domain/types.ts";
+import type { Expense, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, HealthPill, UndoLink, approveImpact, money, rowActivate } from "./bits.tsx";
+import { BudgetMeter, HealthPill, UndoLink, money, rowActivate } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
-import { ApproveDialog, ExpenseDialog, ExpenseLineDialog, RaidDialog, type ApprovalExtras } from "./forms.tsx";
+import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
+import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { TeamTab } from "./TeamTab.tsx";
 import { teamOf } from "../domain/access.ts";
 import { ProjectDetailsDialog } from "./setupForms.tsx";
 
-/** A logged expense being recorded (line undefined) or corrected (line set). */
-type LineEdit = { expense: Expense; line?: ExpenseLine };
+
 
 export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: ProjectTab }) {
   const { data, today } = ctx;
@@ -268,158 +266,5 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
       </Table>
       {!rows.length && <p className="gp-empty">{filter === "alerts" ? "No alerts." : "Nothing here."}</p>}
     </section>
-  );
-}
-
-/* ---------------------------------------------------------------- spending */
-
-function SpendingTab({ ctx, view, onEdit, onLog }: {
-  ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
-}) {
-  const { data } = ctx;
-  const b = view.budget;
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
-  const toggleOpen = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const isAdmin = ctx.can("admin");
-  const canLog = ctx.can("member", view.project.id);
-  const decide = (e: Expense, action: ApprovalAction, extras?: ApprovalExtras) =>
-    ctx.apply(`${e.name}: ${action.label}`, applyApproval(e, action, b, approvalLog(ctx, extras)), "admin");
-  return (
-    <>
-      <section className="gp-panel gp-budgetstrip">
-        <div className="gp-budgetstrip-meter">
-          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-          <span className="gp-muted gp-small">
-            {b.budget > 0
-              ? `${Math.round(b.pctCommitted)}% committed · ${money(b.inApproval)} in approval · ${money(b.spent)} spent · ${money(b.remaining)} uncommitted`
-              : "No budget recorded"}
-          </span>
-        </div>
-        <dl className="gp-figs">
-          <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
-          <div><dt>Committed</dt><dd>{money(b.committed)}</dd></div>
-          <div><dt>In approval</dt><dd>{money(b.inApproval)}</dd></div>
-          <div><dt>Spent</dt><dd>{money(b.spent)}{b.unspentCommitted !== 0 && (
-            <em className={b.unspentCommitted < 0 ? "gp-figs-note is-bad" : "gp-figs-note"}>
-              {b.unspentCommitted < 0 ? ` · ${money(-b.unspentCommitted)} over commitments` : ` · ${money(b.unspentCommitted)} earmarked`}
-            </em>
-          )}</dd></div>
-          <div><dt>Health</dt><dd><HealthPill health={b.health} /></dd></div>
-        </dl>
-      </section>
-      <section className="gp-panel gp-panel-flush">
-        <div className="gp-tabletools">
-          <span className="gp-spacer" />
-          <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member", view.project.id)}>New request</Button>
-        </div>
-        <Table size="small" aria-label="Spending requests" className="gp-table gp-table-spend">
-          <TableHeader><TableRow>
-            <TableHeaderCell className="gp-col-req">Request</TableHeaderCell>
-            <TableHeaderCell className="gp-col-cat">Category</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s">Date</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s gp-num">Commitment</TableHeaderCell>
-            <TableHeaderCell className="gp-col-dec">Decision</TableHeaderCell>
-            <TableHeaderCell className="gp-col-act"><span className="gp-sr">Actions</span></TableHeaderCell>
-          </TableRow></TableHeader>
-          <TableBody>
-            {view.expenses.map((e) => {
-              const lines = data.expenseLines.filter((l) => l.expenseId === e.id);
-              const st = stageOf(e);
-              const isOpen = open.has(e.id);
-              const actions = isAdmin ? approvalActions(e) : [];
-              const editable = st === "submitted" || st === "returned";
-              const logging = canLogExpenses(e) && canLog;
-              const { spent, over } = spentOf(e, data.expenseLines);
-              return (
-                <Fragment key={e.id}>
-                  <TableRow className={"is-" + st}>
-                    <TableCell>
-                      <span className="gp-cell-main">
-                        {(logging || lines.length > 0) && (
-                          <button className="gp-twisty-sm" aria-expanded={isOpen} aria-label={`${isOpen ? "Hide" : "Show"} ${lines.length} ${lines.length === 1 ? "expense" : "expenses"}`}
-                            onClick={() => toggleOpen(e.id)}>
-                            {isOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                          </button>
-                        )}
-                        <span title={e.justification || undefined}>{e.name}</span>
-                        {e.assignee && <span className="gp-assignee" title={`Owner: ${e.assignee}`}>{e.assignee}</span>}
-                      </span>
-                      <span className="gp-cell-sub">
-                        {[
-                          e.vendor,
-                          lines.length ? `${lines.length} ${lines.length === 1 ? "expense" : "expenses"} · ${money(spent)} of ${money(e.amount ?? 0)} spent${over ? ` · ${money(spent - (e.amount ?? 0))} over` : ""}` : undefined
-                        ].filter(Boolean).join(" · ")}
-                        {over && <span className="gp-cell-bad"> · over its commitment</span>}
-                      </span>
-                    </TableCell>
-                    <TableCell>{BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "—"}</TableCell>
-                    <TableCell>{fmtDay(e.date, true)}</TableCell>
-                    <TableCell className="gp-num">
-                      {money(e.amount ?? 0)}
-                      {st === "approved" && <BudgetMeter className="gp-meter-line" pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} />}
-                    </TableCell>
-                    <TableCell>
-                      <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
-                      {e.decisionDate && <span className="gp-cell-sub">{fmtDay(e.decisionDate, true)}{e.decisionBy ? ` · ${e.decisionBy}` : ""}</span>}
-                      {st === "approved" && e.recordStatus !== undefined && nextRecordStep(e.recordStatus) && isAdmin && (
-                        <span className="gp-cell-sub gp-record-warn">
-                          {nextRecordStep(e.recordStatus) === "save" ? "Record not saved" : "Email not sent"} ·{" "}
-                          <Button size="small" appearance="transparent" className="gp-inline-btn" onClick={() => void runRecord(ctx, e)}>Try again</Button>
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell><span className="gp-actions-cell">
-                      {actions.map((a) => (
-                        <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "secondary"}
-                          onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a }) : decide(e, a)}>{a.label}</Button>
-                      ))}
-                      {logging && <Button size="small" appearance="subtle" onClick={() => { if (!isOpen) toggleOpen(e.id); onLog({ expense: e }); }}>Log expense</Button>}
-                      {editable && <Button size="small" appearance="subtle" onClick={() => onEdit(e)}>Edit</Button>}
-                      {hasRecord(e) && (
-                        <Tooltip content={e.recordSentAt ? `Approval record (PDF) · emailed ${fmtDay(e.recordSentAt.slice(0, 10), true)}` : "Approval record (PDF)"} relationship="label">
-                          <Button size="small" appearance="subtle" icon={<DocumentPdf16Regular />} onClick={() => downloadRecord(ctx, e)} />
-                        </Tooltip>
-                      )}
-                    </span></TableCell>
-                  </TableRow>
-                  {isOpen && lines.map((l) => (
-                    <TableRow key={l.id} className="gp-subrow gp-row-link" tabIndex={0}
-                      onClick={() => onLog({ expense: e, line: l })}
-                      onKeyDown={rowActivate(() => onLog({ expense: e, line: l }))}
-                      aria-label={`${l.name}, ${money(l.amount ?? 0)}${l.assignee ? `, recorded by ${l.assignee}` : ""}`}>
-                      <TableCell>
-                        <span className="gp-cell-sub gp-indent-sm gp-subrow-main">{l.name}</span>
-                        <span className="gp-cell-sub gp-indent-sm">
-                          {[l.assignee, l.vendor, l.reference, l.date ? fmtDay(l.date, true) : undefined].filter(Boolean).join(" · ")}
-                        </span>
-                      </TableCell>
-                      <TableCell /><TableCell />
-                      <TableCell className="gp-num gp-cell-sub">{money(l.amount ?? 0)}</TableCell>
-                      <TableCell /><TableCell />
-                    </TableRow>
-                  ))}
-                  {isOpen && logging && (
-                    <TableRow className="gp-subrow gp-addline-row" key={e.id + ":add"}>
-                      <TableCell colSpan={6}>
-                        <Button size="small" icon={<Add20Regular />} onClick={() => onLog({ expense: e })}>Record an expense</Button>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
-        {!view.expenses.length && <p className="gp-empty">No requests yet.</p>}
-      </section>
-      {approving && (
-        <ApproveDialog expense={approving.expense} project={view.project.name} users={ctx.users}
-          impact={approveImpact(approving.expense.amount ?? 0, b.remaining, b.budget)} over={(approving.expense.amount ?? 0) > b.remaining}
-          onCancel={() => setApproving(undefined)}
-          emailsTo={keepsRecords(ctx) ? APPROVALS_INBOX : undefined}
-          onApprove={(x) => { approve(ctx, approving.expense, approving.action, b, x); setApproving(undefined); }} />
-      )}
-    </>
   );
 }

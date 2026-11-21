@@ -1,0 +1,268 @@
+/** A project's Spending tab: the budget strip, then one quiet line per request, sorted for work (awaiting approval
+ *  first). Everything else about a request — its details, the approval and record, its expenses — opens in a side
+ *  panel, so dozens of requests and expenses stay readable. List rules: domain/project.ts spendRows. */
+import {
+  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Input, Tab, TabList,
+  Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
+} from "@fluentui/react-components";
+import { Add20Regular, Dismiss20Regular, DocumentPdf20Regular, Search20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { useEffect, useMemo, useState } from "react";
+import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
+import { fmtDay } from "../domain/dates.ts";
+import {
+  applyApproval, approvalActions, canLogExpenses, requestLines, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  type ApprovalAction, type ProjectView, type SpendFilter
+} from "../domain/project.ts";
+import { APPROVALS_INBOX, hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
+import type { Expense, ExpenseLine } from "../domain/types.ts";
+import { approvalLog, approve, downloadRecord, keepsRecords, runRecord } from "./approval.ts";
+import { BudgetMeter, HealthPill, approveImpact, money, rowActivate } from "./bits.tsx";
+import type { Ctx } from "./ctx.ts";
+import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
+
+/** A logged expense being recorded (line undefined) or corrected (line set). */
+export type LineEdit = { expense: Expense; line?: ExpenseLine };
+
+/** Past this many requests the list gets a search box, and shows this many before "Show all". */
+const SEARCH_FROM = 8;
+const PAGE = 25;
+
+const category = (e: Expense) => BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "";
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+/** An admin should act: the approval record didn't finish. */
+const recordTrouble = (e: Expense) => stageOf(e) === "approved" && e.recordStatus !== undefined ? nextRecordStep(e.recordStatus) : undefined;
+
+export function SpendingTab({ ctx, view, onEdit, onLog }: {
+  ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
+}) {
+  const b = view.budget;
+  const counts = spendCounts(view.expenses);
+  const [filter, setFilter] = useState<SpendFilter>("all");
+  const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [openId, setOpenId] = useState<string>();
+  const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
+  const isAdmin = ctx.can("admin");
+  const rows = useMemo(() => spendRows(view.expenses, filter, search, category), [view.expenses, filter, search]);
+  const shown = showAll ? rows : rows.slice(0, PAGE);
+  const opened = view.expenses.find((e) => e.id === openId);
+  useEffect(() => { if (openId && !opened) setOpenId(undefined); }, [openId, opened]);
+
+  const startApproval = (e: Expense, a: ApprovalAction) =>
+    a.key === "approve" ? setApproving({ expense: e, action: a })
+      : ctx.apply(`${e.name}: ${a.label}`, applyApproval(e, a, b, approvalLog(ctx)), "admin");
+
+  return (
+    <>
+      <section className="gp-panel gp-budgetstrip">
+        <div className="gp-budgetstrip-meter">
+          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
+          <span className="gp-muted gp-small">
+            {b.budget > 0
+              ? `${Math.round(b.pctCommitted)}% committed · ${money(b.inApproval)} in approval · ${money(b.spent)} spent · ${money(b.remaining)} uncommitted`
+              : "No budget recorded"}
+          </span>
+        </div>
+        <dl className="gp-figs">
+          <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
+          <div><dt>Committed</dt><dd>{money(b.committed)}</dd></div>
+          <div><dt>In approval</dt><dd>{money(b.inApproval)}</dd></div>
+          <div><dt>Spent</dt><dd>{money(b.spent)}{b.unspentCommitted < 0 && (
+            <em className="gp-figs-note is-bad"> · {money(-b.unspentCommitted)} over commitments</em>
+          )}</dd></div>
+          <div><dt>Health</dt><dd><HealthPill health={b.health} /></dd></div>
+        </dl>
+      </section>
+      <section className="gp-panel gp-panel-flush">
+        <div className="gp-tabletools">
+          <TabList size="small" selectedValue={filter} onTabSelect={(_, d) => { setFilter(d.value as SpendFilter); setShowAll(false); }} aria-label="Show">
+            <Tab value="all">All ({counts.all})</Tab>
+            <Tab value="awaiting">Awaiting approval ({counts.awaiting})</Tab>
+            <Tab value="approved">Approved ({counts.approved})</Tab>
+            {counts.returned > 0 && <Tab value="returned">Returned ({counts.returned})</Tab>}
+          </TabList>
+          <span className="gp-spacer" />
+          {view.expenses.length > SEARCH_FROM && (
+            <Input className="gp-spend-search" size="small" contentBefore={<Search20Regular />} placeholder="Find a request"
+              aria-label="Find a request" value={search} onChange={(_, d) => { setSearch(d.value); setShowAll(false); }} />
+          )}
+          <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member", view.project.id)}>New request</Button>
+        </div>
+        <Table size="small" aria-label="Spending requests" className="gp-table gp-table-spend">
+          <TableHeader><TableRow>
+            <TableHeaderCell>Request</TableHeaderCell>
+            <TableHeaderCell className="gp-col-cat">Category</TableHeaderCell>
+            <TableHeaderCell className="gp-col-amt gp-num">Commitment</TableHeaderCell>
+            <TableHeaderCell className="gp-col-dec">Status</TableHeaderCell>
+            <TableHeaderCell className="gp-col-act"><span className="gp-sr">Actions</span></TableHeaderCell>
+          </TableRow></TableHeader>
+          <TableBody>
+            {shown.map((e) => {
+              const st = stageOf(e);
+              const { spent, over } = spentOf(e, ctx.data.expenseLines);
+              const approveAction = isAdmin ? approvalActions(e).find((a) => a.key === "approve") : undefined;
+              const trouble = isAdmin ? recordTrouble(e) : undefined;
+              const n = ctx.data.expenseLines.filter((l) => l.expenseId === e.id).length;
+              return (
+                <TableRow key={e.id} className={"gp-row-link is-" + st + (e.id === openId ? " is-selected" : "")} tabIndex={0}
+                  onClick={() => setOpenId(e.id)} onKeyDown={rowActivate(() => setOpenId(e.id))}
+                  aria-label={`${e.name}, ${money(e.amount ?? 0)}, ${STAGE_LABEL[st]}`}>
+                  <TableCell>
+                    <span className="gp-cell-main">
+                      <span className="gp-spend-name">{e.name}</span>
+                      {e.assignee && <span className="gp-assignee" title={`Owner: ${e.assignee}`}>{e.assignee}</span>}
+                    </span>
+                    <span className="gp-cell-sub">{[e.vendor, n ? plural(n, "expense") : undefined].filter(Boolean).join(" · ") || " "}</span>
+                  </TableCell>
+                  <TableCell>{category(e) || "—"}</TableCell>
+                  <TableCell className="gp-num">
+                    {money(e.amount ?? 0)}
+                    {st === "approved" && (
+                      <Tooltip relationship="description" content={`${money(spent)} spent of ${money(e.amount ?? 0)}${over ? ` · ${money(spent - (e.amount ?? 0))} over` : ""}`}>
+                        <span><BudgetMeter className="gp-meter-line" pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
+                      </Tooltip>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+                    {trouble && (
+                      <Tooltip relationship="label" content={trouble === "save" ? "The approval record wasn't saved. Open the request to try again." : "The approval email wasn't sent. Open the request to try again."}>
+                        <Warning16Filled className="gp-record-flag" />
+                      </Tooltip>
+                    )}
+                    <span className="gp-cell-sub">{st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ") : e.decisionDate ? fmtDay(e.decisionDate, true) : " "}</span>
+                  </TableCell>
+                  <TableCell className="gp-actions-cell-wrap">
+                    {approveAction && (
+                      <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); startApproval(e, approveAction); }}>Approve</Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+        {!view.expenses.length && <p className="gp-empty">No requests yet.</p>}
+        {view.expenses.length > 0 && !rows.length && <p className="gp-empty">{search ? "No request matches." : "Nothing here."}</p>}
+        {rows.length > shown.length && (
+          <div className="gp-showmore"><Button appearance="subtle" onClick={() => setShowAll(true)}>Show all {rows.length}</Button></div>
+        )}
+      </section>
+      {opened && (
+        <RequestPanel ctx={ctx} view={view} e={opened} onClose={() => setOpenId(undefined)}
+          onDecide={(a) => startApproval(opened, a)} onEdit={() => onEdit(opened)} onLog={(line) => onLog({ expense: opened, line })} />
+      )}
+      {approving && (
+        <ApproveDialog expense={approving.expense} project={view.project.name} users={ctx.users}
+          impact={approveImpact(approving.expense.amount ?? 0, b.remaining, b.budget)} over={(approving.expense.amount ?? 0) > b.remaining}
+          onCancel={() => setApproving(undefined)}
+          emailsTo={keepsRecords(ctx) ? APPROVALS_INBOX : undefined}
+          onApprove={(x: ApprovalExtras) => { approve(ctx, approving.expense, approving.action, b, x); setApproving(undefined); }} />
+      )}
+    </>
+  );
+}
+
+/** One request in full: what was asked, the decision and its record, and the expenses logged against it. */
+function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
+  ctx: Ctx; view: ProjectView; e: Expense; onClose(): void; onDecide(a: ApprovalAction): void; onEdit(): void; onLog(line?: ExpenseLine): void;
+}) {
+  const st = stageOf(e);
+  const isAdmin = ctx.can("admin");
+  const actions = isAdmin ? approvalActions(e) : [];
+  const editable = (st === "submitted" || st === "returned") && ctx.can("member", view.project.id);
+  const logging = canLogExpenses(e) && ctx.can("member", view.project.id);
+  const lines = requestLines(e, ctx.data.expenseLines);
+  const trouble = isAdmin ? recordTrouble(e) : undefined;
+  const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
+  const fact = (label: string, value?: string) => value ? <div><dt>{label}</dt><dd>{value}</dd></div> : null;
+  return (
+    <Drawer type="overlay" position="end" open size="medium" separator className="gp-drawer"
+      onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
+      <DrawerHeader>
+        <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close" icon={<Dismiss20Regular />} onClick={onClose} />}>
+          <span className="gp-kicker">Request · {view.project.name}</span>
+          <span className="gp-drawer-title">{e.name}</span>
+        </DrawerHeaderTitle>
+      </DrawerHeader>
+      <DrawerBody className="gp-request">
+        <div className="gp-request-head">
+          <span className="gp-request-amount">{money(e.amount ?? 0)}</span>
+          <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+        </div>
+        {(actions.length > 0 || editable) && (
+          <div className="gp-request-actions">
+            {actions.map((a) => (
+              <Button key={a.key} appearance={a.key === "approve" ? "primary" : "secondary"} onClick={() => onDecide(a)}>{a.label}</Button>
+            ))}
+            {editable && <Button appearance="subtle" onClick={onEdit}>Edit request</Button>}
+          </div>
+        )}
+
+        <h3 className="gp-request-h">Request</h3>
+        <dl className="gp-request-facts">
+          {fact("Owner", e.assignee)}
+          {fact("Category", category(e))}
+          {fact("Vendor", e.vendor)}
+          {fact("Payment", PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1])}
+          {fact("Source of funds (IO)", e.sourceOfFunds)}
+          {fact("Needed by", e.date ? fmtDay(e.date, true) : undefined)}
+          {fact("Submitted", e.submittedOn ? fmtDay(e.submittedOn, true) : undefined)}
+        </dl>
+        {e.justification && <p className="gp-request-why">{e.justification}</p>}
+
+        {st !== "submitted" && (
+          <>
+            <h3 className="gp-request-h">{st === "approved" ? "Approval" : "Decision"}</h3>
+            <dl className="gp-request-facts">
+              {fact(st === "approved" ? "Approved by" : "Returned by", e.decisionBy)}
+              {fact("On", e.decisionDate ? fmtDay(e.decisionDate, true) : undefined)}
+              {fact("Budget reference", e.budgetReference)}
+              {fact("Also told", cc.join(", "))}
+              {fact("Record emailed", e.recordSentAt ? fmtDay(e.recordSentAt.slice(0, 10), true) : undefined)}
+            </dl>
+            {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
+            {trouble && (
+              <p className="gp-record-warn gp-request-warn">
+                <Warning16Filled /> {trouble === "save" ? "The approval record wasn't saved." : "The approval email wasn't sent."}{" "}
+                <Button size="small" appearance="transparent" className="gp-inline-btn" onClick={() => void runRecord(ctx, e)}>Try again</Button>
+              </p>
+            )}
+            {hasRecord(e) && (
+              <Button icon={<DocumentPdf20Regular />} onClick={() => downloadRecord(ctx, e)}>Approval record (PDF)</Button>
+            )}
+          </>
+        )}
+
+        {(st === "approved" || lines.lines.length > 0) && (
+          <>
+            <h3 className="gp-request-h">Expenses</h3>
+            <div className="gp-request-spent">
+              <BudgetMeter pctCommitted={Math.min(100, (lines.spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={lines.over ? "off" : "ok"} />
+              <span className={lines.over ? "gp-cell-bad gp-small" : "gp-muted gp-small"}>
+                {money(lines.spent)} spent of {money(e.amount ?? 0)} · {lines.over ? `${money(-lines.left)} over` : `${money(lines.left)} left`}
+              </span>
+            </div>
+            {lines.lines.length > 0 ? (
+              <ul className="gp-request-lines">
+                {lines.lines.map((l) => (
+                  <li key={l.id}>
+                    <button type="button" className="gp-request-line" onClick={() => onLog(l)} disabled={!logging}
+                      aria-label={`${l.name}, ${money(l.amount ?? 0)}${logging ? ", edit" : ""}`}>
+                      <span className="gp-request-line-main">
+                        <span>{l.name}</span>
+                        <span className="gp-cell-sub">{[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference, l.assignee].filter(Boolean).join(" · ")}</span>
+                      </span>
+                      <span className="gp-num">{money(l.amount ?? 0)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="gp-muted gp-small">No expenses recorded yet.</p>}
+            {logging && <Button icon={<Add20Regular />} onClick={() => onLog()}>Record an expense</Button>}
+          </>
+        )}
+      </DrawerBody>
+    </Drawer>
+  );
+}

@@ -83,15 +83,18 @@ export async function runRecord(ctx: Ctx, e: Expense): Promise<void> {
   ctx.toast(`Approval record for ${e.name} emailed to ${APPROVALS_INBOX}.`, "success");
 }
 
-/** Download the record: the saved PDF when the request has one, otherwise drawn from the approval as recorded. */
+/** Show the record in a new tab: the saved PDF when the request has one, otherwise drawn from the approval as recorded. */
 export async function downloadRecord(ctx: Ctx, e: Expense): Promise<void> {
+  // Open the tab now, while the click still counts, then fill it once the PDF is read.
+  const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
   try {
     const r = record(ctx, e);
     const saved = e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save"
       ? await ctx.source.adapter.readFile?.("expenses", e.id, FILE_COLUMN).catch(() => undefined) : undefined;
-    const { downloadPdf } = await import("./approvalPdf.ts");
-    downloadPdf(saved ?? await render(r), r.fileName);
+    const { showPdf } = await import("./approvalPdf.ts");
+    showPdf(win, saved ?? await render(r), r.fileName);
   } catch (err) {
+    win?.close();
     ctx.toast(`Couldn't open the approval record: ${err instanceof Error ? err.message : String(err)}`, "error");
   }
 }

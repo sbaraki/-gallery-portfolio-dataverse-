@@ -305,3 +305,42 @@ export function projectView(data: Pick<Portfolio, "raidItems" | "expenses" | "ex
   const schedule: Health = complete ? "done" : worst >= 3 ? "off" : worst >= 1 ? "risk" : "ok";
   return { project, raid, expenses, counts, budget: budgetOf(project.budget, expenses, complete, data.expenseLines), late, schedule };
 }
+
+/* ------------------------------------------------- the Spending tab's list */
+
+export type SpendFilter = "awaiting" | "approved" | "returned" | "all";
+
+/** How many requests each filter shows. */
+export function spendCounts(expenses: Expense[]): Record<SpendFilter, number> {
+  const c = { awaiting: 0, approved: 0, returned: 0, all: expenses.length };
+  for (const e of expenses) { const s = stageOf(e); c[s === "submitted" ? "awaiting" : s]++; }
+  return c;
+}
+
+const STAGE_ORDER: Record<ApprovalStage, number> = { submitted: 0, returned: 1, approved: 2 };
+
+/** The requests a filter and search show, in working order: awaiting approval first (oldest first, so nothing waits
+ *  forever), then returned, then approved (latest decision first). Search matches the title, vendor, owner, category
+ *  and internal order. */
+export function spendRows(expenses: Expense[], filter: SpendFilter, search = "", categoryLabel: (e: Expense) => string = () => ""): Expense[] {
+  const q = search.trim().toLowerCase();
+  const words = q ? q.split(/\s+/) : [];
+  const hay = (e: Expense) => [e.name, e.vendor, e.assignee, categoryLabel(e), e.sourceOfFunds].filter(Boolean).join(" ").toLowerCase();
+  const day = (e: Expense) => e.submittedOn ?? e.date ?? "";
+  return expenses
+    .filter((e) => filter === "all" || (filter === "awaiting" ? stageOf(e) === "submitted" : stageOf(e) === filter))
+    .filter((e) => !words.length || words.every((w) => hay(e).includes(w)))
+    .sort((a, b) => {
+      const sa = stageOf(a), sb = stageOf(b);
+      if (sa !== sb) return STAGE_ORDER[sa] - STAGE_ORDER[sb];
+      if (sa === "approved") return (b.approvedOn ?? b.decisionDate ?? "").localeCompare(a.approvedOn ?? a.decisionDate ?? "") || a.name.localeCompare(b.name);
+      return day(a).localeCompare(day(b)) || a.name.localeCompare(b.name);
+    });
+}
+
+/** A request's expenses, newest first, with what's left of its commitment. */
+export function requestLines(e: Expense, lines: ExpenseLine[]): { lines: ExpenseLine[]; spent: number; left: number; over: boolean } {
+  const mine = lines.filter((l) => l.expenseId === e.id).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.name.localeCompare(b.name));
+  const spent = mine.reduce((s, l) => s + (l.amount ?? 0), 0);
+  return { lines: mine, spent, left: (e.amount ?? 0) - spent, over: spent > (e.amount ?? 0) };
+}

@@ -107,6 +107,16 @@ export async function approvalPdf(r: ApprovalRecord, generatedAt: string): Promi
   return doc.save();
 }
 
+/** Show a PDF in a browser tab opened beforehand (`win`, opened during the click so it isn't blocked as a pop-up).
+ *  Opening it in the browser avoids Windows' "could harm your computer" preview block on downloaded files; when no
+ *  tab could be opened it falls back to a download. */
+export function showPdf(win: Window | null, bytes: Uint8Array, fileName: string): void {
+  if (!win || win.closed) return downloadPdf(bytes, fileName);
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+  win.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 120_000);
+}
+
 /** Hand a PDF to the browser as a download. */
 export function downloadPdf(bytes: Uint8Array, fileName: string): void {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
