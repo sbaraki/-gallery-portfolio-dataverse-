@@ -166,7 +166,7 @@ app (`saveExpense`); Dataverse keeps them optional so older rows load.
 | muse_requestedby | Lookup → systemuser | Who submitted it: the signed-in user, stamped on create |
 | muse_vendor | String (100) | Optional |
 | muse_expensedate | Date only | Needed by (optional) |
-| muse_expensestatus | Choice | Submitted / In review / Approved / Returned |
+| muse_expensestatus | Choice | Submitted ("To vet") / With EO (100000001, was "In review") / Approved / Returned |
 | muse_approvalstep | Whole number | 0 Returned · 1 Submitted · 2 Approved. (The legacy standalone app wrote a longer 0-4 curator/director route.) |
 | muse_decisiondate | Date only | Approval: the day an admin approved it |
 | muse_decisionby | String (100) | Approval: who approved it (name) |
@@ -178,11 +178,21 @@ app (`saveExpense`); Dataverse keeps them optional so older rows load.
 | muse_approvalrecord | File (10 MB) | Approval record: the PDF as approved, saved by the app as the approver |
 | muse_approvalrecordstatus | Choice | Approval record: Pending (decision saved) · Saved (PDF on the request) · Emailed · Failed (PDF saved, email not sent; Try again sends the email only) |
 | muse_recordsentat | Date and time | Approval record: when its email went |
+| muse_senttoeoat | Date and time | Emailed route: when the PM emailed the request to the EO |
+| muse_eoreplyid | String (400) | Emailed route: the Outlook message id of the EO's reply the approval was recorded from |
+| muse_recordedby | String (100) | Emailed route: the PM who recorded the EO's emailed approval |
+| muse_approvalemail | File (10 MB) | Emailed route: the EO's reply exported from Outlook (.eml), the earlier emails quoted below it. The PDF in `muse_approvalrecord` is drawn from it |
 
 The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, saved on the request,
 and emailed from the approver to the shared mailbox (`code-app/src/ui/approval.ts`). Anyone who can see the request can
 download it. The app reads every approval column as optional: an environment whose schema
 predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.js`).
+
+**Emailed route** (when an EO address is set; [app strategy](app-strategy.md#spending-approval-pm-vets-eo-approves-by-email-decided-2026-11-21)):
+the PM sends the request to the EO by email, the EO replies in Outlook, and the PM records the approval from that
+reply. Then `muse_decisionby` / `muse_approvedby` / `muse_approvedon` name the EO and the reply's arrival, and the
+record is the reply itself: `muse_approvalemail` (.eml) and a PDF of it in `muse_approvalrecord`, sent to the owner
+for their SAP Concur claim. Rules: `code-app/src/domain/emailApproval.ts`.
 
 ### muse_expenseline — an expense logged against an approved request
 | Column | Type | Notes |
@@ -240,6 +250,13 @@ expenses, milestones) only when they have a row here ([security](security.md)).
 | muse_name | String (200) | The person's display name (a mirror for showing the team) |
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
 | muse_userid | Lookup → systemuser | The Dataverse user: what access checks match. Remove-link if the user is deleted. Seeded rows have none and match by name |
+
+### muse_setting — an app setting by key
+Admins edit them under **Settings**; everyone can read them. Optional table: an environment without it loads.
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | The key, e.g. `spending.eoEmail` (the EO's address: set, spending uses the emailed route) |
+| muse_value | Multiline (4000) | The value as text |
 
 ### Retired
 Removed from the model after deployment (`retired` in model.json). `deploy-schema.ps1` deletes each from DEV, with its

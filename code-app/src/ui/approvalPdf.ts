@@ -2,6 +2,8 @@
  *  Loaded only when someone downloads a record, so pdf-lib stays out of the main bundle. */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { recordMoment, type ApprovalRecord } from "../domain/approvalRecord.ts";
+import { chainLines, type ChainRecord } from "../domain/emailApproval.ts";
+import { storedFileName } from "../dataverse.js";
 
 const PAGE = { w: 612, h: 792, margin: 56 }; // US Letter, 0.78" margins
 const RED = rgb(0.75, 0.1, 0.1);
@@ -63,6 +65,35 @@ class Writer {
       this.y -= 5;
     });
   }
+  /** Outlook's header rows: a bold label in a fixed column, the value wrapped beside it. */
+  pair(label: string, value: string, { size = 10.5, width = 64 } = {}) {
+    const lines = this.wrap(value, this.font, size, PAGE.w - PAGE.margin * 2 - width);
+    lines.forEach((line, i) => {
+      this.room(size + 4);
+      this.y -= size;
+      if (i === 0) this.page.drawText(winAnsi(label + ":"), { x: PAGE.margin, y: this.y, size, font: this.bold, color: INK });
+      this.page.drawText(line, { x: PAGE.margin + width, y: this.y, size, font: this.font, color: INK });
+      this.y -= 4;
+    });
+  }
+  /** A label run in with its text ("From: Iqbal, Sana"), as quoted headers read inside a message. */
+  runIn(label: string, value: string, size = 10.5) {
+    const lw = this.bold.widthOfTextAtSize(winAnsi(label + ":") + " ", size);
+    const lines = this.wrap(value, this.font, size, PAGE.w - PAGE.margin * 2 - lw);
+    lines.forEach((line, i) => {
+      this.room(size + 4);
+      this.y -= size;
+      if (i === 0) this.page.drawText(winAnsi(label + ":"), { x: PAGE.margin, y: this.y, size, font: this.bold, color: INK });
+      this.page.drawText(line, { x: PAGE.margin + lw, y: this.y, size, font: this.font, color: INK });
+      this.y -= 4;
+    });
+  }
+  heavyRule() {
+    this.room(14);
+    this.y -= 6;
+    this.page.drawLine({ start: { x: PAGE.margin, y: this.y }, end: { x: PAGE.w - PAGE.margin, y: this.y }, thickness: 2, color: INK });
+    this.y -= 12;
+  }
   space(h = 10) { this.y -= h; }
   rule() {
     this.room(16);
@@ -107,6 +138,38 @@ export async function approvalPdf(r: ApprovalRecord, generatedAt: string): Promi
   return doc.save();
 }
 
+/** The record of an emailed approval: the EO's reply as Outlook prints it — the mailbox owner's name, a heavy rule,
+ *  From / Sent / To / Cc / Subject, then the message as written, the quoted chain included. */
+export async function chainPdf(r: ChainRecord, generatedAt: string): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  doc.setTitle(winAnsi(r.subject));
+  doc.setSubject(`Approval record ${r.ref}`);
+  doc.setProducer("Exhibitions Roadmap");
+  doc.setCreator("Exhibitions Roadmap");
+  const w = new Writer(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold));
+
+  w.text(r.mailbox, { size: 13, bold: true, gap: 2 });
+  w.heavyRule();
+  for (const h of r.headers) w.pair(h.label, h.value);
+  w.space(12);
+  for (const l of chainLines(r.body)) {
+    if (l.kind === "rule") w.rule();
+    else if (l.kind === "field") w.runIn(l.label, l.value);
+    else if (!l.text) w.space(6);
+    else w.text(l.text, { size: 10.5, gap: 3 });
+  }
+  if (r.appended) {
+    w.rule();
+    w.text(r.appended.heading, { bold: true, gap: 8 });
+    w.text(r.appended.block.intro, { gap: 8 });
+    for (const f of r.appended.block.lines) w.field(f.label, f.value);
+    if (r.appended.block.submitted) { w.space(6); w.text(r.appended.block.submitted, { color: MUTED, size: 10 }); }
+  }
+
+  w.footer([`Classification: ${r.classification}`, `Request ${r.ref} · Saved from Outlook by Exhibitions Roadmap on ${recordMoment(generatedAt)}`]);
+  return doc.save();
+}
+
 /** Show a PDF in a browser tab opened beforehand (`win`, opened during the click so it isn't blocked as a pop-up).
  *  Opening it in the browser avoids Windows' "could harm your computer" preview block on downloaded files; when no
  *  tab could be opened it falls back to a download. */
@@ -118,11 +181,11 @@ export function showPdf(win: Window | null, bytes: Uint8Array, fileName: string)
 }
 
 /** Hand a PDF to the browser as a download. */
-export function downloadPdf(bytes: Uint8Array, fileName: string): void {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+export function downloadPdf(bytes: Uint8Array, fileName: string, type = "application/pdf"): void {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = fileName;
+  a.download = storedFileName(fileName); // Chromium drops a download name with "–" or "·" in it
   document.body.appendChild(a);
   a.click();
   a.remove();

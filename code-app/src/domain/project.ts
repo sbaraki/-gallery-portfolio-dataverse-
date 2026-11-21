@@ -86,15 +86,22 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
 
 export const isAwaiting = (e: Expense) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview;
 
-export type ApprovalStage = "submitted" | "approved" | "returned";
-export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "Awaiting approval", approved: "Approved", returned: "Returned" };
+/** submitted: waiting for the PM to vet it; witheo: the PM emailed it to the EO (In review, relabelled "With EO");
+ *  then approved or returned. Both waiting stages count as "in approval". */
+export type ApprovalStage = "submitted" | "witheo" | "approved" | "returned";
+export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "To vet", witheo: "With EO", approved: "Approved", returned: "Returned" };
 
-/** The stage an approval is at. Admin-approval requests sit at "submitted" until decided. */
+/** The stage an approval is at. */
 export function stageOf(e: Expense): ApprovalStage {
   if (e.status === ExpenseStatus.Approved) return "approved";
   if (e.status === ExpenseStatus.Returned) return "returned";
+  if (e.status === ExpenseStatus.InReview) return "witheo";
   return "submitted";
 }
+
+/** How a request gets approved here. "email": the PM vets it and emails the EO, who approves by email, and the PM
+ *  records the reply (domain/emailApproval.ts). "direct": one admin decision in the app (no EO address set). */
+export type ApprovalRoute = "email" | "direct";
 
 export interface Budget {
   budget: number;
@@ -146,14 +153,23 @@ export function spentOf(e: Expense, lines: ExpenseLine[]): { spent: number; over
   return { spent, over: spent > (e.amount ?? 0) };
 }
 
-export interface ApprovalAction { key: "approve" | "return" | "resubmit"; label: string; set: Partial<Expense> }
+export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "send" | "record"; label: string; set: Partial<Expense> }
 
-/** What an approver can do with a request, and the change each makes. Every decision is an admin's. */
-export function approvalActions(e: Expense): ApprovalAction[] {
+const RETURN: ApprovalAction = { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } };
+
+/** What an approver can do with a request, and the change each makes. Every decision is an admin's.
+ *  Emailed route: To vet → Send to EO; With EO → Record approval (from the EO's reply). Direct: Approve. Either way a
+ *  waiting request can be returned. A request left With EO when the route is direct can still be approved. */
+export function approvalActions(e: Expense, route: ApprovalRoute = "direct"): ApprovalAction[] {
   const stage = stageOf(e);
-  if (stage === "submitted") return [
-    { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } },
-    { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } }
+  if (route === "email" && stage === "submitted") return [
+    { key: "send", label: "Send to EO", set: { status: ExpenseStatus.InReview, step: 1 } }, RETURN
+  ];
+  if (route === "email" && stage === "witheo") return [
+    { key: "record", label: "Record approval", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN
+  ];
+  if (stage === "submitted" || stage === "witheo") return [
+    { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN
   ];
   if (stage === "returned") return [{ key: "resubmit", label: "Resubmit", set: { status: ExpenseStatus.Submitted, step: 1 } }];
   return [];
@@ -224,7 +240,7 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
   if (!input.assignee?.trim()) return { ok: false, reason: "Add an owner." };
   if (template && input.budgetLine === undefined) return { ok: false, reason: "Choose a category." };
   if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "Approved requests can't change. Raise a new one." };
-  if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "In review. Return it to edit." };
+  if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "It's with the EO. Return it to edit." };
   const fields = {
     name: input.name.trim(), amount: input.amount, paymentMethod: input.paymentMethod, sourceOfFunds: cleanIo(input.sourceOfFunds),
     justification: input.justification?.trim() || undefined, assignee: input.assignee.trim(), ownerId: input.ownerId || undefined,
@@ -313,14 +329,14 @@ export type SpendFilter = "awaiting" | "approved" | "returned" | "all";
 /** How many requests each filter shows. */
 export function spendCounts(expenses: Expense[]): Record<SpendFilter, number> {
   const c = { awaiting: 0, approved: 0, returned: 0, all: expenses.length };
-  for (const e of expenses) { const s = stageOf(e); c[s === "submitted" ? "awaiting" : s]++; }
+  for (const e of expenses) { const s = stageOf(e); c[s === "submitted" || s === "witheo" ? "awaiting" : s]++; }
   return c;
 }
 
-const STAGE_ORDER: Record<ApprovalStage, number> = { submitted: 0, returned: 1, approved: 2 };
+const STAGE_ORDER: Record<ApprovalStage, number> = { submitted: 0, witheo: 1, returned: 2, approved: 3 };
 
 /** The requests a filter and search show, in working order: awaiting approval first (oldest first, so nothing waits
- *  forever), then returned, then approved (latest decision first). Search matches the title, vendor, owner, category
+ *  forever; to vet before with the EO), then returned, then approved (latest decision first). Search matches the title, vendor, owner, category
  *  and internal order. */
 export function spendRows(expenses: Expense[], filter: SpendFilter, search = "", categoryLabel: (e: Expense) => string = () => ""): Expense[] {
   const q = search.trim().toLowerCase();
@@ -328,7 +344,7 @@ export function spendRows(expenses: Expense[], filter: SpendFilter, search = "",
   const hay = (e: Expense) => [e.name, e.vendor, e.assignee, categoryLabel(e), e.sourceOfFunds].filter(Boolean).join(" ").toLowerCase();
   const day = (e: Expense) => e.submittedOn ?? e.date ?? "";
   return expenses
-    .filter((e) => filter === "all" || (filter === "awaiting" ? stageOf(e) === "submitted" : stageOf(e) === filter))
+    .filter((e) => filter === "all" || (filter === "awaiting" ? isAwaiting(e) : stageOf(e) === filter))
     .filter((e) => !words.length || words.every((w) => hay(e).includes(w)))
     .sort((a, b) => {
       const sa = stageOf(a), sb = stageOf(b);

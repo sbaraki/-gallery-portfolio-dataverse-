@@ -1,12 +1,13 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
-  Option, Textarea
+  Option, Radio, RadioGroup, Spinner, Textarea
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { saveExpense, saveLine, saveRaid } from "../domain/project.ts";
-import { resolveCc } from "../domain/approvalRecord.ts";
+import { recordMoment, resolveCc } from "../domain/approvalRecord.ts";
+import { replyGist, replyHint, type MailSummary } from "../domain/emailApproval.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
@@ -212,6 +213,125 @@ export function ApproveDialog({ expense, project, impact, over, users, emailsTo,
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
               <Button appearance="primary" type="submit">Approve {money(expense.amount ?? 0)}</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/* ------------------------------------------------- the emailed route: send to the EO, record the reply */
+
+/** Step 2: the PM has vetted the request and emails it to the EO, as themselves. */
+export function SendToEoDialog({ expense, eo, cc, subject, impact, over, onCancel, onSend }: {
+  expense: Expense; eo: string; cc: string[]; subject: string; impact: string; over: boolean;
+  onCancel(): void; onSend(note: string): Promise<boolean>;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  useReturnFocus();
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onSend(note))) setBusy(false); }}>
+          <DialogBody>
+            <DialogTitle>Send {expense.name} to the EO?</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <p className="gp-dialog-sub">
+                {money(expense.amount ?? 0)}{expense.assignee ? ` · owner ${expense.assignee}` : ""}
+                <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
+              </p>
+              <dl className="gp-mailhead">
+                <div><dt>To</dt><dd>{eo}</dd></div>
+                <div><dt>Cc</dt><dd>{cc.join("; ")}</dd></div>
+                <div><dt>Subject</dt><dd>{subject}</dd></div>
+              </dl>
+              <Field label="Note to the EO" hint="Optional. Goes above the request.">
+                <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
+              </Field>
+              <p className="gp-dialog-note">Sent from your mailbox with the request in the template's words. The EO replies by email, as now; the app finds the reply in your Inbox.</p>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Sending…" : "Send to EO"}</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/** Step 5: the PM reads the EO's reply and records the approval from it. "Pick the reply" covers an EO who wrote
+ *  a new email instead of replying. */
+export function RecordApprovalDialog({ expense, eoName, owner, found, loadInbox, onCancel, onRecord }: {
+  expense: Expense; eoName: string; owner?: string; found: MailSummary[];
+  loadInbox(): Promise<MailSummary[]>; onCancel(): void; onRecord(reply: MailSummary, x: { budgetReference?: string; note?: string }): void;
+}) {
+  const [list, setList] = useState(found);
+  const [pick, setPick] = useState(found[0]?.id ?? "");
+  const [ref, setRef] = useState("");
+  const [note, setNote] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [all, setAll] = useState(false);
+  const [err, setErr] = useState<string>();
+  useReturnFocus();
+  const chosen = list.find((m) => m.id === pick);
+  const showAll = async () => {
+    setLoading(true); setErr(undefined);
+    try {
+      const more = await loadInbox();
+      const seen = new Set(list.map((m) => m.id));
+      const merged = [...list, ...more.filter((m) => !seen.has(m.id))];
+      setList(merged); setAll(true);
+      if (!pick && merged[0]) setPick(merged[0].id);
+    } catch (e) { setErr((e as Error).message); } finally { setLoading(false); }
+  };
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className="gp-dialog gp-dialog-wide">
+        <form onSubmit={(e) => { e.preventDefault(); if (chosen) onRecord(chosen, { budgetReference: ref, note }); }}>
+          <DialogBody>
+            <DialogTitle>Record {eoName}'s approval?</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <p className="gp-dialog-sub">{expense.name} · {money(expense.amount ?? 0)}</p>
+              {list.length > 0 ? (
+                <Field label={list.length > 1 ? "Which email approves it?" : "The EO's reply"}>
+                  <RadioGroup value={pick} onChange={(_, d) => setPick(d.value)} className="gp-replies">
+                    {list.map((m) => {
+                      const gist = replyGist(m.preview), hint = replyHint(gist);
+                      return (
+                        <Radio key={m.id} value={m.id} label={
+                          <span className="gp-reply">
+                            <span className="gp-reply-head">{recordMoment(m.receivedAt)}{hint && <span className={"gp-pill " + (hint === "approved" ? "is-ok" : "is-bad")}>{hint === "approved" ? "Reads as approved" : "Reads as declined"}</span>}</span>
+                            <span className="gp-reply-subject">{m.subject}</span>
+                            <span className="gp-reply-gist">{gist || "(no text)"}</span>
+                          </span>
+                        } />
+                      );
+                    })}
+                  </RadioGroup>
+                </Field>
+              ) : <p className="gp-muted">No reply from {eoName} with this request's reference yet.</p>}
+              {!all && (
+                <Button appearance="transparent" size="small" className="gp-inline-btn" onClick={showAll} disabled={loading} icon={loading ? <Spinner size="tiny" /> : undefined}>
+                  Not here? Show all recent email from {eoName}
+                </Button>
+              )}
+              {err && <MessageBar intent="error"><MessageBarBody>{err}</MessageBarBody></MessageBar>}
+              <Field label="Budget reference" hint="The EO's coding, if the reply gives one (for example VE27-03)">
+                <Input value={ref} onChange={(_, d) => setRef(d.value)} />
+              </Field>
+              <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
+              <p className="gp-dialog-note">
+                The approval is {eoName}'s, at the time of this email. The email itself is saved on the request as the record
+                (the original and a PDF) and the PDF is emailed to {owner ?? "the owner"} for their claim. Recording can't be undone.
+              </p>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={!chosen}>Record approval</Button>
             </DialogActions>
           </DialogBody>
         </form>

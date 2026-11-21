@@ -79,7 +79,8 @@ an item without an assignee refuses to save; new records default to the signed-i
 
 ## Spending: commitment vs spend
 
-The approval flow stays one admin decision per request (submitted → approved commitment).
+The approval route is described in [Spending approval: PM vets, EO approves by email](#spending-approval-pm-vets-eo-approves-by-email)
+(decided 2026-11-21). Without an EO address in Settings it falls back to one admin decision per request.
 Then the team records expenses against the commitment in a modal (what, amount, date, paid to,
 reference, recorded by, notes). Roll-ups measure spent of committed at every level: request
 (spent of its amount), project strip (spent + earmarked), gallery cell and portfolio totals.
@@ -102,3 +103,48 @@ If Allow is disabled again, the fallback is the backlog's later design: a soluti
 
 **ALM.** The Outlook connection is per environment. DEV has one. PROD needs its own connection, mapped to the app's
 connection reference when the managed solution is imported (backlog 0.3).
+
+## Spending approval: PM vets, EO approves by email (decided 2026-11-21)
+
+**How spending really works.** Every request goes through the project manager (PM) first. The PM checks it against the
+budget, then sends a pre-formatted "FOR APPROVAL" email to the EO. The EO answers by email. The PM exports that email chain
+as a PDF, and that PDF is the official record. The spender needs it to claim the expense in SAP Concur. Today this runs
+on an MS Form, an automation button and a manual PDF export.
+
+**The rule: the EO's side doesn't change, and nobody uploads anything.** The app takes over the PM's busy work. The
+EO keeps working in Outlook and never opens the app. A manual upload step was rejected as busy work.
+
+| Step | Who | What happens | Status |
+|---|---|---|---|
+| 1. Submit | Team member | Raises the request in the app (replaces the MS Form). | Submitted ("To vet") |
+| 2. Vet | PM (admin) | Checks it against the budget (the commitment meter shows the impact), then **Send to EO**. The app sends the "FOR APPROVAL" email **as the PM**, to the EO, CC the shared mailbox. The subject carries the request reference, e.g. `[EXP-3F2A9C1B]`. | With EO |
+| 3. Approve | EO | Replies in Outlook, as today. | With EO |
+| 4. Find the reply | App | Searches the **PM's own mailbox** for the reference, keeping only mail from the EO received after the send. The request then shows the reply's first lines. If the EO started a new email instead of replying, **Pick the reply** lists the EO's recent emails. | With EO · reply found |
+| 5. Record | PM | Reads the reply, then **Record approval** (or **Return**, if the EO declined). The PM confirms because replies can carry conditions ("approved, cap at $500"). | Approved |
+| 6. Keep the real chain | App | Exports **that reply** as `.eml` (Outlook connector `ExportEmail_V2`), which is the genuine message with the earlier emails quoted below it. The `.eml` is saved on the request, a PDF of it in Outlook's print layout is saved beside it, and the PDF is emailed to the spender (owner), CC the shared mailbox. | Record: Pending → Saved → Emailed |
+| 7. Claim | Spender | Attaches the PDF to their SAP Concur claim, from the email or from the request. | — |
+
+**What is recorded.** Approver = the EO (name and title from the directory), approved on = when the EO's reply arrived,
+recorded by = the PM. The reply's message id is kept, so the record always points to one real email.
+
+**Why the PDF is drawn by the app.** No Microsoft API produces Outlook's own "Print → PDF". The app renders the
+exported `.eml` itself: the PM's name at the top, the From / Sent / To / Cc / Subject block, then the message body
+unchanged, including the quoted chain. Images and signature layouts are simplified, but the text is the email's own.
+The `.eml` stays on the request as the original. If the EO's reply doesn't quote the request (some phone apps trim it),
+the PDF adds the request as it was sent, so the chain is always complete.
+
+**Settings.** The EO's address is set in **Settings → Spending approvals** (new table `muse_setting`; admins edit,
+everyone reads). The shared mailbox stays `ExhibitionProjects@gov.ab.ca` (backlog 0.3). With no EO address set, the
+app keeps the earlier one-click admin approval, so nothing breaks before the setting exists.
+
+**Connector use.** Only admins (PMs) send or read mail. They use the Office 365 Outlook connection the app already has:
+`SendEmailV2`, `GetEmailsV3` (search), `ExportEmail_V2`. Members never use Outlook from the app, so they never see the
+consent prompt. No flow and no service account are needed. Mail is read only from the signed-in PM's own mailbox.
+
+**Choice values.** None added. `muse_expensestatus` 100000001 ("In review") is relabelled **With EO**.
+
+**Limits, accepted:**
+- Replies are found when the PM opens the app (or presses Check for replies), not in the background. A background
+  flow waits for a service account (backlog 1.9).
+- If two PMs share the work, the reply is found in the mailbox of whichever PM sent the request.
+

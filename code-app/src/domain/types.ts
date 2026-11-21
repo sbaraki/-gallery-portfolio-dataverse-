@@ -93,6 +93,9 @@ export interface Expense {
   submittedOn?: ISODay;
   /** The approval record's progress (ApprovalRecordStatus) and when its email went. */
   recordStatus?: number; recordSentAt?: string;
+  /** The emailed route (domain/emailApproval.ts): when the PM sent it to the EO, the EO reply the approval was
+   *  recorded from (Outlook message id), and the PM who recorded it. */
+  sentToEoAt?: string; eoReplyId?: string; recordedBy?: string;
 }
 
 export interface ExpenseLine {
@@ -120,6 +123,11 @@ export interface ProjectMember {
   id: string; name: string; projectId: string; userId?: string;
 }
 
+/** An app setting by key (the `muse_settings` table): `name` is the key, `value` the text. Admins edit them. */
+export interface Setting {
+  id: string; name: string; value?: string;
+}
+
 export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
@@ -135,11 +143,12 @@ export interface Portfolio {
   keyDates: KeyDate[];
   templates: PlanTemplate[];
   projectMembers: ProjectMember[];
+  settings: Setting[];
 }
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers"
+  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

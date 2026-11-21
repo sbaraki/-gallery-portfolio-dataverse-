@@ -909,3 +909,20 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-empty-state p { margin: 0; }
 
 .gp-page-filters { display: flex; margin: -4px 0 12px; }
+
+/* Emailed spending approvals (docs/app-strategy.md, "Spending approval") */
+.gp-stage.is-witheo { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
+.gp-mailhead { display: grid; gap: 4px; margin: 0; padding: 8px 10px; border: 1px solid var(--gp-line); border-radius: 6px; font-size: 12px; }
+.gp-mailhead div { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
+.gp-mailhead dt { font-weight: 600; color: var(--gp-text2); }
+.gp-mailhead dd { margin: 0; overflow-wrap: anywhere; }
+.gp-replies { display: grid; gap: 6px; }
+.gp-reply { display: grid; gap: 2px; }
+.gp-reply-head { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.gp-reply-subject { color: var(--gp-text2); font-size: 12px; overflow-wrap: anywhere; }
+.gp-reply-gist { font-size: 13px; }
+.gp-reply-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.gp-reply-status .gp-request-why { flex-basis: 100%; margin: 0; }
+.gp-settings-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 8px; }
+.gp-settings-row .fui-Field { flex: 1 1 280px; max-width: 420px; }
+.gp-dialog-wide { max-width: 640px; }

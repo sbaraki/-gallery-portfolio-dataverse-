@@ -1,13 +1,17 @@
-/** Approval emails through the Office 365 Outlook connector (power.config.json connectionReferences), sent as the
- *  signed-in user. Loaded only when an approval is sent, so the connector client stays out of the first load. */
+/** Approval emails through the Office 365 Outlook connector (power.config.json connectionReferences), as the
+ *  signed-in user: send, search their own mailbox (the EO's replies), and export a message as .eml (the record).
+ *  Loaded only when mail is used, so the connector client stays out of the first load. */
 import { Office365OutlookService } from "../generated/services/Office365OutlookService";
+import { emlBytes } from "../domain/eml.ts";
+import type { MailSummary } from "../domain/emailApproval.ts";
 
 export interface OutgoingMail {
   to: string;
   cc?: string[];
   subject: string;
   html: string;
-  attachment: { name: string; bytes: Uint8Array };
+  /** The record (PDF); the FOR APPROVAL email has none. */
+  attachment?: { name: string; bytes: Uint8Array };
   /** The sensitivity label to look for by name ("Protected A"); sent without one if the tenant has none by that name. */
   label?: string;
 }
@@ -54,8 +58,30 @@ export async function sendMail(m: OutgoingMail): Promise<void> {
     Subject: m.subject,
     Body: m.html,
     Importance: "Normal",
-    Attachments: [{ Name: m.attachment.name, ContentBytes: toBase64(m.attachment.bytes) }],
+    ...(m.attachment ? { Attachments: [{ Name: m.attachment.name, ContentBytes: toBase64(m.attachment.bytes) }] } : {}),
     ...(sensitivity ? { Sensitivity: sensitivity } : {})
   });
-  if (!r.success) throw new Error("The approval email wasn't sent: " + why(r));
+  if (!r.success) throw new Error("The email wasn't sent: " + why(r));
+}
+
+/** What to look for in the signed-in user's Inbox: a search (the request reference) or a sender, or both. */
+export interface MailQuery { search?: string; from?: string; top?: number }
+
+/** Search the signed-in user's Inbox. A search query goes to Outlook's own search, which covers the whole folder
+ *  (the sender filter alone only looks at the newest 250 messages). */
+export async function searchMail(q: MailQuery): Promise<MailSummary[]> {
+  const r = await Office365OutlookService.GetEmailsV3(
+    "Inbox", undefined, undefined, undefined, q.search ? undefined : q.from, undefined, false, undefined, false, false,
+    undefined, false, q.search ? `"${q.search.replace(/"/g, "")}"` : undefined, q.top ?? 25);
+  if (!r.success) throw new Error("Couldn't search your mailbox: " + why(r));
+  return (r.data?.value ?? []).filter((m) => m.id).map((m) => ({
+    id: m.id!, from: m.from ?? "", subject: m.subject ?? "", receivedAt: m.receivedDateTime ?? "", preview: m.bodyPreview ?? ""
+  }));
+}
+
+/** One message as .eml: the genuine email, headers and quoted chain included. */
+export async function exportEml(messageId: string): Promise<Uint8Array> {
+  const r = await Office365OutlookService.ExportEmail_V2(messageId);
+  if (!r.success) throw new Error("Couldn't export the email from Outlook: " + why(r));
+  return emlBytes(r.data);
 }

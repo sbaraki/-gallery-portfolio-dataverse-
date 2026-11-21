@@ -86,7 +86,7 @@ test("a failed email marks the request Failed; Try again emails the saved PDF wi
   assert.equal(sent.length, 1, "an emailed record is never sent again");
 });
 
-test("without the record columns (or in the sample) an approval stays undoable and sends nothing", async () => {
+test("without the record columns an approval stays undoable and sends nothing", async () => {
   const { ctx, applied, sent } = fakeCtx({ live: false });
   assert.equal(keepsRecords(ctx), false);
   approve(ctx, waiting, approvalActions(waiting)[0], budgetOf(10000, []));

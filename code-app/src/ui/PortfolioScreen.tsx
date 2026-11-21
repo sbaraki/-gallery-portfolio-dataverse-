@@ -9,9 +9,12 @@ import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateTiming } from "../domain/stageGate.ts";
-import { applyApproval, approvalActions, budgetOf, type ApprovalAction, type Budget, type ProjectView } from "../domain/project.ts";
+import { applyApproval, approvalActions, budgetOf, STAGE_LABEL, stageOf, type ApprovalAction, type Budget, type ProjectView } from "../domain/project.ts";
 import type { Expense } from "../domain/types.ts";
-import { approvalLog, approve, keepsRecords } from "./approval.ts";
+import { approvalLog, approve, keepsRecords, routeFor } from "./approval.ts";
+import { useEmailRoute } from "./EmailRoute.tsx";
+import { useReplies } from "./useReplies.ts";
+import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import { BudgetMeter, HEALTH_RANK, HealthPill, ProjectHealthPill, UndoLink, worstHealth as worst, approveImpact, money, rowActivate } from "./bits.tsx";
@@ -38,6 +41,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const t = r.totals;
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
+  const route = routeFor(ctx);
+  const replies = useReplies(ctx, r.approvals.map((a) => a.expense).filter((e) => stageOf(e) === "witheo"), route === "email" && isAdmin);
+  const emailRoute = useEmailRoute(ctx, replies.get);
   const raid = raidAll ? r.raid : r.raid.filter((x) => x.alert);
   const nextOpening = r.openings[0];
   const attention = r.projects.filter((v) => ["off", "risk"].includes(worst(v.schedule, v.budget.health))).length;
@@ -159,21 +165,30 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           {!r.approvals.length && <p className="gp-empty">Nothing to approve.</p>}
           <ul className="gp-queue gp-queue-flat">
             {r.approvals.map(({ expense: e, project }) => {
-              const acts = isAdmin ? approvalActions(e) : [];
+              const reply = replies.get(e.id);
+              const st = stageOf(e);
+              // Emailed route: Record shows once the EO has replied; until then the line says how long it's waited.
+              const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "record" || reply?.kind === "found") : [];
               const pb = budgetOf(project.project.budget, project.expenses);
               const over = (e.amount ?? 0) > pb.remaining;
               return (
                 <li key={e.id}>
                   <button className="gp-queue-line" onClick={() => openProject(project.project.id, "spending")} title={e.justification || undefined}>
                     <span className="gp-cell-main gp-nowrap">{e.name}</span>
-                    <span className="gp-cell-sub">{project.project.name}</span>
+                    <span className="gp-cell-sub">
+                      {project.project.name}
+                      {route === "email" && <> · <span className={isStale(e, today) ? "gp-cell-bad" : undefined}>{st === "witheo"
+                        ? reply?.kind === "found" ? "EO replied" : `${STAGE_LABEL.witheo}${waitingDays(e, today) !== undefined ? ` · ${waitingDays(e, today)}d` : ""}`
+                        : STAGE_LABEL[st]}</span></>}
+                    </span>
                   </button>
                   <b className={"gp-num gp-queue-amt" + (over ? " gp-cell-bad" : "")} title={pb.budget > 0 ? `${money(pb.remaining)} left in the budget` : "No budget set"}>{money(e.amount ?? 0)}</b>
                   {acts.length > 0 && (
                     <span className="gp-queue-acts">
                       {acts.map((a) => (
-                        <Button key={a.key} size="small" appearance={a.key === "approve" ? "primary" : "subtle"}
-                          onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name }) : decide(e, a, pb)}>{a.label}</Button>
+                        <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
+                          onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
+                            : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.key === "record" ? "Record" : a.label}</Button>
                       ))}
                     </span>
                   )}
@@ -223,6 +238,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             emailsTo={keepsRecords(ctx) ? APPROVALS_INBOX : undefined}
             onApprove={(x) => { approve(ctx, approving.expense, approving.action, approving.budget, x); setApproving(undefined); }} />
         )}
+        {emailRoute.dialogs}
       </footer>
     </div>
   );

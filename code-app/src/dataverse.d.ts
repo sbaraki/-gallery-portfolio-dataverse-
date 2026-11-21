@@ -64,6 +64,8 @@ export function createDataverseAdapter(client: SdkClient, opts?: { timeoutMs?: n
 export function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T>;
 export function describeError(err: unknown): string;
 export function isAccessDenied(err: unknown): boolean;
+/** A file name Dataverse (and a browser download) will take: plain printable ASCII. */
+export function storedFileName(name: string): string;
 
 /** The environment's user directory (M365): who can be assigned things. */
 export function listSystemUsers(client: Pick<SdkClient, "retrieveMultipleRecordsAsync">, opts?: Opts): Promise<User[]>;

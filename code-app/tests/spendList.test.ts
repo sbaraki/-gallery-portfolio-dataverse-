@@ -18,9 +18,9 @@ test("counts per filter", () => {
   assert.deepEqual(spendCounts(list), { awaiting: 2, approved: 2, returned: 1, all: 5 });
 });
 
-test("working order: awaiting oldest first, then returned, then approved newest decision first", () => {
-  assert.deepEqual(spendRows(list, "all").map((x) => x.id), ["waiting-early", "waiting-late", "returned", "new-approved", "old-approved"]);
-  assert.deepEqual(spendRows(list, "awaiting").map((x) => x.id), ["waiting-early", "waiting-late"]);
+test("working order: to vet, then with the EO (oldest first in each), then returned, then approved newest decision first", () => {
+  assert.deepEqual(spendRows(list, "all").map((x) => x.id), ["waiting-late", "waiting-early", "returned", "new-approved", "old-approved"]);
+  assert.deepEqual(spendRows(list, "awaiting").map((x) => x.id), ["waiting-late", "waiting-early"]);
   assert.deepEqual(spendRows(list, "approved").map((x) => x.id), ["new-approved", "old-approved"]);
 });
 

@@ -57,7 +57,7 @@ export const PRIORITY = {
 
 export const EXPENSE_STATUS = {
   100000000: { label: "Submitted", cls: "sub" },
-  100000001: { label: "In review", cls: "pend" },
+  100000001: { label: "With EO", cls: "pend" },
   100000002: { label: "Approved", cls: "appr" },
   100000003: { label: "Returned", cls: "ret" }
 };

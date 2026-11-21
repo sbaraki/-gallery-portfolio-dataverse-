@@ -66,12 +66,14 @@ export const TABLES = {
       justification: ["muse_justification", "text"], assignee: ["muse_assignee", "text"], decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"],
       paymentMethod: ["muse_paymentmethod", "int"], sourceOfFunds: ["muse_sourceoffunds", "text"], approvedOn: ["muse_approvedon", "text"],
       budgetReference: ["muse_budgetreference", "text"], decisionNote: ["muse_decisionnote", "text"], approvalCc: ["muse_approvalcc", "text"],
-      recordStatus: ["muse_approvalrecordstatus", "int"], recordSentAt: ["muse_recordsentat", "text"] },
+      recordStatus: ["muse_approvalrecordstatus", "int"], recordSentAt: ["muse_recordsentat", "text"],
+      sentToEoAt: ["muse_senttoeoat", "text"], eoReplyId: ["muse_eoreplyid", "text"], recordedBy: ["muse_recordedby", "text"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"] },
     /** When the row was created: the day the request was first submitted, for the approval record. */
     created: "submittedOn",
     // The approval template's columns (docs/backlog.md 1.2): an environment whose schema predates them still loads.
-    optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById"] },
+    optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById",
+      "sentToEoAt", "eoReplyId", "recordedBy"] },
   expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",
     fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"] },
     lookups: { expenseId: ["muse_ExpenseId", "expenses", "drop"] } },
@@ -82,11 +84,14 @@ export const TABLES = {
   /** Who is assigned to which project: members edit only their projects' work. */
   projectMembers: { entity: "muse_projectmember", set: "muse_projectmembers", order: ["muse_name asc"], unnamed: "(unnamed person)",
     fields: {},
-    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], userId: ["muse_UserId", null, "keep"] } }
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], userId: ["muse_UserId", null, "keep"] } },
+  /** App settings by key (muse_name), e.g. the EO's address for spending approvals (domain/emailApproval.ts). */
+  settings: { entity: "muse_setting", set: "muse_settings", order: ["muse_name asc"], unnamed: "(unnamed setting)",
+    fields: { value: ["muse_value", "text"] } }
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings"]);
 
 /** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
 export const ADMIN_PROBE = "templates";

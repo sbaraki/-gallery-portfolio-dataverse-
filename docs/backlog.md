@@ -12,7 +12,7 @@ Two integrations:
 
 ## Decisions
 
-- **Approval stays an in-app admin click.** The approver is the EO. There is no Power Automate approval chain; `docs/flows-spec.md` Flow 1 is superseded.
+- ~~**Approval stays an in-app admin click.**~~ **Superseded 2026-11-21 by Epic 4:** the PM vets in the app, the EO approves by email, and the real email chain is the record (`docs/app-strategy.md`, "Spending approval"). The one-click admin approval stays as the fallback when no EO address is set. There is still no Power Automate approval chain; `docs/flows-spec.md` Flow 1 stays superseded.
 - **Only approvals produce a record.** Returns don't.
 - **One email per approval**, sent from the EO's own mailbox. It contains the approval and, quoted below it, the full request.
 - **No service account yet**, so the **code app does the work as the signed-in approver**, through the Office 365 Outlook and SharePoint connectors. No background flow is needed. This moves to a flow once a service account exists (item 1.9), without changing the screens.
@@ -115,6 +115,35 @@ What happens on approval:
 
 Not recommended: Dataverse's built-in SharePoint document management. It uses one library with a folder per record, which works against the library-per-project permission model.
 
+## Epic 4: PM vets, EO approves by email, the real chain is the record (2026-11-21)
+
+Strategy and reasons: `docs/app-strategy.md`, "Spending approval: PM vets, EO approves by email". This replaces the
+MS Form, the automation button and the manual PDF export. The EO's side is unchanged, and there is no manual upload.
+
+| # | Item | Notes |
+|---|---|---|
+| 4.1 | **Status flow:** Submitted (To vet) → With EO → Approved / Returned. 100000001 is relabelled "With EO", and no values are added. | `domain/emailApproval.ts` + tests |
+| 4.2 | **Settings → Spending approvals:** the EO's address, in the new `muse_setting` table (key/value; admins write). | Optional table: environments without it load. |
+| 4.3 | **Request reference** `EXP-XXXXXXXX`, taken from the row id, so no column is needed. | Pure |
+| 4.4 | **Send to EO** (PM): the "FOR APPROVAL" email in the template's words, as the PM, to the EO, CC the shared mailbox, with the reference in the subject. Stamps `muse_senttoeoat`. | `SendEmailV2` |
+| 4.5 | **Reply matching:** search the PM's mailbox for the reference, keeping only mail from the EO received after the send; newest first. **Pick the reply** lists recent EO mail as the fallback. | `GetEmailsV3`; pure matcher + tests |
+| 4.6 | **Record approval** (PM): the approver is the EO, the time is the reply's arrival, recorded by is the PM, and the reply's id goes in `muse_eoreplyid`. Return stays available. | `applyEoApproval` |
+| 4.7 | **The real chain:** export the reply as `.eml` (`muse_approvalemail`), render it as a PDF in Outlook's print layout (`muse_approvalrecord`), and add the request as sent when the reply doesn't quote it. | `domain/eml.ts` (MIME parsing) + tests; `ui/chainPdf.ts` |
+| 4.8 | **To the spender:** email the PDF to the owner, CC the shared mailbox. The same Pending → Saved → Emailed steps and Try again as Epic 1. | |
+| 4.9 | **Waiting too long:** With EO for 5 days or more is flagged on the request and in the portfolio queue. | |
+| 4.10 | **Sample mailbox:** in sample mode the EO "replies" at once, so the whole route can be tried without Outlook. | `data/sampleMail.ts` |
+
+**Schema (additive):** on `muse_expense`, `muse_senttoeoat` (datetime), `muse_eoreplyid` (text 400), `muse_recordedby`
+(text 100) and `muse_approvalemail` (file); the new table `muse_setting` (`muse_name` key, `muse_value` memo).
+
+**DEV test:**
+1. Set the EO address in Settings, using a test colleague or your own second account.
+2. As a member, submit a request.
+3. As the PM, use Send to EO, then check the email in the EO's inbox and the shared mailbox.
+4. Reply "Approved" as the EO.
+5. In the app, use Check for replies, then Record approval.
+6. Check that the `.eml` and the PDF are on the request, the PDF email reached the owner, and the PDF matches the Outlook chain.
+
 ## Sequence
 
 1. 0.1 spike (go/no-go).
@@ -166,6 +195,16 @@ The app reads every new column as optional, so it can be deployed before or afte
 - ✅ DEV: the app (with the Outlook connector) and the schema are deployed, and the new columns, choices and
   relationships are in the `dataversepmo` solution. The player's Outlook consent prompt shows Allow enabled.
   **Still to do in DEV:** allow the connection, approve one test request, and check the `[DEV]` email in the shared mailbox.
+
+**2026-11-21: Epic 4 built (emailed approvals).**
+- ✅ Strategy in `docs/app-strategy.md`; schema in `schema/model.json` (four expense columns, the `muse_setting` table,
+  "In review" relabelled "With EO").
+- ✅ 4.1–4.10 in the code app: `domain/emailApproval.ts` and `domain/eml.ts` (pure, tested), Outlook search and export
+  in `data/mail.ts`, the chain PDF in `ui/approvalPdf.ts`, Send to EO / Record approval dialogs on the Spending tab and
+  the Portfolio queue, Settings → Spending approvals, and the sample mailbox. Tried end to end in the browser on sample data.
+- ⏳ DEV: deploy the schema (`.\scripts\deploy-schema.ps1`), push the app (`cd code-app && npm run push`), then run
+  `docs/dev-test-plan.md` §5b. Open question for the DEV test: what `ExportEmail_V2` returns in the player (raw MIME
+  or base64; `emlBytes` takes either), and whether Outlook's search finds the `[EXP-…]` reference in subjects.
 
 ## Verification
 

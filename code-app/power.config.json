@@ -100,6 +100,11 @@
           "entitySetName": "systemusers",
           "logicalName": "systemuser",
           "isHidden": false
+        },
+        "muse_settings": {
+          "entitySetName": "muse_settings",
+          "logicalName": "muse_setting",
+          "isHidden": false
         }
       },
       "environmentVariableName": ""

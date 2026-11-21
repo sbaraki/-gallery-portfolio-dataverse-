@@ -54,6 +54,23 @@ Mirrors the concept's budget card and approval tracker.
 - [ ] A ≤ $5,000 request posts on the curator's approval; **Return to requester** → Returned; **Resubmit** puts it back at step 1
 - [ ] Expenses pending approval view: shows your Submitted/In review expenses, not Approved ones
 
+## 5b. Emailed spending approval in the code app (20 min, backlog Epic 4)
+
+Needs the Outlook connection allowed in the player, and a second mailbox to play the EO (a colleague, or your own
+second account). Every email in DEV starts with `[DEV]`.
+
+- [ ] **Settings → Spending approvals**: enter the test EO's address → Save. The hint names them if they're in the directory
+- [ ] As a member, raise a request on a project you're on → **To vet**
+- [ ] As the PM (admin): **Send to EO** → the dialog shows To, Cc `ExhibitionProjects@gov.ab.ca` and the subject with `[EXP-…]`; send → **With EO**
+- [ ] The EO's inbox and the shared mailbox both have the FOR APPROVAL email, sent from the PM, in the template's words
+- [ ] As the EO, reply "Approved. Please use VE27-03." (reply-all or reply)
+- [ ] In the app, open the request → **Check for replies** → "The EO replied …" with their words → **Record approval** (add VE27-03)
+- [ ] The request is **Approved** by the EO at the reply's time, Recorded by = the PM; the toasts end "saved and emailed to <owner>"
+- [ ] **Approval record (PDF)** reads like Outlook's print of the reply, the request quoted below; **Original email (.eml)** opens in Outlook
+- [ ] The owner received the PDF (CC the shared mailbox), ready for SAP Concur
+- [ ] Fallback: send another request, have the EO answer in a **new** email (no reference) → **Record** → *Show all recent email from the EO* → pick it
+- [ ] Clear the EO address in Settings → requests show **Approve** again (one-click route)
+
 ## 6. Reset round-trip (10 min)
 
 - [ ] `.\scripts\reset-schema.ps1` — all tables and choices deleted, publish OK

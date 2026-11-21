@@ -9,6 +9,8 @@ import { dataSourcesInfo as connectorSourcesInfo } from "../../.power/schemas/ap
 import type { Me, Role } from "../domain/access.ts";
 import samplePortfolio from "../../../app/data/portfolio.json";
 import { COLLECTIONS, normalizePortfolio, type Portfolio, type User } from "../domain/types.ts";
+import { SETTING } from "../domain/emailApproval.ts";
+import { sampleMailbox } from "./sampleMail.ts";
 
 export interface Source {
   kind: "dataverse" | "sample";
@@ -23,7 +25,17 @@ export interface Source {
   access(): Promise<{ role: Role; me: Me }>;
   /** Approval records go out by email as the signed-in user (live only). `dev` is true in the DEV environment,
    *  whose emails say [DEV] so test approvals stand apart in the shared mailbox. */
-  mail?: { send(m: import("./mail.ts").OutgoingMail): Promise<void>; dev(): Promise<boolean> };
+  mail?: Mailbox;
+}
+
+/** The signed-in user's mailbox (live: Outlook; sample: data/sampleMail.ts). */
+export interface Mailbox {
+  send(m: import("./mail.ts").OutgoingMail): Promise<void>;
+  dev(): Promise<boolean>;
+  /** Their Inbox, searched (the EO's replies). */
+  search(q: import("./mail.ts").MailQuery): Promise<import("../domain/emailApproval.ts").MailSummary[]>;
+  /** One message as .eml. */
+  exportEml(id: string): Promise<Uint8Array>;
 }
 
 /** The DEV environment (power.config.json environmentId): the same build runs in DEV and PROD. */
@@ -86,6 +98,14 @@ function dataverseSource(): Source {
         const { sendMail } = await import("./mail.ts");
         await sendMail(m);
       },
+      async search(q) {
+        await ensureHost();
+        return (await import("./mail.ts")).searchMail(q);
+      },
+      async exportEml(id) {
+        await ensureHost();
+        return (await import("./mail.ts")).exportEml(id);
+      },
       async dev() {
         const app = (await (await ensureHost()).getContext())?.app ?? {};
         return app.environmentId?.toLowerCase() === DEV_ENVIRONMENT_ID || /-dev\./i.test(app.dataverseOrgUrl ?? "");
@@ -116,16 +136,23 @@ export const SAMPLE_TEAM: User[] = [
   { id: "u-elena", name: "Elena Ortiz", title: "Collection care" },
   { id: "u-jules", name: "Jules Moreau", title: "AV & media" },
   { id: "u-sana", name: "Sana Iqbal", title: "Finance" },
-  { id: "u-tom", name: "Tom Nakamura", title: "Operations" }
-];
+  { id: "u-tom", name: "Tom Nakamura", title: "Operations" },
+  // The sample's EO: the emailed approval route sends to them (Settings → Spending approvals).
+  { id: "u-rowan", name: "Rowan Ellis", title: "Executive Director" }
+].map((u) => ({ ...u, email: u.name.toLowerCase().replace(/\s+/g, ".") + "@example.org" }));
+
+/** The sample starts with the EO set, so the emailed route is what you try first (clear it in Settings for direct). */
+const SAMPLE_SETTINGS = [{ id: "set-eo", name: SETTING.eoEmail, value: "rowan.ellis@example.org" }];
 
 const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
-const SAMPLE_KEY = "gallery-portfolio.sample.v5"; // v5: project assignments in the seed
+const SAMPLE_KEY = "gallery-portfolio.sample.v6"; // v6: settings (the sample EO)
 
 /** The seeded sample, with edits kept in this browser's storage (it may be unavailable: then edits last the session). */
-export function createSampleAdapter(seed: Portfolio = normalizePortfolio(samplePortfolio as never), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {
+export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(samplePortfolio as unknown as Partial<Portfolio>), settings: SAMPLE_SETTINGS }), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {
   let data: Portfolio = structuredClone(seed);
+  /** Files (approval records) last the browser session: they're for trying the route, not keeping. */
+  const files = new Map<string, Uint8Array>();
   try {
     const saved = storage?.getItem(SAMPLE_KEY);
     if (saved) data = normalizePortfolio(JSON.parse(saved));
@@ -152,7 +179,10 @@ export function createSampleAdapter(seed: Portfolio = normalizePortfolio(sampleP
       if (i >= 0) l.splice(i, 1);
       save();
     },
-    reset() { data = structuredClone(seed); try { storage?.removeItem(SAMPLE_KEY); } catch { /* ignore */ } }
+    hasField: () => true,
+    async saveFile(c, id, column, _name, bytes) { files.set(`${c}/${id}/${column}`, bytes); },
+    async readFile(c, id, column) { return files.get(`${c}/${id}/${column}`); },
+    reset() { data = structuredClone(seed); files.clear(); try { storage?.removeItem(SAMPLE_KEY); } catch { /* ignore */ } }
   };
 }
 
@@ -167,6 +197,10 @@ function sampleSource(): Source {
     badge: { label: "Sample data", title: "Not running inside Power Apps: edits are kept in this browser only" },
     user: async () => sampleUser(),
     users: async () => SAMPLE_TEAM,
+    mail: sampleMailbox(() => {
+      const name = sampleUser();
+      return { name, email: SAMPLE_TEAM.find((u) => u.name.toLowerCase() === name.toLowerCase())?.email ?? "you@example.org" };
+    }),
     access: async () => {
       const name = sampleUser();
       const role: Role = new URLSearchParams(location.search).get("role") === "member" ? "member" : "admin";

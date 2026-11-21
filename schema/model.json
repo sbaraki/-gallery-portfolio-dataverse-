@@ -140,7 +140,7 @@
         ],
         [
           100000001,
-          "In review"
+          "With EO"
         ],
         [
           100000002,
@@ -800,6 +800,33 @@
           "schemaName": "muse_recordsentat",
           "displayName": "Approval email sent",
           "type": "datetime"
+        },
+        {
+          "schemaName": "muse_senttoeoat",
+          "displayName": "Sent to EO",
+          "type": "datetime",
+          "description": "When the PM emailed the request to the EO for approval (Epic 4)."
+        },
+        {
+          "schemaName": "muse_eoreplyid",
+          "displayName": "EO reply (message id)",
+          "type": "string",
+          "maxLength": 400,
+          "description": "The Outlook message id of the EO's reply the approval was recorded from: the record points to one real email."
+        },
+        {
+          "schemaName": "muse_recordedby",
+          "displayName": "Approval recorded by",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The PM who recorded the EO's emailed approval in the app."
+        },
+        {
+          "schemaName": "muse_approvalemail",
+          "displayName": "Approval email (.eml)",
+          "type": "file",
+          "maxSizeKB": 10240,
+          "description": "The EO's reply exported from Outlook as .eml, with the earlier emails quoted below it: the original of the approval record."
         }
       ]
     },
@@ -1018,6 +1045,25 @@
         "displayName": "Person"
       },
       "attributes": []
+    },
+    {
+      "schemaName": "muse_setting",
+      "displayName": "Setting",
+      "displayCollection": "Settings",
+      "entitySet": "muse_settings",
+      "description": "An app setting, by key (for example the EO's email address for spending approvals). Admins edit them in Settings.",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Key"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_value",
+          "displayName": "Value",
+          "type": "memo",
+          "maxLength": 4000
+        }
+      ]
     }
   ],
   "relationships": [

@@ -66,12 +66,13 @@ export interface RecordInput {
 /** Can this request have a record? Only approved requests do; returns don't. */
 export const hasRecord = (e: Expense) => e.status === ExpenseStatus.Approved;
 
-export function buildApprovalRecord({ expense: e, project, users, submittedOn }: RecordInput): ApprovalRecord {
-  if (!hasRecord(e)) throw new Error("Only approved requests have an approval record.");
+export type RequestBlock = ApprovalRecord["request"];
+
+/** The request as the template lays it out: the intro, TITLE … CATEGORY, and who submitted it. The "FOR APPROVAL"
+ *  email, the approval email and the PDF all use this one block. */
+export function requestBlock({ expense: e, project, users, submittedOn }: RecordInput): RequestBlock {
   const byId = (id?: string) => (id ? users.find((u) => u.id === id) : undefined);
-  const approver = byId(e.approvedById);
   const submitter = byId(e.requestedById);
-  const when = e.approvedOn ? recordMoment(e.approvedOn) : e.decisionDate ? recordDay(e.decisionDate) : "Date not recorded";
   const amount = cad(e.amount ?? 0);
   const lines: RecordLine[] = [
     { label: "TITLE", value: e.name },
@@ -85,6 +86,14 @@ export function buildApprovalRecord({ expense: e, project, users, submittedOn }:
   const submitted = submitter || submittedOn
     ? `Submitted${submitter ? ` by ${submitter.name}` : ""}${submittedOn ? ` on ${recordDay(submittedOn)}` : ""}`
     : undefined;
+  return { intro: `Requesting EO approval to spend up to ${amount} in support of ${project}.`, lines, submitted };
+}
+
+export function buildApprovalRecord(input: RecordInput): ApprovalRecord {
+  const { expense: e, project, users } = input;
+  if (!hasRecord(e)) throw new Error("Only approved requests have an approval record.");
+  const approver = e.approvedById ? users.find((u) => u.id === e.approvedById) : undefined;
+  const when = e.approvedOn ? recordMoment(e.approvedOn) : e.decisionDate ? recordDay(e.decisionDate) : "Date not recorded";
   const day = (e.approvedOn ?? e.decisionDate ?? "").slice(0, 10);
   return {
     recordId: e.id,
@@ -99,7 +108,7 @@ export function buildApprovalRecord({ expense: e, project, users, submittedOn }:
       note: e.decisionNote,
       cc: (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean)
     },
-    request: { intro: `Requesting EO approval to spend up to ${amount} in support of ${project}.`, lines, submitted },
+    request: requestBlock(input),
     classification: CLASSIFICATION
   };
 }
@@ -140,16 +149,26 @@ export function emailHtml(r: ApprovalRecord): string {
     a.budgetReference ? `<p><span ${red}>BUDGET REFERENCE:</span> ${esc(a.budgetReference)}</p>` : "",
     a.note ? `<p>${para(a.note)}</p>` : ""
   ].join("");
-  const req = [
-    `<p>${esc(r.request.intro)}</p>`,
-    `<p>${r.request.lines.map((l) => `<span ${red}>${esc(l.label)}:</span> ${para(l.value)}`).join("<br>")}</p>`,
-    r.request.submitted ? `<p style="color:#666">${esc(r.request.submitted)}</p>` : ""
-  ].join("");
+  const req = requestHtml(r.request);
   return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:11pt">${top}<hr style="border:none;border-top:1px solid #ccc">${req}`
     + `<p style="color:#666;font-size:9pt">Classification: ${esc(r.classification)} · Record ${esc(r.recordId)}</p></div>`;
 }
 
-const isEmail = (s: string) => /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/.test(s);
+const RED = 'style="color:#C00000;font-weight:bold"';
+
+/** The request block as email HTML: the intro, the red template labels, who submitted it. */
+export function requestHtml(b: RequestBlock): string {
+  return [
+    `<p>${esc(b.intro)}</p>`,
+    `<p>${b.lines.map((l) => `<span ${RED}>${esc(l.label)}:</span> ${para(l.value)}`).join("<br>")}</p>`,
+    b.submitted ? `<p style="color:#666">${esc(b.submitted)}</p>` : ""
+  ].join("");
+}
+
+export const escapeHtml = esc;
+export const paragraphHtml = para;
+
+export const isEmail = (s: string) => /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/.test(s);
 
 /** The approver's "Also tell" entries as addresses: typed addresses as they are, names through the directory.
  *  Names nobody can be found for come back in `unknown`, so the approver can fix them before approving. */

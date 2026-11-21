@@ -55,7 +55,7 @@ test("approval route: one admin decision per request, and approving logs it", ()
   const big: Expense = { id: "b", name: "Big", projectId: "p", amount: 7400, status: ExpenseStatus.InReview, step: 2 };
   assert.deepEqual(approvalActions(small).map((a) => a.label), ["Approve", "Return"], "no amount threshold: every request needs one admin decision");
   assert.deepEqual(approvalActions(big).map((a) => a.label), ["Approve", "Return"], "a request left In review from an earlier flow is still just awaiting a decision");
-  assert.equal(stageOf(big), "submitted");
+  assert.equal(stageOf(big), "witheo", "In review is With EO now; with no EO address it can still be approved directly");
   assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Returned, step: 0 }).map((a) => a.key), ["resubmit"]);
   assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Approved, step: 2 }), []);
   const out = applyApproval(big, approvalActions(big)[0], budgetOf(10000, []), { today: TODAY, by: "N. Kapoor" });
@@ -165,7 +165,7 @@ test("portfolio rollup: totals, galleries, queues", () => {
   assert.equal(r.totals.spent, data.expenseLines.filter((l) => aprovedIds.has(l.expenseId)).reduce((s, l) => s + (l.amount ?? 0), 0), "portfolio spent is the lines inside approvals");
   assert.ok(r.galleries.every((g) => typeof g.budget.spent === "number"), "gallery budgets measure spent too");
   assert.equal(r.approvals.length, data.expenses.filter((e) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview).length);
-  assert.ok(r.approvals.every((a) => stageOf(a.expense) === "submitted"), "every queued request is awaiting the same decision");
+  assert.ok(r.approvals.every((a) => ["submitted", "witheo"].includes(stageOf(a.expense))), "every queued request is waiting: to vet or with the EO");
   const dates = r.approvals.map((a) => a.expense.date ?? "");
   assert.deepEqual([...dates].sort(), dates, "the queue is ordered by request date");
   assert.ok(r.raid[0].alert, "alerts lead the RAID list");
