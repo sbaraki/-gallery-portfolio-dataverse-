@@ -78,3 +78,17 @@ export function relDays(n: number, pastIsOverdue = true): string {
 export function todayISO(now = new Date()): ISODay {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
+
+/* ------------------------------------------------------------ fiscal year */
+
+/** The museum's fiscal year runs April 1 – March 31: FY 2026-27 is 2026-04-01 → 2027-03-31; Q1 is April–June. */
+export const FISCAL_START_MONTH = 4;
+/** The calendar year a day's fiscal year starts in. */
+export const fiscalYearOf = (d: ISODay): number => +d.slice(5, 7) >= FISCAL_START_MONTH ? +d.slice(0, 4) : +d.slice(0, 4) - 1;
+/** "FY 2026-27", or "FY26/27" when short. */
+export const fiscalLabel = (fy: number, short = false): string => {
+  const yy = (n: number) => String(n % 100).padStart(2, "0");
+  return short ? `FY${yy(fy)}/${yy(fy + 1)}` : `FY ${fy}-${yy(fy + 1)}`;
+};
+/** A fiscal year as recorded on a cost (the calendar year it starts), checked: a whole year this century. */
+export const isFiscalYear = (fy: unknown): fy is number => Number.isInteger(fy) && (fy as number) >= 2000 && (fy as number) <= 2100;

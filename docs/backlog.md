@@ -192,6 +192,8 @@ The app reads every new column as optional, so it can be deployed before or afte
   is in DEV and in the `dataversepmo` solution (2026-11-21).
 - ⏸ 2.2–2.4 (Files tab, upload, PDF copy to the library, creating libraries) wait for SharePoint access from the
   app: the `pa` CLI sign-in hasn't worked from this machine. Testing writes, when it comes, only touches a test library.
+- ✅ Fiscal year on every cost (2026-11-21): `muse_fiscalyear` on requests and expenses, in DEV and the solution;
+  the 19 requests and 13 expenses already in DEV were backfilled from their dates. Not yet in PROD.
 - ✅ DEV: the app (with the Outlook connector) and the schema are deployed, and the new columns, choices and
   relationships are in the `dataversepmo` solution. The player's Outlook consent prompt shows Allow enabled.
   **Still to do in DEV:** allow the connection, approve one test request, and check the `[DEV]` email in the shared mailbox.

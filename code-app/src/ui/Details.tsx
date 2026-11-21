@@ -15,6 +15,7 @@ import {
 } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, RaidItem } from "../domain/types.ts";
 import { Fact, GateStateBadge, money } from "./bits.tsx";
+import { isFinished } from "../domain/list.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
@@ -255,18 +256,22 @@ function PhaseDetails({ ctx, ix, programmes, selection, canEdit, onSelect, apply
 
 function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onSelect, onOpenProject }: DetailsProps) {
   const [editing, setEditing] = useState(false);
+  const [showFinished, setShowFinished] = useState(false);
   const g = data.galleries.find((x) => x.id === selection.id);
   if (!g) return <p className="gp-muted">Gallery not found.</p>;
   const site = data.locations.find((l) => l.id === g.locationId);
   const sums = summarizeProjects(data);
   const byProject = new Map(programmes.map((p) => [p.project.id, p]));
-  const projects = data.projects.filter((x) => x.galleryId === g.id)
+  const all = data.projects.filter((x) => x.galleryId === g.id)
     .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
+  // Past exhibitions pile up in a room: finished projects wait behind a link.
+  const finished = all.filter(isFinished);
+  const projects = showFinished ? all : all.filter((x) => !isFinished(x));
   return (
     <div className="gp-details">
       <dl className="gp-facts">
         {site && <Fact label="Site"><span className="gp-dot" style={{ background: site.color ?? "var(--gp-muted)" }} /> {site.name}</Fact>}
-        <Fact label="Projects">{projects.length}</Fact>
+        <Fact label="Projects">{all.length}{finished.length > 0 && <span className="gp-muted"> · {finished.length} finished</span>}</Fact>
       </dl>
       <section className="gp-sec">
         <h3>Projects <span className="gp-count">{projects.length}</span></h3>
@@ -286,7 +291,10 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onSe
             );
           })}
         </ul>
-        {!projects.length && <p className="gp-muted">No projects yet.</p>}
+        {!projects.length && <p className="gp-muted">{finished.length ? "No current projects." : "No projects yet."}</p>}
+        {finished.length > 0 && !showFinished && (
+          <Button size="small" appearance="subtle" onClick={() => setShowFinished(true)}>Show {finished.length} finished</Button>
+        )}
       </section>
       <p className="gp-muted gp-small">Today is {fmtDay(today)}. Each project carries its own phases and gates; open one to see its stage-gate plan.</p>
       {/* One project: open it straight away. Several: the list above is the choice, so no arbitrary "first" button. */}

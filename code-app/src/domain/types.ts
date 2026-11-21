@@ -93,6 +93,8 @@ export interface Expense {
   submittedOn?: ISODay;
   /** The approval record's progress (ApprovalRecordStatus) and when its email went. */
   recordStatus?: number; recordSentAt?: string;
+  /** The fiscal year the request is budgeted in, by the calendar year it starts (2026 = FY 2026-27). */
+  fiscalYear?: number;
   /** The emailed route (domain/emailApproval.ts): when the PM sent it to the EO, the EO reply the approval was
    *  recorded from (Outlook message id), and the PM who recorded it. */
   sentToEoAt?: string; eoReplyId?: string; recordedBy?: string;
@@ -103,6 +105,8 @@ export interface ExpenseLine {
   date?: ISODay; vendor?: string; reference?: string; notes?: string;
   /** The member who recorded the expense (display name from the environment directory). */
   assignee?: string;
+  /** The fiscal year the expense counts in, by the calendar year it starts (2026 = FY 2026-27). */
+  fiscalYear?: number;
 }
 
 /** A notable museum-wide day or span — a closure, holiday or special event (the `muse_keydates` table).

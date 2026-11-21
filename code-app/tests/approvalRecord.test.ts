@@ -40,6 +40,11 @@ test("the record follows the template: approval block, then the request TITLE â€
   assert.equal(r.classification, "Protected A");
 });
 
+test("a request that records its fiscal year shows it after the source of funds", () => {
+  const r = buildApprovalRecord({ expense: { ...approved, fiscalYear: 2026 }, project: "Hockey", users });
+  assert.deepEqual(r.request.lines.slice(3, 5), [{ label: "SOURCE OF FUNDS", value: "IO: 1009093" }, { label: "FISCAL YEAR", value: "FY 2026-27" }]);
+});
+
 test("an approval from before the template still has a record, with gaps said plainly", () => {
   const old: Expense = { id: "exp-0", name: "Casework", projectId: "p", amount: 1200, status: ExpenseStatus.Approved, decisionDate: "2026-10-02", decisionBy: "N. Kapoor" };
   const r = buildApprovalRecord({ expense: old, project: "Wild", users });

@@ -3,6 +3,7 @@
  *  both drawn from this one structure, so they can't say different things. Pure (tests/approvalRecord.test.ts). */
 import { ApprovalRecordStatus, BUDGET_LINE_LABEL, ExpenseStatus, PAYMENT_METHOD_LABEL } from "./choices.ts";
 import type { Expense, User } from "./types.ts";
+import { fiscalLabel, isFiscalYear } from "./dates.ts";
 
 export const CLASSIFICATION = "Protected A";
 /** The museum's time zone: approval times read as Edmonton time wherever the record is opened. */
@@ -79,6 +80,8 @@ export function requestBlock({ expense: e, project, users, submittedOn }: Record
     { label: "TOTAL COST", value: amount },
     { label: "PAYMENT METHOD", value: e.paymentMethod !== undefined ? PAYMENT_METHOD_LABEL[e.paymentMethod] ?? "Other" : "Not recorded" },
     { label: "SOURCE OF FUNDS", value: e.sourceOfFunds ? `IO: ${e.sourceOfFunds}` : "Not recorded" },
+    // The fiscal year it's budgeted in, when the request records one (requests raised before it was kept leave it out).
+    ...(isFiscalYear(e.fiscalYear) ? [{ label: "FISCAL YEAR", value: fiscalLabel(e.fiscalYear) }] : []),
     { label: "RATIONALE", value: e.justification || "Not recorded" },
     { label: "OWNER", value: e.assignee || byId(e.ownerId)?.name || "Not recorded" },
     { label: "CATEGORY", value: e.budgetLine !== undefined ? BUDGET_LINE_LABEL[e.budgetLine] ?? "Other" : "Not recorded" }

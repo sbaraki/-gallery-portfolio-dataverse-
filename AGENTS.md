@@ -97,6 +97,8 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/access.ts     roles, project teams, who may apply a change (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
+  src/domain/list.ts       long lists: search, "Show all" pages, finished projects (pure, tested)
+  src/domain/scope.ts      Portfolio scope: current projects, a fiscal year (Apr-Mar), or all (pure, tested)
   src/domain/templates.ts  plan templates: save from a project, read tolerantly, apply to a new project (pure, tested)
   src/domain/approvalRecord.ts  the spending approval record (PDF/email content) in the template's words (pure, tested)
   src/domain/emailApproval.ts   the emailed approval route: PM → EO by email, reply matching, the real chain as record (pure, tested)

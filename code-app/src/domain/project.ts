@@ -19,6 +19,7 @@
 import { ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
 import type { Changes, Outcome, Patch } from "./stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
+import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
 
 /* ------------------------------------------------------------------ RAID */
 
@@ -221,9 +222,31 @@ export interface ExpenseInput {
   name: string; amount: number; paymentMethod?: number; sourceOfFunds?: string; justification?: string;
   assignee: string; ownerId?: string; budgetLine?: number;
   vendor?: string; date?: ISODay;
+  /** The fiscal year it's budgeted in (the calendar year it starts). Required on a new request. */
+  fiscalYear?: number;
   /** Who is submitting: stamped on a new request only. */
   requestedById?: string;
 }
+
+/* ------------------------------------------------- fiscal year on costs */
+
+/** The fiscal year a request counts in: as recorded, else from its needed-by date, else the day it was raised. */
+export const requestYear = (e: Expense, today: ISODay): number =>
+  isFiscalYear(e.fiscalYear) ? e.fiscalYear : fiscalYearOf(e.date ?? e.submittedOn ?? today);
+/** The fiscal year an expense counts in: as recorded, else from the date it was incurred. */
+export const lineYear = (l: ExpenseLine, today: ISODay): number =>
+  isFiscalYear(l.fiscalYear) ? l.fiscalYear : fiscalYearOf(l.date ?? today);
+/** The years a cost form offers: two back, this one, two ahead, and the one already chosen. Latest first. */
+export function fiscalYearChoices(today: ISODay, chosen?: number): number[] {
+  const now = fiscalYearOf(today);
+  const years = new Set([now + 2, now + 1, now, now - 1, now - 2]);
+  if (isFiscalYear(chosen)) years.add(chosen);
+  return [...years].sort((a, b) => b - a);
+}
+export { fiscalLabel };
+/** The fiscal years a project's requests count in, latest first. */
+export const requestYears = (expenses: Expense[], today: ISODay): number[] =>
+  [...new Set(expenses.map((e) => requestYear(e, today)))].sort((a, b) => b - a);
 
 /** "IO: 1009093" and "1009093" are the same source of funds: keep the number. */
 export const cleanIo = (v: string | undefined) => v?.trim().replace(/^IO\s*[:#-]?\s*/i, "").trim() || undefined;
@@ -239,12 +262,15 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
   if (template && !cleanIo(input.sourceOfFunds)) return { ok: false, reason: "Enter the source of funds (IO)." };
   if (!input.assignee?.trim()) return { ok: false, reason: "Add an owner." };
   if (template && input.budgetLine === undefined) return { ok: false, reason: "Choose a category." };
+  if (!existing && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
+  if (input.fiscalYear !== undefined && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
   if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "Approved requests can't change. Raise a new one." };
   if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "It's with the EO. Return it to edit." };
   const fields = {
     name: input.name.trim(), amount: input.amount, paymentMethod: input.paymentMethod, sourceOfFunds: cleanIo(input.sourceOfFunds),
     justification: input.justification?.trim() || undefined, assignee: input.assignee.trim(), ownerId: input.ownerId || undefined,
-    budgetLine: input.budgetLine, vendor: input.vendor?.trim() || undefined, date: input.date || undefined
+    budgetLine: input.budgetLine, vendor: input.vendor?.trim() || undefined, date: input.date || undefined,
+    fiscalYear: input.fiscalYear ?? existing?.fiscalYear
   };
   if (!existing) {
     const record = { id: newId(), projectId, status: ExpenseStatus.Submitted, step: 1 } as Record<string, unknown> & { id: string };
@@ -270,6 +296,8 @@ export const canLogExpenses = (e: Expense) => e.status === ExpenseStatus.Approve
 export interface ExpenseLineInput {
   name: string; amount: number; date: ISODay; assignee: string;
   vendor?: string; reference?: string; notes?: string;
+  /** The fiscal year it counts in (the calendar year it starts). Required on a new expense. */
+  fiscalYear?: number;
 }
 
 /** The team records an expense against an approved request; a correction edits the line. */
@@ -280,8 +308,11 @@ export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => strin
   if (!input.date) return { ok: false, reason: "Enter the date the expense was incurred." };
   if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
+  if (!existing && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
+  if (input.fiscalYear !== undefined && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
   const fields = { name: input.name.trim(), amount: input.amount, date: input.date, assignee: input.assignee.trim(),
-    vendor: input.vendor?.trim() || undefined, reference: input.reference?.trim() || undefined, notes: input.notes?.trim() || undefined };
+    vendor: input.vendor?.trim() || undefined, reference: input.reference?.trim() || undefined, notes: input.notes?.trim() || undefined,
+    fiscalYear: input.fiscalYear ?? existing?.fiscalYear };
   if (!existing) {
     const record = { id: newId(), expenseId: e.id } as Record<string, unknown> & { id: string };
     for (const [k, v] of Object.entries(fields)) if (v !== undefined) record[k] = v;

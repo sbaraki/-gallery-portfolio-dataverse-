@@ -5,7 +5,8 @@ import {
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
-import { saveExpense, saveLine, saveRaid } from "../domain/project.ts";
+import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid } from "../domain/project.ts";
+import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import { recordMoment, resolveCc } from "../domain/approvalRecord.ts";
 import { replyGist, replyHint, type MailSummary } from "../domain/emailApproval.ts";
 import type { Changes } from "../domain/stageGate.ts";
@@ -116,14 +117,15 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
   const [line, setLine] = useState<number | undefined>(expense?.budgetLine);
   const [vendor, setVendor] = useState(expense?.vendor ?? "");
   const [date, setDate] = useState(expense?.date ?? today);
+  const [fy, setFy] = useFiscalYear(expense?.fiscalYear, date, today);
   const [tried, setTried] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const ownerId = users.find((u) => u.name === owner)?.id ?? (owner === expense?.assignee ? expense?.ownerId : undefined);
   const out = useMemo(() => saveExpense(expense, projectId, {
     name, amount: n, paymentMethod: method, sourceOfFunds: io, justification: why, assignee: owner, ownerId, budgetLine: line, vendor, date,
-    requestedById: meId
-  }, () => tempId("exp")), [expense, projectId, name, n, method, io, why, owner, ownerId, line, vendor, date, meId]);
+    fiscalYear: fy, requestedById: meId
+  }, () => tempId("exp")), [expense, projectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId]);
   const over = n > 0 && n > remaining;
   // A retired category stays visible on the request that already has it; new picks come from the current list.
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
@@ -150,9 +152,10 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
                 <AssigneeField users={users} me={me} value={owner} onChange={setOwner} label="Owner" />
                 <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} order={categories} onChange={setLine} required />
               </div>
-              <div className="gp-two">
+              <div className="gp-three">
                 <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
                 <Field label="Needed by"><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
+                <FiscalYearField value={fy} today={today} onChange={setFy} />
               </div>
               {!out.ok && (tried || !!expense) && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
             </DialogContent>
@@ -340,6 +343,22 @@ export function RecordApprovalDialog({ expense, eoName, owner, found, loadInbox,
   );
 }
 
+/** The fiscal year a cost counts in. It follows the date until someone picks a year; a saved year stays put. */
+function useFiscalYear(saved: number | undefined, date: string, today: ISODay): [number, (fy: number) => void] {
+  const [picked, setPicked] = useState<number | undefined>(isFiscalYear(saved) ? saved : undefined);
+  return [picked ?? fiscalYearOf(date || today), setPicked];
+}
+
+export function FiscalYearField({ value, today, onChange, hint }: { value: number; today: ISODay; onChange(fy: number): void; hint?: string }) {
+  return (
+    <Field label="Fiscal year" required hint={hint}>
+      <Dropdown value={fiscalLabel(value)} selectedOptions={[String(value)]} onOptionSelect={(_, d) => d.optionValue && onChange(Number(d.optionValue))}>
+        {fiscalYearChoices(today, value).map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
+      </Dropdown>
+    </Field>
+  );
+}
+
 /* ------------------------------------------------- expense lines (team spending) */
 
 /** Record or correct an expense against an approved request. The rules (domain/project.ts)
@@ -355,11 +374,12 @@ export function ExpenseLineDialog({ expense, line, today, committed, spent, user
   const [reference, setReference] = useState(line?.reference ?? "");
   const [notes, setNotes] = useState(line?.notes ?? "");
   const [assignee, setAssignee] = useState(line?.assignee ?? me ?? "");
+  const [fy, setFy] = useFiscalYear(line?.fiscalYear, date, today);
   const [tried, setTried] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
   const n = Number(amount.replace(/[$,\s]/g, ""));
-  const out = useMemo(() => saveLine(expense, { name, amount: n, date, vendor, reference, notes, assignee }, () => tempId("line"), line),
-    [expense, name, n, date, vendor, reference, notes, assignee, line]);
+  const out = useMemo(() => saveLine(expense, { name, amount: n, date, vendor, reference, notes, assignee, fiscalYear: fy }, () => tempId("line"), line),
+    [expense, name, n, date, vendor, reference, notes, assignee, fy, line]);
   const otherSpent = spent - (line?.amount ?? 0);
   const remaining = committed - otherSpent;
   const over = n > 0 && remaining > 0 && n > remaining;
@@ -373,13 +393,14 @@ export function ExpenseLineDialog({ expense, line, today, committed, spent, user
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">{expense.name} · {money(spent)} of {money(committed)} spent</p>
               <Field label="Item" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-              <div className="gp-two">
+              <div className="gp-three">
                 <Field label="Amount" required
                   validationState={over || pastCommitment ? "warning" : undefined}
                   validationMessage={over && remaining > 0 ? `Only ${money(remaining)} left` : pastCommitment ? "Over the approved amount" : undefined}>
                   <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
                 </Field>
                 <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
+                <FiscalYearField value={fy} today={today} onChange={setFy} />
               </div>
               <div className="gp-two">
                 <Field label="Paid to"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
