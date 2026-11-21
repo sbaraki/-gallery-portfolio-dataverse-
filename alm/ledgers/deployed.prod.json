@@ -119,6 +119,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.7.0 True",
       "notes": "Roadmap rendering/filter bug fixes, mammoth logo, simpler legend"
+    },
+    {
+      "date": "2026-11-21",
+      "solution": "dataversepmo",
+      "version": "1.0.8.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "1c8c11e",
+      "package": "alm/out/dataversepmo_1_0_8_0_managed.zip",
+      "sha256": "9026f18e47d8ddd3a33f4485880ab84a2045f6b6bde5017a884f5d2a6b89b611",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.8.0 True",
+      "notes": "Fiscal year on every cost; Portfolio scope; long lists; Spending tab; Epic 4 emailed EO approvals; EO picked from the user list"
     }
   ]
 }
