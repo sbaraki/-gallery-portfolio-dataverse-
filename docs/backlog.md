@@ -136,6 +136,10 @@ MS Form, the automation button and the manual PDF export. The EO's side is uncha
 **Schema (additive):** on `muse_expense`, `muse_senttoeoat` (datetime), `muse_eoreplyid` (text 400), `muse_recordedby`
 (text 100) and `muse_approvalemail` (file); the new table `muse_setting` (`muse_name` key, `muse_value` memo).
 
+**DEV status (2026-11-21):** schema deployed, added to the `dataversepmo` solution and published; both security roles
+have `muse_setting` access (admin full, member read); the app is pushed (496f6a7). The §5b test below is next. PROD
+waits until it passes, then one release carries fiscal year (with its PROD backfill) and Epic 4.
+
 **DEV test:**
 1. Pick the EO in Settings from the user list: a test colleague or your own second account (it must be a user in the environment).
 2. As a member, submit a request.
