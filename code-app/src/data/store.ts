@@ -175,7 +175,7 @@ export function useStore(adapter: DataAdapter) {
     }
   }, [adapter]);
 
-  const write = useCallback((label: string, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[], onDone: (ok: boolean) => void) => {
+  const write = useCallback((label: string, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[], onDone: (ok: boolean) => void, unchecked = false) => {
     pending.current++;
     queue.current = queue.current.then(async () => {
       setSave({ kind: "saving" });
@@ -184,7 +184,7 @@ export function useStore(adapter: DataAdapter) {
       const updated: { collection: Collection; id: string; prev: Record<string, unknown> }[] = [];
       const created: { collection: Collection; id: string }[] = [];
       try {
-        await checkFresh([...patches.map((p) => ({ collection: p.collection, id: real(p.id) })), ...removes.map((r) => ({ collection: r.collection, id: real(r.id) }))]);
+        if (!unchecked) await checkFresh([...patches.map((p) => ({ collection: p.collection, id: real(p.id) })), ...removes.map((r) => ({ collection: r.collection, id: real(r.id) }))]);
         for (const r of removes) await adapter.remove(r.collection, real(r.id));
         for (const p of patches) {
           await adapter.update(p.collection, real(p.id), forWrite(p.set as Record<string, unknown>));
@@ -223,7 +223,7 @@ export function useStore(adapter: DataAdapter) {
 
   /** Apply an outcome from the rules. Returns false when nothing was applied. `final` changes (an approval whose
    *  record goes out by email) don't join the undo stack; `onDone` hears whether the write reached the server. */
-  const apply = useCallback((label: string, change: Changes, opts?: { final?: boolean; onDone?(ok: boolean): void }) => {
+  const apply = useCallback((label: string, change: Changes, opts?: { final?: boolean; unchecked?: boolean; onDone?(ok: boolean): void }) => {
     const d = dataRef.current;
     if (!d) { opts?.onDone?.(false); return false; }
     const creates = change.creates.map((c) => ({ collection: c.collection as Collection, record: c.record }));
@@ -248,7 +248,7 @@ export function useStore(adapter: DataAdapter) {
         });
         if (removes.length) void load(true);
       }
-    });
+    }, opts?.unchecked);
     return true;
   }, [write, real, load]);
 

@@ -32,7 +32,7 @@ const render = async (r: ApprovalRecord) => (await import("./approvalPdf.ts")).a
 /** Save bookkeeping on the request: no toast, no undo. Resolves when it reached the server. */
 const stamp = (ctx: Ctx, e: Expense, set: Partial<Expense>) => new Promise<boolean>((resolve) => {
   const prev = Object.fromEntries(Object.keys(set).map((k) => [k, (e as unknown as Record<string, unknown>)[k]]));
-  ctx.apply("Approval record", { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [] }, "admin", { final: true, quiet: true, onDone: resolve });
+  ctx.apply("Approval record", { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [] }, "admin", { final: true, quiet: true, unchecked: true, onDone: resolve });
 });
 
 /** Approve with the extras from the dialog. Live: final, then the record steps run. */

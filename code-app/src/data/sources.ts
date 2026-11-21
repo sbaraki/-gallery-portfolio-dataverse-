@@ -5,6 +5,7 @@
  * Override with ?source=dataverse or ?source=sample.
  */
 import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.js";
+import { dataSourcesInfo as connectorSourcesInfo } from "../../.power/schemas/appschemas/dataSourcesInfo";
 import type { Me, Role } from "../domain/access.ts";
 import samplePortfolio from "../../../app/data/portfolio.json";
 import { COLLECTIONS, normalizePortfolio, type Portfolio, type User } from "../domain/types.ts";
@@ -47,7 +48,8 @@ function dataverseSource(): Source {
       const [app, data] = await Promise.all([import("@microsoft/power-apps/app"), import("@microsoft/power-apps/data")]);
       sdk = {
         getContext: app.getContext as Sdk["getContext"],
-        client: data.getClient(DATA_SOURCES_INFO as Parameters<typeof data.getClient>[0]) as unknown as SdkClient
+        // The SDK keeps the first data-source list it is given, so it must include the connectors too (Outlook).
+        client: data.getClient({ ...connectorSourcesInfo, ...DATA_SOURCES_INFO } as Parameters<typeof data.getClient>[0]) as unknown as SdkClient
       };
     }
     await withTimeout(sdk.getContext(), HOST_TIMEOUT_MS, "Connecting to the Power Apps host");

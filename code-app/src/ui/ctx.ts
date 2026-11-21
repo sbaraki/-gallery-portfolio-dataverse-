@@ -42,7 +42,9 @@ export interface Ctx {
 }
 
 /** final: not undoable (an approval whose record is emailed). quiet: no toast (bookkeeping). onDone: whether it saved. */
-export interface ApplyOptions { final?: boolean; quiet?: boolean; onDone?(ok: boolean): void }
+/** `final`: no undo. `quiet`: no toast. `unchecked`: skip the "changed by someone else" check, for bookkeeping on a
+ *  row the app itself just changed outside the store (the approval PDF upload). */
+export interface ApplyOptions { final?: boolean; quiet?: boolean; unchecked?: boolean; onDone?(ok: boolean): void }
 
 export const saveText = (s: SaveState) =>
   s.kind === "saving" ? "Saving…" : s.kind === "saved" ? "All changes saved" : s.kind === "error" ? "Not saved" : "";
