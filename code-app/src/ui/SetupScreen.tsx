@@ -1,6 +1,6 @@
 /** Settings: Sites & galleries — where the museum's places are kept — the sites, the galleries in each, and the projects they host.
  *  Admins add and rename them and start projects in a gallery. Rules: domain/setup.ts. */
-import { Button, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
+import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
@@ -9,7 +9,8 @@ import { removeGallery, removeKeyDate, removeLocation } from "../domain/setup.ts
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import { projectView } from "../domain/project.ts";
 import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
-import { ProjectHealthPill, UndoLink, keyDateClass } from "./bits.tsx";
+import { FinishedSwitch, ProjectHealthPill, UndoLink, keyDateClass } from "./bits.tsx";
+import { isFinished } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ConfirmDialog, GalleryDialog, KeyDateDialog, LocationDialog, RenameTemplateDialog } from "./setupForms.tsx";
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
@@ -31,6 +32,15 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const [renaming, setRenaming] = useState<PlanTemplate>();
   const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
   const keyDates = useMemo(() => [...data.keyDates].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name)), [data.keyDates]);
+  // Key dates pile up year on year: upcoming (and current) by default, past ones a tab away, latest first.
+  const [kdWhen, setKdWhen] = useState<"upcoming" | "past">("upcoming");
+  const isPast = (k: KeyDate) => !!k.start && (k.end ?? k.start) < today;
+  const pastKeyDates = keyDates.filter(isPast).reverse();
+  const upcomingKeyDates = keyDates.filter((k) => !isPast(k));
+  const shownKeyDates = kdWhen === "past" ? pastKeyDates : upcomingKeyDates;
+  // Finished projects stay out of the site tables until asked for.
+  const [showFinished, setShowFinished] = useState(false);
+  const finishedCount = data.projects.filter(isFinished).length;
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const programmes = useMemo(() => new Map(data.projects.map((p) => [p.id, planProject(p, ix, today)])), [data, ix, today]);
   const views = useMemo(() => new Map(data.projects.map((p) => [p.id, projectView(data, p, today)])), [data, today]);
@@ -48,13 +58,14 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
           <h2 className="gp-page-sub">Sites &amp; galleries</h2>
           <p className="gp-page-meta">{plural(data.locations.length, "site")} · {plural(data.galleries.length, "gallery", "galleries")} · {plural(data.projects.length, "project")}</p>
         </div>
-        {admin && (
-          <div className="gp-page-pills">
+        <div className="gp-page-pills">
+          <FinishedSwitch count={finishedCount} on={showFinished} onChange={setShowFinished} />
+        {admin && (<>
             <Button icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
             <Button icon={<Add20Regular />} disabled={!data.locations.length} onClick={() => setGal({})}>New gallery</Button>
             <Button appearance="primary" icon={<Add20Regular />} disabled={!data.galleries.length} onClick={() => ctx.newProject()}>New project</Button>
-          </div>
-        )}
+        </>)}
+        </div>
       </header>
 
       {!data.locations.length && (
@@ -91,13 +102,18 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                 </TableRow></TableHeader>
                 <TableBody>
                   {galleries.flatMap((g) => {
-                    const projects = data.projects.filter((p) => p.galleryId === g.id).sort((a, b) => (a.opening ?? "9999").localeCompare(b.opening ?? "9999") || a.name.localeCompare(b.name));
+                    const all = data.projects.filter((p) => p.galleryId === g.id);
+                    const hidden = showFinished ? 0 : all.filter(isFinished).length;
+                    const projects = all.filter((p) => showFinished || !isFinished(p)).sort((a, b) => (a.opening ?? "9999").localeCompare(b.opening ?? "9999") || a.name.localeCompare(b.name));
                     return [
                       <TableRow key={g.id} className="gp-setup-gallery">
                         <TableCell colSpan={5}>
                           <div className="gp-setup-galhead">
                             <span className="gp-setup-galname">{g.name}</span>
-                            <span className="gp-muted gp-small">{projects.length ? plural(projects.length, "project") : "No projects"}</span>
+                            <span className="gp-muted gp-small">
+                              {projects.length ? plural(projects.length, "project") : hidden ? "No current projects" : "No projects"}
+                              {hidden > 0 && ` · ${hidden} finished`}
+                            </span>
                             <span className="gp-spacer" />
                             {admin && <>
                               <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
@@ -138,13 +154,15 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 
       <h2 className="gp-page-sub gp-settings-section" id="key-dates">Key dates</h2>
       <section className="gp-panel gp-panel-flush" aria-labelledby="key-dates">
-        {admin && (
-          <div className="gp-tabletools">
-            <span className="gp-spacer" />
-            <Button size="small" icon={<Add20Regular />} onClick={() => setKd("new")}>Key date</Button>
-          </div>
-        )}
-        {keyDates.length ? (
+        <div className="gp-tabletools">
+          <TabList size="small" selectedValue={kdWhen} onTabSelect={(_, d) => setKdWhen(d.value as "upcoming" | "past")} aria-label="Show">
+            <Tab value="upcoming">Upcoming ({upcomingKeyDates.length})</Tab>
+            <Tab value="past">Past ({pastKeyDates.length})</Tab>
+          </TabList>
+          <span className="gp-spacer" />
+          {admin && <Button size="small" icon={<Add20Regular />} onClick={() => setKd("new")}>Key date</Button>}
+        </div>
+        {shownKeyDates.length ? (
           <Table size="small" className="gp-table" aria-label="Key dates">
             <TableHeader><TableRow>
               <TableHeaderCell>Name</TableHeaderCell>
@@ -153,8 +171,8 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               <TableHeaderCell className="gp-col-actions"><span className="gp-sr">Actions</span></TableHeaderCell>
             </TableRow></TableHeader>
             <TableBody>
-              {keyDates.map((k) => (
-                <TableRow key={k.id} className={k.start && (k.end ?? k.start) < today ? "is-past" : undefined}>
+              {shownKeyDates.map((k) => (
+                <TableRow key={k.id}>
                   <TableCell><span className="gp-cell-main">{k.name}</span></TableCell>
                   <TableCell><span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[keyDateKind(k.type) ?? 0] ?? "Other"}</span></TableCell>
                   <TableCell>{k.start ? (k.end ? fmtRange(k.start, k.end) : fmtDay(k.start)) : <span className="gp-muted">No date</span>}</TableCell>
@@ -172,7 +190,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               ))}
             </TableBody>
           </Table>
-        ) : <p className="gp-empty">No key dates yet.</p>}
+        ) : <p className="gp-empty">{keyDates.length ? (kdWhen === "past" ? "No past key dates." : "Nothing coming up.") : "No key dates yet."}</p>}
       </section>
 
       <h2 className="gp-page-sub gp-settings-section" id="templates">Plan templates</h2>

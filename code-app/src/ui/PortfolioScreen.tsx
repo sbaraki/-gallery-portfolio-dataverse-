@@ -14,7 +14,10 @@ import type { Expense } from "../domain/types.ts";
 import { approvalLog, approve, keepsRecords } from "./approval.ts";
 import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
-import { BudgetMeter, HEALTH_RANK, HealthPill, ProjectHealthPill, UndoLink, worstHealth as worst, approveImpact, money, rowActivate } from "./bits.tsx";
+import {
+  BudgetMeter, FindBox, FinishedSwitch, HEALTH_RANK, HealthPill, ProjectHealthPill, ShowAll, UndoLink, worstHealth as worst, approveImpact, money, rowActivate, useShowAll
+} from "./bits.tsx";
+import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -35,6 +38,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const [dir, setDir] = useState<Dir>("asc");
   const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction; budget: Budget; project: string }>();
   const [raidAll, setRaidAll] = useState(false);
+  // Finished projects drop out of the table (not the totals) until asked for; long tables get a search box.
+  const [showFinished, setShowFinished] = useState(false);
+  const [search, setSearch] = useState("");
   const t = r.totals;
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
@@ -47,8 +53,23 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   };
   const switchView = (v: "projects" | "galleries") => { setView(v); setSort("health"); setDir("asc"); };
   const galleryOf = (id: string) => data.galleries.find((g) => g.id === id)?.name ?? "";
-  const projects = [...r.projects].sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId))));
-  const galleries = [...r.galleries].sort(sorter(sort, dir));
+  const siteOf = (galleryId: string) => data.locations.find((l) => l.id === data.galleries.find((g) => g.id === galleryId)?.locationId)?.name;
+  const finished = r.projects.filter((v) => isFinished(v.project)).length;
+  const projects = r.projects
+    .filter((v) => showFinished || !isFinished(v.project))
+    .filter((v) => matchesSearch(search, [v.project.name, galleryOf(v.project.galleryId), siteOf(v.project.galleryId)]))
+    .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId))));
+  const galleries = r.galleries.filter((g) => matchesSearch(search, [g.gallery.name, g.gallery.siteName])).sort(sorter(sort, dir));
+  const searchable = (view === "projects" ? r.projects.length : r.galleries.length) > SEARCH_FROM;
+  const [tableAll, onTableAll] = useShowAll(view, search, showFinished, sort, dir, ctx.filter);
+  const projectPage = pageOf(projects, tableAll, TABLE_PAGE);
+  const galleryPage = pageOf(galleries, tableAll, TABLE_PAGE);
+  // Queues: the oldest request first, so nothing waits forever; both show a few, then "Show all".
+  const approvals = [...r.approvals].sort((a, b) => (a.expense.submittedOn ?? a.expense.date ?? "").localeCompare(b.expense.submittedOn ?? b.expense.date ?? ""));
+  const [approvalsAll, onApprovalsAll] = useShowAll(ctx.filter);
+  const approvalPage = pageOf(approvals, approvalsAll, QUEUE_PAGE);
+  const [raidListAll, onRaidListAll] = useShowAll(raidAll, ctx.filter);
+  const raidPage = pageOf(raid, raidListAll, QUEUE_PAGE);
   const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.go({ view: "project", id, tab });
   const decide = (e: Expense, a: ApprovalAction, b: Budget, extras?: ApprovalExtras) => {
     const out = applyApproval(e, a, b, approvalLog(ctx, extras));
@@ -101,6 +122,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             <Tab value="projects">Projects ({projects.length})</Tab>
             <Tab value="galleries">Galleries ({galleries.length})</Tab>
           </TabList>
+          <span className="gp-spacer" />
+          {view === "projects" && <FinishedSwitch count={finished} on={showFinished} onChange={setShowFinished} />}
+          {(searchable || search) && <FindBox label={view === "projects" ? "Find a project" : "Find a gallery"} value={search} onChange={setSearch} />}
         </div>
         {view === "projects" ? (
           <Table size="small" aria-label="Projects" className="gp-table gp-table-flat">
@@ -115,7 +139,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
               {head("health", "Health", "gp-col-s")}
             </TableRow></TableHeader>
             <TableBody>
-              {projects.map((v) => {
+              {projectPage.shown.map((v) => {
                 const pr = v.project;
                 const b = v.budget;
                 return (
@@ -147,10 +171,16 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
               {head("health", "Health", "gp-col-s")}
             </TableRow></TableHeader>
             <TableBody>
-              {galleries.map((g) => <GalleryRow key={g.gallery.id} g={g} ctx={ctx} />)}
+              {galleryPage.shown.map((g) => <GalleryRow key={g.gallery.id} g={g} ctx={ctx} />)}
             </TableBody>
           </Table>
         )}
+        {(view === "projects" ? projects : galleries).length === 0 && (
+          <p className="gp-empty">{search ? "Nothing matches." : view === "projects" && finished ? "Every project here is finished." : "Nothing here."}</p>
+        )}
+        {view === "projects"
+          ? <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
+          : <ShowAll more={galleryPage.more} total={galleries.length} onShow={onTableAll} />}
       </section>
 
       <div className="gp-cols">
@@ -158,7 +188,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           <div className="gp-tabletools gp-queue-head"><h2>Approvals</h2><span className="gp-count">{r.approvals.length}</span></div>
           {!r.approvals.length && <p className="gp-empty">Nothing to approve.</p>}
           <ul className="gp-queue gp-queue-flat">
-            {r.approvals.map(({ expense: e, project }) => {
+            {approvalPage.shown.map(({ expense: e, project }) => {
               const acts = isAdmin ? approvalActions(e) : [];
               const pb = budgetOf(project.project.budget, project.expenses);
               const over = (e.amount ?? 0) > pb.remaining;
@@ -181,6 +211,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
               );
             })}
           </ul>
+          <ShowAll more={approvalPage.more} total={approvals.length} onShow={onApprovalsAll} />
         </section>
 
         <section className="gp-panel gp-panel-flush" id="gp-raid">
@@ -193,7 +224,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           </div>
           {!raid.length && <p className="gp-empty">{raidAll ? "Nothing open." : "No alerts."}</p>}
           <ul className="gp-queue gp-queue-flat">
-            {raid.map(({ item, project }) => {
+            {raidPage.shown.map(({ item, project }) => {
               const late = !!item.due && item.due < today;
               return (
                 <li key={item.id}>
@@ -210,6 +241,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
               );
             })}
           </ul>
+          <ShowAll more={raidPage.more} total={raid.length} onShow={onRaidListAll} />
         </section>
       </div>
       <footer className="gp-page-foot">

@@ -16,7 +16,8 @@ import {
 import { gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, HealthPill, UndoLink, money, rowActivate } from "./bits.tsx";
+import { BudgetMeter, FindBox, HealthPill, ShowAll, UndoLink, money, rowActivate, useShowAll } from "./bits.tsx";
+import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ExpenseDialog, ExpenseLineDialog, RaidDialog } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -201,17 +202,23 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
         {!alerts.length && !waiting.length && !view.late && <p className="gp-muted">All clear.</p>}
         <ul className="gp-attn">
           {view.late && <li><span className="gp-pill is-bad">Late</span><span>Past its end date ({fmtDay(view.project.end)})</span></li>}
-          {alerts.map((r) => (
+          {alerts.slice(0, QUEUE_PAGE).map((r) => (
             <li key={r.id}><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
               <button className="gp-link-btn" onClick={() => onRaid(r)}>{r.name}</button>
               <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0] + " priority"}</span></li>
           ))}
-          {waiting.map((e) => (
+          {waiting.slice(0, QUEUE_PAGE).map((e) => (
             <li key={e.id}><span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
               <button className="gp-link-btn" onClick={() => setTab("spending")}>{e.name}</button>
               <span className="gp-muted">{money(e.amount ?? 0)}</span></li>
           ))}
         </ul>
+        {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
+          <p className="gp-attn-more">
+            {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more RAID alerts</Link>}
+            {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more awaiting approval</Link>}
+          </p>
+        )}
       </section>
     </div>
   );
@@ -224,7 +231,12 @@ type RaidFilter = "open" | "alerts" | "closed" | "all";
 function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r: RaidItem | "new"): void }) {
   const { today } = ctx;
   const [filter, setFilter] = useState<RaidFilter>("open");
-  const rows = view.raid.filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r));
+  const [search, setSearch] = useState("");
+  const rows = view.raid
+    .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r))
+    .filter((r) => matchesSearch(search, [r.name, r.details, r.assignee, RAID_TYPE_LABEL[r.type ?? 100000000]]));
+  const [showAll, onShowAll] = useShowAll(filter, search);
+  const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   return (
     <section className="gp-panel gp-panel-flush">
       <div className="gp-tabletools">
@@ -235,6 +247,7 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
           <Tab value="all">All</Tab>
         </TabList>
         <span className="gp-spacer" />
+        {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
         <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member", view.project.id)}>New item</Button>
       </div>
       <Table size="small" aria-label="RAID log" className="gp-table">
@@ -246,7 +259,7 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
           <TableHeaderCell className="gp-col-s">Due</TableHeaderCell>
         </TableRow></TableHeader>
         <TableBody>
-          {rows.map((r) => {
+          {shown.map((r) => {
             const alert = isRaidAlert(r, today);
             return (
               <TableRow key={r.id} className={(alert ? "is-alert " : "") + (isOpenRaid(r) ? "" : "is-closed")} onClick={() => onEdit(r)}
@@ -264,7 +277,8 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
           })}
         </TableBody>
       </Table>
-      {!rows.length && <p className="gp-empty">{filter === "alerts" ? "No alerts." : "Nothing here."}</p>}
+      {!rows.length && <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No alerts." : "Nothing here."}</p>}
+      <ShowAll more={more} total={rows.length} onShow={onShowAll} />
     </section>
   );
 }

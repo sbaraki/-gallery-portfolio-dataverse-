@@ -1,6 +1,8 @@
 /** Small shared pieces. */
+import { Button, Input, Switch } from "@fluentui/react-components";
+import { Search20Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KeyDateType, keyDateKind } from "../domain/choices.ts";
 import type { GateAssessment } from "../domain/stageGate.ts";
 import type { ProjectView } from "../domain/project.ts";
@@ -110,4 +112,33 @@ export function approveImpact(amount: number, remaining: number, budget: number)
   if (amount > remaining) return `Only ${money(remaining)} left`;
   const committed = budget - remaining + amount;
   return `${money(committed)} of ${money(budget)} after this`;
+}
+
+/* ------------------------------------------------------------ long lists (domain/list.ts) */
+
+/** "Show all" state that resets whenever what the list shows changes (a filter, a search). */
+export function useShowAll(...resetOn: unknown[]): [boolean, () => void] {
+  const [all, setAll] = useState(false);
+  useEffect(() => setAll(false), resetOn);
+  return [all, () => setAll(true)];
+}
+
+/** The search box a long list gets (domain/list.ts SEARCH_FROM). */
+export function FindBox({ value, onChange, label }: { value: string; onChange(v: string): void; label: string }) {
+  return (
+    <Input className="gp-findbox" size="small" contentBefore={<Search20Regular />} placeholder={label} aria-label={label}
+      value={value} onChange={(_, d) => onChange(d.value)} />
+  );
+}
+
+/** "Show all N" under a list that holds rows back. */
+export function ShowAll({ more, total, onShow }: { more: number; total: number; onShow(): void }) {
+  if (more <= 0) return null;
+  return <div className="gp-showmore"><Button appearance="subtle" size="small" onClick={onShow}>Show all {total}</Button></div>;
+}
+
+/** The switch that brings finished (Complete) projects back into a list. Hidden when there are none. */
+export function FinishedSwitch({ count, on, onChange }: { count: number; on: boolean; onChange(on: boolean): void }) {
+  if (!count) return null;
+  return <Switch className="gp-finished-switch" checked={on} onChange={(_, d) => onChange(d.checked)} label={`Show finished (${count})`} />;
 }

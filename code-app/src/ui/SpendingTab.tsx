@@ -2,10 +2,10 @@
  *  first). Everything else about a request — its details, the approval and record, its expenses — opens in a side
  *  panel, so dozens of requests and expenses stay readable. List rules: domain/project.ts spendRows. */
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Input, Tab, TabList,
+  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, Dismiss20Regular, DocumentPdf20Regular, Search20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add20Regular, Dismiss20Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -16,16 +16,13 @@ import {
 import { APPROVALS_INBOX, hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
 import type { Expense, ExpenseLine } from "../domain/types.ts";
 import { approvalLog, approve, downloadRecord, keepsRecords, runRecord } from "./approval.ts";
-import { BudgetMeter, HealthPill, approveImpact, money, rowActivate } from "./bits.tsx";
+import { BudgetMeter, FindBox, HealthPill, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
+import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
-
-/** Past this many requests the list gets a search box, and shows this many before "Show all". */
-const SEARCH_FROM = 8;
-const PAGE = 25;
 
 const category = (e: Expense) => BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "";
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
@@ -39,12 +36,12 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
   const counts = spendCounts(view.expenses);
   const [filter, setFilter] = useState<SpendFilter>("all");
   const [search, setSearch] = useState("");
-  const [showAll, setShowAll] = useState(false);
   const [openId, setOpenId] = useState<string>();
   const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
   const isAdmin = ctx.can("admin");
   const rows = useMemo(() => spendRows(view.expenses, filter, search, category), [view.expenses, filter, search]);
-  const shown = showAll ? rows : rows.slice(0, PAGE);
+  const [showAll, onShowAll] = useShowAll(filter, search);
+  const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const opened = view.expenses.find((e) => e.id === openId);
   useEffect(() => { if (openId && !opened) setOpenId(undefined); }, [openId, opened]);
 
@@ -75,7 +72,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
       </section>
       <section className="gp-panel gp-panel-flush">
         <div className="gp-tabletools">
-          <TabList size="small" selectedValue={filter} onTabSelect={(_, d) => { setFilter(d.value as SpendFilter); setShowAll(false); }} aria-label="Show">
+          <TabList size="small" selectedValue={filter} onTabSelect={(_, d) => setFilter(d.value as SpendFilter)} aria-label="Show">
             <Tab value="all">All ({counts.all})</Tab>
             <Tab value="awaiting">Awaiting approval ({counts.awaiting})</Tab>
             <Tab value="approved">Approved ({counts.approved})</Tab>
@@ -83,8 +80,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
           </TabList>
           <span className="gp-spacer" />
           {view.expenses.length > SEARCH_FROM && (
-            <Input className="gp-spend-search" size="small" contentBefore={<Search20Regular />} placeholder="Find a request"
-              aria-label="Find a request" value={search} onChange={(_, d) => { setSearch(d.value); setShowAll(false); }} />
+            <FindBox label="Find a request" value={search} onChange={setSearch} />
           )}
           <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member", view.project.id)}>New request</Button>
         </div>
@@ -144,9 +140,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
         </Table>
         {!view.expenses.length && <p className="gp-empty">No requests yet.</p>}
         {view.expenses.length > 0 && !rows.length && <p className="gp-empty">{search ? "No request matches." : "Nothing here."}</p>}
-        {rows.length > shown.length && (
-          <div className="gp-showmore"><Button appearance="subtle" onClick={() => setShowAll(true)}>Show all {rows.length}</Button></div>
-        )}
+        <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
       {opened && (
         <RequestPanel ctx={ctx} view={view} e={opened} onClose={() => setOpenId(undefined)}

@@ -572,7 +572,10 @@ body { background: #faf9f8; }
 .gp-spend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .gp-table-spend .gp-cell-main { min-width: 0; }
 .gp-table-spend tr.is-selected td { background: var(--gp-selected); }
-.gp-spend-search { width: 200px; }
+.gp-findbox { width: 200px; }
+.gp-attn-more { display: flex; gap: 16px; margin: 8px 0 0; font-size: 13px; }
+.gp-finished-switch { font-size: 13px; }
+.gp-finished-switch label { color: var(--gp-text2); }
 .gp-record-flag { color: var(--colorPaletteDarkOrangeForeground1); margin-left: 6px; vertical-align: -3px; }
 .gp-actions-cell-wrap { text-align: right; }
 .gp-showmore { display: flex; justify-content: center; padding: 8px; border-top: 1px solid var(--gp-line-soft); }
