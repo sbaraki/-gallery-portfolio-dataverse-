@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.js";
+import { DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, storedFileName, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.js";
 import { normalizeData, validateData, buildRows } from "../../app/src/model.js";
 
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
@@ -296,4 +296,16 @@ test("expenses read the template columns, the people as lookups, and the day the
   assert.equal(p.expenses[0].approvedOn, "2026-11-20T18:00:00Z");
   assert.equal(p.expenses[0].submittedOn, "2026-11-18");
   assert.deepEqual(toDataverse("expenses", { approvedById: "u-9" }), { "muse_ApprovedBy@odata.bind": "/systemusers(u-9)" });
+});
+
+test("saved files get a plain name: Dataverse takes it in a header that refuses '–' and '·'", async () => {
+  const name = "Approval – 408 special exhibition – Conservation treatment · three works – 2026-11-21.pdf";
+  const plain = storedFileName(name);
+  assert.equal(plain, "Approval - 408 special exhibition - Conservation treatment - three works - 2026-11-21.pdf");
+  assert.match(plain, /^[\x20-\x7e]+$/);
+  assert.equal(storedFileName("Musée façade.pdf"), "Musee facade.pdf");
+  let uploaded;
+  const client = { uploadFileToRecord: async (...a) => { uploaded = a; return { success: true }; } };
+  await createDataverseAdapter(client).saveFile("expenses", "e1", "muse_approvalrecord", name, new Uint8Array([1]));
+  assert.equal(uploaded[3], plain);
 });

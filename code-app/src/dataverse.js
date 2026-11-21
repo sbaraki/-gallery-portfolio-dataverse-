@@ -173,6 +173,16 @@ const first = (err) => (Array.isArray(err) ? err[0] : err);
 const statusOf = (err) => { const e = first(err); return e?.status ?? e?.statusCode ?? e?.response?.status; };
 
 /** Dataverse's "missing privilege" errors, however the host reports them. */
+/** Dataverse takes a file's name in an HTTP header, which only carries plain characters: "–" or "·" fail the upload.
+ *  Dashes and dots become "-", accents are dropped, anything else outside printable ASCII goes. */
+export function storedFileName(name) {
+  return String(name)
+    .replace(/[‐-―−·•]/g, "-")
+    .normalize("NFKD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^\x20-\x7e]/g, "")
+    .replace(/\s+/g, " ").trim() || "file";
+}
+
 export function isAccessDenied(err) {
   const e = first(err);
   const s = statusOf(err);
@@ -368,7 +378,8 @@ export function createDataverseAdapter(client, { timeoutMs = 90000, before, slee
     async saveFile(collection, recordId, column, fileName, data) {
       await ready();
       if (!client.uploadFileToRecord) throw new Error("This version of Power Apps can't save files.");
-      await call(() => client.uploadFileToRecord(WRITE_MAP[collection].table, recordId, column, fileName, data), { what: "Saving " + fileName, timeoutMs, write: true, sleep });
+      const stored = storedFileName(fileName);
+      await call(() => client.uploadFileToRecord(WRITE_MAP[collection].table, recordId, column, stored, data), { what: "Saving the file", timeoutMs, write: true, sleep });
     },
     async readFile(collection, recordId, column) {
       await ready();
