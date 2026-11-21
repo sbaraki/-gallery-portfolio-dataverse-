@@ -57,13 +57,15 @@ const hash8 = (s: string) => {
   return h.toString(16).padStart(8, "0");
 };
 
-/** "EXP-3F2A9C1B": short, stable, from the row id, so replies can be matched without a column for it. */
-export function requestRef(e: Pick<Expense, "id">): string {
+/** The request's reference, as stored (HOCKEY-FY26-27-004). A request raised before references were stored uses
+ *  "EXP-3F2A9C1B": short, stable, from the row id, so its emails already sent still match. */
+export function requestRef(e: Pick<Expense, "id"> & { reference?: string }): string {
+  if (e.reference?.trim()) return e.reference.trim();
   const hex = e.id.toLowerCase();
   const head = /^[0-9a-f]{8}-/.test(hex) ? hex.slice(0, 8) : hash8(hex);
   return "EXP-" + head.toUpperCase();
 }
-export const refTag = (e: Pick<Expense, "id">) => `[${requestRef(e)}]`;
+export const refTag = (e: Pick<Expense, "id"> & { reference?: string }) => `[${requestRef(e)}]`;
 
 /* ------------------------------------------------------------------ step 2: the PM sends it to the EO */
 
@@ -118,8 +120,9 @@ export function eoMessages(msgs: MailSummary[], { eoEmail, sentAt }: { eoEmail: 
 
 /** The EO's replies to this request: from the EO, after the send, carrying the reference. Newest first. */
 export function matchReplies(msgs: MailSummary[], { ref, eoEmail, sentAt }: { ref: string; eoEmail: string; sentAt?: string }): MailSummary[] {
-  const r = ref.toLowerCase();
-  return eoMessages(msgs, { eoEmail, sentAt }).filter((m) => m.subject.toLowerCase().includes(r));
+  // The reference whole, not as the start of a longer one (…-004 must not match …-0041).
+  const r = new RegExp(ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![0-9A-Za-z])", "i");
+  return eoMessages(msgs, { eoEmail, sentAt }).filter((m) => r.test(m.subject));
 }
 
 /** The reply's own words: its preview up to where the quoted chain starts. */

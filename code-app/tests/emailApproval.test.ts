@@ -44,6 +44,7 @@ test("reference: short, stable, from a GUID or hashed from any other id", () => 
   assert.equal(requestRef({ id: "exp-hockey-1" }), requestRef({ id: "exp-hockey-1" }));
   assert.match(requestRef({ id: "exp-hockey-1" }), /^EXP-[0-9A-F]{8}$/);
   assert.notEqual(requestRef({ id: "exp-hockey-1" }), requestRef({ id: "exp-hockey-2" }));
+  assert.equal(requestRef({ id: "exp-hockey-1", reference: "HOCKEY-FY26-27-004" }), "HOCKEY-FY26-27-004", "a stored reference wins");
 });
 
 test("stages and actions: To vet → Send to EO; With EO → Record approval; direct keeps Approve", () => {
@@ -165,4 +166,11 @@ test("the EO is picked from the user list: people with an address, found by name
   const page = eoChoices(many, "person");
   assert.equal(page.shown.length, 50);
   assert.equal(page.more, 10, "the rest wait for more typing");
+});
+
+test("replies match the whole reference, not a longer one that starts with it", () => {
+  const msg = (subject: string) => ({ id: subject, from: "michael.thome@gov.ab.ca", subject, receivedAt: "2026-11-19T10:00:00Z", preview: "" });
+  const opts = { ref: "HOCKEY-FY26-27-100", eoEmail: "michael.thome@gov.ab.ca" };
+  const found = matchReplies([msg("RE: FOR APPROVAL - Hockey - Crates [HOCKEY-FY26-27-100]"), msg("RE: FOR APPROVAL - Hockey - Lights [HOCKEY-FY26-27-1000]")], opts);
+  assert.deepEqual(found.map((m) => m.id), ["RE: FOR APPROVAL - Hockey - Crates [HOCKEY-FY26-27-100]"]);
 });

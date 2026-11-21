@@ -68,11 +68,16 @@ export async function sendMail(m: OutgoingMail): Promise<void> {
 export interface MailQuery { search?: string; from?: string; top?: number }
 
 /** Search the signed-in user's Inbox. A search query goes to Outlook's own search, which covers the whole folder
- *  (the sender filter alone only looks at the newest 250 messages). */
+ *  (the sender filter alone only looks at the newest 250 messages). The connector puts the query in quotes itself:
+ *  quoting it again made Outlook refuse it ("An identifier was expected at position 0"). If Outlook still refuses a
+ *  search and a sender is given, the sender's newest messages are read instead; the caller matches the subject. */
 export async function searchMail(q: MailQuery): Promise<MailSummary[]> {
-  const r = await Office365OutlookService.GetEmailsV3(
-    "Inbox", undefined, undefined, undefined, q.search ? undefined : q.from, undefined, false, undefined, false, false,
-    undefined, false, q.search ? `"${q.search.replace(/"/g, "")}"` : undefined, q.top ?? 25);
+  const get = (search?: string) => Office365OutlookService.GetEmailsV3(
+    "Inbox", undefined, undefined, undefined, search ? undefined : q.from, undefined, false, undefined, false, false,
+    undefined, false, search, search ? q.top ?? 25 : Math.max(q.top ?? 25, 50));
+  const term = q.search?.replace(/["\\]/g, "").trim() || undefined;
+  let r = await get(term);
+  if (!r.success && term && q.from) r = await get(undefined);
   if (!r.success) throw new Error("Couldn't search your mailbox: " + why(r));
   return (r.data?.value ?? []).filter((m) => m.id).map((m) => ({
     id: m.id!, from: m.from ?? "", subject: m.subject ?? "", receivedAt: m.receivedDateTime ?? "", preview: m.bodyPreview ?? ""

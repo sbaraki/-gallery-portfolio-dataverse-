@@ -37,10 +37,10 @@ export const TABLES = {
   projects: { entity: "muse_project", set: "muse_projects", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed project)",
     fields: { type: ["muse_projecttype", "int"], status: ["muse_status", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"],
       progress: ["muse_progress", "int"], budget: ["muse_budgetapproved", "num"], opening: ["muse_opening", "date"], closing: ["muse_closing", "date"],
-      libraryUrl: ["muse_documentlibraryurl", "text"] },
+      libraryUrl: ["muse_documentlibraryurl", "text"], code: ["muse_projectcode", "text"] },
     lookups: { galleryId: ["muse_GalleryId", "galleries", "drop"] },
-    // The SharePoint library link (backlog 2.1): an environment whose schema predates it still loads.
-    optional: ["libraryUrl"] },
+    // The SharePoint library link (backlog 2.1) and the project code: an environment whose schema predates them still loads.
+    optional: ["libraryUrl", "code"] },
   phases: { entity: "muse_phase", set: "muse_phases", order: ["muse_sequence asc", "muse_start asc"], unnamed: "(unnamed phase)",
     fields: { type: ["muse_phasetype", "int"], sequence: ["muse_sequence", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"], status: ["muse_status", "int"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
@@ -67,13 +67,14 @@ export const TABLES = {
       paymentMethod: ["muse_paymentmethod", "int"], sourceOfFunds: ["muse_sourceoffunds", "text"], approvedOn: ["muse_approvedon", "text"],
       budgetReference: ["muse_budgetreference", "text"], decisionNote: ["muse_decisionnote", "text"], approvalCc: ["muse_approvalcc", "text"],
       recordStatus: ["muse_approvalrecordstatus", "int"], recordSentAt: ["muse_recordsentat", "text"], fiscalYear: ["muse_fiscalyear", "int"],
-      sentToEoAt: ["muse_senttoeoat", "text"], eoReplyId: ["muse_eoreplyid", "text"], recordedBy: ["muse_recordedby", "text"] },
+      sentToEoAt: ["muse_senttoeoat", "text"], eoReplyId: ["muse_eoreplyid", "text"], recordedBy: ["muse_recordedby", "text"],
+      reference: ["muse_requestreference", "text"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"] },
     /** When the row was created: the day the request was first submitted, for the approval record. */
     created: "submittedOn",
     // The approval template's columns (docs/backlog.md 1.2): an environment whose schema predates them still loads.
     optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById", "fiscalYear",
-      "sentToEoAt", "eoReplyId", "recordedBy"] },
+      "sentToEoAt", "eoReplyId", "recordedBy", "reference"] },
   expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",
     fields: { amount: ["muse_lineamount", "num"], date: ["muse_expensedate", "date"], vendor: ["muse_vendor", "text"], reference: ["muse_reference", "text"], notes: ["muse_notes", "text"], assignee: ["muse_assignee", "text"],
       fiscalYear: ["muse_fiscalyear", "int"] },

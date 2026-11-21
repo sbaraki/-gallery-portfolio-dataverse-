@@ -5,7 +5,7 @@ import {
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
-import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid } from "../domain/project.ts";
+import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import { recordMoment, resolveCc } from "../domain/approvalRecord.ts";
 import { replyGist, replyHint, type MailSummary } from "../domain/emailApproval.ts";
@@ -103,9 +103,11 @@ export function RaidDialog({ item, projectId, users, me, onCancel, onSave }: {
 }
 
 /** A spending request in the approval template's words and order: Title, Total cost, Payment method, Source of funds
- *  (IO), Rationale, Owner, Category. Vendor and Needed by are optional extras after them. */
-export function ExpenseDialog({ expense, projectId, today, remaining, users, me, meId, onCancel, onSave }: {
+ *  (optional, often known only after approval), Rationale, Owner, Category. Vendor is an optional extra after them. */
+export function ExpenseDialog({ expense, projectId, today, remaining, users, me, meId, refFor, onCancel, onSave }: {
   expense?: Expense; projectId: string; today: ISODay; remaining: number; users: User[]; me?: string; meId?: string;
+  /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
+  refFor?(fiscalYear: number): string;
   onCancel(): void; onSave(label: string, c: Changes): void;
 }) {
   const [name, setName] = useState(expense?.name ?? "");
@@ -116,16 +118,17 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
   const [owner, setOwner] = useState(expense?.assignee ?? me ?? "");
   const [line, setLine] = useState<number | undefined>(expense?.budgetLine);
   const [vendor, setVendor] = useState(expense?.vendor ?? "");
-  const [date, setDate] = useState(expense?.date ?? today);
-  const [fy, setFy] = useFiscalYear(expense?.fiscalYear, date, today);
+  // No "Needed by" any more: an older request keeps the date it has; the fiscal year starts from it, else today.
+  const date = expense?.date;
+  const [fy, setFy] = useFiscalYear(expense?.fiscalYear, date ?? "", today);
   const [tried, setTried] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const ownerId = users.find((u) => u.name === owner)?.id ?? (owner === expense?.assignee ? expense?.ownerId : undefined);
   const out = useMemo(() => saveExpense(expense, projectId, {
     name, amount: n, paymentMethod: method, sourceOfFunds: io, justification: why, assignee: owner, ownerId, budgetLine: line, vendor, date,
-    fiscalYear: fy, requestedById: meId
-  }, () => tempId("exp")), [expense, projectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId]);
+    fiscalYear: fy, requestedById: meId, reference: expense ? undefined : refFor?.(fy)
+  }, () => tempId("exp")), [expense, projectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId, refFor]);
   const over = n > 0 && n > remaining;
   // A retired category stays visible on the request that already has it; new picks come from the current list.
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
@@ -144,17 +147,16 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
                 </Field>
                 <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
               </div>
-              <Field label="Source of funds (IO)" required>
-                <Input value={io} onChange={(_, d) => setIo(d.value)} contentBefore="IO:" inputMode="numeric" />
+              <Field label="Source of funds" hint="An IO number or other funding. Leave blank if it isn't known yet.">
+                <Input value={io} onChange={(_, d) => setIo(d.value)} />
               </Field>
               <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
               <div className="gp-two">
                 <AssigneeField users={users} me={me} value={owner} onChange={setOwner} label="Owner" />
                 <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} order={categories} onChange={setLine} required />
               </div>
-              <div className="gp-three">
+              <div className="gp-two">
                 <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
-                <Field label="Needed by"><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
                 <FiscalYearField value={fy} today={today} onChange={setFy} />
               </div>
               {!out.ok && (tried || !!expense) && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
@@ -162,6 +164,33 @@ export function ExpenseDialog({ expense, projectId, today, remaining, users, me,
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
               <Button appearance="primary" type="submit">{expense ? "Save" : "Submit request"}</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/** Add or change a request's source of funds, at any stage: it often arrives after the approval. */
+export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; onCancel(): void; onSave(label: string, c: Changes): void }) {
+  const [value, setValue] = useState(expense.sourceOfFunds ?? "");
+  useReturnFocus();
+  const out = setSourceOfFunds(expense, value);
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={(e) => { e.preventDefault(); if (out.ok) onSave("Source of funds saved", out); else onCancel(); }}>
+          <DialogBody>
+            <DialogTitle>Source of funds</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <Field label={expense.name} hint="An IO number or other funding. Leave blank to clear it.">
+                <Input value={value} onChange={(_, d) => setValue(d.value)} autoFocus />
+              </Field>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel}>Cancel</Button>
+              <Button appearance="primary" type="submit">Save</Button>
             </DialogActions>
           </DialogBody>
         </form>

@@ -40,6 +40,12 @@ test("the record follows the template: approval block, then the request TITLE â€
   assert.equal(r.classification, "Protected A");
 });
 
+test("the record shows other funding as typed, and a missing source of funds as to be confirmed", () => {
+  const funds = (v?: string) => buildApprovalRecord({ expense: { ...approved, sourceOfFunds: v }, project: "Hockey", users }).request.lines.find((l) => l.label === "SOURCE OF FUNDS")!.value;
+  assert.equal(funds("Heritage grant 2026"), "Heritage grant 2026");
+  assert.equal(funds(undefined), "To be confirmed");
+});
+
 test("a request that records its fiscal year shows it after the source of funds", () => {
   const r = buildApprovalRecord({ expense: { ...approved, fiscalYear: 2026 }, project: "Hockey", users });
   assert.deepEqual(r.request.lines.slice(3, 5), [{ label: "SOURCE OF FUNDS", value: "IO: 1009093" }, { label: "FISCAL YEAR", value: "FY 2026-27" }]);

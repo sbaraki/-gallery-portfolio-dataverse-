@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, lineYear, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, lineYear, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type ApprovalAction, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { APPROVALS_INBOX, hasRecord, nextRecordStep, recordMoment } from "../domain/approvalRecord.ts";
@@ -22,7 +22,7 @@ import { useReplies, type ReplyState } from "./useReplies.ts";
 import { BudgetMeter, FindBox, HealthPill, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
+import { ApproveDialog, FundsDialog, type ApprovalExtras } from "./forms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
@@ -197,7 +197,9 @@ function RequestPanel({ ctx, view, e, route, reply, onRecheck, onClose, onDecide
   const isAdmin = ctx.can("admin");
   const actions = isAdmin ? approvalActions(e, route) : [];
   const days = waitingDays(e, ctx.today);
-  const editable = (st === "submitted" || st === "returned") && ctx.can("member", view.project.id);
+  const member = ctx.can("member", view.project.id);
+  const editable = (st === "submitted" || st === "returned") && member;
+  const [funds, setFunds] = useState(false);
   const logging = canLogExpenses(e) && ctx.can("member", view.project.id);
   const lines = requestLines(e, ctx.data.expenseLines);
   const trouble = isAdmin ? recordTrouble(e) : undefined;
@@ -228,13 +230,19 @@ function RequestPanel({ ctx, view, e, route, reply, onRecheck, onClose, onDecide
 
         <h3 className="gp-request-h">Request</h3>
         <dl className="gp-request-facts">
+          {fact("Reference", requestRef(e))}
           {fact("Owner", e.assignee)}
           {fact("Category", category(e))}
           {fact("Vendor", e.vendor)}
           {fact("Payment", PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1])}
-          {fact("Source of funds (IO)", e.sourceOfFunds)}
+          {member && (
+            <div><dt>Source of funds</dt><dd>
+              {fundsLabel(e.sourceOfFunds) ?? <span className="gp-muted">Not known yet</span>}{" "}
+              <Button appearance="transparent" size="small" onClick={() => setFunds(true)}>{e.sourceOfFunds ? "Change" : "Add"}</Button>
+            </dd></div>
+          )}
+          {!member && fact("Source of funds", fundsLabel(e.sourceOfFunds))}
           {fact("Fiscal year", fiscalLabel(requestYear(e, ctx.today)))}
-          {fact("Needed by", e.date ? fmtDay(e.date, true) : undefined)}
           {fact("Submitted", e.submittedOn ? fmtDay(e.submittedOn, true) : undefined)}
         </dl>
         {e.justification && <p className="gp-request-why">{e.justification}</p>}
@@ -246,7 +254,6 @@ function RequestPanel({ ctx, view, e, route, reply, onRecheck, onClose, onDecide
               {fact("Sent to", route === "email" ? eoNameOf(ctx) : undefined)}
               {fact("Sent", e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined)}
               {fact("Waiting", days !== undefined ? `${days} day${days === 1 ? "" : "s"}` : undefined)}
-              {fact("Reference", requestRef(e))}
             </dl>
             {isAdmin && route === "email" && (
               <div className="gp-reply-status">
@@ -321,6 +328,8 @@ function RequestPanel({ ctx, view, e, route, reply, onRecheck, onClose, onDecide
           </>
         )}
       </DrawerBody>
+      {funds && <FundsDialog expense={e} onCancel={() => setFunds(false)}
+        onSave={(l, c) => { ctx.apply(l, c, "member"); setFunds(false); }} />}
     </Drawer>
   );
 }

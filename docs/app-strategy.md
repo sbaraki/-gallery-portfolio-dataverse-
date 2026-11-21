@@ -117,7 +117,7 @@ EO keeps working in Outlook and never opens the app. A manual upload step was re
 | Step | Who | What happens | Status |
 |---|---|---|---|
 | 1. Submit | Team member | Raises the request in the app (replaces the MS Form). | Submitted ("To vet") |
-| 2. Vet | PM (admin) | Checks it against the budget (the commitment meter shows the impact), then **Send to EO**. The app sends the "FOR APPROVAL" email **as the PM**, to the EO, CC the shared mailbox. The subject carries the request reference, e.g. `[EXP-3F2A9C1B]`. | With EO |
+| 2. Vet | PM (admin) | Checks it against the budget (the commitment meter shows the impact), then **Send to EO**. The app sends the "FOR APPROVAL" email **as the PM**, to the EO, CC the shared mailbox. The subject carries the request reference, e.g. `[HOCKEY-FY26-27-004]` (project code, fiscal year, a number counting up; older requests `[EXP-3F2A9C1B]`). | With EO |
 | 3. Approve | EO | Replies in Outlook, as today. | With EO |
 | 4. Find the reply | App | Searches the **PM's own mailbox** for the reference, keeping only mail from the EO received after the send. The request then shows the reply's first lines. If the EO started a new email instead of replying, **Pick the reply** lists the EO's recent emails. | With EO · reply found |
 | 5. Record | PM | Reads the reply, then **Record approval** (or **Return**, if the EO declined). The PM confirms because replies can carry conditions ("approved, cap at $500"). | Approved |

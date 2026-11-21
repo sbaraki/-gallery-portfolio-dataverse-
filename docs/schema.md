@@ -78,6 +78,7 @@ projects over time, and each project carries its own run — or, for permanents,
 | muse_opening | Date only | Exhibitions: first public day. Permanents: the opening milestone. The schedule never moves it; a late last gate shows as an opening risk |
 | muse_closing | Date only | Exhibitions: last public day. Empty for permanents, which run indefinitely after opening |
 | muse_documentlibraryurl | String (1000) | The project's SharePoint library on the exhibitions site. An admin pastes it in Edit details; the app trims it to the library and refuses sharing links, lists and other sites. The project's **Files** button opens it |
+| muse_projectcode | String (20) | Short code that starts each spending request's reference (e.g. HOCKEY). Admins set it in Edit details; empty uses the first word of the name. Unique across projects (app check) |
 
 ### muse_phase — one development phase of a project
 | Column | Type | Notes |
@@ -148,9 +149,10 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 
 ### muse_expense — a spend request against a project budget
 
-Fields follow the museum's approval template (docs/backlog.md): TITLE, TOTAL COST, PAYMENT METHOD, SOURCE OF FUNDS (IO),
-RATIONALE, OWNER, CATEGORY. Payment method, source of funds, owner and category are required on **new** requests by the
-app (`saveExpense`); Dataverse keeps them optional so older rows load.
+Fields follow the museum's approval template (docs/backlog.md): TITLE, TOTAL COST, PAYMENT METHOD, SOURCE OF FUNDS,
+RATIONALE, OWNER, CATEGORY. Payment method, owner and category are required on **new** requests by the app
+(`saveExpense`); Dataverse keeps them optional so older rows load. Source of funds is optional: it often arrives after
+approval, and it can be added or changed at any stage, approved included (`setSourceOfFunds`).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -158,14 +160,15 @@ app (`saveExpense`); Dataverse keeps them optional so older rows load.
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
 | muse_amount | Currency | TOTAL COST ("spend up to") |
 | muse_paymentmethod | Choice | PAYMENT METHOD: PO (100000000) · P-Card (100000001) |
-| muse_sourceoffunds | String (100) | SOURCE OF FUNDS: the IO number as typed (shown as "IO: <number>") |
+| muse_requestreference | String (40) | The reference, e.g. `HOCKEY-FY26-27-004`: project code, fiscal year, a number counting up from 001 (`nextReference`). Given once, when raised; never renumbered. Older rows are empty and use `EXP-<8 hex>` from the row id |
+| muse_sourceoffunds | String (100) | SOURCE OF FUNDS, optional: an IO number or other funding as typed (a bare number is shown as "IO: <number>"; empty is "To be confirmed" on the record) |
 | muse_justification | Memo | RATIONALE |
 | muse_assignee | String (100) | OWNER: display name. Not the submitter |
 | muse_spendowner | Lookup → systemuser | OWNER as a directory user, when picked from the directory |
 | muse_budgetline | Choice | CATEGORY (see muse_budgetline below) |
 | muse_requestedby | Lookup → systemuser | Who submitted it: the signed-in user, stamped on create |
 | muse_vendor | String (100) | Optional |
-| muse_expensedate | Date only | Needed by (optional) |
+| muse_expensedate | Date only | Was "Needed by"; no longer asked for (2026-11-21). Older rows keep it |
 | muse_expensestatus | Choice | Submitted ("To vet") / With EO (100000001, was "In review") / Approved / Returned |
 | muse_approvalstep | Whole number | 0 Returned · 1 Submitted · 2 Approved. (The legacy standalone app wrote a longer 0-4 curator/director route.) |
 | muse_decisiondate | Date only | Approval: the day an admin approved it |

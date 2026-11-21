@@ -56,6 +56,8 @@ export interface Project {
   closing?: ISODay;
   /** The project's SharePoint document library on the exhibitions site (domain/setup.ts parseLibraryUrl). */
   libraryUrl?: string;
+  /** A short code for references, e.g. HOCKEY (domain/project.ts projectCode). Empty: suggested from the name. */
+  code?: string;
 }
 
 /** A user from the environment's directory (M365: Dataverse systemusers in live mode). */
@@ -91,6 +93,9 @@ export interface Expense {
   budgetReference?: string; decisionNote?: string; approvalCc?: string;
   /** The day the request was first raised (the row's created date; read-only). */
   submittedOn?: ISODay;
+  /** Its reference, e.g. HOCKEY-FY26-27-004: given once, when it's raised (domain/project.ts nextReference).
+   *  Requests raised before it was kept have none and use the older EXP-… reference. */
+  reference?: string;
   /** The approval record's progress (ApprovalRecordStatus) and when its email went. */
   recordStatus?: number; recordSentAt?: string;
   /** The fiscal year the request is budgeted in, by the calendar year it starts (2026 = FY 2026-27). */

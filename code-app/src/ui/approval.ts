@@ -89,7 +89,7 @@ export async function findReplies(ctx: Ctx, e: Expense): Promise<MailSummary[]> 
   const eo = eoEmailOf(ctx), mail = ctx.source.mail;
   if (!eo || !mail?.search) return [];
   const ref = requestRef(e);
-  return matchReplies(await mail.search({ search: ref, top: 25 }), { ref, eoEmail: eo, sentAt: e.sentToEoAt });
+  return matchReplies(await mail.search({ search: ref, from: eo, top: 25 }), { ref, eoEmail: eo, sentAt: e.sentToEoAt });
 }
 
 /** The fallback: any recent email from the EO since the request went, for "Pick the reply". */

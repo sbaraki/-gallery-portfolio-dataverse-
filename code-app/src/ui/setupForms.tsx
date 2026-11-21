@@ -1,5 +1,6 @@
 /** Setup dialogs: new project (optionally from a plan template), project details, phases, gates, sites and galleries.
  *  The rules (domain/setup.ts, domain/stageGate.ts) decide; these dialogs show their refusals and warnings live. */
+import { nextReference, suggestCode, cleanCode } from "../domain/project.ts";
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
   MessageBarBody, Option, OptionGroup, Textarea
@@ -9,7 +10,7 @@ import { tempId } from "../data/store.ts";
 import {
   KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
+import { fiscalYearOf, fmtDay, fmtRange } from "../domain/dates.ts";
 import {
   addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl, EXHIBITIONS_SITE
 } from "../domain/setup.ts";
@@ -233,13 +234,14 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
   const [opening, setOpening] = useState(project.opening ?? "");
   const [closing, setClosing] = useState(project.closing ?? "");
   const [library, setLibrary] = useState(project.libraryUrl ?? "");
+  const [code, setCode] = useState(project.code ?? "");
   const [tried, setTried] = useState(false);
   const [deleting, setDeleting] = useState(false);
   useReturnFocus();
   const out = saveProjectDetails(project, {
     name, galleryId: gallery, type, status, budget: num(budget), progress: num(progress),
     opening: opening || undefined, closing: type === ProjectType.Permanent ? undefined : closing || undefined,
-    libraryUrl: library
+    libraryUrl: library, code
   }, data);
   const lib = parseLibraryUrl(library);
   const del = useMemo(() => removeProject(project, data), [project, data]);
@@ -274,6 +276,9 @@ export function ProjectDetailsDialog({ ctx, project, onCancel, onDeleted }: { ct
                   ? <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
                   : null}
               </div>
+              <Field label="Code" hint={`Starts each spending request's reference, like ${nextReference({ name, code }, fiscalYearOf(ctx.today), [])}. Blank uses ${suggestCode(name)}.`}>
+                <Input value={code} onChange={(_, d) => setCode(cleanCode(d.value))} placeholder={suggestCode(name)} maxLength={12} />
+              </Field>
               <Field label="Files" hint={lib.ok ? (lib.name ? `SharePoint library: ${lib.name}` : "Paste the address of the project's SharePoint library") : undefined}
                 validationState={lib.ok ? undefined : "error"} validationMessage={lib.ok ? undefined : lib.reason}>
                 <Input value={library} onChange={(_, d) => setLibrary(d.value)} placeholder={`${EXHIBITIONS_SITE}/…`} />

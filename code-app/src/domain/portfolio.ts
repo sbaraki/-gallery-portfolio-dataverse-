@@ -72,7 +72,7 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   const decisions = decisionsDue(all.map((v) => v.programme));
   const soon = addDays(today, 30);
   const approvals = all.flatMap((v) => v.expenses.filter(isAwaiting).map((expense) => ({ expense, project: v, gallery: galleryName.get(v.project.galleryId) ?? "" })))
-    .sort((a, b) => (a.expense.date ?? "").localeCompare(b.expense.date ?? ""));
+    .sort((a, b) => (a.expense.submittedOn ?? a.expense.date ?? "").localeCompare(b.expense.submittedOn ?? b.expense.date ?? ""));
   const raid = all.flatMap((v) => v.raid.filter((r) => r.status !== 100000002).map((item) => ({ item, project: v, gallery: galleryName.get(v.project.galleryId) ?? "", alert: isRaidAlert(item, today) })))
     .sort((a, b) => Number(b.alert) - Number(a.alert) || (a.item.due ?? "9999").localeCompare(b.item.due ?? "9999"));
   return {

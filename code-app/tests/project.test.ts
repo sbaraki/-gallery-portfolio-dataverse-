@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
+  fundsLabel, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
   applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 import { rollup } from "../src/domain/portfolio.ts";
@@ -70,10 +71,12 @@ test("expense requests: the approval template's fields, approved requests locked
   assert.equal(saveExpense(undefined, "p", { ...full, name: "" }, id).ok, false);
   assert.equal(saveExpense(undefined, "p", { ...full, amount: 0 }, id).ok, false);
   assert.equal(saveExpense(undefined, "p", { ...full, assignee: " " }, id).ok, false, "a request without an owner is refused");
-  for (const missing of ["paymentMethod", "sourceOfFunds", "budgetLine", "fiscalYear"] as const) {
+  for (const missing of ["paymentMethod", "budgetLine", "fiscalYear"] as const) {
     assert.equal(saveExpense(undefined, "p", { ...full, [missing]: undefined }, id).ok, false, `a new request needs ${missing}`);
   }
-  assert.equal(saveExpense(undefined, "p", { ...full, sourceOfFunds: "IO: " }, id).ok, false, "an IO with no number is no IO");
+  const noFunds = saveExpense(undefined, "p", { ...full, sourceOfFunds: "" }, id);
+  assert.ok(noFunds.ok, "the source of funds is often known only after approval: not required");
+  assert.ok(!("sourceOfFunds" in noFunds.creates[0].record));
   const created = saveExpense(undefined, "p", { ...full, requestedById: "u-sub", ownerId: "u-own" }, id);
   assert.ok(created.ok);
   const rec = created.creates[0].record;
@@ -102,6 +105,25 @@ test("IO numbers: the prefix is optional when typed", () => {
   assert.equal(cleanIo("io#1009093 "), "1009093");
   assert.equal(cleanIo("1009093"), "1009093");
   assert.equal(cleanIo("  "), undefined);
+  assert.equal(cleanIo("Iowa Heritage Grant"), "Iowa Heritage Grant", "only an IO number loses the prefix");
+  assert.equal(fundsLabel("1009093"), "IO: 1009093", "a bare number reads as an IO");
+  assert.equal(fundsLabel("Heritage grant 2026"), "Heritage grant 2026", "other funding reads as typed");
+  assert.equal(fundsLabel(undefined), undefined);
+});
+
+test("source of funds: added after approval, changed, cleared", () => {
+  const approved: Expense = { id: "x", name: "Crates", projectId: "p", amount: 900, status: ExpenseStatus.Approved, step: 2, assignee: "Avery Chen" };
+  const add = setSourceOfFunds(approved, "IO: 1009093");
+  assert.ok(add.ok, "an approved request can still get its source of funds");
+  assert.deepEqual(add.patches[0].set, { sourceOfFunds: "1009093" });
+  assert.equal(setSourceOfFunds({ ...approved, sourceOfFunds: "1009093" }, "1009093").ok, false, "nothing changed");
+  const clear = setSourceOfFunds({ ...approved, sourceOfFunds: "1009093" }, " ");
+  assert.ok(clear.ok);
+  assert.deepEqual(clear.patches[0].set, { sourceOfFunds: "" }, "clearing sends an empty value so the column is cleared");
+  const returned: Expense = { ...approved, status: ExpenseStatus.Returned, step: 0, sourceOfFunds: "1009093", paymentMethod: PaymentMethod.PO, budgetLine: 100000000, fiscalYear: 2026 };
+  const edit = saveExpense(returned, "p", { name: "Crates", amount: 900, assignee: "Avery Chen", paymentMethod: PaymentMethod.PO, budgetLine: 100000000, sourceOfFunds: "" }, id);
+  assert.ok(edit.ok);
+  assert.equal(edit.patches[0].set.sourceOfFunds, "", "clearing it in the request form clears the column");
 });
 
 test("approval stamp: approver, moment, and only the extras given", () => {
@@ -207,4 +229,33 @@ test("editing an older request records its fiscal year; a year must be a real on
   assert.ok(out.ok);
   assert.deepEqual(out.patches[0].set, { fiscalYear: 2026 });
   assert.equal(saveExpense(old, "p", { name: "Old", amount: 100, assignee: "Avery Chen", fiscalYear: 26 }, id).ok, false);
+});
+
+test("request references: project code, fiscal year, a number counting up", () => {
+  const hockey = { name: "Hockey: Faster Than Ever" };
+  assert.equal(suggestCode(hockey.name), "HOCKEY");
+  assert.equal(suggestCode("The Art of Hockey"), "ART", "small words are skipped");
+  assert.equal(projectCode({ ...hockey, code: "hfte" }), "HFTE", "the project's own code wins, in capitals");
+  assert.equal(nextReference(hockey, 2026, []), "HOCKEY-FY26-27-001");
+  const taken = [{ reference: "HOCKEY-FY26-27-001" }, { reference: "HOCKEY-FY26-27-009" }, { reference: "HOCKEY-FY25-26-020" }, {}];
+  assert.equal(nextReference(hockey, 2026, taken), "HOCKEY-FY26-27-010", "counts up from the highest in the year");
+  assert.equal(nextReference(hockey, 2025, taken), "HOCKEY-FY25-26-021");
+  assert.equal(nextReference(hockey, 2027, taken), "HOCKEY-FY27-28-001", "each fiscal year starts at 001");
+  const created = saveExpense(undefined, "p", { name: "Crates", amount: 900, assignee: "Avery Chen", paymentMethod: PaymentMethod.PO, budgetLine: 100000000,
+    fiscalYear: 2026, reference: "HOCKEY-FY26-27-010" }, id);
+  assert.ok(created.ok);
+  assert.equal(created.creates[0].record.reference, "HOCKEY-FY26-27-010", "a new request keeps its reference");
+  const old: Expense = { id: "x", name: "Crates", projectId: "p", amount: 900, status: ExpenseStatus.Returned, step: 0, assignee: "Avery Chen", reference: "HOCKEY-FY26-27-010" };
+  const edit = saveExpense(old, "p", { name: "Crates", amount: 950, assignee: "Avery Chen", fiscalYear: 2027, reference: "HOCKEY-FY27-28-001" }, id);
+  assert.ok(edit.ok);
+  assert.ok(!("reference" in edit.patches[0].set), "editing never renumbers a request");
+});
+
+test("project codes: short, and not another project's", () => {
+  const projects = [{ id: "a", name: "Hockey: Faster Than Ever" }, { id: "b", name: "Dinosaurs Alive", code: "DINO" }];
+  assert.equal(checkCode("", "a", projects), undefined, "blank uses the suggestion");
+  assert.match(checkCode("H", "a", projects)!, /2 to 12/);
+  assert.match(checkCode("DINO", "a", projects)!, /Dinosaurs Alive/);
+  assert.equal(checkCode("DINO", "b", projects), undefined, "a project keeps its own code");
+  assert.match(checkCode("HOCKEY", "b", projects)!, /Hockey/, "a suggested code counts as taken");
 });

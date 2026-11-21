@@ -212,6 +212,14 @@ The app reads every new column as optional, so it can be deployed before or afte
   `docs/dev-test-plan.md` §5b. Open question for the DEV test: what `ExportEmail_V2` returns in the player (raw MIME
   or base64; `emlBytes` takes either), and whether Outlook's search finds the `[EXP-…]` reference in subjects.
 
+**2026-11-21: changes from DEV testing.**
+- ✅ Source of funds is optional free text (an IO or other funding); it can be added after approval from the request panel.
+- ✅ "Needed by" removed from the request form and panel (older rows keep their date).
+- ✅ Readable references: `<project code>-FY26-27-001`, counting up per project and fiscal year, stored in
+  `muse_requestreference`; projects get `muse_projectcode` (Edit details). Older requests keep `EXP-…`.
+- ✅ Mailbox search fixed: the reference was quoted twice ("An identifier was expected at position 0"). If Outlook's
+  search still refuses, the app reads the EO's newest messages and matches the subject itself.
+
 ## Verification
 
 - **Code:** `cd code-app && npm test` (record content, status transitions, approval stamping, lock-down), then `npm run typecheck` and `npm run build`, then root `npm run check`.

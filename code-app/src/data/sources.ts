@@ -166,7 +166,12 @@ export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(s
     kind: "sample",
     label: "Sample data",
     async load() { return structuredClone(data); },
-    async create(c, record) { list(c).push(structuredClone(record)); save(); return { id: String(record.id) }; },
+    async create(c, record) {
+      const row = structuredClone(record);
+      // Dataverse stamps a request's created-on day (submittedOn); the sample does the same.
+      if (c === "expenses" && !row.submittedOn) row.submittedOn = new Date().toISOString().slice(0, 10);
+      list(c).push(row); save(); return { id: String(record.id) };
+    },
     async update(c, id, patch) {
       const row = list(c).find((r) => r.id === id);
       if (!row) throw new Error(`No ${c} record ${id}`);

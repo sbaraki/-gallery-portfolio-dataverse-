@@ -61,7 +61,7 @@ second account). Every email in DEV starts with `[DEV]`.
 
 - [ ] **Settings → Spending approvals**: search the user list for the test EO, pick them → Save. The hint shows their address and title
 - [ ] As a member, raise a request on a project you're on → **To vet**
-- [ ] As the PM (admin): **Send to EO** → the dialog shows To, Cc `ExhibitionProjects@gov.ab.ca` and the subject with `[EXP-…]`; send → **With EO**
+- [ ] As the PM (admin): **Send to EO** → the dialog shows To, Cc `ExhibitionProjects@gov.ab.ca` and the subject with the request reference, e.g. `[408-FY26-27-001]`; send → **With EO**
 - [ ] The EO's inbox and the shared mailbox both have the FOR APPROVAL email, sent from the PM, in the template's words
 - [ ] As the EO, reply "Approved. Please use VE27-03." (reply-all or reply)
 - [ ] In the app, open the request → **Check for replies** → "The EO replied …" with their words → **Record approval** (add VE27-03)

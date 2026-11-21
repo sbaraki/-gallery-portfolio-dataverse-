@@ -217,7 +217,8 @@ const patchExpense = (e: Expense, set: Partial<Expense>): Patch => ({
 });
 
 /** A spending request, in the approval template's terms: Title (name), Total cost (amount), Payment method,
- *  Source of funds (IO), Rationale (justification), Owner (assignee/ownerId) and Category (budgetLine). */
+ *  Source of funds (optional: often known only after approval), Rationale (justification), Owner (assignee/ownerId)
+ *  and Category (budgetLine). */
 export interface ExpenseInput {
   name: string; amount: number; paymentMethod?: number; sourceOfFunds?: string; justification?: string;
   assignee: string; ownerId?: string; budgetLine?: number;
@@ -226,11 +227,13 @@ export interface ExpenseInput {
   fiscalYear?: number;
   /** Who is submitting: stamped on a new request only. */
   requestedById?: string;
+  /** The reference a new request is given (nextReference). Never changes an existing one. */
+  reference?: string;
 }
 
 /* ------------------------------------------------- fiscal year on costs */
 
-/** The fiscal year a request counts in: as recorded, else from its needed-by date, else the day it was raised. */
+/** The fiscal year a request counts in: as recorded, else from its date (older requests had a needed-by date), else the day it was raised. */
 export const requestYear = (e: Expense, today: ISODay): number =>
   isFiscalYear(e.fiscalYear) ? e.fiscalYear : fiscalYearOf(e.date ?? e.submittedOn ?? today);
 /** The fiscal year an expense counts in: as recorded, else from the date it was incurred. */
@@ -248,8 +251,57 @@ export { fiscalLabel };
 export const requestYears = (expenses: Expense[], today: ISODay): number[] =>
   [...new Set(expenses.map((e) => requestYear(e, today)))].sort((a, b) => b - a);
 
-/** "IO: 1009093" and "1009093" are the same source of funds: keep the number. */
-export const cleanIo = (v: string | undefined) => v?.trim().replace(/^IO\s*[:#-]?\s*/i, "").trim() || undefined;
+/* ------------------------------------------------- request references */
+
+const CODE_SKIP = new Set(["THE", "A", "AN", "OF", "AND", "FOR", "IN", "ON", "TO"]);
+/** A code suggested from the name: its first real word, e.g. "Hockey: Faster Than Ever" -> HOCKEY. */
+export function suggestCode(name: string): string {
+  const words = name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const word = words.find((w) => !CODE_SKIP.has(w)) ?? words[0] ?? "PRJ";
+  return word.slice(0, 10);
+}
+/** A typed code, tidied: capitals and digits only. */
+export const cleanCode = (v: string | undefined) => (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** The code a project's references use: its own, else one suggested from its name. */
+export const projectCode = (p: Pick<Project, "name" | "code">) => cleanCode(p.code) || suggestCode(p.name);
+/** A code an admin sets must be short and not another project's. */
+export function checkCode(code: string, projectId: string, projects: Pick<Project, "id" | "name" | "code">[]): string | undefined {
+  if (!code) return undefined;
+  if (code.length < 2 || code.length > 12) return "A project code is 2 to 12 letters or digits.";
+  const other = projects.find((p) => p.id !== projectId && projectCode(p) === code);
+  return other ? `${other.name} already uses the code ${code}.` : undefined;
+}
+
+/** The next reference for a project and fiscal year: HOCKEY-FY26-27-004, counting up from 001. Counted across every
+ *  request with the same start, so two projects that share a code still get different numbers. */
+export function nextReference(project: Pick<Project, "name" | "code">, fiscalYear: number, expenses: Pick<Expense, "reference">[]): string {
+  const yy = (n: number) => String(n % 100).padStart(2, "0");
+  const prefix = `${projectCode(project)}-FY${yy(fiscalYear)}-${yy(fiscalYear + 1)}-`;
+  let max = 0;
+  for (const e of expenses) {
+    const r = e.reference?.toUpperCase();
+    if (!r?.startsWith(prefix)) continue;
+    const n = Number(r.slice(prefix.length));
+    if (Number.isInteger(n) && n > max) max = n;
+  }
+  return prefix + String(max + 1).padStart(3, "0");
+}
+
+/** The source of funds as typed: an IO, a grant, a cost centre, anything. "IO: 1009093" and "1009093" are the same
+ *  IO, so an IO keeps just its number; other text is kept as written. Empty means not known yet. */
+export const cleanIo = (v: string | undefined) => v?.trim().replace(/^IO\s*[:#-]?\s*(?=\d)/i, "").trim() || undefined;
+/** How a source of funds reads: a bare number is an IO ("IO: 1009093"); anything else as typed. */
+export const fundsLabel = (v: string | undefined) => (v ? (/^\d+$/.test(v) ? `IO: ${v}` : v) : undefined);
+
+/** Add or correct a request's source of funds at any stage, approved included: it often arrives after the approval
+ *  and isn't part of the decision. Blank clears it. */
+export function setSourceOfFunds(e: Expense, value: string | undefined): Outcome {
+  const next = cleanIo(value);
+  if (next === cleanIo(e.sourceOfFunds)) return { ok: false, reason: "Nothing changed." };
+  // "" clears the column: an undefined value is left out of the write.
+  return { ok: true, patches: [patchExpense(e, { sourceOfFunds: next ?? "" })], creates: [],
+    summary: [next ? `Source of funds for “${e.name}” set to ${fundsLabel(next)}.` : `Source of funds for “${e.name}” cleared.`] };
+}
 
 /** Create a request (Submitted, step 1) or edit one that isn't approved. A new request needs every template field;
  *  an older one raised before the template can still be edited without them. */
@@ -259,7 +311,6 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
   const template = !existing || existing.paymentMethod !== undefined || existing.sourceOfFunds !== undefined;
   if (template && input.paymentMethod === undefined) return { ok: false, reason: "Choose a payment method." };
-  if (template && !cleanIo(input.sourceOfFunds)) return { ok: false, reason: "Enter the source of funds (IO)." };
   if (!input.assignee?.trim()) return { ok: false, reason: "Add an owner." };
   if (template && input.budgetLine === undefined) return { ok: false, reason: "Choose a category." };
   if (!existing && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
@@ -274,7 +325,7 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
   };
   if (!existing) {
     const record = { id: newId(), projectId, status: ExpenseStatus.Submitted, step: 1 } as Record<string, unknown> & { id: string };
-    for (const [k, v] of Object.entries({ ...fields, requestedById: input.requestedById || undefined })) if (v !== undefined) record[k] = v;
+    for (const [k, v] of Object.entries({ ...fields, requestedById: input.requestedById || undefined, reference: input.reference || undefined })) if (v !== undefined) record[k] = v;
     return { ok: true, patches: [], creates: [{ collection: "expenses", record }], summary: [`Request “${fields.name}” submitted.`] };
   }
   const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
@@ -282,6 +333,8 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
     const old = (existing as unknown as Record<string, unknown>)[k];
     if (old !== v) { set[k] = v; prev[k] = old; }
   }
+  // Clearing the source of funds must reach the store: "" clears the column, undefined would be left out.
+  if ("sourceOfFunds" in set && set.sourceOfFunds === undefined) set.sourceOfFunds = "";
   if (existing.status === ExpenseStatus.Returned) { set.status = ExpenseStatus.Submitted; set.step = 1; prev.status = existing.status; prev.step = existing.step; }
   return { ok: true, patches: Object.keys(set).length ? [{ collection: "expenses", id: existing.id, set, prev }] : [], creates: [], summary: [`Saved “${fields.name}”.`] };
 }

@@ -504,6 +504,13 @@
           "type": "string",
           "maxLength": 1000,
           "description": "The project's SharePoint document library on the exhibitions site, as linked by an admin."
+        },
+        {
+          "schemaName": "muse_projectcode",
+          "displayName": "Code",
+          "type": "string",
+          "maxLength": 20,
+          "description": "Short code that starts each spending request's reference (e.g. HOCKEY). Empty: suggested from the name."
         }
       ]
     },
@@ -752,10 +759,10 @@
         },
         {
           "schemaName": "muse_sourceoffunds",
-          "displayName": "Source of funds (IO)",
+          "displayName": "Source of funds",
           "type": "string",
           "maxLength": 100,
-          "description": "The internal order the spend comes from, typed by the requester."
+          "description": "Where the money comes from (an IO number or other funding), as typed. Optional: often known only after approval."
         },
         {
           "schemaName": "muse_approvedon",
@@ -782,6 +789,13 @@
           "type": "string",
           "maxLength": 1000,
           "description": "Who else the approval email went to, as the approver chose them."
+        },
+        {
+          "schemaName": "muse_requestreference",
+          "displayName": "Reference",
+          "type": "string",
+          "maxLength": 40,
+          "description": "The request's reference, e.g. HOCKEY-FY26-27-004: project code, fiscal year, then a number counting up. Given once, when raised."
         },
         {
           "schemaName": "muse_approvalrecord",

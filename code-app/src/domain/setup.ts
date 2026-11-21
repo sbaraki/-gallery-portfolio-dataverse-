@@ -19,6 +19,7 @@ import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDat
 import { addWorkdays, fmtDay, isISODay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
 import type { Changes, NewRecord, Outcome, Patch, Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
+import { checkCode, cleanCode } from "./project.ts";
 
 /* ------------------------------------------------------------- milestones */
 
@@ -309,6 +310,8 @@ export interface DetailsInput {
   opening?: ISODay; closing?: ISODay;
   /** The project's SharePoint library, as pasted (empty clears it). */
   libraryUrl?: string;
+  /** Its short code for request references (empty: suggested from the name). Left out: unchanged. */
+  code?: string;
 }
 
 /** The exhibitions SharePoint site: every project's library lives here (docs/backlog.md). */
@@ -341,16 +344,21 @@ export function saveProjectDetails(project: Project, input: DetailsInput, data: 
   if (input.progress !== undefined && (!Number.isFinite(input.progress) || input.progress < 0 || input.progress > 100)) return no("Progress is a percentage from 0 to 100.");
   const library = input.libraryUrl === undefined ? { ok: true as const, url: project.libraryUrl } : parseLibraryUrl(input.libraryUrl);
   if (!library.ok) return no(library.reason);
+  const code = input.code === undefined ? project.code : cleanCode(input.code) || undefined;
+  const codeProblem = code ? checkCode(code, project.id, data.projects) : undefined;
+  if (codeProblem) return no(codeProblem);
   const next: Partial<Project> = {
     name: input.name.trim(), galleryId: input.galleryId, type: input.type, status: input.status, budget: input.budget,
     progress: input.progress, opening: input.opening || undefined, closing: input.type === ProjectType.Permanent ? undefined : input.closing || undefined,
-    libraryUrl: library.url
+    libraryUrl: library.url, code
   };
   const set: Partial<Project> = {};
   const prev: Partial<Project> = {};
   for (const k of Object.keys(next) as (keyof Project)[]) {
     if (next[k] !== project[k]) { (set as Record<string, unknown>)[k] = next[k]; (prev as Record<string, unknown>)[k] = project[k]; }
   }
+  // A cleared code must reach the store: "" clears the column, undefined would be left out of the write.
+  if ("code" in set && set.code === undefined) set.code = "";
   if (!Object.keys(set).length) return ok([], [], []);
   const summary = [`${input.name.trim()} saved.`];
   if ("opening" in set) summary.push(set.opening ? `Opening is now ${fmtDay(set.opening)}.` : "Opening cleared.");
