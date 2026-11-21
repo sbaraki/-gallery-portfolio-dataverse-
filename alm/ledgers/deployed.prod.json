@@ -161,6 +161,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.10.0 True",
       "notes": "Outlook connection reference muse_office365outlook (mapped to the PROD Outlook connection); record forms as side panels"
+    },
+    {
+      "date": "2026-11-21",
+      "solution": "dataversepmo",
+      "version": "1.0.11.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "147deb7",
+      "package": "alm/out/dataversepmo_1_0_11_0_managed.zip",
+      "sha256": "31edacb069f7ea4b38377faf350ade849fa41368d872d67ad7b616cf80aaa989",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.11.0 True",
+      "notes": ""
     }
   ]
 }
