@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
-import { normalizePortfolio, type Gate, type Phase } from "../src/domain/types.ts";
+import { normalizePortfolio, type Gate, type ISODay, type Phase } from "../src/domain/types.ts";
 import {
   assessGate, decisionsDue, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
   setPhaseStatus
@@ -166,6 +166,28 @@ test("decisions: rules for approve, conditional, hold; the trail gains an entry"
   // a locked gate can't be decided
   const sga = plan("prj-sga");
   assert.equal(recordDecision(sga.phases[3], sga, { decision: GateDecisionValue.Approved, date: TODAY, by: "X" }, id).ok, false);
+});
+
+test("decisions: the interlocks — send back needs a reason and keeps it, a pass stamps decision and date, the date is a real day", () => {
+  const p = plan("prj-408");
+  const impl = p.phases[3];
+  const id = () => "new-1";
+  const noWhy = recordDecision(impl, p, { decision: GateDecisionValue.Recycle, date: TODAY, by: "Committee" }, id);
+  assert.equal(noWhy.ok, false, "send back (Failed) without a reason is refused");
+  assert.match((noWhy as { reason: string }).reason, /reason/i);
+  const recycle = recordDecision(impl, p, { decision: GateDecisionValue.Recycle, date: TODAY, by: "Committee", rationale: "Budget cut" }, id);
+  assert.ok(recycle.ok);
+  assert.equal((recycle.patches[0].set as Partial<Gate>).status, GateStatus.Failed);
+  assert.equal(recycle.creates[0].record.rationale, "Budget cut", "the reason stays on the trail entry");
+  const pass = recordDecision(impl, p, { decision: GateDecisionValue.Conditional, date: TODAY, by: "Committee", rationale: "Manual by Dec 15" }, id);
+  assert.ok(pass.ok);
+  assert.deepEqual(pass.patches[0].set, { status: GateStatus.Passed, decision: GateDecisionValue.Conditional, decisionDate: TODAY, decisionBy: TODAY + " · Committee" },
+    "a Passed gate always carries its decision and decision date");
+  for (const bad of ["", "2026-13-40", "18/11/2026"]) {
+    const out = recordDecision(impl, p, { decision: GateDecisionValue.Hold, date: bad as ISODay, by: "Committee", rationale: "Wait" }, id);
+    assert.equal(out.ok, false, `date '${bad}' refused`);
+    assert.match((out as { reason: string }).reason, /valid date/i);
+  }
 });
 
 test("decisions: a refused approval says not met and pending apart", () => {

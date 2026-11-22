@@ -494,6 +494,7 @@ export interface DecisionInput { decision: number; date: ISODay; by: string; rat
 
 /**
  * Record a decision on a gate: the gate's status and decision change and the decision trail gains an entry.
+ * - Every decision needs a valid date; a pass always stamps the decision and its date, so a Passed gate always has both.
  * - Approved needs every criterion met or waived.
  * - Conditional go, Hold and Recycle need a rationale.
  * - A gate can't be decided while the gate before it is still undecided.
@@ -502,6 +503,7 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   const gate = plan.gate;
   if (!gate) return { ok: false, reason: "This phase has no gate." };
   if (plan.locked) return { ok: false, reason: `Waits on ${plan.waitsOn ? gateName(plan.waitsOn) : "the previous gate"}.` };
+  if (!isISODay(input.date)) return { ok: false, reason: "Pick a valid date." };
   const a = plan.assessment!;
   const needsWhy = input.decision !== GateDecisionValue.Approved;
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Add a reason." };
