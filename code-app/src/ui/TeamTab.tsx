@@ -35,7 +35,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         <div className="gp-tabletools">
           {ctx.users.length ? (
             <>
-              <Dropdown aria-label="Person" placeholder="Choose a person" value={ctx.users.find((u) => u.id === pick)?.name ?? ""}
+              <Dropdown aria-label="Person" placeholder="Person" value={ctx.users.find((u) => u.id === pick)?.name ?? ""}
                 selectedOptions={pick ? [pick] : []} onOptionSelect={(_, d) => setPick(d.optionValue)}>
                 {free.map((u) => <Option key={u.id} value={u.id} text={u.name}>{u.title ? `${u.name} · ${u.title}` : u.name}</Option>)}
               </Dropdown>

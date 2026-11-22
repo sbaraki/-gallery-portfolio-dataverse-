@@ -67,7 +67,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
               <div className="gp-two">
                 <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
                 <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
-                  <Input ref={byRef} value={by} onChange={(_, d) => setBy(d.value)} placeholder="Exhibitions committee" />
+                  <Input ref={byRef} value={by} onChange={(_, d) => setBy(d.value)} />
                 </Field>
               </div>
               <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}

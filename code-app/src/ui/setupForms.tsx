@@ -1,6 +1,6 @@
 /** Setup dialogs: new project (optionally from a plan template), project details, phases, gates, sites and galleries.
  *  The rules (domain/setup.ts, domain/stageGate.ts) decide; these dialogs show their refusals and warnings live. */
-import { nextReference, suggestCode, cleanCode } from "../domain/project.ts";
+import { suggestCode, cleanCode } from "../domain/project.ts";
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
   MessageBarBody, Option, OptionGroup, Textarea
@@ -10,7 +10,7 @@ import { tempId } from "../data/store.ts";
 import {
   KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
-import { fiscalYearOf, fmtDay, fmtRange } from "../domain/dates.ts";
+import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
   addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl, EXHIBITIONS_SITE
 } from "../domain/setup.ts";
@@ -128,7 +128,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
         {!permanent && <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>}
       </div>
       <div className="gp-two">
-        <Field label="Phases" hint={plan ? describeTemplate(plan) + (first && last ? ` · ${fmtRange(first, last)}` : "") : "Add them on the roadmap"}>
+        <Field label="Phases" hint={plan ? describeTemplate(plan) + (first && last ? ` · ${fmtRange(first, last)}` : "") : undefined}>
           <Dropdown value={template?.name ?? "None"} selectedOptions={[templateId]} onOptionSelect={(_, d) => setTemplateId(d.optionValue ?? "")}>
             <Option value="" text="None">None</Option>
             {templates.map((t) => <Option key={t.id} value={t.id} text={t.name}>{t.name}</Option>)}
@@ -263,10 +263,10 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
           ? <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
           : null}
       </div>
-      <Field label="Code" hint={`Starts each spending request's reference, like ${nextReference({ name, code }, fiscalYearOf(ctx.today), [])}. Blank uses ${suggestCode(name)}.`}>
+      <Field label="Project code">
         <Input value={code} onChange={(_, d) => setCode(cleanCode(d.value))} placeholder={suggestCode(name)} maxLength={12} />
       </Field>
-      <Field label="Files" hint={lib.ok ? (lib.name ? `SharePoint library: ${lib.name}` : "Paste the address of the project's SharePoint library") : undefined}
+      <Field label="Files" hint={lib.ok && lib.name ? `SharePoint library: ${lib.name}` : undefined}
         validationState={lib.ok ? undefined : "error"} validationMessage={lib.ok ? undefined : lib.reason}>
         <Input value={library} onChange={(_, d) => setLibrary(d.value)} placeholder={`${EXHIBITIONS_SITE}/…`} />
       </Field>

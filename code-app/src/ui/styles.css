@@ -559,7 +559,7 @@ body { background: #faf9f8; }
 .gp-tabletools { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--gp-line); flex-wrap: wrap; }
 .gp-table { width: 100%; }
 .gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-muted); font-weight: 600; }
-.gp-table .fui-TableCell { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; }
+.gp-table .fui-TableCell { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
 .gp-col-type { width: 90px; } .gp-col-s { width: 112px; } .gp-col-m { width: 190px; } .gp-col-gate { width: 250px; } .gp-col-l { width: 210px; }
 /* Spending table: a wide Request column (name + sub-line), the rest take what they need.
  * Fixed layout: the header widths are exact, and long sub-lines ellipsize inside their column. */
@@ -613,6 +613,8 @@ body { background: #faf9f8; }
 .gp-table .fui-TableHeaderCell.gp-num > * { justify-content: flex-end; }
 .gp-table .is-closed { opacity: .6; }
 .gp-table tr[tabindex], .gp-row-link { cursor: pointer; }
+.gp-table tr[tabindex]:not(.is-selected):hover > td, .gp-table .gp-row-link:not(.is-selected):hover > td,
+.gp-table tr[tabindex]:focus-visible > td, .gp-table .gp-row-link:focus-visible > td { background: var(--gp-hover); }
 .gp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .gp-sortbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; border-radius: 4px; padding: 1px 3px; margin-left: -4px; }
 .gp-sortbtn:hover { background: var(--gp-subtle); }

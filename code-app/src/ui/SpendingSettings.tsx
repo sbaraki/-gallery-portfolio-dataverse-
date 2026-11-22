@@ -2,18 +2,15 @@
  *  EO's reply is the record; none, an admin approves in one click (docs/app-strategy.md, "Spending approval"). */
 import { Button, Combobox, Field, Input, Option } from "@fluentui/react-components";
 import { useEffect, useMemo, useState } from "react";
-import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { eoChoices, eoUser, saveSetting, SETTING, settingOf } from "../domain/emailApproval.ts";
 import type { User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
-import { routeFor } from "./approval.ts";
 import type { Ctx } from "./ctx.ts";
 
 export function SpendingSettings({ ctx }: { ctx: Ctx }) {
   const saved = settingOf(ctx.data.settings, SETTING.eoEmail) ?? "";
   const eo = eoUser(ctx.users, saved);
   const admin = ctx.can("admin");
-  const route = routeFor(ctx);
   const [error, setError] = useState<string>();
   const store = (email: string) => {
     const out = saveSetting(ctx.data.settings, SETTING.eoEmail, email, () => tempId("setting"));
@@ -32,13 +29,6 @@ export function SpendingSettings({ ctx }: { ctx: Ctx }) {
         ) : (
           <EoAddress saved={saved} error={error} onSave={store} />
         )}
-        <p className="gp-muted gp-small">
-          {saved
-            ? route === "email"
-              ? `The PM vets each request, then sends it to the EO from their own mailbox, CC ${APPROVALS_INBOX}. The EO replies by email; the app finds the reply, and that email becomes the approval record.`
-              : "Set, but this environment can't send and read mail yet (the Outlook connection or the newest schema is missing), so approvals stay one click."
-            : "Admins approve requests in the app; the record is emailed to the shared mailbox."}
-        </p>
       </section>
     </>
   );
@@ -54,13 +44,11 @@ function EoPicker({ users, saved, eo, error, onSave }: { users: User[]; saved: s
   const { shown, more } = useMemo(() => eoChoices(users, search), [users, search]);
   const changed = !!pick?.email && pick.email.toLowerCase() !== saved.toLowerCase();
   const hint = pick ? [pick.email, pick.title].filter(Boolean).join(" · ")
-    : saved ? `The EO now: ${eo?.name ?? `${saved} (not in the user list)`}. Choose someone to change it.`
-      : "No EO yet: admins approve requests in the app in one click.";
+    : saved ? `The EO now: ${eo?.name ?? saved}` : undefined;
   return (
     <form className="gp-settings-row" onSubmit={(e) => { e.preventDefault(); if (changed) onSave(pick!.email!); }}>
       <Field label="EO" validationState={error ? "error" : undefined} validationMessage={error} hint={hint}>
-        <Combobox value={query} selectedOptions={pick ? [pick.id] : []} placeholder="Search by name, title or email"
-          onChange={(ev) => { setQuery(ev.target.value); setPick(undefined); }}
+        <Combobox value={query} selectedOptions={pick ? [pick.id] : []} onChange={(ev) => { setQuery(ev.target.value); setPick(undefined); }}
           onOptionSelect={(_, d) => { const u = users.find((x) => x.id === d.optionValue); setPick(u); setQuery(u?.name ?? ""); }}>
           {shown.map((u) => (
             <Option key={u.id} value={u.id} text={u.name}>
@@ -86,8 +74,7 @@ function EoAddress({ saved, error, onSave }: { saved: string; error?: string; on
   useEffect(() => setValue(saved), [saved]);
   return (
     <form className="gp-settings-row" onSubmit={(e) => { e.preventDefault(); onSave(value); }}>
-      <Field label="EO's email address" validationState={error ? "error" : undefined} validationMessage={error}
-        hint={saved ? "The user list isn't available, so the EO is named by address." : "Leave empty to approve requests in the app in one click."}>
+      <Field label="EO's email address" validationState={error ? "error" : undefined} validationMessage={error}>
         <Input type="email" value={value} onChange={(_, d) => setValue(d.value)} placeholder="name@gov.ab.ca" />
       </Field>
       <Button appearance="primary" type="submit" disabled={value.trim() === saved}>Save</Button>

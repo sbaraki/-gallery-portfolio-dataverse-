@@ -180,7 +180,7 @@ function PhaseDetails({ ctx, ix, programmes, selection, canEdit, onSelect, apply
     <div className="gp-details">
       {plan.locked && (
         <MessageBar intent="warning" icon={<LockClosed16Regular />} layout="multiline">
-          <MessageBarBody>Locked until <b>{gateTitle(plan.waitsOn)}</b> passes. Work in this phase can't be marked started until then.</MessageBarBody>
+          <MessageBarBody>Locked until <b>{gateTitle(plan.waitsOn)}</b> passes.</MessageBarBody>
         </MessageBar>
       )}
       {plan.startedEarly && <MessageBar intent="error"><MessageBarBody>Marked {RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before {gateTitle(plan.waitsOn)} passed.</MessageBarBody></MessageBar>}
@@ -296,7 +296,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onSe
           <Button size="small" appearance="subtle" onClick={() => setShowFinished(true)}>Show {finished.length} finished</Button>
         )}
       </section>
-      <p className="gp-muted gp-small">Today is {fmtDay(today)}. Each project carries its own phases and gates; open one to see its stage-gate plan.</p>
+      <p className="gp-muted gp-small">Today is {fmtDay(today)}.</p>
       {/* One project: open it straight away. Several: the list above is the choice, so no arbitrary "first" button. */}
       <div className="gp-actions">
         {projects.length === 1 && <Button appearance="primary" onClick={() => onOpenProject(projects[0].id)}>Open {projects[0].name}</Button>}

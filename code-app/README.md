@@ -9,7 +9,7 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 |---|---|
 | `src/domain/stageGate.ts` | The stage-gate rules: gate assessment (criteria → readiness, blockers, verdict), programme plan (locks, forecasts, push-forward slips, opening risk), and the edits (reschedule with cascade, phase status, record decision, criterion status) — each returns patches with undo data or a refusal with a reason. Pure; `tests/stageGate.test.ts`. |
 | `src/domain/setup.ts` | Setup rules: draft a phase plan (back from opening, fitted to a start, or forward), check it, create a project with its phases, gates (G1–G4 by phase type, on the phase's last day) and starting criteria; edit project details; add / rename / remove phases; gate details; add / reword / reorder / remove criteria; set the baseline; sites and galleries. Deletes only records with no history (no decision, approved spending or started work). Pure; `tests/setup.test.ts`. |
-| `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the approval route (curator; Director from $5,000; approved requests locked), schedule and budget health. Pure; `tests/project.test.ts`. |
+| `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the emailed EO approval route; approved requests locked, schedule and budget health. Pure; `tests/project.test.ts`. |
 | `src/domain/emailApproval.ts` | The emailed approval route: the PM sends the request to the EO from the shared mailbox, the EO reply flow (`flows/eo-reply-logger.json`) logs the reply on the request with the email itself, and the PM approves or returns it. Pure; `tests/emailApproval.test.ts`, `tests/emailRun.test.ts`. |
 | `src/domain/portfolio.ts` | Rollups per gallery and across the portfolio: totals, decisions due, openings, the approvals queue, RAID alerts. Pure. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
@@ -97,9 +97,9 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   phases, gates and starting criteria to Dataverse in one change (parent first: children are re-pointed at the ids
   Dataverse issues). Deletes can't be undone, so they are confirmed; everything else can be.
 
-Roles: admins create and shape projects, phases, gates, criteria, sites and galleries, change schedules and decisions, and approve spending; members log RAID and raise or edit spending
-requests (project membership isn't modelled yet, so a member can work on any project). Until security-role checks are wired every
-signed-in user is treated as admin; a UI check is never the security boundary (Dataverse roles are).
+Roles come from Dataverse security roles, probed at startup (fail-safe: member). Admins create and shape projects, phases,
+gates, criteria, sites and galleries, change schedules and decisions, and approve spending; members work on the projects they
+are on (Team tab) and log RAID and spending requests there. A UI check is never the security boundary.
 
 ## Prerequisites
 

@@ -239,7 +239,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               })}
             </TableBody>
           </Table>
-        ) : <p className="gp-empty">No templates yet. Build a project's phases on the roadmap, then choose Save as template.</p>}
+        ) : <p className="gp-empty">No templates yet.</p>}
       </section>
 
       <footer className="gp-page-foot">

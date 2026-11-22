@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
-import { APPROVALS_INBOX, recordMoment, resolveCc } from "../domain/approvalRecord.ts";
+import { recordMoment, resolveCc } from "../domain/approvalRecord.ts";
 import { budgetRefIn, type LoggedReply } from "../domain/emailApproval.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
@@ -134,7 +134,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
         </Field>
         <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
       </div>
-      <Field label="Source of funds" hint="An IO number or other funding. Leave blank if it isn't known yet.">
+      <Field label="Source of funds">
         <Input value={io} onChange={(_, d) => setIo(d.value)} />
       </Field>
       <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
@@ -163,7 +163,7 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
           <DialogBody>
             <DialogTitle>Source of funds</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <Field label={expense.name} hint="An IO number or other funding. Leave blank to clear it.">
+              <Field label={expense.name}>
                 <Input value={value} onChange={(_, d) => setValue(d.value)} autoFocus />
               </Field>
             </DialogContent>
@@ -209,11 +209,11 @@ export function ApproveDialog({ expense, project, impact, over, users, emailsTo,
                 {expense.assignee ? ` · owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
-              <Field label="Budget reference" hint="For example VE27-03 (Feature – install)">
+              <Field label="Budget reference">
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <Field label="Also tell" hint={unknown.length && tried ? undefined : "Names or mailboxes, separated by semicolons"}
+              <Field label="Also tell"
                 validationState={unknown.length && tried ? "error" : undefined}
                 validationMessage={unknown.length && tried ? `Not in the directory: ${unknown.join(", ")}. Use an email address.` : undefined}>
                 <Input value={cc} onChange={(_, d) => setCc(d.value)} list="gp-approve-people" />
@@ -259,10 +259,9 @@ export function SendToEoDialog({ expense, from, eo, cc, subject, impact, over, o
                 {cc.length > 0 && <div><dt>Cc</dt><dd>{cc.join("; ")}</dd></div>}
                 <div><dt>Subject</dt><dd>{subject}</dd></div>
               </dl>
-              <Field label="Note to the EO" hint="Optional. Goes above the request, signed with your name.">
+              <Field label="Note to the EO">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
-              <p className="gp-dialog-note">The EO replies by email, as now. Their reply comes back to {from}, and the app shows it on the request within a few minutes.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel} disabled={busy}>Cancel</Button>
@@ -304,17 +303,13 @@ export function RecordApprovalDialog({ expense, eoName, reply, onCancel, onRecor
                 </div>
               ) : (
                 <Checkbox checked={outside} onChange={(_, d) => setOutside(!!d.checked)}
-                  label={`${eoName} approved it, but their reply hasn't shown up here (for example, they approved in person or in a new email).`} />
+                  label={`${eoName} approved it outside email (their reply isn't here).`} />
               )}
-              <Field label="Budget reference" hint="The EO's coding, if the reply gives one (for example VE27-03)">
+              <Field label="Budget reference">
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <p className="gp-dialog-note">
-                {reply
-                  ? `The approval is ${eoName}'s, at the time of their reply. Their email stays on the request as the record. This can't be undone.`
-                  : `The approval is ${eoName}'s, dated now. Keep their email in ${APPROVALS_INBOX}. This can't be undone.`}
-              </p>
+              <p className="gp-dialog-note">This can't be undone.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
