@@ -12,6 +12,7 @@
     4. All 11 tables exist (EntityDefinitions)
     5. All 12 global choices exist (GlobalOptionSetDefinitions)
     6. Seed record counts match data/seed.json per table
+    7. Auditing on: the organization audit log (isauditenabled) and IsAuditEnabled on every muse_ table
 
   Usage:
     .\scripts\verify-env.ps1                                  # DEV (default via -Env)
@@ -107,6 +108,21 @@ foreach ($c in $model.choices) {
     $n = ([regex]::Matches($r, '"Value":')).Count
     if ($n -lt $c.options.Count) { throw "expected >= $($c.options.Count) options, found $n" }
     return "$n options"
+  }
+}
+
+# --- 3a. auditing (read-only) ---------------------------------------------------------
+Check "Environment audit log on (isauditenabled)" {
+  $org = ApiGet "$API/organizations?`$select=organizationid,isauditenabled" | ConvertFrom-Json
+  if (-not $org.value -or -not $org.value[0].isauditenabled) { throw "organization isauditenabled is not true — run .\\scripts\\ensure-security.ps1" }
+  return "on"
+}
+foreach ($t in $model.tables) {
+  $logicalName = $t.schemaName   # NB: not $name — Check's $Name parameter would shadow it (case-insensitive)
+  Check "Audit on: $logicalName" {
+    $r = ApiGet "$API/EntityDefinitions(LogicalName='$logicalName')" | ConvertFrom-Json
+    if (-not $r.IsAuditEnabled.Value) { throw "IsAuditEnabled is not true — run .\\scripts\\ensure-security.ps1" }
+    return "on"
   }
 }
 
