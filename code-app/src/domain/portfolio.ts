@@ -31,10 +31,13 @@ export interface PortfolioRollup {
 
 const toHealth = (h: ReturnType<typeof programmeHealth>): Health => (h === "risk" ? "risk" : h === "watch" ? "risk" : h === "done" ? "done" : "ok");
 
-/** A project's schedule health: its stage-gate programme and its own status. */
-const healthOf = (v: { programme: Programme; schedule: Health }): Health => {
+/** A project's schedule health: the worse of its stage-gate programme and its own schedule (late + RAID alerts).
+ *  The programme never reads Off track by itself, so Off track comes from the schedule and must survive the merge. */
+const healthOf =(v: { programme: Programme; schedule: Health }): Health => {
   const ph = toHealth(programmeHealth(v.programme));
-  return ph === "off" ? "off" : [ph, v.schedule].includes("risk") ? "risk" : ph === "done" && v.schedule === "done" ? "done" : "ok";
+  if (v.schedule === "off") return "off";
+  if (ph === "risk" || v.schedule === "risk") return "risk";
+  return ph === "done" && v.schedule === "done" ? "done" : "ok";
 };
 
 export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {

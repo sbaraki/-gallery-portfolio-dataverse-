@@ -210,6 +210,17 @@ test("gallery rollup health is computed, not the literal-bug always-risk", () =>
   assert.deepEqual(healthCounts, { ok: 1, done: 1, risk: 4 }, "every health branch is reachable");
 });
 
+test("gallery rollup keeps a project's Off track schedule (3+ RAID alerts) even when its gates are fine", () => {
+  const steady = rollup(data, TODAY).galleries.find((g) => g.gallery.id === "gal-205")!;
+  assert.equal(steady.health, "ok");
+  const p = steady.projects[0].project;
+  const risks = [1, 2, 3].map((n) => ({ id: `alert-${n}`, name: `High risk ${n}`, projectId: p.id, type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Avery Chen" }));
+  const withAlerts = { ...data, raidItems: [...data.raidItems, ...risks] };
+  assert.equal(projectView(withAlerts, p, TODAY).schedule, "off", "the project's own pill reads Off track");
+  const g = rollup(withAlerts, TODAY).galleries.find((x) => x.gallery.id === "gal-205")!;
+  assert.equal(g.health, "off", "and so does its gallery row");
+});
+
 test("fiscal year on costs: as recorded, else from the date; forms offer a few years either side", async () => {
   const { requestYear, lineYear, fiscalYearChoices } = await import("../src/domain/project.ts");
   const req = { id: "r", name: "r", projectId: "p" } as Expense;
