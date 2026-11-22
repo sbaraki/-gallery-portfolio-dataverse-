@@ -10,7 +10,7 @@ Transport: Dataverse CLI, or the browser bridge when the CLI is blocked — `nod
 - [ ] `.\scripts\deploy-schema.ps1 -EnvironmentUrl <dev-url>` — ends with `Done. Created: 26`, then `ensure-solution.ps1` packages everything into the `dataverse-pmo` solution (publisher `muse`)
 - [ ] `.\scripts\seed-data.ps1` — ends with `Done. Created 72 records`
 - [ ] Re-run deploy-schema.ps1: schema operations report SKIP, exit 0 (idempotency check)
-- [ ] `.\scripts\verify-env.ps1 -ExpectOrgId <dev-env-guid>` — all checks PASS (transport, auth, WhoAmI org id, publisher, solution + component count, 13 tables, 12 choices, seed counts)
+- [ ] `.\scripts\verify-env.ps1 -ExpectOrgId <dev-env-guid>` — all checks PASS (transport, auth, WhoAmI org id, publisher, solution + component count, tables, choices, auditing on the org and the muse_ tables, seed counts)
 
 ## 1. Schema verification (10 min)
 
@@ -71,6 +71,13 @@ starts with `[DEV]`.
 - [ ] Fallback: send another request; have the EO answer in a **new** email (no reference) → it is not logged → **Approve** → tick "approved, but their reply hasn't shown up" → Approved, dated now
 - [ ] A reply whose subject has no `[DEV]` (a PROD request) is not logged in DEV
 - [ ] **Remove EO** in Settings → requests show **Approve** again (one-click route)
+
+## 5c. Project files link — the SharePoint library, linked by hand (5 min, backlog 2.1)
+
+- [ ] Open a project → **Edit details** → in **Files** paste one of the exhibitions site's library addresses (`https://abgov.sharepoint.com/sites/S500D30-RAMVE/…`) → Save; the field's hint names the library
+- [ ] A sharing link, a list/document URL, or another site's URL is refused with the reason shown under the field
+- [ ] The project header shows **Files**; it opens the library in a new tab
+- [ ] Clear the field and Save → the **Files** button disappears
 
 ## 6. Reset round-trip (10 min)
 

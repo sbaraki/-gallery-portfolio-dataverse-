@@ -10,10 +10,10 @@ Where this goes after the DEV test round. Ordered by leverage per unit of effort
 
 ## 2. Business rules and validation
 
-- Expense approval routing: amount ≥ $5,000 requires director approval (approval step 3), smaller amounts can pass at step 2.
-- Gate status/decision interlocks: a gate cannot be Passed without a Decision and Decision date; Failed forces a rationale note.
-- RAID closure rule: closing a RAID item requires a resolution note in Details.
-- Budget guardrail: warn when total approved expenses exceed the project's approved budget (needs a rollup first).
+- ~~Expense approval routing: amount ≥ $5,000 requires director approval (approval step 3), smaller amounts can pass at step 2.~~ **Superseded 2026-11-21:** the EO approves by email (backlog Epic 5); no amount threshold remains.
+- Gate status/decision interlocks — **done** in `code-app/src/domain/stageGate.ts` `recordDecision`: a Passed gate always carries its Decision and Decision date, every non-pass decision (incl. Failed) requires a reason, an approval is refused while requirements are open, and a gate locked by its predecessor can't be decided.
+- RAID closure rule — **done** in `code-app/src/domain/project.ts`: closing a RAID item requires a resolution in Details.
+- Budget guardrail — **done**: approving a request that pushes committed spend past the project's budget is allowed but said out loud and marks the project Off track (`applyApproval` in `domain/project.ts`); rollups are computed per request, project, gallery and portfolio in `domain/portfolio.ts`.
 
 ## 3. Rollups and calculated columns
 

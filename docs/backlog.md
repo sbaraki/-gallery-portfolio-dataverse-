@@ -1,6 +1,7 @@
 # Backlog: spending approval records and SharePoint libraries
 
 Status: planned for **after user testing**. Agreed with the owner on 2026-11-20.
+**2026-11-22 (owner):** the spending record is the emailed approval chain (Epic 5); the SharePoint scope is 2.1 only — see Epic 2.
 
 Two integrations:
 1. **Spending approval paper trail (audit).** On approval, an email with every detail of the approval goes to the shared mailbox. The same record is kept as a PDF on the spending request, and anyone who can see the request can download it.
@@ -105,6 +106,8 @@ What happens on approval:
 
 ## Epic 2: SharePoint Online libraries
 
+**Scope (owner, 2026-11-22):** 2.1 — the manual per-project link — is the whole scope, and it is done. 2.2–2.5 and 1.8 are **removed**: admins paste each project's library address themselves; there is no in-app file browsing or upload, no automatic library creation, and no permission syncing. No flows or integrations beyond that.
+
 | # | Item | Effort |
 |---|---|---|
 | 2.1 | **Link each project to its library.** A `muse_documentlibraryurl` column; an admin picks from the site's libraries or pastes a URL. A **Files** link opens the library in SharePoint. Backfill the existing projects from the site's library list, confirmed by the owner. | Small |
@@ -173,8 +176,8 @@ outside the solution) created; the flow created in the solution and turned on.
 1. 0.1 spike (go/no-go).
 2. 0.2–0.4, 1.1–1.2b.
 3. 1.3–1.7.
-4. 2.1, then 2.2.
-5. 1.8 and 2.3, then 2.4.
+4. 2.1 — done 2026-11-20.
+5. Removed from scope (owner, 2026-11-22): 1.8, 2.2–2.4.
 6. Parked until there's a service account: 1.9, and email notifications for assignments.
 
 ## Progress
@@ -214,10 +217,10 @@ The app reads every new column as optional, so it can be deployed before or afte
   address in Edit details; the app keeps only links to a library on the exhibitions site. A **Files** button in the
   project header opens it in SharePoint. Admins link each project themselves: no automatic matching. The column
   is in DEV and in the `dataversepmo` solution (2026-11-21).
-- ⏸ 2.2–2.4 (Files tab, upload, PDF copy to the library, creating libraries) wait for SharePoint access from the
-  app: the `pa` CLI sign-in hasn't worked from this machine. Testing writes, when it comes, only touches a test library.
+- ❌ Removed from scope (owner, 2026-11-22): 2.2–2.4 and 1.8 — admins link each project's library by hand (2.1);
+  no in-app Files tab, no upload, no PDF copy to the library, no library creation.
 - ✅ Fiscal year on every cost (2026-11-21): `muse_fiscalyear` on requests and expenses, in DEV and the solution;
-  the 19 requests and 13 expenses already in DEV were backfilled from their dates. Not yet in PROD.
+  the 19 requests and 13 expenses already in DEV were backfilled from their dates. In PROD since release 1.0.8.0.
 - ✅ DEV: the app (with the Outlook connector) and the schema are deployed, and the new columns, choices and
   relationships are in the `dataversepmo` solution. The player's Outlook consent prompt shows Allow enabled.
   **Still to do in DEV:** allow the connection, approve one test request, and check the `[DEV]` email in the shared mailbox.
