@@ -189,6 +189,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.12.0 True",
       "notes": "Epic 5: send from the shared mailbox, EO reply logger flow; fixes the PROD player header (pa push)"
+    },
+    {
+      "date": "2026-11-23",
+      "solution": "dataversepmo",
+      "version": "1.0.13.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "73bc5e3",
+      "package": "alm/out/dataversepmo_1_0_13_0_managed.zip",
+      "sha256": "f857b223e43760194eb27bf1b1be8e73782728c9ac76c3c052cc7e8047304d6f",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.13.0 True",
+      "notes": "Gate-decision interlocks, copy cleanup, gallery health fix (DEV via pac code push; pa signed out)"
     }
   ]
 }
