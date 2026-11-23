@@ -203,6 +203,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.13.0 True",
       "notes": "Gate-decision interlocks, copy cleanup, gallery health fix (DEV via pac code push; pa signed out)"
+    },
+    {
+      "date": "2026-11-23",
+      "solution": "dataversepmo",
+      "version": "1.0.14.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "e6e907d",
+      "package": "alm/out/dataversepmo_1_0_14_0_managed.zip",
+      "sha256": "9f020684df8fd6e8867c98bdd291781bfa655d233a8b98810e15d50d8631cc7a",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.14.0 True",
+      "notes": "Re-release with pa push to restore app settings (hidden player header)"
     }
   ]
 }
