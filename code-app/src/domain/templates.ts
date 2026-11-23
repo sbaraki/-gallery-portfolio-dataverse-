@@ -9,7 +9,7 @@
 import { PHASE_ORDER, PHASE_TYPE_LABEL } from "./choices.ts";
 import { isISODay, workdaysBetween } from "./dates.ts";
 import { DEFAULT_WORKDAYS, draftPlan, isGated, type PlanRow } from "./setup.ts";
-import { sortCriteria, type Outcome } from "./stageGate.ts";
+import { byPhaseOrder, sortCriteria, type Outcome } from "./stageGate.ts";
 import type { ISODay, PlanTemplate, Portfolio, Project } from "./types.ts";
 
 export interface TemplatePhase {
@@ -26,27 +26,33 @@ export interface TemplatePlan { phases: TemplatePhase[] }
 
 const MAX_DAYS = 2000;
 
-/** Read a template's plan. Tolerant: unknown phase types, repeats and bad lengths are dropped or repaired, and the
- *  phases come back in the canonical order, so a hand-edited or older row still applies cleanly. */
+/** Read a template's plan. Tolerant: unknown phase types, repeated names and bad lengths are dropped or repaired,
+ *  and the phases come back in the canonical order of types (keeping their order within a type), so a hand-edited or
+ *  older row still applies cleanly. A type may repeat: Design development as Concept, Refinement and Final. */
 export function readTemplate(t: Pick<PlanTemplate, "body">): TemplatePlan {
   let raw: unknown;
   try { raw = JSON.parse(t.body ?? ""); } catch { return { phases: [] }; }
   const list = Array.isArray((raw as { phases?: unknown })?.phases) ? (raw as { phases: unknown[] }).phases : [];
-  const byType = new Map<number, TemplatePhase>();
+  const phases: TemplatePhase[] = [];
+  const names = new Set<string>();
   for (const x of list) {
     const p = x as Partial<TemplatePhase>;
-    if (typeof p?.type !== "number" || !PHASE_ORDER.includes(p.type) || byType.has(p.type)) continue;
+    if (typeof p?.type !== "number" || !PHASE_ORDER.includes(p.type)) continue;
+    const name = typeof p.name === "string" && p.name.trim() ? p.name.trim() : PHASE_TYPE_LABEL[p.type];
+    if (names.has(name.toLowerCase())) continue;
+    names.add(name.toLowerCase());
     const days = Number.isFinite(p.days) && (p.days as number) >= 1 ? Math.min(MAX_DAYS, Math.round(p.days as number)) : DEFAULT_WORKDAYS[p.type] ?? 20;
     const gated = isGated(p.type);
-    byType.set(p.type, {
+    phases.push({
       type: p.type,
-      name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : PHASE_TYPE_LABEL[p.type],
+      name,
       days,
       approver: gated && typeof p.approver === "string" && p.approver.trim() ? p.approver.trim() : undefined,
       requirements: gated && Array.isArray(p.requirements) ? p.requirements.filter((r): r is string => typeof r === "string" && !!r.trim()).map((r) => r.trim()) : []
     });
   }
-  return { phases: PHASE_ORDER.filter((ty) => byType.has(ty)).map((ty) => byType.get(ty)!) };
+  const rank = (t: number) => PHASE_ORDER.indexOf(t);
+  return { phases: phases.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p.type) - rank(b.p.type) || a.i - b.i).map((x) => x.p) };
 }
 
 export const writeTemplate = (plan: TemplatePlan): string => JSON.stringify({ version: 1, phases: plan.phases });
@@ -54,7 +60,7 @@ export const writeTemplate = (plan: TemplatePlan): string => JSON.stringify({ ve
 /** A project's plan as a template: its phases with their current lengths, each gate's approver and requirements. */
 export function templateFromProject(project: Project, data: Pick<Portfolio, "phases" | "gates" | "gateCriteria">): TemplatePlan {
   const phases = data.phases.filter((p) => p.projectId === project.id && p.type !== undefined && PHASE_ORDER.includes(p.type))
-    .sort((a, b) => PHASE_ORDER.indexOf(a.type!) - PHASE_ORDER.indexOf(b.type!));
+    .sort(byPhaseOrder);
   return {
     phases: phases.map((p) => {
       const gate = data.gates.find((g) => g.phaseId === p.id);
@@ -82,17 +88,18 @@ export function describeTemplate(plan: TemplatePlan): string {
  * the same drafting rules as any plan, at the template's lengths.
  */
 export function templateRows(plan: TemplatePlan, when: { start?: ISODay; opening?: ISODay; closing?: ISODay; today: ISODay }): PlanRow[] {
-  const byType = new Map(plan.phases.map((p) => [p.type, p]));
+  const rank = (t: number) => PHASE_ORDER.indexOf(t);
+  const list = plan.phases.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p.type) - rank(b.p.type) || a.i - b.i).map((x) => x.p);
   const rows = draftPlan({
-    types: plan.phases.map((p) => p.type),
+    phases: list.map((p) => ({ type: p.type, name: p.name, days: p.days })),
     start: when.start && isISODay(when.start) ? when.start : undefined,
     opening: when.opening && isISODay(when.opening) ? when.opening : undefined,
     closing: when.closing && isISODay(when.closing) ? when.closing : undefined,
-    today: when.today,
-    lengths: Object.fromEntries(plan.phases.map((p) => [p.type, p.days]))
+    today: when.today
   });
-  return rows.map((r) => {
-    const t = byType.get(r.type)!;
+  // draftPlan keeps this same order, so its rows line up with the phases one for one.
+  return rows.map((r, i) => {
+    const t = list[i];
     return { ...r, name: t.name, approver: t.approver, requirements: [...t.requirements] };
   });
 }

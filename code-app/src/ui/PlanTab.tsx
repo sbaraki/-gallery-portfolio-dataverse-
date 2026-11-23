@@ -7,7 +7,7 @@ import {
   Add16Regular, Add20Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { useState } from "react";
-import { CRITERION_LABEL, CriterionStatus, PHASE_ORDER, PHASE_TYPE_LABEL, RECORD_STATUS_LABEL } from "../domain/choices.ts";
+import { CRITERION_LABEL, CriterionStatus, RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
   addCriterion, addGate, assignableNames, assignCriterion, assignMilestone, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone,
@@ -63,7 +63,6 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
-  const missing = PHASE_ORDER.filter((t) => !phases.some((p) => p.phase.type === t));
   /** Apply, or explain the refusal: every button goes through the rules. */
   const run = runner(ctx);
   const baseline = () => {
@@ -81,9 +80,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
           {admin && <Button onClick={() => setSavingTemplate(true)} disabled={!phases.length}>Save as template</Button>}
           {admin && <Button onClick={baseline} disabled={!phases.length}>Set baseline</Button>}
           {admin && (
-            <Tooltip content={missing.length ? `Add ${missing.map((t) => PHASE_TYPE_LABEL[t]).join(", ")}` : "All phases added"} relationship="description">
-              <Button appearance="primary" icon={<Add20Regular />} disabled={!missing.length} onClick={() => setAdding(true)}>Add phase</Button>
-            </Tooltip>
+            <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>
           )}
         </div>
         {programme.warnings.length > 0 && (

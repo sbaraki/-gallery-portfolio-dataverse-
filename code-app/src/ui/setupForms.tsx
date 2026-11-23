@@ -8,7 +8,7 @@ import {
 import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
+  KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
@@ -293,9 +293,11 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
 
 export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Project; onCancel(): void }) {
   const { data } = ctx;
+  // Any type, as often as the project needs (Design development as Concept, Refinement and Final). A permanent
+  // project has no run to take down, so no Deinstall.
+  const types = PHASE_ORDER.filter((t) => !(project.type === ProjectType.Permanent && t === PhaseType.Deinstall));
   const have = new Set(data.phases.filter((p) => p.projectId === project.id).map((p) => p.type));
-  const missing = PHASE_ORDER.filter((t) => !have.has(t));
-  const [type, setType] = useState<number | undefined>(missing[0]);
+  const [type, setType] = useState<number | undefined>(types.find((t) => !have.has(t)) ?? types[0]);
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -303,14 +305,14 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
   useReturnFocus();
   const out = type === undefined ? { ok: false as const, reason: "Choose a phase type." }
     : addPhase(project, data, { type, name, start: start || undefined, end: end || undefined }, tempId);
-  const options = Object.fromEntries(missing.map((t) => [t, PHASE_TYPE_LABEL[t]]));
+  const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   return (
     <FormDrawer title="Add phase" onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit" disabled={!missing.length}>Add phase</Button>}
+      actions={<Button appearance="primary" type="submit">Add phase</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) { ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin"); onCancel(); } }}>
       <div className="gp-two">
-        <Choice label="Phase" value={type} options={options} onChange={setType} required />
         <Field label="Name"><Input value={name} placeholder={type !== undefined ? PHASE_TYPE_LABEL[type] : ""} onChange={(_, d) => setName(d.value)} /></Field>
+        <Choice label="Type" value={type} options={options} onChange={setType} required />
       </div>
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>

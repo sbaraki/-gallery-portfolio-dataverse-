@@ -65,8 +65,9 @@ gated phase so a post-run deinstall can never threaten an opening.
 Planners build the structure in the app, not in Dataverse forms: **New project** drafts the phase plan from the
 opening (or start) and creates the project, phases, gates and starting exit criteria in one change; the project's
 **Plan** tab edits phases, gates and criteria in place; **Settings → Sites & galleries** (behind the header gear, not a top-level section) keeps the places. The rules live in
-`code-app/src/domain/setup.ts`: one phase per canonical type in canonical order, gate labels follow the phase type
-(G1 Idea … G4 Implementation, so inserting a phase never relabels a decided gate), a decided gate's criteria are
+`code-app/src/domain/setup.ts`: phases are named freely and a type may repeat (design development split into Concept,
+Refinement and Final, each gated, varies by project); types keep the canonical order, same-type phases go by start
+date, and inserting one renumbers the sequence without touching any gate's name; a decided gate's criteria are
 frozen, and only records with no history (no decision, approved spending or started work) can be deleted.
 
 ## Assignees (M365 directory)

@@ -314,11 +314,14 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
         const permanent = project.type === ProjectType.Permanent;
         const phaseRows = (types: number[]) => {
           for (const t of types) {
-            const plan = programme.phases.find((pl) => pl.phase.type === t);
-            if (plan) {
+            // Any number of phases of a type (Design development split into Concept, Refinement, Final), in order.
+            const plans = programme.phases.filter((pl) => pl.phase.type === t);
+            for (const plan of plans) {
               rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme });
               for (const d of [plan.phase.start, plan.phase.end, plan.gateForecast]) if (d) dates.push(d);
-            } else if (opts.slots && !(permanent && t === PhaseType.Deinstall)) {
+            }
+            if (plans.length) continue;
+            if (opts.slots && !(permanent && t === PhaseType.Deinstall)) {
               rows.push({ kind: "slot", key: `slot:${project.id}:${t}`, type: t, programme });
             }
           }

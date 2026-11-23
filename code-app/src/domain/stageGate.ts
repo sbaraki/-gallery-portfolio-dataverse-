@@ -264,7 +264,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
   for (const [i, ph] of phases.entries()) {
     if (ph.sequence !== undefined && seenSequences.has(ph.sequence)) warnings.push(`${ph.name} shares step ${ph.sequence} with another phase.`);
     else if (ph.sequence !== undefined) seenSequences.add(ph.sequence);
-    if (i < phases.length - 1 && ph.type === PhaseType.Deinstall) warnings.push(`${ph.name} should be last.`);
+    if (ph.type === PhaseType.Deinstall && phases.slice(i + 1).some((x) => x.type !== PhaseType.Deinstall)) warnings.push(`${ph.name} should be last.`);
     if (ph.start && ph.end && ph.start > ph.end) warnings.push(`${ph.name} ends before it starts.`);
   }
   if (project.type === ProjectType.Permanent) {

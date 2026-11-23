@@ -57,7 +57,7 @@ test("check plan: overlap, half dates, duplicates and order are refused; late la
   const rows = draftPlan({ types: defaultTypes(ProjectType.Traveller), opening: "2027-09-18", closing: "2028-01-09", today: TODAY });
   refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Traveller }, [rows[0], { ...rows[1], start: rows[0].end }], data, newId), /must start after Idea development ends/);
   refused(createProject({ name: "X", galleryId: "gal-205", type: ProjectType.Traveller }, [{ ...rows[0], end: undefined }], data, newId), /needs a start and end/);
-  assert.match(checkPlan([rows[0], rows[0]], { type: ProjectType.Traveller }).reason!, /appears twice/);
+  assert.match(checkPlan([rows[0], rows[0]], { type: ProjectType.Traveller }).reason!, /Two phases are called Idea development/);
   assert.match(checkPlan([rows[1], rows[0]], { type: ProjectType.Traveller }).reason!, /canonical order|before|must start after/);
   const late = checkPlan(rows, { type: ProjectType.Traveller, opening: rows[3].end });
   assert.equal(late.reason, undefined);
@@ -94,7 +94,7 @@ test("create project: project, phases, gates on phase ends with the plan's requi
   assert.equal(prog.phases.length, 5);
   assert.equal(prog.currentGate?.gate?.label, "Gate 1");
   assert.equal(prog.opening?.atRisk, false);
-  assert.deepEqual(prog.warnings, []);
+  assert.deepEqual(prog.warnings.filter((w) => !/opening/.test(w)), [], "no shared steps or misplaced phases");
   const plain = must(createProject({ name: "Plain", galleryId: "gal-408", type: ProjectType.Traveller }, drafted, data, newId));
   assert.equal(plain.creates.filter((x) => x.collection === "gateCriteria").length, 0, "no built-in requirements");
   assert.ok(plain.creates.filter((x) => x.collection === "gates").every((x) => x.record.forum === undefined), "no built-in approver");
@@ -156,6 +156,44 @@ test("add phase: missing type in canonical place with its gate; must fit; not be
   const missing = [PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall]
     .find((t) => !data.phases.some((p) => p.projectId === live.id && p.type === t));
   if (missing === undefined) refused(addPhase(live, data, { type: PhaseType.IdeaDevelopment }, newId), /already has/);
+});
+
+test("split phases: Design development as Concept, Refinement and Final, each gated, in date order, renumbered", () => {
+  const rows = draftPlan({ phases: [
+    { type: PhaseType.IdeaDevelopment, days: 10 },
+    { type: PhaseType.DesignDevelopment, name: "Concept", days: 10 },
+    { type: PhaseType.DesignDevelopment, name: "Final", days: 10 },
+    { type: PhaseType.Implementation, days: 10 }
+  ], start: "2027-01-04", today: TODAY });
+  assert.deepEqual(rows.map((r) => r.name), ["Idea development", "Concept", "Final", "Implementation"]);
+  const base = applyTo(data, must(createProject({ name: "Split", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId)));
+  const prj = base.projects.find((p) => p.name === "Split")!;
+  const mine = () => base.phases.filter((p) => p.projectId === prj.id);
+  assert.deepEqual(mine().map((p) => p.sequence), [1, 2, 3, 4]);
+  // A blank name falls back to the type's label, so a second blank of a type is refused; so is a name in use.
+  refused(addPhase(prj, base, { type: PhaseType.IdeaDevelopment }, newId), /Give this one its own name/);
+  refused(addPhase(prj, base, { type: PhaseType.DesignDevelopment, name: " concept " }, newId), /already has a phase called concept/);
+  // Undated, a new phase goes last among its type: after Final, before Implementation (which is renumbered).
+  const undated = must(addPhase(prj, base, { type: PhaseType.DesignDevelopment, name: "Extra" }, newId));
+  assert.equal(undated.creates[0].record.sequence, 4);
+  assert.ok(undated.creates.some((c) => c.collection === "gates"), "each split phase has its own gate");
+  assert.deepEqual(undated.patches.filter((x) => x.collection === "phases").map((x) => x.set), [{ sequence: 5 }]);
+  // Dated, it goes among its type by start date.
+  const gapRows = draftPlan({ phases: [
+    { type: PhaseType.DesignDevelopment, name: "Concept", days: 5 },
+    { type: PhaseType.DesignDevelopment, name: "Final", days: 5 }
+  ], start: "2027-01-04", today: TODAY }).map((r, i) => i === 1 ? { ...r, start: "2027-02-01", end: "2027-02-05" } : r);
+  const gapData = applyTo(data, must(createProject({ name: "Gap split", galleryId: "gal-408", type: ProjectType.Traveller }, gapRows, data, newId)));
+  const gp = gapData.projects.find((p) => p.name === "Gap split")!;
+  const ins = must(addPhase(gp, gapData, { type: PhaseType.DesignDevelopment, name: "Refinement", start: "2027-01-18", end: "2027-01-22" }, newId));
+  assert.equal(ins.creates[0].record.sequence, 2);
+  const after = applyTo(gapData, ins);
+  const prog = planProject(gp, indexPortfolio(after), TODAY);
+  assert.deepEqual(prog.phases.map((p) => p.phase.name), ["Concept", "Refinement", "Final"]);
+  assert.deepEqual(prog.phases.map((p) => !!p.gate), [true, true, true]);
+  assert.deepEqual(after.phases.filter((p) => p.projectId === gp.id).sort((a, b) => a.sequence! - b.sequence!).map((p) => [p.name, p.sequence]),
+    [["Concept", 1], ["Refinement", 2], ["Final", 3]], "Final is renumbered");
+  assert.deepEqual(prog.warnings.filter((w) => !/opening/.test(w)), [], "no shared steps or misplaced phases");
 });
 
 test("place phase on the roadmap: a click gets the usual length after the previous gate; a drag is taken as drawn", () => {

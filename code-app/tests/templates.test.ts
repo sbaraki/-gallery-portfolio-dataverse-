@@ -31,23 +31,23 @@ test("template from a project: phases in order with lengths, approvers and requi
   assert.match(describeTemplate(plan), /phases? · \d+ requirements?/);
 });
 
-test("read template: tolerant of bad rows, repeats, order and junk", () => {
+test("read template: tolerant of bad rows, repeated names, order and junk; a type may repeat", () => {
   assert.deepEqual(readTemplate({ body: "not json" }), { phases: [] });
   assert.deepEqual(readTemplate({}), { phases: [] });
   const plan = readTemplate({ body: JSON.stringify({ phases: [
     { type: PhaseType.DesignDevelopment, name: " Design ", days: 12.4, requirements: ["A", " ", 3, "B "] },
     { type: PhaseType.IdeaDevelopment, days: -4, approver: " Board " },
-    { type: PhaseType.IdeaDevelopment, name: "dupe" },
+    { type: PhaseType.IdeaDevelopment, name: "Second idea" },
+    { type: PhaseType.IdeaDevelopment, name: " design " },
     { type: 42 },
     { type: PhaseType.Deinstall, requirements: ["ignored: no gate"], approver: "x" }
   ] }) });
-  assert.deepEqual(plan.phases.map((p) => p.type), [PhaseType.IdeaDevelopment, PhaseType.DesignDevelopment, PhaseType.Deinstall]);
-  assert.equal(plan.phases[0].name, "Idea development");
+  assert.deepEqual(plan.phases.map((p) => p.name), ["Idea development", "Second idea", "Design", "Deinstall"], "a repeated name is dropped; a repeated type is kept");
   assert.equal(plan.phases[0].days, 20, "a bad length falls back to the usual one");
   assert.equal(plan.phases[0].approver, "Board");
-  assert.deepEqual(plan.phases[1], { type: PhaseType.DesignDevelopment, name: "Design", days: 12, approver: undefined, requirements: ["A", "B"] });
-  assert.deepEqual(plan.phases[2].requirements, []);
-  assert.equal(plan.phases[2].approver, undefined);
+  assert.deepEqual(plan.phases[2], { type: PhaseType.DesignDevelopment, name: "Design", days: 12, approver: undefined, requirements: ["A", "B"] });
+  assert.deepEqual(plan.phases[3].requirements, []);
+  assert.equal(plan.phases[3].approver, undefined);
 });
 
 test("template rows: dated at the template's lengths, carrying approver and requirements into the new project", () => {
@@ -81,4 +81,17 @@ test("save, rename and delete templates: unique names; a template needs phases",
   assert.deepEqual(must(renameTemplate(t, "Small show", withOne)).patches, []);
   assert.deepEqual(must(renameTemplate(t, "Pop-up", withOne)).patches[0].set, { name: "Pop-up" });
   assert.deepEqual(must(removeTemplate(t)).removes, [{ collection: "templates", id: t.id }]);
+});
+
+test("template rows: a split type (Concept, Refinement, Final) keeps its names, order and requirements", () => {
+  const plan = readTemplate({ body: writeTemplate({ phases: [
+    { type: PhaseType.Implementation, name: "Build", days: 10, requirements: [] },
+    { type: PhaseType.DesignDevelopment, name: "Concept", days: 5, requirements: ["Concept signed off"] },
+    { type: PhaseType.DesignDevelopment, name: "Refinement", days: 5, requirements: ["Refined"] },
+    { type: PhaseType.DesignDevelopment, name: "Final", days: 5, requirements: ["Final drawings"] }
+  ] }) });
+  const rows = templateRows(plan, { start: "2027-01-04", today: "2026-11-18" });
+  assert.deepEqual(rows.map((r) => r.name), ["Concept", "Refinement", "Final", "Build"]);
+  assert.deepEqual(rows.map((r) => r.requirements), [["Concept signed off"], ["Refined"], ["Final drawings"], []]);
+  for (let i = 1; i < rows.length; i++) assert.ok(rows[i].start! > rows[i - 1].end!, "back to back, no overlap");
 });

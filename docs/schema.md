@@ -39,6 +39,10 @@ A new project starts empty or from a saved **plan template** (`muse_plantemplate
 starts with the requirements and approver the planner gave, by hand or from the template. Phases a project lacks
 are drawn on the roadmap.
 
+Phases are named freely, and a project can have **any number of phases of a type**: a large project may split
+design development into Concept, Refinement and Final, each with its own gate, while a small one keeps it whole.
+The type only places a phase (types in the order above, same-type phases by start date, deinstall after the run).
+
 ## Tables
 
 ### muse_location — a museum site
@@ -83,10 +87,10 @@ projects over time, and each project carries its own run — or, for permanents,
 ### muse_phase — one development phase of a project
 | Column | Type | Notes |
 |---|---|---|
-| muse_name | String (200) | Idea development · Content development · Design development · Implementation · Deinstall |
+| muse_name | String (200) | Free text, unique within the project (e.g. Concept, Refinement, Final); defaults to the type's label |
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
-| muse_phasetype | Choice | Idea development / Content development / Design development / Implementation / Deinstall |
-| muse_sequence | Whole number | 1, 2, 3… — the stage-gate order |
+| muse_phasetype | Choice | Idea development / Content development / Design development / Implementation / Deinstall. A type may repeat; it places the phase and decides whether it has a gate (all but Deinstall) |
+| muse_sequence | Whole number | 1, 2, 3… — the stage-gate order; renumbered when a phase is inserted |
 | muse_start / muse_end | Date only | The phase's gate is dated on its last day by default |
 | muse_baselinestart / muse_baselineend | Date only | |
 | muse_status | Choice | muse_recordstatus. A phase can't be started while the gate before it is undecided |
