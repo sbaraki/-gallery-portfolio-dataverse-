@@ -307,12 +307,12 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
     : addPhase(project, data, { type, name, start: start || undefined, end: end || undefined }, tempId);
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   return (
-    <FormDrawer title="Add phase" onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">Add phase</Button>}
+    <FormDrawer title="Add phase or sub-phase" onCancel={onCancel}
+      actions={<Button appearance="primary" type="submit">{name.trim() ? "Add sub-phase" : "Add phase"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) { ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin"); onCancel(); } }}>
       <div className="gp-two">
-        <Field label="Name"><Input value={name} placeholder={type !== undefined ? PHASE_TYPE_LABEL[type] : ""} onChange={(_, d) => setName(d.value)} /></Field>
-        <Choice label="Type" value={type} options={options} onChange={setType} required />
+        <Choice label="Phase" value={type} options={options} onChange={setType} required />
+        <Field label="Sub-phase (optional)"><Input value={name} onChange={(_, d) => setName(d.value)} /></Field>
       </div>
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>

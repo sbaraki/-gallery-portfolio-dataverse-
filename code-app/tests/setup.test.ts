@@ -6,7 +6,7 @@ import { CriterionStatus, GateStatus, KeyDateType, PhaseType, ProjectType, Recor
 import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
-  addCriterion, addPhase, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
+  addCriterion, addPhase, subPhaseOf, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
   removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
@@ -171,12 +171,17 @@ test("split phases: Design development as Concept, Refinement and Final, each ga
   const mine = () => base.phases.filter((p) => p.projectId === prj.id);
   assert.deepEqual(mine().map((p) => p.sequence), [1, 2, 3, 4]);
   // A blank name falls back to the type's label, so a second blank of a type is refused; so is a name in use.
-  refused(addPhase(prj, base, { type: PhaseType.IdeaDevelopment }, newId), /Give this one its own name/);
-  refused(addPhase(prj, base, { type: PhaseType.DesignDevelopment, name: " concept " }, newId), /already has a phase called concept/);
+  refused(addPhase(prj, base, { type: PhaseType.IdeaDevelopment }, newId), /already has the Idea development phase\. Name this sub-phase/);
+  refused(addPhase(prj, base, { type: PhaseType.DesignDevelopment, name: " concept " }, newId), /already has a sub-phase called Concept/);
   // Undated, a new phase goes last among its type: after Final, before Implementation (which is renumbered).
   const undated = must(addPhase(prj, base, { type: PhaseType.DesignDevelopment, name: "Extra" }, newId));
   assert.equal(undated.creates[0].record.sequence, 4);
   assert.ok(undated.creates.some((c) => c.collection === "gates"), "each split phase has its own gate");
+  assert.match(undated.summary[0], /Extra added to Split as a sub-phase of Design development, with its gate/);
+  // A sub-phase is a split phase's record; a lone record is the phase itself, whatever it is called.
+  assert.equal(subPhaseOf(mine().find((p) => p.name === "Final")!, mine()), "Design development");
+  assert.equal(subPhaseOf(mine().find((p) => p.name === "Idea development")!, mine()), undefined);
+  assert.equal(subPhaseOf({ name: "Build", type: PhaseType.Implementation }, [{ name: "Build", type: PhaseType.Implementation }]), undefined);
   assert.deepEqual(undated.patches.filter((x) => x.collection === "phases").map((x) => x.set), [{ sequence: 5 }]);
   // Dated, it goes among its type by start date.
   const gapRows = draftPlan({ phases: [

@@ -4,7 +4,7 @@ import { Add16Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
-import { DEFAULT_WORKDAYS } from "../domain/setup.ts";
+import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
@@ -332,6 +332,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     }
     case "phase": {
       const pl = row.plan;
+      const of = subPhaseOf(pl.phase, row.programme.phases.map((x) => x.phase));
       const sel = selection?.type === "phase" && selection.id === pl.phase.id;
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
       return (
@@ -339,6 +340,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
           <div className="gp-cell" role="rowheader">
             <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
               <span className="gp-phase-name">{pl.phase.name}</span>
+              {of && <span className="gp-subphase-of">· sub-phase of {of}</span>}
               {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Started before its gate" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               <span className="gp-meta">{fmtRange(pl.forecastStart, barEnd(pl))}</span>

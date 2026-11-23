@@ -10,7 +10,7 @@ import { useState } from "react";
 import { CRITERION_LABEL, CriterionStatus, RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  addCriterion, addGate, assignableNames, assignCriterion, assignMilestone, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone,
+  addCriterion, addGate, subPhaseOf, assignableNames, assignCriterion, assignMilestone, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone,
   removePhase, renameCriterion, saveMilestone, setBaseline, setMilestoneDone
 } from "../domain/setup.ts";
 import { gateName, isGateOverride, setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -133,6 +133,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
 }) {
   const { data } = ctx;
   const ph = plan.phase;
+  const of = subPhaseOf(ph, ctx.data.phases.filter((p) => p.projectId === ph.projectId));
   const gate = plan.gate;
   const a = plan.assessment;
   const criteria = gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)) : [];
@@ -145,6 +146,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
         <div className="gp-plan-phase-main">
           <h3>{ph.name}{plan.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}</h3>
           <span className="gp-muted gp-small">
+            {of && `Sub-phase of ${of} · `}
             {ph.start ? fmtRange(ph.start, ph.end) : "No dates"}
             {plan.slip > 0 && <span className="gp-rel is-overdue"> · running late</span>}
             {plan.baselineSlip ? <span> · {plan.baselineSlip > 0 ? `${plan.baselineSlip} days past baseline` : `${-plan.baselineSlip} days ahead`}</span> : null}

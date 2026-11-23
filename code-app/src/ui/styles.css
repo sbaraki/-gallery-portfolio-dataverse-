@@ -297,6 +297,8 @@ body { background: #faf9f8; }
 .gp-indent { padding-left: 30px; }
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-row-phase.is-locked .gp-phase-name { color: var(--gp-muted); }
+.gp-subphase-of { font-size: 11px; color: var(--gp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; }
+.gp-row-phase .gp-phase-name { flex-shrink: 1; min-width: 4ch; }
 .gp-lock { color: var(--gp-muted); flex: none; }
 .gp-warnicon { color: var(--gp-bad); flex: none; }
 

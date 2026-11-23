@@ -103,6 +103,19 @@ export const isGated = (type: number | undefined): boolean => type !== PhaseType
 /** The gate label follows the phase's place in the canonical set, so inserting a phase never relabels a decided gate. */
 export const gateLabel = (type: number): string => `Gate ${PHASE_ORDER.indexOf(type) + 1}`;
 const isPreRun = (type: number) => type !== PhaseType.Deinstall;
+type Named = { name: string; type?: number };
+/**
+ * The phase a sub-phase belongs to. A phase is split into sub-phases when the project has more than one record of
+ * it (Design development as Concept, Refinement and Final); each record named other than the phase is a sub-phase.
+ * A lone record is the phase itself, whatever it is called. `siblings` are the project's phases (or plan rows).
+ */
+export const subPhaseOf = (ph: Named, siblings: Named[]): string | undefined => {
+  const label = ph.type === undefined ? undefined : PHASE_TYPE_LABEL[ph.type];
+  if (!label || ph.name.trim().toLowerCase() === label.toLowerCase()) return undefined;
+  return siblings.filter((s) => s.type === ph.type).length > 1 ? label : undefined;
+};
+/** "phase" or "sub-phase", for messages. */
+const kindOf = (ph: Named, siblings: Named[]) => subPhaseOf(ph, siblings) ? "sub-phase" : "phase";
 /** Where a phase's type sits in the canonical order; a phase of no known type sits first (legacy rows). */
 export const typeRank = (type: number | undefined): number => PHASE_ORDER.indexOf(type ?? -1);
 
@@ -205,7 +218,7 @@ export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay
   for (const r of rows) {
     if (!r.name.trim()) return { reason: `Give the ${PHASE_TYPE_LABEL[r.type]} phase a name.`, warnings };
     const key = r.name.trim().toLowerCase();
-    if (seen.has(key)) return { reason: `Two phases are called ${r.name.trim()}.`, warnings };
+    if (seen.has(key)) return { reason: `Two ${kindOf(r, rows)}s are called ${r.name.trim()}.`, warnings };
     seen.add(key);
     if (!!r.start !== !!r.end) return { reason: `${r.name} needs a start and end, or neither.`, warnings };
     if (r.start && r.end && r.end < r.start) return { reason: `${r.name} ends before it starts.`, warnings };
@@ -454,7 +467,7 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
   const typed = (input.name ?? "").trim();
   const name = typed || PHASE_TYPE_LABEL[input.type];
   const taken = mine.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
-  if (taken) return no(typed ? `${project.name} already has a phase called ${name}.` : `${project.name} already has a ${name} phase. Give this one its own name.`);
+  if (taken) return no(typed ? `${project.name} already has a ${kindOf(taken, mine)} called ${taken.name}.` : `${project.name} already has the ${name} phase. Name this sub-phase.`);
   if (!!input.start !== !!input.end) return no("Add a start and end, or neither.");
   if (input.start && input.end && input.end < input.start) return no("The end date is before the start date.");
   const pos = typeRank(input.type);
@@ -497,7 +510,9 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
   if (!project.baselineStart && set.start) { set.baselineStart = set.start; prev.baselineStart = undefined; }
   if (!project.baselineEnd && set.end) { set.baselineEnd = set.end; prev.baselineEnd = undefined; }
   if (Object.keys(set).length) patches.push({ collection: "projects", id: project.id, set, prev });
-  return ok(patches, creates, [`${name} added to ${project.name}${isGated(input.type) ? " with its gate" : ""}.`]);
+  const of = subPhaseOf({ name, type: input.type }, [...mine, { name, type: input.type }]);
+  const gated = isGated(input.type) ? ", with its gate" : "";
+  return ok(patches, creates, [of ? `${name} added to ${project.name} as a sub-phase of ${of}${gated}.` : `${name} added to ${project.name}${gated}.`]);
 }
 
 /**

@@ -3,9 +3,9 @@
 import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
-import { KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
+import { KEY_DATE_TYPE_LABEL, keyDateKind, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
-import { removeGallery, removeKeyDate, removeLocation } from "../domain/setup.ts";
+import { removeGallery, removeKeyDate, removeLocation, subPhaseOf } from "../domain/setup.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import { projectView } from "../domain/project.ts";
 import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
@@ -216,8 +216,8 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                         <summary>{describeTemplate(plan)}</summary>
                         <ul>
                           {plan.phases.map((ph) => (
-                            <li key={ph.type}>
-                              <b>{ph.name}</b> <span className="gp-muted">{PHASE_TYPE_LABEL[ph.type] !== ph.name ? `${PHASE_TYPE_LABEL[ph.type]} · ` : ""}{about(ph.days)}{ph.approver ? ` · ${ph.approver}` : ""}</span>
+                            <li key={ph.name}>
+                              <b>{ph.name}</b> <span className="gp-muted">{subPhaseOf(ph, plan.phases) ? `sub-phase of ${subPhaseOf(ph, plan.phases)} · ` : ""}{about(ph.days)}{ph.approver ? ` · ${ph.approver}` : ""}</span>
                               {ph.requirements.length > 0 && <ul>{ph.requirements.map((r) => <li key={r}>{r}</li>)}</ul>}
                             </li>
                           ))}
