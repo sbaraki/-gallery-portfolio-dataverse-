@@ -217,6 +217,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.14.0 True",
       "notes": "Re-release with pa push to restore app settings (hidden player header)"
+    },
+    {
+      "date": "2026-11-23",
+      "solution": "dataversepmo",
+      "version": "1.0.15.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "2152991",
+      "package": "alm/out/dataversepmo_1_0_15_0_managed.zip",
+      "sha256": "3d4f4f1e9eae1017c220ef0e28753f8eac308682a884c8899f04d472e452f5b1",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.15.0 True",
+      "notes": "Sub-phases: split a phase into named, gated sub-phases (DEV pushed with pa)"
     }
   ]
 }
