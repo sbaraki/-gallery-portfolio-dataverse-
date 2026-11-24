@@ -179,6 +179,20 @@ test("spent: expenses measure what's used of each commitment, and roll up", () =
   assert.equal(noLines.spent, 0, "without lines nothing is spent");
 });
 
+test("portfolio rollup: sites hold their galleries and add them up", () => {
+  const r = rollup(data, TODAY);
+  assert.ok(r.sites.length > 0);
+  assert.equal(r.sites.reduce((n, x) => n + x.galleries.length, 0), r.galleries.length, "every gallery under exactly one site");
+  for (const site of r.sites) {
+    assert.ok(site.galleries.every((g) => data.galleries.find((x) => x.id === g.gallery.id)?.locationId === site.site.id));
+    assert.equal(site.projects.length, site.galleries.reduce((n, g) => n + g.projects.length, 0));
+    assert.equal(site.budget.budget, site.galleries.reduce((n, g) => n + g.budget.budget, 0));
+    assert.equal(site.budget.committed, site.galleries.reduce((n, g) => n + g.budget.committed, 0));
+    const rank: Record<string, number> = { off: 0, risk: 1, ok: 2, done: 3, none: 4 };
+    assert.ok(site.galleries.every((g) => rank[site.health] <= rank[g.health]), "a site is as healthy as its worst gallery, or worse");
+  }
+});
+
 test("portfolio rollup: totals, galleries, queues", () => {
   const r = rollup(data, TODAY);
   assert.equal(r.galleries.length, data.galleries.length);

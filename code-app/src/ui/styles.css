@@ -973,3 +973,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-settings-line .gp-muted { margin-right: 8px; }
 .gp-person-opt { display: flex; flex-direction: column; min-width: 0; }
 .gp-dialog-wide { max-width: 640px; }
+
+/* Portfolio → Sites: each site on a soft band with its totals, its galleries indented under it. */
+.gp-table .gp-site-row > td { background: var(--gp-subtle); }
+.gp-table .gp-site-row .gp-cell-main { font-weight: 600; }
+.gp-table .gp-gallery-row > td:first-child { padding-left: 28px; }
+.gp-table .gp-gallery-row .gp-cell-main { font-weight: 400; }

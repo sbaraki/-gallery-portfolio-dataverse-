@@ -17,8 +17,16 @@ export interface GalleryRollup {
   health: Health;
 }
 
+/** A site: its galleries (each rolled up as above) and the same figures across all of them. */
+export interface SiteRollup extends Omit<GalleryRollup, "gallery"> {
+  site: { id: string; name: string };
+  galleries: GalleryRollup[];
+}
+
 export interface PortfolioRollup {
   galleries: GalleryRollup[];
+  /** Sites with projects in scope, each with its galleries. */
+  sites: SiteRollup[];
   projects: ProjectView[];
   totals: { budget: number; committed: number; inApproval: number; remaining: number; spent: number; raidAlerts: number; openRaid: number; awaiting: number; awaitingAmount: number };
   decisions: GateAgendaItem[];
@@ -45,9 +53,10 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   const siteName = new Map(data.locations.map((l) => [l.id, l.name]));
   const galleryName = new Map(data.galleries.map((g) => [g.id, g.name]));
   const all = data.projects.map((p) => projectView(data, p, today)).map((v) => ({ ...v, programme: planProject(v.project, ix, today) }));
-  const galleries = data.galleries.map((g): GalleryRollup => {
-    const projects = all.filter((v) => v.project.galleryId === g.id)
-      .sort((a, b) => (a.project.start ?? "").localeCompare(b.project.start ?? ""));
+  type Rolled = GalleryRollup["projects"];
+  // The same figures for any group of projects: a gallery, or a whole site.
+  const roll = (list: Rolled): Omit<GalleryRollup, "gallery"> => {
+    const projects = [...list].sort((a, b) => (a.project.start ?? "").localeCompare(b.project.start ?? ""));
     const exp = projects.flatMap((p) => p.expenses);
     const budgetTotal = projects.reduce((s, p) => s + (p.project.budget ?? 0), 0);
     const expIds = new Set(exp.map((e) => e.id));
@@ -58,16 +67,24 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     const gated = (p: { gate?: unknown; assessment?: { open?: boolean } }) => !!p.gate && !p.assessment?.open;
     const stagePlans = projects.flatMap((p) => p.programme.phases).filter(gated);
     return {
-      gallery: { id: g.id, name: g.name, siteName: siteName.get(g.locationId) ?? "" },
       projects, budget,
       raidAlerts: projects.reduce((s, p) => s + p.counts.alerts, 0),
       openRaid: projects.reduce((s, p) => s + p.counts.open, 0),
-      // The phase of the gallery's NEXT gate to decide — not just the first project's.
+      // The phase of the group's NEXT gate to decide — not just the first project's.
       stage: [...stagePlans].sort((a, b) => String(a.gate!.due ?? "9999").localeCompare(String(b.gate!.due ?? "9999")))[0]?.phase.name
         ?? projects[0]?.programme.phases.find((p) => !p.assessment?.open)?.phase.name,
       health: healths.length ? worst : "ok"
     };
-  }).filter((g) => g.projects.length > 0);
+  };
+  const galleries = data.galleries
+    .map((g): GalleryRollup => ({ gallery: { id: g.id, name: g.name, siteName: siteName.get(g.locationId) ?? "" }, ...roll(all.filter((v) => v.project.galleryId === g.id)) }))
+    .filter((g) => g.projects.length > 0);
+  const sites = data.locations
+    .map((l): SiteRollup => {
+      const own = galleries.filter((g) => data.galleries.find((x) => x.id === g.gallery.id)?.locationId === l.id);
+      return { site: { id: l.id, name: l.name }, galleries: own, ...roll(own.flatMap((g) => g.projects)) };
+    })
+    .filter((x) => x.projects.length > 0);
   const allExp = all.flatMap((v) => v.expenses);
   const sum = (pred: (e: Expense) => boolean) => allExp.filter(pred).reduce((s, e) => s + (e.amount ?? 0), 0);
   const budget = all.reduce((s, v) => s + (v.project.budget ?? 0), 0);
@@ -80,6 +97,7 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     .sort((a, b) => Number(b.alert) - Number(a.alert) || (a.item.due ?? "9999").localeCompare(b.item.due ?? "9999"));
   return {
     galleries,
+    sites,
     projects: all,
     totals: {
       budget, committed, inApproval: sum(isAwaiting), remaining: budget - committed,

@@ -4,10 +4,10 @@
  *  (approvals, RAID, gates, openings) always show everything that still needs doing. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular } from "@fluentui/react-icons";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
-import { rollup, type GalleryRollup } from "../domain/portfolio.ts";
+import { rollup, type GalleryRollup, type SiteRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateName, gateTiming } from "../domain/stageGate.ts";
@@ -41,8 +41,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   // r: what the scope counts (money, tables). w: all the work still to do (queues, gates, openings).
   const r = useMemo(() => rollup(scoped, today), [scoped, today]);
   const w = useMemo(() => (scope.kind === "all" ? r : rollup(data, today)), [scope.kind, r, data, today]);
-  // One table, two views: the projects (default) or the galleries they're in. Detail lives a click away.
-  const [view, setView] = useState<"projects" | "galleries">("projects");
+  // One table, two views: the projects (default), or the sites with their galleries. Detail lives a click away.
+  const [view, setView] = useState<"projects" | "sites">("projects");
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
   const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction; budget: Budget; project: string }>();
@@ -62,17 +62,22 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
     else { setSort(c); setDir(DEFAULT_DIR[c]); }
   };
-  const switchView = (v: "projects" | "galleries") => { setView(v); setSort("health"); setDir("asc"); };
+  const switchView = (v: "projects" | "sites") => { setView(v); setSort("health"); setDir("asc"); };
   const galleryOf = (id: string) => data.galleries.find((g) => g.id === id)?.name ?? "";
   const siteOf = (galleryId: string) => data.locations.find((l) => l.id === data.galleries.find((g) => g.id === galleryId)?.locationId)?.name;
   const projects = r.projects
     .filter((v) => matchesSearch(search, [v.project.name, galleryOf(v.project.galleryId), siteOf(v.project.galleryId)]))
     .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId))));
-  const galleries = r.galleries.filter((g) => matchesSearch(search, [g.gallery.name, g.gallery.siteName])).sort(sorter(sort, dir));
+  // A site found by name shows all its galleries; otherwise only the galleries that match.
+  const sites = r.sites.map((x) => matchesSearch(search, [x.site.name]) ? x
+    : { ...x, galleries: x.galleries.filter((g) => matchesSearch(search, [g.gallery.name])) })
+    .filter((x) => x.galleries.length)
+    .map((x) => ({ ...x, galleries: [...x.galleries].sort(sorter<GalleryRollup>(sort, dir, (g) => g.gallery.name)) }))
+    .sort(sorter<SiteRollup>(sort, dir, (x) => x.site.name));
   const searchable = (view === "projects" ? r.projects.length : r.galleries.length) > SEARCH_FROM;
   const [tableAll, onTableAll] = useShowAll(view, search, scopeParam(scope), sort, dir, ctx.filter);
   const projectPage = pageOf(projects, tableAll, TABLE_PAGE);
-  const galleryPage = pageOf(galleries, tableAll, TABLE_PAGE);
+  const sitePage = pageOf(sites, tableAll, TABLE_PAGE);
   // Queues: the oldest request first, so nothing waits forever; both show a few, then "Show all".
   const approvals = [...w.approvals].sort((a, b) => (a.expense.submittedOn ?? a.expense.date ?? "").localeCompare(b.expense.submittedOn ?? b.expense.date ?? ""));
   const [approvalsAll, onApprovalsAll] = useShowAll(ctx.filter);
@@ -137,14 +142,14 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         </div>
       </section>
 
-      <section className="gp-panel gp-panel-flush" aria-label={view === "projects" ? "Projects" : "Galleries"}>
+      <section className="gp-panel gp-panel-flush" aria-label={view === "projects" ? "Projects" : "Sites"}>
         <div className="gp-tabletools">
-          <TabList size="small" selectedValue={view} onTabSelect={(_, d) => switchView(d.value as "projects" | "galleries")} aria-label="Show">
+          <TabList size="small" selectedValue={view} onTabSelect={(_, d) => switchView(d.value as "projects" | "sites")} aria-label="Show">
             <Tab value="projects">Projects ({projects.length})</Tab>
-            <Tab value="galleries">Galleries ({galleries.length})</Tab>
+            <Tab value="sites">Sites ({sites.length})</Tab>
           </TabList>
           <span className="gp-spacer" />
-          {(searchable || search) && <FindBox label={view === "projects" ? "Find a project" : "Find a gallery"} value={search} onChange={setSearch} />}
+          {(searchable || search) && <FindBox label={view === "projects" ? "Find a project" : "Find a site or gallery"} value={search} onChange={setSearch} />}
         </div>
         {view === "projects" ? (
           <Table size="small" aria-label="Projects" className="gp-table gp-table-flat">
@@ -180,9 +185,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             </TableBody>
           </Table>
         ) : (
-          <Table size="small" aria-label="Galleries" className="gp-table gp-table-flat">
+          <Table size="small" aria-label="Sites and their galleries" className="gp-table gp-table-flat">
             <TableHeader><TableRow>
-              {head("name", "Gallery")}
+              {head("name", "Site / gallery")}
               {head("gate", "Next gate", "gp-col-gate")}
               {head("opening", "Opens", "gp-col-m")}
               {head("budget", "Budget", "gp-col-s gp-num")}
@@ -191,11 +196,20 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
               {head("health", "Health", "gp-col-s")}
             </TableRow></TableHeader>
             <TableBody>
-              {galleryPage.shown.map((g) => <GalleryRow key={g.gallery.id} g={g} ctx={ctx} />)}
+              {sitePage.shown.map((x) => (
+                <Fragment key={x.site.id}>
+                  <GroupRow g={x} ctx={ctx} name={x.site.name} site
+                    onGo={() => ctx.go({ view: "roadmap", filter: { site: x.site.id } })} />
+                  {x.galleries.map((g) => (
+                    <GroupRow key={g.gallery.id} g={g} ctx={ctx} name={shortName(g.gallery.name)}
+                      onGo={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: g.gallery.id } })} />
+                  ))}
+                </Fragment>
+              ))}
             </TableBody>
           </Table>
         )}
-        {(view === "projects" ? projects : galleries).length === 0 && (
+        {(view === "projects" ? projects : sites).length === 0 && (
           <p className="gp-empty">
             {search ? "Nothing matches."
               : scope.kind === "fy" ? `Nothing runs in ${scopeLabel(scope)}.`
@@ -205,7 +219,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         )}
         {view === "projects"
           ? <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
-          : <ShowAll more={galleryPage.more} total={galleries.length} onShow={onTableAll} />}
+          : <ShowAll more={sitePage.more} total={sites.length} onShow={onTableAll} />}
       </section>
 
       <div className="gp-cols">
@@ -331,8 +345,9 @@ function ScopePicker({ scope, onChange, years }: { scope: PortfolioScope; onChan
   );
 }
 
-function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
-  // The room aggregates its projects: the next gate due and the earliest opening are what a committee reads.
+/** A site, or a gallery under it: either aggregates its projects. */
+function GroupRow({ g, ctx, name, site, onGo }: { g: Omit<GalleryRollup, "gallery">; ctx: Ctx; name: string; site?: boolean; onGo(): void }) {
+  // The group aggregates its projects: the next gate due and the earliest opening are what a committee reads.
   const gates = g.projects.map((p) => ({ plan: p.programme.currentGate, project: p }))
     .filter((x) => x.plan?.gate && x.plan.assessment);
   gates.sort((a, b) => (a.plan!.gate!.due ?? "9999").localeCompare(b.plan!.gate!.due ?? "9999"));
@@ -342,10 +357,9 @@ function GalleryRow({ g, ctx }: { g: GalleryRollup; ctx: Ctx }) {
     .sort((x, y) => x.programme.opening!.date.localeCompare(y.programme.opening!.date));
   const o = opens[0]?.programme.opening;
   const left = g.budget.budget - g.budget.committed;
-  const go = () => ctx.go({ view: "roadmap", select: { type: "gallery", id: g.gallery.id } });
   return (
-    <TableRow className="gp-row-link" tabIndex={0} onClick={go} onKeyDown={rowActivate(go)}>
-      <TableCell><span className="gp-cell-main gp-nowrap" title={g.gallery.siteName}>{shortName(g.gallery.name)}</span></TableCell>
+    <TableRow className={"gp-row-link" + (site ? " gp-site-row" : " gp-gallery-row")} tabIndex={0} onClick={onGo} onKeyDown={rowActivate(onGo)}>
+      <TableCell><span className="gp-cell-main gp-nowrap">{name}</span></TableCell>
       <TableCell className="gp-nowrap">
         {next?.gate && a ? (
           <span className="gp-gatecell" title={`${GATE_STATE_LABEL[a.state]} · ${gateTiming(next, ctx.today, gates[0].project.programme)!.short}`}>
@@ -394,24 +408,24 @@ function projectSorter(s: Sort, dir: Dir, galleryName: (v: ProjectView) => strin
   };
 }
 
-function sorter(s: Sort, dir: Dir) {
+function sorter<T extends Omit<GalleryRollup, "gallery">>(s: Sort, dir: Dir, nameOf: (g: T) => string) {
   const flip = (v: number) => (dir === "asc" ? v : -v);
-  const nextDue = (g: GalleryRollup) => {
+  const nextDue = (g: T) => {
     const dues = g.projects.map((p) => p.programme.currentGate?.gate?.due).filter((d): d is string => !!d);
     return dues.sort()[0] ?? "9999";
   };
-  const opening = (g: GalleryRollup) => g.projects.map((p) => p.project.opening).filter((d): d is string => !!d).sort()[0] ?? "9999";
-  return (a: GalleryRollup, b: GalleryRollup) => {
-    if (s === "name") return flip(a.gallery.name.localeCompare(b.gallery.name)) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
+  const opening = (g: T) => g.projects.map((p) => p.project.opening).filter((d): d is string => !!d).sort()[0] ?? "9999";
+  return (a: T, b: T) => {
+    if (s === "name") return flip(nameOf(a).localeCompare(nameOf(b))) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
     if (s === "opening") return flip(opening(a).localeCompare(opening(b))) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
-    if (s === "budget") return flip(a.budget.budget - b.budget.budget) || a.gallery.name.localeCompare(b.gallery.name);
-    if (s === "committed") return flip(a.budget.committed - b.budget.committed) || a.gallery.name.localeCompare(b.gallery.name);
-    if (s === "remaining") return flip((a.budget.budget - a.budget.committed) - (b.budget.budget - b.budget.committed)) || a.gallery.name.localeCompare(b.gallery.name);
-    if (s === "gate") return flip(nextDue(a).localeCompare(nextDue(b))) || a.gallery.name.localeCompare(b.gallery.name);
-    if (s === "raid") return flip(a.raidAlerts - b.raidAlerts || a.openRaid - b.openRaid) || a.gallery.name.localeCompare(b.gallery.name);
+    if (s === "budget") return flip(a.budget.budget - b.budget.budget) || nameOf(a).localeCompare(nameOf(b));
+    if (s === "committed") return flip(a.budget.committed - b.budget.committed) || nameOf(a).localeCompare(nameOf(b));
+    if (s === "remaining") return flip((a.budget.budget - a.budget.committed) - (b.budget.budget - b.budget.committed)) || nameOf(a).localeCompare(nameOf(b));
+    if (s === "gate") return flip(nextDue(a).localeCompare(nextDue(b))) || nameOf(a).localeCompare(nameOf(b));
+    if (s === "raid") return flip(a.raidAlerts - b.raidAlerts || a.openRaid - b.openRaid) || nameOf(a).localeCompare(nameOf(b));
     // Health: attention first ascending; a due gate then name settle ties in both directions.
     const rank = flip(HEALTH_RANK[a.health] - HEALTH_RANK[b.health]);
-    return rank || nextDue(a).localeCompare(nextDue(b)) || a.gallery.name.localeCompare(b.gallery.name);
+    return rank || nextDue(a).localeCompare(nextDue(b)) || nameOf(a).localeCompare(nameOf(b));
   };
 }
 
