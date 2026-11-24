@@ -354,7 +354,7 @@ function Legend() {
       <div className="gp-legend-pop">
         <LegendSection title="Phases" items={[
           [<i className="gp-key-bar is-done" />, "Done"],
-          [<i className="gp-key-bar is-active" />, "Underway"],
+          [<i className="gp-key-bar is-active" />, "Current"],
           [<i className="gp-key-bar is-locked" />, "Locked"],
           [<i className="gp-key-bar is-ghost" />, "Original dates"],
           [<i className="gp-key-bar gp-key-run" />, "Open to public"]
