@@ -60,7 +60,7 @@ test("live approval: final, Pending, then the PDF is saved and emailed once with
   assert.ok(applied.slice(1).every((a) => a.opts?.quiet && a.opts.final), "bookkeeping is quiet and not undoable");
   assert.equal(files.size, 1);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].to, "ExhibitionProjects@gov.ab.ca");
+  assert.equal(sent[0].to, "ExhibitionsRoadmap@gov.ab.ca");
   assert.deepEqual(sent[0].cc, ["madeleine.finlay@gov.ab.ca", "ram.fin@gov.ab.ca"]);
   assert.equal(sent[0].subject, "[DEV] APPROVED - Hockey - Smudging Honorarium");
   assert.equal(sent[0].attachment.bytes, files.get("e1"), "the email carries the saved PDF");

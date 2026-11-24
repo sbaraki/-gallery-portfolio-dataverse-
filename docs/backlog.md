@@ -22,7 +22,7 @@ Two integrations:
 
 | Setting (environment variable) | Value (DEV and PROD) |
 |---|---|
-| `muse_SharedApprovalsInbox` | `ExhibitionProjects@gov.ab.ca` |
+| `muse_SharedApprovalsInbox` | `ExhibitionsRoadmap@gov.ab.ca` |
 | `muse_SpoSiteUrl` | `https://abgov.sharepoint.com/sites/S500D30-RAMVE` |
 
 Admins are owners of the SharePoint site.

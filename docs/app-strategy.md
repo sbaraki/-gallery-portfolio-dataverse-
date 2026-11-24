@@ -117,7 +117,7 @@ opens the app. The app sends the email and logs the answer; a cloud flow does th
 | Step | Who | What happens | Status |
 |---|---|---|---|
 | 1. Submit | Team member | Raises the request in the app. | Submitted ("To vet") |
-| 2. Vet and send | PM (admin) | Checks it against the budget, then **Send to EO**. The app sends the "FOR APPROVAL" email **from the shared mailbox** `ExhibitionProjects@gov.ab.ca` (Send As), to the EO, **CC the PM**, the note signed with the PM's name. The subject ends with the reference in brackets, e.g. `[HOCKEY-FY26-27-004]`; sending stores it on the request. | With EO |
+| 2. Vet and send | PM (admin) | Checks it against the budget, then **Send to EO**. The app sends the "FOR APPROVAL" email **from the shared mailbox** `ExhibitionsRoadmap@gov.ab.ca` (Send As), to the EO, **CC the PM**, the note signed with the PM's name. The subject ends with the reference in brackets, e.g. `[HOCKEY-FY26-27-004]`; sending stores it on the request. | With EO |
 | 3. Approve | EO | Replies in Outlook, as today, CC'ing whoever they like. Because the email came from the shared mailbox, **Reply and Reply All both land there**. | With EO |
 | 4. Log the reply | **EO reply flow** | A solution cloud flow watches the shared mailbox's Inbox. Mail from the EO's address whose subject carries the reference of a request that is With EO is logged on that request: when, from whom, its first lines, and the email itself (`.eml`). See `docs/flows-spec.md`. | With EO · EO replied |
 | 5. Decide | PM | Reads the reply on the request, then **Approve** (or **Return**, if the EO declined). One click: replies can carry conditions ("approved, cap at $500"), so a person decides, never the flow. | Approved |

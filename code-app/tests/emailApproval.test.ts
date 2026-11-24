@@ -22,7 +22,7 @@ const sent: Expense = { ...req, status: ExpenseStatus.InReview, step: 1, sentToE
 /** What the EO reply flow writes on the request when the EO's reply reaches the shared mailbox. */
 const replied: Expense = {
   ...sent, eoReplyId: "AAMk-reply-1", eoReplyAt: "2026-11-20T04:30:00Z", eoReplyFrom: "michael.thome@gov.ab.ca",
-  eoReplyText: "Approved. Please use VE27-03 (Feature - Hockey). From: ExhibitionProjects Sent: Wednesday, November 18, 2026"
+  eoReplyText: "Approved. Please use VE27-03 (Feature - Hockey). From: ExhibitionsRoadmap Sent: Wednesday, November 18, 2026"
 };
 
 test("settings: the EO address is validated, saved, changed and cleared; the route follows it", () => {
@@ -75,7 +75,7 @@ test("the FOR APPROVAL email: from the shared mailbox, to the EO, CC the PM, ref
     expense: req, project: "Hockey: Faster Than Ever", users, submittedOn: req.submittedOn, eoEmail: "michael.thome@gov.ab.ca",
     note: "Vetted: fits the fabrication line.", pm: { name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" }, dev: true
   });
-  assert.equal(m.from, "ExhibitionProjects@gov.ab.ca");
+  assert.equal(m.from, "ExhibitionsRoadmap@gov.ab.ca");
   assert.equal(m.to, "michael.thome@gov.ab.ca");
   assert.deepEqual(m.cc, ["sana.iqbal@gov.ab.ca"]);
   assert.equal(m.subject, "[DEV] FOR APPROVAL - Hockey: Faster Than Ever - Smudging Honorarium [EXP-3F2A9C1B]");

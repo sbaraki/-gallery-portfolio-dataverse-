@@ -59,7 +59,7 @@ test("the whole route: send from the shared mailbox, the reply is logged, approv
 
   assert.equal(await sendToEo(ctx, waiting, "Vetted against the fabrication line."), true);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].from, "ExhibitionProjects@gov.ab.ca");
+  assert.equal(sent[0].from, "ExhibitionsRoadmap@gov.ab.ca");
   assert.equal(sent[0].to, "michael.thome@gov.ab.ca");
   assert.deepEqual(sent[0].cc, ["sana.iqbal@gov.ab.ca"]);
   assert.equal(sent[0].subject, "FOR APPROVAL - Hockey - Smudging Honorarium [HOCKEY-FY26-27-004]");

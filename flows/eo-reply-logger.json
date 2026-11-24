@@ -30,7 +30,7 @@
       "triggers": {
         "When_a_new_email_arrives_in_the_shared_mailbox": {
           "type": "OpenApiConnection",
-          "description": "ExhibitionProjects@gov.ab.ca Inbox. FOR APPROVAL emails go out from this mailbox, so the EO's Reply and Reply All both land here.",
+          "description": "ExhibitionsRoadmap@gov.ab.ca Inbox. FOR APPROVAL emails go out from this mailbox, so the EO's Reply and Reply All both land here.",
           "inputs": {
             "host": {
               "connectionName": "shared_office365",
@@ -38,7 +38,7 @@
               "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
             },
             "parameters": {
-              "mailboxAddress": "ExhibitionProjects@gov.ab.ca",
+              "mailboxAddress": "ExhibitionsRoadmap@gov.ab.ca",
               "folderId": "Inbox",
               "importance": "Any",
               "hasAttachments": false,
@@ -153,7 +153,7 @@
                     },
                     "parameters": {
                       "messageId": "@triggerOutputs()?['body/id']",
-                      "mailboxAddress": "ExhibitionProjects@gov.ab.ca"
+                      "mailboxAddress": "ExhibitionsRoadmap@gov.ab.ca"
                     },
                     "authentication": "@parameters('$authentication')"
                   },

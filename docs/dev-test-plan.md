@@ -56,13 +56,13 @@ Mirrors the concept's budget card and approval tracker.
 
 ## 5b. Emailed spending approval in the code app (15 min, backlog Epic 4 and 5)
 
-Needs the Outlook connection allowed in the player, Send As on `ExhibitionProjects@gov.ab.ca`, the **EO reply logger**
+Needs the Outlook connection allowed in the player, Send As on `ExhibitionsRoadmap@gov.ab.ca`, the **EO reply logger**
 flow on in DEV, and a mailbox to play the EO (a colleague, or yourself: set yourself as the EO). Every email in DEV
 starts with `[DEV]`.
 
 - [ ] **Settings → Spending approvals**: search the user list for the test EO, pick them → Save. The hint shows their address and title
 - [ ] As a member, raise a request on a project you're on → **To vet**
-- [ ] As the PM (admin): **Send to EO** → the dialog shows From `ExhibitionProjects@gov.ab.ca`, To the EO, Cc you, and the subject ending with the reference, e.g. `[408-FY26-27-001]`; send → **With EO**
+- [ ] As the PM (admin): **Send to EO** → the dialog shows From `ExhibitionsRoadmap@gov.ab.ca`, To the EO, Cc you, and the subject ending with the reference, e.g. `[408-FY26-27-001]`; send → **With EO**
 - [ ] The EO's inbox has the FOR APPROVAL email from the shared mailbox, your note signed with your name; it's in your Inbox too (CC)
 - [ ] As the EO, press **Reply** (not Reply All) and write "Approved. Please use VE27-03."
 - [ ] Within ~3 minutes the request shows **EO replied** with their words; the row's button is **Approve** (the flow's run history in make.powerautomate.com shows a succeeded run)

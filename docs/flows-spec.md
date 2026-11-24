@@ -14,7 +14,7 @@ definition back into the file), and release.
 
 | Aspect | Specification |
 |---|---|
-| Trigger | Office 365 Outlook · *When a new email arrives in a shared mailbox (V2)* · `ExhibitionProjects@gov.ab.ca` · Inbox · every 3 minutes · split per email · trigger condition: the subject has `[` and `]` |
+| Trigger | Office 365 Outlook · *When a new email arrives in a shared mailbox (V2)* · `ExhibitionsRoadmap@gov.ab.ca` · Inbox · every 3 minutes · split per email · trigger condition: the subject has `[` and `]` |
 | Reference | The text inside the subject's last brackets (`subjectRef` in `code-app/src/domain/emailApproval.ts` is the same rule, tested) |
 | Checks | From = the EO's address (`muse_setting` `spending.eoEmail`, case-insensitive); `[DEV]` in the subject exactly when `muse_ApprovalMailTag` is `DEV`; a reference was found |
 | Find | Dataverse *List rows* `muse_expenses`: `muse_requestreference eq '<ref>' and muse_expensestatus eq 100000001` (With EO), top 1. None: stop quietly |
