@@ -32,8 +32,8 @@ param(
   [ValidateSet("security", "m365")][string]$AdminGroupType = "security",
   [ValidateSet("security", "m365")][string]$MemberGroupType = "security",
   [string]$Env = "dev",
-  [string]$AdminTeamName = "Gallery Portfolio Admins",
-  [string]$MemberTeamName = "Gallery Portfolio Members",
+  [string]$AdminTeamName = "Exhibitions Roadmap Admins",
+  [string]$MemberTeamName = "Exhibitions Roadmap Members",
   [switch]$AllowProduction
 )
 $ErrorActionPreference = 'Stop'

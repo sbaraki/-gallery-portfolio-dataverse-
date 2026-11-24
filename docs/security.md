@@ -16,7 +16,7 @@ little admin work as possible.
 | RAID items, spending requests, expenses, milestones | Everywhere | **Only on projects they're assigned to**; never delete |
 
 Dataverse security roles enforce the table-level rules. They are defined in [`schema/security.json`](../schema/security.json)
-and shipped in the `dataverse-pmo` solution as **Gallery Portfolio Admin** and **Gallery Portfolio Member**.
+and shipped in the `dataverse-pmo` solution as **EXHIBITIONS ROADMAP ADMIN** and **EXHIBITIONS ROADMAP MEMBER**.
 Each is paired with Microsoft's **App Opener** role, the minimum needed to run an app.
 
 The app enforces the per-project boundary. Members can edit only projects they are assigned to; that check lives in
@@ -50,8 +50,18 @@ Access comes from two Microsoft Entra security groups:
 
 | Entra group (suggested name) | Dataverse group team | Roles on the team |
 |---|---|---|
-| `Gallery Portfolio Admins` | Gallery Portfolio Admins | App Opener + Gallery Portfolio Admin |
-| `Gallery Portfolio Members` | Gallery Portfolio Members | App Opener + Gallery Portfolio Member |
+| `Exhibitions Roadmap Admins` | Exhibitions Roadmap Admins | App Opener + EXHIBITIONS ROADMAP ADMIN |
+| `Exhibitions Roadmap Members` | Exhibitions Roadmap Members | App Opener + EXHIBITIONS ROADMAP MEMBER |
+
+A group can be an Entra security group or a Microsoft 365 group (every Teams team is one; its object ID is the
+`groupId` in the team's link). For a Microsoft 365 group the team counts members only, so the group's guests get
+nothing. Only direct members count: people in a group nested inside it do not.
+
+**PROD today (2026-11-24):** the members are one Teams team (Microsoft 365 group `8b7a75a5-212a-4b25-b17e-eaa3c654d5c7`)
+linked as the group team *Exhibitions Roadmap Members*. Admins hold the admin role directly; there is no admin group yet.
+
+**Nothing here notifies anyone.** Linking groups and assigning roles is silent. The only step that can email people is
+sharing the app: untick *Send an email invitation to new users* in the Share panel.
 
 To add or remove someone, add them to or remove them from a group in Entra / Microsoft 365. Dataverse picks it up the
 next time they open the app. Nobody edits users or roles in Dataverse. Someone in both groups is an admin.
@@ -72,6 +82,7 @@ PROD only ever receives the managed solution, so the roles, the new table and au
    *Object ID*.
 2. **Connect them**:
    `./scripts/setup-access.ps1 -Env prod -AllowProduction -AdminGroupId <admins-object-id> -MemberGroupId <members-object-id>`
+   (either group alone is fine; add `-MemberGroupType m365` / `-AdminGroupType m365` for a Microsoft 365 group or Teams team)
    (needs a PROD transport: `dataverse auth select` the PROD profile, or the browser bridge with `GP_ENV=prod`).
    This creates the two group teams, gives each its roles, and turns on the environment's audit log.
 3. **Share the app** with both groups: make.powerapps.com → PROD environment → Apps → Exhibitions Roadmap → Share → add

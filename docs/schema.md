@@ -316,4 +316,4 @@ All choice values start at 100000000 (the safe custom range, above Microsoft's r
 ## Deliberate exclusions (MVP)
 
 - No rollup columns yet (gallery progress could aggregate its projects).
-- Security: two roles (Gallery Portfolio Admin / Member) from `schema/security.json`; auditing on for every table (`auditAllTables`). See [security.md](security.md).
+- Security: two roles (EXHIBITIONS ROADMAP ADMIN / MEMBER) from `schema/security.json`; auditing on for every table (`auditAllTables`). See [security.md](security.md).

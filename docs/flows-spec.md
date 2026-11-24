@@ -46,7 +46,7 @@ Superseded by the emailed approval route and the EO reply logger above. Kept for
 | Trigger | Dataverse connector · "When a row is added, modified or deleted" · Table: Expense · Trigger condition: `muse_expensestatus` Equal `100000000` (Submitted) · Select columns: `muse_expensestatus` |
 | Step 1 | "Get a row by ID" from Related table: Project (via `muse_projectid`) → captures `muse_budgetapproved` and project name for the approval details |
 | Step 2 | Condition: `muse_amount` is less than 5000 |
-| Branch A (< $5,000) | Approvals · "Start and wait for an approval" · Approval type: Approve/Reject · Assigned to: the Gallery Portfolio Admins group (docs/security.md; projects have no lead) |
+| Branch A (< $5,000) | Approvals · "Start and wait for an approval" · Approval type: Approve/Reject · Assigned to: the Exhibitions Roadmap Admins group (docs/security.md; projects have no lead) |
 | Branch B (≥ $5,000) | Two sequential approvals: first an admin (curator review), then the Exhibitions director (a named user or Azure AD group you nominate tomorrow). Use "Start and wait" twice in series |
 | On Approve | "Update a row" (Expense): `muse_expensestatus` = 100000002 (Approved), `muse_approvalstep` = 4 |
 | On Reject | "Update a row" (Expense): `muse_expensestatus` = 100000003 (Returned), `muse_approvalstep` = 0 |
