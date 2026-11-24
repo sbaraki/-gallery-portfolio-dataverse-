@@ -837,6 +837,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
 .gp-msmark { position: absolute; top: 19px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
   background: var(--colorNeutralBackground1); border: 1.5px solid var(--colorNeutralForeground2); cursor: pointer; }
+/* Its little label, above the bar and left-aligned on the dot (wording fitted by milestoneLabels). */
+.gp-mslabel { position: absolute; top: 0; font-size: 10px; line-height: 11px; color: var(--gp-text2); white-space: nowrap; pointer-events: none; z-index: 2; }
+.gp-mslabel.is-done { color: var(--gp-muted); }
 .gp-msmark.is-done { background: var(--colorNeutralForeground2); }
 .gp-msmark:hover { border-color: var(--gp-brand); }
 .gp-msmark:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
@@ -932,7 +935,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 }
 
 /* Labels on the chart sit above the today line and key-date bands, on a soft backing so they stay readable. */
-.gp-gatelabel, .gp-barlabel { z-index: 2; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--gp-surface) 85%, transparent); }
+.gp-gatelabel, .gp-barlabel, .gp-mslabel { z-index: 2; padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--gp-surface) 85%, transparent); }
 .gp-run > span { position: relative; z-index: 2; }
 
 /* A filter (or an empty portfolio) that leaves nothing to draw says so, with the way out. */

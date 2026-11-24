@@ -56,6 +56,33 @@ export const CHAR_PX = 6.8, PAD_PX = 6;
 export const fitLabel = (candidates: string[], width: number): string =>
   candidates.find((c) => c.length * CHAR_PX + PAD_PX <= width) ?? "";
 
+/** Milestone labels are set smaller (10px) than other chart labels. */
+export const MS_CHAR_PX = 5.8, MS_MAX_CHARS = 28;
+
+/** Little labels above a phase bar's milestones. Each gets the longest wording that fits: "Name · Dec 8", then the
+ *  name, then the name cut short with "…", then nothing (the hover still says it all). A label reads rightwards from
+ *  its dot, up to the next milestone; when there is more room on the left (back to the previous label), it ends at
+ *  its dot instead. At most MS_MAX_CHARS either way. `items` must be sorted by x. */
+export function milestoneLabels(items: { x: number; name: string; date: string }[]): { text: string; align: "start" | "end" }[] {
+  const max = MS_MAX_CHARS * MS_CHAR_PX;
+  const word = (m: { name: string; date: string }, room: number) => {
+    const chars = Math.floor(room / MS_CHAR_PX);
+    const full = `${m.name} · ${m.date}`;
+    if (full.length <= chars) return full;
+    if (m.name.length <= chars) return m.name;
+    return chars >= 6 ? m.name.slice(0, chars - 1).trimEnd() + "…" : "";
+  };
+  let used = -Infinity; // right edge of the label before
+  return items.map((m, i) => {
+    const right = Math.min(max, i + 1 < items.length ? items[i + 1].x - m.x - 6 : max);
+    const left = Math.min(max, m.x - used - 6);
+    const align = left > right ? "end" : "start";
+    const text = word(m, Math.max(left, right));
+    if (text) used = align === "end" ? m.x + 4 : m.x - 4 + text.length * MS_CHAR_PX;
+    return { text, align };
+  });
+}
+
 const addMonths = (d: ISODay, n: number): ISODay => {
   const i = +d.slice(0, 4) * 12 + (+d.slice(5, 7) - 1) + n;
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;

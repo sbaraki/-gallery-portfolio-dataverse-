@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
+import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
 import { PhaseType, ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
@@ -28,6 +28,22 @@ test("fiscal year: April 1 – March 31, quarters counted from April", () => {
   assert.deepEqual(["2026-04-15", "2026-07-01", "2026-12-31", "2027-01-01", "2027-03-31"].map(fiscalQuarterOf), [1, 2, 3, 4, 4]);
   assert.equal(fiscalLabel(2026), "FY 2026-27");
   assert.equal(fiscalLabel(2099, true), "FY99/00");
+});
+
+test("milestone labels: name and date when there is room, shorter as neighbours crowd in, none when packed", () => {
+  const ms = (xs: number[]) => xs.map((x, i) => ({ x, name: "Loan agreement signed " + i, date: "Dec 8" }));
+  const text = (xs: number[]) => milestoneLabels(ms(xs)).map((l) => l.text);
+  assert.deepEqual(text([0, 1000]), ["Loan agreement signed 0", "Loan agreement signed 1"], "capped at MS_MAX_CHARS");
+  assert.equal(milestoneLabels([{ x: 0, name: "Soak test", date: "Nov 27" }])[0].text, "Soak test · Nov 27");
+  // Both start the row: the first has open space to its left, so it ends at its dot; the second reads rightwards.
+  const pair = milestoneLabels(ms([300, 320]));
+  assert.deepEqual(pair.map((l) => l.align), ["end", "start"]);
+  assert.ok(pair.every((l) => l.text), "both labelled, back to back");
+  // Squeezed between neighbours on both sides: shorter wording, then none.
+  const mid = (gap: number) => milestoneLabels(ms([0, gap, 2 * gap]))[1].text;
+  assert.match(mid(10 * MS_CHAR_PX + 6), /…$/);
+  assert.equal(mid(20), "", "too close: no label, the hover still has it");
+  assert.deepEqual(milestoneLabels([]), []);
 });
 
 test("fitLabel: the longest wording that fits, else nothing", () => {

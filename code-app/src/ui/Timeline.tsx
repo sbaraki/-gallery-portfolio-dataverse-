@@ -1,11 +1,11 @@
 /** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
 import { Tooltip } from "@fluentui/react-components";
 import { Add16Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
-import { buildAxis, CHAR_PX, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -610,6 +610,11 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;
   const bsx = pl.phase.baselineStart ? scale.x(pl.phase.baselineStart) : px1;
   const label = `${pl.phase.name}${pl.slip > 0 ? " · running late" : ""}`;
+  // Milestones on the bar, left to right, each with a little label that fits before the next one.
+  const msMarks = pl.milestones.filter((m) => m.forecast)
+    .map((m) => ({ ...m, x: scale.x(m.forecast!) + (api?.shift("ms:" + m.milestone.id).dl ?? 0) }))
+    .sort((a, b) => a.x - b.x);
+  const msLabels = milestoneLabels(msMarks.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })));
   return (
     <>
       {prevGateX !== undefined && x1 > prevGateX && !linkAcrossRun && (
@@ -625,18 +630,24 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
         {pl.locked && <LockClosed12Regular />}
         {movable && <Grips api={api!} spec={phaseSpec} />}
       </button>
-      {pl.milestones.filter((m) => m.forecast).map(({ milestone: m, forecast, done }) => {
+      {msMarks.map(({ milestone: m, forecast, done, x }, i) => {
         const msId = "ms:" + m.id;
         const can = !!api && !!m.date;
         return (
+          <Fragment key={m.id}>
+          {msLabels[i].text && (
+            <span className={"gp-mslabel" + (done ? " is-done" : "")} aria-hidden="true"
+              style={msLabels[i].align === "end" ? { left: x + 4, transform: "translateX(-100%)" } : { left: x - 4 }}>{msLabels[i].text}</span>
+          )}
           <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}${can ? " · drag to move" : ""}`} relationship="label">
-            <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} style={{ left: scale.x(forecast!) + (api?.shift(msId).dl ?? 0) }}
+            <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} style={{ left: x }}
               onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
               onPointerDown={can ? (e) => api!.begin(e, {
                 id: msId, mode: "move", label: (d) => `${m.name} · ${fmtDay(addDays(m.date!, d))}`,
                 commit: (d) => api!.edit.milestone(pl, m, addDays(m.date!, d))
               }) : undefined} />
           </Tooltip>
+          </Fragment>
         );
       })}
       <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
