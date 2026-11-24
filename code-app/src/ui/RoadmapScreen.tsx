@@ -311,8 +311,8 @@ function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection):
   return !!projectId && !shown.projects.some((p) => p.id === projectId);
 }
 
-const ZOOMS: Zoom[] = ["day", "month", "quarter", "year"];
-const ZOOM_LABEL: Record<Zoom, string> = { day: "Days", month: "Months", quarter: "Quarters", year: "Years" };
+const ZOOMS: Zoom[] = ["day", "week", "month", "quarter", "year"];
+const ZOOM_LABEL: Record<Zoom, string> = { day: "Days", week: "Weeks", month: "Months", quarter: "Quarters", year: "Years" };
 
 /* The decisions strip remembers being collapsed per browser (a viewer convenience, not shared state). Until the
    viewer chooses, it starts collapsed on short screens, where the cards would leave the timeline a few rows. */

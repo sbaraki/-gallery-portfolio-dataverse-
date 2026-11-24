@@ -14,7 +14,7 @@ const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/
 const scale = (z: Zoom) => makeScale(["2026-11-01", "2026-12-15"], z);
 
 test("scale: a wider zoom is a higher pxPerDay, day view is the widest", () => {
-  assert.ok(PX_PER_DAY.day > PX_PER_DAY.month && PX_PER_DAY.month > PX_PER_DAY.quarter && PX_PER_DAY.quarter > PX_PER_DAY.year);
+  assert.ok(PX_PER_DAY.day > PX_PER_DAY.week && PX_PER_DAY.week > PX_PER_DAY.month && PX_PER_DAY.month > PX_PER_DAY.quarter && PX_PER_DAY.quarter > PX_PER_DAY.year);
   const s = scale("day");
   assert.equal(s.start, "2026-10-01");
   assert.equal(s.x("2026-10-01"), 0);
@@ -53,7 +53,7 @@ test("fitLabel: the longest wording that fits, else nothing", () => {
 });
 
 test("axis: every zoom shows fiscal quarters first, then its divisions; cells tile the scale", () => {
-  for (const z of ["day", "month", "quarter", "year"] as Zoom[]) {
+  for (const z of ["day", "week", "month", "quarter", "year"] as Zoom[]) {
     const s = scale(z), a = buildAxis(s, z);
     for (const row of a.rows) {
       assert.equal(row[0].x, 0, `${z}: first cell starts at the left edge`);
@@ -81,6 +81,16 @@ test("axis: day zoom — fiscal quarter in full, month and year, each day; weeke
   assert.equal(a.lines.find((l) => l.day === "2027-01-01")?.kind, "year");
   assert.equal(a.weekends[0].width, 2 * PX_PER_DAY.day);
   assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Day"]);
+});
+
+test("axis: week zoom — months with their year, each week from Monday named by its date", () => {
+  const a = buildAxis(scale("week"), "week");
+  assert.equal(a.rows[1].find((c) => c.start === "2026-11-01")?.label, "November 2026");
+  const wk = a.rows[2].find((c) => c.start === "2026-11-16")!;
+  assert.equal(wk.label, "Wk Nov 16", "room for the date, unlike Months");
+  assert.equal(wk.width, 7 * PX_PER_DAY.week);
+  assert.equal(a.weekends[0].width, 2 * PX_PER_DAY.week);
+  assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Week"]);
 });
 
 test("axis: month zoom — months with their year, weeks from Monday", () => {

@@ -4,8 +4,8 @@ import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fi
 import { indexPortfolio, planProject, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
-export type Zoom = "day" | "month" | "quarter" | "year";
-export const PX_PER_DAY: Record<Zoom, number> = { day: 20, month: 5, quarter: 1.8, year: 0.7 };
+export type Zoom = "day" | "week" | "month" | "quarter" | "year";
+export const PX_PER_DAY: Record<Zoom, number> = { day: 20, week: 10, month: 5, quarter: 1.8, year: 0.7 };
 
 export interface Scale { start: ISODay; end: ISODay; pxPerDay: number; width: number; x(d: ISODay): number }
 
@@ -118,6 +118,7 @@ function spans(scale: Scale, first: ISODay, next: (d: ISODay) => ISODay,
  * The header: rows whose detail follows the zoom, and the gridlines they imply. Nothing is said twice: the fiscal
  * row names the quarter and its year, and the rows under it divide it.
  *   day      fiscal quarter · month and year · day (weekends shaded)
+ *   week     fiscal quarter · month and year · week from Monday, with its date (weekends shaded)
  *   month    fiscal quarter · month and year · week from Monday (weekends shaded)
  *   quarter  fiscal quarter · month
  *   year     fiscal quarter · month (initial)
@@ -136,7 +137,7 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
     return { labels, title: `Q${q} of fiscal ${fiscalLabel(fy)} · ${range(s, e)}`, major: q === 1 };
   });
 
-  const close = zoom === "day" || zoom === "month";
+  const close = zoom === "day" || zoom === "week" || zoom === "month";
   const calendar = close
     ? spans(scale, monthStart(scale.start), nextMonth, (s) => {
       const m = +s.slice(5, 7) - 1, y = s.slice(0, 4);
@@ -150,7 +151,7 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
     zoom === "day" ? spans(scale, scale.start, (d) => addDays(d, 1), (s) => ({
       labels: [`${WEEKDAYS[dow(s)][0]} ${+s.slice(8, 10)}`, String(+s.slice(8, 10))], title: `${WEEKDAYS[dow(s)]} ${fmtFull(s)}`, major: dow(s) === 1
     }))
-    : zoom === "month" ? spans(scale, mondayOnOrBefore(scale.start), (d) => addDays(d, 7), (s, e) => ({
+    : zoom === "week" || zoom === "month" ? spans(scale, mondayOnOrBefore(scale.start), (d) => addDays(d, 7), (s, e) => ({
       labels: [`Wk ${fmtShort(s)}`, fmtShort(s), String(+s.slice(8, 10))], title: `Week of ${fmtFull(s)} (to ${fmtShort(last(e))})`
     }))
     : spans(scale, monthStart(scale.start), nextMonth, (s) => {
