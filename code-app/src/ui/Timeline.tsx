@@ -284,7 +284,7 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
   };
   return (
     <div className="gp-outline-grip" role="separator" aria-orientation="vertical" aria-label="Resize the project column"
-      aria-valuenow={Math.round(now)} aria-valuemin={OUTLINE_MIN} tabIndex={0} title="Drag to resize · double-click to reset"
+      aria-valuenow={Math.round(now)} aria-valuemin={OUTLINE_MIN} tabIndex={0}
       onPointerDown={down} onDoubleClick={() => onOutline(undefined)}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); onOutline(clamp(now + (e.key === "ArrowRight" ? OUTLINE_STEP : -OUTLINE_STEP))); }
@@ -382,8 +382,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
           </div>
           <div className="gp-chart" role="gridcell">
             <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}
-              onPointerDown={api ? (e) => api.begin(e, runSpec("move")) : undefined}
-              title={api ? "Drag to move the run · drag an end to change it" : undefined}>
+              onPointerDown={api ? (e) => api.begin(e, runSpec("move")) : undefined}>
               <span title={barText}>{barText}</span>
               {api && closed && <Grips api={api} spec={runSpec} />}
             </div>
@@ -510,7 +509,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
  * An empty stretch of a row to draw a phase on, Gantt-style: press and drag across the days it should take, or
  * click to place it at its usual length from that day. Escape cancels a drag. The rules decide whether it fits.
  */
-function DrawSurface({ scale, label, onDraw }: { scale: Scale; label: string; onDraw(start: ISODay, end?: ISODay): void }) {
+function DrawSurface({ scale, onDraw }: { scale: Scale; onDraw(start: ISODay, end?: ISODay): void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [band, setBand] = useState<{ a: ISODay; b: ISODay }>();
   const dayAt = (clientX: number): ISODay => {
@@ -548,7 +547,7 @@ function DrawSurface({ scale, label, onDraw }: { scale: Scale; label: string; on
   };
   const lo = band ? (band.a < band.b ? band.a : band.b) : undefined, hi = band ? (band.a < band.b ? band.b : band.a) : undefined;
   return (
-    <div ref={ref} className="gp-draw" onPointerDown={down} title={`Drag to draw ${label} · click to place it`} aria-hidden="true">
+    <div ref={ref} className="gp-draw" onPointerDown={down} aria-hidden="true">
       {lo && hi && (
         <span className="gp-draw-band" style={{ left: scale.x(lo), width: Math.max(4, scale.x(addDays(hi, 1)) - scale.x(lo)) }}>
           <span>{fmtRange(lo, hi)}</span>
@@ -570,7 +569,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
     // An undated phase is drawn like a missing one: drag its dates, or click for its usual length.
     if (!api || (pl.gate && pl.assessment?.open)) return null;
     const ph = pl.phase;
-    return <DrawSurface scale={scale} label={ph.name} onDraw={(a, b) => {
+    return <DrawSurface scale={scale} onDraw={(a, b) => {
       const s0 = rollForward(a);
       api.edit.phase(pl, programme, s0, b ?? addWorkdays(s0, (DEFAULT_WORKDAYS[ph.type ?? 0] ?? 20) - 1));
     }} />;
@@ -611,7 +610,6 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
       <button className={"gp-phasebar " + segClass(pl) + (movable ? " is-draggable" : "")} style={{ left: x1, width: Math.max(6, x2 - x1) }}
         onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
         onPointerDown={movable ? (e) => api!.begin(e, phaseSpec("move")) : undefined}
-        title={movable ? "Drag to move · drag an end to change it" : undefined}
         aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + gateTitle(pl.waitsOn) + " passes" : ""}${pl.slip ? ", running late" : ""}`}>
         {pl.locked && <LockClosed12Regular />}
         {movable && <Grips api={api!} spec={phaseSpec} />}
@@ -626,7 +624,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
               <span className="gp-mslabel-text"><b>{msLabels[i].name}</b>{msLabels[i].date && <> · {msLabels[i].date}</>}</span>
             </span>
           )}
-          <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}${can ? " · drag to move" : ""}`} relationship="label">
+          <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
             <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} style={{ left: x }}
               onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
               onPointerDown={can ? (e) => api!.begin(e, {
@@ -673,7 +671,7 @@ const CRIT_PILL = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === Cr
 
 /** What hovering (or focusing) a gate shows: its status and date, its requirements with who has each, the last
  *  decision. Read-only; a click opens the gate panel. */
-function GateCard({ pl, today, draggable }: { pl: PhasePlan; today: ISODay; draggable: boolean }) {
+function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
   const g = pl.gate!;
   const a = pl.assessment!;
   const label = gateTitle(g);
@@ -714,7 +712,7 @@ function GateCard({ pl, today, draggable }: { pl: PhasePlan; today: ISODay; drag
           Last decision: <b>{DECIDED_LABEL[a.latest.decision]}</b>{a.latest.date ? ` · ${fmtDay(a.latest.date)}` : ""}{a.latest.by ? ` · ${a.latest.by}` : ""}
         </div>
       )}
-      <div className="gp-gc-hint">Click for details{draggable ? " · drag to move" : ""}</div>
+      <div className="gp-gc-hint">Click for details</div>
     </div>
   );
 }
@@ -733,7 +731,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
   const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
   return (
     <>
-      <Tooltip content={{ className: "gp-gatetip", children: <GateCard pl={pl} today={today} draggable={!!onPointerDown} /> }}
+      <Tooltip content={{ className: "gp-gatetip", children: <GateCard pl={pl} today={today} /> }}
         relationship="description" withArrow>
         <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
           onPointerDown={onPointerDown}
