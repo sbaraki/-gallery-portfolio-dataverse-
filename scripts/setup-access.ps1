@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-  Connects two Microsoft Entra security groups to Gallery Portfolio: everyone in the Admins group is an
-  admin, everyone in the Members group is a member. After this, giving someone access is just adding them
+  Connects Microsoft Entra groups to Gallery Portfolio: everyone in the Admins group is an admin, everyone in
+  the Members group is a member. Give one or both. A group can be a security group or a Microsoft 365 group
+  (every Teams team is one: its object id is the groupId in the team's link). After this, giving someone access is just adding them
   to a group (Entra / M365 admin); nobody edits Dataverse users or roles by hand.
 
 .DESCRIPTION
   For each group, idempotently:
-    1. a Dataverse group team (teamtype 2 = Microsoft Entra ID Security Group) bound to the group's object id,
-       in the root business unit;
+    1. a Dataverse group team bound to the group's object id, in the root business unit: teamtype 2 (Entra
+       security group) or 3 (Microsoft 365 group, members only: the group's guests get nothing);
     2. that team holds two roles: App Opener (Microsoft's minimum to run an app) and the matching
        Gallery Portfolio role (shipped in the dataverse-pmo solution: ensure-security.ps1 in DEV, release.ps1
        to PROD).
@@ -23,10 +24,13 @@
 .EXAMPLE
   ./scripts/setup-access.ps1 -AdminGroupId <guid> -MemberGroupId <guid>                          # DEV
   ./scripts/setup-access.ps1 -Env prod -AllowProduction -AdminGroupId <guid> -MemberGroupId <guid> # PROD
+  ./scripts/setup-access.ps1 -Env prod -AllowProduction -MemberGroupId <guid> -MemberGroupType m365 # a Teams team as members
 #>
 param(
-  [Parameter(Mandatory)][guid]$AdminGroupId,
-  [Parameter(Mandatory)][guid]$MemberGroupId,
+  [guid]$AdminGroupId,
+  [guid]$MemberGroupId,
+  [ValidateSet("security", "m365")][string]$AdminGroupType = "security",
+  [ValidateSet("security", "m365")][string]$MemberGroupType = "security",
   [string]$Env = "dev",
   [string]$AdminTeamName = "Gallery Portfolio Admins",
   [string]$MemberTeamName = "Gallery Portfolio Members",
@@ -41,7 +45,8 @@ $targetUrl = Resolve-EnvUrl $Env
 if ((Test-ProdUrl $targetUrl) -and -not $AllowProduction) { throw "setup-access.ps1: PROD needs -AllowProduction." }
 $active = Get-ActiveEnvUrl
 if ($active -and $active -ne $targetUrl) { throw "The active transport points at $active, not $targetUrl. Switch first (GP_ENV with the bridge, or dataverse auth select)." }
-if ($AdminGroupId -eq $MemberGroupId) { throw "Use two different groups." }
+if (-not $AdminGroupId -and -not $MemberGroupId) { throw "Give -AdminGroupId, -MemberGroupId, or both." }
+if ($AdminGroupId -and $AdminGroupId -eq $MemberGroupId) { throw "Use two different groups." }
 Write-Host "== Gallery Portfolio access -> $targetUrl ==" -ForegroundColor Cyan
 
 $security = Get-Content (Join-Path $root 'schema' 'security.json') -Raw | ConvertFrom-Json
@@ -66,16 +71,19 @@ function Get-RoleId([string]$name) {
   return $r[0].roleid
 }
 
-function Set-GroupTeam([guid]$GroupId, [string]$TeamName, [string[]]$RoleNames) {
-  $q = "$API/teams?`$select=teamid,name&`$filter=teamtype eq 2 and azureactivedirectoryobjectid eq $GroupId"
+function Set-GroupTeam([guid]$GroupId, [string]$GroupType, [string]$TeamName, [string[]]$RoleNames) {
+  # Security group: teamtype 2, everyone in it. Microsoft 365 group: teamtype 3, membershiptype 1 = members only (no guests).
+  $teamType = if ($GroupType -eq "m365") { 3 } else { 2 }
+  $membership = if ($GroupType -eq "m365") { 1 } else { 0 }
+  $q = "$API/teams?`$select=teamid,name&`$filter=teamtype eq $teamType and azureactivedirectoryobjectid eq $GroupId"
   $team = (Get-Json (Invoke-Api GET $q) "Finding the team for $GroupId").value
   if ($team.Count -eq 0) {
     Send-Json POST "$API/teams" @{
-      name = $TeamName; teamtype = 2; membershiptype = 0; azureactivedirectoryobjectid = "$GroupId"
+      name = $TeamName; teamtype = $teamType; membershiptype = $membership; azureactivedirectoryobjectid = "$GroupId"
       'businessunitid@odata.bind' = "/businessunits($bu)"; 'administratorid@odata.bind' = "/systemusers($($me.UserId))"
     } | Out-Null
     $team = (Get-Json (Invoke-Api GET $q) "Re-reading the team for $GroupId").value
-    Write-Host "OK   group team '$TeamName' -> Entra group $GroupId" -ForegroundColor Green
+    Write-Host "OK   group team '$TeamName' -> $GroupType group $GroupId" -ForegroundColor Green
   } else { Write-Host "SKIP group team '$($team[0].name)' (exists)" -ForegroundColor DarkGray }
   $teamId = $team[0].teamid
   $held = (Get-Json (Invoke-Api GET "$API/teams($teamId)/teamroles_association?`$select=name") "Reading roles of $TeamName").value.name
@@ -87,8 +95,8 @@ function Set-GroupTeam([guid]$GroupId, [string]$TeamName, [string[]]$RoleNames) 
   }
 }
 
-Set-GroupTeam $AdminGroupId $AdminTeamName @($security.baseRole, $security.roles.admin.name)
-Set-GroupTeam $MemberGroupId $MemberTeamName @($security.baseRole, $security.roles.member.name)
+if ($AdminGroupId) { Set-GroupTeam $AdminGroupId $AdminGroupType $AdminTeamName @($security.baseRole, $security.roles.admin.name) }
+if ($MemberGroupId) { Set-GroupTeam $MemberGroupId $MemberGroupType $MemberTeamName @($security.baseRole, $security.roles.member.name) }
 
 $org = (Get-Json (Invoke-Api GET "$API/organizations?`$select=organizationid,isauditenabled") 'Reading the organization').value[0]
 if (-not $org.isauditenabled) {
@@ -97,4 +105,4 @@ if (-not $org.isauditenabled) {
 } else { Write-Host "SKIP environment audit log (on)" -ForegroundColor DarkGray }
 
 Write-Host ""
-Write-Host "Done. Still to do once (docs/security.md): share the app with both groups; check licences." -ForegroundColor Cyan
+Write-Host "Done. Still to do once (docs/security.md): share the app with the group(s) (untick the email invitation to stay quiet); check licences." -ForegroundColor Cyan
