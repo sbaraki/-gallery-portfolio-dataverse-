@@ -113,11 +113,10 @@ interface Props {
 
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
-const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, run: 34, milestone: 30, project: 52 };
-/** A phase bar with milestones gets a lane above it for their labels (keep in step with .gp-row-phase.has-ms). */
-const MS_LANE = 10;
-const hasMsLane = (r: Row) => r.kind === "phase" && !!r.plan.forecastStart && r.plan.milestones.some((m) => m.forecast);
-const rowHeight = (r: Row) => ROW_H[r.kind] + (hasMsLane(r) ? MS_LANE : 0);
+/** Every phase row is one height, with room above the bar for milestone labels whether or not it has any; the
+ *  run row matches it (keep in step with .gp-row-phase / .gp-row-run in styles.css). */
+const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 46, run: 46, milestone: 30, project: 52 };
+const rowHeight = (r: Row) => ROW_H[r.kind];
 
 export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
   const { scale, rows } = model;
@@ -243,7 +242,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
           </div>
           {rows.map((r, i) => (
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={selection} onSelect={onSelect}
-              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} next={rows[i + 1]} />
+              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
           {!rows.length && <div className="gp-empty">{model.total ? "Nothing here. Choose All." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
@@ -293,9 +292,9 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
   );
 }
 
-function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, next }: {
+function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row; next?: Row;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
 }) {
   const api = useDragApi();
   const style: CSSProperties = { height: rowHeight(row) };
@@ -334,18 +333,12 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     }
     case "phase": {
       const pl = row.plan;
-      const siblings = row.programme.phases.map((x) => x.phase);
-      const of = subPhaseOf(pl.phase, siblings);
-      // Sub-phases of one phase share a strip down the left edge: it starts on the first and ends on the last.
-      const sameGroup = (r?: Row) => !!of && r?.kind === "phase" && r.programme === row.programme && r.plan.phase.type === pl.phase.type
-        && !!subPhaseOf(r.plan.phase, siblings);
-      const groupPos = of ? (sameGroup(prev) ? "" : " is-first") + (sameGroup(next) ? "" : " is-last") : "";
+      const of = subPhaseOf(pl.phase, row.programme.phases.map((x) => x.phase));
       const sel = selection?.type === "phase" && selection.id === pl.phase.id;
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
       return (
-        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "") + (hasMsLane(row) ? " has-ms" : "")} style={style} {...aria}>
+        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
-            {of && <span className={"gp-subphase-strip" + groupPos} data-type={pl.phase.type} title={of} aria-hidden="true" />}
             <button className={"gp-namebtn gp-indent" + (of ? " is-sub" : "")} onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
               aria-label={of ? `${pl.phase.name}, part of ${of}` : undefined} title={of ? `Part of ${of}` : undefined}>
               <span className="gp-phase-name">{pl.phase.name}</span>

@@ -14,7 +14,8 @@ body { background: #faf9f8; }
   --gp-hover: var(--colorNeutralBackground1Hover);
   --gp-selected: var(--colorBrandBackground2);
   --gp-line: var(--colorNeutralStroke1);
-  --gp-line-soft: #e3e3e3;
+  --gp-line-soft: #dadada;
+  --gp-link: #a3a3a3; /* gate-to-phase links: dashed, so a step darker than a divider to read */
   --gp-text: var(--colorNeutralForeground1);
   --gp-text2: var(--colorNeutralForeground2);
   --gp-muted: #595959; /* secondary text: 7:1 on white (Fluent's Foreground3 is 5.4:1 and read as faint) */
@@ -33,8 +34,8 @@ body { background: #faf9f8; }
   --gp-run-strong: #5e4389; /* text-only violet: 6.5:1 on white */
   --gp-run-soft: rgba(122, 91, 181, 0.26);
   /* Chart states, each a clear step from the next: done (mid grey) · underway (brand) · late (amber) · locked (hatched). */
-  --gp-done: #8f8f8f;
-  --gp-hatch: #9e9e9e;
+  --gp-done: #808080;
+  --gp-hatch: #8c8c8c;
   --gp-outline: 340px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
@@ -299,23 +300,9 @@ body { background: #faf9f8; }
 
 .gp-indent { padding-left: 30px; }
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-row-phase.is-locked .gp-phase-name { color: var(--gp-muted); }
-/* Sub-phases of one phase: a thin strip in the phase's colour runs down their rows, the names set in beside it.
-   The strip opens on the first sub-phase and closes on the last, so two groups never run together. */
-.gp-subphase-strip {
-  --gp-sub: var(--gp-muted);
-  position: absolute; left: 30px; top: 0; bottom: 0; width: 3px; background: var(--gp-sub); opacity: .75; pointer-events: none;
-}
-.gp-subphase-strip.is-first { top: 9px; border-top-left-radius: 2px; border-top-right-radius: 2px; }
-.gp-subphase-strip.is-last { bottom: 9px; border-bottom-left-radius: 2px; border-bottom-right-radius: 2px; }
-.gp-subphase-strip[data-type="100000000"] { --gp-sub: #8a8886; }
-.gp-subphase-strip[data-type="100000001"] { --gp-sub: #9a7b4f; }
-.gp-subphase-strip[data-type="100000002"] { --gp-sub: #2f8f83; }
-.gp-subphase-strip[data-type="100000003"] { --gp-sub: #5f7896; }
-.gp-subphase-strip[data-type="100000004"] { --gp-sub: #8a8886; }
-.gp-theme.is-dark .gp-subphase-strip[data-type="100000002"] { --gp-sub: #5cc2b4; }
-.gp-theme.is-dark .gp-subphase-strip[data-type="100000003"] { --gp-sub: #93aac6; }
-.gp-namebtn.gp-indent.is-sub { padding-left: 42px; }
+.gp-row-phase.is-locked .gp-phase-name { color: var(--gp-text2); }
+/* A sub-phase (Concept, Final…) sits one step in under the phases; its parent is in the tooltip. */
+.gp-namebtn.gp-indent.is-sub { padding-left: 44px; }
 .gp-row-phase .gp-phase-name { flex-shrink: 1; min-width: 4ch; }
 .gp-lock { color: var(--gp-muted); flex: none; }
 .gp-warnicon { color: var(--gp-bad); flex: none; }
@@ -343,6 +330,7 @@ body { background: #faf9f8; }
   box-shadow: 0 0 0 1.5px var(--gp-surface); z-index: 2; box-sizing: border-box;
 }
 .gp-mile:hover { box-shadow: 0 0 0 2px var(--gp-run); }
+.gp-row-run .gp-mile { top: 18px; } /* centred in the run row */
 .gp-mile:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-mile.is-close { background: var(--gp-surface); box-shadow: 0 0 0 1.5px var(--gp-surface), inset 0 0 0 1.5px var(--gp-run); }
 
@@ -366,9 +354,9 @@ body { background: #faf9f8; }
 .gp-baseline { position: absolute; top: 30px; height: 3px; border-radius: 2px; background: var(--gp-done); }
 .gp-link {
   position: absolute; top: -19px; height: 38px; box-sizing: border-box; pointer-events: none;
-  border-left: 1.5px dashed var(--colorNeutralStroke1); border-bottom: 1.5px dashed var(--colorNeutralStroke1); border-bottom-left-radius: 6px;
+  border-left: 1.5px dashed var(--gp-link); border-bottom: 1.5px dashed var(--gp-link); border-bottom-left-radius: 6px;
 }
-.gp-link::after { content: ""; position: absolute; right: -2px; bottom: -5px; border: 4px solid transparent; border-left: 6px solid var(--colorNeutralStroke1); border-right: 0; }
+.gp-link::after { content: ""; position: absolute; right: -2px; bottom: -5px; border: 4px solid transparent; border-left: 6px solid var(--gp-link); border-right: 0; }
 .gp-link.is-locked { border-color: var(--gp-muted); }
 .gp-link.is-locked::after { border-left-color: var(--gp-muted); }
 .gp-barlabel { position: absolute; top: 10px; font-size: 12px; color: var(--gp-text2); white-space: nowrap; pointer-events: none; }
@@ -407,7 +395,7 @@ body { background: #faf9f8; }
 
 /* run + projects */
 .gp-run {
-  position: absolute; top: 8px; height: 18px; border-radius: 9px; background: var(--gp-run-soft); box-sizing: border-box;
+  position: absolute; top: 14px; height: 18px; border-radius: 9px; background: var(--gp-run-soft); box-sizing: border-box;
   border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); font-size: 11px; font-weight: 600; display: flex; align-items: center; padding: 0 8px; overflow: hidden;
 }
 .gp-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
@@ -852,14 +840,15 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
 .gp-msmark { position: absolute; top: 19px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
   background: var(--colorNeutralBackground1); border: 1.5px solid var(--colorNeutralForeground2); cursor: pointer; }
-/* A phase row with milestones is MS_LANE (Timeline.tsx) taller: the bar and everything on it moves down into the
-   usual 38px track, leaving a clear lane above for the labels. The link from the previous gate reaches up as far. */
-.gp-row-phase.has-ms > .gp-chart { top: 10px; height: 38px; align-self: flex-start; }
-.gp-row-phase.has-ms .gp-link { top: -29px; height: 48px; }
+/* Phase rows are all ROW_H.phase (Timeline.tsx) tall: the bar and everything on it sits in a 38px track at the
+   bottom, leaving a lane above for milestone labels. The link from the previous gate reaches up one row. */
+.gp-row-phase > .gp-chart { top: 8px; height: 38px; align-self: flex-start; }
+.gp-row-phase > .gp-cell { padding-top: 7px; } /* the name lines up with the bar, not the label lane */
+.gp-row-phase .gp-link { top: -27px; height: 46px; }
 /* Its label sits in that lane like a callout: no stem, its first letter over the dot (or its last letter, when it
    reads leftwards to the dot), with a clear gap above the bar (wording fitted by milestoneLabels). */
 .gp-mslabel {
-  position: absolute; top: -8px; pointer-events: none; z-index: 3;
+  position: absolute; top: -7px; pointer-events: none; z-index: 3;
   font-size: 11px; line-height: 13px; white-space: nowrap; color: var(--gp-muted);
 }
 .gp-mslabel.is-start { margin-left: -7px; }
