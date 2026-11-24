@@ -160,10 +160,13 @@ export function App({ source }: { source: Source }) {
       {header}
       <Toaster toasterId={toasterId} position="bottom-end" />
       {/* The roadmap stays mounted so its scroll, zoom and expansion survive a trip to a project. */}
-      <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap"} />
-      {route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
-      {route.view === "project" && <ProjectScreen ctx={ctx} id={route.id} tab={route.tab} />}
-      {route.view === "settings" && <SetupScreen ctx={ctx} />}
+      {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
+      <main className="gp-body">
+        <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap"} />
+        {route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
+        {route.view === "project" && <ProjectScreen ctx={ctx} id={route.id} tab={route.tab} />}
+        {route.view === "settings" && <SetupScreen ctx={ctx} />}
+      </main>
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); go({ view: "roadmap", select: { type: "project", id } }); }} />

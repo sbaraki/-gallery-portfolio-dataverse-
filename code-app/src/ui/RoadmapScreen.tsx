@@ -195,7 +195,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
   const t = selection ? detailsTitle(selection, data, model.programmes) : undefined;
-  const panel = selection && t && (
+  // Only while the roadmap is showing: on narrow screens the drawer is an overlay outside .gp-main, and it would
+  // otherwise stay open over (and trap focus on top of) another screen. The selection is kept for the way back.
+  const panel = active && selection && t && (
     <Drawer type={wide ? "inline" : "overlay"} position="end" open size="medium" separator className="gp-drawer"
       onOpenChange={(_, d) => { if (!d.open) setSelection(undefined); }}>
       <DrawerHeader>
@@ -339,7 +341,7 @@ function rememberOutline(px: number | undefined) {
 function LegendSection({ title, items }: { title: string; items: [ReactNode, string, string?][] }) {
   return (
     <section className="gp-legend-sec">
-      <h4>{title}</h4>
+      <h3>{title}</h3>
       <ul>{items.map(([sym, label, hint]) => <li key={label} title={hint}><span className="gp-legend-sym">{sym}</span>{label}</li>)}</ul>
     </section>
   );

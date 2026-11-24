@@ -71,6 +71,7 @@ body { background: #faf9f8; }
 /* ----------------------------------------------------------------- layout */
 /* Clip at the screen edge: Fluent's inline drawer keeps its 592px "medium" footprint for layout even when narrowed to
    420px, which otherwise adds a page-wide horizontal scrollbar under the roadmap. Content scrolls inside its own panes. */
+.gp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .gp-main { flex: 1; display: flex; min-height: 0; overflow: clip; }
 .gp-main[hidden] { display: none; }
 .gp-work { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; gap: 10px; }
@@ -426,7 +427,7 @@ body { background: #faf9f8; }
   background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px; box-shadow: var(--shadow16);
 }
 .gp-legend-sec + .gp-legend-sec { padding-top: 10px; border-top: 1px solid var(--gp-line-soft); }
-.gp-legend-sec h4 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--gp-muted); }
+.gp-legend-sec h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--gp-muted); }
 .gp-legend-sec ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
 .gp-legend-sec li { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .gp-legend-sym { width: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
@@ -544,7 +545,7 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-page-title { font-size: 24px; line-height: 32px; font-weight: 600; margin: 0; }
 .gp-page-meta { margin: 2px 0 0; font-size: 13px; color: var(--gp-text2); }
 .gp-page-sub { font-size: 15px; line-height: 22px; font-weight: 600; margin: 4px 0 0; }
-.gp-page-pills { display: flex; align-items: center; gap: 6px; }
+.gp-page-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .gp-page-tabs { margin-top: -4px; }
 .gp-page-foot { font-size: 12px; color: var(--gp-muted); min-height: 16px; display: flex; align-items: center; gap: 10px; }
 .gp-undo { font-size: 12px; color: var(--colorBrandForegroundLink); }
@@ -565,7 +566,7 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-panel { background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .gp-panel > header { display: flex; align-items: center; gap: 8px; }
 .gp-panel h2, .gp-tabletools h2 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0; }
-.gp-panel-link { align-self: flex-start; margin-top: auto; }
+.gp-panel-link { align-self: flex-start; margin-top: auto; min-height: 24px; } /* a 24px target, not the 19px text line */
 .gp-panel-wide { grid-column: 1 / -1; }
 .gp-panel-flush { padding: 0; gap: 0; overflow-x: auto; }
 .gp-figs { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
