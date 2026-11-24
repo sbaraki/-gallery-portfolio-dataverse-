@@ -2,13 +2,13 @@
 import { Tooltip } from "@fluentui/react-components";
 import { Add16Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
-import { gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
-import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
@@ -670,6 +670,57 @@ function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number 
   return <span className="gp-overrun" style={{ left: from, width: to - from, top }} aria-hidden="true" />;
 }
 
+const TONE_PILL = { success: "is-ok", warning: "is-warn", danger: "is-bad", info: "is-info", neutral: "is-neutral" } as const;
+const CRIT_PILL = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn" : "is-neutral";
+
+/** What hovering (or focusing) a gate shows: its status and date, its requirements with who has each, the last
+ *  decision. Read-only; a click opens the gate panel. */
+function GateCard({ pl, today, draggable }: { pl: PhasePlan; today: ISODay; draggable: boolean }) {
+  const g = pl.gate!;
+  const a = pl.assessment!;
+  const label = gateTitle(g);
+  const num = g.label && g.label !== label ? g.label : undefined;
+  const t = gateTiming(pl, today)!;
+  const { lines, more } = gateCardLines(a);
+  return (
+    <div className="gp-gatecard">
+      <div className="gp-gc-head">
+        <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
+        <b>{label}</b>{num && <span className="gp-gc-muted">{num}</span>}
+      </div>
+      <div className="gp-gc-meta">
+        <span className={"gp-pill " + TONE_PILL[a.tone]}>{GATE_STATE_LABEL[a.state]}</span>
+        <span>{t.dateLabel} {t.date ? fmtDay(t.date) : "undated"}{!a.open && t.date ? ` · ${t.phrase}` : ""}</span>
+      </div>
+      {t.note && <div className="gp-gc-muted">{t.note[0].toUpperCase() + t.note.slice(1)}.</div>}
+      {a.total ? (
+        <>
+          <div className="gp-gc-count">
+            <span>{a.met + a.waived} of {a.total} requirements met</span>
+            <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
+          </div>
+          <ul className="gp-gc-list">
+            {lines.map((c) => (
+              <li key={c.id}>
+                <span className={"gp-pill " + CRIT_PILL(c.status)}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>
+                <span className="gp-gc-name">{c.name}</span>
+                <span className={"gp-gc-who" + (c.assignee ? "" : " is-none")}>{c.assignee ?? "Unassigned"}</span>
+              </li>
+            ))}
+          </ul>
+          {more > 0 && <div className="gp-gc-muted">+{more} more</div>}
+        </>
+      ) : <div className="gp-gc-muted">No requirements yet.</div>}
+      {a.latest?.decision !== undefined && (
+        <div className="gp-gc-decision">
+          Last decision: <b>{DECIDED_LABEL[a.latest.decision]}</b>{a.latest.date ? ` · ${fmtDay(a.latest.date)}` : ""}{a.latest.by ? ` · ${a.latest.by}` : ""}
+        </div>
+      )}
+      <div className="gp-gc-hint">Click for details{draggable ? " · drag to move" : ""}</div>
+    </div>
+  );
+}
+
 function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, extra, onPointerDown }: {
   pl: PhasePlan; today: ISODay; x: number; size: number; onSelect(s: Selection): void; selected: boolean; showLabel?: boolean; extra?: string;
   /** A collapsed project row: the status alone, no name (the expanded rows carry it). */
@@ -682,11 +733,10 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
   // The number ("Gate 3") still rides in the tooltip and the accessible name.
   const num = g.label && g.label !== label ? g.label : undefined;
   const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
-  const t = gateTiming(pl, today)!;
-  const tip = `${label}${num ? ` (${num})` : ""} — ${GATE_STATE_LABEL[a.state]}. ${a.detail} ${t.dateLabel} ${t.date ? fmtDay(t.date) : "undated"}${!a.open && t.date ? ` (${t.phrase})` : ""}.${onPointerDown ? " Drag to move it." : ""}`;
   return (
     <>
-      <Tooltip content={tip} relationship="description" withArrow>
+      <Tooltip content={{ className: "gp-gatetip", children: <GateCard pl={pl} today={today} draggable={!!onPointerDown} /> }}
+        relationship="description" withArrow>
         <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
           onPointerDown={onPointerDown}
           onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={`${label}${num ? `, ${num}` : ""}: ${GATE_STATE_LABEL[a.state]}`}>

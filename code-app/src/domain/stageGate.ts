@@ -38,6 +38,8 @@ export interface GateAssessment {
   readiness: number;
   /** Criteria still holding the gate (not met first, then pending). */
   blockers: GateCriterion[];
+  /** Every criterion, in plan order. */
+  criteria: GateCriterion[];
   /** Days from today to the decision date (negative when overdue). */
   daysToDecision?: number;
   /** One line a committee member can act on. */
@@ -72,7 +74,7 @@ export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: Gat
   const latest = sortDecisions(decisions)[0];
   const daysToDecision = gate.due ? daysBetween(today, gate.due) : undefined;
   const blockers = [...notMetList, ...pendingList];
-  const base = { met, waived, notMet: notMetList.length, pending: pendingList.length, total, readiness, blockers, daysToDecision, latest };
+  const base = { met, waived, notMet: notMetList.length, pending: pendingList.length, total, readiness, blockers, criteria: c, daysToDecision, latest };
 
   if (gate.status === GateStatus.Passed) {
     const conditional = gate.decision === GateDecisionValue.Conditional;
@@ -145,6 +147,14 @@ export function gateTiming(plan: PhasePlan, today: ISODay, programme?: Programme
   }
   if (!g.due) return { dateLabel: "Due", phrase: "undated", short: "undated" };
   return { dateLabel: "Due", date: g.due, phrase: relDays(a.daysToDecision!), short: fmtDay(g.due, true) };
+}
+
+/** The requirements a gate's hover card lists: what still holds the gate first (not met, then open), then what is
+ *  settled, in plan order; at most `max`, with the rest counted. */
+export function gateCardLines(a: Pick<GateAssessment, "blockers" | "criteria">, max = 5): { lines: GateCriterion[]; more: number } {
+  const held = new Set(a.blockers.map((c) => c.id));
+  const ordered = [...a.blockers, ...a.criteria.filter((c) => !held.has(c.id))];
+  return { lines: ordered.slice(0, max), more: Math.max(0, ordered.length - max) };
 }
 
 /** "Blocked" only when a criterion has failed; criteria that simply aren't settled yet are "pending". */

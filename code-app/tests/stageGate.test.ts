@@ -8,7 +8,7 @@ import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType,
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type ISODay, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
+  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
   setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
@@ -70,6 +70,19 @@ test("gate assessment: criteria drive readiness, blockers and the verdict", () =
   assert.match(a.verdict, /Blocked: 1 not met, 1 open/);
   const e308 = data.gates.find((x) => x.id === "gate-e308-g4")!;
   assert.equal(assessGate(e308, ix.criteriaByGate.get(e308.id)!, [], TODAY).state, "due-soon", "Dec 8 is 20 days out");
+});
+
+test("gate hover card: open requirements first, then settled ones, capped with a count", () => {
+  const g = data.gates.find((x) => x.id === "gate-408-g4")!;
+  const a = assessGate(g, ix.criteriaByGate.get(g.id)!, [], TODAY);
+  assert.equal(a.criteria.length, 3, "the assessment keeps every requirement");
+  const all = gateCardLines(a);
+  assert.deepEqual(all.lines.map((c) => c.id), [...a.blockers, ...a.criteria.filter((c) => !a.blockers.includes(c))].map((c) => c.id));
+  assert.equal(all.more, 0);
+  const two = gateCardLines(a, 2);
+  assert.equal(two.lines.length, 2);
+  assert.equal(two.more, 1);
+  assert.equal(two.lines[0].name, "Operations & maintenance manual", "not met leads");
 });
 
 test("a conditional go passes the gate but reads as conditional", () => {

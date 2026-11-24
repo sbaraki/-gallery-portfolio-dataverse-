@@ -368,6 +368,22 @@ body { background: #faf9f8; }
 .gp-gatebtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-gatebtn.is-selected { background: var(--gp-brand-soft); box-shadow: 0 0 0 1px var(--gp-brand); }
 .gp-gatemark { display: block; flex: none; }
+/* The gate hover card. */
+.gp-gatetip.fui-Tooltip__content { max-width: 340px; padding: 10px 12px; }
+.gp-gatecard { display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 16px; min-width: 240px; }
+.gp-gatecard .gp-pill.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); }
+.gp-gc-head {display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.gp-gc-meta { display: flex; align-items: center; gap: 8px; color: var(--gp-text2); }
+.gp-gc-muted { color: var(--gp-muted); }
+.gp-gc-count { display: flex; flex-direction: column; gap: 3px; color: var(--gp-text2); margin-top: 2px; }
+.gp-gc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gp-gc-list li { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 6px; }
+.gp-gc-list .gp-pill { justify-self: start; }
+.gp-gc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-gc-who { color: var(--gp-text2); white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.gp-gc-who.is-none { color: var(--gp-muted); font-style: italic; }
+.gp-gc-decision { border-top: 1px solid var(--gp-line-soft); padding-top: 6px; color: var(--gp-text2); }
+.gp-gc-hint { color: var(--gp-muted); font-size: 11px; }
 .gp-gatelabel { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12px; white-space: nowrap; color: var(--gp-text2); pointer-events: none; }
 .gp-gatelabel b { color: var(--gp-text); }
 .gp-gatelabel em { font-style: normal; color: var(--gp-warn-strong); font-weight: 600; }
