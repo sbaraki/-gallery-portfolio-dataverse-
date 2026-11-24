@@ -5,7 +5,8 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
   MessageBarBody, Option, OptionGroup, Textarea
 } from "@fluentui/react-components";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
+import { DEFAULT_SITE_COLOUR, SITE_COLOURS } from "../domain/brand.ts";
 import { tempId } from "../data/store.ts";
 import {
   KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
@@ -409,7 +410,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
 export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?: Location; onCancel(): void }) {
   const [name, setName] = useState(location?.name ?? "");
   const [code, setCode] = useState(location?.code ?? "");
-  const [color, setColor] = useState(location?.color ?? "#3E85D6");
+  const [color, setColor] = useState(location?.color ?? DEFAULT_SITE_COLOUR);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const out = saveLocation(location, { name, code, color }, ctx.data, tempId);
@@ -421,9 +422,19 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
       <div className="gp-two is-code-first">
         <Field label="Code"><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
         <Field label="Colour">
-          <div className="gp-colorfield">
-            <input type="color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : "#3E85D6"} onChange={(e) => setColor(e.target.value)} aria-label="Pick a colour" />
-            <Input value={color} onChange={(_, d) => setColor(d.value)} aria-label="Colour hex" />
+          <div className="gp-colorstack">
+            <div className="gp-colorfield">
+              <input type="color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_SITE_COLOUR} onChange={(e) => setColor(e.target.value)} aria-label="Pick a colour" />
+              <Input value={color} onChange={(_, d) => setColor(d.value)} aria-label="Colour hex" />
+            </div>
+            {/* The museum's palette, one click each; the picker still takes any colour. */}
+            <div className="gp-swatches" role="group" aria-label="Museum colours">
+              {SITE_COLOURS.map((c) => {
+                const on = color.toLowerCase() === c.hex.toLowerCase();
+                return <button key={c.hex} type="button" className={"gp-swatchbtn" + (on ? " is-on" : "")} style={{ "--sw": c.hex } as CSSProperties}
+                  aria-pressed={on} aria-label={c.name} title={`${c.name} ${c.hex}`} onClick={() => setColor(c.hex)} />;
+              })}
+            </div>
           </div>
         </Field>
       </div>

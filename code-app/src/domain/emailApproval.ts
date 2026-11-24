@@ -6,7 +6,7 @@
 import { ExpenseStatus } from "./choices.ts";
 import {
   APPROVALS_INBOX, CLASSIFICATION, RECORD_TIME_ZONE, escapeHtml as esc, isEmail, paragraphHtml as para,
-  requestBlock, requestHtml, type RecordInput
+  BODY, requestBlock, requestHtml, type RecordInput
 } from "./approvalRecord.ts";
 import { matchesSearch } from "./list.ts";
 import { applyApproval, approvalActions, type ApprovalRoute, type Budget } from "./project.ts";
@@ -87,7 +87,7 @@ export function forApprovalEmail(input: RecordInput & {
 }): ForApprovalEmail {
   const { expense: e, project, eoEmail, note, dev, pm } = input;
   const block = requestBlock(input);
-  const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:11pt">`
+  const html = `<div style="${BODY}">`
     + (note?.trim() ? `<p>${para(note.trim())}</p>` : "")
     + (pm?.name?.trim() ? `<p>${esc(pm.name.trim())}</p>` : "")
     + requestHtml(block)

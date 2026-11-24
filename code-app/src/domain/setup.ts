@@ -645,7 +645,7 @@ export function saveLocation(loc: Location | undefined, input: { name: string; c
   if (data.locations.some((l) => l.id !== loc?.id && l.name.trim().toLowerCase() === name.toLowerCase())) return no(`There is already a site called ${name}.`);
   if (code && code.length > 6) return no("Keep the site code to 6 characters or fewer.");
   if (code && data.locations.some((l) => l.id !== loc?.id && l.code?.toUpperCase() === code)) return no(`Another site uses the code ${code}.`);
-  if (input.color && !HEX.test(input.color)) return no("The colour must be a hex value like #3E85D6.");
+  if (input.color && !HEX.test(input.color)) return no("The colour must be a hex value like #595478.");
   const next: Partial<Location> = { name, code, color: input.color || undefined };
   if (!loc) return ok([], [{ collection: "locations", record: { id: newId("loc"), ...next, status: RecordStatus.NotStarted } }], [`${name} added.`]);
   return diff("locations", loc, next, `${name} saved.`);

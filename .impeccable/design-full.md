@@ -22,9 +22,10 @@ colors:
   canvas: "#fafafa"
   hover: "#f5f5f5"
   subtle: "#ebebeb"
-  done-grey: "#808080"
-  hatch-grey: "#8c8c8c"
-  link-grey: "#a3a3a3"
+  done-grey: "#857874"
+  hatch-grey: "#918682"
+  link-grey: "#a49a97"
+  brand-red: "#d22630"
   stroke: "#d1d1d1"
   stroke-soft: "#dadada"
 typography:
@@ -215,9 +216,11 @@ chart greys are the app's own values, set in `styles.css`.
 - **Hover** (`colors.hover`): the hover tint on rows, cards, chips and list buttons.
 - **Subtle** (`colors.subtle`): neutral pills, meter and criteria tracks, closed or settled pills; visibly off the
   white surface.
-- **Chart greys**: Done Grey (`colors.done-grey`, 3.9:1) for finished phase bars, baselines, completed step dots and
-  the locked bar's ring; Hatch Grey (`colors.hatch-grey`) for the locked bar's stripes; Link Grey
-  (`colors.link-grey`) for the dashed gate-to-phase links.
+- **Chart greys**: Done Grey (`colors.done-grey`, the org's Pantone 409, 4.25:1) for finished phase bars, baselines,
+  completed step dots and the locked bar's ring; Hatch Grey (`colors.hatch-grey`, 409 at 90%) for the locked bar's
+  stripes; Link Grey (`colors.link-grey`, 409 at 75%) for the dashed gate-to-phase links.
+- **Brand Red** (`colors.brand-red`, the org's Pantone 1795): the mammoth in the header, the hairline above an approval
+  record's title, and the record's red template labels (in the PDF and the email). Nothing else.
 - **Strokes**: Stroke (`colors.stroke`) for panel, row and table borders; Stroke Soft (`colors.stroke-soft`) for
   inner dividers and the minor grid.
 
@@ -225,6 +228,13 @@ Key-date bands borrow Fluent palette tokens by type (closures neutral and hatche
 other teal), always as a 26% tint down the chart with a 5px strip on the axis.
 
 ### Named Rules
+**The Brand Palette Rule.** The org's colour deck (`code-app/src/domain/brand.ts`) carries identity, finished work,
+site colours and the records that leave the app: 1795 red for the mammoth and the approval record's rule and labels,
+Process Black for record text, 409 warm grey for finished phases, and 5275 indigo, 2242 green, 4525 gold, 409 and
+Process Black as one-click site colours (red and lime are left out: a red dot reads as risk, lime vanishes on white).
+Fluent carries everything that means something: current and actionable (blue), status (green, amber, red). Brand red is
+never a state, and Fluent's brand ramp stays blue. No mammoth on records.
+
 **The One Warm Note Rule.** Gallery Amethyst marks the public run and its opening/closing milestones only. It never
 decorates, never means "selected", never appears on a button.
 
@@ -398,6 +408,8 @@ decision has been outstanding.
   takes its grey text under 4.5:1.
 - **Do** give a pale fill (amber, the light greys) a darker inset ring so the mark clears 3:1 against white, and add any
   new chart mark to the `forced-colors` list at the foot of `styles.css` so it survives Windows High Contrast.
+- **Do** take org colours from `BRAND` in `code-app/src/domain/brand.ts` (or a `--gp-*` alias that names it); never
+  retype a Pantone hex.
 
 ### Don't:
 - **Don't** add shadows to panels, tables or the timeline; hairlines and tone steps separate them.

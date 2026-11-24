@@ -3,10 +3,12 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { recordMoment, type ApprovalRecord } from "../domain/approvalRecord.ts";
 import { storedFileName } from "../dataverse.js";
+import { BRAND } from "../domain/brand.ts";
 
 const PAGE = { w: 612, h: 792, margin: 56 }; // US Letter, 0.78" margins
-const RED = rgb(0.75, 0.1, 0.1);
-const INK = rgb(0.12, 0.12, 0.12);
+const hexRgb = (h: string) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+const RED = hexRgb(BRAND.red);   // Pantone 1795: the template's labels and the letterhead rule
+const INK = hexRgb(BRAND.black); // Pantone Process Black
 const MUTED = rgb(0.4, 0.4, 0.4);
 const RULE = rgb(0.8, 0.8, 0.8);
 
@@ -94,6 +96,11 @@ class Writer {
     this.y -= 12;
   }
   space(h = 10) { this.y -= h; }
+  /** The letterhead: a hairline in the museum red (Pantone 1795) across the measure, above the title. */
+  letterhead() {
+    this.page.drawLine({ start: { x: PAGE.margin, y: this.y }, end: { x: PAGE.w - PAGE.margin, y: this.y }, thickness: 1.25, color: RED });
+    this.y -= 20;
+  }
   rule() {
     this.room(16);
     this.y -= 8;
@@ -120,6 +127,7 @@ export async function approvalPdf(r: ApprovalRecord, generatedAt: string): Promi
   const w = new Writer(doc, await doc.embedFont(StandardFonts.Helvetica), await doc.embedFont(StandardFonts.HelveticaBold));
   const a = r.approval;
 
+  w.letterhead();
   w.text(r.subject, { size: 14, bold: true, gap: 10 });
   w.text("Approved.", { size: 12, bold: true, gap: 6 });
   w.text(`${a.by}${a.title ? `, ${a.title}` : ""}`);

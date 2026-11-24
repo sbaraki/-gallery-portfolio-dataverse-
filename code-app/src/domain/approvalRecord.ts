@@ -5,6 +5,10 @@ import { ApprovalRecordStatus, BUDGET_LINE_LABEL, ExpenseStatus, PAYMENT_METHOD_
 import type { Expense, User } from "./types.ts";
 import { fiscalLabel, isFiscalYear } from "./dates.ts";
 import { fundsLabel } from "./project.ts";
+import { BRAND } from "./brand.ts";
+
+/** Record and email body: Segoe UI in the org's Process Black. Exported so the approval-route email matches. */
+export const BODY = `font-family:Segoe UI,Arial,sans-serif;font-size:11pt;color:${BRAND.black}`;
 
 export const CLASSIFICATION = "Protected A";
 /** The museum's time zone: approval times read as Edmonton time wherever the record is opened. */
@@ -146,7 +150,7 @@ export const emailSubject = (r: ApprovalRecord, dev: boolean) => (dev ? "[DEV] "
 /** The approval email: the approval block, then the request quoted below a rule, as the template lays it out. */
 export function emailHtml(r: ApprovalRecord): string {
   const a = r.approval;
-  const red = 'style="color:#C00000;font-weight:bold"';
+  const red = `style="color:${BRAND.red};font-weight:bold"`;
   const top = [
     "<p><b>Approved.</b></p>",
     `<p>${esc(a.by)}${a.title ? `, ${esc(a.title)}` : ""}<br>${esc(a.when)}</p>`,
@@ -154,11 +158,11 @@ export function emailHtml(r: ApprovalRecord): string {
     a.note ? `<p>${para(a.note)}</p>` : ""
   ].join("");
   const req = requestHtml(r.request);
-  return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:11pt">${top}<hr style="border:none;border-top:1px solid #ccc">${req}`
+  return `<div style="${BODY}">${top}<hr style="border:none;border-top:1px solid #ccc">${req}`
     + `<p style="color:#666;font-size:9pt">Classification: ${esc(r.classification)} · Record ${esc(r.recordId)}</p></div>`;
 }
 
-const RED = 'style="color:#C00000;font-weight:bold"';
+const RED = `style="color:${BRAND.red};font-weight:bold"`;
 
 /** The request block as email HTML: the intro, the red template labels, who submitted it. */
 export function requestHtml(b: RequestBlock): string {

@@ -23,9 +23,10 @@ colors:
   page: "#f5f5f5"
   hover: "#f5f5f5"
   subtle: "#ebebeb"
-  done-grey: "#808080"
-  hatch-grey: "#8c8c8c"
-  link-grey: "#a3a3a3"
+  done-grey: "#857874"
+  hatch-grey: "#918682"
+  link-grey: "#a49a97"
+  brand-red: "#d22630"
   stroke: "#d1d1d1"
   stroke-soft: "#dadada"
 typography:
@@ -161,6 +162,7 @@ Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 24px
 Radius: hairline 2px, sm 4px, md 6px, lg 8px, pill 9px
 North Star: "The Opening Night Countdown"
 Rules:
+- The Brand Palette Rule. The org palette carries identity, finished work, sites and records; Fluent carries meaning.
 - The One Warm Note Rule. Gallery Amethyst marks the public run and its opening/closing milestones only.
 - The Text-Safe Ink Rule. Amber and violet have separate text inks (Marigold Ink, Gallery Amethyst Ink).
 - The Say It Twice Rule. No state is colour alone: gate states carry a glyph (✓ ‖ ↺ !) and a label, criteria bars

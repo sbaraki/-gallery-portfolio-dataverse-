@@ -17,7 +17,7 @@ body { background: #faf9f8; }
   --gp-selected: var(--colorBrandBackground2);
   --gp-line: var(--colorNeutralStroke1);
   --gp-line-soft: #dadada;
-  --gp-link: #a3a3a3; /* gate-to-phase links: dashed, so a step darker than a divider to read */
+  --gp-link: #a49a97; /* gate-to-phase links: dashed Pantone 409 at 75%, a step darker than a divider to read */
   --gp-text: var(--colorNeutralForeground1);
   --gp-text2: var(--colorNeutralForeground2);
   --gp-muted: #595959; /* secondary text: 7:1 on white (Fluent's Foreground3 is 5.4:1 and read as faint) */
@@ -35,9 +35,12 @@ body { background: #faf9f8; }
   --gp-run: #7a5bb5;
   --gp-run-strong: #5e4389; /* text-only violet: 6.5:1 on white */
   --gp-run-soft: rgba(122, 91, 181, 0.26);
-  /* Chart states, each a clear step from the next: done (mid grey) · underway (brand) · late (amber) · locked (hatched). */
-  --gp-done: #808080;
-  --gp-hatch: #8c8c8c;
+  /* Chart states, each a clear step from the next: done (warm grey) · underway (blue) · late (amber) · locked (hatched).
+     Done is the org's Pantone 409 (4.25:1 on white): finished work carries the brand; meaning stays with Fluent. */
+  --gp-done: #857874;
+  --gp-hatch: #918682; /* 409 at 90%: the locked bar's stripes, a touch lighter than its ring */
+  /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
+  --gp-brand-red: #d22630;
   --gp-outline: 340px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
@@ -64,7 +67,7 @@ body { background: #faf9f8; }
   background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
 }
 .gp-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
-.gp-logo { height: 20px; width: auto; aspect-ratio: 656 / 414; flex: none; color: #D8272F; margin-top: -2px; }
+.gp-logo { height: 20px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-brand-red); margin-top: -2px; }
 .gp-nav { margin-left: 8px; }
 .gp-header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .gp-user { font-size: 12px; color: var(--gp-text2); }
@@ -791,6 +794,17 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-colorfield { display: flex; gap: 6px; align-items: center; }
 .gp-colorfield input[type="color"] { width: 36px; height: 32px; padding: 0; border: 1px solid var(--gp-line); border-radius: 4px; background: none; flex: none; }
 .gp-colorfield .fui-Input { min-width: 0; flex: 1; }
+/* Site colours from the museum palette: 24px targets, the chosen one ringed in ink. Gold is 2:1 on white, so every
+   swatch carries a hairline edge. */
+.gp-colorstack { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gp-swatches { display: flex; gap: 8px; padding-left: 2px; }
+.gp-swatchbtn {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 24px; height: 24px; border-radius: 4px; background: var(--sw);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
+}
+.gp-swatchbtn:hover { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18), 0 0 0 2px var(--gp-line); }
+.gp-swatchbtn.is-on { box-shadow: 0 0 0 2px var(--gp-surface), 0 0 0 4px var(--gp-text); }
+.gp-swatchbtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 4px; }
 
 /* ----------------------------------------------------------- setup: plan */
 .gp-plan-warn { margin: 10px 12px 0; }
@@ -1036,7 +1050,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 @media (forced-colors: active) {
   .gp-phasebar, .gp-seg, .gp-run, .gp-seg-run, .gp-mile, .gp-msmark, .gp-gatemark, .gp-critbar, .gp-meter,
   .gp-overrun, .gp-baseline, .gp-ghost, .gp-today, .gp-today-flag, .gp-kd-head, .gp-kd-band, .gp-kd-chip, .gp-key-bar, .gp-key-kd,
-  .gp-dot, .gp-dot-pri, .gp-swatch, .gp-run-swatch, .gp-step-num, .gp-plan-step, .gp-ms-mark, .gp-trail li, .gp-draw-band {
+  .gp-dot, .gp-dot-pri, .gp-swatch, .gp-swatchbtn, .gp-run-swatch, .gp-step-num, .gp-plan-step, .gp-ms-mark, .gp-trail li, .gp-draw-band {
     forced-color-adjust: none;
   }
   .gp-theme :focus-visible { outline-color: Highlight !important; }
