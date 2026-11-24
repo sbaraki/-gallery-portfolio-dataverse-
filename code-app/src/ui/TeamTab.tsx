@@ -63,7 +63,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
                       <Button size="small" appearance="primary" onClick={() => { setConfirming(undefined); ctx.apply(`${m.name} removed`, unassign(m)); }}>Remove</Button>
                       <Button size="small" appearance="subtle" onClick={() => setConfirming(undefined)}>Keep</Button>
                     </span>
-                  ) : <Button size="small" appearance="subtle" onClick={() => setConfirming(m.id)}>Remove…</Button>}
+                  ) : <Button size="small" appearance="subtle" onClick={() => setConfirming(m.id)}>Remove</Button>}
                 </TableCell>
               )}
             </TableRow>

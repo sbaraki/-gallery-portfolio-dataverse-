@@ -282,7 +282,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
                 <Button className="gp-btn-danger" onClick={() => { ctx.apply(`Deleted ${project.name}`, del, "admin"); onDeleted(); }}>Delete</Button>
               </div>
             </div>
-          ) : <div className="gp-danger-body"><Button onClick={() => setDeleting(true)}>Delete project…</Button></div>
+          ) : <div className="gp-danger-body"><Button onClick={() => setDeleting(true)}>Delete project</Button></div>
         ) : <p className="gp-muted gp-danger-body">{del.reason}</p>}
       </details>
     </FormDrawer>
