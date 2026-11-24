@@ -300,7 +300,22 @@ body { background: #faf9f8; }
 .gp-indent { padding-left: 30px; }
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-row-phase.is-locked .gp-phase-name { color: var(--gp-muted); }
-.gp-subphase-of { font-size: 11px; color: var(--gp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; }
+/* Sub-phases of one phase: a thin strip in the phase's colour runs down their rows, the names set in beside it.
+   The strip opens on the first sub-phase and closes on the last, so two groups never run together. */
+.gp-subphase-strip {
+  --gp-sub: var(--gp-muted);
+  position: absolute; left: 30px; top: 0; bottom: 0; width: 3px; background: var(--gp-sub); opacity: .75; pointer-events: none;
+}
+.gp-subphase-strip.is-first { top: 9px; border-top-left-radius: 2px; border-top-right-radius: 2px; }
+.gp-subphase-strip.is-last { bottom: 9px; border-bottom-left-radius: 2px; border-bottom-right-radius: 2px; }
+.gp-subphase-strip[data-type="100000000"] { --gp-sub: #8a8886; }
+.gp-subphase-strip[data-type="100000001"] { --gp-sub: #9a7b4f; }
+.gp-subphase-strip[data-type="100000002"] { --gp-sub: #2f8f83; }
+.gp-subphase-strip[data-type="100000003"] { --gp-sub: #5f7896; }
+.gp-subphase-strip[data-type="100000004"] { --gp-sub: #8a8886; }
+.gp-theme.is-dark .gp-subphase-strip[data-type="100000002"] { --gp-sub: #5cc2b4; }
+.gp-theme.is-dark .gp-subphase-strip[data-type="100000003"] { --gp-sub: #93aac6; }
+.gp-namebtn.gp-indent.is-sub { padding-left: 42px; }
 .gp-row-phase .gp-phase-name { flex-shrink: 1; min-width: 4ch; }
 .gp-lock { color: var(--gp-muted); flex: none; }
 .gp-warnicon { color: var(--gp-bad); flex: none; }

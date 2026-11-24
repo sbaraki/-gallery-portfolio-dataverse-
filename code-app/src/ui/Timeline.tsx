@@ -243,7 +243,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
           </div>
           {rows.map((r, i) => (
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={selection} onSelect={onSelect}
-              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
+              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} next={rows[i + 1]} />
           ))}
           {!rows.length && <div className="gp-empty">{model.total ? "Nothing here. Choose All." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
@@ -293,9 +293,9 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
   );
 }
 
-function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev }: {
+function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, next }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row; next?: Row;
 }) {
   const api = useDragApi();
   const style: CSSProperties = { height: rowHeight(row) };
@@ -334,15 +334,21 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
     }
     case "phase": {
       const pl = row.plan;
-      const of = subPhaseOf(pl.phase, row.programme.phases.map((x) => x.phase));
+      const siblings = row.programme.phases.map((x) => x.phase);
+      const of = subPhaseOf(pl.phase, siblings);
+      // Sub-phases of one phase share a strip down the left edge: it starts on the first and ends on the last.
+      const sameGroup = (r?: Row) => !!of && r?.kind === "phase" && r.programme === row.programme && r.plan.phase.type === pl.phase.type
+        && !!subPhaseOf(r.plan.phase, siblings);
+      const groupPos = of ? (sameGroup(prev) ? "" : " is-first") + (sameGroup(next) ? "" : " is-last") : "";
       const sel = selection?.type === "phase" && selection.id === pl.phase.id;
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
       return (
         <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "") + (hasMsLane(row) ? " has-ms" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
-            <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
+            {of && <span className={"gp-subphase-strip" + groupPos} data-type={pl.phase.type} title={of} aria-hidden="true" />}
+            <button className={"gp-namebtn gp-indent" + (of ? " is-sub" : "")} onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
+              aria-label={of ? `${pl.phase.name}, part of ${of}` : undefined} title={of ? `Part of ${of}` : undefined}>
               <span className="gp-phase-name">{pl.phase.name}</span>
-              {of && <span className="gp-subphase-of">· sub-phase of {of}</span>}
               {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Started before its gate" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               <span className="gp-meta">{fmtRange(pl.forecastStart, barEnd(pl))}</span>
