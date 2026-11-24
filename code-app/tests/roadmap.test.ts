@@ -32,16 +32,17 @@ test("fiscal year: April 1 – March 31, quarters counted from April", () => {
 
 test("milestone labels: name and date when there is room, shorter as neighbours crowd in, none when packed", () => {
   const ms = (xs: number[]) => xs.map((x, i) => ({ x, name: "Loan agreement signed " + i, date: "Dec 8" }));
-  const text = (xs: number[]) => milestoneLabels(ms(xs)).map((l) => l.text);
-  assert.deepEqual(text([0, 1000]), ["Loan agreement signed 0", "Loan agreement signed 1"], "capped at MS_MAX_CHARS");
-  assert.equal(milestoneLabels([{ x: 0, name: "Soak test", date: "Nov 27" }])[0].text, "Soak test · Nov 27");
+  const names = (xs: number[]) => milestoneLabels(ms(xs)).map((l) => l.name);
+  assert.deepEqual(names([0, 1000]), ["Loan agreement signed 0", "Loan agreement signed 1"]);
+  assert.equal(milestoneLabels(ms([0, 1000]))[1].date, undefined, "capped at MS_MAX_CHARS: the date gives way first");
+  assert.deepEqual(milestoneLabels([{ x: 0, name: "Soak test", date: "Nov 27" }])[0], { name: "Soak test", date: "Nov 27", align: "start" });
   // Both start the row: the first has open space to its left, so it ends at its dot; the second reads rightwards.
   const pair = milestoneLabels(ms([300, 320]));
   assert.deepEqual(pair.map((l) => l.align), ["end", "start"]);
-  assert.ok(pair.every((l) => l.text), "both labelled, back to back");
+  assert.ok(pair.every((l) => l.name), "both labelled, back to back");
   // Squeezed between neighbours on both sides: shorter wording, then none.
-  const mid = (gap: number) => milestoneLabels(ms([0, gap, 2 * gap]))[1].text;
-  assert.match(mid(10 * MS_CHAR_PX + 6), /…$/);
+  const mid = (gap: number) => milestoneLabels(ms([0, gap, 2 * gap]))[1].name;
+  assert.match(mid(10 * MS_CHAR_PX + 10), /…$/);
   assert.equal(mid(20), "", "too close: no label, the hover still has it");
   assert.deepEqual(milestoneLabels([]), []);
 });

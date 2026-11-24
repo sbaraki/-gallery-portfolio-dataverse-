@@ -635,9 +635,10 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
         const can = !!api && !!m.date;
         return (
           <Fragment key={m.id}>
-          {msLabels[i].text && (
-            <span className={"gp-mslabel" + (done ? " is-done" : "")} aria-hidden="true"
-              style={msLabels[i].align === "end" ? { left: x + 4, transform: "translateX(-100%)" } : { left: x - 4 }}>{msLabels[i].text}</span>
+          {msLabels[i].name && (
+            <span className={"gp-mslabel is-" + msLabels[i].align + (done ? " is-done" : "")} style={{ left: x }} aria-hidden="true">
+              <span className="gp-mslabel-text"><b>{msLabels[i].name}</b>{msLabels[i].date && <> · {msLabels[i].date}</>}</span>
+            </span>
           )}
           <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}${can ? " · drag to move" : ""}`} relationship="label">
             <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} style={{ left: x }}

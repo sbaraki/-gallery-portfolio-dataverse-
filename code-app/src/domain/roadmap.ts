@@ -56,30 +56,39 @@ export const CHAR_PX = 6.8, PAD_PX = 6;
 export const fitLabel = (candidates: string[], width: number): string =>
   candidates.find((c) => c.length * CHAR_PX + PAD_PX <= width) ?? "";
 
-/** Milestone labels are set smaller (10px) than other chart labels. */
-export const MS_CHAR_PX = 5.8, MS_MAX_CHARS = 28;
+/** Milestone labels: 11px, the name semibold (errs wide), plus the flag's stem and padding. */
+export const MS_CHAR_PX = 6.3, MS_PAD_PX = 6, MS_MAX_CHARS = 28;
 
-/** Little labels above a phase bar's milestones. Each gets the longest wording that fits: "Name · Dec 8", then the
- *  name, then the name cut short with "…", then nothing (the hover still says it all). A label reads rightwards from
- *  its dot, up to the next milestone; when there is more room on the left (back to the previous label), it ends at
- *  its dot instead. At most MS_MAX_CHARS either way. `items` must be sorted by x. */
-export function milestoneLabels(items: { x: number; name: string; date: string }[]): { text: string; align: "start" | "end" }[] {
-  const max = MS_MAX_CHARS * MS_CHAR_PX;
-  const word = (m: { name: string; date: string }, room: number) => {
-    const chars = Math.floor(room / MS_CHAR_PX);
-    const full = `${m.name} · ${m.date}`;
-    if (full.length <= chars) return full;
-    if (m.name.length <= chars) return m.name;
-    return chars >= 6 ? m.name.slice(0, chars - 1).trimEnd() + "…" : "";
+export interface MilestoneLabel {
+  /** The name as it fits (cut short with "…" when it must be); empty when nothing fits. */
+  name: string;
+  /** The short date, when it fits after the name. */
+  date?: string;
+  /** "start": a flag reading rightwards from the dot; "end": a flag ending at the dot. */
+  align: "start" | "end";
+}
+
+/** Little flag labels above a phase bar's milestones, each on a stem from its dot. Each gets the longest wording that
+ *  fits: name and date, then the name, then the name cut short with "…", then nothing (the hover still says it all).
+ *  A flag reads rightwards from its dot, up to the next milestone; when there is more room on the left (back to the
+ *  previous flag), it ends at its dot instead. At most MS_MAX_CHARS either way. `items` must be sorted by x. */
+export function milestoneLabels(items: { x: number; name: string; date: string }[]): MilestoneLabel[] {
+  const max = MS_MAX_CHARS * MS_CHAR_PX + MS_PAD_PX;
+  const word = (m: { name: string; date: string }, room: number): Omit<MilestoneLabel, "align"> => {
+    const chars = Math.floor((room - MS_PAD_PX) / MS_CHAR_PX);
+    if (m.name.length + 3 + m.date.length <= chars) return { name: m.name, date: m.date };
+    if (m.name.length <= chars) return { name: m.name };
+    return { name: chars >= 6 ? m.name.slice(0, chars - 1).trimEnd() + "…" : "" };
   };
-  let used = -Infinity; // right edge of the label before
+  const width = (l: Omit<MilestoneLabel, "align">) => (l.name.length + (l.date ? 3 + l.date.length : 0)) * MS_CHAR_PX + MS_PAD_PX;
+  let used = -Infinity; // right edge of the flag before
   return items.map((m, i) => {
-    const right = Math.min(max, i + 1 < items.length ? items[i + 1].x - m.x - 6 : max);
-    const left = Math.min(max, m.x - used - 6);
+    const right = Math.min(max, i + 1 < items.length ? items[i + 1].x - m.x - 4 : max);
+    const left = Math.min(max, m.x - used - 4);
     const align = left > right ? "end" : "start";
-    const text = word(m, Math.max(left, right));
-    if (text) used = align === "end" ? m.x + 4 : m.x - 4 + text.length * MS_CHAR_PX;
-    return { text, align };
+    const l = word(m, Math.max(left, right));
+    if (l.name) used = align === "end" ? m.x : m.x + width(l);
+    return { ...l, align };
   });
 }
 
