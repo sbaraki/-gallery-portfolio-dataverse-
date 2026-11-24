@@ -231,6 +231,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.15.0 True",
       "notes": "Sub-phases: split a phase into named, gated sub-phases (DEV pushed with pa)"
+    },
+    {
+      "date": "2026-11-24",
+      "solution": "dataversepmo",
+      "version": "1.0.16.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "e11c8b7",
+      "package": "alm/out/dataversepmo_1_0_16_0_managed.zip",
+      "sha256": "4676bc021a3c9196d55887d3fdc07bd8d1773a2aba6b8e3c171e88b8fd9987f8",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.16.0 True",
+      "notes": ""
     }
   ]
 }
