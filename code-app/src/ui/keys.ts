@@ -10,3 +10,8 @@ export function escapeClosesPanel(e: { key: string; defaultPrevented: boolean; t
   const t = e.target as { closest?: (sel: string) => unknown } | null;
   return !(t && typeof t.closest === "function" && t.closest(OWNS_ESCAPE));
 }
+
+/** "smooth" unless the person has asked their system for reduced motion, then an instant jump. */
+export function scrollBehavior(): ScrollBehavior {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+}

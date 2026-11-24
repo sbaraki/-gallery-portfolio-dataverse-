@@ -26,6 +26,7 @@ import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, sco
 import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { scrollBehavior } from "./keys.ts";
 
 /** Every column of both tables sorts. */
 type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
@@ -125,7 +126,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             <span className="gp-kpi-sub">{money(t.remaining)} left · {scopeLabel(scope)}</span>
           </div>
         )}
-        <button className="gp-kpi" onClick={() => document.getElementById("gp-approvals")?.scrollIntoView({ behavior: "smooth" })}>
+        <button className="gp-kpi" onClick={() => document.getElementById("gp-approvals")?.scrollIntoView({ behavior: scrollBehavior() })}>
           <span className="gp-kpi-label">To approve</span>
           <span className="gp-kpi-value">{w.totals.awaiting}</span>
           <span className="gp-kpi-sub">{money(w.totals.awaitingAmount)}</span>

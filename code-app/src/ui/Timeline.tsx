@@ -10,6 +10,7 @@ import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, ty
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
+import { scrollBehavior } from "./keys.ts";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
 
@@ -131,7 +132,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
   useEffect(() => {
     if (!selection) return;
     const el = scrollRef.current?.querySelector(".is-selected");
-    el?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    el?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: scrollBehavior() });
   }, [selection, scrollRef]);
   // Roving tabindex: the grid is one tab stop; arrows move between its marks row by row.
   useEffect(() => {

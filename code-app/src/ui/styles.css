@@ -219,7 +219,7 @@ body { background: #faf9f8; }
 .gp-corner-title { padding-bottom: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Names the axis rows, aligned with them: fiscal · calendar · finest division. */
 .gp-corner-rows { display: flex; flex-direction: column; align-items: flex-end; padding: 4px 10px 4px 0; flex: none; }
-.gp-corner-rows span { height: 24px; line-height: 24px; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
+.gp-corner-rows span { height: 24px; line-height: 24px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
 .gp-corner-rows span:first-child { color: var(--gp-brand); }
 .gp-tl-axis { position: relative; flex: none; }
 /* Rows: fiscal quarters, then months (and days or weeks up close); tops are set inline (24px apart). Each cell
@@ -313,7 +313,7 @@ body { background: #faf9f8; }
 .gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
 .gp-seg.is-done { background: var(--gp-done); }
 .gp-seg.is-active { background: var(--gp-brand-bg); }
-.gp-seg.is-late { background: var(--gp-warn); }
+.gp-seg.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1px var(--gp-warn-strong); }
 .gp-seg.is-locked { background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--gp-hatch); }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 .gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; background: var(--gp-run-soft); border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); }
@@ -341,7 +341,8 @@ body { background: #faf9f8; }
 .gp-phasebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-phasebar.is-done { background: var(--gp-done); }
 .gp-phasebar.is-active { background: var(--gp-brand-bg); }
-.gp-phasebar.is-late { background: var(--gp-warn); }
+/* Amber alone is 2.6:1 on white: an inset ring in Marigold Ink lifts the bar's edge past 3:1, as the locked bar's ring does. */
+.gp-phasebar.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1.5px var(--gp-warn-strong); }
 .gp-phasebar.is-locked {
   background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 4px, var(--gp-surface) 4px 8px);
   box-shadow: inset 0 0 0 1.5px var(--gp-done);
@@ -490,13 +491,19 @@ body { background: #faf9f8; }
   all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 6px; font-size: 13px;
 }
 .gp-step-phase:hover, .gp-step-gate:hover { background: var(--gp-hover); }
+button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist button:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
 .gp-step-phase > span:not(.gp-step-num), .gp-step-gate > span { display: flex; flex-direction: column; flex: 1; }
 .gp-step-phase .gp-muted, .gp-step-gate .gp-muted { font-size: 12px; }
 .gp-step-gate { padding-left: 34px; }
 .gp-step-num { width: 10px; height: 10px; margin: 0 5px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--gp-subtle); flex: none; }
-.gp-stepper li.is-done .gp-step-num { background: var(--colorNeutralStroke1); color: var(--gp-surface); }
-.gp-stepper li.is-now .gp-step-num { background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand); }
-.gp-stepper li.is-locked { opacity: .75; }
+/* Upcoming: a hollow ring; done: the chart's done grey (3.9:1), so each dot reads against the white panel. */
+.gp-step-num { box-shadow: inset 0 0 0 1.5px var(--gp-done); background: var(--gp-surface); }
+.gp-stepper li.is-done .gp-step-num { background: var(--gp-done); color: var(--gp-surface); }
+.gp-stepper li.is-now .gp-step-num { background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand); box-shadow: none; }
+.gp-stepper li.is-run .gp-step-num { background: var(--gp-run); box-shadow: none; }
+.gp-stepper li.is-done .gp-step-num { box-shadow: none; }
+/* Locked steps step back in tone, not opacity: fading the row took its grey text under 4.5:1. */
+.gp-stepper li.is-locked b { color: var(--gp-text2); font-weight: 400; }
 .gp-stepper li.is-run .gp-step-num { width: 20px; height: 10px; border-radius: 3px; }
 .gp-stepper li.is-risk b { color: var(--gp-bad); }
 
@@ -634,10 +641,15 @@ body { background: #faf9f8; }
 .gp-cell-sub.is-due-soon { color: var(--gp-warn-strong); }
 .gp-num { text-align: right; font-variant-numeric: tabular-nums; }
 .gp-table .fui-TableHeaderCell.gp-num > * { justify-content: flex-end; }
-.gp-table .is-closed { opacity: .6; }
+/* Closed items read as settled: quieter text and neutral pills, every line still at 4.5:1 (opacity took them under). */
+.gp-table .is-closed > td { color: var(--gp-muted); }
+.gp-table .is-closed .gp-cell-main { color: var(--gp-text2); font-weight: 400; }
+.gp-table .is-closed .gp-pill { background: var(--gp-subtle); color: var(--gp-text2); }
 .gp-table tr[tabindex], .gp-row-link { cursor: pointer; }
 .gp-table tr[tabindex]:not(.is-selected):hover > td, .gp-table .gp-row-link:not(.is-selected):hover > td,
 .gp-table tr[tabindex]:focus-visible > td, .gp-table .gp-row-link:focus-visible > td { background: var(--gp-hover); }
+/* The hover tint alone is a 1.1:1 change: keyboard focus also gets the ring. */
+.gp-table tr[tabindex]:focus-visible, .gp-table .gp-row-link:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
 .gp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .gp-sortbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; border-radius: 4px; padding: 1px 3px; margin-left: -4px; }
 .gp-sortbtn:hover { background: var(--gp-subtle); }
@@ -857,6 +869,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-mslabel.is-done, .gp-mslabel.is-done b { color: var(--gp-muted); font-weight: 400; }
 .gp-msmark.is-done { background: var(--colorNeutralForeground2); }
 .gp-msmark:hover { border-color: var(--gp-brand); }
+/* An 8px dot is too small to hit: the same ±8px hit area the gates and openings have. */
+.gp-msmark::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .gp-msmark:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 /* Approving from the queue: the confirm step takes its own full-width line under the request. */
 .gp-queue li { flex-wrap: wrap; }
@@ -982,3 +996,23 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-table .gp-site-row .gp-cell-main { font-weight: 600; }
 .gp-table .gp-gallery-row > td:first-child { padding-left: 28px; }
 .gp-table .gp-gallery-row .gp-cell-main { font-weight: 400; }
+
+/* ------------------------------------------------------- user settings */
+/* Reduced motion: the few fades go instant (smooth scrolling is switched off in keys.ts's scrollBehavior()). */
+@media (prefers-reduced-motion: reduce) {
+  .gp-theme *, .gp-theme *::before, .gp-theme *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+
+/* Windows High Contrast (forced colours): the browser repaints backgrounds as Canvas, which would erase every bar,
+   meter and mark on the chart. Data marks keep their own colours; selection, focus and pills use system colours. */
+@media (forced-colors: active) {
+  .gp-phasebar, .gp-seg, .gp-run, .gp-seg-run, .gp-mile, .gp-msmark, .gp-gatemark, .gp-critbar, .gp-meter,
+  .gp-overrun, .gp-baseline, .gp-ghost, .gp-today, .gp-today-flag, .gp-kd-head, .gp-kd-band, .gp-kd-chip, .gp-key-bar, .gp-key-kd,
+  .gp-dot, .gp-dot-pri, .gp-swatch, .gp-run-swatch, .gp-step-num, .gp-plan-step, .gp-ms-mark, .gp-trail li, .gp-draw-band {
+    forced-color-adjust: none;
+  }
+  .gp-theme :focus-visible { outline-color: Highlight !important; }
+  .gp-row.is-selected, .gp-table tr.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
+  .gp-card.is-selected, .gp-chip.is-selected, .gp-gatebtn.is-selected { border-color: Highlight; outline: 2px solid Highlight; }
+  .gp-pill, .gp-stage, .gp-tabcount, .gp-assignee { border: 1px solid CanvasText; }
+}

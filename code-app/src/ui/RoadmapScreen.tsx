@@ -20,7 +20,7 @@ import type { ReactNode } from "react";
 import { GateMark } from "./GateMark.tsx";
 import { UndoLink } from "./bits.tsx";
 import { ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
-import { escapeClosesPanel } from "./keys.ts";
+import { escapeClosesPanel, scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters } from "./Filters.tsx";
 import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
@@ -191,7 +191,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return () => window.removeEventListener("keydown", onKey);
   }, [selection, deciding, active]);
 
-  const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: "smooth" }); };
+  const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: scrollBehavior() }); };
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
   const t = selection ? detailsTitle(selection, data, model.programmes) : undefined;

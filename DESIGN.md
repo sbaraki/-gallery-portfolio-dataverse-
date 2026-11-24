@@ -379,6 +379,10 @@ decision has been outstanding.
 - **Do** give every custom interactive element a 2px `colorStrokeFocus2` focus outline and a hit area of at least the
   mark ±6px.
 - **Do** use tabular figures for money, counts and percentages.
+- **Do** quieten a settled or locked state with a tone step (`--gp-text2`, `--gp-muted`), never `opacity`: fading a row
+  takes its grey text under 4.5:1.
+- **Do** give a pale fill (amber, the light greys) a darker inset ring so the mark clears 3:1 against white, and add any
+  new chart mark to the `forced-colors` list at the foot of `styles.css` so it survives Windows High Contrast.
 
 ### Don't:
 - **Don't** add shadows to panels, tables or the timeline; hairlines and tone steps separate them.
