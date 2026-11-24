@@ -9,7 +9,9 @@ pcf/*/dist/
 alm/out/
 code-app/dist/
 .playwright-mcp/
-.impeccable/
+.impeccable/*
+# The full design spec (DESIGN.md is its compacted map): keep it in the repo.
+!.impeccable/design-full.md
 .claude/
 .agents/
 .codex/

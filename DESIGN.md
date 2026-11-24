@@ -7,7 +7,7 @@ colors:
   link-blue: "#115ea3"
   gallery-amethyst: "#7a5bb5"
   gallery-amethyst-ink: "#5e4389"
-  gallery-amethyst-veil: "rgba(122, 91, 181, 0.16)"
+  gallery-amethyst-veil: "rgba(122, 91, 181, 0.26)"
   passed-green: "#0e700e"
   passed-green-wash: "#f1faf1"
   marigold: "#d39300"
@@ -17,13 +17,16 @@ colors:
   hold-red-wash: "#fdf3f4"
   ink: "#242424"
   ink-secondary: "#424242"
-  ink-muted: "#616161"
+  ink-muted: "#595959"
   surface: "#ffffff"
   canvas: "#fafafa"
-  subtle: "#f5f5f5"
-  stroke-strong: "#d1d1d1"
-  stroke: "#e0e0e0"
-  stroke-soft: "#f0f0f0"
+  hover: "#f5f5f5"
+  subtle: "#ebebeb"
+  done-grey: "#808080"
+  hatch-grey: "#8c8c8c"
+  link-grey: "#a3a3a3"
+  stroke: "#d1d1d1"
+  stroke-soft: "#dadada"
 typography:
   page-title:
     fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
@@ -144,249 +147,37 @@ components:
 
 # Design System: Gallery Portfolio
 
-## Overview
-
-**Creative North Star: "The Opening Night Countdown"**
-
-Every screen reads toward opening day. The interface is a cool, working Microsoft 365 tool: white surfaces on a
-near-white canvas, hairline strokes, Segoe UI and Fluent's communication blue. Against that restraint, one warm note
-belongs to the public: **Gallery Amethyst** marks the exhibition's run, the moment the doors open, and nothing else.
-Gates are the countdown's checkpoints, drawn as diamonds that fill as readiness rises and turn solid when decided.
-
-Density is that of a planning tool used at a desk all day: 13px body, 12px metadata, compact rows, a sticky outline
-column beside the timeline. Expression lives in precise details rather than in decoration: a dashed link when a phase
-waits on its gate, a dashed ghost of the planned dates when work runs late, hatching on a locked phase, a fiscal-year
-line in the brand's blue. Status is always said in words as well as colour.
-
-The system is Fluent 2 by commitment: colours come from the FluentProvider's `webLightTheme` tokens through the
-`--gp-*` aliases in `code-app/src/ui/styles.css`, and Fluent components (Button, TabList, Dialog, Drawer, Table,
-MessageBar, Badge, Tooltip) are used as shipped. Light mode only for now; the dark aliases are parked, not live.
-
-**Key Characteristics:**
-- Fluent 2 tokens, M365-native; nothing hard-coded except the run hue and two text-safe inks.
-- One warm accent (Gallery Amethyst) reserved for the public run and opening/closing milestones.
-- Gate diamond as the signature mark, everywhere a gate appears.
-- Flat, hairline-bordered surfaces; elevation only for what you act on or what floats.
-- Compact, tabular, desktop-first; numbers in tabular figures.
-
-## Colors
-
-A cool Fluent neutral field with communication blue for "now and actionable", a three-tone status set, and one
-violet that belongs to the public run.
-
-### Primary
-- **Communication Blue** (`colors.communication-blue`): Fluent's brand. The active phase bar, the today line and
-  today flag, primary buttons, selected rows and cards (with its wash), the fiscal-quarter axis row, the in-review
-  gate state. It means "current" or "your move".
-- **Communication Blue Wash** (`colors.communication-blue-wash`): selection background for rows, cards, gate buttons
-  and the due tab count.
-- **Link Blue** (`colors.link-blue`): text links and link-buttons (Undo, "Open gate").
-
-### Secondary
-- **Gallery Amethyst** (`colors.gallery-amethyst`): the public run: the run bar's border, the opening diamond, the
-  closing's hollow diamond, the run swatch in legends. Its veil (`colors.gallery-amethyst-veil`) fills the run bar.
-- **Gallery Amethyst Ink** (`colors.gallery-amethyst-ink`): text on the run bar; the text-safe violet (6.5:1 on white).
-
-### Tertiary (status)
-- **Passed Green** (`colors.passed-green`, wash `colors.passed-green-wash`): passed gates, met criteria, approved
-  spending, "On track".
-- **Marigold** (`colors.marigold`): late phase bars, waived criteria, conditional-go gates, criteria-bar waived
-  segments. Fill only; never text.
-- **Marigold Ink** (`colors.marigold-ink`): amber as text (due soon, float, late labels); 6.1:1 on white.
-- **Hold Red** (`colors.hold-red`, wash `colors.hold-red-wash`): on hold, recycled and overdue gates, not-met
-  criteria, opening risk (a red ring on the run), overspend, the danger button.
-
-### Neutral
-- **Ink** (`colors.ink`): primary text, names, figures.
-- **Ink Secondary** (`colors.ink-secondary`): supporting text, axis months, gate labels.
-- **Ink Muted** (`colors.ink-muted`): metadata, dates, table headers, locked phase names.
-- **Surface** (`colors.surface`): panels, cards, the timeline, the header.
-- **Canvas** (`colors.canvas`): the app background and site-group rows.
-- **Subtle** (`colors.subtle`): hover, neutral pills, meter tracks, step numbers.
-- **Strokes**: Stroke Strong (`colors.stroke-strong`) for done bars, baselines and links between phases; Stroke
-  (`colors.stroke`) for panel and row borders; Stroke Soft (`colors.stroke-soft`) for inner dividers and minor grid.
-
-Key-date bands borrow Fluent palette tokens by type (closures neutral and hatched, holidays marigold, events berry,
-other teal), always as an 18% tint down the chart with a 5px strip on the axis.
-
-### Named Rules
-**The One Warm Note Rule.** Gallery Amethyst marks the public run and its opening/closing milestones only. It never
-decorates, never means "selected", never appears on a button.
-
-**The Text-Safe Ink Rule.** Amber and violet have separate text inks (Marigold Ink, Gallery Amethyst Ink). The fill
-tones are never used for text.
-
-**The Say It Twice Rule.** No state is colour alone: gate states carry a glyph (✓ ‖ ↺ !) and a label, criteria bars
-carry an `aria-label`, pills carry words.
-
-## Typography
-
-**Body Font:** Segoe UI (Fluent's `fontFamilyBase`, falling back to the system UI stack)
-
-**Character:** One family, Fluent's own, carrying hierarchy by size and weight (400/600) alone. It should feel like
-part of Microsoft 365, not a product with its own voice.
-
-### Hierarchy
-- **Page title** (600, 24px/32px): project and portfolio page headings.
-- **KPI figure** (600, 28px/34px, tabular): portfolio headline numbers; units in a 14px muted `small`.
-- **Screen title** (600, 20px/28px): the Roadmap toolbar title. Drawer titles sit at 18px/24px.
-- **Panel title** (600, 16px/22px): panel and table-tools headings; 15px for page subtitles.
-- **Row name** (600, 14px): project and decision-card names; section headings inside the drawer.
-- **Body** (400, 13px): table cells, criteria, facts, lists.
-- **Meta** (400, 12px): dates, counts, sub-lines, table headers (600), helper text.
-- **Overline** (600, 12px, 0.04em, uppercase): site names on the roadmap, the "Next gates" strip title. Axis row
-  names use the same treatment at 10px.
-- **Chart label** (600, 11px): pills, run labels, gate labels in project rows, axis ticks (400), the today flag.
-
-### Named Rules
-**The Tabular Figures Rule.** Every money, count and percentage figure uses `font-variant-numeric: tabular-nums` and
-right-aligns in tables.
-
-**The Two Weights Rule.** 400 and 600 only (500 is reserved for table cell main lines and assignee chips). No light,
-no bold-black.
-
-## Layout
-
-An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role, settings gear), then the work area.
-
-- **Roadmap:** a full-height work column (12px 16px padding, 10px gap): toolbar, the Next gates strip of 268×150
-  cards scrolling horizontally, then the timeline filling the rest, with a 32px status bar joined to its foot. A
-  420px inline drawer opens on the right for the selected gate, phase or project.
-- **Timeline:** a sticky left outline column (`--gp-outline`: 340px; 220px under 900px; 160px under 560px) and a
-  scrolling chart. The axis has three 18px rows (fiscal quarter · month or year · day, week or month) in a 60px sticky
-  head; labels stick to the left edge while their period is on screen. Rows: site group, gallery head, project lane,
-  phase rows, run row.
-- **Pages (project, portfolio, settings):** centred, max 1180px (1320px wide variant), 12px 24px 24px padding, 14px
-  vertical rhythm. Two-column panel grids collapse to one under 1000px; KPIs go 2fr + 4×1fr, then 2 columns.
-- **Forms (dialogs and drawer sections):** title → one context line (`.gp-dialog-sub`) → fields → a foot MessageBar
-  for refusals and consequences → actions. Three roles on the theme: `--gp-form-row` 12px between field rows,
-  `--gp-form-col` 12px between paired columns, `--gp-form-group` 24px before a group that stands apart (the phase-plan
-  table, the delete zone; mark it `.gp-form-group`). Containers own the rhythm with `gap`; children carry no margins.
-  Pairs (`.gp-two`, `.gp-three`) top-align so a hint under one field never drops its neighbour; content-sized pairs
-  use `.is-code-first` (120px + rest) or `.is-wide-first` (2fr + 1fr). Dates and short codes never span a dialog.
-  Context about one field is its `hint`; about the whole form, the context line. One primary button per dialog,
-  drawer section or panel. Dialogs are 560px (760px `.gp-dialog-wide`), with a 24px gutter at any height. Under
-  640px a three-up row becomes one wide field over a pair.
-- **Panels and dialogs: one rule.** Entering or changing a *record* opens a **form panel** (`FormDrawer`: a 592px
-  overlay drawer on the right; title, scrolling fields, primary + Cancel pinned at the foot). That covers New project,
-  Project details, Add/Edit phase, Edit gate, RAID item, spending request, expense, site, gallery and key date. The
-  page stays in view, paired fields get room, and a panel opened from another panel (the roadmap's details, a
-  request) slides over it; Escape closes one layer. A centred **dialog** is kept for three things only: a *decision
-  that commits something* (record a gate decision, approve, send to the EO, record the EO's approval: one answer,
-  often not undoable), a *confirmation* (delete, reset), and a *one-field change* (source of funds, rename or save a
-  template). Viewing is a panel too (the roadmap details, a request), never a dialog. A new form picks by this rule.
-- **Spacing:** a 4px base, used mostly as 4 / 6 / 8 / 10 / 12 / 14 / 16 / 24. Odd values (6, 10, 14) are common and
-  deliberate for compact density.
-- **Responsive:** desktop first. Below 1000px tables let columns size themselves and the spending table's first
-  column sticks; below 640px tables scroll at a 640px minimum; below 560px secondary header and status items hide.
-
-## Elevation & Depth
-
-Flat by default, layered by tone: canvas (`#fafafa`) under white surfaces, with 1px hairline borders doing the
-separating. Shadows are Fluent's own and rare.
-
-### Shadow Vocabulary
-- **Resting lift** (`shadow2`: `0 0 2px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.14)`): decision cards only: things
-  you are invited to act on.
-- **Floating** (`shadow16`: `0 0 2px rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.14)`): the legend popover. Fluent
-  dialogs, menus and tooltips bring their own.
-- **Rings, not shadows,** for chart marks: a 1.5px surface ring separates milestone diamonds from bars; a 2px red ring
-  marks a run at risk; a 1px blue ring marks a selected gate.
-
-### Named Rules
-**The Hairline First Rule.** Separate with a 1px stroke or a tone step before reaching for a shadow. Panels, tables
-and the timeline never cast one.
-
-## Shapes
-
-Gently rounded, never pill-soft for containers: 8px for panels, cards and the timeline frame; 6px for list buttons,
-steppers and gate buttons; 4px for Fluent controls and phase bars; 2-3px for swatches, key-date strips and the
-criteria bar. Pills and run bars are fully rounded (9px on an 18px height). The one non-rectangular form is the
-**diamond**: gates (a rotated square in SVG) and run milestones. Patterns carry meaning: 135° hatching = locked or
-closed, dashed outline = planned/ghost/open-ended, dashed elbow with arrowhead = waits on the gate before it.
-
-## Components
-
-### Buttons
-Fluent `Button` as shipped: refined and restrained.
-- **Shape:** gently rounded (4px).
-- **Primary:** Communication Blue fill, white text; one per surface, for the decision or the save.
-- **Secondary / subtle:** Fluent's outline and subtle appearances for everything else; the header gear and row
-  tools are subtle icon buttons.
-- **Danger:** Hold Red fill, white text, darkening by `brightness(.92)` on hover; only inside a collapsed "danger"
-  disclosure for deletes.
-- **Focus:** Fluent's 2px black focus stroke (`colorStrokeFocus2`), applied to every custom button too.
-
-### Pills and stages
-- **Style:** 18px tall, fully rounded, 11px/600 text on a tinted wash: ok (green), warn (amber), bad (red), neutral
-  (subtle grey), permanent (subtle with a hairline ring).
-- **Stage chips** (spending): 20px tall; submitted in blue wash, approved green, returned red.
-- **Assignee chip:** 17px, subtle grey with a 6px dot: a person from the directory.
-
-### Cards / Containers
-- **Panel:** white, 1px Stroke border, 8px radius, 14px 16px padding, no shadow. The flush variant drops padding for
-  tables.
-- **Decision card:** 268 wide, at least 150 tall, 8px radius, resting lift; selected = blue border + blue wash; overdue
-  or on hold = red border; due soon = amber border. The **exhibition is the title** (14px/600, 20px line, up to two
-  lines); the gate ("G3 · Design development gate") sits in the 12px meta line with the gate mark and the due phrase,
-  because gate names repeat across projects.
-- **KPI tile:** panel styling, 12px 14px padding, 12px muted label over a 28px figure; clickable tiles get hover tone.
-
-- **Next gates strip:** every project's next gate, however far off (the roadmap's agenda; the "Due in 3 months"
-  focus tab is the narrower to-do list, named apart on purpose). The title is a disclosure. Collapsed, the same gates sit on one line as 28px chips (gate
-  mark, exhibition, the timing phrase in its state colour), still one click to the gate. It remembers the viewer's
-  choice per browser and starts collapsed on screens under 820px tall, so the timeline keeps the room.
-- **Gate timing:** every surface says a gate's date one way (`gateTiming` in `stageGate.ts`): decided on…, on hold
-  since… against "was due", overdue by… against "was due", or a forecast with "planned …, pushed by G…". Never show
-  the rolled-to-today forecast of an overdue or held gate as its date. Next to a state badge, show the assessment's
-  `detail`, not the verdict, so the state is not said twice.
-
-### Inputs / Fields
-Fluent `Input`, `Dropdown`, `Field`, `Combobox` as shipped (4px radius, bottom-accent focus). Criterion status
-dropdowns colour their value text by state (met green, not met red, waived amber ink).
-
-### Navigation
-The Roadmap toolbar groups its controls: **view** (expand all, Today, Zoom showing its current scale) then, after a
-hairline, **edit** (Undo, New project). Header `TabList` (small) for Roadmap / Portfolio; Settings is not a tab but the gear, which turns secondary while open.
-Project pages use Fluent `Breadcrumb` and a `TabList` (Overview, Plan, RAID log, Spending) with small count badges
-(blue wash when something is due).
-
-### Gate Mark (signature)
-The diamond that stands for a gate everywhere: roadmap, drawer, cards, plan, legend. Outline while undecided, filled
-from the bottom by readiness at 32% opacity; solid when decided with a white glyph (✓ passed green, ✓ conditional
-amber, ‖ hold red, ↺ recycled red); red outline with "!" when overdue; dashed outline when locked. Marigold Ink when due soon (the one due-soon
-tone, matching its text and the amber card border), blue in review, muted when upcoming. A held or overdue gate is
-drawn on the day it was due, its phase bar ends with the work, and a 2px Hold Red line runs on to today: how long the
-decision has been outstanding.
-
-### Timeline marks (signature)
-- **Phase bar:** 16px, 4px radius: done = Stroke Strong, active = Communication Blue, late = Marigold, locked =
-  hatched with a hairline. A dashed ghost shows planned dates when forecast late; a 3px baseline sits underneath.
-- **Gallery lane:** 8px segments in the same states, the run in amethyst, opening diamond and hollow closing diamond.
-- **Run bar:** 18px amethyst-veil capsule with an amethyst border and ink label; open-ended runs fade right with a
-  dashed end; at risk turns red.
-- **Today:** a 2px blue line at 55% opacity meeting a blue pill flag in the axis.
-- **Criteria bar:** 6px segmented bar (met, waived, not met, pending) with an `aria-label` count.
-
-## Do's and Don'ts
-
-### Do:
-- **Do** take every colour from Fluent tokens through the `--gp-*` aliases; add a new alias before adding a new value.
-- **Do** keep Gallery Amethyst (#7a5bb5) for the public run and opening/closing milestones only.
-- **Do** use Marigold Ink (#8a5b00) and Gallery Amethyst Ink (#5e4389) for amber and violet text.
-- **Do** pair every status colour with a glyph or a word, and give custom marks an `aria-label`.
-- **Do** draw a gate with the Gate Mark component, never an ad-hoc icon.
-- **Do** give every custom interactive element a 2px `colorStrokeFocus2` focus outline and a hit area of at least the
-  mark ±6px.
-- **Do** use tabular figures for money, counts and percentages.
-- **Do** quieten a settled or locked state with a tone step (`--gp-text2`, `--gp-muted`), never `opacity`: fading a row
-  takes its grey text under 4.5:1.
-- **Do** give a pale fill (amber, the light greys) a darker inset ring so the mark clears 3:1 against white, and add any
-  new chart mark to the `forced-colors` list at the foot of `styles.css` so it survives Windows High Contrast.
-
-### Don't:
-- **Don't** add shadows to panels, tables or the timeline; hairlines and tone steps separate them.
-- **Don't** introduce a second typeface or weights other than 400/600 (500 only where it already lives).
-- **Don't** use blue for anything that isn't current, selected or actionable.
-- **Don't** turn dark mode on piecemeal; it is parked behind one flag in `src/main.tsx`.
-- **Don't** restyle Fluent components beyond layout; they should look as they do across Microsoft 365.
+<!-- impeccable:design-map -->
+Name: Gallery Portfolio
+Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #7a5bb5; tertiary: passed-green #0e700e; neutral: ink #242424; primary: communication-blue-wash #ebf3fc (+20 more in the sidecar)
+Fonts: Segoe UI (page-title, kpi-figure, screen-title, panel-title, row-name, body, meta, overline, chart-label)
+Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 24px
+Radius: hairline 2px, sm 4px, md 6px, lg 8px, pill 9px
+North Star: "The Opening Night Countdown"
+Rules:
+- The One Warm Note Rule. Gallery Amethyst marks the public run and its opening/closing milestones only.
+- The Text-Safe Ink Rule. Amber and violet have separate text inks (Marigold Ink, Gallery Amethyst Ink).
+- The Say It Twice Rule. No state is colour alone: gate states carry a glyph (✓ ‖ ↺ !) and a label, criteria bars
+- The Tabular Figures Rule. Every money, count and percentage figure uses `font-variant-numeric: tabular-nums` and
+- The Two Weights Rule. 400 and 600 only (500 is reserved for table cell main lines and assignee chips).
+- The Hairline First Rule. Separate with a 1px stroke or a tone step before reaching for a shadow.
+Elevation:
+- Resting lift: shadow2
+- Floating: shadow16
+- Rings, not shadows, for chart marks: a 1.5px surface ring separates milestone diamonds from bars; a 2px red ring
+Don't:
+- Don't add shadows to panels, tables or the timeline; hairlines and tone steps separate them.
+- Don't introduce a second typeface or weights other than 400/600 (500 only where it already lives).
+- Don't use blue for anything that isn't current, selected or actionable.
+- Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
+- Don't restyle Fluent components beyond layout; they should look as they do across Microsoft 365.
+Do:
+- Do take every colour from Fluent tokens through the `--gp-*` aliases; add a new alias before adding a new value.
+- Do keep Gallery Amethyst (#7a5bb5) for the public run and opening/closing milestones only.
+- Do use Marigold Ink (#8a5b00) and Gallery Amethyst Ink (#5e4389) for amber and violet text.
+- Do pair every status colour with a glyph or a word, and give custom marks an `aria-label`.
+- Do draw a gate with the Gate Mark component, never an ad-hoc icon.
+- (+4 more)
+Map: code-app/src/ui/styles.css
+Map: code-app/src/main.tsx
+Full: .impeccable/design-full.md (read a section when you need its detail)
