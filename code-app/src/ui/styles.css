@@ -308,8 +308,8 @@ body { background: #faf9f8; }
 .gp-indent { padding-left: 30px; }
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-row-phase.is-locked .gp-phase-name { color: var(--gp-text2); }
-/* A sub-phase (Concept, Final…) sits one step in under the phases; its parent is in the tooltip. */
-.gp-namebtn.gp-indent.is-sub { padding-left: 44px; }
+/* Sub-phases (Concept, Final…) sit level with the phases: their parent phase has no row of its own, so an indent made
+   them read as part of whichever phase came before. The parent is in the tooltip and the accessible name. */
 .gp-row-phase .gp-phase-name { flex-shrink: 1; min-width: 4ch; }
 .gp-lock { color: var(--gp-muted); flex: none; }
 .gp-warnicon { color: var(--gp-bad); flex: none; }
