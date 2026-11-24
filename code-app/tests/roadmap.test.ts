@@ -159,18 +159,16 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
   const last = expanded.rows[pi + 6];
   assert.ok(last.kind === "phase" && last.plan.phase.type === PhaseType.Deinstall);
 
-  // Admins see the phases a project is missing as empty rows to draw on; a project with none is always open.
+  // A missing phase leaves no empty row (phases are added from the project page), and nothing opens by itself.
   const ix = data.phases.findIndex((p) => p.projectId === "prj-408" && p.type === PhaseType.ContentDevelopment);
   const gap = { ...data, phases: data.phases.filter((_, i) => i !== ix) };
-  const slots = buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]), slots: true });
-  const si = slots.rows.findIndex((r) => r.kind === "project" && r.key === "prj:prj-408");
-  assert.deepEqual(slots.rows.slice(si + 1, si + 7).map((r) => r.kind), ["phase", "slot", "phase", "phase", "run", "phase"]);
-  assert.equal(buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]) }).rows.filter((r) => r.kind === "slot").length, 0, "no empty rows for viewers");
+  const g = buildModel(gap, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]) });
+  const gi = g.rows.findIndex((r) => r.kind === "project" && r.key === "prj:prj-408");
+  assert.deepEqual(g.rows.slice(gi + 1, gi + 6).map((r) => r.kind), ["phase", "phase", "phase", "run", "phase"]);
   const bare = { ...data, phases: data.phases.filter((p) => p.projectId !== "prj-e214") };
-  const b = buildModel(bare, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), slots: true });
+  const b = buildModel(bare, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
   const bi = b.rows.findIndex((r) => r.key === "prj:prj-e214");
-  assert.ok(b.rows[bi].kind === "project" && b.rows[bi].expanded, "a project with no phases opens by itself");
-  assert.deepEqual(b.rows.slice(bi + 1, bi + 6).map((r) => r.kind), ["slot", "slot", "slot", "slot", "milestone"], "a permanent project is offered no deinstall");
+  assert.ok(b.rows[bi].kind === "project" && !b.rows[bi].expanded, "a project with no phases stays collapsed like the rest");
   const run = expanded.rows.find((r) => r.kind === "run")!;
   assert.ok(run.kind === "run" && run.programme.project.id === "prj-408", "run rows carry the project's public dates");
 

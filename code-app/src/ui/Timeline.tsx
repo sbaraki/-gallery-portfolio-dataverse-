@@ -1,8 +1,8 @@
 /** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
 import { Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
+import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_TYPE_LABEL, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
@@ -19,8 +19,6 @@ export interface TimelineEdit {
   gate(pl: PhasePlan, p: Programme, date: ISODay): void;
   milestone(pl: PhasePlan, m: Milestone, date: ISODay): void;
   run(p: Programme, opening: ISODay, closing?: ISODay): void;
-  /** Add a missing phase: as drawn (start and end), or at its usual length from a click (start only). */
-  place(p: Programme, type: number, start: ISODay, end?: ISODay): void;
 }
 
 /* ------------------------------------------------------------- dragging */
@@ -115,7 +113,7 @@ interface Props {
 
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
-const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, slot: 32, run: 34, milestone: 30, project: 52 };
+const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, run: 34, milestone: 30, project: 52 };
 
 export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
   const { scale, rows } = model;
@@ -353,25 +351,6 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
         </div>
       );
     }
-    case "slot": {
-      const label = PHASE_TYPE_LABEL[row.type] ?? "Phase";
-      const p = row.programme;
-      return (
-        <div className="gp-row gp-row-slot" style={style} {...aria}>
-          <div className="gp-cell" role="rowheader">
-            {api ? (
-              <button className="gp-namebtn gp-indent gp-slot-btn" onClick={() => api.edit.place(p, row.type, today)}
-                aria-label={`Add ${label} to ${p.project.name}`}>
-                <Add16Regular /><span>{label}</span>
-              </button>
-            ) : <span className="gp-indent gp-slot-btn"><span>{label}</span></span>}
-          </div>
-          <div className="gp-chart" role="gridcell">
-            {api && <DrawSurface scale={scale} label={label} onDraw={(a, b) => api.edit.place(p, row.type, a, b)} />}
-          </div>
-        </div>
-      );
-    }
     case "run": {
       const project = row.programme.project;
       const end = runEnd(project.opening!, project.closing);
@@ -452,7 +431,10 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               </span>
             </button>
           </div>
-          <div className="gp-chart" role="gridcell"><GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} /></div>
+          {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
+          <div className="gp-chart" role="gridcell">
+            {!row.expanded && <GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} />}
+          </div>
         </div>
       );
     }

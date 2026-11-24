@@ -10,8 +10,8 @@ import { clearPersistedUndo, tempId } from "../data/store.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterOptions, filterPortfolio, isFiltered, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import { placePhase, saveMilestone } from "../domain/setup.ts";
-import { GateStatus, PHASE_TYPE_LABEL } from "../domain/choices.ts";
+import { saveMilestone } from "../domain/setup.ts";
+import { GateStatus } from "../domain/choices.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
@@ -85,7 +85,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return () => ro.disconnect();
   }, [outline, active]);
 
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, minWidth: chartWidth, slots: canEdit }),
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, minWidth: chartWidth }),
     [data, today, zoom, collapsed, expanded, filter, chartWidth, canEdit]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   // Dragging on the chart runs the same rules as the side panel: refusals explain themselves, cascades are applied.
@@ -102,11 +102,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       gate: (pl, p, date) => run(`${gateName(pl.gate!)} moved to ${fmtDay(date)}`,
         setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)),
       milestone: (pl, m, date) => run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId)),
-      place: (p, type, start, end) => {
-        const out = placePhase(p.project, data, type, start, end, tempId);
-        const added = out.ok ? out.creates[0]?.record : undefined;
-        run(added ? `${PHASE_TYPE_LABEL[type]} added · ${fmtRange(String(added.start), String(added.end))}` : `${PHASE_TYPE_LABEL[type]} added`, out);
-      },
       run: (p, opening, closing) => {
         const pr = p.project;
         if (closing && closing < opening) { ctx.toast("The run would close before it opens.", "warning"); return; }

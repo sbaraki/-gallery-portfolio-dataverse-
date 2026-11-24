@@ -205,7 +205,6 @@ export type Row =
   | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean }
   | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
   /** A phase the project doesn't have yet: an empty row an admin draws it on. */
-  | { kind: "slot"; key: string; type: number; programme: Programme }
   | { kind: "run"; key: string; programme: Programme }
   | { kind: "milestone"; key: string; programme: Programme };
 
@@ -305,11 +304,9 @@ export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> 
 
 /**
  * The roadmap's rows. An expanded project lists its phases in order, then its public run (or opening), then
- * Deinstall — which follows the run. With `slots` (admins), the phases it is missing appear as empty rows in their
- * place, to be drawn on; a permanent project, which has no run to take down, is offered no Deinstall.
- * A project with no phases yet is always shown expanded, so its empty rows are there to draw on.
+ * Deinstall — which follows the run. Phases are added from the project page, not here.
  */
-export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; minWidth?: number; slots?: boolean }): Model {
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; minWidth?: number }): Model {
   const ix = indexPortfolio(data);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
@@ -344,7 +341,7 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
       for (const programme of entry.projects) {
         shown++;
         const project = programme.project;
-        const expanded = opts.expanded.has(project.id) || programme.phases.length === 0;
+        const expanded = opts.expanded.has(project.id);
         rows.push({ kind: "project", key: "prj:" + project.id, summary: summaries.get(project.id)!, programme, gallery: g, expanded });
         for (const d of [project.start, project.end]) if (d) dates.push(d);
         if (!expanded) continue;
@@ -356,10 +353,6 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
             for (const plan of plans) {
               rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme });
               for (const d of [plan.phase.start, plan.phase.end, plan.gateForecast]) if (d) dates.push(d);
-            }
-            if (plans.length) continue;
-            if (opts.slots && !(permanent && t === PhaseType.Deinstall)) {
-              rows.push({ kind: "slot", key: `slot:${project.id}:${t}`, type: t, programme });
             }
           }
         };

@@ -883,12 +883,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-raid-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 
 /* Missing phases (admins): a quiet row to draw the phase on, Gantt-style. */
-.gp-row-slot .gp-cell { color: var(--gp-muted); }
-.gp-slot-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-muted); }
-.gp-slot-btn:hover, .gp-slot-btn:focus-visible { color: var(--gp-brand); }
 .gp-draw { position: absolute; inset: 4px 0; cursor: crosshair; touch-action: none; border-radius: 4px; }
-.gp-row-slot .gp-draw { background: repeating-linear-gradient(90deg, transparent 0 11px, color-mix(in srgb, var(--gp-line) 45%, transparent) 11px 12px); opacity: .5; }
-.gp-row-slot:hover .gp-draw, .gp-row-phase:hover .gp-draw { opacity: 1; background-color: color-mix(in srgb, var(--gp-brand) 5%, transparent); }
+.gp-row-phase:hover .gp-draw { opacity: 1; background-color: color-mix(in srgb, var(--gp-brand) 5%, transparent); }
 .gp-draw-band {
   position: absolute; top: 3px; bottom: 3px; border-radius: 4px; pointer-events: none; display: flex; align-items: center;
   background: color-mix(in srgb, var(--gp-brand) 30%, transparent); border: 1.5px dashed var(--gp-brand);
