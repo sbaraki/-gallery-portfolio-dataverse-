@@ -65,7 +65,7 @@ test("axis: every zoom shows fiscal quarters first, then its divisions; cells ti
     // 2026-10-01 → 2027-02-01: fiscal Q3 (Oct–Dec) and Q4 (Jan–Mar) of FY 2026-27.
     assert.deepEqual(a.rows[0].map((c) => c.start), ["2026-10-01", "2027-01-01"], z);
     assert.match(a.rows[0][0].title, /^Q3 of fiscal FY 2026-27 · Oct 1, 2026 – Dec 31, 2026$/);
-    assert.equal(a.names[0], "Fiscal (Apr–Mar)");
+    assert.equal(a.names[0], "Fiscal");
   }
 });
 
@@ -81,7 +81,7 @@ test("axis: day zoom — fiscal quarter in full, month and year, each day; weeke
   assert.equal(a.lines.find((l) => l.day === "2026-11-18")?.kind, "minor");
   assert.equal(a.lines.find((l) => l.day === "2027-01-01")?.kind, "year");
   assert.equal(a.weekends[0].width, 2 * PX_PER_DAY.day);
-  assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Day"]);
+  assert.deepEqual(a.names, ["Fiscal", "Month", "Day"]);
 });
 
 test("axis: week zoom — months with their year, each week from Monday named by its date", () => {
@@ -91,7 +91,7 @@ test("axis: week zoom — months with their year, each week from Monday named by
   assert.equal(wk.label, "Wk Nov 16", "room for the date, unlike Months");
   assert.equal(wk.width, 7 * PX_PER_DAY.week);
   assert.equal(a.weekends[0].width, 2 * PX_PER_DAY.week);
-  assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Week"]);
+  assert.deepEqual(a.names, ["Fiscal", "Month", "Week"]);
 });
 
 test("axis: month zoom — months with their year, weeks from Monday", () => {
@@ -102,7 +102,7 @@ test("axis: month zoom — months with their year, weeks from Monday", () => {
   assert.equal(wk.label, "16");
   assert.equal(a.rows[2][0].start, "2026-09-28", "the first week starts on the Monday before the scale");
   assert.ok(a.weekends.length > 0);
-  assert.deepEqual(a.names, ["Fiscal (Apr–Mar)", "Month", "Week"]);
+  assert.deepEqual(a.names, ["Fiscal", "Month", "Week"]);
 });
 
 test("axis: quarter and year zoom — fiscal quarters over months; calendar years and a new fiscal year still draw lines", () => {
@@ -119,7 +119,7 @@ test("axis: quarter and year zoom — fiscal quarters over months; calendar year
   assert.match(q1.label, /FY/, "a narrow Q1 still names its fiscal year");
   assert.equal(y.rows[0].find((c) => c.start === "2027-07-01")?.label, "Q2");
   assert.equal(y.rows[1].find((c) => c.start === "2027-05-01")?.label, "M");
-  assert.deepEqual(y.names, ["Fiscal (Apr–Mar)", "Month"]);
+  assert.deepEqual(y.names, ["Fiscal", "Month"]);
 });
 
 test("scale: a minimum width stretches the end so the chart fills its frame; never shrinks it", () => {

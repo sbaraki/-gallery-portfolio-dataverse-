@@ -56,7 +56,7 @@ export const CHAR_PX = 6.8, PAD_PX = 6;
 export const fitLabel = (candidates: string[], width: number): string =>
   candidates.find((c) => c.length * CHAR_PX + PAD_PX <= width) ?? "";
 
-/** Milestone labels: 11px, the name semibold (errs wide), plus the flag's stem and padding. */
+/** Milestone labels: 11px, the name semibold (errs wide), plus padding. */
 export const MS_CHAR_PX = 6.3, MS_PAD_PX = 6, MS_MAX_CHARS = 28;
 
 export interface MilestoneLabel {
@@ -64,14 +64,14 @@ export interface MilestoneLabel {
   name: string;
   /** The short date, when it fits after the name. */
   date?: string;
-  /** "start": a flag reading rightwards from the dot; "end": a flag ending at the dot. */
+  /** "start": a label reading rightwards from the dot; "end": a label ending at the dot. */
   align: "start" | "end";
 }
 
-/** Little flag labels above a phase bar's milestones, each on a stem from its dot. Each gets the longest wording that
+/** Little labels in the lane above a phase bar's milestones, each beginning (or ending) over its dot. Each gets the longest wording that
  *  fits: name and date, then the name, then the name cut short with "…", then nothing (the hover still says it all).
- *  A flag reads rightwards from its dot, up to the next milestone; when there is more room on the left (back to the
- *  previous flag), it ends at its dot instead. At most MS_MAX_CHARS either way. `items` must be sorted by x. */
+ *  A label reads rightwards from its dot, up to the next milestone; when there is more room on the left (back to the
+ *  previous label), it ends at its dot instead. At most MS_MAX_CHARS either way. `items` must be sorted by x. */
 export function milestoneLabels(items: { x: number; name: string; date: string }[]): MilestoneLabel[] {
   const max = MS_MAX_CHARS * MS_CHAR_PX + MS_PAD_PX;
   const word = (m: { name: string; date: string }, room: number): Omit<MilestoneLabel, "align"> => {
@@ -81,7 +81,7 @@ export function milestoneLabels(items: { x: number; name: string; date: string }
     return { name: chars >= 6 ? m.name.slice(0, chars - 1).trimEnd() + "…" : "" };
   };
   const width = (l: Omit<MilestoneLabel, "align">) => (l.name.length + (l.date ? 3 + l.date.length : 0)) * MS_CHAR_PX + MS_PAD_PX;
-  let used = -Infinity; // right edge of the flag before
+  let used = -Infinity; // right edge of the label before
   return items.map((m, i) => {
     const right = Math.min(max, i + 1 < items.length ? items[i + 1].x - m.x - 4 : max);
     const left = Math.min(max, m.x - used - 4);
@@ -191,7 +191,7 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
 
   return {
     rows: close ? [fiscal, calendar, fine] : [fiscal, fine],
-    names: close ? ["Fiscal (Apr–Mar)", "Month", zoom === "day" ? "Day" : "Week"] : ["Fiscal (Apr–Mar)", "Month"],
+    names: close ? ["Fiscal", "Month", zoom === "day" ? "Day" : "Week"] : ["Fiscal", "Month"],
     lines: [...lines.values()].sort((a, b) => a.day.localeCompare(b.day)),
     weekends
   };

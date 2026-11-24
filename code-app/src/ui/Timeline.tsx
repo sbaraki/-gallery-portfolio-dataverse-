@@ -114,11 +114,15 @@ interface Props {
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
 const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 38, run: 34, milestone: 30, project: 52 };
+/** A phase bar with milestones gets a lane above it for their labels (keep in step with .gp-row-phase.has-ms). */
+const MS_LANE = 10;
+const hasMsLane = (r: Row) => r.kind === "phase" && !!r.plan.forecastStart && r.plan.milestones.some((m) => m.forecast);
+const rowHeight = (r: Row) => ROW_H[r.kind] + (hasMsLane(r) ? MS_LANE : 0);
 
 export function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
   const { scale, rows } = model;
   const axis = useMemo(() => buildAxis(scale, zoom), [scale, zoom]);
-  const height = rows.reduce((h, r) => h + ROW_H[r.kind], 0);
+  const height = rows.reduce((h, r) => h + rowHeight(r), 0);
   const todayX = scale.x(today);
   const suppressClick = useRef(false);
   const dragging = useDrag(scale.pxPerDay, suppressClick);
@@ -294,7 +298,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
   onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
 }) {
   const api = useDragApi();
-  const style: CSSProperties = { height: ROW_H[row.kind] };
+  const style: CSSProperties = { height: rowHeight(row) };
   const aria = { role: "row" as const, "aria-rowindex": index + 2 };
   switch (row.kind) {
     case "location": {
@@ -334,7 +338,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       const sel = selection?.type === "phase" && selection.id === pl.phase.id;
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
       return (
-        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
+        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "") + (hasMsLane(row) ? " has-ms" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <button className="gp-namebtn gp-indent" onClick={() => onSelect({ type: "phase", id: pl.phase.id })}>
               <span className="gp-phase-name">{pl.phase.name}</span>

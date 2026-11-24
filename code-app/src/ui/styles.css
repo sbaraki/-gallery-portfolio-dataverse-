@@ -837,21 +837,21 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
 .gp-msmark { position: absolute; top: 19px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
   background: var(--colorNeutralBackground1); border: 1.5px solid var(--colorNeutralForeground2); cursor: pointer; }
-/* Its little label, above the bar and left-aligned on the dot (wording fitted by milestoneLabels). */
-/* A flag: a stem from the top of the dot up to the label, so the label reads as the dot's, not the bar's. */
+/* A phase row with milestones is MS_LANE (Timeline.tsx) taller: the bar and everything on it moves down into the
+   usual 38px track, leaving a clear lane above for the labels. The link from the previous gate reaches up as far. */
+.gp-row-phase.has-ms > .gp-chart { top: 10px; height: 38px; align-self: flex-start; }
+.gp-row-phase.has-ms .gp-link { top: -29px; height: 48px; }
+/* Its label sits in that lane like a callout: no stem, its first letter over the dot (or its last letter, when it
+   reads leftwards to the dot), with a clear gap above the bar (wording fitted by milestoneLabels). */
 .gp-mslabel {
-  position: absolute; top: 0; height: 15px; display: flex; align-items: flex-start; pointer-events: none; z-index: 3;
-  font-size: 11px; line-height: 12px; white-space: nowrap; color: var(--gp-text2);
+  position: absolute; top: -8px; pointer-events: none; z-index: 3;
+  font-size: 11px; line-height: 13px; white-space: nowrap; color: var(--gp-muted);
 }
-.gp-mslabel::before { content: ""; position: absolute; top: 1px; bottom: 0; width: 1.5px; background: var(--colorNeutralForeground2); border-radius: 1px; }
-.gp-mslabel.is-start { padding-left: 4px; margin-left: -0.75px; }
-.gp-mslabel.is-start::before { left: 0; }
-.gp-mslabel.is-end { padding-right: 4px; transform: translateX(calc(-100% + 0.75px)); }
-.gp-mslabel.is-end::before { right: 0; }
+.gp-mslabel.is-start { margin-left: -7px; }
+.gp-mslabel.is-end { transform: translateX(calc(-100% + 7px)); }
 .gp-mslabel-text { padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--gp-surface) 88%, transparent); }
 .gp-mslabel b { font-weight: 600; color: var(--gp-text); }
 .gp-mslabel.is-done, .gp-mslabel.is-done b { color: var(--gp-muted); font-weight: 400; }
-.gp-mslabel.is-done::before { background: var(--gp-muted); }
 .gp-msmark.is-done { background: var(--colorNeutralForeground2); }
 .gp-msmark:hover { border-color: var(--gp-brand); }
 .gp-msmark:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
