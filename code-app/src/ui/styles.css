@@ -180,8 +180,9 @@ body { background: #faf9f8; }
 .gp-tl-body > .gp-row { flex: none; }
 .gp-tl-body > .gp-row-fill { flex: 1; min-height: 0; border-bottom: 0; }
 /* The filler sits above the grid (later in the DOM): it must stay see-through, hovered or not, or the grid flashes away. */
-.gp-row-fill:hover { background: transparent; }
-.gp-row-fill:hover .gp-cell { background: var(--gp-surface); }
+/* Specific enough to beat the later `.gp-row:hover` rule (same specificity would lose on source order). */
+.gp-tl-body > .gp-row-fill:hover { background: transparent; }
+.gp-tl-body > .gp-row-fill:hover .gp-cell { background: var(--gp-surface); }
 /* The project column's right edge: drag to resize (sits over the outline's border, outside the scroller). */
 .gp-outline-grip {
   position: absolute; top: 0; bottom: 0; left: calc(var(--gp-outline) - 3px); width: 7px; z-index: 9;
