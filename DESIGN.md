@@ -20,6 +20,7 @@ colors:
   ink-muted: "#595959"
   surface: "#ffffff"
   canvas: "#fafafa"
+  page: "#f5f5f5"
   hover: "#f5f5f5"
   subtle: "#ebebeb"
   done-grey: "#808080"
@@ -66,6 +67,10 @@ typography:
     fontSize: "12px"
     fontWeight: 600
     letterSpacing: "0.04em"
+  status-label:
+    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontSize: "12px"
+    fontWeight: 600
   chart-label:
     fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "11px"
@@ -76,6 +81,7 @@ rounded:
   md: "6px"
   lg: "8px"
   pill: "9px"
+  status-pill: "10px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -110,24 +116,24 @@ components:
   pill-ok:
     backgroundColor: "{colors.passed-green-wash}"
     textColor: "{colors.passed-green}"
-    typography: "{typography.chart-label}"
-    rounded: "{rounded.pill}"
-    height: "18px"
-    padding: "0 6px"
+    typography: "{typography.status-label}"
+    rounded: "{rounded.status-pill}"
+    height: "20px"
+    padding: "0 7px"
   pill-bad:
     backgroundColor: "{colors.hold-red-wash}"
     textColor: "{colors.hold-red}"
-    typography: "{typography.chart-label}"
-    rounded: "{rounded.pill}"
-    height: "18px"
-    padding: "0 6px"
+    typography: "{typography.status-label}"
+    rounded: "{rounded.status-pill}"
+    height: "20px"
+    padding: "0 7px"
   pill-neutral:
     backgroundColor: "{colors.subtle}"
     textColor: "{colors.ink-secondary}"
-    typography: "{typography.chart-label}"
-    rounded: "{rounded.pill}"
-    height: "18px"
-    padding: "0 6px"
+    typography: "{typography.status-label}"
+    rounded: "{rounded.status-pill}"
+    height: "20px"
+    padding: "0 7px"
   run-bar:
     backgroundColor: "{colors.gallery-amethyst-veil}"
     textColor: "{colors.gallery-amethyst-ink}"

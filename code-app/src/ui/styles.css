@@ -10,6 +10,8 @@ body { background: #faf9f8; }
 .gp-theme {
   --gp-surface: var(--colorNeutralBackground1);
   --gp-canvas: var(--colorNeutralBackground2);
+  --gp-page: var(--colorNeutralBackground3); /* behind the summary screens: a clear step under the white panels */
+  --gp-head: var(--colorNeutralBackground3); /* table header band */
   --gp-subtle: #ebebeb; /* tracks and neutral chips: visibly off the white surface */
   --gp-hover: var(--colorNeutralBackground1Hover);
   --gp-selected: var(--colorBrandBackground2);
@@ -72,6 +74,8 @@ body { background: #faf9f8; }
 /* Clip at the screen edge: Fluent's inline drawer keeps its 592px "medium" footprint for layout even when narrowed to
    420px, which otherwise adds a page-wide horizontal scrollbar under the roadmap. Content scrolls inside its own panes. */
 .gp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Portfolio, project and settings pages sit on a darker canvas so their white panels read as panels. */
+.gp-body:has(> .gp-page) { background: var(--gp-page); }
 .gp-main { flex: 1; display: flex; min-height: 0; overflow: clip; }
 .gp-main[hidden] { display: none; }
 .gp-work { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; gap: 10px; }
@@ -404,10 +408,11 @@ body { background: #faf9f8; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
 
 /* pills */
-.gp-pill { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; white-space: nowrap; flex: none; }
-.gp-pill.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); }
-.gp-pill.is-warn { background: var(--gp-warn-bg); color: var(--colorStatusWarningForeground3, var(--gp-warn)); }
-.gp-pill.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); }
+/* Status pills: the pale status fills alone sit at ~1.05:1 on white, so a hairline in the status border colour carries the shape. */
+.gp-pill { display: inline-flex; align-items: center; height: 20px; box-sizing: border-box; padding: 0 7px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; flex: none; }
+.gp-pill.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); box-shadow: inset 0 0 0 1px var(--colorStatusSuccessBorder1); }
+.gp-pill.is-warn { background: var(--gp-warn-bg); color: var(--colorStatusWarningForeground3, var(--gp-warn)); box-shadow: inset 0 0 0 1px var(--colorStatusWarningBorder1); }
+.gp-pill.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); box-shadow: inset 0 0 0 1px var(--colorStatusDangerBorder1); }
 .gp-pill.is-neutral { background: var(--gp-subtle); color: var(--gp-text2); }
 .gp-pill.is-perm { background: var(--gp-subtle); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line); }
 
@@ -589,7 +594,8 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 
 .gp-tabletools { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--gp-line); flex-wrap: wrap; }
 .gp-table { width: 100%; }
-.gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-muted); font-weight: 600; }
+.gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-text2); font-weight: 600; background: var(--gp-head); }
+.gp-table .fui-TableHeader .fui-TableRow { border-bottom-color: var(--gp-line); }
 .gp-table .fui-TableCell { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
 .gp-col-type { width: 90px; } .gp-col-s { width: 112px; } .gp-col-m { width: 190px; } .gp-col-gate { width: 250px; } .gp-col-l { width: 210px; }
 /* Spending table: a wide Request column (name + sub-line), the rest take what they need.
@@ -656,17 +662,18 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-sortbtn:hover { background: var(--gp-subtle); }
 .gp-sortbtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-sortcaret { font-style: normal; font-size: 9px; color: transparent; }
-.gp-sortcaret.is-active { color: var(--gp-brand); }
+.gp-sortbtn:hover .gp-sortcaret { color: var(--gp-muted); }
+.gp-sortcaret.is-active, .gp-sortbtn:hover .gp-sortcaret.is-active { color: var(--gp-brand); }
 .gp-actions-cell { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .gp-ml { margin-left: 6px; }
 .gp-pills { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .gp-gatecell { display: flex; align-items: center; gap: 8px; text-align: left; color: inherit; }
 .gp-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-.gp-stage { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; background: var(--gp-subtle); color: var(--gp-text2); }
+.gp-stage { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--gp-subtle); color: var(--gp-text2); }
 .gp-stage.is-submitted { background: var(--gp-brand-soft); color: var(--gp-brand); }
-.gp-stage.is-approved { background: var(--gp-ok-bg); color: var(--gp-ok); }
-.gp-stage.is-returned { background: var(--gp-bad-bg); color: var(--gp-bad); }
+.gp-stage.is-approved { background: var(--gp-ok-bg); color: var(--gp-ok); box-shadow: inset 0 0 0 1px var(--colorStatusSuccessBorder1); }
+.gp-stage.is-returned { background: var(--gp-bad-bg); color: var(--gp-bad); box-shadow: inset 0 0 0 1px var(--colorStatusDangerBorder1); }
 
 .gp-budgetstrip { flex-direction: row; align-items: center; gap: 24px; flex-wrap: wrap; }
 .gp-budgetstrip-meter { flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px; }
@@ -678,9 +685,10 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
   background: var(--gp-surface); border: 1px solid var(--gp-line); min-width: 0;
 }
 button.gp-kpi { cursor: pointer; }
-button.gp-kpi:hover { background: var(--gp-hover); }
+button.gp-kpi:hover { background: var(--gp-hover); border-color: var(--colorNeutralStroke1Hover); }
+button.gp-kpi:active { background: var(--colorNeutralBackground1Pressed); }
 button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-kpi-label { font-size: 12px; color: var(--gp-muted); }
+.gp-kpi-label { font-size: 12px; font-weight: 600; color: var(--gp-text2); }
 .gp-kpi-value { font-size: 28px; line-height: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gp-kpi-value small { font-size: 14px; font-weight: 400; color: var(--gp-muted); }
 .gp-kpi-value.is-bad { color: var(--gp-bad); }
@@ -920,7 +928,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 /* Portfolio: flat, one-line rows — numbers in their own right-aligned columns; detail opens on click. */
 .gp-kpis { grid-template-columns: 2fr repeat(3, 1fr); }
-.gp-table-flat .fui-TableCell { height: 40px; white-space: nowrap; }
+.gp-table-flat .fui-TableCell { height: 32px; white-space: nowrap; }
 .gp-table-flat .gp-num { font-variant-numeric: tabular-nums; }
 .gp-cell-quiet { color: var(--gp-text2); }
 .gp-queue-flat li { padding: 6px 12px 6px 16px; gap: 12px; flex-wrap: wrap; }
@@ -928,15 +936,34 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; text-align: left;
   background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer;
 }
-.gp-queue-line .gp-cell-main { display: block; flex: 0 1 auto; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-queue-line .gp-cell-main { display: block; flex: 0 0 auto; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-queue-line .gp-cell-sub { flex: 1; min-width: 0; }
 .gp-queue-line:hover .gp-cell-main, .gp-queue-line:focus-visible .gp-cell-main { color: var(--gp-brand); text-decoration: underline; }
 .gp-queue-amt { flex: none; min-width: 84px; font-size: 13px; font-weight: 600; }
+/* Approvals: the actions keep one width, so every amount lines up whatever buttons a row carries. */
+.gp-queue-flat .gp-queue-acts { min-width: 152px; justify-content: flex-end; }
+/* A section's count reads as a chip beside its heading. */
+.gp-queue-head .gp-count { padding: 0 7px; line-height: 20px; border-radius: 10px; background: var(--gp-subtle); color: var(--gp-text2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .gp-dot-pri { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; margin-right: 4px; background: var(--gp-muted); }
 .gp-dot-pri.is-bad { background: var(--gp-bad); }
 .gp-dot-pri.is-warn { background: var(--gp-warn); }
-@media (max-width: 1000px) { .gp-kpis { grid-template-columns: repeat(2, 1fr); } }
-.gp-table-flat .gp-col-l { width: 130px; }
+@media (max-width: 1000px) {
+  .gp-kpis { grid-template-columns: repeat(2, 1fr); }
+  .gp-kpis > .gp-kpi:last-child:nth-child(even) { grid-column: 1 / -1; } /* no orphan tile */
+}
+/* Phones: the project keeps a readable name column (the table scrolls sideways behind it), and a queue line takes
+   its own row with the amount and actions under it. */
+@media (max-width: 640px) {
+  .gp-table-flat { min-width: 700px; }
+  .gp-table-flat th:first-child { width: 170px; }
+  .gp-queue-flat .gp-queue-line { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .gp-queue-flat .gp-queue-line .gp-cell-main { max-width: 100%; }
+  .gp-queue-flat .gp-queue-line .gp-cell-sub { max-width: 100%; }
+  .gp-queue-flat li:has(.gp-queue-acts) .gp-queue-line { flex-basis: 100%; }
+  .gp-queue-flat li:has(.gp-queue-acts) .gp-queue-amt { text-align: left; }
+  .gp-queue-flat .gp-queue-acts { min-width: 0; margin-left: auto; }
+}
+.gp-table-flat .gp-col-l { width: 170px; }
 .gp-table-flat .gp-col-m { width: 72px; }
 .gp-table-flat .gp-col-s { width: 84px; }
 .gp-table-flat .gp-col-gate { width: 170px; }
@@ -973,7 +1000,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-scope-label { font-size: 12px; color: var(--gp-muted); }
 
 /* Emailed spending approvals (docs/app-strategy.md, "Spending approval") */
-.gp-stage.is-witheo { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
+.gp-stage.is-witheo { background: var(--gp-warn-bg); color: var(--gp-warn-strong); box-shadow: inset 0 0 0 1px var(--colorStatusWarningBorder1); }
 .gp-mailhead { display: grid; gap: 4px; margin: 0; padding: 8px 10px; border: 1px solid var(--gp-line); border-radius: 6px; font-size: 12px; }
 .gp-mailhead div { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
 .gp-mailhead dt { font-weight: 600; color: var(--gp-text2); }

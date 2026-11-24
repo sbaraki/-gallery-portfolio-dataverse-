@@ -247,7 +247,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                     </span>
                   </button>
                   <b className={"gp-num gp-queue-amt" + (over ? " gp-cell-bad" : "")} title={pb.budget > 0 ? `${money(pb.remaining)} left in the budget` : "No budget set"}>{money(e.amount ?? 0)}</b>
-                  {acts.length > 0 && (
+                  {isAdmin && (
                     <span className="gp-queue-acts">
                       {acts.map((a) => (
                         <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
