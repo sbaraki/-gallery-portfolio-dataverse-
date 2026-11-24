@@ -451,6 +451,26 @@ export function setBaseline(project: Project, phases: Phase[]): Outcome {
   return ok(patches, [], [`Baseline set to the current plan for ${project.name}.`]);
 }
 
+/** Does the project keep a baseline? Any baselined phase (or the project's own span) says yes. */
+export const hasBaseline = (project: Project, phases: Phase[]): boolean =>
+  !!(project.baselineStart || project.baselineEnd) || phases.some((p) => p.baselineStart || p.baselineEnd);
+
+/** Take the baseline away: the project and every phase lose it, so the chart and the plan stop measuring slips
+ *  against it. Undoable like any change; "Set baseline" puts one back from the plan of the day. */
+export function clearBaseline(project: Project, phases: Phase[]): Outcome {
+  const patches: Patch[] = [];
+  for (const p of phases) {
+    if (p.baselineStart || p.baselineEnd) {
+      patches.push({ collection: "phases", id: p.id, set: { baselineStart: undefined, baselineEnd: undefined }, prev: { baselineStart: p.baselineStart, baselineEnd: p.baselineEnd } });
+    }
+  }
+  if (project.baselineStart || project.baselineEnd) {
+    patches.push({ collection: "projects", id: project.id, set: { baselineStart: undefined, baselineEnd: undefined }, prev: { baselineStart: project.baselineStart, baselineEnd: project.baselineEnd } });
+  }
+  if (!patches.length) return no(`${project.name} has no baseline.`);
+  return ok(patches, [], [`Baseline removed from ${project.name}.`]);
+}
+
 /* ----------------------------------------------------------------- phases */
 
 export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; requirements?: string[] }
@@ -487,10 +507,13 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
     return no(`${name} must end before ${next.name} starts (${fmtDay(next.start)}).`);
   }
   const phaseId = newId("ph");
+  // A new phase joins the baseline only when the project keeps one (or this is its first phase): once a baseline has
+  // been removed, adding a phase must not quietly start a new one.
+  const baselined = !mine.length || hasBaseline(project, mine);
   const creates: NewRecord[] = [{
     collection: "phases",
     record: { id: phaseId, name, projectId: project.id, type: input.type, sequence: at + 1, status: RecordStatus.NotStarted,
-      start: input.start, end: input.end, baselineStart: input.start, baselineEnd: input.end }
+      start: input.start, end: input.end, ...(baselined ? { baselineStart: input.start, baselineEnd: input.end } : {}) }
   }];
   if (isGated(input.type)) {
     const gate = newGate(input.type, name, project.id, phaseId, input.end, input.forum ?? projectApprover(project.id, data), newId);
@@ -507,8 +530,8 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
   const set: Partial<Project> = {}, prev: Partial<Project> = {};
   if (input.start && (!project.start || input.start < project.start)) { set.start = input.start; prev.start = project.start; }
   if (input.end && (!project.end || input.end > project.end)) { set.end = input.end; prev.end = project.end; }
-  if (!project.baselineStart && set.start) { set.baselineStart = set.start; prev.baselineStart = undefined; }
-  if (!project.baselineEnd && set.end) { set.baselineEnd = set.end; prev.baselineEnd = undefined; }
+  if (baselined && !project.baselineStart && set.start) { set.baselineStart = set.start; prev.baselineStart = undefined; }
+  if (baselined && !project.baselineEnd && set.end) { set.baselineEnd = set.end; prev.baselineEnd = undefined; }
   if (Object.keys(set).length) patches.push({ collection: "projects", id: project.id, set, prev });
   const of = subPhaseOf({ name, type: input.type }, [...mine, { name, type: input.type }]);
   const gated = isGated(input.type) ? ", with its gate" : "";

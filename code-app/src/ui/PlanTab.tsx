@@ -11,7 +11,7 @@ import { CRITERION_LABEL, CriterionStatus, RECORD_STATUS_LABEL } from "../domain
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
   addCriterion, addGate, subPhaseOf, assignableNames, assignCriterion, assignMilestone, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone,
-  removePhase, renameCriterion, saveMilestone, setBaseline, setMilestoneDone
+  removePhase, renameCriterion, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline
 } from "../domain/setup.ts";
 import { gateName, isGateOverride, setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
@@ -70,6 +70,14 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
     if (!out.ok) { ctx.toast(out.reason, "info"); return; }
     setConfirm({ title: "Set baseline?", action: "Set baseline", body: "Today's dates become the baseline.", run: () => run("Baseline set", out) });
   };
+  const based = hasBaseline(project, phases.map((p) => p.phase));
+  const unbaseline = () => {
+    const out = clearBaseline(project, phases.map((p) => p.phase));
+    if (!out.ok) { ctx.toast(out.reason, "info"); return; }
+    setConfirm({ title: "Remove baseline?", action: "Remove baseline",
+      body: "The chart and plan stop showing where this project's dates started. Set baseline adds one back from today's dates.",
+      run: () => run("Baseline removed", out) });
+  };
 
   return (
     <div className="gp-plan">
@@ -79,6 +87,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
           <span className="gp-spacer" />
           {admin && <Button onClick={() => setSavingTemplate(true)} disabled={!phases.length}>Save as template</Button>}
           {admin && <Button onClick={baseline} disabled={!phases.length}>Set baseline</Button>}
+          {admin && based && <Button onClick={unbaseline}>Remove baseline</Button>}
           {admin && (
             <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>
           )}

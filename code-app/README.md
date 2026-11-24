@@ -74,7 +74,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
   (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what
   the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
-  remove requirements, set their status and assign a team member to each, set the baseline), **RAID log** (filter by
+  remove requirements, set their status and assign a team member to each, set or remove the baseline), **RAID log** (filter by
   open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
   with counts, requests with lines; approve / return / resubmit; new and edit requests).
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.

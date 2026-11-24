@@ -7,7 +7,7 @@ import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts"
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
   addCriterion, addPhase, subPhaseOf, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
-  removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
+  clearBaseline, hasBaseline, removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
@@ -257,6 +257,32 @@ test("baseline: copies the plan into the baseline, refuses when nothing changes"
     const next = applyTo(data, c);
     refused(setBaseline(next.projects.find((x) => x.id === p.id)!, next.phases.filter((ph) => ph.projectId === p.id)), /already matches/);
   }
+});
+
+test("baseline: remove takes it off the project and every phase; a new phase doesn't bring it back", () => {
+  const rows = draftPlan({ types: [PhaseType.IdeaDevelopment, PhaseType.DesignDevelopment], start: "2027-01-04", today: TODAY });
+  const base = applyTo(data, must(createProject({ name: "Unbased", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId)));
+  const prj = () => cur.projects.find((p) => p.name === "Unbased")!;
+  const mine = () => cur.phases.filter((p) => p.projectId === prj().id);
+  let cur = base;
+  assert.ok(hasBaseline(prj(), mine()));
+  const cleared = must(clearBaseline(prj(), mine()));
+  // Undo restores exactly what was there.
+  for (const p of cleared.patches) assert.ok(p.prev.baselineStart || p.prev.baselineEnd);
+  cur = applyTo(cur, cleared);
+  assert.equal(hasBaseline(prj(), mine()), false);
+  assert.ok(mine().every((p) => !p.baselineStart && !p.baselineEnd));
+  refused(clearBaseline(prj(), mine()), /has no baseline/);
+  // Adding a phase to a project without a baseline leaves it without one.
+  const added = must(addPhase(prj(), cur, { type: PhaseType.Implementation, start: "2027-09-06", end: "2027-10-29" }, newId));
+  const ph = added.creates.find((x) => x.collection === "phases")!.record;
+  assert.equal(ph.baselineStart, undefined);
+  assert.equal(ph.baselineEnd, undefined);
+  assert.ok(added.patches.every((p) => p.collection !== "projects" || (!("baselineStart" in p.set) && !("baselineEnd" in p.set))));
+  // Set baseline still puts one back from the plan.
+  cur = applyTo(cur, added);
+  cur = applyTo(cur, must(setBaseline(prj(), mine())));
+  assert.ok(hasBaseline(prj(), mine()));
 });
 
 test("sites and galleries: unique names, safe deletes", () => {
