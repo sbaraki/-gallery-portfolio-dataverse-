@@ -240,8 +240,6 @@ body { background: #faf9f8; }
   position: absolute; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
   padding: 0 6px; border-radius: 8px; background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand);
 }
-/* The today line continues through the header so the grid line meets the pill. */
-.gp-today-head { margin-left: -1px; }
 
 .gp-tl-body { position: relative; }
 .gp-grid { position: absolute; top: 0; bottom: 0; left: var(--gp-outline); pointer-events: none; }
@@ -251,7 +249,8 @@ body { background: #faf9f8; }
 /* A new fiscal year (April 1) gets the strongest line, in the fiscal row's colour. */
 .gp-grid i.is-fiscal { border-left: 2px dashed color-mix(in srgb, var(--gp-brand) 40%, transparent); }
 .gp-grid s { position: absolute; top: 0; bottom: 0; background: var(--colorNeutralBackground3); opacity: .55; text-decoration: none; }
-.gp-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--gp-brand); opacity: .85; z-index: 1; }
+/* Centred on today's x, in the header and the body alike, so the two halves meet and run through the pill's middle. */
+.gp-today { position: absolute; top: 0; bottom: 0; margin-left: -1px; border-left: 2px solid var(--gp-brand); opacity: .85; z-index: 1; }
 
 /* Key dates: a strip along the foot of the axis (hover for the name) and a light band down the chart. */
 .gp-tl-axis, .gp-grid, .gp-kd-chip { --kd: var(--colorNeutralForeground3); }
