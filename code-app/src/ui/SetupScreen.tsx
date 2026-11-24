@@ -21,7 +21,7 @@ const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week
 
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
-type Confirm = { title: string; body: string; action: string; run(): void };
+type Confirm = { title: string; body?: string; action: string; run(): void };
 
 export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const { data, today } = ctx;

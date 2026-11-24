@@ -493,14 +493,15 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
 }
 
 /** A plain confirmation for deletes (they can't be undone). */
-export function ConfirmDialog({ title, body, action, onCancel, onConfirm }: { title: string; body: string; action: string; onCancel(): void; onConfirm(): void }) {
+/** A yes/no before a removal: the title asks, the action names it; a body only when the title can't say it all. */
+export function ConfirmDialog({ title, body, action, onCancel, onConfirm }: { title: string; body?: string; action: string; onCancel(): void; onConfirm(): void }) {
   useReturnFocus();
   return (
     <Dialog open modalType="alert" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
         <DialogBody>
           <DialogTitle>{title}</DialogTitle>
-          <DialogContent>{body}</DialogContent>
+          {body && <DialogContent>{body}</DialogContent>}
           <DialogActions>
             <Button onClick={onCancel}>Cancel</Button>
             <Button className="gp-btn-danger" onClick={onConfirm}>{action}</Button>

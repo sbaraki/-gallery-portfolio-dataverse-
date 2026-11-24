@@ -20,7 +20,7 @@ import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, ConfirmDialog, EditPhaseForm, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 
-type Confirm = { title: string; body: string; action: string; run(): void };
+type Confirm = { title: string; body?: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
 
 /** Apply a rules outcome through the shell, or explain the refusal. Shared by the Plan tab and the roadmap's side panel. */
@@ -74,9 +74,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   const unbaseline = () => {
     const out = clearBaseline(project, phases.map((p) => p.phase));
     if (!out.ok) { ctx.toast(out.reason, "info"); return; }
-    setConfirm({ title: "Remove baseline?", action: "Remove baseline",
-      body: "The chart and plan stop showing where this project's dates started. Set baseline adds one back from today's dates.",
-      run: () => run("Baseline removed", out) });
+    setConfirm({ title: "Remove baseline?", action: "Remove baseline", run: () => run("Baseline removed", out) });
   };
 
   return (
