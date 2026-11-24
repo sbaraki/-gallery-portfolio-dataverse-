@@ -154,6 +154,24 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
   const waiting = view.expenses.filter(isAwaiting);
   return (
     <div className="gp-cards">
+      {/* Details first, full width: the long values (gallery, run) read on one line. */}
+      <section className="gp-panel gp-panel-wide">
+        <header><h2>Details</h2></header>
+        <dl className="gp-figs">
+          <div><dt>Site</dt><dd>{location ? location.name : "—"}</dd></div>
+          <div><dt>Gallery</dt><dd>{gallery.name}</dd></div>
+          <div><dt>{project.type === ProjectType.Permanent ? "Opens" : "Run"}</dt>
+            <dd>{project.opening
+              ? (project.type === ProjectType.Permanent
+                ? <>{fmtDay(project.opening)}<span className="gp-muted"> · permanent</span></>
+                : project.closing && project.closing >= project.opening ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening)}`)
+              : "—"}</dd></div>
+          <div><dt>Phase</dt>
+            <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No phases")}</dd></div>
+        </dl>
+        <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Roadmap</Link>
+      </section>
+
       <section className="gp-panel">
         <header><h2>Budget</h2><HealthPill health={b.health} /></header>
         {b.budget > 0 ? (
@@ -180,23 +198,6 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
           <div><dt>Risks · issues</dt><dd>{(view.counts.byType[100000000] ?? 0)} · {(view.counts.byType[100000002] ?? 0)}</dd></div>
         </dl>
         <Link as="button" className="gp-panel-link" onClick={() => setTab("raid")}>RAID</Link>
-      </section>
-
-      <section className="gp-panel">
-        <header><h2>Details</h2></header>
-        <dl className="gp-figs">
-          <div><dt>Site</dt><dd>{location ? location.name : "—"}</dd></div>
-          <div><dt>Gallery</dt><dd>{gallery.name}</dd></div>
-          <div><dt>{project.type === ProjectType.Permanent ? "Opens" : "Run"}</dt>
-            <dd>{project.opening
-              ? (project.type === ProjectType.Permanent
-                ? <>{fmtDay(project.opening)}<span className="gp-muted"> · permanent</span></>
-                : project.closing && project.closing >= project.opening ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening)}`)
-              : "—"}</dd></div>
-          <div><dt>Phase</dt>
-            <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No phases")}</dd></div>
-        </dl>
-        <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Roadmap</Link>
       </section>
 
       <section className="gp-panel gp-panel-wide">
