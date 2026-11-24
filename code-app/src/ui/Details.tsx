@@ -52,7 +52,7 @@ export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, progr
   if (sel.type === "gate") {
     const f = findPlan(programmes, (pl) => pl.gate?.id === sel.id);
     const g = f?.plan.gate ?? data.gates.find((x) => x.id === sel.id);
-    return { kicker: `${g?.label ?? "Gate"}${f ? ` · ${f.programme.project.name}` : ""}`, title: g ? gateTitle(g) : "Gate" };
+    return { kicker: f ? f.programme.project.name : "", title: g ? gateTitle(g) : "Gate" };
   }
   if (sel.type === "phase") {
     const f = findPlan(programmes, (pl) => pl.phase.id === sel.id);

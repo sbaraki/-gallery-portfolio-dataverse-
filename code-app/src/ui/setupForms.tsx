@@ -115,10 +115,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
     <FormDrawer title="New project" onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Create project</Button>}
       onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <div className="gp-two is-wide-first">
-        <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
-      </div>
+      <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <GalleryField data={data} value={gallery} onChange={setGallery} />
         <Choice label="Type" value={type} options={PROJECT_TYPE_LABEL} order={PROJECT_TYPE_ORDER} required
@@ -129,14 +126,15 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
         {!permanent && <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>}
       </div>
       <div className="gp-two">
+        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
         <Field label="Phases" hint={plan ? describeTemplate(plan) + (first && last ? ` · ${fmtRange(first, last)}` : "") : undefined}>
           <Dropdown value={template?.name ?? "None"} selectedOptions={[templateId]} onOptionSelect={(_, d) => setTemplateId(d.optionValue ?? "")}>
             <Option value="" text="None">None</Option>
             {templates.map((t) => <Option key={t.id} value={t.id} text={t.name}>{t.name}</Option>)}
           </Dropdown>
         </Field>
-        {plan && <Field label="Work starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>}
       </div>
+      {plan && <div className="gp-two"><Field label="Work starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field></div>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
     </FormDrawer>
   );
@@ -251,11 +249,6 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
         <GalleryField data={data} value={gallery} onChange={setGallery} />
         <Choice label="Type" value={type} options={PROJECT_TYPE_LABEL} order={PROJECT_TYPE_ORDER} onChange={(v) => setType(v ?? ProjectType.Traveller)} required />
       </div>
-      <div className="gp-three">
-        <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
-        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
-        <Field label="Progress"><Input value={progress} onChange={(_, d) => setProgress(d.value)} inputMode="numeric" contentAfter="%" /></Field>
-      </div>
       <div className="gp-two">
         <Field label="Opens">
           <Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} />
@@ -264,9 +257,16 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
           ? <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
           : null}
       </div>
-      <Field label="Project code">
-        <Input value={code} onChange={(_, d) => setCode(cleanCode(d.value))} placeholder={suggestCode(name)} maxLength={12} />
-      </Field>
+      <div className="gp-two">
+        <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
+        <Field label="Progress"><Input value={progress} onChange={(_, d) => setProgress(d.value)} inputMode="numeric" contentAfter="%" /></Field>
+      </div>
+      <div className="gp-two">
+        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
+        <Field label="Project code">
+          <Input value={code} onChange={(_, d) => setCode(cleanCode(d.value))} placeholder={suggestCode(name)} maxLength={12} />
+        </Field>
+      </div>
       <Field label="Files" hint={lib.ok && lib.name ? `SharePoint library: ${lib.name}` : undefined}
         validationState={lib.ok ? undefined : "error"} validationMessage={lib.ok ? undefined : lib.reason}>
         <Input value={library} onChange={(_, d) => setLibrary(d.value)} placeholder={`${EXHIBITIONS_SITE}/…`} />
@@ -385,19 +385,20 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
   const decided = isGateOpen(gate);
   return (
-    <FormDrawer title={`Edit ${gateTitle(gate)}`} kicker={gate.label} onCancel={onCancel}
+    <FormDrawer title={`Edit ${gateTitle(gate)}`} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Save</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`${gateName({ ...gate, name })} saved`, out, "admin"); onCancel(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-      {phase && (
-        <Field label="Date" hint={phase.end && due !== phase.end ? `Phase ends ${fmtDay(phase.end, true)}` : "Phase end"}>
-          <div className="gp-inline">
+      <div className="gp-two">
+        {phase ? (
+          <Field label="Date" hint={phase.end && due !== phase.end && !decided
+            ? <>Phase ends {fmtDay(phase.end, true)} · <Button appearance="transparent" size="small" className="gp-inline-btn" onClick={() => setDue(phase.end!)}>Use phase end</Button></>
+            : "Phase end"}>
             <Input type="date" value={due} disabled={decided} onChange={(_, d) => setDue(d.value)} />
-            {phase.end && due !== phase.end && !decided && <Button appearance="subtle" onClick={() => setDue(phase.end!)}>Use phase end</Button>}
-          </div>
-        </Field>
-      )}
-      <Field label="Approver"><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
+          </Field>
+        ) : <span />}
+        <Field label="Approver"><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
+      </div>
       <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" /></Field>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried || dateChanged} />
@@ -479,11 +480,9 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
     <FormDrawer title={keyDate ? "Edit key date" : "New key date"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{keyDate ? "Save" : "Add key date"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(keyDate ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
-      <div className="gp-two is-wide-first">
-        <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus  /></Field>
+      <div className="gp-three">
+        <Field label="Name" required className="gp-span-2"><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
         <Choice label="Type" required value={type} options={KEY_DATE_TYPE_LABEL} onChange={setType} />
-      </div>
-      <div className="gp-two">
         <Field label="Date" required><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="Until"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
@@ -492,7 +491,6 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
   );
 }
 
-/** A plain confirmation for deletes (they can't be undone). */
 /** A yes/no before a removal: the title asks, the action names it; a body only when the title can't say it all. */
 export function ConfirmDialog({ title, body, action, onCancel, onConfirm }: { title: string; body?: string; action: string; onCancel(): void; onConfirm(): void }) {
   useReturnFocus();

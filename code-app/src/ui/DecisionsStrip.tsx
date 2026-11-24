@@ -58,7 +58,7 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
                 <button className={"gp-card is-" + a.state + (isSel(g.id) ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}>
                   <span className="gp-card-head">
                     <GateMark state={a.state} readiness={a.readiness} size={16} />
-                    <span className="gp-card-gate" title={`${gateTitle(g)}${g.label ? ` (${g.label})` : ""}`}><b>{gateTitle(g)}</b></span>
+                    <span className="gp-card-gate" title={gateTitle(g)}><b>{gateTitle(g)}</b></span>
                     <span className={"gp-card-when is-" + a.state}>{t.phrase}</span>
                   </span>
                   <span className="gp-card-name" title={project.name}>{project.name}</span>

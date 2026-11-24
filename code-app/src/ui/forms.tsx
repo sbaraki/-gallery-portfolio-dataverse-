@@ -78,8 +78,9 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
         <Choice label="Priority" value={priority} options={PRIORITY_LABEL} onChange={(v) => setPriority(v ?? Priority.Medium)} required />
         <Choice label="Status" value={status} options={RAID_STATUS_LABEL} onChange={(v) => setStatus(v ?? RaidStatus.Open)} required />
       </div>
-      <div className="gp-two">
-        <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Owner" />
+      {/* Same three columns as the row above: Owner spans two, so every column edge lines up. */}
+      <div className="gp-three">
+        <div className="gp-span-2"><AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Owner" /></div>
         <Field label="Due">
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>

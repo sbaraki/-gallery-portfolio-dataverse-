@@ -202,7 +202,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       onOpenChange={(_, d) => { if (!d.open) setSelection(undefined); }}>
       <DrawerHeader>
         <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close" icon={<Dismiss20Regular />} onClick={() => setSelection(undefined)} />}>
-          <span className="gp-kicker">{t.kicker}</span>
+          {t.kicker && <span className="gp-kicker">{t.kicker}</span>}
           <span className="gp-drawer-title">{t.title}</span>
         </DrawerHeaderTitle>
       </DrawerHeader>

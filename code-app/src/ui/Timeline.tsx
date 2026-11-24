@@ -675,14 +675,13 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
   const g = pl.gate!;
   const a = pl.assessment!;
   const label = gateTitle(g);
-  const num = g.label && g.label !== label ? g.label : undefined;
   const t = gateTiming(pl, today)!;
   const { lines, more } = gateCardLines(a);
   return (
     <div className="gp-gatecard">
       <div className="gp-gc-head">
         <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
-        <b>{label}</b>{num && <span className="gp-gc-muted">{num}</span>}
+        <b>{label}</b>
       </div>
       <div className="gp-gc-meta">
         <span className={"gp-pill " + TONE_PILL[a.tone]}>{GATE_STATE_LABEL[a.state]}</span>
@@ -726,8 +725,6 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
   const g = pl.gate!;
   const a = pl.assessment!;
   const label = gateTitle(g);
-  // The number ("Gate 3") still rides in the tooltip and the accessible name.
-  const num = g.label && g.label !== label ? g.label : undefined;
   const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
   return (
     <>
@@ -735,7 +732,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
         relationship="description" withArrow>
         <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
           onPointerDown={onPointerDown}
-          onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={`${label}${num ? `, ${num}` : ""}: ${GATE_STATE_LABEL[a.state]}`}>
+          onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={`${label}: ${GATE_STATE_LABEL[a.state]}`}>
           <GateMark state={a.state} readiness={a.readiness} size={size} locked={pl.locked} />
         </button>
       </Tooltip>

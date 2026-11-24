@@ -408,6 +408,9 @@ decision has been outstanding.
   takes its grey text under 4.5:1.
 - **Do** give a pale fill (amber, the light greys) a darker inset ring so the mark clears 3:1 against white, and add any
   new chart mark to the `forced-colors` list at the foot of `styles.css` so it survives Windows High Contrast.
+- **Do** build each side-panel form on one column grid, top to bottom: two columns (`gp-two`) or three (`gp-three`,
+  with `gp-span-2` for a wide field). Never mix a two-column row with a three-column row in the same form; every
+  panel is one width (`--gp-panel-w`).
 - **Do** take org colours from `BRAND` in `code-app/src/domain/brand.ts` (or a `--gp-*` alias that names it); never
   retype a Pantone hex.
 
