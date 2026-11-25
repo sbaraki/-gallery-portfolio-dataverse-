@@ -107,11 +107,13 @@ test("who can do what: the team submits; admins review, shape and reopen; nothin
   assert.ok(Object.values(requirementActions(decided, req(CriterionStatus.Submitted), admin)).every((v) => !v));
 });
 
-test("a requirement's line says where it stands", () => {
-  assert.equal(requirementLine(req(), [chk("a", CheckStatus.Open), chk("b", CheckStatus.Open)]), "To deliver · 2 criteria");
-  assert.equal(requirementLine(req(CriterionStatus.Submitted), [chk("a", CheckStatus.Met), chk("b", CheckStatus.Open)]), "Awaiting review · 1/2 criteria");
-  assert.equal(requirementLine(req(CriterionStatus.NotMet, { evidence: "Scale missing" }), [chk("a", CheckStatus.NotMet)]), "Returned · 1 not met: Scale missing");
-  assert.equal(requirementLine(req(CriterionStatus.Met, { reviewedBy: "Chair" }), []), "Accepted by Chair");
+test("a requirement's line adds who, when and why — never repeats its status", () => {
+  assert.equal(requirementLine(req()), "");
+  assert.equal(requirementLine(req(CriterionStatus.Pending, { description: "The design package" })), "The design package");
+  assert.equal(requirementLine(req(CriterionStatus.Submitted, { submittedOn: "2026-11-20", submittedBy: "Elena Ortiz" })), "Submitted Nov 20 by Elena Ortiz · awaiting review");
+  assert.equal(requirementLine(req(CriterionStatus.NotMet, { evidence: "Scale missing" })), "Scale missing");
+  assert.equal(requirementLine(req(CriterionStatus.Met, { reviewedBy: "Chair", reviewedOn: "2026-11-25" })), "Accepted Nov 25 by Chair");
+  assert.equal(requirementLine(req(CriterionStatus.Met)), "", "a legacy row marked met: the pill says it all");
 });
 
 test("the gate counts requirements: submitted ones are still open, and say they await review", () => {

@@ -136,7 +136,7 @@ const SAMPLE_SETTINGS = [{ id: "set-eo", name: SETTING.eoEmail, value: "rowan.el
 
 const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
-const SAMPLE_KEY = "gallery-portfolio.sample.v6"; // v6: settings (the sample EO)
+const SAMPLE_KEY = "gallery-portfolio.sample.v7"; // v7: requirements with acceptance criteria
 
 /** The seeded sample, with edits kept in this browser's storage (it may be unavailable: then edits last the session). */
 export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(samplePortfolio as unknown as Partial<Portfolio>), settings: SAMPLE_SETTINGS }), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {

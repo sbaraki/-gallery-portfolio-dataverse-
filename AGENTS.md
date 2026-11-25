@@ -106,6 +106,8 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/dataverse.js         Dataverse adapter (the muse_ tables), Node-tested with a fake SDK client
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
   src/ui/                  App shell + hash routes; RoadmapScreen, ProjectScreen, PortfolioScreen; dialogs; styles.css
+  src/ui/GatePanel.tsx     the gate side panel (most-read surface): summary, requirements, milestones, decisions
+  src/ui/Requirements.tsx  requirement rows + acceptance-criteria checklist (gate panel and Plan tab)
   tests/                   node --test (.ts runs via type stripping)
 app/                       legacy standalone Gantt app, zero-dependency (see app/README.md)
   src/timelineMath.js      timeline geometry (parity with pcf/.../timelineMath.ts)

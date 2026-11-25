@@ -1,28 +1,28 @@
 /** The side panel: what a gate, phase, gallery or project is, what holds it, and what an admin can change. */
 import {
-  Button, Dropdown, Field, Input, MessageBar, MessageBarBody, Option, Tooltip
+  Button, Dropdown, Field, Input, MessageBar, MessageBarBody, Option
 } from "@fluentui/react-components";
 import { Add16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import {
-  DECIDED_LABEL, PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
+  PROJECT_TYPE_LABEL, ProjectType, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType, RecordStatus, Priority
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import {
-  gateMarkDay, gateTiming, gateUnlocks, reschedulePhase, setPhaseStatus, sortCriteria, sortDecisions, type Changes, type Index, type Outcome, type PhasePlan,
+  gateTiming, reschedulePhase, setPhaseStatus, type Changes, type Index, type Outcome, type PhasePlan,
   type Programme
 } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, RaidItem } from "../domain/types.ts";
-import { Fact, GateStateBadge, gateTitle, money } from "./bits.tsx";
+import { Fact, gateTitle, money } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
 import { RaidForm } from "./forms.tsx";
 import { Milestones, runner } from "./PlanTab.tsx";
-import { Requirements } from "./Requirements.tsx";
-import { EditPhaseForm, GalleryForm, GateForm, ProjectDetailsForm } from "./setupForms.tsx";
+import { GatePanel } from "./GatePanel.tsx";
+import { EditPhaseForm, GalleryForm, ProjectDetailsForm } from "./setupForms.tsx";
 
 export interface DetailsProps {
   /** The shell: the panel edits through the same rules and dialogs as the project page. */
@@ -41,8 +41,6 @@ export interface DetailsProps {
   /** Admins: save this project's plan as a template. */
   onSaveTemplate?(id: string): void;
 }
-
-const MSG_INTENT = { success: "success", warning: "warning", danger: "error", info: "info", neutral: "info" } as const;
 
 export function findPlan(programmes: Programme[], pred: (pl: PhasePlan) => boolean): { plan: PhasePlan; programme: Programme } | undefined {
   for (const programme of programmes) for (const plan of programme.phases) if (pred(plan)) return { plan, programme };
@@ -75,89 +73,10 @@ export function Details(props: DetailsProps) {
   const { selection } = props;
   // Keyed by record, so a half-finished edit never carries over to the next thing selected.
   const key = selection.type + ":" + selection.id;
-  if (selection.type === "gate") return <GateDetails key={key} {...props} />;
+  if (selection.type === "gate") return <GatePanel key={key} {...props} />;
   if (selection.type === "phase") return <PhaseDetails key={key} {...props} />;
   if (selection.type === "gallery") return <GalleryDetails key={key} {...props} />;
   return <ProjectDetails key={key} {...props} />;
-}
-
-/* ------------------------------------------------------------------ gate */
-
-function GateDetails({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
-  const [editing, setEditing] = useState(false);
-  const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
-  if (!found) return <p className="gp-muted">No phase.</p>;
-  const { plan, programme } = found;
-  const g = plan.gate!;
-  const a = plan.assessment!;
-  const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
-  const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
-  const t = gateTiming(plan, today, programme)!;
-  const unlock = gateUnlocks(plan, programme);
-  return (
-    <div className="gp-details">
-      <div className="gp-verdict">
-        <GateStateBadge a={a} />
-        {/* The badge names the state; the bar says only what follows from it. */}
-        <MessageBar intent={MSG_INTENT[a.tone]} layout="multiline"><MessageBarBody>{a.detail}</MessageBarBody></MessageBar>
-      </div>
-      {plan.locked && (
-        <MessageBar intent="warning" icon={<LockClosed16Regular />}>
-          <MessageBarBody>Waits on {gateTitle(plan.waitsOn)}</MessageBarBody>
-        </MessageBar>
-      )}
-      <dl className="gp-facts">
-        <Fact label={t.dateLabel}>
-          {t.date ? fmtDay(t.date) : "Undated"}
-          {!a.open && t.date && <span className={"gp-rel is-" + a.state}> · {t.phrase}</span>}
-          {t.note && <span className="gp-muted"> ({t.note})</span>}
-        </Fact>
-        {g.forum && <Fact label="Approver">{g.forum}</Fact>}
-        <Fact label="Closes">
-          <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: plan.phase.id })}>{plan.phase.name}</button>
-          <span className="gp-muted"> · {fmtRange(plan.forecastStart, gateMarkDay(plan) !== plan.gateForecast ? plan.workEnd ?? plan.forecastEnd : plan.forecastEnd)}</span>
-        </Fact>
-        <Fact label="Unlocks">
-          {unlock?.kind === "phase" ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
-            : unlock ? <>Opening {fmtDay(unlock.date)}</> : "—"}
-        </Fact>
-      </dl>
-
-      <section className="gp-sec">
-        <h3>Requirements <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
-        {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={a.open || a.state === "failed"} run={runner(ctx)} />
-      </section>
-
-      <section className="gp-sec">
-        <h3>Decisions <span className="gp-count">{trail.length}</span></h3>
-        {!trail.length && <p className="gp-muted">None yet.</p>}
-        <ol className="gp-trail">
-          {trail.map((d) => (
-            <li key={d.id} className={"is-" + (d.decision ?? 0)}>
-              <span className="gp-trail-head">
-                <b>{DECIDED_LABEL[d.decision ?? 0] ?? "Decision"}</b>
-                <span className="gp-muted">{fmtDay(d.date)}{d.by ? ` · ${d.by}` : ""}</span>
-              </span>
-              {d.rationale && <span className="gp-trail-why">{d.rationale}</span>}
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {canEdit && (
-        <div className="gp-actions">
-          <Tooltip content={plan.locked ? `Waits on ${gateTitle(plan.waitsOn)}` : "Close this gate"} relationship="description">
-            <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
-              {a.open ? "Change decision" : "Close Gate"}
-            </Button>
-          </Tooltip>
-          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
-        </div>
-      )}
-      {editing && <GateForm ctx={ctx} gate={g} onCancel={() => setEditing(false)} />}
-    </div>
-  );
 }
 
 /* ----------------------------------------------------------------- phase */

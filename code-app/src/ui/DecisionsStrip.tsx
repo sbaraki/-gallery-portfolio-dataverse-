@@ -64,7 +64,7 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
                   <span className="gp-card-name" title={project.name}>{project.name}</span>
                   {/* The bar and its count share a line, to keep the cards short. */}
                   <span className="gp-card-progress">
-                    <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
+                    <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} submitted={a.submitted} />
                     <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} met` : "No requirements"}{a.notMet ? ` · ${a.notMet} not met` : ""}</span>
                   </span>
                   <span className="gp-card-foot">

@@ -171,6 +171,7 @@ body { background: #faf9f8; }
 .gp-critbar .is-met { background: var(--gp-ok); }
 .gp-critbar .is-waived { background: var(--gp-warn); }
 .gp-critbar .is-notmet { background: var(--gp-bad); }
+.gp-critbar .is-submitted { background: var(--gp-brand); }
 .gp-critbar .is-pending { background: #c2c2c2; }
 
 /* --------------------------------------------------------------- timeline */
@@ -1070,28 +1071,127 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-pill, .gp-stage, .gp-tabcount, .gp-assignee { border: 1px solid CanvasText; }
 }
 
-/* Gate requirements (Requirements.tsx): each a deliverable that opens to its document, acceptance criteria and the
-   next action. The row keeps the old requirement row's shape; the body indents under the name. */
-.gp-plan-crit li.gp-req { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 760px; }
-.gp-req-row { display: flex; align-items: flex-start; gap: 6px; min-height: 28px; }
-.gp-req-row > .gp-pill { margin-top: 4px; }
-.gp-req-twisty.fui-Button { min-width: 24px; width: 24px; padding: 0; margin-top: 2px; flex: none; }
-.gp-req-name { all: unset; cursor: pointer; font-weight: 600; }
+/* ------------------------------------------------------------ gate panel */
+/* GatePanel.tsx: the most-read surface. A summary card, the facts, then ruled sections; the decision buttons stay
+   pinned at the foot of the scrolling panel. */
+.gp-gate { gap: 16px; }
+.gp-gate.has-foot { padding-bottom: 0; }
+.gp-summary { border: 1px solid var(--gp-line); border-left: 4px solid var(--gp-sum, var(--gp-muted)); border-radius: 8px; padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 6px; background: var(--gp-surface); }
+.gp-summary.is-success { --gp-sum: var(--gp-ok); } .gp-summary.is-warning { --gp-sum: var(--gp-warn); }
+.gp-summary.is-danger { --gp-sum: var(--gp-bad); } .gp-summary.is-info { --gp-sum: var(--gp-brand); }
+.gp-summary-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-summary-top .gp-statebadge { font-size: 14px; }
+.gp-summary-when { margin-left: auto; font-size: 13px; color: var(--gp-text2); font-variant-numeric: tabular-nums; }
+.gp-summary-when.is-overdue, .gp-summary-when.is-hold, .gp-summary-when.is-failed { color: var(--gp-bad); font-weight: 600; }
+.gp-summary-when.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
+.gp-summary-verdict { margin: 0; font-size: 15px; line-height: 21px; font-weight: 600; }
+.gp-summary-lock { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gp-warn-strong); }
+.gp-critbar.gp-summary-bar { height: 8px; border-radius: 4px; margin-top: 4px; }
+.gp-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--gp-text2); font-variant-numeric: tabular-nums; }
+.gp-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.gp-legend-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.gp-legend-dot.is-met { background: var(--gp-ok); } .gp-legend-dot.is-waived { background: var(--gp-warn); }
+.gp-legend-dot.is-submitted { background: var(--gp-brand); } .gp-legend-dot.is-notmet { background: var(--gp-bad); }
+.gp-legend-dot.is-pending { background: #c2c2c2; }
+.gp-sec-rule { border-top: 1px solid var(--gp-line); padding-top: 12px; }
+.gp-sec-rule > h3 { margin-top: 0; }
+.gp-panel-foot { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 0 -24px; padding: 12px 24px; background: var(--gp-surface); border-top: 1px solid var(--gp-line); }
+.gp-foot-note { margin-left: auto; font-size: 12px; color: var(--gp-muted); }
+.gp-details .gp-plan-ms { margin-left: 0; }
+
+/* -------------------------------------------------------- requirements */
+/* Requirements.tsx (gate panel and Plan tab): a row per requirement — status, name and one line of who/when/why, then
+   its criteria meter and owner on the right — opening to the deliverable, its checklist and the next action. */
+.gp-reqs { display: flex; flex-direction: column; gap: 4px; }
+.gp-reqs-empty { margin: 0; font-size: 13px; color: var(--gp-muted); }
+.gp-req-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gp-req { max-width: 760px; }
+.gp-req + .gp-req { border-top: 1px solid var(--gp-line-soft, var(--gp-line)); }
+.gp-req.is-expanded { border-radius: 6px; }
+.gp-req.is-expanded { background: var(--gp-subtle-2, color-mix(in srgb, var(--gp-subtle) 45%, transparent)); border-top-color: transparent; }
+.gp-req.is-expanded + .gp-req { border-top-color: transparent; }
+.gp-req.is-mine { box-shadow: inset 3px 0 0 var(--gp-brand); }
+.gp-req-row { display: flex; align-items: flex-start; gap: 6px; padding: 6px 4px; min-height: 32px; }
+.gp-req-twisty.fui-Button { min-width: 24px; width: 24px; height: 24px; padding: 0; flex: none; }
+.gp-req-row > .gp-pill { margin-top: 2px; min-width: 62px; justify-content: center; }
+.gp-req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
+.gp-req-main.fui-Input { padding-top: 0; }
+.gp-req-name { all: unset; cursor: pointer; font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .gp-req-name:hover { text-decoration: underline; }
-.gp-req-name:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-plan-crit li.gp-req:hover > .gp-req-row .gp-crit-tools, .gp-plan-crit li.gp-req > .gp-req-row:focus-within .gp-crit-tools { opacity: 1; }
-.gp-req-body { margin: 4px 0 10px 30px; padding: 8px 12px; border-left: 2px solid var(--gp-line); display: flex; flex-direction: column; gap: 8px; }
-.gp-req-desc { margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.gp-req-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; font-size: 13px; }
-.gp-req-facts dt { color: var(--gp-muted); }
-.gp-req-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.gp-req-doc { display: inline-flex; align-items: center; gap: 4px; color: var(--colorBrandForegroundLink); }
-.gp-checks h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--gp-text2); text-transform: none; }
-.gp-checks ul { gap: 2px; }
-.gp-plan-crit .gp-checks li { min-height: 26px; }
-.gp-check-status.fui-Dropdown { min-width: 96px; width: 96px; }
-.gp-req-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.gp-req-form { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
-.gp-req-form > .fui-Input, .gp-req-form > .fui-Textarea { flex: 1 1 260px; min-width: 0; }
+.gp-req-name:focus-visible { outline: 2px solid var(--colorStrokeFocus2); border-radius: 2px; }
+.gp-req.is-met .gp-req-name, .gp-req.is-waived .gp-req-name { font-weight: 400; }
+.gp-req-line { font-size: 12px; line-height: 16px; color: var(--gp-text2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gp-req.is-expanded .gp-req-line { display: none; } /* opened, the body says it in full */
+.gp-req-line.is-bad { color: var(--gp-bad); }
+.gp-you { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 16px; font-weight: 600;
+  background: var(--gp-brand-soft); color: var(--gp-brand); vertical-align: 1px; }
+.gp-req-side { display: flex; align-items: center; gap: 4px; flex: none; min-height: 24px; }
+.gp-req-meter { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-text2); font-variant-numeric: tabular-nums; padding: 0 4px; border-radius: 4px; }
+.gp-req-meter:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-critbar.gp-req-bar { width: 44px; height: 5px; }
+.gp-req-side .gp-assign { margin: 0; max-width: 150px; }
+.gp-req-side .gp-assign .fui-Button__content, .gp-req-side .gp-assign { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "More" and an empty "Assign" stay quiet until the row is pointed at or focused; they keep their place so nothing shifts. */
+.gp-more.fui-Button { min-width: 24px; width: 24px; height: 24px; padding: 0; color: var(--gp-muted); }
+.gp-req-row .gp-more, .gp-checks li .gp-more { opacity: 0; transition: opacity .1s; }
+.gp-req-row:hover .gp-more, .gp-req-row:focus-within .gp-more, .gp-checks li:hover .gp-more, .gp-checks li:focus-within .gp-more,
+.gp-more[aria-expanded="true"] { opacity: 1; }
+.gp-req-row:hover .gp-assign.is-empty, .gp-req-row:focus-within .gp-assign.is-empty { opacity: 1; }
+@media (hover: none) { .gp-req-row .gp-more, .gp-checks li .gp-more { opacity: 1; } }
+
+.gp-req-body { margin: 0 8px 0 34px; padding: 2px 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.gp-req-desc { margin: 0; font-size: 13px; line-height: 19px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gp-doc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--gp-line); border-radius: 6px; background: var(--gp-surface);
+  color: inherit; text-decoration: none; max-width: 100%; box-sizing: border-box; }
+a.gp-doc:hover { border-color: var(--colorBrandStroke1, var(--gp-brand)); }
+a.gp-doc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-doc > svg { flex: none; color: var(--gp-brand); }
+.gp-doc-text { display: flex; flex-direction: column; min-width: 0; font-size: 13px; line-height: 18px; }
+.gp-doc-text b { font-weight: 600; color: var(--colorBrandForegroundLink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-doc-text span { font-size: 12px; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-doc.is-empty { border-style: dashed; color: var(--gp-muted); font-size: 13px; background: transparent; }
+.gp-doc.is-empty > svg { color: var(--gp-muted); }
+.gp-req-meta { margin: -4px 0 0; font-size: 12px; color: var(--gp-text2); }
+.gp-note { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; line-height: 18px; background: var(--gp-subtle); border-left: 3px solid var(--gp-muted); }
+.gp-note.is-notmet { background: var(--gp-bad-bg); border-left-color: var(--gp-bad); }
+.gp-note.is-waived { background: var(--gp-warn-bg); border-left-color: var(--gp-warn); }
+.gp-note.is-met { background: var(--gp-ok-bg); border-left-color: var(--gp-ok); }
+.gp-note-label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); margin-bottom: 2px; }
+
+.gp-checks { display: flex; flex-direction: column; gap: 4px; }
+.gp-checks h4 { margin: 0; font-size: 12px; font-weight: 600; color: var(--gp-text2); display: flex; align-items: baseline; gap: 6px; }
+.gp-checks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gp-checks li { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; min-height: 26px; }
+.gp-checks li + li { border-top: 1px dashed var(--gp-line); }
+.gp-check-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 18px; padding-top: 3px; }
+.gp-check-main.fui-Input { padding-top: 0; }
+.gp-checks li.is-na .gp-check-name { color: var(--gp-muted); text-decoration: line-through; }
+.gp-check-note { font-size: 12px; color: var(--gp-text2); }
+.gp-checks li.is-notmet .gp-check-note { color: var(--gp-bad); }
+.gp-check-icon { display: inline-flex; padding-top: 4px; flex: none; color: var(--gp-muted); }
+.gp-check-icon.is-met { color: var(--gp-ok); } .gp-check-icon.is-notmet { color: var(--gp-bad); }
+/* Met / Not met / N/A: three joined 24px buttons; the chosen one fills with its colour. */
+.gp-check-toggle { display: inline-flex; flex: none; border: 1px solid var(--gp-line); border-radius: 6px; overflow: hidden; background: var(--gp-surface); }
+.gp-ct { all: unset; box-sizing: border-box; width: 26px; height: 24px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--gp-muted); }
+.gp-ct + .gp-ct { border-left: 1px solid var(--gp-line); }
+.gp-ct:hover { background: var(--gp-subtle); color: var(--gp-text); }
+.gp-ct:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+.gp-ct.is-on.is-met { background: var(--gp-ok); color: var(--gp-on-solid); }
+.gp-ct.is-on.is-notmet { background: var(--gp-bad); color: var(--gp-on-solid); }
+.gp-ct.is-on.is-na { background: var(--gp-text2); color: var(--gp-on-solid); }
+
+.gp-req-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
+.gp-req-form { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; }
+.gp-req-form-label { flex: 1 0 100%; font-size: 12px; font-weight: 600; color: var(--gp-text2); }
+.gp-req-form > .fui-Input, .gp-req-form > .fui-Textarea { flex: 1 1 240px; min-width: 0; }
 .gp-req-form-btns { display: flex; gap: 6px; }
-@media (max-width: 600px) { .gp-req-body { margin-left: 8px; padding: 6px 8px; } }
+@media (max-width: 600px) {
+  /* The meter and owner drop under the name only when they don't fit beside it. */
+  .gp-req-row { flex-wrap: wrap; }
+  .gp-req-main { flex: 1 1 100px; }
+  .gp-req-side { margin-left: auto; }
+  .gp-req-body { margin-left: 8px; }
+  .gp-panel-foot { margin: 0 -16px; padding: 12px 16px; }
+}

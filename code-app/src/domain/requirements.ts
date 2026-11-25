@@ -20,6 +20,7 @@
  *   until someone reviews it.
  */
 import { CheckStatus, CriterionStatus, GateStatus } from "./choices.ts";
+import { fmtDay } from "./dates.ts";
 import { gateName, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement, ISODay } from "./types.ts";
 
@@ -84,16 +85,17 @@ export function requirementActions(gate: Gate, r: GateRequirement, who: { admin:
   };
 }
 
-/** One line on where a requirement stands, for lists and hover cards. */
-export function requirementLine(r: GateRequirement, checks: AcceptanceCriterion[]): string {
-  const p = requirementProgress(checks);
-  const crit = p.total ? `${p.done}/${p.total} criteria` : "";
+/** One line under a requirement's name: what its status pill doesn't already say (who, when, why). Empty when
+ *  there is nothing to add — a legacy row that was simply marked met. */
+export function requirementLine(r: GateRequirement): string {
+  const on = (d?: ISODay) => d ? ` ${fmtDay(d, true)}` : "";
+  const who = (b?: string) => b ? ` by ${b}` : "";
   switch (statusOf(r)) {
-    case CriterionStatus.Submitted: return ["Awaiting review", crit].filter(Boolean).join(" · ");
-    case CriterionStatus.Met: return "Accepted" + (r.reviewedBy ? ` by ${r.reviewedBy}` : "");
-    case CriterionStatus.Waived: return "Waived" + (r.evidence ? `: ${r.evidence}` : "");
-    case CriterionStatus.NotMet: return "Returned" + (p.notMet ? ` · ${p.notMet} not met` : "") + (r.evidence ? `: ${r.evidence}` : "");
-    default: return crit ? `To deliver · ${crit.replace(/^\d+\//, "")}` : "To deliver";
+    case CriterionStatus.Submitted: return `Submitted${on(r.submittedOn)}${who(r.submittedBy)} · awaiting review`;
+    case CriterionStatus.Met: return r.reviewedOn || r.reviewedBy ? `Accepted${on(r.reviewedOn)}${who(r.reviewedBy)}` : "";
+    case CriterionStatus.Waived: return r.evidence ?? "";
+    case CriterionStatus.NotMet: return r.evidence ? r.evidence : r.reviewedOn ? `Returned${on(r.reviewedOn)}${who(r.reviewedBy)}` : "";
+    default: return r.description ?? "";
   }
 }
 

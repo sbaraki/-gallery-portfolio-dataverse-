@@ -39,14 +39,18 @@ export function GateMark({ state, readiness = 0, size = 18, locked = false }: { 
   );
 }
 
-/** Criteria as a segmented bar: met, waived, not met, pending. */
-export function CriteriaBar({ met, waived, notMet, pending }: { met: number; waived: number; notMet: number; pending: number }) {
+/** Requirements as a segmented bar: met, waived, awaiting review, not met, open. `pending` includes `submitted`. */
+export function CriteriaBar({ met, waived, notMet, pending, submitted = 0, className }: {
+  met: number; waived: number; notMet: number; pending: number; submitted?: number; className?: string;
+}) {
   const total = met + waived + notMet + pending;
-  if (!total) return <div className="gp-critbar gp-critbar-empty" aria-hidden="true" />;
-  const seg = (n: number, cls: string) => n ? <span className={cls} style={{ flexGrow: n }} /> : null;
+  const cls = "gp-critbar" + (className ? " " + className : "");
+  if (!total) return <div className={cls + " gp-critbar-empty"} aria-hidden="true" />;
+  const seg = (n: number, c: string) => n ? <span className={c} style={{ flexGrow: n }} /> : null;
+  const open = pending - submitted;
   return (
-    <div className="gp-critbar" role="img" aria-label={`${met} met, ${waived} waived, ${notMet} not met, ${pending} pending`}>
-      {seg(met, "is-met")}{seg(waived, "is-waived")}{seg(notMet, "is-notmet")}{seg(pending, "is-pending")}
+    <div className={cls} role="img" aria-label={`${met} met, ${waived} waived, ${submitted} awaiting review, ${notMet} not met, ${open} open`}>
+      {seg(met, "is-met")}{seg(waived, "is-waived")}{seg(submitted, "is-submitted")}{seg(notMet, "is-notmet")}{seg(open, "is-pending")}
     </div>
   );
 }

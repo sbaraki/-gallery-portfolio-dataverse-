@@ -693,7 +693,7 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
         <>
           <div className="gp-gc-count">
             <span>{a.met + a.waived} of {a.total} requirements met</span>
-            <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
+            <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} submitted={a.submitted} />
           </div>
           <ul className="gp-gc-list">
             {lines.map((c) => (
