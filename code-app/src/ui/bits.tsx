@@ -1,6 +1,6 @@
 /** Small shared pieces. */
 import { Button, Input, Switch } from "@fluentui/react-components";
-import { Search20Regular } from "@fluentui/react-icons";
+import { ChevronRight16Regular, Search20Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { KeyDateType, keyDateKind } from "../domain/choices.ts";
@@ -74,6 +74,18 @@ export function BudgetMeter({ pctCommitted, pctInApproval, pctSpent = 0, health,
       <span className="gp-meter-pending" style={{ width: `${pctInApproval}%` }} />
       {pctSpent > 0 && <span className="gp-meter-spent" style={{ width: `${Math.min(pctCommitted, pctSpent)}%` }} />}
     </div>
+  );
+}
+
+/** A budget meter segment's swatch, set before a figure's label: the labels become the meter's legend. */
+export function MeterKey({ kind, health }: { kind: "committed" | "pending" | "spent"; health?: string }) {
+  return <span className={"gp-key is-" + kind + (health ? " is-" + health : "")} aria-hidden="true" />;
+}
+
+/** A card title that opens the card's full view: the title is the link, a chevron says so. */
+export function PanelTitle({ onClick, children }: { onClick(): void; children: ReactNode }) {
+  return (
+    <h2><button type="button" className="gp-panel-title" onClick={onClick}>{children}<ChevronRight16Regular aria-hidden="true" /></button></h2>
   );
 }
 

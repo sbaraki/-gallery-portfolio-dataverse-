@@ -163,7 +163,9 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
         <span className="gp-pill is-neutral">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "No status"}</span>
         {admin && (
           <div className="gp-plan-actions">
-            <Button size="small" icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>
+            <Tooltip content={`Edit ${ph.name}`} relationship="label">
+              <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={onEdit} />
+            </Tooltip>
             <Tooltip content={`Remove ${ph.name}`} relationship="label">
               <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={onRemove} />
             </Tooltip>
@@ -185,7 +187,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
               {gate.forum ? ` · ${gate.forum}` : ""}{a.total ? ` · ${a.met + a.waived}/${a.total} met` : ""}
             </span>
             <span className="gp-spacer" />
-            {admin && <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(gate)}>Edit gate</Button>}
+            {admin && <Tooltip content={`Edit ${gateName(gate)}`} relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(gate)} /></Tooltip>}
           </div>
           <Requirements ctx={ctx} gate={gate} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
         </div>

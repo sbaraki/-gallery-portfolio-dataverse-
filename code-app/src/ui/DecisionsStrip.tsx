@@ -2,7 +2,7 @@
  *  far off.
  *  Collapsible to one line of chips (same gates, same order, still one click to the gate) so the timeline keeps the
  *  room on a laptop screen. */
-import { ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
+import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { useId } from "react";
 import { fmtDay } from "../domain/dates.ts";
 import { splitGalleryName } from "../domain/roadmap.ts";
@@ -65,10 +65,12 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
                   {/* The bar and its count share a line, to keep the cards short. */}
                   <span className="gp-card-progress">
                     <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
-                    <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} met` : "No requirements"}{a.notMet ? ` · ${a.notMet} not met` : ""}</span>
+                    {/* The bar's red segment says how many are not met; the count stays one figure. */}
+                    <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} met` : "No requirements"}</span>
                   </span>
                   <span className="gp-card-foot">
-                    {t.date ? <>{t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}{unlocks ? " · " : ""}</> : null}{unlocks ? <>unlocks <b>{unlocks}</b></> : null}
+                    {t.date ? <>{t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}</> : null}
+                    {unlocks ? <><ArrowRight12Regular className="gp-card-arrow" aria-hidden="true" /><span className="gp-sr-only">unlocks </span><b>{unlocks}</b></> : null}
                   </span>
                 </button>
               </li>

@@ -18,7 +18,7 @@ import { isStale, loggedReply, requestRef, waitingDays } from "../domain/emailAp
 import type { Expense, ExpenseLine } from "../domain/types.ts";
 import { approvalLog, approve, downloadEml, downloadRecord, emailedApproval, eoNameOf, keepsRecords, routeFor, runRecord } from "./approval.ts";
 import { useEmailRoute } from "./EmailRoute.tsx";
-import { BudgetMeter, FindBox, HealthPill, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveDialog, FundsDialog, type ApprovalExtras } from "./forms.tsx";
@@ -62,22 +62,19 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
   return (
     <>
       <section className="gp-panel gp-budgetstrip">
+        {/* The figures' swatches are the meter's legend; health is the header's Budget pill. */}
         <div className="gp-budgetstrip-meter">
           <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-          <span className="gp-muted gp-small">
-            {b.budget > 0
-              ? `${Math.round(b.pctCommitted)}% committed · ${money(b.inApproval)} in approval · ${money(b.spent)} spent · ${money(b.remaining)} uncommitted`
-              : "No budget recorded"}
-          </span>
+          {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}
         </div>
-        <dl className="gp-figs">
+        <dl className="gp-figs gp-figs-5">
           <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
-          <div><dt>Committed</dt><dd>{money(b.committed)}</dd></div>
-          <div><dt>In approval</dt><dd>{money(b.inApproval)}</dd></div>
-          <div><dt>Spent</dt><dd>{money(b.spent)}{b.unspentCommitted < 0 && (
+          <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
+          <div><dt><MeterKey kind="pending" />In approval</dt><dd>{money(b.inApproval)}</dd></div>
+          <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}{b.unspentCommitted < 0 && (
             <em className="gp-figs-note is-bad"> · {money(-b.unspentCommitted)} over commitments</em>
           )}</dd></div>
-          <div><dt>Health</dt><dd><HealthPill health={b.health} /></dd></div>
+          <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
         </dl>
       </section>
       <section className="gp-panel gp-panel-flush">

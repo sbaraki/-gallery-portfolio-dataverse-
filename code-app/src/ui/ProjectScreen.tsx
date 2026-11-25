@@ -3,7 +3,7 @@ import {
   Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Link, MessageBar, MessageBarBody, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowUndo20Regular, Edit20Regular, Folder20Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowUndo20Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import {
   PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
@@ -16,7 +16,7 @@ import {
 import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, FindBox, HealthPill, ShowAll, UndoLink, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, HealthPill, MeterKey, PanelTitle, ShowAll, UndoLink, money, rowActivate, useShowAll } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
@@ -88,12 +88,18 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
         (() => {
           const a = cg.assessment!;
           const t = gateTiming(cg, today, programme)!;
+          const name = gateName(cg.gate!);
+          // "Design development gate" already names its phase; only a differently named gate needs the phase beside it.
+          const sub = [
+            name.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? "" : cg.phase.name,
+            t.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date, true)}` : "",
+          ].filter(Boolean).join(" · ");
           return (
             <button className={"gp-stagebar is-" + a.state} onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } })}>
               <GateMark state={a.state} readiness={a.readiness} size={22} />
               <span className="gp-stagebar-main">
-                <span className="gp-stagebar-gate">Next: <b>{gateName(cg.gate!)}</b> <span className={"gp-rel is-" + a.state}>{t.phrase}</span></span>
-                <span className="gp-stagebar-sub">{cg.phase.name}{t.date ? <> · {t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}</> : null}</span>
+                <span className="gp-stagebar-gate">Next: <b>{name}</b> <span className={"gp-rel is-" + a.state}>{t.phrase}</span></span>
+                {sub && <span className="gp-stagebar-sub">{sub}</span>}
               </span>
               <span className="gp-stagebar-progress">
                 {a.total ? <>
@@ -101,7 +107,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
                   <span>{a.met + a.waived} of {a.total} met</span>
                 </> : <span>{GATE_STATE_LABEL[a.state]}</span>}
               </span>
-              <span className="gp-stagebar-link">Roadmap</span>
+              <span className="gp-stagebar-link"><span className="gp-sr-only">Show on the roadmap</span><ChevronRight20Regular aria-hidden="true" /></span>
             </button>
           );
         })()
@@ -181,35 +187,33 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
           <div><dt>Phase</dt>
             <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No phases")}</dd></div>
         </dl>
-        <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Roadmap</Link>
       </section>
 
+      {/* The header's Schedule and Budget pills carry health; each card's title opens its tab. */}
       <section className="gp-panel">
-        <header><h2>Budget</h2><HealthPill health={b.health} /></header>
+        <header><PanelTitle onClick={() => setTab("spending")}>Budget</PanelTitle></header>
         {b.budget > 0 ? (
           <>
             <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
             <dl className="gp-figs">
               <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
-              <div><dt>Committed</dt><dd>{money(b.committed)}</dd></div>
-              <div><dt>In approval</dt><dd>{money(b.inApproval)}</dd></div>
-              <div><dt>Spent</dt><dd>{money(b.spent)}</dd></div>
+              <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
+              <div><dt><MeterKey kind="pending" />In approval</dt><dd>{money(b.inApproval)}</dd></div>
+              <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
               <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
             </dl>
           </>
         ) : <p className="gp-muted">No budget.</p>}
-        <Link as="button" className="gp-panel-link" onClick={() => setTab("spending")}>Spending</Link>
       </section>
 
       <section className="gp-panel">
-        <header><h2>RAID</h2><HealthPill health={view.schedule} label="Schedule" /></header>
+        <header><PanelTitle onClick={() => setTab("raid")}>RAID</PanelTitle></header>
         <dl className="gp-figs">
           <div><dt>Open</dt><dd>{view.counts.open}</dd></div>
           <div><dt>Alerts</dt><dd className={view.counts.alerts ? "is-bad" : undefined}>{view.counts.alerts}</dd></div>
           <div><dt>Overdue</dt><dd className={view.counts.overdue ? "is-bad" : undefined}>{view.counts.overdue}</dd></div>
           <div><dt>Risks · issues</dt><dd>{(view.counts.byType[100000000] ?? 0)} · {(view.counts.byType[100000002] ?? 0)}</dd></div>
         </dl>
-        <Link as="button" className="gp-panel-link" onClick={() => setTab("raid")}>RAID</Link>
       </section>
 
       <section className="gp-panel gp-panel-wide">

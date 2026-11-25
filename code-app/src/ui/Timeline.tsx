@@ -310,7 +310,8 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
               <span className="gp-dot" style={{ background: row.location.color ?? "var(--gp-muted)" }} />
               <span className="gp-loc-name">{row.location.name}</span>
-              <span className="gp-meta">{row.galleries} {row.galleries === 1 ? "gallery" : "galleries"}</span>
+              {/* Open, the gallery rows below are the count; folded, the count says what is inside. */}
+              {!open && <span className="gp-meta">{row.galleries} {row.galleries === 1 ? "gallery" : "galleries"}</span>}
             </button>
           </div>
           <div className="gp-chart" role="gridcell" />
@@ -325,7 +326,6 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
           <div className="gp-cell" role="rowheader">
             <button className="gp-namebtn" onClick={() => onSelect({ type: "gallery", id: g.id })} title={g.name}>
               <span className="gp-galhead-name">{splitGalleryName(g.name).gallery}</span>
-              <span className="gp-meta">{row.projects} {row.projects === 1 ? "project" : "projects"}</span>
             </button>
           </div>
           <div className="gp-chart" role="gridcell" />
@@ -712,7 +712,6 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
           Last decision: <b>{DECIDED_LABEL[a.latest.decision]}</b>{a.latest.date ? ` · ${fmtDay(a.latest.date)}` : ""}{a.latest.by ? ` · ${a.latest.by}` : ""}
         </div>
       )}
-      <div className="gp-gc-hint">Click for details</div>
     </div>
   );
 }
@@ -726,7 +725,8 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
   const g = pl.gate!;
   const a = pl.assessment!;
   const label = gateTitle(g);
-  const detail = a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
+  // A passed gate's green check says it; the word stays for the states that need reading (hold, conditions, sent back).
+  const detail = a.state === "passed" ? "" : a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
   return (
     <>
       <Tooltip content={{ className: "gp-gatetip", children: <GateCard pl={pl} today={today} /> }}
@@ -737,7 +737,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
           <GateMark state={a.state} readiness={a.readiness} size={size} locked={pl.locked} />
         </button>
       </Tooltip>
-      {showLabel && (
+      {showLabel && (!nameless || detail || extra) && (
         <span className={"gp-gatelabel is-" + a.state} style={{ left: x + size / 2 + 5 }}>
           {!nameless && <><b>{label}</b> </>}{detail}{extra && <em> {extra}</em>}
         </span>
