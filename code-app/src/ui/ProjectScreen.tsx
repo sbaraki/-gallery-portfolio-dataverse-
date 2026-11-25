@@ -97,7 +97,7 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
               </span>
               <span className="gp-stagebar-progress">
                 {a.total ? <>
-                  <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} submitted={a.submitted} />
+                  <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
                   <span>{a.met + a.waived} of {a.total} met</span>
                 </> : <span>{GATE_STATE_LABEL[a.state]}</span>}
               </span>

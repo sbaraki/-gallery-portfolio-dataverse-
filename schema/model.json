@@ -961,7 +961,7 @@
       "displayName": "Gate requirement",
       "displayCollection": "Gate requirements",
       "entitySet": "muse_gatecriterions",
-      "description": "One requirement of a gate: a deliverable (e.g. final design documentation) that is submitted and reviewed against its checklist (muse_requirementcriterion). The table name is historical.",
+      "description": "One requirement of a gate: a deliverable (e.g. final design documentation). Its status follows its checklist (muse_requirementcriterion); a document link is a reference, with no approval tied to it. The table name is historical.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Requirement"
@@ -1005,7 +1005,7 @@
           "displayName": "Document",
           "type": "string",
           "maxLength": 1000,
-          "description": "Link to the submitted deliverable (normally in the project's SharePoint library)."
+          "description": "Reference link to an output of the work (normally in the project's SharePoint library). No approval is tied to it."
         },
         {
           "schemaName": "muse_submittedon",
@@ -1036,7 +1036,7 @@
       "displayName": "Checklist item",
       "displayCollection": "Checklist items",
       "entitySet": "muse_requirementcriterions",
-      "description": "One thing a gate requirement's deliverable must include to be accepted, checked off by the reviewer.",
+      "description": "One thing a gate requirement's work must include, confirmed by an admin. The requirement follows its checklist.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Item"
@@ -1060,6 +1060,13 @@
           "displayName": "Reviewer note",
           "type": "memo",
           "maxLength": 2000
+        },
+        {
+          "schemaName": "muse_documenturl",
+          "displayName": "Document",
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Reference link to an output of the work this item confirms (normally in the project's SharePoint library)."
         }
       ]
     },

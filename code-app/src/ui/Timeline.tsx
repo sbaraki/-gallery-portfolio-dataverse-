@@ -668,7 +668,7 @@ function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number 
 
 const TONE_PILL = { success: "is-ok", warning: "is-warn", danger: "is-bad", info: "is-info", neutral: "is-neutral" } as const;
 const CRIT_PILL = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn"
-  : s === CriterionStatus.Submitted ? "is-info" : "is-neutral";
+  : "is-neutral";
 
 /** What hovering (or focusing) a gate shows: its status and date, its requirements with who has each, the last
  *  decision. Read-only; a click opens the gate panel. */
@@ -693,7 +693,7 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
         <>
           <div className="gp-gc-count">
             <span>{a.met + a.waived} of {a.total} requirements met</span>
-            <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} submitted={a.submitted} />
+            <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
           </div>
           <ul className="gp-gc-list">
             {lines.map((c) => (

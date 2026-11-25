@@ -72,7 +72,7 @@ for (const r of seed) {
     case "muse_requirementcriterions":
       out.acceptanceCriteria.push({
         id: r.tag, name: d.muse_name, requirementId: ref(d["muse_RequirementId@odata.bind"]), sequence: n(d.muse_sequence),
-        status: n(d.muse_checkstatus), note: s(d.muse_note)
+        status: n(d.muse_checkstatus), note: s(d.muse_note), documentUrl: s(d.muse_documenturl)
       });
       break;
     case "muse_gatedecisionlogs":

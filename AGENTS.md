@@ -94,7 +94,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/stageGate.ts  stage-gate rules: gate assessment, locks, forecasts, cascade, decisions (pure, tested)
   src/domain/roadmap.ts    roadmap rows + time scale (pure)
   src/domain/setup.ts      create/shape projects, phase plans, gates, criteria, sites, galleries (pure, tested)
-  src/domain/requirements.ts  gate requirements: submit → review workflow, acceptance criteria (pure, tested)
+  src/domain/requirements.ts  gate requirements: follow their checklists; reference links, no approval (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/access.ts     roles, project teams, who may apply a change (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
@@ -107,7 +107,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
   src/ui/                  App shell + hash routes; RoadmapScreen, ProjectScreen, PortfolioScreen; dialogs; styles.css
   src/ui/GatePanel.tsx     the gate side panel (most-read surface): summary, requirements, milestones, decisions
-  src/ui/Requirements.tsx  requirement rows + acceptance-criteria checklist (gate panel and Plan tab)
+  src/ui/Requirements.tsx  requirement rows + checklist + reference links (gate panel and Plan tab)
   tests/                   node --test (.ts runs via type stripping)
 app/                       legacy standalone Gantt app, zero-dependency (see app/README.md)
   src/timelineMath.js      timeline geometry (parity with pcf/.../timelineMath.ts)

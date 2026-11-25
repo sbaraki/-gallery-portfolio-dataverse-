@@ -46,17 +46,21 @@ export interface GateCriterion {
   assignee?: string;
   /** What the deliverable is. */
   description?: string;
-  /** Link to the submitted deliverable (normally in the project's SharePoint library). */
+  /** A reference document: an output of the work (normally in the project's SharePoint library). No approval is tied to it. */
   documentUrl?: string;
+  /** Legacy: stamped by the old submit step; cleared when such a row moves on. */
   submittedOn?: ISODay; submittedBy?: string;
+  /** Who confirmed it met (or waived it), and when. */
   reviewedOn?: ISODay; reviewedBy?: string;
 }
 export type GateRequirement = GateCriterion;
 
-/** One thing a requirement's deliverable must include to be accepted (the `muse_requirementcriterion` table),
- *  checked off by the reviewer (CheckStatus). */
+/** One thing a requirement's work must include (the `muse_requirementcriterion` table), confirmed by an admin
+ *  (CheckStatus); the requirement follows its checklist. */
 export interface AcceptanceCriterion {
   id: string; name: string; requirementId: string; sequence?: number; status?: number; note?: string;
+  /** A reference document: an output of the work this item confirms. */
+  documentUrl?: string;
 }
 
 export interface GateDecision {

@@ -61,8 +61,10 @@ export const TABLES = {
     optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy"] },
   /** What a requirement's deliverable must include: the reviewer checks each one (domain/requirements.ts). */
   acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
-    fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"] },
-    lookups: { requirementId: ["muse_RequirementId", "gateCriteria", "drop"] } },
+    fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"] },
+    lookups: { requirementId: ["muse_RequirementId", "gateCriteria", "drop"] },
+    // Reference links on checklist items (2026-11-25): an environment whose schema predates them still loads.
+    optional: ["documentUrl"] },
   gateDecisions: { entity: "muse_gatedecisionlog", set: "muse_gatedecisionlogs", order: ["muse_decisiondate asc", "createdon asc"], unnamed: "(decision)",
     fields: { decision: ["muse_decision", "int"], date: ["muse_decisiondate", "date"], by: ["muse_decidedby", "text"], rationale: ["muse_rationale", "text"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] } },

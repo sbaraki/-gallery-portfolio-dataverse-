@@ -124,40 +124,42 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 ### muse_gatecriterion — a gate requirement (a deliverable)
 Shown as **Gate requirement**; the table name predates requirements having criteria and is kept (renaming a deployed
 table is destructive). A requirement is something the team delivers to pass the gate — "Final design documentation
-delivered" — and is reviewed against its checklist (`muse_requirementcriterion`). Rules:
+delivered". Its status follows its checklist (`muse_requirementcriterion`); document links are references to
+the outputs of the work, with no approval tied to them (changed 2026-11-25: there is no submit-and-review step). Rules:
 `code-app/src/domain/requirements.ts`.
 
 ```
-Open ──submit (team)──▶ Submitted ──accept (admin)──▶ Met
-  ▲                        └──return (admin)──▶ Not met ──resubmit──▶ Submitted
-  └────────────── reopen (admin) ◀── Met · Waived                    Waive (admin, with a reason) from any open state
+checklist items (admin confirms each: Met · Not met · N/A)
+  all Met or N/A ──▶ Met (stamped: confirmed by, on)      any Not met ──▶ Not met      otherwise ──▶ Open
+no checklist: an admin clicks Mark met (or Mark open)      Waive (admin, with a reason) · Reopen undoes a waiver
 ```
 
-- Only a submission is accepted or returned; anything settled without its deliverable is waived (with a reason).
-  Accept needs every checklist item Met or Not applicable (no checklist: the reviewer's judgement). Return needs an
-  item marked Not met, or a note. Met/Waived freezes the checklist until reopened; a decided gate freezes everything.
-- The gate counts requirements, not checklist items: readiness = (met + waived) / total; Submitted is still open (it holds the
-  gate until reviewed, and the gate says "N awaiting review").
+- Adding an item to a Met requirement takes it back to Open; removing the last open item can complete it. A waived
+  requirement's checklist is frozen until reopened; a decided gate freezes everything.
+- Links: one on the requirement (`muse_documenturl`) and one on each checklist item. The project team adds, changes or
+  clears them at any status until the gate is decided.
+- The gate counts requirements, not checklist items: readiness = (met + waived) / total.
+- Legacy: Submitted (100000004) is no longer set; rows that carry it read as Open (its label is now "Open").
 
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | e.g. "Final design documentation delivered" |
 | muse_gateid | Lookup → muse_gate | Required, cascade delete |
 | muse_sequence | Whole number | Display order |
-| muse_criterionstatus | Choice | Requirement status: Pending ("Open") / Submitted / Met / Not met ("Returned") / Waived |
+| muse_criterionstatus | Choice | Requirement status: Pending ("Open") / Met / Not met / Waived; Submitted is legacy and reads as Open |
 | muse_description | Memo | What the deliverable is |
-| muse_documenturl | String (1000) | Link to the submitted document (normally in the project's SharePoint library) |
-| muse_submittedon / muse_submittedby | Date only / String (200) | Stamped on submit |
-| muse_reviewedon / muse_reviewedby | Date only / String (200) | Stamped on accept, return or waive |
-| muse_evidence | Memo | Shown as **Review note**: why it was returned or waived |
+| muse_documenturl | String (1000) | Reference link to an output of the work (normally in the project's SharePoint library); no approval tied to it |
+| muse_submittedon / muse_submittedby | Date only / String (200) | Legacy (the old submit step); cleared when such a row moves on |
+| muse_reviewedon / muse_reviewedby | Date only / String (200) | Who confirmed it met (or waived it), and when |
+| muse_evidence | Memo | Shown as **Review note**: why it was waived (legacy: why it was returned) |
 | muse_assignee | String (100) | The project team member responsible for meeting it (display name; the app's picker lists the project's team). Can only be changed while the gate is undecided |
 
-Members have Write on this table (they submit); adding, removing and reviewing requirements is admin-only, enforced in
+Members have Write on this table (they add reference links); adding, removing, confirming and waiving requirements is admin-only, enforced in
 the app (`domain/access.ts` scopes a member's change to their projects).
 
 ### muse_requirementcriterion — a checklist item of a requirement
-What the deliverable must include to be accepted ("Floor plan and elevations at 1:50"). The reviewer (admin) checks
-each one. Members read only.
+What the work must include ("Floor plan and elevations at 1:50"). An admin confirms each one; the requirement
+follows. Members have Write too, for the reference link only (the app keeps everything else admin-only).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -166,6 +168,7 @@ each one. Members read only.
 | muse_sequence | Whole number | Display order |
 | muse_checkstatus | Choice | muse_checkstatus |
 | muse_note | Memo | The reviewer's note on this item |
+| muse_documenturl | String (1000) | Reference link to an output of the work this item confirms (added 2026-11-25) |
 
 Plan templates (`muse_plantemplate`, version 2) carry each requirement's description and checklist; version 1
 templates (requirements as plain strings) still read.

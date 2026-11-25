@@ -1131,12 +1131,10 @@
       "name": "Final design documentation delivered",
       "gateId": "gate-sga-g3",
       "sequence": 4,
-      "status": 100000004,
+      "status": 100000000,
       "assignee": "Elena Ortiz",
       "description": "The design package the fabricator and installers build from.",
-      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/Final-design-package.pdf",
-      "submittedOn": "2026-11-20",
-      "submittedBy": "Elena Ortiz"
+      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/Final-design-package.pdf"
     },
     {
       "id": "cr-vis-g3-4",
@@ -1168,7 +1166,8 @@
       "name": "Floor plan and elevations at 1:50",
       "requirementId": "cr-sga-g3-4",
       "sequence": 1,
-      "status": 100000001
+      "status": 100000001,
+      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/SGA-floor-plan-and-elevations.pdf"
     },
     {
       "id": "ac-sga-g3-4-2",

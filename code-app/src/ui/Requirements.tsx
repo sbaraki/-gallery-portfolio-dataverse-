@@ -1,26 +1,26 @@
-/** A gate's requirements, each a deliverable with a document and, optionally, a checklist. Used in the gate panel and
- *  on the project's Plan tab. Rules: domain/requirements.ts (submit → review, checklist) and domain/setup.ts (adding,
- *  wording, ordering, removing).
+/** A gate's requirements, each with an optional checklist and reference links. Used in the gate panel and on the
+ *  project's Plan tab. Rules: domain/requirements.ts (the requirement follows its checklist; links are references, no
+ *  approval) and domain/setup.ts (adding, wording, ordering, removing).
  *
- *  Layout: one quiet row per requirement — status, name, owner — and under the name one line: the document (or the
- *  button to submit it), who reviewed it and when, and the checklist count. Accept / Return sit under a submission's
- *  checklist. Everything rarer (waive, reopen, describe, checklist items, rename, remove; order on the Plan tab) sits
- *  in the row's ⋯ menu. */
+ *  Layout: one quiet row per requirement — status, name, owner — and under the name one line: its document link (or
+ *  Add link, for the team), who confirmed it and when, and the checklist count. Each checklist item carries its own
+ *  link. Everything rarer (waive, reopen, describe, checklist items, rename, remove; order on the Plan tab) sits in
+ *  the row's ⋯ menu. */
 import { Button, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, Checkmark12Filled, Checkmark16Regular, CheckmarkCircle16Filled,
   ChevronDown12Regular, ChevronRight12Regular, Circle16Regular, Delete16Regular, Dismiss12Filled, DismissCircle16Filled, Document16Regular,
-  DocumentArrowUp16Regular, Edit16Regular, MoreHorizontal16Regular, Note16Regular, Subtract12Filled, SubtractCircle16Filled, SubtractCircle16Regular
+  Edit16Regular, Link16Regular, MoreHorizontal16Regular, Note16Regular, Subtract12Filled, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { CHECK_LABEL, CheckStatus, CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  addCheck, checkCriterion, checksOf, describeRequirement, isSettled, moveCheck, removeCheck, renameCheck, reopenRequirement, requirementActions,
-  requirementProgress, reviewRequirement, submitRequirement, waiveRequirement
+  addCheck, checkCriterion, checksOf, describeRequirement, isSettled, markRequirement, moveCheck, removeCheck, renameCheck, reopenRequirement,
+  requirementActions, requirementProgress, setCheckLink, setRequirementLink, statusOf, waiveRequirement, type Actor
 } from "../domain/requirements.ts";
 import { addCriterion, assignableNames, assignCriterion, moveCriterion, removeCriterion, renameCriterion } from "../domain/setup.ts";
-import { gateName } from "../domain/stageGate.ts";
+import { gateName, type Outcome } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
@@ -29,9 +29,8 @@ import { AssignMenu, type Run } from "./PlanTab.tsx";
 const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Who is signed in, by display name: requirements are assigned by name. */
 export const myName = (ctx: Ctx): string | undefined => ctx.user ?? ctx.me.name ?? undefined;
-/** Assigned to me and still mine to deliver (open or returned; not waiting on a reviewer, not settled). */
-export const isMineToDeliver = (r: GateRequirement, me: string | undefined) =>
-  !isSettled(r) && r.status !== CriterionStatus.Submitted && same(r.assignee, me);
+/** Assigned to me and not yet settled. */
+export const isMineToDeliver = (r: GateRequirement, me: string | undefined) => !isSettled(r) && same(r.assignee, me);
 
 export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true }: {
   ctx: Ctx; gate: Gate; criteria: GateRequirement[]; admin: boolean; decided: boolean; run: Run;
@@ -72,7 +71,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
 }
 
 /** The inline form a row is showing, if any. */
-type Mode = { kind: "submit" | "return" | "waive" | "describe" | "rename"; text: string };
+type Mode = { kind: "waive" | "describe" | "rename"; text: string };
 
 function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, run }: {
   ctx: Ctx; gate: Gate; r: GateRequirement; first: boolean; last: boolean; all: GateRequirement[];
@@ -80,34 +79,24 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
 }) {
   const checks = checksOf(r, ctx.data.acceptanceCriteria);
   const p = requirementProgress(checks);
-  const status = r.status ?? CriterionStatus.Pending;
-  const act = requirementActions(gate, r, { admin, member: ctx.can("member", gate.projectId) });
-  const inReview = status === CriterionStatus.Submitted;
-  // A reviewer opening a submitted requirement needs its checklist; otherwise it stays folded.
-  const [showChecks, setShowChecks] = useState(admin && inReview && checks.length > 0);
+  const status = statusOf(r);
+  const act = requirementActions(gate, r, checks, { admin, member: ctx.can("member", gate.projectId) });
+  const [showChecks, setShowChecks] = useState(false);
   const [addingCheck, setAddingCheck] = useState(false);
   const [mode, setMode] = useState<Mode>();
-  const by = myName(ctx) ?? "";
-  const done = (label: string, out: ReturnType<typeof submitRequirement>, need: "admin" | "member" = "admin") => {
-    run(label, out, need);
+  const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
+  const done = (label: string, out: Outcome) => {
+    run(label, out);
     if (out.ok) setMode(undefined);
   };
-  const accept = () => run(`${r.name} accepted`, reviewRequirement(gate, r, checks, { outcome: "accept" }, by, ctx.today));
-  // Members (and admins on someone else's open item) submit; a reviewer looking at a submission reviews it instead.
-  const canSubmit = act.submit && !(admin && inReview);
-  const submitLabel = status === CriterionStatus.NotMet ? "Resubmit" : inReview ? "Change link" : "Submit for review";
-  // The one line under the name: why it was returned or waived, or what the deliverable is.
+  // The one line under the name: why it was waived (or, legacy, returned), or what the work is while it's open.
   const note = status === CriterionStatus.NotMet || status === CriterionStatus.Waived ? r.evidence : status === CriterionStatus.Pending ? r.description : undefined;
-  // Who and when, beside the document: the submission while it waits; the review once it's settled.
-  const stamp = (on?: string, who?: string) => on ? fmtDay(on, true) + (who && !same(who, r.assignee) ? ` · ${who}` : "") : undefined;
-  const when = inReview ? stamp(r.submittedOn, r.submittedBy) : isSettled(r) ? stamp(r.reviewedOn, r.reviewedBy) : undefined;
+  // Who confirmed it, and when (the assignee's own name is implied).
+  const when = isSettled(r) && r.reviewedOn ? fmtDay(r.reviewedOn, true) + (r.reviewedBy && !same(r.reviewedBy, r.assignee) ? ` · ${r.reviewedBy}` : "") : undefined;
 
-  const submit = (text: string) => done(`${r.name} submitted`, submitRequirement(gate, r, { documentUrl: text }, by, ctx.today), "member");
   const onForm = () => {
     if (!mode) return;
-    if (mode.kind === "submit") submit(mode.text);
-    else if (mode.kind === "return") done(`${r.name} returned`, reviewRequirement(gate, r, checks, { outcome: "return", note: mode.text }, by, ctx.today));
-    else if (mode.kind === "waive") done(`${r.name} waived`, waiveRequirement(gate, r, mode.text, by, ctx.today));
+    if (mode.kind === "waive") done(`${r.name} waived`, waiveRequirement(gate, r, mode.text, who.by, ctx.today));
     else if (mode.kind === "describe") done("Description saved", describeRequirement(gate, r, mode.text));
     else { run("Requirement renamed", renameCriterion(gate, r, all, mode.text)); setMode(undefined); }
   };
@@ -115,7 +104,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
     <form className="gp-req-form" onSubmit={(e) => { e.preventDefault(); onForm(); }} onKeyDown={(e) => { if (e.key === "Escape") setMode(undefined); }}>
       <Input size="small" value={mode.text} autoFocus onChange={(_, d) => setMode({ ...mode, text: d.value })}
         placeholder={FORM[mode.kind].placeholder} aria-label={FORM[mode.kind].label} />
-      <Button size="small" type="submit" appearance="primary">{mode.kind === "submit" ? (status === CriterionStatus.NotMet ? "Resubmit" : "Submit") : FORM[mode.kind].button}</Button>
+      <Button size="small" type="submit" appearance="primary">{FORM[mode.kind].button}</Button>
       <Button size="small" appearance="subtle" onClick={() => setMode(undefined)}>Cancel</Button>
     </form>
   );
@@ -132,14 +121,11 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
           {note && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{note}</span>}
           {form || (
             <span className="gp-req-line">
-              {r.documentUrl && (
-                <a className="gp-req-doc" href={r.documentUrl} target="_blank" rel="noreferrer" title={r.documentUrl}>
-                  <Document16Regular aria-hidden="true" />{docName(r.documentUrl)}
-                </a>
-              )}
-              {canSubmit && (
-                <Button size="small" appearance="transparent" className="gp-req-cta" icon={r.documentUrl ? undefined : <DocumentArrowUp16Regular />}
-                  onClick={() => setMode({ kind: "submit", text: r.documentUrl ?? "" })}>{submitLabel}</Button>
+              <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
+                onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
+              {act.mark && status !== CriterionStatus.Met && (
+                <Button size="small" appearance="transparent" className="gp-req-cta" icon={<Checkmark16Regular />}
+                  onClick={() => run(`${r.name} met`, markRequirement(gate, r, checks, true, who))}>Mark met</Button>
               )}
               {when && <span className="gp-muted">{when}</span>}
               {checks.length > 0 && (
@@ -156,9 +142,10 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
             onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
           {editable && (
             <MoreMenu what={r.name}>
+              {act.mark && status === CriterionStatus.Met && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, markRequirement(gate, r, checks, false, who))}>Mark open</MenuItem>}
               {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setMode({ kind: "waive", text: "" })}>Waive</MenuItem>}
-              {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r))}>Reopen</MenuItem>}
-              {(act.waive || act.reopen) && <MenuDivider />}
+              {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, checks, who))}>Reopen</MenuItem>}
+              {(act.waive || act.reopen || (act.mark && status === CriterionStatus.Met)) && <MenuDivider />}
               <MenuItem icon={<Edit16Regular />} onClick={() => setMode({ kind: "rename", text: r.name })}>Rename</MenuItem>
               {!isSettled(r) && <MenuItem icon={<Note16Regular />} onClick={() => setMode({ kind: "describe", text: r.description ?? "" })}>Description</MenuItem>}
               {act.shape && <MenuItem icon={<Add16Regular />} onClick={() => { setShowChecks(true); setAddingCheck(true); }}>Checklist item</MenuItem>}
@@ -172,36 +159,72 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
         </span>
       </div>
       {showChecks && (checks.length > 0 || addingCheck) && (
-        <Checklist gate={gate} r={r} checks={checks} canCheck={act.check} canShape={act.shape} run={run}
+        <Checklist gate={gate} r={r} checks={checks} canCheck={act.check} canShape={act.shape} canLink={act.link} who={who} run={run}
           adding={addingCheck} onAdding={setAddingCheck} />
-      )}
-      {/* The reviewer goes through the checklist, then decides: the decision sits under it. */}
-      {admin && inReview && act.accept && !mode && (
-        <div className="gp-req-review">
-          <Button size="small" appearance="primary" icon={<Checkmark16Regular />} onClick={accept}
-            aria-describedby={p.complete ? undefined : `req-left-${r.id}`}>Accept</Button>
-          <Button size="small" onClick={() => setMode({ kind: "return", text: "" })}>Return</Button>
-          {!p.complete && <span className="gp-req-left" id={`req-left-${r.id}`}>{p.done} of {p.total} checked</span>}
-        </div>
       )}
     </li>
   );
 }
 
 const FORM = {
-  submit: { label: "Document link", placeholder: "Link to the document", button: "Submit" },
-  return: { label: "What's missing", placeholder: "What's missing", button: "Return" },
   waive: { label: "Reason", placeholder: "Reason", button: "Waive" },
   describe: { label: "Description", placeholder: "Description", button: "Save" }
 } as const;
 
-/** What the deliverable must include. Reviewers set each item with one click (click it again to clear it). */
-function Checklist({ gate, r, checks, canCheck, canShape, run, adding, onAdding }: {
-  gate: Gate; r: GateRequirement; checks: AcceptanceCriterion[]; canCheck: boolean; canShape: boolean; run: Run;
+/** A reference link: the document's name (opens in a new tab), and for the team a way to add, change or clear it.
+ *  `label`: the requirement's roomier "Add link" button; a checklist item gets the icon alone. */
+function RefLink({ url, what, canEdit, label, onSave }: { url?: string; what: string; canEdit: boolean; label?: boolean; onSave(url: string): void }) {
+  const [draft, setDraft] = useState<string>();
+  if (draft !== undefined) return <LinkForm initial={draft} what={what} onSave={(u) => { onSave(u); setDraft(undefined); }} onCancel={() => setDraft(undefined)} />;
+  return (
+    <>
+      {url && <DocChip url={url} />}
+      {canEdit && (url ? (
+        <Tooltip content="Change link" relationship="label">
+          <Button size="small" appearance="subtle" className="gp-link-edit" icon={<Edit16Regular />} aria-label={`Change the link for ${what}`} onClick={() => setDraft(url)} />
+        </Tooltip>
+      ) : label ? (
+        <Button size="small" appearance="transparent" className="gp-req-cta gp-req-addlink" icon={<Link16Regular />} onClick={() => setDraft("")}>Add link</Button>
+      ) : (
+        <Tooltip content="Add link" relationship="label">
+          <Button size="small" appearance="subtle" className="gp-link-edit" icon={<Link16Regular />} aria-label={`Add a link for ${what}`} onClick={() => setDraft("")} />
+        </Tooltip>
+      ))}
+    </>
+  );
+}
+
+function LinkForm({ initial, what, onSave, onCancel }: { initial: string; what: string; onSave(url: string): void; onCancel(): void }) {
+  const [text, setText] = useState(initial);
+  return (
+    <form className="gp-req-form gp-link-form" onSubmit={(e) => { e.preventDefault(); onSave(text); }} onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}>
+      <Input size="small" type="url" value={text} autoFocus onChange={(_, d) => setText(d.value)} placeholder="https://… (empty removes it)"
+        aria-label={`Document link for ${what}`} />
+      <Button size="small" type="submit" appearance="primary">Save</Button>
+      <Button size="small" appearance="subtle" onClick={onCancel}>Cancel</Button>
+    </form>
+  );
+}
+
+const DocChip = ({ url }: { url: string }) => (
+  <a className="gp-req-doc" href={url} target="_blank" rel="noreferrer" title={url}>
+    <Document16Regular aria-hidden="true" />{docName(url)}
+  </a>
+);
+
+/** What the work must include. Admins confirm each item with one click (click it again to clear it); the team adds
+ *  each item's reference link. */
+function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, adding, onAdding }: {
+  gate: Gate; r: GateRequirement; checks: AcceptanceCriterion[]; canCheck: boolean; canShape: boolean; canLink: boolean; who: Actor; run: Run;
   adding: boolean; onAdding(v: boolean): void;
 }) {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState<{ id: string; field: "name" | "note"; text: string }>();
+  const [linking, setLinking] = useState<string>();
+  const saveLink = (c: AcceptanceCriterion, url: string) => {
+    run(url ? `Link saved on ${c.name}` : `Link removed from ${c.name}`, setCheckLink(gate, c, url), "member");
+    setLinking(undefined);
+  };
   const add = () => {
     const out = addCheck(gate, r, checks, draft, tempId);
     run(`Added to the checklist for ${r.name}`, out);
@@ -210,13 +233,13 @@ function Checklist({ gate, r, checks, canCheck, canShape, run, adding, onAdding 
   const saveEdit = () => {
     const c = checks.find((x) => x.id === editing?.id);
     if (c && editing) run(editing.field === "name" ? "Checklist item reworded" : "Note saved", editing.field === "name"
-      ? renameCheck(gate, r, c, checks, editing.text) : checkCriterion(gate, r, c, c.status ?? CheckStatus.Open, editing.text));
+      ? renameCheck(gate, r, c, checks, editing.text) : checkCriterion(gate, r, checks, c, c.status ?? CheckStatus.Open, { note: editing.text, ...who }));
     setEditing(undefined);
   };
   const set = (c: AcceptanceCriterion, s: number) => {
     const next = c.status === s ? CheckStatus.Open : s;
-    run(`${c.name}: ${CHECK_LABEL[next]}`, checkCriterion(gate, r, c, next));
-    // Marking an item Not met asks for a note: it tells the team what to fix.
+    run(`${c.name}: ${CHECK_LABEL[next]}`, checkCriterion(gate, r, checks, c, next, who));
+    // Marking an item Not met asks for a note: it says what's missing.
     if (next === CheckStatus.NotMet && !c.note) setEditing({ id: c.id, field: "note", text: "" });
   };
   const edit = (c: AcceptanceCriterion, field: "name" | "note") => (
@@ -236,7 +259,23 @@ function Checklist({ gate, r, checks, canCheck, canShape, run, adding, onAdding 
                 <span className="gp-check-main">
                   <span className="gp-check-name">{c.name}</span>
                   {editing?.id === c.id ? edit(c, "note") : c.note && <span className="gp-check-note">{c.note}</span>}
+                  {linking === c.id ? <LinkForm initial={c.documentUrl ?? ""} what={c.name} onSave={(u) => saveLink(c, u)} onCancel={() => setLinking(undefined)} />
+                    : c.documentUrl && (
+                      <span className="gp-check-link">
+                        <DocChip url={c.documentUrl} />
+                        {canLink && (
+                          <Tooltip content="Change link" relationship="label">
+                            <Button size="small" appearance="subtle" className="gp-link-edit" icon={<Edit16Regular />} aria-label={`Change the link for ${c.name}`} onClick={() => setLinking(c.id)} />
+                          </Tooltip>
+                        )}
+                      </span>
+                    )}
                 </span>
+              )}
+              {canLink && !c.documentUrl && linking !== c.id && (
+                <Tooltip content="Add link" relationship="label">
+                  <Button size="small" appearance="subtle" className="gp-link-edit gp-link-add" icon={<Link16Regular />} aria-label={`Add a link for ${c.name}`} onClick={() => setLinking(c.id)} />
+                </Tooltip>
               )}
               {canShape && (
                 <MoreMenu what={c.name}>
@@ -246,7 +285,7 @@ function Checklist({ gate, r, checks, canCheck, canShape, run, adding, onAdding 
                   <MenuItem icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, -1))}>Move up</MenuItem>
                   <MenuItem icon={<ArrowDown16Regular />} disabled={i === checks.length - 1} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, 1))}>Move down</MenuItem>
                   <MenuDivider />
-                  <MenuItem icon={<Delete16Regular />} onClick={() => run(`Removed from the checklist for ${r.name}`, removeCheck(gate, r, c))}>Remove</MenuItem>
+                  <MenuItem icon={<Delete16Regular />} onClick={() => run(`Removed from the checklist for ${r.name}`, removeCheck(gate, r, checks, c, who))}>Remove</MenuItem>
                 </MoreMenu>
               )}
             </li>
@@ -330,8 +369,6 @@ function docName(url: string): string {
   } catch { return url; }
 }
 
-const reqClass = (s?: number) => s === CriterionStatus.Met ? "met" : s === CriterionStatus.NotMet ? "notmet" : s === CriterionStatus.Waived ? "waived"
-  : s === CriterionStatus.Submitted ? "submitted" : "open";
-export const reqPill = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn"
-  : s === CriterionStatus.Submitted ? "is-info" : "is-neutral";
+const reqClass = (s?: number) => s === CriterionStatus.Met ? "met" : s === CriterionStatus.NotMet ? "notmet" : s === CriterionStatus.Waived ? "waived" : "open";
+export const reqPill = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn" : "is-neutral";
 const checkClass = (s?: number) => s === CheckStatus.Met ? "met" : s === CheckStatus.NotMet ? "notmet" : s === CheckStatus.NotApplicable ? "na" : "open";

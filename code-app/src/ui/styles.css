@@ -180,7 +180,6 @@ body { background: #faf9f8; }
 .gp-critbar .is-met { background: var(--gp-ok); }
 .gp-critbar .is-waived { background: var(--gp-warn); }
 .gp-critbar .is-notmet { background: var(--gp-bad); }
-.gp-critbar .is-submitted { background: var(--gp-brand); }
 .gp-critbar .is-pending { background: #c2c2c2; }
 
 /* --------------------------------------------------------------- timeline */
@@ -1140,8 +1139,19 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-req-cta.fui-Button { min-width: 0; height: 22px; padding: 0; font-weight: 600; color: var(--colorBrandForegroundLink); }
 .gp-req-cta.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); text-decoration: underline; }
 .gp-req-checkcount { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.gp-req-review { display: flex; gap: 6px; margin: 8px 0 0 82px; }
-.gp-req-left { align-self: center; font-size: 13px; color: var(--gp-text2); font-variant-numeric: tabular-nums; }
+/* Reference links: the document's name, then (for the team) a small edit or add button. */
+/* Add link is offered on every row, so it stays quiet: secondary ink, brand only on hover. */
+.gp-req-addlink.fui-Button { font-weight: 400; color: var(--gp-text2); }
+.gp-req-addlink.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); }
+.gp-link-edit.fui-Button { min-width: 22px; width: 22px; height: 22px; padding: 0; color: var(--gp-muted); }
+.gp-link-edit.fui-Button:hover { color: var(--gp-text); }
+.gp-check-link { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; min-height: 0; }
+.gp-check-link .gp-req-doc > svg { width: 14px; height: 14px; }
+/* An item without a link offers the add button at its right, on hover or focus, like the row's ⋯ menu. */
+.gp-checks li .gp-link-add { opacity: 0; transition: opacity .1s; margin-top: 1px; }
+.gp-checks li:hover .gp-link-add, .gp-checks li:focus-within .gp-link-add { opacity: 1; }
+@media (hover: none) { .gp-checks li .gp-link-add { opacity: 1; } }
+.gp-link-form { margin-top: 2px; }
 .gp-req-side { display: flex; align-items: center; gap: 2px; flex: none; min-height: 24px; }
 .gp-req-side .gp-assign { margin: 0; max-width: 150px; }
 .gp-req-side .gp-assign .fui-Button__content, .gp-req-side .gp-assign { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1179,7 +1189,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 @media (max-width: 600px) {
   .gp-req-row { flex-wrap: wrap; }
   .gp-req-main { flex: 1 1 140px; }
-  .gp-req-review { margin-left: 0; }
   .gp-req-row > .gp-pill { min-width: 0; }
   .gp-checks { margin-left: 0; }
   .gp-panel-foot { margin: 0 -16px; padding: 12px 16px; }

@@ -1,11 +1,11 @@
-/* Gate requirements and their checklists: the submit → review workflow, the checks, and how they reach the gate. */
+/* Gate requirements and their checklists: the requirement follows its checklist, links are references, and how they reach the gate. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CheckStatus, CriterionStatus, GateStatus } from "../src/domain/choices.ts";
 import {
-  addCheck, checkCriterion, checksOf, moveCheck, readRequirementSpec, removeCheck, renameCheck, reopenRequirement, requirementActions, requirementLine,
-  requirementProgress, requirementRecords, reviewRequirement, submitRequirement, waiveRequirement
+  addCheck, checkCriterion, checksOf, markRequirement, moveCheck, readRequirementSpec, removeCheck, renameCheck, reopenRequirement, requirementActions,
+  requirementLine, requirementProgress, requirementRecords, setCheckLink, setRequirementLink, statusFromChecks, statusOf, waiveRequirement
 } from "../src/domain/requirements.ts";
 import { removeCriterion, removePhase } from "../src/domain/setup.ts";
 import { assessGate, type Changes, type Outcome } from "../src/domain/stageGate.ts";
@@ -34,55 +34,84 @@ test("progress: met and not applicable count as done; complete when nothing is o
   assert.equal(requirementProgress([chk("a", CheckStatus.Met), chk("b", CheckStatus.NotApplicable)]).complete, true);
 });
 
-test("submit: open or returned → submitted, stamped with who and when; a link must be a web link", () => {
-  const c = must(submitRequirement(gate, req(), { documentUrl: " https://example.sharepoint.com/x.pdf " }, "Elena Ortiz", TODAY));
-  assert.deepEqual(c.patches[0].set, { status: CriterionStatus.Submitted, submittedOn: TODAY, submittedBy: "Elena Ortiz", documentUrl: "https://example.sharepoint.com/x.pdf" });
-  assert.match(c.summary[0], /submitted/);
-  assert.match(must(submitRequirement(gate, req(CriterionStatus.NotMet), {}, "E", TODAY)).summary[0], /resubmitted/);
-  refused(submitRequirement(gate, req(), { documentUrl: "S:\\design.pdf" }, "E", TODAY), /https/);
-  refused(submitRequirement(gate, req(CriterionStatus.Met), {}, "E", TODAY), /already accepted/);
-  refused(submitRequirement(decided, req(), {}, "E", TODAY), /decided/);
+const who = { by: "Chair", today: TODAY };
+/** The requirement's patch in a change, if any. */
+const reqSet = (c: Changes) => c.patches.find((p) => p.collection === "gateCriteria")?.set;
+
+test("the requirement follows its checklist: all met or N/A → Met (stamped), any not met → Not met, else Open", () => {
+  const r = req();
+  const list = [chk("a", CheckStatus.Met, 1), chk("b", CheckStatus.Open, 2)];
+  const done = must(checkCriterion(gate, r, list, list[1], CheckStatus.NotApplicable, who));
+  assert.deepEqual(reqSet(done), { status: CriterionStatus.Met, reviewedOn: TODAY, reviewedBy: "Chair" });
+  assert.match(done.summary[0], /met/);
+  const bad = must(checkCriterion(gate, r, list, list[1], CheckStatus.NotMet, who));
+  assert.equal(reqSet(bad)!.status, CriterionStatus.NotMet);
+  // Unticking an item of a met requirement takes it back to Open and clears the stamp.
+  const met = req(CriterionStatus.Met, { reviewedOn: TODAY, reviewedBy: "Chair" });
+  const all = [chk("a", CheckStatus.Met, 1), chk("b", CheckStatus.Met, 2)];
+  const back = must(checkCriterion(gate, met, all, all[0], CheckStatus.Open, who));
+  assert.deepEqual(reqSet(back), { status: CriterionStatus.Pending, reviewedOn: undefined, reviewedBy: undefined });
+  // No change in the requirement's status: only the item is patched.
+  assert.equal(must(checkCriterion(gate, r, list, list[0], CheckStatus.Open, who)).patches.length, 1);
+  assert.deepEqual(must(checkCriterion(gate, r, list, list[0], CheckStatus.NotMet, { note: " Scale missing ", ...who })).patches[0].set,
+    { status: CheckStatus.NotMet, note: "Scale missing" });
+  // Undo restores the requirement too.
+  assert.equal(done.patches.find((p) => p.collection === "gateCriteria")!.prev.status, CriterionStatus.Pending);
 });
 
-test("accept: only when everything on the checklist is met or not applicable; returns need a reason", () => {
-  const r = req(CriterionStatus.Submitted);
-  refused(reviewRequirement(gate, r, [chk("a", CheckStatus.Met), chk("b", CheckStatus.Open)], { outcome: "accept" }, "Chair", TODAY), /1 still open/);
-  refused(reviewRequirement(gate, r, [chk("a", CheckStatus.NotMet), chk("b", CheckStatus.NotMet)], { outcome: "accept" }, "Chair", TODAY), /2 items on the checklist aren't met/);
-  const ok = must(reviewRequirement(gate, r, [chk("a", CheckStatus.Met), chk("b", CheckStatus.NotApplicable)], { outcome: "accept" }, "Chair", TODAY));
-  assert.equal(after(r, ok).status, CriterionStatus.Met);
-  assert.equal(after(r, ok).reviewedBy, "Chair");
-  assert.equal(after(r, ok).reviewedOn, TODAY);
-  const old = req(CriterionStatus.Submitted, { evidence: "Scale missing" });
-  assert.equal(after(old, must(reviewRequirement(gate, old, [], { outcome: "accept" }, "Chair", TODAY))).evidence, undefined, "a return note doesn't outlive acceptance");
-  // Without a checklist the reviewer's judgement is enough; work that was never submitted is waived, not accepted.
-  must(reviewRequirement(gate, r, [], { outcome: "accept" }, "Chair", TODAY));
-  refused(reviewRequirement(gate, req(), [], { outcome: "accept" }, "Chair", TODAY), /hasn't been submitted/);
-  refused(reviewRequirement(gate, req(CriterionStatus.NotMet), [], { outcome: "accept" }, "Chair", TODAY), /hasn't been submitted/);
-  refused(reviewRequirement(gate, r, [chk("a", CheckStatus.Open)], { outcome: "return" }, "Chair", TODAY), /Say what's missing/);
-  const back = must(reviewRequirement(gate, r, [chk("a", CheckStatus.NotMet)], { outcome: "return" }, "Chair", TODAY));
-  assert.equal(after(r, back).status, CriterionStatus.NotMet);
-  const noted = must(reviewRequirement(gate, r, [], { outcome: "return", note: "Lighting plot missing" }, "Chair", TODAY));
-  assert.equal(after(r, noted).evidence, "Lighting plot missing");
-  refused(reviewRequirement(gate, req(), [], { outcome: "return", note: "x" }, "Chair", TODAY), /hasn't been submitted/);
-  refused(reviewRequirement(gate, req(CriterionStatus.Met), [], { outcome: "accept" }, "Chair", TODAY), /Reopen/);
+test("adding an item reopens a met requirement; removing the last open one completes it", () => {
+  const met = req(CriterionStatus.Met, { reviewedOn: TODAY });
+  const list = [chk("a", CheckStatus.Met, 1)];
+  const add = must(addCheck(gate, met, list, "Lighting plot", newId));
+  assert.equal(reqSet(add)!.status, CriterionStatus.Pending);
+  const open = [chk("a", CheckStatus.Met, 1), chk("b", CheckStatus.Open, 2)];
+  const rm = must(removeCheck(gate, req(), open, open[1], who));
+  assert.equal(reqSet(rm)!.status, CriterionStatus.Met);
+  assert.deepEqual(rm.removes, [{ collection: "acceptanceCriteria", id: "b" }]);
+  assert.equal(reqSet(must(removeCheck(gate, met, list, list[0], who))), undefined, "the last item gone: the requirement keeps its status");
 });
 
-test("waive needs a reason; reopen clears the review and keeps the document link", () => {
+test("without a checklist an admin marks it met, or back to open", () => {
+  const m = must(markRequirement(gate, req(), [], true, who));
+  assert.deepEqual(m.patches[0].set, { status: CriterionStatus.Met, reviewedOn: TODAY, reviewedBy: "Chair" });
+  assert.equal(must(markRequirement(gate, req(CriterionStatus.Met), [], false, who)).patches[0].set.status, CriterionStatus.Pending);
+  refused(markRequirement(gate, req(), [chk("a", CheckStatus.Open)], true, who), /follows its checklist/);
+  refused(markRequirement(gate, req(CriterionStatus.Waived), [], true, who), /Reopen/);
+  refused(markRequirement(decided, req(), [], true, who), /decided/);
+});
+
+test("waive needs a reason; reopen undoes it, back to what the checklist says", () => {
   refused(waiveRequirement(gate, req(), "  ", "Chair", TODAY), /why/);
   const w = must(waiveRequirement(gate, req(), "Covered by the fabricator's package", "Chair", TODAY));
   assert.equal(after(req(), w).status, CriterionStatus.Waived);
   assert.equal(after(req(), w).evidence, "Covered by the fabricator's package");
-  const met = req(CriterionStatus.Met, { reviewedBy: "Chair", reviewedOn: TODAY, documentUrl: "https://x/y", submittedOn: TODAY });
-  const o = must(reopenRequirement(gate, met));
-  assert.equal(after(met, o).status, CriterionStatus.Pending);
-  assert.equal(after(met, o).reviewedBy, undefined);
-  assert.equal(after(met, o).documentUrl, "https://x/y");
-  assert.deepEqual(must(reopenRequirement(gate, req())).patches, [], "already open: nothing to do");
-  assert.equal(o.patches[0].prev.reviewedBy, "Chair", "undo restores the review");
+  const waived = req(CriterionStatus.Waived, { evidence: "x", reviewedBy: "Chair", documentUrl: "https://x/y" });
+  const o = must(reopenRequirement(gate, waived, []));
+  assert.equal(after(waived, o).status, CriterionStatus.Pending);
+  assert.equal(after(waived, o).evidence, undefined);
+  assert.equal(after(waived, o).documentUrl, "https://x/y", "links are kept");
+  assert.equal(after(waived, must(reopenRequirement(gate, waived, [chk("a", CheckStatus.Met)], who))).status, CriterionStatus.Met);
+  assert.deepEqual(must(reopenRequirement(gate, req(), [])).patches, [], "not waived: nothing to do");
+  refused(waiveRequirement(gate, req(CriterionStatus.Met), "x", "Chair", TODAY), /already settled/);
 });
 
-test("checklist: items added, worded, ordered, checked and removed while the requirement is open; frozen once settled or decided", () => {
-  const r = req(CriterionStatus.Submitted);
+test("links are references: set, changed or cleared at any status until the gate is decided; must be web links", () => {
+  const l = must(setRequirementLink(gate, req(CriterionStatus.Met), " https://example.sharepoint.com/x.pdf "));
+  assert.deepEqual(l.patches[0].set, { documentUrl: "https://example.sharepoint.com/x.pdf" });
+  assert.equal("status" in l.patches[0].set, false, "no status change: no approval is tied to a link");
+  assert.deepEqual(must(setRequirementLink(gate, req(CriterionStatus.Pending, { documentUrl: "https://a/b" }), " ")).patches[0].set, { documentUrl: undefined });
+  refused(setRequirementLink(gate, req(), "S:\\design.pdf"), /https/);
+  refused(setRequirementLink(decided, req(), "https://a/b"), /decided/);
+  const c = chk("a", CheckStatus.Met);
+  const cl = must(setCheckLink(gate, c, "https://example.sharepoint.com/plan.pdf"));
+  assert.deepEqual(cl.patches, [{ collection: "acceptanceCriteria", id: "a", set: { documentUrl: "https://example.sharepoint.com/plan.pdf" }, prev: { documentUrl: undefined } }]);
+  assert.deepEqual(must(setCheckLink(gate, { ...c, documentUrl: "https://a/b" }, "https://a/b")).patches, [], "unchanged: nothing to do");
+  refused(setCheckLink(gate, c, "plan.pdf"), /https/);
+  refused(setCheckLink(decided, c, "https://a/b"), /decided/);
+});
+
+test("checklist: items added, worded, ordered, checked and removed; frozen while waived or once decided", () => {
+  const r = req();
   const list = [chk("a", CheckStatus.Open, 1), chk("b", CheckStatus.Open, 2)];
   const add = must(addCheck(gate, r, list, " Lighting design with lux levels ", newId));
   assert.deepEqual({ ...add.creates[0].record, id: "x" }, { id: "x", name: "Lighting design with lux levels", requirementId: "r", sequence: 3, status: CheckStatus.Open });
@@ -91,43 +120,43 @@ test("checklist: items added, worded, ordered, checked and removed while the req
   assert.deepEqual(must(renameCheck(gate, r, list[0], list, "Floor plan")).patches[0].set, { name: "Floor plan" });
   refused(renameCheck(gate, r, list[0], list, "b"), /already on the checklist/);
   assert.deepEqual(must(moveCheck(gate, r, list, "b", -1)).patches.map((p) => [p.id, p.set.sequence]), [["b", 1], ["a", 2]]);
-  assert.deepEqual(must(checkCriterion(gate, r, list[0], CheckStatus.NotMet, " Scale missing ")).patches[0].set, { status: CheckStatus.NotMet, note: "Scale missing" });
-  assert.deepEqual(must(removeCheck(gate, r, list[0])).removes, [{ collection: "acceptanceCriteria", id: "a" }]);
-  for (const [g, rr, re] of [[gate, req(CriterionStatus.Met), /accepted: reopen/], [gate, req(CriterionStatus.Waived), /waived: reopen/], [decided, r, /decided/]] as const) {
+  // A met requirement's checklist stays open to change (the requirement follows it).
+  must(addCheck(gate, req(CriterionStatus.Met), list, "New", newId));
+  for (const [g, rr, re] of [[gate, req(CriterionStatus.Waived), /waived: reopen/], [decided, r, /decided/]] as const) {
     refused(addCheck(g, rr, list, "New", newId), re);
-    refused(checkCriterion(g, rr, list[0], CheckStatus.Met), re);
-    refused(removeCheck(g, rr, list[0]), re);
+    refused(checkCriterion(g, rr, list, list[0], CheckStatus.Met, who), re);
+    refused(removeCheck(g, rr, list, list[0]), re);
   }
 });
 
-test("who can do what: the team submits; admins review, shape and reopen; nothing once the gate is decided", () => {
+test("who can do what: the team adds links; admins confirm, mark, waive, reopen and shape; nothing once decided", () => {
   const member = { admin: false, member: true }, admin = { admin: true, member: true }, outsider = { admin: false, member: false };
-  assert.deepEqual(requirementActions(gate, req(), member), { submit: true, accept: false, return: false, waive: false, reopen: false, shape: false, check: false });
-  assert.equal(requirementActions(gate, req(), outsider).submit, false);
-  assert.deepEqual(requirementActions(gate, req(CriterionStatus.Submitted), admin), { submit: true, accept: true, return: true, waive: true, reopen: false, shape: true, check: true });
-  assert.deepEqual(requirementActions(gate, req(CriterionStatus.Met), admin), { submit: false, accept: false, return: false, waive: false, reopen: true, shape: false, check: false });
-  // Open or returned: the team (re)submits; the reviewer can only waive or shape it.
-  assert.deepEqual(requirementActions(gate, req(CriterionStatus.NotMet), admin), { submit: true, accept: false, return: false, waive: true, reopen: false, shape: true, check: true });
-  assert.ok(Object.values(requirementActions(decided, req(CriterionStatus.Submitted), admin)).every((v) => !v));
+  const list = [chk("a", CheckStatus.Open)];
+  assert.deepEqual(requirementActions(gate, req(), list, member), { link: true, mark: false, waive: false, reopen: false, shape: false, check: false });
+  assert.equal(requirementActions(gate, req(), list, outsider).link, false);
+  assert.deepEqual(requirementActions(gate, req(), list, admin), { link: true, mark: false, waive: true, reopen: false, shape: true, check: true });
+  assert.equal(requirementActions(gate, req(), [], admin).mark, true, "no checklist: marked by hand");
+  assert.deepEqual(requirementActions(gate, req(CriterionStatus.Met), list, admin), { link: true, mark: false, waive: false, reopen: false, shape: true, check: true });
+  assert.deepEqual(requirementActions(gate, req(CriterionStatus.Waived), list, admin), { link: true, mark: false, waive: false, reopen: true, shape: false, check: false });
+  assert.ok(Object.values(requirementActions(decided, req(), list, admin)).every((v) => !v));
 });
 
 test("a requirement's line adds who, when and why — never repeats its status", () => {
   assert.equal(requirementLine(req()), "");
   assert.equal(requirementLine(req(CriterionStatus.Pending, { description: "The design package" })), "The design package");
-  assert.equal(requirementLine(req(CriterionStatus.Submitted, { submittedOn: "2026-11-20", submittedBy: "Elena Ortiz" })), "Submitted Nov 20 by Elena Ortiz · awaiting review");
-  assert.equal(requirementLine(req(CriterionStatus.NotMet, { evidence: "Scale missing" })), "Scale missing");
-  assert.equal(requirementLine(req(CriterionStatus.Met, { reviewedBy: "Chair", reviewedOn: "2026-11-25" })), "Accepted Nov 25 by Chair");
+  assert.equal(requirementLine(req(CriterionStatus.Waived, { evidence: "Covered elsewhere" })), "Covered elsewhere");
+  assert.equal(requirementLine(req(CriterionStatus.Met, { reviewedBy: "Chair", reviewedOn: "2026-11-25" })), "Confirmed Nov 25 by Chair");
   assert.equal(requirementLine(req(CriterionStatus.Met)), "", "a legacy row marked met: the pill says it all");
+  assert.equal(requirementLine(req(CriterionStatus.Submitted, { description: "The design package" })), "The design package", "legacy Submitted reads as Open");
 });
 
-test("the gate counts requirements: submitted ones are still open, and say they await review", () => {
+test("the gate counts requirements; a legacy Submitted one is simply open", () => {
   const list = [req(CriterionStatus.Met, { id: "1" }), req(CriterionStatus.Submitted, { id: "2" }), req(CriterionStatus.Pending, { id: "3" })];
   const a = assessGate({ ...gate, status: GateStatus.Upcoming, due: "2027-06-01" }, list, [], TODAY);
   assert.equal(a.pending, 2);
-  assert.equal(a.submitted, 1);
-  assert.equal(a.detail, "1 requirement open, 1 awaiting review.");
-  const b = assessGate({ ...gate, status: GateStatus.Upcoming, due: "2027-06-01" }, [list[0], list[1]], [], TODAY);
-  assert.equal(b.detail, "1 requirement awaiting review.");
+  assert.equal(a.detail, "2 requirements open.");
+  assert.equal(statusOf(list[1]), CriterionStatus.Pending);
+  assert.equal(statusFromChecks([]), undefined);
 });
 
 test("plans and templates: specs read tolerantly and create requirements with their checklists, parent first", () => {

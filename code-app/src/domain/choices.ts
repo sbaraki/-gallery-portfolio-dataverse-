@@ -3,7 +3,7 @@
 export const RecordStatus = { NotStarted: 100000000, InProgress: 100000001, AtRisk: 100000002, Complete: 100000003, Upcoming: 100000004 } as const;
 export const GateStatus = { Upcoming: 100000000, InReview: 100000001, Passed: 100000002, Failed: 100000003 } as const;
 export const GateDecisionValue = { Approved: 100000000, Conditional: 100000001, Hold: 100000002, Recycle: 100000003 } as const;
-/** A gate requirement's status (muse_criterionstatus). Submitted: the deliverable is in, awaiting review. */
+/** A gate requirement's status (muse_criterionstatus). Submitted is legacy (the old submit step) and reads as Open. */
 export const CriterionStatus = { Pending: 100000000, Met: 100000001, NotMet: 100000002, Waived: 100000003, Submitted: 100000004 } as const;
 /** One acceptance criterion's check, set by the reviewer (muse_checkstatus). */
 export const CheckStatus = { Open: 100000000, Met: 100000001, NotMet: 100000002, NotApplicable: 100000003 } as const;
@@ -53,7 +53,7 @@ export const DECIDED_LABEL: Record<number, string> = {
   [GateDecisionValue.Hold]: "On hold", [GateDecisionValue.Recycle]: "Sent back"
 };
 export const CRITERION_LABEL: Record<number, string> = {
-  [CriterionStatus.Pending]: "Open", [CriterionStatus.Submitted]: "Submitted", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met",
+  [CriterionStatus.Pending]: "Open", [CriterionStatus.Submitted]: "Open", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met",
   [CriterionStatus.Waived]: "Waived"
 };
 export const CHECK_LABEL: Record<number, string> = {

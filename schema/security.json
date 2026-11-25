@@ -13,7 +13,7 @@
     },
     "member": {
       "name": "EXHIBITIONS ROADMAP MEMBER",
-      "description": "Exhibitions Roadmap: reads the whole portfolio; on assigned projects logs RAID items, raises spending requests, records expenses, ticks milestones and submits gate requirements. Cannot delete. Pair with App Opener.",
+      "description": "Exhibitions Roadmap: reads the whole portfolio; on assigned projects logs RAID items, raises spending requests, records expenses, ticks milestones and adds reference links to gate requirements and their checklist items. Cannot delete. Pair with App Opener.",
       "grants": {
         "*": ["Read"],
         "muse_plantemplate": [],
@@ -22,7 +22,8 @@
         "muse_expense": ["Read", "Create", "Write", "Append", "AppendTo"],
         "muse_expenseline": ["Read", "Create", "Write", "Append"],
         "muse_milestone": ["Read", "Write"],
-        "muse_gatecriterion": ["Read", "Write"]
+        "muse_gatecriterion": ["Read", "Write"],
+        "muse_requirementcriterion": ["Read", "Write"]
       },
       "extra": ["prvReadUser"]
     }
