@@ -95,7 +95,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
                 )}
                 <span className="gp-req-side">
                   {p.total > 0 && (
-                    <Tooltip content={`${p.done} of ${p.total} criteria met${p.notMet ? `, ${p.notMet} not met` : ""}`} relationship="label">
+                    <Tooltip content={`${p.done} of ${p.total} checklist items met${p.notMet ? `, ${p.notMet} not met` : ""}`} relationship="label">
                       <span className="gp-req-meter" tabIndex={0}>
                         <CriteriaBar className="gp-req-bar" met={p.met} waived={p.notApplicable} notMet={p.notMet} pending={p.open} />
                         <span>{p.done}/{p.total}</span>
@@ -205,7 +205,7 @@ function RequirementBody({ ctx, gate, r, checks, admin, run, describing, onDescr
         }} onKeyDown={(e) => { if (e.key === "Escape") setMode(undefined); }}>
           <span className="gp-req-form-label">{mode.kind === "submit" ? "Link to the document" : mode.kind === "return" ? "What's missing?" : "Why waive it?"}</span>
           <Input size="small" value={mode.text} autoFocus onChange={(_, d) => setMode({ ...mode, text: d.value })}
-            placeholder={mode.kind === "submit" ? "https://… (optional)" : mode.kind === "return" ? (p.notMet ? "Optional: the criteria marked Not met say it" : "Say what to fix") : "The reason goes on the record"}
+            placeholder={mode.kind === "submit" ? "https://… (optional)" : mode.kind === "return" ? (p.notMet ? "Optional: the items marked Not met say it" : "Say what to fix") : "The reason goes on the record"}
             aria-label={mode.kind === "submit" ? "Document link" : mode.kind === "return" ? "Reason for returning" : "Reason for waiving"} />
           <span className="gp-req-form-btns">
             <Button size="small" type="submit" appearance="primary">{mode.kind === "submit" ? submitLabel : mode.kind === "return" ? "Return" : "Waive"}</Button>
@@ -215,7 +215,7 @@ function RequirementBody({ ctx, gate, r, checks, admin, run, describing, onDescr
       ) : (act.submit || act.accept || act.return || act.waive || act.reopen) && (
         <div className="gp-req-actions">
           {act.accept && (
-            <Tooltip content={p.complete ? (p.total ? "Every criterion is met" : "Accept on your judgement: it has no criteria") : `Check every criterion first: ${p.done} of ${p.total} done`} relationship="description">
+            <Tooltip content={p.complete ? (p.total ? "Everything on the checklist is met" : "Accept on your judgement: it has no checklist") : `Go through the checklist first: ${p.done} of ${p.total} done`} relationship="description">
               <Button size="small" appearance={reviewing ? "primary" : "secondary"} icon={<Checkmark16Regular />} disabledFocusable={!p.complete}
                 onClick={() => run(`${r.name} accepted`, reviewRequirement(gate, r, checks, { outcome: "accept" }, by, ctx.today))}>Accept</Button>
             </Tooltip>
@@ -245,12 +245,12 @@ function Checklist({ gate, r, checks, canCheck, canShape, run }: {
   if (!checks.length && !canShape) return null;
   const add = () => {
     const out = addCheck(gate, r, checks, draft, tempId);
-    run(`Criterion added to ${r.name}`, out);
+    run(`Added to the checklist for ${r.name}`, out);
     if (out.ok) setDraft("");
   };
   const saveEdit = () => {
     const c = checks.find((x) => x.id === editing?.id);
-    if (c && editing) run(editing.field === "name" ? "Criterion renamed" : "Note saved", editing.field === "name"
+    if (c && editing) run(editing.field === "name" ? "Checklist item reworded" : "Note saved", editing.field === "name"
       ? renameCheck(gate, r, c, checks, editing.text) : checkCriterion(gate, r, c, c.status ?? CheckStatus.Open, editing.text));
     setEditing(undefined);
   };
@@ -261,14 +261,14 @@ function Checklist({ gate, r, checks, canCheck, canShape, run }: {
     if (next === CheckStatus.NotMet && !c.note) setEditing({ id: c.id, field: "note", text: "" });
   };
   return (
-    <section className="gp-checks" aria-label={`Acceptance criteria for ${r.name}`}>
+    <section className="gp-checks" aria-label={`Checklist for ${r.name}`}>
       {checks.length > 0 && <h4>Must include<span className="gp-count">{p.done} of {p.total}</span></h4>}
       <ul>
         {checks.map((c, i) => (
           <li key={c.id} className={"is-" + checkClass(c.status)}>
             {canCheck ? <CheckToggle c={c} onSet={(s) => set(c, s)} /> : <CheckIcon status={c.status} />}
             {editing?.id === c.id && editing.field === "name" ? (
-              <Input size="small" className="gp-check-main" value={editing.text} autoFocus aria-label="Criterion"
+              <Input size="small" className="gp-check-main" value={editing.text} autoFocus aria-label="Checklist item"
                 onChange={(_, d) => setEditing({ ...editing, text: d.value })} onBlur={saveEdit}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveEdit(); } if (e.key === "Escape") setEditing(undefined); }} />
             ) : (
@@ -286,10 +286,10 @@ function Checklist({ gate, r, checks, canCheck, canShape, run }: {
                 {canCheck && <MenuItem icon={<Note16Regular />} onClick={() => setEditing({ id: c.id, field: "note", text: c.note ?? "" })}>{c.note ? "Edit note" : "Add note"}</MenuItem>}
                 <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, field: "name", text: c.name })}>Reword</MenuItem>
                 <MenuDivider />
-                <MenuItem icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Criteria reordered", moveCheck(gate, r, checks, c.id, -1))}>Move up</MenuItem>
-                <MenuItem icon={<ArrowDown16Regular />} disabled={i === checks.length - 1} onClick={() => run("Criteria reordered", moveCheck(gate, r, checks, c.id, 1))}>Move down</MenuItem>
+                <MenuItem icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, -1))}>Move up</MenuItem>
+                <MenuItem icon={<ArrowDown16Regular />} disabled={i === checks.length - 1} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, 1))}>Move down</MenuItem>
                 <MenuDivider />
-                <MenuItem icon={<Delete16Regular />} onClick={() => run(`Criterion removed from ${r.name}`, removeCheck(gate, r, c))}>Remove</MenuItem>
+                <MenuItem icon={<Delete16Regular />} onClick={() => run(`Removed from the checklist for ${r.name}`, removeCheck(gate, r, c))}>Remove</MenuItem>
               </MoreMenu>
             )}
           </li>
@@ -297,12 +297,12 @@ function Checklist({ gate, r, checks, canCheck, canShape, run }: {
       </ul>
       {canShape && (adding ? (
         <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="e.g. Floor plan and elevations at 1:50" aria-label={`New criterion for ${r.name}`} />
+          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="e.g. Floor plan and elevations at 1:50" aria-label={`New checklist item for ${r.name}`} />
           <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
           <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Done</Button>
         </form>
       ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>{checks.length ? "Criterion" : "Add what it must include"}</Button>
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>{checks.length ? "Item" : "Add what it must include"}</Button>
       ))}
     </section>
   );

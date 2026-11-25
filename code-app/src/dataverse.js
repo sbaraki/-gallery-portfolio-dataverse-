@@ -60,7 +60,7 @@ export const TABLES = {
     // Requirements as deliverables (2026-11-25): an environment whose schema predates them still loads.
     optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy"] },
   /** What a requirement's deliverable must include: the reviewer checks each one (domain/requirements.ts). */
-  acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed criterion)",
+  acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"] },
     lookups: { requirementId: ["muse_RequirementId", "gateCriteria", "drop"] } },
   gateDecisions: { entity: "muse_gatedecisionlog", set: "muse_gatedecisionlogs", order: ["muse_decisiondate asc", "createdon asc"], unnamed: "(decision)",
@@ -356,7 +356,9 @@ export function createDataverseAdapter(client, { timeoutMs = 90000, before, slee
   /** Columns the last load found missing: writes leave them out rather than fail. */
   let missing = {};
   /** "gateCriteria" -> "gate criteria", "projects" -> "project" for messages. */
-  const noun = (collection) => collection.replace(/ies$/, "y").replace(/s$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
+  // Said in people's words: a requirement's checklist item, not its table's name.
+  const NOUNS = { acceptanceCriteria: "checklist item", gateCriteria: "requirement" };
+  const noun = (collection) => NOUNS[collection] ?? collection.replace(/ies$/, "y").replace(/s$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
   return {
     kind: "dataverse",
     label: "Live · Dataverse",

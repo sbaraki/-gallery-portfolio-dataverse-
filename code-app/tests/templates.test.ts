@@ -104,7 +104,7 @@ test("templates carry each requirement's description and acceptance criteria, an
   const design = plan.phases.flatMap((p) => p.requirements).find((r) => r.name === "Final design documentation delivered")!;
   assert.equal(design.description, "The design package the fabricator and installers build from.");
   assert.deepEqual(design.criteria.slice(0, 2), ["Floor plan and elevations at 1:50", "Case layouts with object numbers"]);
-  assert.match(describeTemplate(plan), /· \d+ criteria$/);
+  assert.match(describeTemplate(plan), /· \d+ checklist items$/);
   const round = readTemplate({ body: writeTemplate(plan) });
   assert.deepEqual(round.phases.flatMap((p) => p.requirements).find((r) => r.name === design.name), design, "survives a save and read");
   const rows = templateRows(round, { start: "2027-01-04", today: TODAY });

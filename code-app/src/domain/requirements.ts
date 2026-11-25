@@ -1,23 +1,27 @@
 /**
- * Gate requirements and their acceptance criteria. Pure, unit-tested (tests/requirements.test.ts).
+ * Gate requirements and their checklists. Pure, unit-tested (tests/requirements.test.ts).
+ *
+ * Words: people see "requirement" and "checklist" (items on it: "Must include"), never "criterion/criteria" — the
+ * owner finds that jargon. Code and table names keep their history (GateCriterion = a requirement,
+ * AcceptanceCriterion / muse_requirementcriterion = a checklist item).
  *
  * The model:
  * - A gate has requirements: deliverables such as "Final design documentation delivered" (muse_gatecriterion).
- * - A requirement has acceptance criteria: what the deliverable must include to be accepted ("Floor plan at 1:50",
- *   "Case layouts with object numbers") (muse_requirementcriterion). Criteria are optional: a requirement without
- *   any is accepted on the reviewer's judgement, as before.
+ * - A requirement has a checklist: what the deliverable must include to be accepted ("Floor plan at 1:50",
+ *   "Case layouts with object numbers") (muse_requirementcriterion). A checklist is optional: a requirement without
+ *   one is accepted on the reviewer's judgement, as before.
  * - Life of a requirement:  Open ──submit──▶ Submitted ──accept──▶ Met
  *                                ▲                        └─return──▶ Not met ──resubmit──▶ Submitted
  *                                └──────────── reopen (admin) ◀── Met / Waived / Not met
  *   Waive (admin, with a reason) settles it without the deliverable. An admin may also accept a requirement that
- *   was never submitted (work done outside the app), as long as its criteria are all checked.
- * - Who: the project team submits (the assignee or anyone on the team); admins review, check criteria, accept,
+ *   was never submitted (work done outside the app), as long as its checklist is all checked.
+ * - Who: the project team submits (the assignee or anyone on the team); admins review, tick the checklist, accept,
  *   return, waive, reopen, and shape the list.
- * - The review is the record: a requirement can be accepted only when every criterion is Met or Not applicable, and
- *   it is returned with a reason (a criterion marked Not met, or a note). Once Met or Waived its criteria are frozen
+ * - The review is the record: a requirement can be accepted only when every checklist item is Met or Not applicable,
+ *   and it is returned with a reason (an item marked Not met, or a note). Once Met or Waived its checklist is frozen
  *   until it is reopened; once the gate is decided everything is frozen (the record of that decision).
- * - The gate counts requirements, not criteria (stageGate.assessGate): Submitted is still open — it holds the gate
- *   until someone reviews it.
+ * - The gate counts requirements, not checklist items (stageGate.assessGate): Submitted is still open — it holds the
+ *   gate until someone reviews it.
  */
 import { CheckStatus, CriterionStatus, GateStatus } from "./choices.ts";
 import { fmtDay } from "./dates.ts";
@@ -122,12 +126,12 @@ export function reviewRequirement(gate: Gate, r: GateRequirement, checks: Accept
   const p = requirementProgress(checks);
   const note = input.note?.trim() || undefined;
   if (input.outcome === "accept") {
-    if (p.notMet) return no(`${p.notMet} ${p.notMet === 1 ? "criterion is" : "criteria are"} not met. Return it, or recheck.`);
-    if (p.open) return no(`Check every criterion first: ${p.open} still open.`);
+    if (p.notMet) return no(`${p.notMet} ${p.notMet === 1 ? "item on the checklist isn't" : "items on the checklist aren't"} met. Return it, or recheck.`);
+    if (p.open) return no(`Go through the checklist first: ${p.open} still open.`);
     return ok([patch(r, { status: CriterionStatus.Met, reviewedOn: today, reviewedBy: by || undefined, evidence: note })], [], [`${r.name} accepted.`]);
   }
   if (statusOf(r) !== CriterionStatus.Submitted) return no(`${r.name} hasn't been submitted.`);
-  if (!p.notMet && !note) return no("Say what's missing: mark a criterion Not met, or add a note.");
+  if (!p.notMet && !note) return no("Say what's missing: mark a checklist item Not met, or add a note.");
   return ok([patch(r, { status: CriterionStatus.NotMet, reviewedOn: today, reviewedBy: by || undefined, evidence: note })], [], [`${r.name} returned.`]);
 }
 
@@ -169,7 +173,7 @@ function patch(r: GateRequirement, set: Partial<GateRequirement>): Patch {
 
 function shapeGuard(gate: Gate, r: GateRequirement): string | undefined {
   if (isDecided(gate)) return frozenGate(gate);
-  if (isSettled(r)) return `${r.name} is ${statusOf(r) === CriterionStatus.Met ? "accepted" : "waived"}: reopen it to change its criteria.`;
+  if (isSettled(r)) return `${r.name} is ${statusOf(r) === CriterionStatus.Met ? "accepted" : "waived"}: reopen it to change its checklist.`;
   return undefined;
 }
 
@@ -190,26 +194,26 @@ export function addCheck(gate: Gate, r: GateRequirement, existing: AcceptanceCri
   if (bad) return no(bad);
   const n = name.trim();
   if (!n) return no("Say what the deliverable must include.");
-  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${r.name} already has that criterion.`);
+  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`That's already on the checklist for ${r.name}.`);
   const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
   return ok([], [{ collection: "acceptanceCriteria", record: { id: newId("chk"), name: n, requirementId: r.id, sequence, status: CheckStatus.Open } }],
-    [`Criterion added to ${r.name}.`]);
+    [`Added to the checklist for ${r.name}.`]);
 }
 
 export function renameCheck(gate: Gate, r: GateRequirement, c: AcceptanceCriterion, existing: AcceptanceCriterion[], name: string): Outcome {
   const bad = shapeGuard(gate, r);
   if (bad) return no(bad);
   const n = name.trim();
-  if (!n) return no("A criterion needs wording.");
+  if (!n) return no("A checklist item needs wording.");
   if (n === c.name) return nothing();
-  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${r.name} already has that criterion.`);
-  return ok([{ collection: "acceptanceCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Criterion saved."]);
+  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`That's already on the checklist for ${r.name}.`);
+  return ok([{ collection: "acceptanceCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Checklist item saved."]);
 }
 
 export function removeCheck(gate: Gate, r: GateRequirement, c: AcceptanceCriterion): Outcome {
   const bad = shapeGuard(gate, r);
   if (bad) return no(bad);
-  return ok([], [], [`Criterion removed from ${r.name}.`], [{ collection: "acceptanceCriteria", id: c.id }]);
+  return ok([], [], [`Removed from the checklist for ${r.name}.`], [{ collection: "acceptanceCriteria", id: c.id }]);
 }
 
 export function moveCheck(gate: Gate, r: GateRequirement, list: AcceptanceCriterion[], id: string, dir: -1 | 1): Outcome {

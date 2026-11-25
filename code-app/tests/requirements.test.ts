@@ -1,4 +1,4 @@
-/* Gate requirements and acceptance criteria: the submit → review workflow, the checks, and how they reach the gate. */
+/* Gate requirements and their checklists: the submit → review workflow, the checks, and how they reach the gate. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -30,7 +30,7 @@ const after = (r: GateRequirement, c: Changes): GateRequirement => ({ ...r, ...c
 test("progress: met and not applicable count as done; complete when nothing is open or not met", () => {
   const p = requirementProgress([chk("a", CheckStatus.Met), chk("b", CheckStatus.NotApplicable), chk("c", CheckStatus.Open), chk("d", CheckStatus.NotMet)]);
   assert.deepEqual(p, { total: 4, met: 1, notApplicable: 1, notMet: 1, open: 1, done: 2, complete: false });
-  assert.equal(requirementProgress([]).complete, true, "no criteria: nothing to check");
+  assert.equal(requirementProgress([]).complete, true, "no checklist: nothing to check");
   assert.equal(requirementProgress([chk("a", CheckStatus.Met), chk("b", CheckStatus.NotApplicable)]).complete, true);
 });
 
@@ -44,17 +44,17 @@ test("submit: open or returned → submitted, stamped with who and when; a link 
   refused(submitRequirement(decided, req(), {}, "E", TODAY), /decided/);
 });
 
-test("accept: only when every criterion is met or not applicable; returns need a reason", () => {
+test("accept: only when everything on the checklist is met or not applicable; returns need a reason", () => {
   const r = req(CriterionStatus.Submitted);
   refused(reviewRequirement(gate, r, [chk("a", CheckStatus.Met), chk("b", CheckStatus.Open)], { outcome: "accept" }, "Chair", TODAY), /1 still open/);
-  refused(reviewRequirement(gate, r, [chk("a", CheckStatus.NotMet), chk("b", CheckStatus.NotMet)], { outcome: "accept" }, "Chair", TODAY), /2 criteria are not met/);
+  refused(reviewRequirement(gate, r, [chk("a", CheckStatus.NotMet), chk("b", CheckStatus.NotMet)], { outcome: "accept" }, "Chair", TODAY), /2 items on the checklist aren't met/);
   const ok = must(reviewRequirement(gate, r, [chk("a", CheckStatus.Met), chk("b", CheckStatus.NotApplicable)], { outcome: "accept" }, "Chair", TODAY));
   assert.equal(after(r, ok).status, CriterionStatus.Met);
   assert.equal(after(r, ok).reviewedBy, "Chair");
   assert.equal(after(r, ok).reviewedOn, TODAY);
   const old = req(CriterionStatus.NotMet, { evidence: "Scale missing" });
   assert.equal(after(old, must(reviewRequirement(gate, old, [], { outcome: "accept" }, "Chair", TODAY))).evidence, undefined, "a return note doesn't outlive acceptance");
-  // Without criteria the reviewer's judgement is enough — and an admin may accept work that was never submitted here.
+  // Without a checklist the reviewer's judgement is enough — and an admin may accept work that was never submitted here.
   must(reviewRequirement(gate, req(), [], { outcome: "accept" }, "Chair", TODAY));
   refused(reviewRequirement(gate, r, [chk("a", CheckStatus.Open)], { outcome: "return" }, "Chair", TODAY), /Say what's missing/);
   const back = must(reviewRequirement(gate, r, [chk("a", CheckStatus.NotMet)], { outcome: "return" }, "Chair", TODAY));
@@ -79,15 +79,15 @@ test("waive needs a reason; reopen clears the review and keeps the document link
   assert.equal(o.patches[0].prev.reviewedBy, "Chair", "undo restores the review");
 });
 
-test("criteria: added, worded, ordered, checked and removed while the requirement is open; frozen once settled or decided", () => {
+test("checklist: items added, worded, ordered, checked and removed while the requirement is open; frozen once settled or decided", () => {
   const r = req(CriterionStatus.Submitted);
   const list = [chk("a", CheckStatus.Open, 1), chk("b", CheckStatus.Open, 2)];
   const add = must(addCheck(gate, r, list, " Lighting design with lux levels ", newId));
   assert.deepEqual({ ...add.creates[0].record, id: "x" }, { id: "x", name: "Lighting design with lux levels", requirementId: "r", sequence: 3, status: CheckStatus.Open });
-  refused(addCheck(gate, r, list, "A", newId), /already has/);
+  refused(addCheck(gate, r, list, "A", newId), /already on the checklist/);
   refused(addCheck(gate, r, list, " ", newId), /must include/);
   assert.deepEqual(must(renameCheck(gate, r, list[0], list, "Floor plan")).patches[0].set, { name: "Floor plan" });
-  refused(renameCheck(gate, r, list[0], list, "b"), /already has/);
+  refused(renameCheck(gate, r, list[0], list, "b"), /already on the checklist/);
   assert.deepEqual(must(moveCheck(gate, r, list, "b", -1)).patches.map((p) => [p.id, p.set.sequence]), [["b", 1], ["a", 2]]);
   assert.deepEqual(must(checkCriterion(gate, r, list[0], CheckStatus.NotMet, " Scale missing ")).patches[0].set, { status: CheckStatus.NotMet, note: "Scale missing" });
   assert.deepEqual(must(removeCheck(gate, r, list[0])).removes, [{ collection: "acceptanceCriteria", id: "a" }]);
@@ -126,7 +126,7 @@ test("the gate counts requirements: submitted ones are still open, and say they 
   assert.equal(b.detail, "1 requirement awaiting review.");
 });
 
-test("plans and templates: specs read tolerantly and create requirements with their criteria, parent first", () => {
+test("plans and templates: specs read tolerantly and create requirements with their checklists, parent first", () => {
   assert.deepEqual(readRequirementSpec(" Brief "), { name: "Brief", criteria: [] });
   assert.equal(readRequirementSpec({ name: " " }), undefined);
   assert.deepEqual(readRequirementSpec({ name: "Design", description: " Package ", criteria: ["Plan", " plan ", 4, "", "Lux"] }),
@@ -136,7 +136,7 @@ test("plans and templates: specs read tolerantly and create requirements with th
   assert.ok(out.slice(2).every((x) => x.record.requirementId === out[1].record.id));
 });
 
-test("deleting a requirement, phase or project takes its acceptance criteria with it, children first", () => {
+test("deleting a requirement, phase or project takes its checklist with it, children first", () => {
   const r = data.gateCriteria.find((c) => c.id === "cr-vis-g3-4")!;
   const g = data.gates.find((x) => x.id === r.gateId)!;
   const checks = checksOf(r, data.acceptanceCriteria);
@@ -150,7 +150,7 @@ test("deleting a requirement, phase or project takes its acceptance criteria wit
   assert.ok(ph.findIndex((x) => x.id === checks[0].id) < ph.findIndex((x) => x.id === r.id));
 });
 
-test("access: a criterion belongs to its requirement's project", () => {
+test("access: a checklist item belongs to its requirement's project", () => {
   const c = data.acceptanceCriteria.find((x) => x.requirementId === "cr-sga-g3-4")!;
   const t = projectsTouched(data, { patches: [{ collection: "acceptanceCriteria", id: c.id, set: {}, prev: {} }], creates: [] });
   assert.deepEqual([...t.projects], ["prj-sga"]);

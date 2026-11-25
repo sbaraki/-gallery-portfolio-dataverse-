@@ -340,7 +340,7 @@
     },
     {
       "name": "muse_checkstatus",
-      "display": "Criterion check",
+      "display": "Checklist status",
       "options": [
         [
           100000000,
@@ -652,7 +652,7 @@
         },
         {
           "schemaName": "muse_criterianote",
-          "displayName": "Exit criteria",
+          "displayName": "Requirements note",
           "type": "memo",
           "maxLength": 2000
         }
@@ -961,7 +961,7 @@
       "displayName": "Gate requirement",
       "displayCollection": "Gate requirements",
       "entitySet": "muse_gatecriterions",
-      "description": "One requirement of a gate: a deliverable (e.g. final design documentation) that is submitted and reviewed against its acceptance criteria (muse_requirementcriterion). Table name kept from when it held a single exit criterion.",
+      "description": "One requirement of a gate: a deliverable (e.g. final design documentation) that is submitted and reviewed against its checklist (muse_requirementcriterion). The table name is historical.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Requirement"
@@ -1033,13 +1033,13 @@
     },
     {
       "schemaName": "muse_requirementcriterion",
-      "displayName": "Acceptance criterion",
-      "displayCollection": "Acceptance criteria",
+      "displayName": "Checklist item",
+      "displayCollection": "Checklist items",
       "entitySet": "muse_requirementcriterions",
-      "description": "One thing a gate requirement's deliverable must include or show to be accepted, checked off by the reviewer.",
+      "description": "One thing a gate requirement's deliverable must include to be accepted, checked off by the reviewer.",
       "primaryName": {
         "schemaName": "muse_name",
-        "displayName": "Criterion"
+        "displayName": "Item"
       },
       "attributes": [
         {
@@ -1051,7 +1051,7 @@
         },
         {
           "schemaName": "muse_checkstatus",
-          "displayName": "Check",
+          "displayName": "Status",
           "type": "choice",
           "optionSet": "muse_checkstatus"
         },

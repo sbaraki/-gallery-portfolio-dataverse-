@@ -86,13 +86,13 @@ export function templateFromProject(project: Project, data: Pick<Portfolio, "pha
   };
 }
 
-/** "4 phases · 9 requirements · 23 criteria" */
+/** "4 phases · 9 requirements · 23 checklist items" */
 export function describeTemplate(plan: TemplatePlan): string {
   const n = plan.phases.length;
   const r = plan.phases.reduce((s, p) => s + p.requirements.length, 0);
   const c = plan.phases.reduce((s, p) => s + p.requirements.reduce((k, q) => k + q.criteria.length, 0), 0);
   if (!n) return "No phases";
-  return `${n} phase${n === 1 ? "" : "s"}${r ? ` · ${r} requirement${r === 1 ? "" : "s"}` : ""}${c ? ` · ${c} criteri${c === 1 ? "on" : "a"}` : ""}`;
+  return `${n} phase${n === 1 ? "" : "s"}${r ? ` · ${r} requirement${r === 1 ? "" : "s"}` : ""}${c ? ` · ${c} checklist item${c === 1 ? "" : "s"}` : ""}`;
 }
 
 /**
