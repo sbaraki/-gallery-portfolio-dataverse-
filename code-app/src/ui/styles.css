@@ -1076,7 +1076,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
    pinned at the foot of the scrolling panel. */
 .gp-gate { gap: 16px; }
 .gp-gate.has-foot { padding-bottom: 0; }
-.gp-summary { border: 1px solid var(--gp-line); border-left: 4px solid var(--gp-sum, var(--gp-muted)); border-radius: 8px; padding: 12px 14px;
+.gp-summary { border: 1px solid color-mix(in srgb, var(--gp-sum, var(--gp-line)) 55%, var(--gp-line)); border-radius: 8px; padding: 12px 14px;
   display: flex; flex-direction: column; gap: 6px; background: var(--gp-surface); }
 .gp-summary.is-success { --gp-sum: var(--gp-ok); } .gp-summary.is-warning { --gp-sum: var(--gp-warn); }
 .gp-summary.is-danger { --gp-sum: var(--gp-bad); } .gp-summary.is-info { --gp-sum: var(--gp-brand); }
@@ -1154,10 +1154,10 @@ a.gp-doc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-doc.is-empty { border-style: dashed; color: var(--gp-muted); font-size: 13px; background: transparent; }
 .gp-doc.is-empty > svg { color: var(--gp-muted); }
 .gp-req-meta { margin: -4px 0 0; font-size: 12px; color: var(--gp-text2); }
-.gp-note { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; line-height: 18px; background: var(--gp-subtle); border-left: 3px solid var(--gp-muted); }
-.gp-note.is-notmet { background: var(--gp-bad-bg); border-left-color: var(--gp-bad); }
-.gp-note.is-waived { background: var(--gp-warn-bg); border-left-color: var(--gp-warn); }
-.gp-note.is-met { background: var(--gp-ok-bg); border-left-color: var(--gp-ok); }
+.gp-note { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; line-height: 18px; background: var(--gp-subtle); }
+.gp-note.is-notmet { background: var(--gp-bad-bg); }
+.gp-note.is-waived { background: var(--gp-warn-bg); }
+.gp-note.is-met { background: var(--gp-ok-bg); }
 .gp-note-label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); margin-bottom: 2px; }
 
 .gp-checks { display: flex; flex-direction: column; gap: 4px; }
