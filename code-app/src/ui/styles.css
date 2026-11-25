@@ -878,7 +878,11 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 .gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
 .gp-ms-check { flex: 1; min-width: 0; }
-.gp-ms-date { flex: none; min-width: 52px; text-align: right; }
+.gp-ms-date { flex: none; width: 56px; font-variant-numeric: tabular-nums; }
+.gp-ms-date.is-late { color: var(--gp-bad); font-weight: 600; }
+.gp-ms-ro { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; font-size: 14px; color: var(--gp-text); }
+.gp-ms-ro > svg { flex: none; color: var(--gp-muted); }
+.gp-ms-ro > .gp-ms-ro-done { color: var(--gp-ok); }
 .gp-ms-edit { display: flex; gap: 8px; flex: 1; align-items: center; }
 .gp-ms-edit .fui-Input:first-child { flex: 1; min-width: 0; }
 .gp-plan-ms .gp-crit-add .fui-Input[type="date"], .gp-plan-ms .gp-crit-add .fui-Input:nth-child(2) { flex: none; width: 150px; }
@@ -1083,6 +1087,10 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-summary-verdict { margin: 0; font-size: 13px; line-height: 19px; color: var(--gp-text2); }
 .gp-summary-lock { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gp-warn-strong); }
 .gp-sec-rule { border-top: 1px solid var(--gp-line); padding-top: 12px; }
+/* Decisions in the gate panel use the same pills as requirements (a word, not a coloured dot). */
+.gp-trail-pills li { border-left: 0; margin-left: 0; padding-left: 0; }
+.gp-trail-pills li::before { content: none; }
+.gp-trail-pills .gp-trail-head { align-items: center; }
 .gp-sec-rule > h3 { margin-top: 0; }
 .gp-panel-foot { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 0 -24px; padding: 12px 24px; background: var(--gp-surface); border-top: 1px solid var(--gp-line); }
@@ -1113,8 +1121,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-req-doc > svg { flex: none; }
 .gp-req-cta.fui-Button { min-width: 0; height: 22px; padding: 0; font-weight: 600; color: var(--colorBrandForegroundLink); }
 .gp-req-cta.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); text-decoration: underline; }
-.gp-req-checkcount { font-size: 13px; font-variant-numeric: tabular-nums; }
+.gp-req-checkcount { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .gp-req-review { display: flex; gap: 6px; margin: 8px 0 0 82px; }
+.gp-req-left { align-self: center; font-size: 13px; color: var(--gp-text2); font-variant-numeric: tabular-nums; }
 .gp-req-side { display: flex; align-items: center; gap: 2px; flex: none; min-height: 24px; }
 .gp-req-side .gp-assign { margin: 0; max-width: 150px; }
 .gp-req-side .gp-assign .fui-Button__content, .gp-req-side .gp-assign { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

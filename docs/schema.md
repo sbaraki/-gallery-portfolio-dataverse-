@@ -130,10 +130,11 @@ delivered" — and is reviewed against its checklist (`muse_requirementcriterion
 ```
 Open ──submit (team)──▶ Submitted ──accept (admin)──▶ Met
   ▲                        └──return (admin)──▶ Not met ──resubmit──▶ Submitted
-  └────────────── reopen (admin) ◀── Met · Waived · Not met          Waive (admin, with a reason) from any open state
+  └────────────── reopen (admin) ◀── Met · Waived                    Waive (admin, with a reason) from any open state
 ```
 
-- Accept needs every checklist item Met or Not applicable (no checklist: the reviewer's judgement). Return needs an
+- Only a submission is accepted or returned; anything settled without its deliverable is waived (with a reason).
+  Accept needs every checklist item Met or Not applicable (no checklist: the reviewer's judgement). Return needs an
   item marked Not met, or a note. Met/Waived freezes the checklist until reopened; a decided gate freezes everything.
 - The gate counts requirements, not checklist items: readiness = (met + waived) / total; Submitted is still open (it holds the
   gate until reviewed, and the gate says "N awaiting review").

@@ -52,10 +52,12 @@ test("accept: only when everything on the checklist is met or not applicable; re
   assert.equal(after(r, ok).status, CriterionStatus.Met);
   assert.equal(after(r, ok).reviewedBy, "Chair");
   assert.equal(after(r, ok).reviewedOn, TODAY);
-  const old = req(CriterionStatus.NotMet, { evidence: "Scale missing" });
+  const old = req(CriterionStatus.Submitted, { evidence: "Scale missing" });
   assert.equal(after(old, must(reviewRequirement(gate, old, [], { outcome: "accept" }, "Chair", TODAY))).evidence, undefined, "a return note doesn't outlive acceptance");
-  // Without a checklist the reviewer's judgement is enough — and an admin may accept work that was never submitted here.
-  must(reviewRequirement(gate, req(), [], { outcome: "accept" }, "Chair", TODAY));
+  // Without a checklist the reviewer's judgement is enough; work that was never submitted is waived, not accepted.
+  must(reviewRequirement(gate, r, [], { outcome: "accept" }, "Chair", TODAY));
+  refused(reviewRequirement(gate, req(), [], { outcome: "accept" }, "Chair", TODAY), /hasn't been submitted/);
+  refused(reviewRequirement(gate, req(CriterionStatus.NotMet), [], { outcome: "accept" }, "Chair", TODAY), /hasn't been submitted/);
   refused(reviewRequirement(gate, r, [chk("a", CheckStatus.Open)], { outcome: "return" }, "Chair", TODAY), /Say what's missing/);
   const back = must(reviewRequirement(gate, r, [chk("a", CheckStatus.NotMet)], { outcome: "return" }, "Chair", TODAY));
   assert.equal(after(r, back).status, CriterionStatus.NotMet);
@@ -104,6 +106,8 @@ test("who can do what: the team submits; admins review, shape and reopen; nothin
   assert.equal(requirementActions(gate, req(), outsider).submit, false);
   assert.deepEqual(requirementActions(gate, req(CriterionStatus.Submitted), admin), { submit: true, accept: true, return: true, waive: true, reopen: false, shape: true, check: true });
   assert.deepEqual(requirementActions(gate, req(CriterionStatus.Met), admin), { submit: false, accept: false, return: false, waive: false, reopen: true, shape: false, check: false });
+  // Open or returned: the team (re)submits; the reviewer can only waive or shape it.
+  assert.deepEqual(requirementActions(gate, req(CriterionStatus.NotMet), admin), { submit: true, accept: false, return: false, waive: true, reopen: false, shape: true, check: true });
   assert.ok(Object.values(requirementActions(decided, req(CriterionStatus.Submitted), admin)).every((v) => !v));
 });
 

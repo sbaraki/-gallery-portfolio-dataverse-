@@ -4,7 +4,7 @@
 import { Button, Tooltip } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { DECIDED_LABEL } from "../domain/choices.ts";
+import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { Fact, GateStateBadge, gateTitle } from "./bits.tsx";
@@ -33,8 +33,8 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
-      <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} />
-
+      <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined}
+        reason={a.state === "hold" || a.state === "failed" || a.state === "conditional" ? trail[0]?.rationale : undefined} />
 
       <dl className="gp-facts">
         <Fact label={t.dateLabel}>
@@ -55,7 +55,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
       <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">Requirements {a.total > 0 && <span className="gp-count">{a.met + a.waived} of {a.total} met</span>}</h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} />
+        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} />
       </section>
 
       {showMilestones && (
@@ -69,11 +69,11 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         <h3 id="gp-sec-dec">Decisions</h3>
         {!trail.length && <p className="gp-reqs-empty">None yet.</p>}
         {trail.length > 0 && (
-          <ol className="gp-trail">
+          <ol className="gp-trail gp-trail-pills">
             {trail.map((d) => (
-              <li key={d.id} className={"is-" + (d.decision ?? 0)}>
+              <li key={d.id}>
                 <span className="gp-trail-head">
-                  <b>{DECIDED_LABEL[d.decision ?? 0] ?? "Decision"}</b>
+                  <span className={"gp-pill " + decisionPill(d.decision)}>{DECIDED_LABEL[d.decision ?? 0] ?? "Decision"}</span>
                   <span className="gp-muted">{fmtDay(d.date)}{d.by ? ` · ${d.by}` : ""}</span>
                 </span>
                 {d.rationale && <span className="gp-trail-why">{d.rationale}</span>}
@@ -90,7 +90,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
               {a.open ? "Change decision" : "Close Gate"}
             </Button>
           </Tooltip>
-          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
+          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit Gate</Button>
         </div>
       )}
       {editing && <GateForm ctx={ctx} gate={g} onCancel={() => setEditing(false)} />}
@@ -98,16 +98,22 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   );
 }
 
-/** Where the gate stands: its state and when, plus a sentence only when it adds something the counts below don't. */
-function GateSummary({ a, when, locked }: { a: GateAssessment; when: string; locked?: string }) {
-  const say = a.open || a.state === "failed" ||(a.total > 0 && !a.blockers.length);
+/** Pill colour for a recorded decision: passed, passed with conditions, on hold / sent back. */
+const decisionPill = (d?: number) => d === GateDecisionValue.Approved ? "is-ok" : d === GateDecisionValue.Conditional ? "is-warn"
+  : d === GateDecisionValue.Hold || d === GateDecisionValue.Recycle ? "is-bad" : "is-neutral";
+
+/** Where the gate stands: its state and when, then the one sentence that matters — why it is held, sent back or
+ *  conditional (the latest decision's reason), or the verdict when it adds something the counts below don't. */
+function GateSummary({ a, when, locked, reason }: { a: GateAssessment; when: string; locked?: string; reason?: string }) {
+  const say = a.open || a.state === "failed" || (a.total > 0 && !a.blockers.length);
+  const line = reason?.trim() || (say ? a.detail : undefined);
   return (
     <div className="gp-summary">
       <div className="gp-summary-top">
         <GateStateBadge a={a} />
         <span className={"gp-summary-when is-" + a.state}>{when}</span>
       </div>
-      {say && <p className="gp-summary-verdict">{a.detail}</p>}
+      {line && <p className="gp-summary-verdict">{line}</p>}
       {locked && <p className="gp-summary-lock"><LockClosed16Regular aria-hidden="true" /> Waits on {locked}</p>}
     </div>
   );

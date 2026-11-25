@@ -3,15 +3,16 @@
  *  wording, ordering, removing).
  *
  *  Layout: one quiet row per requirement — status, name, owner — and under the name one line: the document (or the
- *  button to submit it), the checklist count, and Accept / Return while it waits on a reviewer. Everything rarer
- *  (waive, reopen, describe, checklist items, rename, order, remove) sits in the row's ⋯ menu. */
+ *  button to submit it), who reviewed it and when, and the checklist count. Accept / Return sit under a submission's
+ *  checklist. Everything rarer (waive, reopen, describe, checklist items, rename, remove; order on the Plan tab) sits
+ *  in the row's ⋯ menu. */
 import { Button, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowDown16Regular, ArrowUp16Regular, Checkmark12Filled, Checkmark16Regular, CheckmarkCircle16Filled, Circle16Regular,
-  Delete16Regular, Dismiss12Filled, DismissCircle16Filled, Document16Regular, DocumentArrowUp16Regular, Edit16Regular, MoreHorizontal16Regular,
-  Note16Regular, Subtract12Filled, SubtractCircle16Filled
+  Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, Checkmark12Filled, Checkmark16Regular, CheckmarkCircle16Filled,
+  ChevronDown12Regular, ChevronRight12Regular, Circle16Regular, Delete16Regular, Dismiss12Filled, DismissCircle16Filled, Document16Regular,
+  DocumentArrowUp16Regular, Edit16Regular, MoreHorizontal16Regular, Note16Regular, Subtract12Filled, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { CHECK_LABEL, CheckStatus, CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
@@ -32,8 +33,10 @@ export const myName = (ctx: Ctx): string | undefined => ctx.user ?? ctx.me.name 
 export const isMineToDeliver = (r: GateRequirement, me: string | undefined) =>
   !isSettled(r) && r.status !== CriterionStatus.Submitted && same(r.assignee, me);
 
-export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
+export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true }: {
   ctx: Ctx; gate: Gate; criteria: GateRequirement[]; admin: boolean; decided: boolean; run: Run;
+  /** Offer Move up / Move down (the Plan tab); the gate panel leaves ordering to it. */
+  reorder?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
@@ -51,7 +54,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
         <ul className="gp-req-list">
           {criteria.map((c, i) => (
             <RequirementRow key={c.id} ctx={ctx} gate={gate} r={c} first={i === 0} last={i === criteria.length - 1} all={criteria}
-              admin={admin} editable={editable} team={team} run={run} />
+              admin={admin} editable={editable} reorder={reorder} team={team} run={run} />
           ))}
         </ul>
       )}
@@ -71,9 +74,9 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
 /** The inline form a row is showing, if any. */
 type Mode = { kind: "submit" | "return" | "waive" | "describe" | "rename"; text: string };
 
-function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, team, run }: {
+function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, run }: {
   ctx: Ctx; gate: Gate; r: GateRequirement; first: boolean; last: boolean; all: GateRequirement[];
-  admin: boolean; editable: boolean; team: string[]; run: Run;
+  admin: boolean; editable: boolean; reorder: boolean; team: string[]; run: Run;
 }) {
   const checks = checksOf(r, ctx.data.acceptanceCriteria);
   const p = requirementProgress(checks);
@@ -90,13 +93,14 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, team,
     if (out.ok) setMode(undefined);
   };
   const accept = () => run(`${r.name} accepted`, reviewRequirement(gate, r, checks, { outcome: "accept" }, by, ctx.today));
-  const acceptHint = p.complete ? undefined : `Checklist: ${p.done} of ${p.total}`;
   // Members (and admins on someone else's open item) submit; a reviewer looking at a submission reviews it instead.
   const canSubmit = act.submit && !(admin && inReview);
   const submitLabel = status === CriterionStatus.NotMet ? "Resubmit" : inReview ? "Change link" : "Submit for review";
   // The one line under the name: why it was returned or waived, or what the deliverable is.
   const note = status === CriterionStatus.NotMet || status === CriterionStatus.Waived ? r.evidence : status === CriterionStatus.Pending ? r.description : undefined;
-  const when = inReview && r.submittedOn ? fmtDay(r.submittedOn, true) + (r.submittedBy && !same(r.submittedBy, r.assignee) ? ` · ${r.submittedBy}` : "") : undefined;
+  // Who and when, beside the document: the submission while it waits; the review once it's settled.
+  const stamp = (on?: string, who?: string) => on ? fmtDay(on, true) + (who && !same(who, r.assignee) ? ` · ${who}` : "") : undefined;
+  const when = inReview ? stamp(r.submittedOn, r.submittedBy) : isSettled(r) ? stamp(r.reviewedOn, r.reviewedBy) : undefined;
 
   const submit = (text: string) => done(`${r.name} submitted`, submitRequirement(gate, r, { documentUrl: text }, by, ctx.today), "member");
   const onForm = () => {
@@ -140,7 +144,8 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, team,
               {when && <span className="gp-muted">{when}</span>}
               {checks.length > 0 && (
                 <button type="button" className="gp-link-btn gp-req-checkcount" aria-expanded={showChecks} onClick={() => setShowChecks((v) => !v)}>
-                  Checklist {p.done}/{p.total}
+                  {showChecks ? <ChevronDown12Regular aria-hidden="true" /> : <ChevronRight12Regular aria-hidden="true" />}
+                  Checklist {p.done} of {p.total}
                 </button>
               )}
             </span>
@@ -151,16 +156,15 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, team,
             onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
           {editable && (
             <MoreMenu what={r.name}>
-              {act.accept && !inReview && <MenuItem icon={<Checkmark16Regular />} disabled={!p.complete} onClick={accept}>Accept</MenuItem>}
-              {act.waive && <MenuItem onClick={() => setMode({ kind: "waive", text: "" })}>Waive</MenuItem>}
-              {act.reopen && <MenuItem onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r))}>Reopen</MenuItem>}
-              {(act.accept || act.waive || act.reopen) && <MenuDivider />}
+              {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setMode({ kind: "waive", text: "" })}>Waive</MenuItem>}
+              {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r))}>Reopen</MenuItem>}
+              {(act.waive || act.reopen) && <MenuDivider />}
               <MenuItem icon={<Edit16Regular />} onClick={() => setMode({ kind: "rename", text: r.name })}>Rename</MenuItem>
               {!isSettled(r) && <MenuItem icon={<Note16Regular />} onClick={() => setMode({ kind: "describe", text: r.description ?? "" })}>Description</MenuItem>}
               {act.shape && <MenuItem icon={<Add16Regular />} onClick={() => { setShowChecks(true); setAddingCheck(true); }}>Checklist item</MenuItem>}
-              <MenuDivider />
-              <MenuItem icon={<ArrowUp16Regular />} disabled={first} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>
-              <MenuItem icon={<ArrowDown16Regular />} disabled={last} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>
+              {reorder && <MenuDivider />}
+              {reorder && <MenuItem icon={<ArrowUp16Regular />} disabled={first} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
+              {reorder && <MenuItem icon={<ArrowDown16Regular />} disabled={last} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
               <MenuDivider />
               <MenuItem icon={<Delete16Regular />} onClick={() => run(`Requirement removed from ${gateName(gate)}`, removeCriterion(gate, r, ctx.data.acceptanceCriteria))}>Remove</MenuItem>
             </MoreMenu>
@@ -174,10 +178,10 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, team,
       {/* The reviewer goes through the checklist, then decides: the decision sits under it. */}
       {admin && inReview && act.accept && !mode && (
         <div className="gp-req-review">
-          <Tooltip content={acceptHint ?? "Accept"} relationship="description">
-            <Button size="small" appearance="primary" icon={<Checkmark16Regular />} disabledFocusable={!p.complete} onClick={accept}>Accept</Button>
-          </Tooltip>
+          <Button size="small" appearance="primary" icon={<Checkmark16Regular />} onClick={accept}
+            aria-describedby={p.complete ? undefined : `req-left-${r.id}`}>Accept</Button>
           <Button size="small" onClick={() => setMode({ kind: "return", text: "" })}>Return</Button>
+          {!p.complete && <span className="gp-req-left" id={`req-left-${r.id}`}>{p.done} of {p.total} checked</span>}
         </div>
       )}
     </li>
@@ -284,13 +288,24 @@ const TOGGLES = [
 
 /** Met / Not met / N/A in one click each, as a radio group; the chosen one is filled. Clicking it again clears it. */
 function CheckToggle({ c, onSet }: { c: AcceptanceCriterion; onSet(s: number): void }) {
+  // One tab stop per item (the chosen option, else the first); arrow keys move between the three and pick.
+  const current = Math.max(0, TOGGLES.findIndex((t) => t.s === c.status));
+  const onKey = (e: KeyboardEvent<HTMLSpanElement>) => {
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = (current + step + TOGGLES.length) % TOGGLES.length;
+    onSet(TOGGLES[next].s);
+    e.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")[next]?.focus();
+  };
   return (
-    <span className="gp-check-toggle" role="radiogroup" aria-label={c.name}>
-      {TOGGLES.map((t) => {
+    <span className="gp-check-toggle" role="radiogroup" aria-label={c.name} onKeyDown={onKey}>
+      {TOGGLES.map((t, i) => {
         const on = c.status === t.s;
         return (
           <Tooltip key={t.s} content={t.label} relationship="label">
-            <button type="button" role="radio" aria-checked={on} className={"gp-ct is-" + checkClass(t.s) + (on ? " is-on" : "")} onClick={() => onSet(t.s)}>
+            <button type="button" role="radio" aria-checked={on} tabIndex={i === current ? 0 : -1}
+              className={"gp-ct is-" + checkClass(t.s) + (on ? " is-on" : "")} onClick={() => onSet(t.s)}>
               {t.icon}
             </button>
           </Tooltip>

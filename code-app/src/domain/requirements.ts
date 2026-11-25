@@ -80,10 +80,10 @@ export function requirementActions(gate: Gate, r: GateRequirement, who: { admin:
   const review = open && who.admin;
   return {
     submit: team && (s === CriterionStatus.Pending || s === CriterionStatus.NotMet || s === CriterionStatus.Submitted),
-    accept: review && !isSettled(r),
+    accept: review && s === CriterionStatus.Submitted,
     return: review && s === CriterionStatus.Submitted,
     waive: review && !isSettled(r),
-    reopen: review && s !== CriterionStatus.Pending && s !== CriterionStatus.Submitted,
+    reopen: review && isSettled(r),
     shape: review && !isSettled(r),
     check: review && !isSettled(r)
   };
@@ -118,19 +118,20 @@ export function submitRequirement(gate: Gate, r: GateRequirement, input: { docum
   return ok([patch(r, set)], [], [`${r.name} ${resubmit ? "resubmitted" : "submitted"} for review.`]);
 }
 
-/** The reviewer's verdict: accept (every criterion met or not applicable) or return (with a reason). */
+/** The reviewer's verdict on a submission: accept (every checklist item met or not applicable) or return (with a
+ *  reason). Only submitted work is reviewed; settling anything else without its deliverable is a waiver. */
 export function reviewRequirement(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[],
   input: { outcome: "accept" | "return"; note?: string }, by: string, today: ISODay): Outcome {
   if (isDecided(gate)) return no(frozenGate(gate));
   if (isSettled(r)) return no(`${r.name} is already settled. Reopen it first.`);
   const p = requirementProgress(checks);
   const note = input.note?.trim() || undefined;
+  if (statusOf(r) !== CriterionStatus.Submitted) return no(`${r.name} hasn't been submitted. Waive it instead, with a reason.`);
   if (input.outcome === "accept") {
     if (p.notMet) return no(`${p.notMet} ${p.notMet === 1 ? "item on the checklist isn't" : "items on the checklist aren't"} met. Return it, or recheck.`);
     if (p.open) return no(`Go through the checklist first: ${p.open} still open.`);
     return ok([patch(r, { status: CriterionStatus.Met, reviewedOn: today, reviewedBy: by || undefined, evidence: note })], [], [`${r.name} accepted.`]);
   }
-  if (statusOf(r) !== CriterionStatus.Submitted) return no(`${r.name} hasn't been submitted.`);
   if (!p.notMet && !note) return no("Say what's missing: mark a checklist item Not met, or add a note.");
   return ok([patch(r, { status: CriterionStatus.NotMet, reviewedOn: today, reviewedBy: by || undefined, evidence: note })], [], [`${r.name} returned.`]);
 }

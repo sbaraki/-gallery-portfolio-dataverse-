@@ -4,7 +4,7 @@ import {
   Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
+  Add16Regular, Add20Regular, CheckmarkCircle16Filled, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { useState } from "react";
 import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
@@ -233,11 +233,19 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
           </li>
         ) : (
           <li key={m.id} className={isMilestoneDone(m) ? "is-done" : undefined}>
-            <Checkbox className="gp-ms-check" checked={isMilestoneDone(m)} disabled={!canTick} label={m.name}
-              onChange={(_, d) => run(`${m.name}: ${d.checked ? "done" : "reopened"}`, setMilestoneDone(m, !!d.checked), "member")} />
+            {canTick ? (
+              <Checkbox className="gp-ms-check" checked={isMilestoneDone(m)} label={m.name}
+                onChange={(_, d) => run(`${m.name}: ${d.checked ? "done" : "reopened"}`, setMilestoneDone(m, !!d.checked), "member")} />
+            ) : (
+              // Read-only: plain text with a status glyph, not a greyed-out checkbox.
+              <span className="gp-ms-check gp-ms-ro">
+                {isMilestoneDone(m) ? <CheckmarkCircle16Filled className="gp-ms-ro-done" aria-label="Done" /> : <Circle16Regular aria-label="Not done" />}
+                {m.name}
+              </span>
+            )}
             <AssignMenu value={m.assignee} team={team} canAssign={canTick} what={m.name}
               onAssign={(who) => run(who ? `${m.name} assigned to ${who}` : `${m.name} unassigned`, assignMilestone(m, team, who), "member")} />
-            <span className="gp-muted gp-small gp-ms-date">{m.date ? fmtDay(m.date, true) : "No date"}</span>
+            <span className={"gp-muted gp-small gp-ms-date" + (!isMilestoneDone(m) && m.date && m.date < ctx.today ? " is-late" : "")}>{m.date ? fmtDay(m.date, true) : "No date"}</span>
             {admin && (
               <span className="gp-crit-tools">
                 <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })} /></Tooltip>
