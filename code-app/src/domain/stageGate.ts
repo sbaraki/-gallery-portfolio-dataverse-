@@ -34,6 +34,8 @@ export interface GateAssessment {
   /** Passed or Conditional go: the next phase may start. */
   open: boolean;
   met: number; waived: number; notMet: number; pending: number; total: number;
+  /** Of the pending: submitted and awaiting review. */
+  submitted: number;
   /** Met + waived as a share of the criteria; the stored readiness when the gate has no criteria rows. */
   readiness: number;
   /** Criteria still holding the gate (not met first, then pending). */
@@ -74,7 +76,8 @@ export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: Gat
   const latest = sortDecisions(decisions)[0];
   const daysToDecision = gate.due ? daysBetween(today, gate.due) : undefined;
   const blockers = [...notMetList, ...pendingList];
-  const base = { met, waived, notMet: notMetList.length, pending: pendingList.length, total, readiness, blockers, criteria: c, daysToDecision, latest };
+  const submitted = pendingList.filter((x) => x.status === CriterionStatus.Submitted).length;
+  const base = { met, waived, notMet: notMetList.length, pending: pendingList.length, submitted, total, readiness, blockers, criteria: c, daysToDecision, latest };
 
   if (gate.status === GateStatus.Passed) {
     const conditional = gate.decision === GateDecisionValue.Conditional;
@@ -158,9 +161,13 @@ export function gateCardLines(a: Pick<GateAssessment, "blockers" | "criteria">, 
 }
 
 /** "Blocked" only when a criterion has failed; criteria that simply aren't settled yet are "pending". */
-function blockerText(a: { notMet: number; pending: number }): string {
-  if (a.notMet) return `Blocked: ${a.notMet} not met${a.pending ? `, ${a.pending} open` : ""}.`;
-  if (a.pending) return `${a.pending} requirement${a.pending === 1 ? "" : "s"} open.`;
+function blockerText(a: { notMet: number; pending: number; submitted?: number }): string {
+  const sub = a.submitted ?? 0;
+  const review = sub ? `${sub} awaiting review` : "";
+  const open = a.pending - sub;
+  if (a.notMet) return `Blocked: ${[`${a.notMet} not met`, open ? `${open} open` : "", review].filter(Boolean).join(", ")}.`;
+  if (open) return `${open} requirement${open === 1 ? "" : "s"} open${review ? `, ${review}` : ""}.`;
+  if (sub) return `${sub} requirement${sub === 1 ? "" : "s"} awaiting review.`;
   return "Ready to decide.";
 }
 

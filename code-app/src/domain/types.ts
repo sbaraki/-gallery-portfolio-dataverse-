@@ -35,10 +35,28 @@ export interface Gate {
   decisionBy?: string; forum?: string; criteriaNote?: string;
 }
 
+/** A gate requirement (the `muse_gatecriterion` table; the name predates requirements having criteria): a deliverable
+ *  such as "Final design documentation", submitted by the team and reviewed against its acceptance criteria.
+ *  Rules: domain/requirements.ts. */
 export interface GateCriterion {
-  id: string; name: string; gateId: string; sequence?: number; status?: number; evidence?: string;
+  id: string; name: string; gateId: string; sequence?: number; status?: number;
+  /** The reviewer's note: why it was returned or waived, or what was accepted. */
+  evidence?: string;
   /** The project team member responsible for meeting it (display name from the environment directory). */
   assignee?: string;
+  /** What the deliverable is. */
+  description?: string;
+  /** Link to the submitted deliverable (normally in the project's SharePoint library). */
+  documentUrl?: string;
+  submittedOn?: ISODay; submittedBy?: string;
+  reviewedOn?: ISODay; reviewedBy?: string;
+}
+export type GateRequirement = GateCriterion;
+
+/** One thing a requirement's deliverable must include to be accepted (the `muse_requirementcriterion` table),
+ *  checked off by the reviewer (CheckStatus). */
+export interface AcceptanceCriterion {
+  id: string; name: string; requirementId: string; sequence?: number; status?: number; note?: string;
 }
 
 export interface GateDecision {
@@ -147,6 +165,7 @@ export interface Portfolio {
   projects: Project[];
   gates: Gate[];
   gateCriteria: GateCriterion[];
+  acceptanceCriteria: AcceptanceCriterion[];
   gateDecisions: GateDecision[];
   raidItems: RaidItem[];
   expenses: Expense[];
@@ -159,7 +178,7 @@ export interface Portfolio {
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings"
+  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

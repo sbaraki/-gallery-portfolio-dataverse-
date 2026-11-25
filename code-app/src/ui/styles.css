@@ -422,6 +422,7 @@ body { background: #faf9f8; }
 .gp-pill.is-warn { background: var(--gp-warn-bg); color: var(--colorStatusWarningForeground3, var(--gp-warn)); box-shadow: inset 0 0 0 1px var(--colorStatusWarningBorder1); }
 .gp-pill.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); box-shadow: inset 0 0 0 1px var(--colorStatusDangerBorder1); }
 .gp-pill.is-neutral { background: var(--gp-subtle); color: var(--gp-text2); }
+.gp-pill.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); }
 .gp-pill.is-perm { background: var(--gp-subtle); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line); }
 
 /* ----------------------------------------------------------------- status */
@@ -1068,3 +1069,29 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-card.is-selected, .gp-chip.is-selected, .gp-gatebtn.is-selected { border-color: Highlight; outline: 2px solid Highlight; }
   .gp-pill, .gp-stage, .gp-tabcount, .gp-assignee { border: 1px solid CanvasText; }
 }
+
+/* Gate requirements (Requirements.tsx): each a deliverable that opens to its document, acceptance criteria and the
+   next action. The row keeps the old requirement row's shape; the body indents under the name. */
+.gp-plan-crit li.gp-req { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-width: 760px; }
+.gp-req-row { display: flex; align-items: flex-start; gap: 6px; min-height: 28px; }
+.gp-req-row > .gp-pill { margin-top: 4px; }
+.gp-req-twisty.fui-Button { min-width: 24px; width: 24px; padding: 0; margin-top: 2px; flex: none; }
+.gp-req-name { all: unset; cursor: pointer; font-weight: 600; }
+.gp-req-name:hover { text-decoration: underline; }
+.gp-req-name:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-plan-crit li.gp-req:hover > .gp-req-row .gp-crit-tools, .gp-plan-crit li.gp-req > .gp-req-row:focus-within .gp-crit-tools { opacity: 1; }
+.gp-req-body { margin: 4px 0 10px 30px; padding: 8px 12px; border-left: 2px solid var(--gp-line); display: flex; flex-direction: column; gap: 8px; }
+.gp-req-desc { margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gp-req-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; font-size: 13px; }
+.gp-req-facts dt { color: var(--gp-muted); }
+.gp-req-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.gp-req-doc { display: inline-flex; align-items: center; gap: 4px; color: var(--colorBrandForegroundLink); }
+.gp-checks h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--gp-text2); text-transform: none; }
+.gp-checks ul { gap: 2px; }
+.gp-plan-crit .gp-checks li { min-height: 26px; }
+.gp-check-status.fui-Dropdown { min-width: 96px; width: 96px; }
+.gp-req-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.gp-req-form { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
+.gp-req-form > .fui-Input, .gp-req-form > .fui-Textarea { flex: 1 1 260px; min-width: 0; }
+.gp-req-form-btns { display: flex; gap: 6px; }
+@media (max-width: 600px) { .gp-req-body { margin-left: 8px; padding: 6px 8px; } }

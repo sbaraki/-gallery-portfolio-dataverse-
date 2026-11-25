@@ -72,6 +72,11 @@
           "logicalName": "muse_gatecriterion",
           "isHidden": false
         },
+        "muse_requirementcriterions": {
+          "entitySetName": "muse_requirementcriterions",
+          "logicalName": "muse_requirementcriterion",
+          "isHidden": false
+        },
         "muse_gatedecisionlogs": {
           "entitySetName": "muse_gatedecisionlogs",
           "logicalName": "muse_gatedecisionlog",

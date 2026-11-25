@@ -714,7 +714,7 @@
       "due": "2026-10-30",
       "status": 100000001,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated (fail, Fabricator slipped two weeks; motifs in production.) · Lighting fixtures delivered (pass) · Environmental readings in range (pending)"
+      "criteriaNote": "Casework fabricated (fail, Fabricator slipped two weeks; motifs in production.) · Lighting fixtures delivered (pass) · Environmental readings in range (pending) · Final design documentation delivered (pending)"
     },
     {
       "id": "gate-sga-g4",
@@ -764,7 +764,7 @@
       "due": "2027-02-26",
       "status": 100000000,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Fit-out phase 1 complete (pending) · Visible storage cases loaded (pending) · Visitor route signed off (pending)"
+      "criteriaNote": "Fit-out phase 1 complete (pending) · Visible storage cases loaded (pending) · Visitor route signed off (pending) · Final design documentation delivered (pending)"
     },
     {
       "id": "gate-vis-g4",
@@ -1127,6 +1127,27 @@
       "status": 100000000
     },
     {
+      "id": "cr-sga-g3-4",
+      "name": "Final design documentation delivered",
+      "gateId": "gate-sga-g3",
+      "sequence": 4,
+      "status": 100000004,
+      "assignee": "Elena Ortiz",
+      "description": "The design package the fabricator and installers build from.",
+      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/Final-design-package.pdf",
+      "submittedOn": "2026-11-20",
+      "submittedBy": "Elena Ortiz"
+    },
+    {
+      "id": "cr-vis-g3-4",
+      "name": "Final design documentation delivered",
+      "gateId": "gate-vis-g3",
+      "sequence": 4,
+      "status": 100000000,
+      "assignee": "Tom Nakamura",
+      "description": "The design package the fabricator and installers build from."
+    },
+    {
       "id": "cr-vis-g4-1",
       "name": "Environmental plant commissioned",
       "gateId": "gate-vis-g4",
@@ -1139,6 +1160,93 @@
       "gateId": "gate-vis-g4",
       "sequence": 2,
       "status": 100000000
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "ac-sga-g3-4-1",
+      "name": "Floor plan and elevations at 1:50",
+      "requirementId": "cr-sga-g3-4",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "ac-sga-g3-4-2",
+      "name": "Case layouts with object numbers",
+      "requirementId": "cr-sga-g3-4",
+      "sequence": 2,
+      "status": 100000001
+    },
+    {
+      "id": "ac-sga-g3-4-3",
+      "name": "Graphics and label schedule",
+      "requirementId": "cr-sga-g3-4",
+      "sequence": 3,
+      "status": 100000000
+    },
+    {
+      "id": "ac-sga-g3-4-4",
+      "name": "Lighting design with lux levels for works on paper",
+      "requirementId": "cr-sga-g3-4",
+      "sequence": 4,
+      "status": 100000000
+    },
+    {
+      "id": "ac-sga-g3-4-5",
+      "name": "Barrier-free design review",
+      "requirementId": "cr-sga-g3-4",
+      "sequence": 5,
+      "status": 100000000
+    },
+    {
+      "id": "ac-vis-g3-4-1",
+      "name": "Floor plan and elevations at 1:50",
+      "requirementId": "cr-vis-g3-4",
+      "sequence": 1,
+      "status": 100000000
+    },
+    {
+      "id": "ac-vis-g3-4-2",
+      "name": "Case layouts with object numbers",
+      "requirementId": "cr-vis-g3-4",
+      "sequence": 2,
+      "status": 100000000
+    },
+    {
+      "id": "ac-vis-g3-4-3",
+      "name": "Graphics and label schedule",
+      "requirementId": "cr-vis-g3-4",
+      "sequence": 3,
+      "status": 100000000
+    },
+    {
+      "id": "ac-vis-g3-4-4",
+      "name": "Barrier-free design review",
+      "requirementId": "cr-vis-g3-4",
+      "sequence": 4,
+      "status": 100000000
+    },
+    {
+      "id": "ac-408-g4-3-1",
+      "name": "Maintenance schedule for every AV unit",
+      "requirementId": "cr-408-g4-3",
+      "sequence": 1,
+      "status": 100000001
+    },
+    {
+      "id": "ac-408-g4-3-2",
+      "name": "Spare parts list",
+      "requirementId": "cr-408-g4-3",
+      "sequence": 2,
+      "status": 100000002,
+      "note": "Sections 3–4 outstanding."
+    },
+    {
+      "id": "ac-408-g4-3-3",
+      "name": "Supplier contacts and warranties",
+      "requirementId": "cr-408-g4-3",
+      "sequence": 3,
+      "status": 100000001
     }
   ],
   "gateDecisions": [

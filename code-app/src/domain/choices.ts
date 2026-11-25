@@ -3,7 +3,10 @@
 export const RecordStatus = { NotStarted: 100000000, InProgress: 100000001, AtRisk: 100000002, Complete: 100000003, Upcoming: 100000004 } as const;
 export const GateStatus = { Upcoming: 100000000, InReview: 100000001, Passed: 100000002, Failed: 100000003 } as const;
 export const GateDecisionValue = { Approved: 100000000, Conditional: 100000001, Hold: 100000002, Recycle: 100000003 } as const;
-export const CriterionStatus = { Pending: 100000000, Met: 100000001, NotMet: 100000002, Waived: 100000003 } as const;
+/** A gate requirement's status (muse_criterionstatus). Submitted: the deliverable is in, awaiting review. */
+export const CriterionStatus = { Pending: 100000000, Met: 100000001, NotMet: 100000002, Waived: 100000003, Submitted: 100000004 } as const;
+/** One acceptance criterion's check, set by the reviewer (muse_checkstatus). */
+export const CheckStatus = { Open: 100000000, Met: 100000001, NotMet: 100000002, NotApplicable: 100000003 } as const;
 export const RaidStatus = { Open: 100000000, InProgress: 100000001, Closed: 100000002 } as const;
 export const RaidType = { Risk: 100000000, Action: 100000001, Issue: 100000002, Decision: 100000003 } as const;
 export const Priority = { High: 100000000, Medium: 100000001, Low: 100000002 } as const;
@@ -50,7 +53,11 @@ export const DECIDED_LABEL: Record<number, string> = {
   [GateDecisionValue.Hold]: "On hold", [GateDecisionValue.Recycle]: "Sent back"
 };
 export const CRITERION_LABEL: Record<number, string> = {
-  [CriterionStatus.Pending]: "Open", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met", [CriterionStatus.Waived]: "Waived"
+  [CriterionStatus.Pending]: "Open", [CriterionStatus.Submitted]: "Submitted", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met",
+  [CriterionStatus.Waived]: "Waived"
+};
+export const CHECK_LABEL: Record<number, string> = {
+  [CheckStatus.Open]: "Open", [CheckStatus.Met]: "Met", [CheckStatus.NotMet]: "Not met", [CheckStatus.NotApplicable]: "N/A"
 };
 
 /** Work is under way or done: what a locked phase may not be. */

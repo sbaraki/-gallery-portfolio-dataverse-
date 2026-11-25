@@ -112,7 +112,7 @@ What happens on approval:
 |---|---|---|
 | 2.1 | **Link each project to its library.** A `muse_documentlibraryurl` column; an admin picks from the site's libraries or pastes a URL. A **Files** link opens the library in SharePoint. Backfill the existing projects from the site's library list, confirmed by the owner. | Small |
 | 2.2 | **Files tab in the project.** Browse folders, see recently changed files first, open in Office Online, download and upload. It runs as the signed-in user, so SharePoint permissions apply. Anyone without access sees "You don't have access to this project's files" and a way to request it. | Medium |
-| 2.3 | **Link documents to the plan.** Pick library files as evidence on gate requirements and RAID items. The gate review lists them. | Medium |
+| 2.3 | **Link documents to the plan.** Pick library files as evidence on gate requirements and RAID items. The gate review lists them. (Started 2026-11-25: a requirement takes a pasted document link on submit; a library picker is still to do.) | Medium |
 | 2.4 | **Create the library for a new project** (admin action, run as the admin, who is a site owner): create it from a standard folder template, give it its own permissions, grant the project's people, and fill in 2.1. | Medium–large; spike the permission calls first |
 | 2.5 | Later: keep library permissions in step with project team changes (see `docs/security.md`). | Large |
 

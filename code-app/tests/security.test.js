@@ -16,10 +16,12 @@ test("both roles cover every table in the model", () => {
   for (const r of roles) assert.deepEqual(Object.keys(r.byTable).sort(), model.tables.map((t) => t.schemaName).sort(), r.name);
 });
 
-test("members change only project work: RAID, spending requests, expenses, milestones", () => {
+test("members change only project work: RAID, spending requests, expenses, milestones, requirement submissions", () => {
   const writable = Object.entries(role("member").byTable).filter(([, a]) => a.includes("Create") || a.includes("Write")).map(([t]) => t).sort();
-  assert.deepEqual(writable, ["muse_expense", "muse_expenseline", "muse_milestone", "muse_raiditem"]);
-  for (const t of ["muse_project", "muse_phase", "muse_gate", "muse_gatecriterion", "muse_gatedecisionlog", "muse_projectmember", "muse_location", "muse_gallery", "muse_keydate"]) {
+  assert.deepEqual(writable, ["muse_expense", "muse_expenseline", "muse_gatecriterion", "muse_milestone", "muse_raiditem"]);
+  // Submitting updates the requirement row; adding, removing or reviewing requirements stays with admins.
+  assert.deepEqual(role("member").byTable.muse_gatecriterion.sort(), ["Read", "Write"]);
+  for (const t of ["muse_project", "muse_phase", "muse_gate", "muse_requirementcriterion", "muse_gatedecisionlog", "muse_projectmember", "muse_location", "muse_gallery", "muse_keydate"]) {
     assert.deepEqual(role("member").byTable[t].filter((a) => a !== "Read" && a !== "AppendTo"), [], t + " is admin-only to change");
   }
 });

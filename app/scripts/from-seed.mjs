@@ -25,6 +25,7 @@ const out = {
   phases: [],
   gates: [],
   gateCriteria: [],
+  acceptanceCriteria: [],
   gateDecisions: [],
   raidItems: [],
   expenses: [],
@@ -64,7 +65,14 @@ for (const r of seed) {
     case "muse_gatecriterions":
       out.gateCriteria.push({
         id: r.tag, name: d.muse_name, gateId: ref(d["muse_GateId@odata.bind"]), sequence: n(d.muse_sequence),
-        status: n(d.muse_criterionstatus), evidence: s(d.muse_evidence)
+        status: n(d.muse_criterionstatus), evidence: s(d.muse_evidence), assignee: s(d.muse_assignee),
+        description: s(d.muse_description), documentUrl: s(d.muse_documenturl), submittedOn: s(d.muse_submittedon), submittedBy: s(d.muse_submittedby)
+      });
+      break;
+    case "muse_requirementcriterions":
+      out.acceptanceCriteria.push({
+        id: r.tag, name: d.muse_name, requirementId: ref(d["muse_RequirementId@odata.bind"]), sequence: n(d.muse_sequence),
+        status: n(d.muse_checkstatus), note: s(d.muse_note)
       });
       break;
     case "muse_gatedecisionlogs":

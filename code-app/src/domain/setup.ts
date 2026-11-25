@@ -22,6 +22,7 @@ import { addWorkdays, fmtDay, isISODay, isWorkday, nextWorkday, rollForward, wor
 import { byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
+import { checkRemovals, requirementRecords, type RequirementSpec } from "./requirements.ts";
 
 /* ------------------------------------------------------------- milestones */
 
@@ -126,7 +127,7 @@ export const defaultTypes = (projectType: number): number[] =>
 /* ------------------------------------------------------------ plan drafts */
 
 /** One phase of a plan about to be created. A template carries the gate's approver and requirements with it. */
-export interface PlanRow { type: number; name: string; start?: ISODay; end?: ISODay; approver?: string; requirements?: string[] }
+export interface PlanRow { type: number; name: string; start?: ISODay; end?: ISODay; approver?: string; requirements?: (RequirementSpec | string)[] }
 
 /** One phase of a plan to draft: its type, its name (the type's label when blank) and its usual length. */
 export interface DraftPhase { type: number; name?: string; days?: number }
@@ -323,16 +324,6 @@ function newGate(type: number, phaseName: string, projectId: string, phaseId: st
   };
 }
 
-/** A gate's requirements, as given (a template's): blank and repeated wording is skipped. */
-function requirementRecords(names: string[] | undefined, gateId: string, newId: NewId): NewRecord[] {
-  const seen = new Set<string>();
-  const list = (names ?? []).map((n) => n.trim()).filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
-  return list.map((name, i) => ({
-    collection: "gateCriteria" as const,
-    record: { id: newId("crit"), name, gateId, sequence: i + 1, status: CriterionStatus.Pending }
-  }));
-}
-
 /** The approver a project's gates already use: a new gate in the project starts with it. */
 export const projectApprover = (projectId: string, data: Pick<Portfolio, "gates">): string | undefined =>
   data.gates.find((g) => g.projectId === projectId && g.forum?.trim())?.forum;
@@ -421,8 +412,10 @@ export function removeProject(project: Project, data: Portfolio): Outcome {
   const gates = data.gates.filter((g) => g.projectId === project.id);
   const gateIds = new Set(gates.map((g) => g.id));
   const expenses = data.expenses.filter((e) => e.projectId === project.id);
+  const reqs = data.gateCriteria.filter((c) => gateIds.has(c.gateId));
   const removes: Removal[] = [
-    ...data.gateCriteria.filter((c) => gateIds.has(c.gateId)).map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
+    ...checkRemovals(new Set(reqs.map((c) => c.id)), data.acceptanceCriteria ?? []),
+    ...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
     ...gates.map((g) => ({ collection: "gates" as const, id: g.id })),
     ...data.milestones.filter((m) => data.phases.some((p) => p.id === m.phaseId && p.projectId === project.id)).map((m) => ({ collection: "milestones" as const, id: m.id })),
     ...data.phases.filter((p) => p.projectId === project.id).map((p) => ({ collection: "phases" as const, id: p.id })),
@@ -473,7 +466,7 @@ export function clearBaseline(project: Project, phases: Phase[]): Outcome {
 
 /* ----------------------------------------------------------------- phases */
 
-export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; requirements?: string[] }
+export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; requirements?: (RequirementSpec | string)[] }
 
 /**
  * Add a phase to a project, with its gate (and starting criteria). Any number of phases of a type may be added, each
@@ -567,7 +560,7 @@ export function renamePhase(phase: Phase, name: string): Outcome {
 }
 
 /** Remove a phase (with its gate and criteria) that has no history: nothing started, nothing decided. */
-export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones">>): Outcome {
+export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones" | "acceptanceCriteria">>): Outcome {
   if (isStartedStatus(phase.status)) return no(`${phase.name} has started.`);
   const gate = data.gates.find((g) => g.phaseId === phase.id && g.projectId === phase.projectId);
   if (gate && (gate.status === GateStatus.Passed || gate.status === GateStatus.Failed || data.gateDecisions.some((d) => d.gateId === gate.id))) {
@@ -575,7 +568,9 @@ export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateC
   }
   const removes: Removal[] = [];
   if (gate) {
-    removes.push(...data.gateCriteria.filter((c) => c.gateId === gate.id).map((c) => ({ collection: "gateCriteria" as const, id: c.id })));
+    const reqs = data.gateCriteria.filter((c) => c.gateId === gate.id);
+    removes.push(...checkRemovals(new Set(reqs.map((c) => c.id)), data.acceptanceCriteria ?? []));
+    removes.push(...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })));
     removes.push({ collection: "gates", id: gate.id });
   }
   removes.push(...(data.milestones ?? []).filter((m) => m.phaseId === phase.id).map((m) => ({ collection: "milestones" as const, id: m.id })));
@@ -634,9 +629,10 @@ export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCrit
   return ok([{ collection: "gateCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Requirement saved."]);
 }
 
-export function removeCriterion(gate: Gate, c: GateCriterion): Outcome {
+/** Remove a requirement, with its acceptance criteria (children first). */
+export function removeCriterion(gate: Gate, c: GateCriterion, checks: Pick<Portfolio, "acceptanceCriteria">["acceptanceCriteria"] = []): Outcome {
   if (decided(gate)) return no(frozen(gate));
-  return ok([], [], [`Requirement removed from ${gateName(gate)}.`], [{ collection: "gateCriteria", id: c.id }]);
+  return ok([], [], [`Requirement removed from ${gateName(gate)}.`], [...checkRemovals(new Set([c.id]), checks), { collection: "gateCriteria", id: c.id }]);
 }
 
 /** Move a criterion up or down the list (swaps sequence with its neighbour). */

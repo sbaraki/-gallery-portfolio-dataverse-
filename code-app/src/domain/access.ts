@@ -63,6 +63,7 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
       case "phases": case "gates": case "raidItems": case "expenses": case "projectMembers": return r.projectId as string | undefined;
       case "milestones": return parentOf("phases", byId("phases", r.phaseId));
       case "gateCriteria": case "gateDecisions": return parentOf("gates", byId("gates", r.gateId));
+      case "acceptanceCriteria": return parentOf("gateCriteria", byId("gateCriteria", r.requirementId));
       case "expenseLines": return parentOf("expenses", byId("expenses", r.expenseId));
       default: return undefined;
     }

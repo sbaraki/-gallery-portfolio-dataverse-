@@ -94,6 +94,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/stageGate.ts  stage-gate rules: gate assessment, locks, forecasts, cascade, decisions (pure, tested)
   src/domain/roadmap.ts    roadmap rows + time scale (pure)
   src/domain/setup.ts      create/shape projects, phase plans, gates, criteria, sites, galleries (pure, tested)
+  src/domain/requirements.ts  gate requirements: submit → review workflow, acceptance criteria (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/access.ts     roles, project teams, who may apply a change (pure, tested)
   src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
@@ -119,7 +120,7 @@ app/                       legacy standalone Gantt app, zero-dependency (see app
   scripts/                 serve.mjs (static server), from-seed.mjs, verify-app.mjs
   tests/                   node:test suites, no deps (incl. DOM stub smoke + real API server tests)
 flows/eo-reply-logger.json the EO reply logger cloud flow (clientdata) in the dataversepmo solution: docs/flows-spec.md
-schema/model.json          single source of truth for the Dataverse schema (14 choices, 15 tables, 18 rels)
+schema/model.json          single source of truth for the Dataverse schema (15 choices, 16 tables, 19 rels)
 schema/security.json       the two security roles' privileges (resolved and checked by scripts/security-plan.mjs)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md
 scripts/env.ps1            shared env resolution + PROD guards, dot-sourced by every ps1 script

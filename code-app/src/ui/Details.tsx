@@ -20,7 +20,8 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
 import { RaidForm } from "./forms.tsx";
-import { Criteria, Milestones, runner } from "./PlanTab.tsx";
+import { Milestones, runner } from "./PlanTab.tsx";
+import { Requirements } from "./Requirements.tsx";
 import { EditPhaseForm, GalleryForm, GateForm, ProjectDetailsForm } from "./setupForms.tsx";
 
 export interface DetailsProps {
@@ -125,7 +126,7 @@ function GateDetails({ ctx, ix, programmes, selection, today, canEdit, onSelect,
       <section className="gp-sec">
         <h3>Requirements <span className="gp-count">{a.total ? `${a.met + a.waived}/${a.total}` : "none"}</span></h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        <Criteria ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={a.open || a.state === "failed"} run={runner(ctx)} />
+        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={a.open || a.state === "failed"} run={runner(ctx)} />
       </section>
 
       <section className="gp-sec">

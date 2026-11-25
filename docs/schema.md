@@ -12,7 +12,8 @@ erDiagram
     muse_project ||--o{ muse_gate : "governed by"
     muse_phase |o--o| muse_gate : "closed by"
     muse_phase ||--o{ muse_milestone : "checkpoints"
-    muse_gate ||--o{ muse_gatecriterion : "exits on"
+    muse_gate ||--o{ muse_gatecriterion : "requires"
+    muse_gatecriterion ||--o{ muse_requirementcriterion : "accepted against"
     muse_gate ||--o{ muse_gatedecisionlog : "decision trail"
     muse_project ||--o{ muse_raiditem : "logs"
     muse_project ||--o{ muse_expense : "spends against"
@@ -120,15 +121,53 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
 | muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`app/scripts/from-seed.mjs` synthesizes it from criterion rows for the legacy app) |
 
-### muse_gatecriterion — one exit criterion of a gate
+### muse_gatecriterion — a gate requirement (a deliverable)
+Shown as **Gate requirement**; the table name predates requirements having criteria and is kept (renaming a deployed
+table is destructive). A requirement is something the team delivers to pass the gate — "Final design documentation
+delivered" — and is reviewed against its acceptance criteria (`muse_requirementcriterion`). Rules:
+`code-app/src/domain/requirements.ts`.
+
+```
+Open ──submit (team)──▶ Submitted ──accept (admin)──▶ Met
+  ▲                        └──return (admin)──▶ Not met ──resubmit──▶ Submitted
+  └────────────── reopen (admin) ◀── Met · Waived · Not met          Waive (admin, with a reason) from any open state
+```
+
+- Accept needs every acceptance criterion Met or Not applicable (none: the reviewer's judgement). Return needs a
+  criterion marked Not met, or a note. Met/Waived freezes the criteria until reopened; a decided gate freezes everything.
+- The gate counts requirements, not criteria: readiness = (met + waived) / total; Submitted is still open (it holds the
+  gate until reviewed, and the gate says "N awaiting review").
+
 | Column | Type | Notes |
 |---|---|---|
-| muse_name | String (200) | e.g. "Snag list: zero critical items" |
+| muse_name | String (200) | e.g. "Final design documentation delivered" |
 | muse_gateid | Lookup → muse_gate | Required, cascade delete |
 | muse_sequence | Whole number | Display order |
-| muse_criterionstatus | Choice | Pending / Met / Not met / Waived. Readiness = (met + waived) / total; Approved needs no Pending or Not met |
-| muse_evidence | Memo | |
+| muse_criterionstatus | Choice | Requirement status: Pending ("Open") / Submitted / Met / Not met ("Returned") / Waived |
+| muse_description | Memo | What the deliverable is |
+| muse_documenturl | String (1000) | Link to the submitted document (normally in the project's SharePoint library) |
+| muse_submittedon / muse_submittedby | Date only / String (200) | Stamped on submit |
+| muse_reviewedon / muse_reviewedby | Date only / String (200) | Stamped on accept, return or waive |
+| muse_evidence | Memo | Shown as **Review note**: why it was returned or waived |
 | muse_assignee | String (100) | The project team member responsible for meeting it (display name; the app's picker lists the project's team). Can only be changed while the gate is undecided |
+
+Members have Write on this table (they submit); adding, removing and reviewing requirements is admin-only, enforced in
+the app (`domain/access.ts` scopes a member's change to their projects).
+
+### muse_requirementcriterion — an acceptance criterion of a requirement
+What the deliverable must include to be accepted ("Floor plan and elevations at 1:50"). The reviewer (admin) checks
+each one. Members read only.
+
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | e.g. "Case layouts with object numbers" |
+| muse_requirementid | Lookup → muse_gatecriterion | Required, cascade delete |
+| muse_sequence | Whole number | Display order |
+| muse_checkstatus | Choice | muse_checkstatus |
+| muse_note | Memo | The reviewer's note on this criterion |
+
+Plan templates (`muse_plantemplate`, version 2) carry each requirement's description and criteria; version 1
+templates (requirements as plain strings) still read.
 
 ### muse_gatedecisionlog — the gate's decision trail
 | Column | Type | Notes |
@@ -297,7 +336,8 @@ column and any data in it; the next release then removes it from PROD.
 | muse_budgetline | Fabrication (100000000) · AVIT (100000001) · Graphics (100000003) · Other (100000006) · Base building (100000007) · Media production (100000008) · General supplies (100000009) · Licensing and translation (100000010) · Engagement (100000011). Retired, kept so old rows load: Art handling & logistics (100000002) · Insurance (100000004) · Conservation (100000005) |
 | muse_paymentmethod | PO (100000000) · P-Card (100000001) |
 | muse_approvalrecordstatus | Pending (100000000) · Saved (100000001) · Emailed (100000002) · Failed (100000003) |
-| muse_criterionstatus | Pending · Met · Not met · Waived |
+| muse_criterionstatus | Pending (100000000, shown "Open") · Met (100000001) · Not met (100000002) · Waived (100000003) · Submitted (100000004) |
+| muse_checkstatus | Open (100000000) · Met (100000001) · Not met (100000002) · Not applicable (100000003) |
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
 | muse_keydatetype | Closure (100000000, retired — shown and saved as Holiday) · Holiday (100000001) · Special event (100000002) · Other (100000003) |

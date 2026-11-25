@@ -667,7 +667,8 @@ function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number 
 }
 
 const TONE_PILL = { success: "is-ok", warning: "is-warn", danger: "is-bad", info: "is-info", neutral: "is-neutral" } as const;
-const CRIT_PILL = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn" : "is-neutral";
+const CRIT_PILL = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn"
+  : s === CriterionStatus.Submitted ? "is-info" : "is-neutral";
 
 /** What hovering (or focusing) a gate shows: its status and date, its requirements with who has each, the last
  *  decision. Read-only; a click opens the gate panel. */

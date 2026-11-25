@@ -17,6 +17,8 @@ let n = 0;
 const newId = (p: string) => `${p}-t${n++}`;
 const must = (o: Outcome): Changes => { assert.ok(o.ok, o.ok ? "" : o.reason); return o as Changes; };
 const refused = (o: Outcome, re: RegExp) => { assert.equal(o.ok, false); assert.match((o as { reason: string }).reason, re); };
+/** A requirement with no acceptance criteria, as a version 1 template's string reads. */
+const req = (name: string) => ({ name, criteria: [] as string[] });
 
 test("template from a project: phases in order with lengths, approvers and requirements in order; no dates", () => {
   const project = data.projects.find((p) => data.gateCriteria.some((c) => data.gates.some((g) => g.id === c.gateId && g.projectId === p.id)))!;
@@ -45,15 +47,15 @@ test("read template: tolerant of bad rows, repeated names, order and junk; a typ
   assert.deepEqual(plan.phases.map((p) => p.name), ["Idea development", "Second idea", "Design", "Deinstall"], "a repeated name is dropped; a repeated type is kept");
   assert.equal(plan.phases[0].days, 20, "a bad length falls back to the usual one");
   assert.equal(plan.phases[0].approver, "Board");
-  assert.deepEqual(plan.phases[2], { type: PhaseType.DesignDevelopment, name: "Design", days: 12, approver: undefined, requirements: ["A", "B"] });
+  assert.deepEqual(plan.phases[2], { type: PhaseType.DesignDevelopment, name: "Design", days: 12, approver: undefined, requirements: [req("A"), req("B")] });
   assert.deepEqual(plan.phases[3].requirements, []);
   assert.equal(plan.phases[3].approver, undefined);
 });
 
 test("template rows: dated at the template's lengths, carrying approver and requirements into the new project", () => {
   const plan = readTemplate({ body: writeTemplate({ phases: [
-    { type: PhaseType.IdeaDevelopment, name: "Concept", days: 10, approver: "Board", requirements: ["Brief agreed"] },
-    { type: PhaseType.Implementation, name: "Build", days: 15, requirements: ["Snag list clear", "Insurance signed"] }
+    { type: PhaseType.IdeaDevelopment, name: "Concept", days: 10, approver: "Board", requirements: [req("Brief agreed")] },
+    { type: PhaseType.Implementation, name: "Build", days: 15, requirements: [req("Snag list clear"), req("Insurance signed")] }
   ] }) });
   const rows = templateRows(plan, { start: "2027-01-04", today: TODAY });
   assert.equal(rows[0].start, "2027-01-04");
@@ -86,12 +88,30 @@ test("save, rename and delete templates: unique names; a template needs phases",
 test("template rows: a split type (Concept, Refinement, Final) keeps its names, order and requirements", () => {
   const plan = readTemplate({ body: writeTemplate({ phases: [
     { type: PhaseType.Implementation, name: "Build", days: 10, requirements: [] },
-    { type: PhaseType.DesignDevelopment, name: "Concept", days: 5, requirements: ["Concept signed off"] },
-    { type: PhaseType.DesignDevelopment, name: "Refinement", days: 5, requirements: ["Refined"] },
-    { type: PhaseType.DesignDevelopment, name: "Final", days: 5, requirements: ["Final drawings"] }
+    { type: PhaseType.DesignDevelopment, name: "Concept", days: 5, requirements: [req("Concept signed off")] },
+    { type: PhaseType.DesignDevelopment, name: "Refinement", days: 5, requirements: [req("Refined")] },
+    { type: PhaseType.DesignDevelopment, name: "Final", days: 5, requirements: [req("Final drawings")] }
   ] }) });
   const rows = templateRows(plan, { start: "2027-01-04", today: "2026-11-18" });
   assert.deepEqual(rows.map((r) => r.name), ["Concept", "Refinement", "Final", "Build"]);
-  assert.deepEqual(rows.map((r) => r.requirements), [["Concept signed off"], ["Refined"], ["Final drawings"], []]);
+  assert.deepEqual(rows.map((r) => r.requirements), [[req("Concept signed off")], [req("Refined")], [req("Final drawings")], []]);
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i].start! > rows[i - 1].end!, "back to back, no overlap");
+});
+
+test("templates carry each requirement's description and acceptance criteria, and new projects get them", () => {
+  const project = data.projects.find((p) => p.id === "prj-sga")!;
+  const plan = templateFromProject(project, data);
+  const design = plan.phases.flatMap((p) => p.requirements).find((r) => r.name === "Final design documentation delivered")!;
+  assert.equal(design.description, "The design package the fabricator and installers build from.");
+  assert.deepEqual(design.criteria.slice(0, 2), ["Floor plan and elevations at 1:50", "Case layouts with object numbers"]);
+  assert.match(describeTemplate(plan), /· \d+ criteria$/);
+  const round = readTemplate({ body: writeTemplate(plan) });
+  assert.deepEqual(round.phases.flatMap((p) => p.requirements).find((r) => r.name === design.name), design, "survives a save and read");
+  const rows = templateRows(round, { start: "2027-01-04", today: TODAY });
+  const c = must(createProject({ name: "From SGA", galleryId: "gal-408", type: ProjectType.Traveller }, rows, data, newId));
+  const made = c.creates.find((x) => x.collection === "gateCriteria" && x.record.name === design.name)!;
+  const checks = c.creates.filter((x) => x.collection === "acceptanceCriteria" && x.record.requirementId === made.record.id);
+  assert.deepEqual(checks.map((x) => x.record.name), design.criteria);
+  assert.ok(c.creates.indexOf(made) < c.creates.indexOf(checks[0]), "parent first");
+  assert.equal(made.record.description, design.description);
 });

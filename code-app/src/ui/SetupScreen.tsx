@@ -218,7 +218,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                           {plan.phases.map((ph) => (
                             <li key={ph.name}>
                               <b>{ph.name}</b> <span className="gp-muted">{subPhaseOf(ph, plan.phases) ? `sub-phase of ${subPhaseOf(ph, plan.phases)} · ` : ""}{about(ph.days)}{ph.approver ? ` · ${ph.approver}` : ""}</span>
-                              {ph.requirements.length > 0 && <ul>{ph.requirements.map((r) => <li key={r}>{r}</li>)}</ul>}
+                              {ph.requirements.length > 0 && <ul>{ph.requirements.map((r) => <li key={r.name}>{r.name}{r.criteria.length ? <span className="gp-muted"> · {r.criteria.length} criteri{r.criteria.length === 1 ? "on" : "a"}</span> : null}</li>)}</ul>}
                             </li>
                           ))}
                         </ul>

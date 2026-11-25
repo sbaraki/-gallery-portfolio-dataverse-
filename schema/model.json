@@ -244,7 +244,7 @@
     },
     {
       "name": "muse_criterionstatus",
-      "display": "Criterion status",
+      "display": "Requirement status",
       "options": [
         [
           100000000,
@@ -261,6 +261,10 @@
         [
           100000003,
           "Waived"
+        ],
+        [
+          100000004,
+          "Submitted"
         ]
       ]
     },
@@ -331,6 +335,28 @@
         [
           100000003,
           "Other"
+        ]
+      ]
+    },
+    {
+      "name": "muse_checkstatus",
+      "display": "Criterion check",
+      "options": [
+        [
+          100000000,
+          "Open"
+        ],
+        [
+          100000001,
+          "Met"
+        ],
+        [
+          100000002,
+          "Not met"
+        ],
+        [
+          100000003,
+          "Not applicable"
         ]
       ]
     }
@@ -932,13 +958,13 @@
     },
     {
       "schemaName": "muse_gatecriterion",
-      "displayName": "Gate criterion",
-      "displayCollection": "Gate criteria",
+      "displayName": "Gate requirement",
+      "displayCollection": "Gate requirements",
       "entitySet": "muse_gatecriterions",
-      "description": "One exit criterion of a gate, with its status and evidence. Replaces the criteria memo.",
+      "description": "One requirement of a gate: a deliverable (e.g. final design documentation) that is submitted and reviewed against its acceptance criteria (muse_requirementcriterion). Table name kept from when it held a single exit criterion.",
       "primaryName": {
         "schemaName": "muse_name",
-        "displayName": "Criterion"
+        "displayName": "Requirement"
       },
       "attributes": [
         {
@@ -956,7 +982,7 @@
         },
         {
           "schemaName": "muse_evidence",
-          "displayName": "Evidence",
+          "displayName": "Review note",
           "type": "memo",
           "maxLength": 2000
         },
@@ -966,6 +992,74 @@
           "type": "string",
           "maxLength": 100,
           "description": "The project team member responsible for meeting this requirement (name from the environment's M365 directory)."
+        },
+        {
+          "schemaName": "muse_description",
+          "displayName": "Description",
+          "type": "memo",
+          "maxLength": 2000,
+          "description": "What the deliverable is, in a sentence or two."
+        },
+        {
+          "schemaName": "muse_documenturl",
+          "displayName": "Document",
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Link to the submitted deliverable (normally in the project's SharePoint library)."
+        },
+        {
+          "schemaName": "muse_submittedon",
+          "displayName": "Submitted on",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_submittedby",
+          "displayName": "Submitted by",
+          "type": "string",
+          "maxLength": 200
+        },
+        {
+          "schemaName": "muse_reviewedon",
+          "displayName": "Reviewed on",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_reviewedby",
+          "displayName": "Reviewed by",
+          "type": "string",
+          "maxLength": 200
+        }
+      ]
+    },
+    {
+      "schemaName": "muse_requirementcriterion",
+      "displayName": "Acceptance criterion",
+      "displayCollection": "Acceptance criteria",
+      "entitySet": "muse_requirementcriterions",
+      "description": "One thing a gate requirement's deliverable must include or show to be accepted, checked off by the reviewer.",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Criterion"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_sequence",
+          "displayName": "Sequence",
+          "type": "int",
+          "min": 1,
+          "max": 99
+        },
+        {
+          "schemaName": "muse_checkstatus",
+          "displayName": "Check",
+          "type": "choice",
+          "optionSet": "muse_checkstatus"
+        },
+        {
+          "schemaName": "muse_note",
+          "displayName": "Reviewer note",
+          "type": "memo",
+          "maxLength": 2000
         }
       ]
     },
@@ -1254,6 +1348,16 @@
       "lookupSchemaName": "muse_GateId",
       "lookupLogical": "muse_gateid",
       "lookupDisplay": "Gate",
+      "required": true,
+      "cascade": true
+    },
+    {
+      "schemaName": "muse_requirement_criteria",
+      "referenced": "muse_gatecriterion",
+      "referencing": "muse_requirementcriterion",
+      "lookupSchemaName": "muse_RequirementId",
+      "lookupLogical": "muse_requirementid",
+      "lookupDisplay": "Requirement",
       "required": true,
       "cascade": true
     },

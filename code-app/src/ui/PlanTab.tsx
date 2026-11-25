@@ -1,24 +1,25 @@
 /** A project's Plan: its phases, each phase's milestones, the gate closing it and the gate's criteria — where admins
  *  build and maintain the programme. Rules: domain/setup.ts (structure) and domain/stageGate.ts (dates, status). */
 import {
-  Button, Checkbox, Dropdown, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
+  Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, ArrowDown16Regular, ArrowUp16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
+  Add16Regular, Add20Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { useState } from "react";
-import { CRITERION_LABEL, CriterionStatus, RECORD_STATUS_LABEL } from "../domain/choices.ts";
+import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  addCriterion, addGate, subPhaseOf, assignableNames, assignCriterion, assignMilestone, isGated, isMilestoneDone, moveCriterion, removeCriterion, removeMilestone,
-  removePhase, renameCriterion, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline
+  addGate, subPhaseOf, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
+  removePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline
 } from "../domain/setup.ts";
-import { gateName, isGateOverride, setCriterion, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, isGateOverride, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
-import type { Gate, GateCriterion, Milestone, Phase, Project } from "../domain/types.ts";
+import type { Gate, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, ConfirmDialog, EditPhaseForm, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
+import { Requirements } from "./Requirements.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
@@ -186,7 +187,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
             <span className="gp-spacer" />
             {admin && <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(gate)}>Edit gate</Button>}
           </div>
-          <Criteria ctx={ctx} gate={gate} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
+          <Requirements ctx={ctx} gate={gate} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
         </div>
       ) : (
         <div className="gp-plan-gate gp-muted gp-small">
@@ -260,73 +261,3 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
   );
 }
 
-/** A gate's requirements: admins set status, word, order, add, remove and assign them until the gate is decided. */
-export function Criteria({ ctx, gate, criteria, admin, decided, run }: {
-  ctx: Ctx; gate: Gate; criteria: GateCriterion[]; admin: boolean; decided: boolean; run: Run;
-}) {
-  const [draft, setDraft] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; name: string }>();
-  const editable = admin && !decided;
-  const team = assignableNames(ctx.data, gate.projectId);
-  const add = () => {
-    const out = addCriterion(gate, criteria, draft, tempId);
-    run(`Requirement added to ${gateName(gate)}`, out);
-    if (out.ok) { setDraft(""); setAdding(false); }
-  };
-  const saveName = () => {
-    if (!editing) return;
-    const c = criteria.find((x) => x.id === editing.id);
-    if (c) run("Requirement renamed", renameCriterion(gate, c, criteria, editing.name));
-    setEditing(undefined);
-  };
-  return (
-    <div className="gp-plan-crit">
-      {!criteria.length && <p className="gp-muted gp-small">No requirements yet.</p>}
-      <ul>
-        {criteria.map((c, i) => (
-          <li key={c.id}>
-            {admin ? (
-              <Dropdown size="small" className={"gp-crit-status is-" + critClass(c.status)} aria-label={`Status of ${c.name}`} disabled={decided}
-                value={CRITERION_LABEL[c.status ?? CriterionStatus.Pending]} selectedOptions={[String(c.status ?? CriterionStatus.Pending)]}
-                onOptionSelect={(_, d) => d.optionValue && run(`${c.name}: ${CRITERION_LABEL[Number(d.optionValue)]}`, setCriterion(c, Number(d.optionValue)))}>
-                {Object.entries(CRITERION_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
-              </Dropdown>
-            ) : <span className={"gp-pill " + pillClass(c.status)}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>}
-            {editing?.id === c.id ? (
-              <Input size="small" className="gp-crit-name" value={editing.name} autoFocus aria-label="Requirement"
-                onChange={(_, d) => setEditing({ id: c.id, name: d.value })} onBlur={saveName}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } if (e.key === "Escape") setEditing(undefined); }} />
-            ) : (
-              <span className="gp-crit-name">
-                {c.name}{c.evidence && <span className="gp-cell-sub">{c.evidence}</span>}
-                <AssignMenu value={c.assignee} team={team} canAssign={editable} what={c.name}
-                  onAssign={(who) => run(who ? `${c.name} assigned to ${who}` : `${c.name} unassigned`, assignCriterion(gate, c, team, who))} />
-              </span>
-            )}
-            {editable && (
-              <span className="gp-crit-tools">
-                <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, name: c.name })} /></Tooltip>
-                <Tooltip content="Move up" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Requirements reordered", moveCriterion(gate, criteria, c.id, -1))} /></Tooltip>
-                <Tooltip content="Move down" relationship="label"><Button size="small" appearance="subtle" icon={<ArrowDown16Regular />} disabled={i === criteria.length - 1} onClick={() => run("Requirements reordered", moveCriterion(gate, criteria, c.id, 1))} /></Tooltip>
-                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run(`Requirement removed from ${gateName(gate)}`, removeCriterion(gate, c))} /></Tooltip>
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {editable && (adding ? (
-        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Requirement" aria-label={`New requirement for ${gateName(gate)}`} />
-          <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
-          <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Cancel</Button>
-        </form>
-      ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Requirement</Button>
-      ))}
-    </div>
-  );
-}
-
-const critClass = (s?: number) => s === CriterionStatus.Met ? "met" : s === CriterionStatus.Waived ? "waived" : s === CriterionStatus.NotMet ? "notmet" : "pending";
-const pillClass = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn" : "is-neutral";

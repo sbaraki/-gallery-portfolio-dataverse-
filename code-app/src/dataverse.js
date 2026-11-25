@@ -53,8 +53,16 @@ export const TABLES = {
       decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"], forum: ["muse_forum", "text"], criteriaNote: ["muse_criterianote", "text"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], phaseId: ["muse_PhaseId", "phases", "clear"] } },
   gateCriteria: { entity: "muse_gatecriterion", set: "muse_gatecriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed requirement)",
-    fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"], assignee: ["muse_assignee", "text"] },
-    lookups: { gateId: ["muse_GateId", "gates", "drop"] } },
+    fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"], assignee: ["muse_assignee", "text"],
+      description: ["muse_description", "text"], documentUrl: ["muse_documenturl", "text"], submittedOn: ["muse_submittedon", "date"], submittedBy: ["muse_submittedby", "text"],
+      reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"] },
+    lookups: { gateId: ["muse_GateId", "gates", "drop"] },
+    // Requirements as deliverables (2026-11-25): an environment whose schema predates them still loads.
+    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy"] },
+  /** What a requirement's deliverable must include: the reviewer checks each one (domain/requirements.ts). */
+  acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed criterion)",
+    fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"] },
+    lookups: { requirementId: ["muse_RequirementId", "gateCriteria", "drop"] } },
   gateDecisions: { entity: "muse_gatedecisionlog", set: "muse_gatedecisionlogs", order: ["muse_decisiondate asc", "createdon asc"], unnamed: "(decision)",
     fields: { decision: ["muse_decision", "int"], date: ["muse_decisiondate", "date"], by: ["muse_decidedby", "text"], rationale: ["muse_rationale", "text"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] } },
@@ -96,7 +104,7 @@ export const TABLES = {
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria"]);
 
 /** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
 export const ADMIN_PROBE = "templates";

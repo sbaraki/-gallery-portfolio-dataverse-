@@ -12,7 +12,7 @@ Born from a Fluent 2 timeline concept (gallery portfolio Gantt, gate decision di
 
 ```
 AGENTS.md                  Agent entry point: invariants, commands, layout, conventions
-schema/model.json          Single source of truth: 14 global choices, 14 tables, 18 relationships
+schema/model.json          Single source of truth: 15 global choices, 16 tables, 19 relationships
 alm/                       ALM scaffold: per-env settings (placeholders), deploy ledgers, release flow (alm/README.md)
 scripts/generate-schema.mjs  Compiles model.json into Web API operations (schema/generated/operations.json)
 scripts/deploy-schema.ps1    Idempotent schema deployment + packaging into the dataverse-pmo solution

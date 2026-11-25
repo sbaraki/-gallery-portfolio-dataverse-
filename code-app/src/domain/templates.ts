@@ -3,13 +3,15 @@
  * template; a new project can start from one. Pure, unit-tested (tests/templates.test.ts).
  *
  * A template keeps what is reusable and drops what belongs to one project: the phases (type, name, length in
- * working days), each gate's approver and its requirements' wording. Dates, statuses, decisions and evidence stay
+ * working days), each gate's approver, its requirements' wording and description, and each requirement's acceptance
+ * criteria. Dates, statuses, checks, submissions, decisions and evidence stay
  * with the project they came from. The plan is stored as JSON in the template row's `body` (muse_definition).
  */
 import { PHASE_ORDER, PHASE_TYPE_LABEL } from "./choices.ts";
 import { isISODay, workdaysBetween } from "./dates.ts";
 import { DEFAULT_WORKDAYS, draftPlan, isGated, type PlanRow } from "./setup.ts";
 import { byPhaseOrder, sortCriteria, type Outcome } from "./stageGate.ts";
+import { checksOf, readRequirementSpec, type RequirementSpec } from "./requirements.ts";
 import type { ISODay, PlanTemplate, Portfolio, Project } from "./types.ts";
 
 export interface TemplatePhase {
@@ -19,8 +21,8 @@ export interface TemplatePhase {
   days: number;
   /** Who decides the gate closing this phase. */
   approver?: string;
-  /** What has to be true to pass that gate, in order. */
-  requirements: string[];
+  /** What has to be delivered to pass that gate, in order, each with what it must include. */
+  requirements: RequirementSpec[];
 }
 export interface TemplatePlan { phases: TemplatePhase[] }
 
@@ -48,17 +50,24 @@ export function readTemplate(t: Pick<PlanTemplate, "body">): TemplatePlan {
       name,
       days,
       approver: gated && typeof p.approver === "string" && p.approver.trim() ? p.approver.trim() : undefined,
-      requirements: gated && Array.isArray(p.requirements) ? p.requirements.filter((r): r is string => typeof r === "string" && !!r.trim()).map((r) => r.trim()) : []
+      requirements: gated && Array.isArray(p.requirements) ? uniqueSpecs(p.requirements) : []
     });
   }
   const rank = (t: number) => PHASE_ORDER.indexOf(t);
   return { phases: phases.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p.type) - rank(b.p.type) || a.i - b.i).map((x) => x.p) };
 }
 
-export const writeTemplate = (plan: TemplatePlan): string => JSON.stringify({ version: 1, phases: plan.phases });
+/** Requirements as a template holds them: strings (version 1) or specs (version 2); blank and repeated ones dropped. */
+function uniqueSpecs(list: unknown[]): RequirementSpec[] {
+  const seen = new Set<string>();
+  return list.map(readRequirementSpec).filter((r): r is RequirementSpec => !!r && !seen.has(r.name.toLowerCase()) && !!seen.add(r.name.toLowerCase()));
+}
+
+/** Version 2: requirements carry their description and acceptance criteria. readTemplate still reads version 1. */
+export const writeTemplate = (plan: TemplatePlan): string => JSON.stringify({ version: 2, phases: plan.phases });
 
 /** A project's plan as a template: its phases with their current lengths, each gate's approver and requirements. */
-export function templateFromProject(project: Project, data: Pick<Portfolio, "phases" | "gates" | "gateCriteria">): TemplatePlan {
+export function templateFromProject(project: Project, data: Pick<Portfolio, "phases" | "gates" | "gateCriteria"> & Partial<Pick<Portfolio, "acceptanceCriteria">>): TemplatePlan {
   const phases = data.phases.filter((p) => p.projectId === project.id && p.type !== undefined && PHASE_ORDER.includes(p.type))
     .sort(byPhaseOrder);
   return {
@@ -68,18 +77,22 @@ export function templateFromProject(project: Project, data: Pick<Portfolio, "pha
       return {
         type: p.type!, name: p.name, days: Math.max(1, days),
         approver: gate?.forum?.trim() || undefined,
-        requirements: gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)).map((c) => c.name) : []
+        requirements: gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)).map((c) => ({
+          name: c.name, ...(c.description ? { description: c.description } : {}),
+          criteria: checksOf(c, data.acceptanceCriteria ?? []).map((x) => x.name)
+        })) : []
       };
     })
   };
 }
 
-/** "4 phases · 9 requirements" */
+/** "4 phases · 9 requirements · 23 criteria" */
 export function describeTemplate(plan: TemplatePlan): string {
   const n = plan.phases.length;
   const r = plan.phases.reduce((s, p) => s + p.requirements.length, 0);
+  const c = plan.phases.reduce((s, p) => s + p.requirements.reduce((k, q) => k + q.criteria.length, 0), 0);
   if (!n) return "No phases";
-  return `${n} phase${n === 1 ? "" : "s"}${r ? ` · ${r} requirement${r === 1 ? "" : "s"}` : ""}`;
+  return `${n} phase${n === 1 ? "" : "s"}${r ? ` · ${r} requirement${r === 1 ? "" : "s"}` : ""}${c ? ` · ${c} criteri${c === 1 ? "on" : "a"}` : ""}`;
 }
 
 /**
@@ -100,7 +113,7 @@ export function templateRows(plan: TemplatePlan, when: { start?: ISODay; opening
   // draftPlan keeps this same order, so its rows line up with the phases one for one.
   return rows.map((r, i) => {
     const t = list[i];
-    return { ...r, name: t.name, approver: t.approver, requirements: [...t.requirements] };
+    return { ...r, name: t.name, approver: t.approver, requirements: t.requirements.map((q) => ({ ...q, criteria: [...q.criteria] })) };
   });
 }
 
