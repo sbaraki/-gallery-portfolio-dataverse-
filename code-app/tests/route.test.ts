@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatRoute, parseRoute } from "../src/ui/route.ts";
+import { formatRoute, parseRoute, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -10,4 +10,24 @@ test("route: roadmap filters round-trip through the link, alongside a selection"
   assert.deepEqual(parseRoute("#/?f.project=p1"), { view: "roadmap", filter: { project: "p1" } }, "a filter alone opens nothing");
   assert.deepEqual(parseRoute(formatRoute({ view: "portfolio", filter: { site: "s1" } })), { view: "portfolio", filter: { site: "s1" } }, "the portfolio carries the filter too");
   assert.equal(formatRoute({ view: "portfolio" }), "#/portfolio");
+});
+
+test("route: records open over the screen you were on, and older links still land", () => {
+  const onPortfolio = { view: "portfolio" as const, select: { type: "project" as const, id: "p1", tab: "spending" as const } };
+  assert.equal(formatRoute(onPortfolio), "#/portfolio?project=p1&tab=spending");
+  assert.deepEqual(parseRoute(formatRoute(onPortfolio)), onPortfolio);
+  assert.deepEqual(parseRoute("#/?project=p1"), { view: "roadmap", select: { type: "project", id: "p1" } }, "Overview is the default tab");
+  assert.equal(formatRoute({ view: "roadmap", select: { type: "project", id: "p1", tab: "overview" } }), "#/?project=p1");
+  assert.deepEqual(parseRoute("#/project/p1/plan"), { view: "roadmap", select: { type: "project", id: "p1", tab: "plan" } }, "an old project link opens it over the roadmap");
+  assert.deepEqual(parseRoute("#/project/p1"), { view: "roadmap", select: { type: "project", id: "p1" } });
+  assert.deepEqual(parseRoute("#/portfolio/assignments?gate=g1"), { view: "portfolio", tab: "assignments", select: { type: "gate", id: "g1" } });
+  assert.deepEqual(parseRoute("#/?phase=ph1&f.site=s"), { view: "roadmap", filter: { site: "s" }, select: { type: "phase", id: "ph1" } });
+  assert.deepEqual(parseRoute("#/?project=p1&tab=nonsense"), { view: "roadmap", select: { type: "project", id: "p1" } }, "an unknown tab falls back to Overview");
+});
+
+test("route: withOpen changes only the record, never the screen behind it", () => {
+  const r = { view: "portfolio" as const, tab: "assignments" as const, filter: { site: "s" } };
+  assert.deepEqual(withOpen(r, { type: "gate", id: "g" }), { ...r, select: { type: "gate", id: "g" } });
+  assert.deepEqual(withOpen({ ...r, select: { type: "gate", id: "g" } }, undefined), r);
+  assert.deepEqual(withOpen({ view: "settings" }, { type: "project", id: "p" }), { view: "roadmap", select: { type: "project", id: "p" } }, "from Settings, a record opens over the roadmap");
 });

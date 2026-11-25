@@ -179,6 +179,8 @@ Don't:
 - Don't use blue for anything that isn't current, selected or actionable.
 - Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
 - Don't restyle Fluent components beyond layout; they should look as they do across Microsoft 365.
+- Don't open a side drawer: records and forms open in centred modals over the screen you were on (Modals: one rule).
+- Don't save text on blur: typing in place has Save/Add and Cancel, Enter saves, Escape cancels (`InlineText`).
 Do:
 - Do take every colour from Fluent tokens through the `--gp-*` aliases; add a new alias before adding a new value.
 - Do keep Gallery Amethyst (#7a5bb5) for the public run and opening/closing milestones only.

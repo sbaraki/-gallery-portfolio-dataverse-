@@ -163,7 +163,7 @@ waits on its gate, a dashed ghost of the planned dates when work runs late, hatc
 line in the brand's blue. Status is always said in words as well as colour.
 
 The system is Fluent 2 by commitment: colours come from the FluentProvider's `webLightTheme` tokens through the
-`--gp-*` aliases in `code-app/src/ui/styles.css`, and Fluent components (Button, TabList, Dialog, Drawer, Table,
+`--gp-*` aliases in `code-app/src/ui/styles.css`, and Fluent components (Button, TabList, Dialog, Table,
 MessageBar, Badge, Tooltip) are used as shipped. Light mode only for now; the dark aliases are parked, not live.
 
 **Key Characteristics:**
@@ -254,9 +254,9 @@ part of Microsoft 365, not a product with its own voice.
 ### Hierarchy
 - **Page title** (600, 24px/32px): project and portfolio page headings.
 - **KPI figure** (600, 28px/34px, tabular): portfolio headline numbers; units in a 14px muted `small`.
-- **Screen title** (600, 20px/28px): the Roadmap toolbar title. Drawer titles sit at 18px/24px.
+- **Screen title** (600, 20px/28px): the Roadmap toolbar title and every modal title (18px/24px on a phone).
 - **Panel title** (600, 16px/22px): panel and table-tools headings; 15px for page subtitles.
-- **Row name** (600, 14px): project and decision-card names; section headings inside the drawer.
+- **Row name** (600, 14px): project and decision-card names; section headings inside a record modal.
 - **Body** (400, 13px): table cells, criteria, facts, lists.
 - **Meta** (400, 12px): dates, counts, sub-lines, table headers (600), helper text.
 - **Overline** (600, 12px, 0.04em, uppercase): site names on the roadmap, the "Next gates" strip title. Axis row
@@ -275,31 +275,47 @@ no bold-black.
 An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role, settings gear), then the work area.
 
 - **Roadmap:** a full-height work column (12px 16px padding, 10px gap): toolbar, the Next gates strip of 268×150
-  cards scrolling horizontally, then the timeline filling the rest, with a 32px status bar joined to its foot. A
-  420px inline drawer opens on the right for the selected gate, phase or project.
+  cards scrolling horizontally, then the timeline filling the rest, with a 32px status bar joined to its foot. The
+  timeline keeps the full width: a click opens the record in the centred record modal (below), and the record stays
+  highlighted on the chart.
 - **Timeline:** a sticky left outline column (`--gp-outline`: 340px; 220px under 900px; 160px under 560px) and a
   scrolling chart. The axis has three 18px rows (fiscal quarter · month or year · day, week or month) in a 60px sticky
   head; labels stick to the left edge while their period is on screen. Rows: site group, gallery head, project lane,
   phase rows, run row.
-- **Pages (project, portfolio, settings):** centred, max 1180px (1320px wide variant), 12px 24px 24px padding, 14px
-  vertical rhythm. Two-column panel grids collapse to one under 1000px; KPIs go 2fr + 4×1fr, then 2 columns.
-- **Forms (dialogs and drawer sections):** title → one context line (`.gp-dialog-sub`) → fields → a foot MessageBar
+- **Pages (portfolio, settings):** centred, max 1180px (1320px wide variant), 12px 24px 24px padding, 14px
+  vertical rhythm. Two-column panel grids collapse to one under 1000px; KPIs go 2fr + 4×1fr, then 2 columns. The
+  portfolio has two tabs: **Overview** (the rollups) and **Assignments** (everyone's work across projects). A project
+  is not a page: it opens in the record modal over whichever screen you were on.
+- **Forms (form modals and dialogs):** title → one context line (`.gp-dialog-sub`) → fields → a foot MessageBar
   for refusals and consequences → actions. Three roles on the theme: `--gp-form-row` 12px between field rows,
   `--gp-form-col` 12px between paired columns, `--gp-form-group` 24px before a group that stands apart (the phase-plan
   table, the delete zone; mark it `.gp-form-group`). Containers own the rhythm with `gap`; children carry no margins.
   Pairs (`.gp-two`, `.gp-three`) top-align so a hint under one field never drops its neighbour; content-sized pairs
   use `.is-code-first` (120px + rest) or `.is-wide-first` (2fr + 1fr). Dates and short codes never span a dialog.
   Context about one field is its `hint`; about the whole form, the context line. One primary button per dialog,
-  drawer section or panel. Dialogs are 560px (760px `.gp-dialog-wide`), with a 24px gutter at any height. Under
+  form or record foot. Dialogs are 560px (760px `.gp-dialog-wide`), with a 24px gutter at any height. Under
   640px a three-up row becomes one wide field over a pair.
-- **Panels and dialogs: one rule.** Entering or changing a *record* opens a **form panel** (`FormDrawer`: a 592px
-  overlay drawer on the right; title, scrolling fields, primary + Cancel pinned at the foot). That covers New project,
-  Project details, Add/Edit phase, Edit gate, RAID item, spending request, expense, site, gallery and key date. The
-  page stays in view, paired fields get room, and a panel opened from another panel (the roadmap's details, a
-  request) slides over it; Escape closes one layer. A centred **dialog** is kept for three things only: a *decision
-  that commits something* (record a gate decision, approve, send to the EO, record the EO's approval: one answer,
-  often not undoable), a *confirmation* (delete, reset), and a *one-field change* (source of funds, rename or save a
-  template). Viewing is a panel too (the roadmap details, a request), never a dialog. A new form picks by this rule.
+- **Modals: one rule.** Everything opens centred, over the screen you were on; closing puts you back exactly there
+  (scroll, zoom, filters, focus on what you clicked). There are no side drawers. Three shells (`code-app/src/ui/Modal.tsx`):
+  - **Record modal** (`RecordModal`): a record to look at and work in. Header: the record's place on one quiet line
+    (kind · site · gallery › project, the project a link), its name at 20px, then **Show on roadmap** and Close; a
+    Back arrow when it was opened from another record (gate → project → phase; the browser's Back does the same).
+    Sizes: a project fills a **full** 1240px modal of fixed height (tabs don't make it jump) on the page grey; a gate
+    is **large** (1040px, two columns: status card and requirements on the left, facts, milestones and decisions on
+    the right; one column under 960px); a phase, gallery or spending request is **medium** (800px). The record's
+    actions are pinned at the body's foot; a quiet strip under them shows the save state and Undo.
+  - **Form modal** (`FormModal`): entering or changing a record — New project, Project details, Add/Edit phase, Edit
+    gate, RAID item, spending request, expense, site, gallery, key date. **Small** (640px), title, scrolling fields,
+    primary + Cancel pinned at the foot. A form opened from a record stacks over it; one Escape closes one layer.
+  - **Dialog** (Fluent `Dialog`, 560px): kept for one answer only — a *decision that commits something* (record a
+    gate decision, approve, send to the EO, record the EO's approval), a *confirmation* (delete, reset), or a
+    *one-field change* (source of funds, a template's name).
+  A phone (under 640px) gets every modal full screen.
+- **Typing in place: one way.** Adding or renaming a requirement, a checklist item or a milestone, writing a note or
+  a reason: a labelled 32px field with **Save** (or **Add**) and **Cancel** beside it (`InlineText`,
+  `code-app/src/ui/InlineEdit.tsx`). Enter saves; Escape cancels and closes only that field; clicking away never
+  saves or discards. Adding leaves the field open and empty for the next one. The button that opens it is a blue text
+  button that says what it adds ("Add a requirement").
 - **Spacing:** a 4px base, used mostly as 4 / 6 / 8 / 10 / 12 / 14 / 16 / 24. Odd values (6, 10, 14) are common and
   deliberate for compact density.
 - **Responsive:** desktop first. Below 1000px tables let columns size themselves and the spending table's first
@@ -377,7 +393,7 @@ Project pages use Fluent `Breadcrumb` and a `TabList` (Overview, Plan, RAID log,
 (blue wash when something is due).
 
 ### Gate Mark (signature)
-The diamond that stands for a gate everywhere: roadmap, drawer, cards, plan, legend. Outline while undecided, filled
+The diamond that stands for a gate everywhere: roadmap, gate modal, cards, plan, assignments, legend. Outline while undecided, filled
 from the bottom by readiness at 32% opacity; solid when decided with a white glyph (✓ passed green, ✓ conditional
 amber, ‖ hold red, ↺ recycled red); red outline with "!" when overdue; dashed outline when locked. Marigold Ink when due soon (the one due-soon
 tone, matching its text and the amber card border), blue in review, muted when upcoming. A held or overdue gate is

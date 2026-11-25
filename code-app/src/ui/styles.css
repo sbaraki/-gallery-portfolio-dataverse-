@@ -82,19 +82,49 @@ body { background: #faf9f8; }
 .gp-main { flex: 1; display: flex; min-height: 0; overflow: clip; }
 .gp-main[hidden] { display: none; }
 .gp-work { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 12px 16px 0; gap: 10px; }
-.gp-drawer { border-left: 1px solid var(--gp-line); }
-/* One panel width everywhere (the roadmap's detail panel, every form, the spending request): it grows with the
-   screen, 576px on a 1440 laptop up to 640px on a large monitor, so a slide-out is the same size wherever it opens.
-   Overlays give way to the full width on a phone. */
-.gp-theme { --gp-panel-w: clamp(560px, 40vw, 640px); }
-.gp-drawer.fui-InlineDrawer, .gp-drawer.fui-OverlayDrawer { width: min(var(--gp-panel-w), 100vw); }
-/* A form in a side panel (FormDrawer): header, scrolling fields, actions pinned at the foot. */
-.gp-form-drawer { max-width: 100vw; }
-/* A chosen value stays on one line in a panel, however long: a wrapped dropdown knocked its row out of line. */
-.gp-drawer .fui-Dropdown__button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gp-drawer-form { display: flex; flex-direction: column; flex: 1; min-height: 0; align-self: stretch; }
-.gp-drawer-fields { padding-top: 4px; padding-bottom: 16px; }
-.gp-drawer-foot { border-top: 1px solid var(--gp-line); padding-top: 16px; padding-bottom: 16px; }
+
+/* ---------------------------------------------------------------- modals */
+/* Modal.tsx: every record and every form opens centred, over the screen it came from (DESIGN.md · "Modals: one rule").
+   Sizes: small 640 (forms) · medium 800 (a phase, a gallery, a request, a wide form) · large 1040 (a gate) ·
+   full 1240 (a project, fixed height so its tabs don't make it jump). A 24px gutter at any size; a phone gets the
+   whole screen. Header (place, name, tools) and foot stay put; the body scrolls. */
+.gp-modal.fui-DialogSurface {
+  --gp-modal-w: 640px; --gp-modal-x: 24px;
+  padding: 0; max-width: none; width: min(var(--gp-modal-w), calc(100vw - 48px)); max-height: calc(100dvh - 48px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.gp-modal.is-small { --gp-modal-w: 640px; }
+.gp-modal.is-medium { --gp-modal-w: 800px; }
+.gp-modal.is-large { --gp-modal-w: 1040px; }
+.gp-modal.is-full { --gp-modal-w: 1240px; height: calc(100dvh - 48px); }
+.gp-modal-head { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 16px 16px 14px var(--gp-modal-x); border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); }
+.gp-modal-back.fui-Button { margin: 2px -2px 0 -10px; }
+.gp-modal-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gp-modal-kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; line-height: 16px; color: var(--gp-muted); }
+.gp-modal-kicker .gp-link-btn { font-size: 12px; }
+.gp-crumb-sep { color: var(--gp-muted); }
+.gp-modal-title.fui-DialogTitle { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.gp-modal-tools { flex: none; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.gp-modal-body { flex: 1; min-height: 0; overflow: auto; padding: 16px var(--gp-modal-x) 24px; }
+/* A record whose actions are pinned (gate, phase, gallery): they sit flush on the body's bottom edge. */
+.gp-modal-body:has(> .has-foot) { padding-bottom: 0; }
+.gp-modal-foot { flex: none; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 var(--gp-modal-x); font-size: 12px;
+  color: var(--gp-muted); border-top: 1px solid var(--gp-line); background: var(--gp-canvas); }
+.gp-modal-foot:empty { display: none; }
+/* A form's foot: the primary action then Cancel, on white, always in reach. */
+.gp-modal-foot.gp-modal-actions { padding: 14px var(--gp-modal-x); gap: 8px; font-size: inherit; color: inherit; background: var(--gp-surface); }
+.gp-modal-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.gp-modal-form > .gp-modal-body { padding-top: 20px; }
+/* A chosen value stays on one line in a form, however long: a wrapped dropdown knocked its row out of line. */
+.gp-modal .fui-Dropdown__button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The project fills its modal: a grey working surface so its white panels read as panels. */
+.gp-modal.is-full .gp-modal-body { background: var(--gp-page); padding-top: 12px; }
+@media (max-width: 640px) {
+  .gp-modal.fui-DialogSurface { --gp-modal-x: 16px; width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
+  .gp-modal-head { padding: 10px 8px 10px var(--gp-modal-x); }
+  .gp-modal-title.fui-DialogTitle { font-size: 18px; line-height: 24px; }
+  .gp-hide-narrow { display: none; }
+}
 
 .gp-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gp-title { font-size: 20px; line-height: 28px; font-weight: 600; margin: 0 8px 0 0; }
@@ -454,9 +484,7 @@ body { background: #faf9f8; }
 .gp-key-run { background: var(--gp-run); }
 .gp-key-kd { width: 14px; height: 14px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 28%, transparent); box-shadow: inset 0 -3px 0 var(--kd); }
 
-/* ---------------------------------------------------------------- drawer */
-.gp-kicker { display: block; font-size: 12px; font-weight: 400; color: var(--gp-muted); }
-.gp-drawer-title { display: block; font-size: 18px; line-height: 24px; }
+/* ---------------------------------------------------------------- record details */
 .gp-details { display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
 .gp-verdict { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .gp-verdict .fui-MessageBar { align-self: stretch; }
@@ -562,6 +590,18 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-page-sub { font-size: 15px; line-height: 22px; font-weight: 600; margin: 4px 0 0; }
 .gp-page-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .gp-page-tabs { margin-top: -4px; }
+.gp-project { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+.gp-project-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.gp-project-head .gp-page-meta { margin: 0; }
+.gp-project .gp-page-tabs { margin: 0 -8px; }
+.gp-project-tab { display: flex; flex-direction: column; gap: 14px; }
+/* The Overview's stage gates: each phase beside the gate that closes it. */
+.gp-stepper-wide li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; padding-left: 0; }
+.gp-stepper-wide .gp-step-gate { padding-left: 8px; }
+.gp-stepper-wide li.is-run { grid-template-columns: 1fr; }
+@media (max-width: 640px) { .gp-stepper-wide li { grid-template-columns: 1fr; } .gp-stepper-wide .gp-step-gate { padding-left: 34px; } }
+.gp-cell-main.gp-assign-name { display: flex; align-items: center; gap: 6px; }
+.gp-tabcount.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; }
 .gp-page-foot { font-size: 12px; color: var(--gp-muted); min-height: 16px; display: flex; align-items: center; gap: 10px; }
 .gp-undo { font-size: 12px; color: var(--colorBrandForegroundLink); }
 .gp-tabcount { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--gp-subtle); color: var(--gp-text2); }
@@ -843,8 +883,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-crit-tools { display: flex; gap: 0; opacity: 0; transition: opacity .1s; }
 .gp-plan-crit li:hover .gp-crit-tools, .gp-plan-crit li:focus-within .gp-crit-tools { opacity: 1; }
 @media (hover: none) { .gp-crit-tools { opacity: 1; } }
-.gp-crit-add { display: flex; gap: 8px; max-width: 760px; margin-top: 4px; }
-.gp-crit-add .fui-Input { flex: 1; min-width: 0; }
 .gp-plan-run { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--gp-line-soft); font-size: 13px; }
 
 /* ------------------------------------------------- setup: sites & galleries */
@@ -879,9 +917,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
 .gp-ms-check { flex: 1; min-width: 0; }
 .gp-ms-date { flex: none; min-width: 52px; text-align: right; }
-.gp-ms-edit { display: flex; gap: 8px; flex: 1; align-items: center; }
-.gp-ms-edit .fui-Input:first-child { flex: 1; min-width: 0; }
-.gp-plan-ms .gp-crit-add .fui-Input[type="date"], .gp-plan-ms .gp-crit-add .fui-Input:nth-child(2) { flex: none; width: 150px; }
 @media (max-width: 720px) { .gp-plan-ms { margin-left: 0; } }
 /* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
 .gp-msmark { position: absolute; top: 19px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
@@ -913,7 +948,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-ms-list li { display: flex; align-items: center; gap: 8px; }
 .gp-ms-list li > span:nth-child(2) { flex: 1; min-width: 0; }
 .gp-ms-list li.is-done .gp-ms-mark { background: var(--gp-brand); }
-.gp-add-inline.fui-Button { align-self: flex-start; min-width: 0; padding-left: 4px; color: var(--gp-muted); }
+.gp-add-inline.fui-Button { align-self: flex-start; min-width: 0; padding-left: 4px; color: var(--colorBrandForegroundLink); }
+.gp-add-inline.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); }
 
 /* Who is responsible for a requirement or milestone: the person's name, or a quiet "Assign" until someone is. */
 .gp-assign.fui-Button { flex: none; align-self: flex-start; min-width: 0; max-width: 160px; padding: 0 4px; font-weight: 400; color: var(--colorNeutralForeground2); }
@@ -1075,7 +1111,17 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* GatePanel.tsx: the most-read surface. A summary card, the facts, then ruled sections; the decision buttons stay
    pinned at the foot of the scrolling panel. */
 .gp-gate { gap: 16px; }
-.gp-gate.has-foot { padding-bottom: 0; }
+/* Wide enough (the gate's modal on a laptop): where it stands and its facts side by side, then the requirements beside
+   the milestones and the decision trail. Narrower, one column in reading order. */
+.gp-gate-grid { display: grid; gap: 16px 32px; grid-template-columns: minmax(0, 1fr) 360px; align-items: start;
+  grid-template-areas: "top facts" "req side"; }
+.gp-gate-top { grid-area: top; display: flex; flex-direction: column; gap: 12px; }
+.gp-gate-facts { grid-area: facts; padding-top: 4px; }
+.gp-gate-req { grid-area: req; }
+.gp-gate-side { grid-area: side; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 960px) {
+  .gp-gate-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "facts" "req" "side"; }
+}
 .gp-summary { border: 1px solid var(--gp-line); border-left: 4px solid var(--gp-sum, var(--gp-muted)); border-radius: 8px; padding: 12px 14px;
   display: flex; flex-direction: column; gap: 6px; background: var(--gp-surface); }
 .gp-summary.is-success { --gp-sum: var(--gp-ok); } .gp-summary.is-warning { --gp-sum: var(--gp-warn); }
@@ -1097,7 +1143,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-sec-rule { border-top: 1px solid var(--gp-line); padding-top: 12px; }
 .gp-sec-rule > h3 { margin-top: 0; }
 .gp-panel-foot { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 0 -24px; padding: 12px 24px; background: var(--gp-surface); border-top: 1px solid var(--gp-line); }
+  margin: 8px calc(-1 * var(--gp-modal-x, 24px)) 0; padding: 14px var(--gp-modal-x, 24px); background: var(--gp-surface); border-top: 1px solid var(--gp-line); }
+.gp-details.has-foot { padding-bottom: 0; }
 .gp-foot-note { margin-left: auto; font-size: 12px; color: var(--gp-muted); }
 .gp-details .gp-plan-ms { margin-left: 0; }
 
@@ -1117,7 +1164,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-req-twisty.fui-Button { min-width: 24px; width: 24px; height: 24px; padding: 0; flex: none; }
 .gp-req-row > .gp-pill { margin-top: 2px; min-width: 62px; justify-content: center; }
 .gp-req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
-.gp-req-main.fui-Input { padding-top: 0; }
 .gp-req-name { all: unset; cursor: pointer; font-size: 13px; line-height: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .gp-req-name:hover { text-decoration: underline; }
 .gp-req-name:focus-visible { outline: 2px solid var(--colorStrokeFocus2); border-radius: 2px; }
@@ -1166,7 +1212,6 @@ a.gp-doc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-checks li { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; min-height: 26px; }
 .gp-checks li + li { border-top: 1px dashed var(--gp-line); }
 .gp-check-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 18px; padding-top: 3px; }
-.gp-check-main.fui-Input { padding-top: 0; }
 .gp-checks li.is-na .gp-check-name { color: var(--gp-muted); text-decoration: line-through; }
 .gp-check-note { font-size: 12px; color: var(--gp-text2); }
 .gp-checks li.is-notmet .gp-check-note { color: var(--gp-bad); }
@@ -1183,15 +1228,26 @@ a.gp-doc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-ct.is-on.is-na { background: var(--gp-text2); color: var(--gp-on-solid); }
 
 .gp-req-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
-.gp-req-form { display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; }
-.gp-req-form-label { flex: 1 0 100%; font-size: 12px; font-weight: 600; color: var(--gp-text2); }
-.gp-req-form > .fui-Input, .gp-req-form > .fui-Textarea { flex: 1 1 240px; min-width: 0; }
-.gp-req-form-btns { display: flex; gap: 6px; }
 @media (max-width: 600px) {
   /* The meter and owner drop under the name only when they don't fit beside it. */
   .gp-req-row { flex-wrap: wrap; }
   .gp-req-main { flex: 1 1 100px; }
   .gp-req-side { margin-left: auto; }
   .gp-req-body { margin-left: 8px; }
-  .gp-panel-foot { margin: 0 -16px; padding: 12px 16px; }
 }
+
+/* -------------------------------------------------------- typing in place */
+/* InlineEdit.tsx: one way to type in place — a field with Save/Add and Cancel beside it (wrapping under on narrow
+   rows), an optional label above and a hint below. 32px controls: easy to hit, easy to read. */
+.gp-inline-edit { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; padding: 2px 0; }
+.gp-inline-label { font-size: 12px; font-weight: 600; color: var(--gp-text2); }
+.gp-inline-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.gp-inline-row > .fui-Input, .gp-inline-row > .fui-Textarea { flex: 1 1 260px; min-width: 0; }
+.gp-inline-btns { display: flex; gap: 8px; flex: none; }
+.gp-inline-hint { font-size: 12px; color: var(--gp-muted); }
+.gp-ms-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; padding: 6px 0 8px; }
+.gp-ms-form .gp-ms-name { flex: 1 1 240px; min-width: 0; }
+.gp-ms-form .gp-ms-when { flex: none; width: 170px; }
+.gp-assignments .gp-table-flat .gp-col-l { width: 190px; }
+.gp-assignments .gp-table-flat .gp-col-m { width: 120px; }
+.gp-assignments .gp-table-flat .gp-col-s { width: 120px; }

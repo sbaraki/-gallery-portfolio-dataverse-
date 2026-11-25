@@ -1,11 +1,12 @@
 /** A project's Spending tab: the budget strip, then one quiet line per request, sorted for work (awaiting approval
  *  first). Everything else about a request — its details, the approval and record, its expenses — opens in a side
  *  panel, so dozens of requests and expenses stay readable. List rules: domain/project.ts spendRows. */
+import { RecordModal } from "./Modal.tsx";
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Option, Tab, TabList,
+  Button, Dropdown, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, Dismiss20Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add20Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -204,15 +205,8 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const fact = (label: string, value?: string) => value ? <div><dt>{label}</dt><dd>{value}</dd></div> : null;
   return (
-    <Drawer type="overlay" position="end" open size="medium" separator className="gp-drawer"
-      onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
-      <DrawerHeader>
-        <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close" icon={<Dismiss20Regular />} onClick={onClose} />}>
-          <span className="gp-kicker">Request · {view.project.name}</span>
-          <span className="gp-drawer-title">{e.name}</span>
-        </DrawerHeaderTitle>
-      </DrawerHeader>
-      <DrawerBody className="gp-request">
+    <RecordModal size="medium" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose}>
+      <div className="gp-details gp-request">
         <div className="gp-request-head">
           <span className="gp-request-amount">{money(e.amount ?? 0)}</span>
           <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
@@ -329,9 +323,9 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
             {logging && <Button icon={<Add20Regular />} onClick={() => onLog()}>Record an expense</Button>}
           </>
         )}
-      </DrawerBody>
+      </div>
       {funds && <FundsDialog expense={e} onCancel={() => setFunds(false)}
         onSave={(l, c) => { ctx.apply(l, c, "member"); setFunds(false); }} />}
-    </Drawer>
+    </RecordModal>
   );
 }

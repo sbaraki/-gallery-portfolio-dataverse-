@@ -1,26 +1,24 @@
-/** Home: the stage-gated roadmap, the decisions strip, the side panel and the decision dialog. */
+/** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, Drawer, DrawerBody, DrawerHeader, DrawerHeaderTitle, Dropdown, Link, MessageBar, MessageBarBody, Option, Tooltip
+  Button, Dropdown, Link, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Dismiss20Regular
+  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clearPersistedUndo, tempId } from "../data/store.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterOptions, filterPortfolio, isFiltered, type Zoom } from "../domain/roadmap.ts";
-import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus } from "../domain/choices.ts";
 import { saveText, type Ctx } from "./ctx.ts";
-import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
-import { Details, detailsTitle } from "./Details.tsx";
 import type { ReactNode } from "react";
 import { GateMark } from "./GateMark.tsx";
 import { UndoLink } from "./bits.tsx";
-import { ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
-import { escapeClosesPanel, scrollBehavior } from "./keys.ts";
+import { ConfirmDialog } from "./setupForms.tsx";
+import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters } from "./Filters.tsx";
 import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
@@ -56,15 +54,12 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     const id = filter.project;
     if (id) setExpanded((e) => (e.has(id) ? e : new Set([...e, id])));
   }, [filter.project]);
-  const [selection, setSelection] = useState<Selection>();
-  const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const scrollRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
   const phone = !useWide(640);
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const [resetting, setResetting] = useState(false);
-  const [savingTemplate, setSavingTemplate] = useState<string>();
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
   // The project column's width: the viewer's own (remembered per browser) on wide screens, the stylesheet's otherwise.
   const [outlinePref, setOutlinePref] = useState<number | undefined>(initialOutline);
@@ -139,82 +134,27 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     el.scrollLeft = Math.max(0, Math.round(next.x(centre) - half));
   }, [model.scale]);
 
-  const selectionRef = useRef<Selection>(undefined);
-  const openerRef = useRef<HTMLElement | null>(null);
-  const select = useCallback((s: Selection) => {
-    // Track who opened the drawer so closing returns focus there (keyboard flow).
-    if (s && !selectionRef.current) openerRef.current = document.activeElement as HTMLElement | null;
-    selectionRef.current = s;
-    setSelection(s);
-    if (s) {
-      const projectId = s.type === "project" ? s.id
-        : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
-          : s.type === "gate" ? data.gates.find((g) => g.id === s.id)?.projectId : undefined;
-      if (projectId) setExpanded((e) => (e.has(projectId) ? e : new Set([...e, projectId])));
-      // Something the filter hides (a link from the project page, a new project elsewhere): show it rather than open
-      // a panel for a row that isn't on screen.
-      if (hiddenByFilter(data, filter, s)) { setFilter({}); ctx.toast("Filters cleared to show your selection.", "info"); }
-    }
-  }, [data, filter, setFilter, ctx]);
-  // The filter changed under an open panel and now hides what it shows: close the panel rather than show a record
-  // whose row isn't on screen. (Selecting a hidden record clears the filter instead — see select.)
-  const lastFilter = useRef(filter);
+  // What the timeline highlights: the record open over it, or what "Show on roadmap" pointed at (until the next click).
+  const opened = route.view === "roadmap" && route.select ? { type: route.select.type, id: route.select.id } : undefined;
+  const [spot, setSpot] = useState<Selection>();
   useEffect(() => {
-    if (lastFilter.current === filter) return;
-    lastFilter.current = filter;
-    if (hiddenByFilter(data, filter, selectionRef.current)) setSelection(undefined);
-  }, [filter, data]);
-  // A record selected under its temporary id (a project just created) follows it to the id Dataverse issues.
+    if (!ctx.spot) return;
+    const s = { type: ctx.spot.type, id: ctx.spot.id };
+    setSpot(s);
+    // Something the filter hides: show it rather than point at a row that isn't on screen.
+    if (hiddenByFilter(data, filter, s)) { setFilter({}); ctx.toast("Filters cleared to show it.", "info"); }
+  }, [ctx.spot]);
+  const selection: Selection = opened ?? spot;
+  // Whatever is highlighted shows its project's phases.
   useEffect(() => {
     if (!selection) return;
-    const list = selection.type === "project" ? data.projects : selection.type === "phase" ? data.phases : selection.type === "gate" ? data.gates : data.galleries;
-    if (list.some((x) => x.id === selection.id)) return;
-    const real = ctx.resolveId(selection.id);
-    if (real !== selection.id) setSelection({ ...selection, id: real });
-  }, [data, selection, ctx]);
-  useEffect(() => {
-    selectionRef.current = selection;
-    if (!selection && openerRef.current?.isConnected) { openerRef.current.focus?.(); openerRef.current = null; }
-  }, [selection]);
-
-  // Deep links: #/?gate=<id> opens that gate (from the portfolio and project pages).
-  const routeSel = route.view === "roadmap" ? route.select : undefined;
-  // Identity, not type/id: after closing the drawer, going to the same deep link re-requests it.
-  useEffect(() => { if (routeSel) select(routeSel); }, [routeSel]);
-
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (selection && !deciding && escapeClosesPanel(e)) setSelection(undefined);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selection, deciding, active]);
+    const projectId = projectOf(data, selection);
+    if (projectId) setExpanded((e) => (e.has(projectId) ? e : new Set([...e, projectId])));
+  }, [selection?.type, selection?.id]);
+  const select = useCallback((s: Selection) => { setSpot(undefined); ctx.open(s); }, [ctx]);
 
   const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: scrollBehavior() }); };
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
-
-  const t = selection ? detailsTitle(selection, data, model.programmes) : undefined;
-  // Only while the roadmap is showing: on narrow screens the drawer is an overlay outside .gp-main, and it would
-  // otherwise stay open over (and trap focus on top of) another screen. The selection is kept for the way back.
-  const panel = active && selection && t && (
-    <Drawer type={wide ? "inline" : "overlay"} position="end" open size="medium" separator className="gp-drawer"
-      onOpenChange={(_, d) => { if (!d.open) setSelection(undefined); }}>
-      <DrawerHeader>
-        <DrawerHeaderTitle action={<Button appearance="subtle" aria-label="Close" icon={<Dismiss20Regular />} onClick={() => setSelection(undefined)} />}>
-          {t.kicker && <span className="gp-kicker">{t.kicker}</span>}
-          <span className="gp-drawer-title">{t.title}</span>
-        </DrawerHeaderTitle>
-      </DrawerHeader>
-      <DrawerBody>
-        <Details ctx={ctx} data={data} ix={ix} programmes={model.programmes} selection={selection} today={today} canEdit={canEdit}
-          onSelect={select} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
-          onDecide={(plan, programme) => setDeciding({ plan, programme })}
-          onOpenProject={(id) => ctx.go({ view: "project", id, tab: "overview" })}
-          onSaveTemplate={(id) => setSavingTemplate(id)} />
-      </DrawerBody>
-    </Drawer>
-  );
 
   const nextOpening = shownProgrammes.map((p) => p.project.opening).filter((d): d is string => !!d && d >= today).sort()[0];
 
@@ -273,7 +213,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           {ctx.source.kind === "sample" && <Link as="button" onClick={() => setResetting(true)}>Reset sample</Link>}
         </footer>
       </div>
-      {panel}
       {resetting && <ConfirmDialog title="Reset sample data?" action="Reset sample"
         body="Your edits in this browser will be cleared."
         onCancel={() => setResetting(false)} onConfirm={() => {
@@ -281,30 +220,22 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         (ctx.source.adapter as { reset?: () => void }).reset?.();
         location.reload();
       }} />}
-      {savingTemplate && data.projects.some((p) => p.id === savingTemplate) && (
-        <SaveTemplateDialog ctx={ctx} project={data.projects.find((p) => p.id === savingTemplate)!} onCancel={() => setSavingTemplate(undefined)} />
-      )}
-      {deciding && (
-        <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={ctx.user ?? "Exhibitions committee"}
-          onCancel={() => setDeciding(undefined)}
-          onSubmit={(out) => {
-            const g = deciding.plan.gate!;
-            out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-            ctx.apply(`${gateName(g)} decision recorded`, out, "admin");
-            setDeciding(undefined);
-          }} />
-      )}
     </div>
   );
 }
 
-/** Does the filter hide the selected record's row? (A gallery by itself; a project, phase or gate by its project.) */
+/** The project a highlighted record belongs to (none for a gallery). */
+function projectOf(data: Ctx["data"], s: NonNullable<Selection>): string | undefined {
+  return s.type === "project" ? s.id : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
+    : s.type === "gate" ? data.gates.find((g) => g.id === s.id)?.projectId : undefined;
+}
+
+/** Does the filter hide the record's row? (A gallery by itself; a project, phase or gate by its project.) */
 function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection): boolean {
   if (!s || !isFiltered(filter)) return false;
   const shown = filterPortfolio(data, filter);
   if (s.type === "gallery") return !shown.galleries.some((g) => g.id === s.id);
-  const projectId = s.type === "project" ? s.id : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
-    : data.gates.find((g) => g.id === s.id)?.projectId;
+  const projectId = projectOf(data, s);
   return !!projectId && !shown.projects.some((p) => p.id === projectId);
 }
 

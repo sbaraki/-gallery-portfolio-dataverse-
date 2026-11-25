@@ -1,0 +1,98 @@
+/** The app's two modal shells: everything opens centred, over the screen you were on, and Escape or the close button
+ *  puts you back exactly where you were. (DESIGN.md · "Modals: one rule")
+ *
+ *  - RecordModal: a record to look at and work in — a project (with its tabs), a gate, a phase, a gallery. Large;
+ *    the record's place (site · gallery › project) sits above its name, and Back returns to the record you came from.
+ *  - FormModal: entering or changing a record — New project, Edit details, a phase, a gate, a RAID item, a request,
+ *    an expense, a site, a gallery, a key date. Medium; fields scroll, Save and Cancel stay pinned at the foot.
+ *  - Small centred dialogs (ConfirmDialog, DecisionDialog, ApproveDialog) stay for one answer: a decision that commits
+ *    something, a confirmation, or a one-field change.
+ *  A form opened from a record stacks on top of it; one Escape closes one layer. */
+import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
+import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
+import type { FormEvent, ReactNode, Ref } from "react";
+
+export type ModalSize = "small" | "medium" | "large" | "full";
+
+export function RecordModal({ title, kicker, size = "large", onClose, onBack, backLabel, actions, foot, children, className }: {
+  title: ReactNode;
+  /** Where the record lives, above its name: plain text or links (site · gallery › project). */
+  kicker?: ReactNode;
+  size?: ModalSize;
+  onClose(): void;
+  /** Back to the record this one was opened from. */
+  onBack?(): void;
+  backLabel?: string;
+  /** Header tools to the left of Close (Show on roadmap, Files, Edit). */
+  actions?: ReactNode;
+  /** A quiet strip pinned at the foot (save status, undo). */
+  foot?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
+      <DialogSurface className={`gp-modal is-${size}${className ? " " + className : ""}`}>
+        <header className="gp-modal-head">
+          {onBack && (
+            <Tooltip content={backLabel ? `Back to ${backLabel}` : "Back"} relationship="label">
+              <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={onBack} className="gp-modal-back" />
+            </Tooltip>
+          )}
+          <div className="gp-modal-titles">
+            {kicker && <div className="gp-modal-kicker">{kicker}</div>}
+            <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
+          </div>
+          <div className="gp-modal-tools">
+            {actions}
+            <Tooltip content="Close (Esc)" relationship="label">
+              <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={onClose} />
+            </Tooltip>
+          </div>
+        </header>
+        <div className="gp-modal-body">{children}</div>
+        {foot && <footer className="gp-modal-foot">{foot}</footer>}
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate, formRef, wide, children }: {
+  title: ReactNode;
+  /** One quiet line above the title: what the record belongs to. */
+  kicker?: ReactNode;
+  onCancel(): void;
+  onSubmit(e: FormEvent<HTMLFormElement>): void;
+  /** The primary button (type="submit"); Cancel follows it. */
+  actions: ReactNode;
+  noValidate?: boolean;
+  formRef?: Ref<HTMLFormElement>;
+  /** Room for a table of fields (a phase plan). */
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+      <DialogSurface className={"gp-modal gp-form-modal " + (wide ? "is-medium" : "is-small")}>
+        <form className="gp-modal-form" noValidate={noValidate} ref={formRef} onSubmit={onSubmit}>
+          <header className="gp-modal-head">
+            <div className="gp-modal-titles">
+              {kicker && <div className="gp-modal-kicker">{kicker}</div>}
+              <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
+            </div>
+            <div className="gp-modal-tools">
+              <Tooltip content="Close (Esc)" relationship="label">
+                <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={onCancel} />
+              </Tooltip>
+            </div>
+          </header>
+          <div className="gp-modal-body gp-dialog-body">{children}</div>
+          <footer className="gp-modal-foot gp-modal-actions">
+            {actions}
+            <Button onClick={onCancel}>Cancel</Button>
+          </footer>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}

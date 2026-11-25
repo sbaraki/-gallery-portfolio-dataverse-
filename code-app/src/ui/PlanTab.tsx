@@ -1,7 +1,7 @@
 /** A project's Plan: its phases, each phase's milestones, the gate closing it and the gate's criteria — where admins
  *  build and maintain the programme. Rules: domain/setup.ts (structure) and domain/stageGate.ts (dates, status). */
 import {
-  Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Tooltip
+  Button, Checkbox, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
   Add16Regular, Add20Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
@@ -20,6 +20,7 @@ import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, ConfirmDialog, EditPhaseForm, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
+import { escapeCloses } from "./InlineEdit.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
@@ -177,7 +178,7 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
         <div className="gp-plan-gate">
           <div className="gp-plan-gate-head">
             <GateMark state={a.state} readiness={a.readiness} size={16} />
-            <button type="button" className="gp-link-btn" onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: gate.id } })}>
+            <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: gate.id })}>
               <b>{gateName(gate)}</b>
             </button>
             <span className="gp-muted gp-small">
@@ -211,7 +212,7 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
   const add = () => {
     const out = saveMilestone(undefined, phase, gate, { name: draft.name, date: draft.date || undefined }, tempId);
     run("Milestone added", out);
-    if (out.ok) { setDraft({ name: "", date: "" }); setAdding(false); }
+    if (out.ok) setDraft({ name: "", date: "" }); // the fields stay open for the next one
   };
   const save = () => {
     const m = list.find((x) => x.id === editing?.id);
@@ -223,13 +224,7 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
       <ul>
         {list.map((m) => editing?.id === m.id ? (
           <li key={m.id}>
-            <form className="gp-ms-edit" onSubmit={(e) => { e.preventDefault(); save(); }}
-              onKeyDown={(e) => { if (e.key === "Escape") setEditing(undefined); }}>
-              <Input size="small" value={editing.name} autoFocus aria-label="Milestone" onChange={(_, d) => setEditing({ ...editing, name: d.value })} />
-              <Input size="small" type="date" value={editing.date} aria-label="Date" onChange={(_, d) => setEditing({ ...editing, date: d.value })} />
-              <Button size="small" type="submit" appearance="primary">Save</Button>
-              <Button size="small" appearance="subtle" onClick={() => setEditing(undefined)}>Cancel</Button>
-            </form>
+            <MilestoneFields title="Edit milestone" value={editing} saveLabel="Save" onChange={(v) => setEditing({ ...editing, ...v })} onSave={save} onCancel={() => setEditing(undefined)} />
           </li>
         ) : (
           <li key={m.id} className={isMilestoneDone(m) ? "is-done" : undefined}>
@@ -248,16 +243,28 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
         ))}
       </ul>
       {admin && (adding ? (
-        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft.name} autoFocus onChange={(_, d) => setDraft({ ...draft, name: d.value })} placeholder="Milestone" aria-label={`New milestone in ${phase.name}`} />
-          <Input size="small" type="date" value={draft.date} onChange={(_, d) => setDraft({ ...draft, date: d.value })} aria-label="Milestone date" />
-          <Button size="small" type="submit" appearance="primary" disabled={!draft.name.trim()}>Add</Button>
-          <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Cancel</Button>
-        </form>
+        <MilestoneFields title="New milestone" value={draft} saveLabel="Add" onChange={(v) => setDraft({ ...draft, ...v })} onSave={add} onCancel={() => setAdding(false)} />
       ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Milestone</Button>
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Add a milestone</Button>
       ))}
     </div>
   );
 }
 
+
+/** A milestone's name and date, labelled, with Save (or Add) and Cancel. Enter saves; Escape closes just this. */
+function MilestoneFields({ title, value, saveLabel, onChange, onSave, onCancel }: {
+  title: string; value: { name: string; date: string }; saveLabel: string;
+  onChange(v: Partial<{ name: string; date: string }>): void; onSave(): void; onCancel(): void;
+}) {
+  return (
+    <form className="gp-ms-form" aria-label={title} onSubmit={(e) => { e.preventDefault(); if (value.name.trim()) onSave(); }} onKeyDown={escapeCloses(onCancel)}>
+      <Field label="Milestone" className="gp-ms-name"><Input value={value.name} autoFocus onChange={(_, d) => onChange({ name: d.value })} placeholder="e.g. Drawings issued" /></Field>
+      <Field label="Date" className="gp-ms-when"><Input type="date" value={value.date} onChange={(_, d) => onChange({ date: d.value })} /></Field>
+      <span className="gp-inline-btns">
+        <Button type="submit" appearance="primary" disabled={!value.name.trim()}>{saveLabel}</Button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </span>
+    </form>
+  );
+}

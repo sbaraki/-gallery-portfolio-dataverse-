@@ -3,7 +3,7 @@ import type { Source } from "../data/sources.ts";
 import type { SaveState } from "../data/store.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, User } from "../domain/types.ts";
-import type { Route } from "./route.ts";
+import type { Open, Route } from "./route.ts";
 import type { Me } from "../domain/access.ts";
 import type { RoadmapFilter } from "../domain/roadmap.ts";
 
@@ -32,6 +32,14 @@ export interface Ctx {
   apply(label: string, c: Changes, need?: Need, opts?: ApplyOptions): void;
   toast(title: string, intent?: "success" | "warning" | "error" | "info"): void;
   go(r: Route): void;
+  /** Where we are: the screen, and the record open over it (if any). */
+  route: Route;
+  /** Open a record in the modal over the current screen (or close it: undefined). */
+  open(o: Open | undefined): void;
+  /** Close any record and show this one on the roadmap: scrolled to, expanded and highlighted. */
+  showOnRoadmap(o: { type: Open["type"]; id: string }): void;
+  /** What "Show on roadmap" asked the roadmap to point at, until something else is chosen. */
+  spot?: { type: Open["type"]; id: string; at: number };
   /** Open the new-project dialog (admins), optionally in a given gallery. */
   newProject(galleryId?: string): void;
   /** The real id for a record created this session under a temporary id (or the id itself). */

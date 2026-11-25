@@ -19,7 +19,7 @@ import { describeTemplate, readTemplate, renameTemplate, saveTemplate, templateF
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
-import { FormDrawer } from "./FormDrawer.tsx";
+import { FormModal } from "./Modal.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Choice } from "./forms.tsx";
 
@@ -112,7 +112,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   };
 
   return (
-    <FormDrawer title="New project" onCancel={onCancel}
+    <FormModal title="New project" onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Create project</Button>}
       onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
@@ -136,7 +136,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
       </div>
       {plan && <div className="gp-two"><Field label="Work starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field></div>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -236,7 +236,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
   const del = useMemo(() => removeProject(project, data), [project, data]);
 
   return (
-    <FormDrawer title="Project details" onCancel={onCancel}
+    <FormModal title="Project details" onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -286,7 +286,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
           ) : <div className="gp-danger-body"><Button onClick={() => setDeleting(true)}>Delete project</Button></div>
         ) : <p className="gp-muted gp-danger-body">{del.reason}</p>}
       </details>
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -308,7 +308,7 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
     : addPhase(project, data, { type, name, start: start || undefined, end: end || undefined }, tempId);
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   return (
-    <FormDrawer title="Add phase or sub-phase" onCancel={onCancel}
+    <FormModal title="Add phase or sub-phase" onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{name.trim() ? "Add sub-phase" : "Add phase"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) { ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin"); onCancel(); } }}>
       <div className="gp-two">
@@ -320,7 +320,7 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       <Problems reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -345,7 +345,7 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
   );
   const pushes = out.ok ? out.summary.filter((s) => / moves /.test(s)) : [];
   return (
-    <FormDrawer title={<>Edit {ph.name}</>} onCancel={onCancel}
+    <FormModal title={<>Edit {ph.name}</>} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -361,7 +361,7 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
       </div>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((s) => <div key={s}>{s}</div>)}</MessageBarBody></MessageBar>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried || datesChanged || status !== ph.status} />
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -385,7 +385,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
   const decided = isGateOpen(gate);
   return (
-    <FormDrawer title={`Edit ${gateTitle(gate)}`} onCancel={onCancel}
+    <FormModal title={`Edit ${gateTitle(gate)}`} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Save</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`${gateName({ ...gate, name })} saved`, out, "admin"); onCancel(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
@@ -402,7 +402,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
       <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" /></Field>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried || dateChanged} />
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -416,7 +416,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
   useReturnFocus();
   const out = saveLocation(location, { name, code, color }, ctx.data, tempId);
   return (
-    <FormDrawer title={location ? "Edit site" : "New site"} onCancel={onCancel}
+    <FormModal title={location ? "Edit site" : "New site"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{location ? "Save" : "Add site"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(location ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
@@ -440,7 +440,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
         </Field>
       </div>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -453,7 +453,7 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; 
   const out = saveGallery(gallery, { name, locationId: loc }, data, tempId);
   const options = Object.fromEntries(data.locations.map((l) => [l.id, l.name]));
   return (
-    <FormDrawer title={gallery ? "Edit gallery" : "New gallery"} onCancel={onCancel}
+    <FormModal title={gallery ? "Edit gallery" : "New gallery"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{gallery ? "Save" : "Add gallery"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(gallery ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
@@ -463,7 +463,7 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; 
         </Dropdown>
       </Field>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -477,7 +477,7 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
   useReturnFocus();
   const out = saveKeyDate(keyDate, { name, type, start, end }, tempId);
   return (
-    <FormDrawer title={keyDate ? "Edit key date" : "New key date"} onCancel={onCancel}
+    <FormModal title={keyDate ? "Edit key date" : "New key date"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{keyDate ? "Save" : "Add key date"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(keyDate ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
       <div className="gp-three">
@@ -487,7 +487,7 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
         <Field label="Until"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
-    </FormDrawer>
+    </FormModal>
   );
 }
 

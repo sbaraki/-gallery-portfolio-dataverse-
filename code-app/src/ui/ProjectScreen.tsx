@@ -1,9 +1,9 @@
 /** A project: where its gallery stands in the stage-gates, its budget and requests, its RAID log. */
 import {
-  Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem, Button, Link, MessageBar, MessageBarBody, Tab, TabList,
-  Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
+  Button, Link, MessageBar, MessageBarBody, Tab, TabList,
+  Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowUndo20Regular, Edit20Regular, Folder20Regular } from "@fluentui/react-icons";
+import { Add20Regular, Edit20Regular, Folder20Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import {
   PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
@@ -16,9 +16,9 @@ import {
 import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, Gallery, Location, RaidItem } from "../domain/types.ts";
 import type { Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, FindBox, HealthPill, ShowAll, UndoLink, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, HealthPill, ShowAll, gateTitle, money, rowActivate, useShowAll } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
-import { saveText, type Ctx } from "./ctx.ts";
+import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
@@ -30,7 +30,9 @@ import { ProjectDetailsForm } from "./setupForms.tsx";
 
 
 
-export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: ProjectTab }) {
+/** A project, as the record modal shows it: where it stands, then its tabs. Opened from the roadmap or the portfolio,
+ *  it sits over the screen you were on; closing it puts you back there. */
+export function ProjectBody({ ctx, id, tab }: { ctx: Ctx; id: string; tab: ProjectTab }) {
   const { data, today } = ctx;
   const project = data.projects.find((p) => p.id === id);
   const view = useMemo(() => project && projectView(data, project, today), [data, project, today]);
@@ -43,55 +45,38 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   if (!project || !view || !gallery || !programme) {
-    return (
-      <div className="gp-page"><MessageBar intent="warning"><MessageBarBody>Project not found.</MessageBarBody></MessageBar>
-        <Button onClick={() => ctx.go({ view: "portfolio" })}>Back to portfolio</Button></div>
-    );
+    return <MessageBar intent="warning"><MessageBarBody>This project isn't in the portfolio any more.</MessageBarBody></MessageBar>;
   }
-  const setTab = (t: ProjectTab) => ctx.go({ view: "project", id, tab: t });
+  const setTab = (t: ProjectTab) => ctx.open({ type: "project", id, tab: t });
   const cg = programme.currentGate;
   const awaiting = view.expenses.filter(isAwaiting).length;
 
   return (
-    <div className="gp-page">
-      <Breadcrumb aria-label="Breadcrumb" size="small">
-        <BreadcrumbItem><BreadcrumbButton onClick={() => ctx.go({ view: "portfolio" })}>Portfolio</BreadcrumbButton></BreadcrumbItem>
-        <BreadcrumbDivider />
-        <BreadcrumbItem><BreadcrumbButton onClick={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: gallery.id } })}>{location ? `${location.name} · ` : ""}{gallery.name}</BreadcrumbButton></BreadcrumbItem>
-        <BreadcrumbDivider />
-        <BreadcrumbItem><BreadcrumbButton current>{project.name}</BreadcrumbButton></BreadcrumbItem>
-      </Breadcrumb>
-
-      <header className="gp-page-head">
-        <div>
-          <h1 className="gp-page-title">{project.name}</h1>
-          <p className="gp-page-meta">
-            {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
-            {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
-          </p>
-        </div>
+    <div className="gp-project">
+      <div className="gp-project-head">
+        <p className="gp-page-meta">
+          {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
+          {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
+        </p>
         <div className="gp-page-pills">
+          <HealthPill health={view.schedule} label="Schedule" />
+          <HealthPill health={view.budget.health} label="Budget" />
           {project.libraryUrl && (
             <Button as="a" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />}
               title="Open the project's SharePoint library in a new tab">Files</Button>
           )}
           {ctx.can("admin") && <Button icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit details</Button>}
-          <HealthPill health={view.schedule} label="Schedule" />
-          <HealthPill health={view.budget.health} label="Budget" />
-          <Tooltip content={ctx.canUndo ? `Undo: ${ctx.undoLabel}` : "Nothing to undo"} relationship="label">
-            <Button appearance="subtle" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
-          </Tooltip>
         </div>
-      </header>
+      </div>
 
       {cg?.gate && cg.assessment && (
-        <button className={"gp-stagebar is-" + cg.assessment.state} onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } })}>
+        <button className={"gp-stagebar is-" + cg.assessment.state} onClick={() => ctx.open({ type: "gate", id: cg.gate!.id })}>
           <GateMark state={cg.assessment.state} readiness={cg.assessment.readiness} size={18} />
           <span>
             <b>{cg.phase.name}</b> · Next: <b>{gateName(cg.gate)}</b> {(() => { const t = gateTiming(cg, today, programme)!; return t.date ? fmtDay(t.date, true) : t.phrase; })()} ·{" "}
             {cg.assessment.total ? `${cg.assessment.met + cg.assessment.waived}/${cg.assessment.total} met` : GATE_STATE_LABEL[cg.assessment.state]}
           </span>
-          <span className="gp-stagebar-link">Roadmap</span>
+          <span className="gp-stagebar-link">Open gate</span>
         </button>
       )}
 
@@ -105,22 +90,19 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
 
       {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>}
 
-      {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} gallery={gallery} location={location ?? undefined} />}
-      {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
-      {/* The table tabs have no visible heading; this one lets heading navigation land on them. */}
-      {(tab === "raid" || tab === "spending" || tab === "team") && <h2 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h2>}
-      {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
-      {tab === "team" && <TeamTab ctx={ctx} project={project} />}
-      {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} onLog={setLineEdit} />}
-
-      <footer className="gp-page-foot">
-        <span>{saveText(ctx.save)}</span>
-        <UndoLink ctx={ctx} />
-      </footer>
+      <div className="gp-project-tab">
+        {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} gallery={gallery} location={location ?? undefined} />}
+        {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
+        {/* The table tabs have no visible heading; this one lets heading navigation land on them. */}
+        {(tab === "raid" || tab === "spending" || tab === "team") && <h3 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h3>}
+        {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
+        {tab === "team" && <TeamTab ctx={ctx} project={project} />}
+        {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} onLog={setLineEdit} />}
+      </div>
 
       {detailsOpen && (
         <ProjectDetailsForm ctx={ctx} project={project} onCancel={() => setDetailsOpen(false)}
-          onDeleted={() => { setDetailsOpen(false); ctx.go({ view: "portfolio" }); }} />
+          onDeleted={() => { setDetailsOpen(false); ctx.open(undefined); }} />
       )}
       {raidEdit && (
         <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
@@ -169,7 +151,12 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
           <div><dt>Phase</dt>
             <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No phases")}</dd></div>
         </dl>
-        <Link as="button" className="gp-panel-link" onClick={() => ctx.go({ view: "roadmap", select: { type: "project", id: project.id } })}>Roadmap</Link>
+      </section>
+
+      <section className="gp-panel gp-panel-wide">
+        <header><h2>Stage gates</h2><span className="gp-count">{programme.phases.filter((pl) => pl.gate).length} gates</span></header>
+        <StageSteps ctx={ctx} programme={programme} />
+        <Link as="button" className="gp-panel-link" onClick={() => setTab("plan")}>Plan</Link>
       </section>
 
       <section className="gp-panel">
@@ -224,6 +211,40 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
         )}
       </section>
     </div>
+  );
+}
+
+/** Every phase and the gate that closes it, in order, then the public run: each opens in the modal. */
+function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
+  const pr = programme.project;
+  const permanent = pr.type === ProjectType.Permanent;
+  if (!programme.phases.length) return <p className="gp-muted">No phases yet.</p>;
+  return (
+    <ol className="gp-stepper gp-stepper-wide">
+      {programme.phases.map((pl) => (
+        <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === programme.currentGate ? " is-now" : "")}>
+          <button className="gp-step-phase" onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
+            <span className="gp-step-num" aria-hidden="true" />
+            <span><b>{pl.phase.name}</b><span className="gp-muted">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip ? " · late" : ""}</span></span>
+            {pl.locked && <LockClosed16Regular className="gp-lock" aria-label="Locked" />}
+          </button>
+          {pl.gate && pl.assessment ? (
+            <button className="gp-step-gate" onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
+              <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={16} locked={pl.locked} />
+              <span><b>{gateTitle(pl.gate)}</b><span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {gateTiming(pl, ctx.today, programme)!.short}</span></span>
+            </button>
+          ) : <span />}
+        </li>
+      ))}
+      {pr.opening && (
+        <li className="is-run">
+          <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
+            <span><b>{permanent ? "Opens to public" : "Open to public"}</b>
+              <span className="gp-muted">{permanent ? `${fmtDay(pr.opening)} · permanent` : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – closing to confirm`}</span></span>
+          </span>
+        </li>
+      )}
+    </ol>
   );
 }
 

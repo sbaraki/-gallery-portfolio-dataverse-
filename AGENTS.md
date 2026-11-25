@@ -105,8 +105,12 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/emailApproval.ts   the emailed approval route: sent from the shared mailbox, the EO reply flow logs the answer (pure, tested)
   src/dataverse.js         Dataverse adapter (the muse_ tables), Node-tested with a fake SDK client
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
-  src/ui/                  App shell + hash routes; RoadmapScreen, ProjectScreen, PortfolioScreen; dialogs; styles.css
-  src/ui/GatePanel.tsx     the gate side panel (most-read surface): summary, requirements, milestones, decisions
+  src/ui/                  App shell + hash routes; RoadmapScreen, PortfolioScreen (+ Assignments), records in modals; styles.css
+  src/domain/assignments.ts  everyone's assignments across projects (portfolio → Assignments) (pure, tested)
+  src/ui/Modal.tsx         the record and form modal shells: everything opens centred, no side drawers
+  src/ui/Records.tsx       the record modal's host: project / gate / phase / gallery, Back trail, decision dialog
+  src/ui/InlineEdit.tsx    typing in place: one labelled field with Save/Add + Cancel
+  src/ui/GatePanel.tsx     the gate modal (most-read surface): summary, requirements, milestones, decisions
   src/ui/Requirements.tsx  requirement rows + acceptance-criteria checklist (gate panel and Plan tab)
   tests/                   node --test (.ts runs via type stripping)
 app/                       legacy standalone Gantt app, zero-dependency (see app/README.md)

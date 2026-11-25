@@ -133,7 +133,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                         return (
                           <TableRow key={p.id} className="gp-setup-project">
                             <TableCell>
-                              <button type="button" className="gp-link-btn" onClick={() => ctx.go({ view: "project", id: p.id, tab: "plan" })}>{p.name}</button>
+                              <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: p.id, tab: "plan" })}>{p.name}</button>
                             </TableCell>
                             <TableCell>{PROJECT_TYPE_LABEL[p.type ?? 0] ?? "Project"}</TableCell>
                             <TableCell>

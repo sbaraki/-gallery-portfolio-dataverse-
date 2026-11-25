@@ -38,6 +38,8 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
+      <div className="gp-gate-grid">
+      <div className="gp-gate-top">
       <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} />
 
       {mine.length > 0 && (
@@ -48,7 +50,9 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         </MessageBar>
       )}
 
-      <dl className="gp-facts">
+      </div>
+
+      <dl className="gp-facts gp-gate-facts">
         <Fact label={t.dateLabel}>
           {t.date ? fmtDay(t.date) : "Undated"}
           {t.note && <span className="gp-muted"> ({t.note})</span>}
@@ -64,21 +68,23 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         </Fact>
       </dl>
 
-      <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-req">
+      <section className="gp-sec gp-sec-rule gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">Requirements <span className="gp-count">{a.total ? `${a.met + a.waived} of ${a.total} met` : "none"}</span></h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
         <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} />
       </section>
 
+      <div className="gp-gate-side">
       {showMilestones && (
         <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-ms">
-          <h3 id="gp-sec-ms">Milestones <span className="gp-count">{milestones.length ? `${msDone} of ${milestones.length} done` : "none"} · {plan.phase.name}</span></h3>
+          <h3 id="gp-sec-ms">Milestones <span className="gp-count">{milestones.length ? `${msDone} of ${milestones.length} done` : "none"}</span></h3>
           <Milestones ctx={ctx} phase={plan.phase} gate={g} list={milestones.map((x) => x.milestone)} admin={canEdit} run={run} />
         </section>
       )}
 
       <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-dec">
         <h3 id="gp-sec-dec">Decisions <span className="gp-count">{trail.length || "none yet"}</span></h3>
+        {!trail.length && <p className="gp-muted gp-small">The committee's decision is recorded here, with who decided and why.</p>}
         {trail.length > 0 && (
           <ol className="gp-trail">
             {trail.map((d) => (
@@ -93,6 +99,8 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
           </ol>
         )}
       </section>
+      </div>
+      </div>
 
       {canEdit && (
         <div className="gp-panel-foot">

@@ -37,8 +37,9 @@ Two things together, neither enough alone:
 ## Operating Context
 
 - Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date
-  bands). Then the project page (Overview, Plan, RAID log, Spending) and the Portfolio rollups. Settings holds sites,
-  galleries and key dates.
+  bands). The **Portfolio** holds the rollups and, on its Assignments tab, everyone's work across projects. A project
+  (Overview, Plan, RAID log, Spending, Team), a gate, a phase or a gallery opens in a centred modal over whichever of
+  the two you were on, so you never lose your place. Settings holds sites, galleries and key dates.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
 - Spending: one admin decision per request (curator; Director from $5,000), then the team logs expenses against the

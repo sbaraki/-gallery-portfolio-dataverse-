@@ -6,7 +6,8 @@
  *  Layout: one row per requirement — open/close, status, name with one line of who/when/why, and on the right its
  *  criteria progress and owner. Opened, it shows the deliverable (document, submission, review note), the checklist
  *  it must satisfy, and only the actions that apply now. */
-import { Button, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Textarea, Tooltip } from "@fluentui/react-components";
+import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
+import { InlineText } from "./InlineEdit.tsx";
 import {
   Add16Regular, ArrowDown16Regular, ArrowUp16Regular, Checkmark12Filled, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular,
   ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss12Filled, Dismiss16Regular, DismissCircle16Filled, Document20Regular,
@@ -38,9 +39,8 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
   ctx: Ctx; gate: Gate; criteria: GateRequirement[]; admin: boolean; decided: boolean; run: Run;
 }) {
   const me = myName(ctx);
-  const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; name: string }>();
+  const [editing, setEditing] = useState<string>();
   /** The requirement whose description is being written (opened from its menu). */
   const [describing, setDescribing] = useState<string>();
   // Open by default: what someone has to act on — submitted (reviewers), returned, and what is assigned to me.
@@ -49,20 +49,18 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
   const editable = admin && !decided;
   const team = assignableNames(ctx.data, gate.projectId);
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const add = () => {
-    const out = addCriterion(gate, criteria, draft, tempId);
+  const add = (name: string) => {
+    const out = addCriterion(gate, criteria, name, tempId);
     run(`Requirement added to ${gateName(gate)}`, out);
-    if (out.ok) {
-      setDraft("");
-      // A new requirement opens, ready for its criteria (under its temporary id, and its real one once saved).
-      const id = out.creates[0]?.record.id;
-      if (id) setOpen((s) => new Set(s).add(id).add(ctx.resolveId(id)));
-    }
+    if (!out.ok) return false;
+    // A new requirement opens, ready for its checklist (under its temporary id, and its real one once saved).
+    const id = out.creates[0]?.record.id;
+    if (id) setOpen((s) => new Set(s).add(id).add(ctx.resolveId(id)));
   };
-  const saveName = () => {
-    if (!editing) return;
-    const c = criteria.find((x) => x.id === editing.id);
-    if (c) run("Requirement renamed", renameCriterion(gate, c, criteria, editing.name));
+  const rename = (c: GateRequirement, name: string) => {
+    const out = renameCriterion(gate, c, criteria, name);
+    run("Requirement renamed", out);
+    if (!out.ok) return false;
     setEditing(undefined);
   };
   return (
@@ -81,10 +79,10 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
                 <Button size="small" appearance="transparent" className="gp-req-twisty" icon={isOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
                   aria-expanded={isOpen} aria-controls={`req-${c.id}`} aria-label={`${isOpen ? "Hide" : "Show"} ${c.name}`} onClick={() => toggle(c.id)} />
                 <span className={"gp-pill " + reqPill(c.status)}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>
-                {editing?.id === c.id ? (
-                  <Input size="small" className="gp-req-main" value={editing.name} autoFocus aria-label="Requirement"
-                    onChange={(_, d) => setEditing({ id: c.id, name: d.value })} onBlur={saveName}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveName(); } if (e.key === "Escape") setEditing(undefined); }} />
+                {editing === c.id ? (
+                  <span className="gp-req-main">
+                    <InlineText initial={c.name} label="Requirement name" onSave={(t) => rename(c, t)} onCancel={() => setEditing(undefined)} />
+                  </span>
                 ) : (
                   <span className="gp-req-main">
                     <button type="button" className="gp-req-name" onClick={() => toggle(c.id)}>
@@ -106,7 +104,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
                     onAssign={(who) => run(who ? `${c.name} assigned to ${who}` : `${c.name} unassigned`, assignCriterion(gate, c, team, who))} />
                   {editable && (
                     <MoreMenu what={c.name}>
-                      <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, name: c.name })}>Rename</MenuItem>
+                      <MenuItem icon={<Edit16Regular />} onClick={() => setEditing(c.id)}>Rename</MenuItem>
                       {!isSettled(c) && <MenuItem icon={<Note16Regular />} onClick={() => { setOpen((s) => new Set(s).add(c.id)); setDescribing(c.id); }}>
                         {c.description ? "Edit description" : "Describe the deliverable"}</MenuItem>}
                       <MenuDivider />
@@ -125,13 +123,10 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run }: {
         })}
       </ul>
       {editable && (adding ? (
-        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="e.g. Final design documentation delivered" aria-label={`New requirement for ${gateName(gate)}`} />
-          <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
-          <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Done</Button>
-        </form>
+        <InlineText label="New requirement" showLabel placeholder="e.g. Final design documentation delivered" saveLabel="Add" clearOnSave
+          hint="Enter adds it and leaves the field ready for the next one." onSave={add} onCancel={() => setAdding(false)} />
       ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Requirement</Button>
+        <Button appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Add a requirement</Button>
       ))}
     </div>
   );
@@ -167,15 +162,8 @@ function RequirementBody({ ctx, gate, r, checks, admin, run, describing, onDescr
   return (
     <div className="gp-req-body" id={`req-${r.id}`}>
       {mode?.kind === "describe" ? (
-        <form className="gp-req-form" onSubmit={(e) => { e.preventDefault(); finish("Description saved", describeRequirement(gate, r, mode.text)); }}
-          onKeyDown={(e) => { if (e.key === "Escape") setMode(undefined); }}>
-          <Textarea size="small" value={mode.text} autoFocus rows={2} resize="vertical" aria-label="What the deliverable is"
-            placeholder="What the deliverable is, in a sentence or two" onChange={(_, d) => setMode({ kind: "describe", text: d.value })} />
-          <span className="gp-req-form-btns">
-            <Button size="small" type="submit" appearance="primary">Save</Button>
-            <Button size="small" appearance="subtle" onClick={() => setMode(undefined)}>Cancel</Button>
-          </span>
-        </form>
+        <InlineText initial={mode.text} label="What the deliverable is" showLabel multiline optional placeholder="In a sentence or two"
+          hint="Ctrl+Enter saves." onSave={(t) => finish("Description saved", describeRequirement(gate, r, t))} onCancel={() => setMode(undefined)} />
       ) : r.description && <p className="gp-req-desc">{r.description}</p>}
 
       {showDoc && (
@@ -197,21 +185,17 @@ function RequirementBody({ ctx, gate, r, checks, admin, run, describing, onDescr
       <Checklist gate={gate} r={r} checks={checks} canCheck={act.check} canShape={act.shape} run={run} />
 
       {mode && mode.kind !== "describe" ? (
-        <form className="gp-req-form" onSubmit={(e) => {
-          e.preventDefault();
-          if (mode.kind === "submit") finish(`${r.name} submitted`, submitRequirement(gate, r, { documentUrl: mode.text }, by, ctx.today), "member");
-          else if (mode.kind === "return") finish(`${r.name} returned`, reviewRequirement(gate, r, checks, { outcome: "return", note: mode.text }, by, ctx.today));
-          else finish(`${r.name} waived`, waiveRequirement(gate, r, mode.text, by, ctx.today));
-        }} onKeyDown={(e) => { if (e.key === "Escape") setMode(undefined); }}>
-          <span className="gp-req-form-label">{mode.kind === "submit" ? "Link to the document" : mode.kind === "return" ? "What's missing?" : "Why waive it?"}</span>
-          <Input size="small" value={mode.text} autoFocus onChange={(_, d) => setMode({ ...mode, text: d.value })}
-            placeholder={mode.kind === "submit" ? "https://… (optional)" : mode.kind === "return" ? (p.notMet ? "Optional: the items marked Not met say it" : "Say what to fix") : "The reason goes on the record"}
-            aria-label={mode.kind === "submit" ? "Document link" : mode.kind === "return" ? "Reason for returning" : "Reason for waiving"} />
-          <span className="gp-req-form-btns">
-            <Button size="small" type="submit" appearance="primary">{mode.kind === "submit" ? submitLabel : mode.kind === "return" ? "Return" : "Waive"}</Button>
-            <Button size="small" appearance="subtle" onClick={() => setMode(undefined)}>Cancel</Button>
-          </span>
-        </form>
+        <InlineText initial={mode.text} showLabel optional={mode.kind === "submit" || (mode.kind === "return" && p.notMet > 0)}
+          label={mode.kind === "submit" ? "Link to the document (optional)" : mode.kind === "return" ? "What's missing?" : "Why waive it?"}
+          placeholder={mode.kind === "submit" ? "https://…" : mode.kind === "return" ? (p.notMet ? "Optional: the items marked Not met say it" : "Say what to fix") : "The reason goes on the record"}
+          saveLabel={mode.kind === "submit" ? submitLabel : mode.kind === "return" ? "Return" : "Waive"}
+          onSave={(t) => {
+            const out = mode.kind === "submit" ? submitRequirement(gate, r, { documentUrl: t }, by, ctx.today)
+              : mode.kind === "return" ? reviewRequirement(gate, r, checks, { outcome: "return", note: t }, by, ctx.today)
+                : waiveRequirement(gate, r, t, by, ctx.today);
+            finish(`${r.name} ${mode.kind === "submit" ? "submitted" : mode.kind === "return" ? "returned" : "waived"}`, out, mode.kind === "submit" ? "member" : "admin");
+            return out.ok ? undefined : false;
+          }} onCancel={() => setMode(undefined)} />
       ) : (act.submit || act.accept || act.return || act.waive || act.reopen) && (
         <div className="gp-req-actions">
           {act.accept && (
@@ -238,27 +222,27 @@ function RequirementBody({ ctx, gate, r, checks, admin, run, describing, onDescr
 function Checklist({ gate, r, checks, canCheck, canShape, run }: {
   gate: Gate; r: GateRequirement; checks: AcceptanceCriterion[]; canCheck: boolean; canShape: boolean; run: Run;
 }) {
-  const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; field: "name" | "note"; text: string }>();
+  const [editing, setEditing] = useState<{ id: string; field: "name" | "note" }>();
   const p = requirementProgress(checks);
   if (!checks.length && !canShape) return null;
-  const add = () => {
-    const out = addCheck(gate, r, checks, draft, tempId);
+  const add = (name: string) => {
+    const out = addCheck(gate, r, checks, name, tempId);
     run(`Added to the checklist for ${r.name}`, out);
-    if (out.ok) setDraft("");
+    if (!out.ok) return false;
   };
-  const saveEdit = () => {
-    const c = checks.find((x) => x.id === editing?.id);
-    if (c && editing) run(editing.field === "name" ? "Checklist item reworded" : "Note saved", editing.field === "name"
-      ? renameCheck(gate, r, c, checks, editing.text) : checkCriterion(gate, r, c, c.status ?? CheckStatus.Open, editing.text));
+  const saveEdit = (c: AcceptanceCriterion, text: string) => {
+    if (!editing) return;
+    const out = editing.field === "name" ? renameCheck(gate, r, c, checks, text) : checkCriterion(gate, r, c, c.status ?? CheckStatus.Open, text);
+    run(editing.field === "name" ? "Checklist item reworded" : "Note saved", out);
+    if (!out.ok) return false;
     setEditing(undefined);
   };
   const set = (c: AcceptanceCriterion, s: number) => {
     const next = c.status === s ? CheckStatus.Open : s;
     run(`${c.name}: ${CHECK_LABEL[next]}`, checkCriterion(gate, r, c, next));
-    // Marking a criterion Not met asks for a note: it tells the team what to fix.
-    if (next === CheckStatus.NotMet && !c.note) setEditing({ id: c.id, field: "note", text: "" });
+    // Marking an item Not met asks for a note: it tells the team what to fix.
+    if (next === CheckStatus.NotMet && !c.note) setEditing({ id: c.id, field: "note" });
   };
   return (
     <section className="gp-checks" aria-label={`Checklist for ${r.name}`}>
@@ -268,23 +252,22 @@ function Checklist({ gate, r, checks, canCheck, canShape, run }: {
           <li key={c.id} className={"is-" + checkClass(c.status)}>
             {canCheck ? <CheckToggle c={c} onSet={(s) => set(c, s)} /> : <CheckIcon status={c.status} />}
             {editing?.id === c.id && editing.field === "name" ? (
-              <Input size="small" className="gp-check-main" value={editing.text} autoFocus aria-label="Checklist item"
-                onChange={(_, d) => setEditing({ ...editing, text: d.value })} onBlur={saveEdit}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveEdit(); } if (e.key === "Escape") setEditing(undefined); }} />
+              <span className="gp-check-main">
+                <InlineText initial={c.name} label="Checklist item" onSave={(t) => saveEdit(c, t)} onCancel={() => setEditing(undefined)} />
+              </span>
             ) : (
               <span className="gp-check-main">
                 <span className="gp-check-name">{c.name}</span>
                 {editing?.id === c.id ? (
-                  <Input size="small" value={editing.text} autoFocus aria-label={`Note on ${c.name}`} placeholder="What's missing or wrong"
-                    onChange={(_, d) => setEditing({ ...editing, text: d.value })} onBlur={saveEdit}
-                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveEdit(); } if (e.key === "Escape") setEditing(undefined); }} />
+                  <InlineText initial={c.note ?? ""} label={`Note on ${c.name}`} placeholder="What's missing or wrong" optional
+                    onSave={(t) => saveEdit(c, t)} onCancel={() => setEditing(undefined)} />
                 ) : c.note && <span className="gp-check-note">{c.note}</span>}
               </span>
             )}
             {canShape && (
               <MoreMenu what={c.name}>
-                {canCheck && <MenuItem icon={<Note16Regular />} onClick={() => setEditing({ id: c.id, field: "note", text: c.note ?? "" })}>{c.note ? "Edit note" : "Add note"}</MenuItem>}
-                <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, field: "name", text: c.name })}>Reword</MenuItem>
+                {canCheck && <MenuItem icon={<Note16Regular />} onClick={() => setEditing({ id: c.id, field: "note" })}>{c.note ? "Edit note" : "Add note"}</MenuItem>}
+                <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, field: "name" })}>Reword</MenuItem>
                 <MenuDivider />
                 <MenuItem icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, -1))}>Move up</MenuItem>
                 <MenuItem icon={<ArrowDown16Regular />} disabled={i === checks.length - 1} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, 1))}>Move down</MenuItem>
@@ -296,13 +279,10 @@ function Checklist({ gate, r, checks, canCheck, canShape, run }: {
         ))}
       </ul>
       {canShape && (adding ? (
-        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="e.g. Floor plan and elevations at 1:50" aria-label={`New checklist item for ${r.name}`} />
-          <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
-          <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Done</Button>
-        </form>
+        <InlineText label="New checklist item" showLabel placeholder="e.g. Floor plan and elevations at 1:50" saveLabel="Add" clearOnSave
+          hint="Enter adds it and leaves the field ready for the next one." onSave={add} onCancel={() => setAdding(false)} />
       ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>{checks.length ? "Item" : "Add what it must include"}</Button>
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>{checks.length ? "Add an item" : "Add what it must include"}</Button>
       ))}
     </section>
   );
