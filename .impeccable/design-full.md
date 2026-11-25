@@ -27,18 +27,18 @@ colors:
   link-grey: "#a49a97"
   brand-red: "#d22630"
   stroke: "#d1d1d1"
-  stroke-soft: "#dadada"
+  stroke-soft: "#e0e0e0"
 typography:
   page-title:
     fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
-    fontSize: "24px"
-    fontWeight: 600
-    lineHeight: "32px"
-  kpi-figure:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "28px"
     fontWeight: 600
-    lineHeight: "34px"
+    lineHeight: "36px"
+  kpi-figure:
+    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontSize: "32px"
+    fontWeight: 600
+    lineHeight: "40px"
     fontFeature: "tnum"
   screen-title:
     fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
@@ -212,7 +212,9 @@ chart greys are the app's own values, set in `styles.css`.
 - **Ink Muted** (`colors.ink-muted`): metadata, dates, table headers, locked phase names; 7:1 on white (Fluent's
   Foreground3 is 5.4:1 and read as faint, so the app sets its own).
 - **Surface** (`colors.surface`): panels, cards, the timeline, the header.
-- **Canvas** (`colors.canvas`): the app background and site-group rows.
+- **Page** (`colors.page`, `#f0f0f0`, Fluent Background4): behind every screen, the roadmap included, and the
+  site-group rows: a clear step under the white panels.
+- **Canvas** (`colors.canvas`): reserved; no longer the app background.
 - **Hover** (`colors.hover`): the hover tint on rows, cards, chips and list buttons.
 - **Subtle** (`colors.subtle`): neutral pills, meter and criteria tracks, closed or settled pills; visibly off the
   white surface.
@@ -252,8 +254,9 @@ carry an `aria-label`, pills carry words.
 part of Microsoft 365, not a product with its own voice.
 
 ### Hierarchy
-- **Page title** (600, 24px/32px): project and portfolio page headings.
-- **KPI figure** (600, 28px/34px, tabular): portfolio headline numbers; units in a 14px muted `small`.
+- **Page title** (600, 28px/36px, -0.01em): project and portfolio page headings.
+- **KPI figure** (600, 32px/40px, -0.01em, tabular): portfolio headline numbers; the money tile's figure is the
+  page's peak at 40px/48px. Units in a 15px secondary-ink `small`; dates at 28px.
 - **Screen title** (600, 20px/28px): the Roadmap toolbar title. Drawer titles sit at 18px/24px.
 - **Panel title** (600, 16px/22px): panel and table-tools headings; 15px for page subtitles.
 - **Row name** (600, 14px): project and decision-card names; section headings inside the drawer.
@@ -307,7 +310,7 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
 
 ## Elevation & Depth
 
-Flat by default, layered by tone: canvas (`#fafafa`) under white surfaces, with 1px hairline borders doing the
+Flat by default, layered by tone: page (`#f0f0f0`) under white surfaces, with 1px hairline borders doing the
 separating. Shadows are Fluent's own and rare.
 
 ### Shadow Vocabulary
@@ -352,10 +355,15 @@ Fluent `Button` as shipped: refined and restrained.
 - **Panel:** white, 1px Stroke border, 8px radius, 14px 16px padding, no shadow. The flush variant drops padding for
   tables.
 - **Decision card:** 268 wide, at least 150 tall, 8px radius, resting lift; selected = blue border + blue wash; overdue
-  or on hold = red border; due soon = amber border. The **exhibition is the title** (14px/600, 20px line, up to two
+  or on hold = red border and the danger wash over the whole card; due soon = amber border and the warning wash.
+  The timing phrase is 13px/600 in ink (or its state colour). The **exhibition is the title** (15px/600, 20px line, up to two
   lines); the gate ("G3 · Design development gate") sits in the 12px meta line with the gate mark and the due phrase,
   because gate names repeat across projects.
-- **KPI tile:** panel styling, 12px 14px padding, 12px muted label over a 28px figure; clickable tiles get hover tone.
+- **KPI tile:** panel styling, 16px 18px padding, 12px label over a 32px figure (40px on the money tile, with a
+  10px meter); clickable tiles get hover tone.
+- **Next-gate bar (project page):** the line the page answers to. Gate mark (22px), "Next: **gate**" at 16px with
+  the timing phrase in its state colour, the phase and date beneath at 13px, the criteria bar (120px) and "n of N
+  met" on the right. Held, overdue or failed tints the whole bar in the danger wash; due soon in the warning wash.
 
 - **Next gates strip:** every project's next gate, however far off (the roadmap's agenda; the "Due in 3 months"
   focus tab is the narrower to-do list, named apart on purpose). The title is a disclosure. Collapsed, the same gates sit on one line as 28px chips (gate

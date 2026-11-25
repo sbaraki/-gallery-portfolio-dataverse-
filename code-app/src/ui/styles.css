@@ -10,13 +10,13 @@ body { background: #faf9f8; }
 .gp-theme {
   --gp-surface: var(--colorNeutralBackground1);
   --gp-canvas: var(--colorNeutralBackground2);
-  --gp-page: var(--colorNeutralBackground3); /* behind the summary screens: a clear step under the white panels */
-  --gp-head: var(--colorNeutralBackground3); /* table header band */
+  --gp-page: var(--colorNeutralBackground4); /* behind every screen (#f0f0f0): a clear step under the white panels */
+  --gp-head: var(--colorNeutralBackground3); /* table header band (#f5f5f5), with a full-strength rule beneath it */
   --gp-subtle: #ebebeb; /* tracks and neutral chips: visibly off the white surface */
   --gp-hover: var(--colorNeutralBackground1Hover);
   --gp-selected: var(--colorBrandBackground2);
   --gp-line: var(--colorNeutralStroke1);
-  --gp-line-soft: #dadada;
+  --gp-line-soft: #e0e0e0; /* inside a panel only: row rules and gridlines */
   --gp-link: #a49a97; /* gate-to-phase links: dashed Pantone 409 at 75%, a step darker than a divider to read */
   --gp-text: var(--colorNeutralForeground1);
   --gp-text2: var(--colorNeutralForeground2);
@@ -50,7 +50,7 @@ body { background: #faf9f8; }
   font-family: var(--fontFamilyBase);
   color-scheme: light;
 }
-.gp-root { height: 100%; background: var(--gp-canvas); }
+.gp-root { height: 100%; background: var(--gp-page); }
 #app > .fui-FluentProvider { height: 100%; }
 /* Parked: only applied when darkMode in src/main.tsx is flipped back on. */
 .gp-theme.is-dark { color-scheme: dark; --gp-run: #b39ddb; --gp-run-strong: #b39ddb; --gp-run-soft: rgba(179, 157, 219, 0.2); --gp-warn-strong: #ffcf6b; --gp-on-solid: #1b1a19; }
@@ -101,8 +101,8 @@ body { background: #faf9f8; }
 
 /* --------------------------------------------------------- decisions strip */
 .gp-strip { flex: none; }
-.gp-strip-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); margin: 0 0 6px; }
-.gp-strip-title span { color: var(--gp-muted); font-weight: 400; margin-left: 4px; }
+.gp-strip-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text); margin: 0 0 8px; }
+.gp-strip-title span { margin-left: 4px; padding: 0 6px; line-height: 18px; border-radius: 9px; background: var(--gp-subtle); color: var(--gp-text2); font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 /* The title is the disclosure: one click folds the cards into a line of chips. */
 .gp-strip-toggle {
   all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
@@ -122,8 +122,8 @@ body { background: #faf9f8; }
 .gp-chip:hover { background: var(--gp-hover); }
 .gp-chip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-chip.is-selected { border-color: var(--gp-brand); background: var(--gp-selected); }
-.gp-chip.is-overdue, .gp-chip.is-hold { border-color: var(--colorStatusDangerBorder1); }
-.gp-chip.is-due-soon { border-color: var(--colorStatusWarningBorder1); }
+.gp-chip.is-overdue, .gp-chip.is-hold, .gp-chip.is-failed { border-color: var(--colorStatusDangerBorder2, var(--colorStatusDangerBorder1)); background: var(--gp-bad-bg); }
+.gp-chip.is-due-soon { border-color: var(--colorStatusWarningBorder1); background: var(--gp-warn-bg); }
 .gp-chip-name { font-weight: 600; color: var(--gp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .gp-chip .gp-card-when { margin-left: 0; }
 
@@ -142,29 +142,32 @@ body { background: #faf9f8; }
 .gp-strip-list li { display: flex; }
 .gp-card {
   all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 6px; flex: 1;
-  width: 268px; padding: 10px 12px; border-radius: 8px; background: var(--gp-surface);
+  width: 268px; padding: 12px 14px; border-radius: 8px; background: var(--gp-surface);
   border: 1px solid var(--gp-line); box-shadow: var(--shadow2); overflow: hidden;
 }
 .gp-card:hover { background: var(--gp-hover); }
 .gp-card:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-card.is-selected { border-color: var(--gp-brand); background: var(--gp-selected); }
-.gp-card.is-overdue, .gp-card.is-hold { border-color: var(--colorStatusDangerBorder1); }
-.gp-card.is-due-soon { border-color: var(--colorStatusWarningBorder1); }
+/* A held or overdue gate tints the whole card, so it reads before any word does. */
+.gp-card.is-overdue, .gp-card.is-hold, .gp-card.is-failed { border-color: var(--colorStatusDangerBorder2, var(--colorStatusDangerBorder1)); background: var(--gp-bad-bg); }
+.gp-card.is-due-soon { border-color: var(--colorStatusWarningBorder1); background: var(--gp-warn-bg); }
+.gp-card.is-overdue:hover, .gp-card.is-hold:hover, .gp-card.is-failed:hover { background: color-mix(in srgb, var(--gp-bad) 9%, var(--gp-surface)); }
+.gp-card.is-due-soon:hover { background: color-mix(in srgb, var(--gp-warn) 12%, var(--gp-surface)); }
 .gp-card-head { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; min-width: 0; }
 .gp-card-gate { flex: 1; min-width: 0; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-card-gate b { color: var(--gp-text); font-weight: 600; }
-.gp-card-when { flex: none; margin-left: auto; font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
+.gp-card-when { flex: none; margin-left: auto; font-size: 13px; font-weight: 600; color: var(--gp-text); white-space: nowrap; }
 .gp-card-when.is-overdue, .gp-card-when.is-hold { color: var(--gp-bad); font-weight: 600; }
 .gp-card-when.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
 /* The exhibition: up to two lines, with room for descenders before the criteria bar. */
 .gp-card-name {
-  font-weight: 600; font-size: 14px; line-height: 20px; min-height: 20px; overflow: hidden; text-wrap: balance;
+  font-weight: 600; font-size: 15px; line-height: 20px; min-height: 20px; overflow: hidden; text-wrap: balance;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 .gp-card .gp-critbar { flex: none; margin-top: 2px; }
 .gp-card-verdict { font-size: 12px; color: var(--gp-text2); }
-.gp-card-foot { font-size: 12px; color: var(--gp-muted); display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.gp-card-foot b { color: var(--gp-text2); font-weight: 600; }
+.gp-card-foot { font-size: 12px; color: var(--gp-text2); display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.gp-card-foot b { color: var(--gp-text); font-weight: 600; }
 
 .gp-critbar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--gp-subtle); }
 .gp-critbar span { display: block; min-width: 4px; }
@@ -228,12 +231,12 @@ body { background: #faf9f8; }
 .gp-tl-corner {
   position: sticky; left: 0; z-index: 8; width: var(--gp-outline); flex: none; box-sizing: border-box;
   padding: 0 0 0 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;
-  font-size: 12px; color: var(--gp-muted); background: var(--gp-surface); border-right: 1px solid var(--gp-line);
+  font-size: 12px; color: var(--gp-text2); background: var(--gp-surface); border-right: 1px solid var(--gp-line);
 }
 .gp-corner-title { padding-bottom: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Names the axis rows, aligned with them: fiscal · calendar · finest division. */
 .gp-corner-rows { display: flex; flex-direction: column; align-items: flex-end; padding: 4px 10px 4px 0; flex: none; }
-.gp-corner-rows span { height: 24px; line-height: 24px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
+.gp-corner-rows span { height: 24px; line-height: 24px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); }
 .gp-corner-rows span:first-child { color: var(--gp-brand); }
 .gp-tl-axis { position: relative; flex: none; }
 /* Rows: fiscal quarters, then months (and days or weeks up close); tops are set inline (24px apart). Each cell
@@ -246,9 +249,9 @@ body { background: #faf9f8; }
 .gp-axis-row b { padding: 0 6px !important; }
 .gp-axis-row > span.is-major { border-left-color: var(--gp-line); }
 .gp-axis-row b { position: sticky; left: var(--gp-outline); display: inline-block; padding: 0 3px; font-weight: inherit; }
-.gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; background: color-mix(in srgb, var(--gp-brand) 5%, transparent); }
+.gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; background: color-mix(in srgb, var(--gp-brand) 7%, transparent); }
 .gp-axis-row.is-r0 > span.is-major { border-left: 2px solid var(--gp-brand); }
-.gp-axis-row.is-r1 > span { color: var(--gp-text2); }
+.gp-axis-row.is-r1 > span { color: var(--gp-text); }
 .gp-axis-row.is-last > span { color: var(--gp-muted); font-weight: 400; }
 .gp-today-flag {
   position: absolute; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
@@ -264,7 +267,7 @@ body { background: #faf9f8; }
 .gp-grid i.is-fiscal { border-left: 2px dashed color-mix(in srgb, var(--gp-brand) 40%, transparent); }
 .gp-grid s { position: absolute; top: 0; bottom: 0; background: var(--colorNeutralBackground3); opacity: .55; text-decoration: none; }
 /* Centred on today's x, in the header and the body alike, so the two halves meet and run through the pill's middle. */
-.gp-today { position: absolute; top: 0; bottom: 0; margin-left: -1px; border-left: 2px solid var(--gp-brand); opacity: .85; z-index: 1; }
+.gp-today { position: absolute; top: 0; bottom: 0; margin-left: -1px; border-left: 2px solid var(--gp-brand); z-index: 1; }
 
 /* Key dates: a strip along the foot of the axis (hover for the name) and a light band down the chart. */
 .gp-tl-axis, .gp-grid, .gp-kd-chip { --kd: var(--colorNeutralForeground3); }
@@ -299,9 +302,9 @@ body { background: #faf9f8; }
 .gp-meta { margin-left: auto; font-size: 12px; color: var(--gp-muted); white-space: nowrap; padding-left: 8px; }
 .gp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
-.gp-row-location { background: var(--gp-canvas); }
-.gp-row-location .gp-cell { background: var(--gp-canvas); }
-.gp-loc-name { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); }
+.gp-row-location { background: var(--gp-page); border-bottom-color: var(--gp-line); }
+.gp-row-location .gp-cell { background: var(--gp-page); }
+.gp-loc-name { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text); }
 /* gallery summary row under a site: a room's projects, selectable like every other row */
 .gp-row-galleryhead .gp-galhead-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-row-galleryhead .gp-namebtn { padding-left: 30px; }
@@ -469,9 +472,9 @@ body { background: #faf9f8; }
 
 .gp-facts { margin: 0; display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 13px; }
 .gp-fact { display: contents; }
-.gp-fact dt { color: var(--gp-muted); }
+.gp-fact dt { color: var(--gp-text2); }
 .gp-fact dd { margin: 0; }
-.gp-rel { font-weight: 600; }
+.gp-rel { font-weight: 600; color: var(--gp-text); }
 .gp-rel.is-overdue, .gp-rel.is-hold { color: var(--gp-bad); }
 .gp-rel.is-due-soon { color: var(--gp-warn-strong); }
 .gp-link-btn { all: unset; cursor: pointer; color: var(--colorBrandForegroundLink); }
@@ -557,7 +560,7 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-page-wide { max-width: 1320px; }
 .gp-page > * { flex: none; }
 .gp-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.gp-page-title { font-size: 24px; line-height: 32px; font-weight: 600; margin: 0; }
+.gp-page-title { font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
 .gp-page-meta { margin: 2px 0 0; font-size: 13px; color: var(--gp-text2); }
 .gp-page-sub { font-size: 15px; line-height: 22px; font-weight: 600; margin: 4px 0 0; }
 .gp-page-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -567,15 +570,24 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-tabcount { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--gp-subtle); color: var(--gp-text2); }
 .gp-tabcount.is-due { background: var(--gp-brand-soft); color: var(--gp-brand); font-weight: 600; }
 
+/* The project's next gate: the line the whole page answers to. Gate and timing first, phase and date under it,
+   requirements on the right. A held or overdue gate tints the whole bar (never a side stripe). */
 .gp-stagebar {
-  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px;
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 8px;
   background: var(--gp-surface); border: 1px solid var(--gp-line); font-size: 13px; color: var(--gp-text2);
 }
-.gp-stagebar:hover { background: var(--gp-hover); }
+.gp-stagebar:hover { border-color: var(--colorNeutralStroke1Hover); background: var(--gp-hover); }
 .gp-stagebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-stagebar b { color: var(--gp-text); font-weight: 600; }
-.gp-stagebar.is-overdue, .gp-stagebar.is-hold { border-color: var(--colorStatusDangerBorder1); }
-.gp-stagebar-link { margin-left: auto; color: var(--colorBrandForegroundLink); white-space: nowrap; }
+.gp-stagebar-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.gp-stagebar-gate { font-size: 16px; line-height: 22px; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-stagebar-gate b { color: var(--gp-text); font-weight: 600; }
+.gp-stagebar-gate .gp-rel { margin-left: 2px; }
+.gp-stagebar-sub { font-size: 13px; color: var(--gp-text2); }
+.gp-stagebar-progress { display: flex; align-items: center; gap: 10px; flex: none; font-size: 13px; font-weight: 600; color: var(--gp-text); font-variant-numeric: tabular-nums; }
+.gp-stagebar-progress .gp-critbar { width: 120px; height: 8px; border-radius: 4px; }
+.gp-stagebar.is-overdue, .gp-stagebar.is-hold, .gp-stagebar.is-failed { background: var(--gp-bad-bg); border-color: var(--colorStatusDangerBorder2, var(--colorStatusDangerBorder1)); }
+.gp-stagebar.is-due-soon { background: var(--gp-warn-bg); border-color: var(--colorStatusWarningBorder1); }
+.gp-stagebar-link { padding-left: 14px; border-left: 1px solid var(--gp-line); color: var(--colorBrandForegroundLink); white-space: nowrap; }
 
 .gp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .gp-panel { background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -585,8 +597,8 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-panel-wide { grid-column: 1 / -1; }
 .gp-panel-flush { padding: 0; gap: 0; overflow-x: auto; }
 .gp-figs { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.gp-figs dt { font-size: 12px; color: var(--gp-muted); }
-.gp-figs dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gp-figs dt { font-size: 12px; color: var(--gp-text2); }
+.gp-figs dd { margin: 2px 0 0; font-size: 18px; line-height: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gp-figs dd.is-bad { color: var(--gp-bad); }
 .gp-attn { list-style: none; margin: 0; padding: 0; }
 .gp-attn li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--gp-line-soft); font-size: 13px; }
@@ -604,8 +616,8 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 
 .gp-tabletools { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--gp-line); flex-wrap: wrap; }
 .gp-table { width: 100%; }
-.gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-text2); font-weight: 600; background: var(--gp-head); }
-.gp-table .fui-TableHeader .fui-TableRow { border-bottom-color: var(--gp-line); }
+.gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-text); font-weight: 600; background: var(--gp-head); }
+.gp-table .fui-TableHeader .fui-TableRow { border-bottom: 1px solid var(--colorNeutralStroke1Pressed, #b3b3b3); }
 .gp-table .fui-TableCell { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
 .gp-col-type { width: 90px; } .gp-col-s { width: 112px; } .gp-col-m { width: 190px; } .gp-col-gate { width: 250px; } .gp-col-l { width: 210px; }
 /* Spending table: a wide Request column (name + sub-line), the rest take what they need.
@@ -691,7 +703,7 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 
 .gp-kpis { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; }
 .gp-kpi {
-  all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 8px;
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 8px;
   background: var(--gp-surface); border: 1px solid var(--gp-line); min-width: 0;
 }
 button.gp-kpi { cursor: pointer; }
@@ -699,12 +711,13 @@ button.gp-kpi:hover { background: var(--gp-hover); border-color: var(--colorNeut
 button.gp-kpi:active { background: var(--colorNeutralBackground1Pressed); }
 button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-kpi-label { font-size: 12px; font-weight: 600; color: var(--gp-text2); }
-.gp-kpi-value { font-size: 28px; line-height: 34px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.gp-kpi-value small { font-size: 14px; font-weight: 400; color: var(--gp-muted); }
+.gp-kpi-value { font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.gp-kpi-value small { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--gp-text2); }
 .gp-kpi-value.is-bad { color: var(--gp-bad); }
-.gp-kpi-text { font-size: 22px; }
+.gp-kpi-text { font-size: 28px; }
 .gp-kpi-sub { font-size: 12px; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-kpi-money .gp-meter { margin: 4px 0 2px; }
+.gp-kpi-money .gp-kpi-value { font-size: 40px; line-height: 48px; }
+.gp-kpi-money .gp-meter { height: 10px; border-radius: 5px; margin: 6px 0 2px; }
 
 .gp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
 .gp-queue { list-style: none; margin: 0; padding: 0; }
@@ -741,7 +754,10 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-page .fui-Breadcrumb ol { flex-wrap: wrap; }
   .gp-queue li { flex-wrap: wrap; }
   .gp-stagebar { flex-wrap: wrap; }
-  .gp-stagebar-link { margin-left: 28px; }
+  .gp-stagebar-main { flex-basis: calc(100% - 50px); }
+  .gp-stagebar-gate { white-space: normal; }
+  .gp-stagebar-progress { margin-left: 36px; }
+  .gp-stagebar-link { margin-left: auto; }
 }
 /* Team expenses logged against an approved request (spending tab): the button lines up with the sub-row text. */
 

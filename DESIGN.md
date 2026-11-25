@@ -20,7 +20,7 @@ colors:
   ink-muted: "#595959"
   surface: "#ffffff"
   canvas: "#fafafa"
-  page: "#f5f5f5"
+  page: "#f0f0f0"
   hover: "#f5f5f5"
   subtle: "#ebebeb"
   done-grey: "#857874"
@@ -28,18 +28,18 @@ colors:
   link-grey: "#a49a97"
   brand-red: "#d22630"
   stroke: "#d1d1d1"
-  stroke-soft: "#dadada"
+  stroke-soft: "#e0e0e0"
 typography:
   page-title:
     fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
-    fontSize: "24px"
-    fontWeight: 600
-    lineHeight: "32px"
-  kpi-figure:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "28px"
     fontWeight: 600
-    lineHeight: "34px"
+    lineHeight: "36px"
+  kpi-figure:
+    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontSize: "32px"
+    fontWeight: 600
+    lineHeight: "40px"
     fontFeature: "tnum"
   screen-title:
     fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"

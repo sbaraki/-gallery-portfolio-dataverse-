@@ -20,7 +20,7 @@ import { BudgetMeter, FindBox, HealthPill, ShowAll, UndoLink, money, rowActivate
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
-import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
@@ -85,14 +85,26 @@ export function ProjectScreen({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Pro
       </header>
 
       {cg?.gate && cg.assessment && (
-        <button className={"gp-stagebar is-" + cg.assessment.state} onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } })}>
-          <GateMark state={cg.assessment.state} readiness={cg.assessment.readiness} size={18} />
-          <span>
-            <b>{cg.phase.name}</b> · Next: <b>{gateName(cg.gate)}</b> {(() => { const t = gateTiming(cg, today, programme)!; return t.date ? fmtDay(t.date, true) : t.phrase; })()} ·{" "}
-            {cg.assessment.total ? `${cg.assessment.met + cg.assessment.waived}/${cg.assessment.total} met` : GATE_STATE_LABEL[cg.assessment.state]}
-          </span>
-          <span className="gp-stagebar-link">Roadmap</span>
-        </button>
+        (() => {
+          const a = cg.assessment!;
+          const t = gateTiming(cg, today, programme)!;
+          return (
+            <button className={"gp-stagebar is-" + a.state} onClick={() => ctx.go({ view: "roadmap", select: { type: "gate", id: cg.gate!.id } })}>
+              <GateMark state={a.state} readiness={a.readiness} size={22} />
+              <span className="gp-stagebar-main">
+                <span className="gp-stagebar-gate">Next: <b>{gateName(cg.gate!)}</b> <span className={"gp-rel is-" + a.state}>{t.phrase}</span></span>
+                <span className="gp-stagebar-sub">{cg.phase.name}{t.date ? <> · {t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}</> : null}</span>
+              </span>
+              <span className="gp-stagebar-progress">
+                {a.total ? <>
+                  <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} submitted={a.submitted} />
+                  <span>{a.met + a.waived} of {a.total} met</span>
+                </> : <span>{GATE_STATE_LABEL[a.state]}</span>}
+              </span>
+              <span className="gp-stagebar-link">Roadmap</span>
+            </button>
+          );
+        })()
       )}
 
       <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
