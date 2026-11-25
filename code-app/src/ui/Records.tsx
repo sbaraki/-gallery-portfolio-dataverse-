@@ -52,10 +52,10 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
     <>
       {place.label && <span>{place.label}</span>}
       {open.type !== "project" && project && (
-        <>
+        <span className="gp-nowrap">
           <span aria-hidden="true" className="gp-crumb-sep">›</span>
           <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: project.id })}>{project.name}</button>
-        </>
+        </span>
       )}
     </>
   );
@@ -63,7 +63,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const onRoadmap = ctx.route.view === "roadmap";
 
   return (
-    <RecordModal size={SIZE[open.type]} kicker={kicker} title={title} onClose={close}
+    <RecordModal size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
       onBack={back ? () => ctx.open(back) : undefined} backLabel={back ? recordName(ctx, back, programmes) : undefined}
       actions={(
         <Tooltip content={onRoadmap ? "Close and show it on the roadmap" : "Show it on the roadmap"} relationship="description">

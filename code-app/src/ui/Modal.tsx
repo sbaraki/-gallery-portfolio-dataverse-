@@ -10,12 +10,24 @@
  *  A form opened from a record stacks on top of it; one Escape closes one layer. */
 import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
 import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
-import type { FormEvent, ReactNode, Ref } from "react";
+import { useEffect, useRef, type FormEvent, type ReactNode, type Ref } from "react";
+
+/** After Fluent has placed its own first focus (and its focus restorer has run, when the content was swapped), move
+ *  it to the element we want. */
+function useFocusOn(get: () => HTMLElement | null | undefined, key: unknown) {
+  useEffect(() => {
+    const id = setTimeout(() => get()?.focus({ preventScroll: true }), 50);
+    return () => clearTimeout(id);
+  }, [key]);
+}
 
 export type ModalSize = "small" | "medium" | "large" | "full";
 
-export function RecordModal({ title, kicker, size = "large", onClose, onBack, backLabel, actions, foot, children, className }: {
+export function RecordModal({ title, kicker, size = "large", onClose, onBack, backLabel, actions, foot, children, className, recordKey }: {
   title: ReactNode;
+  /** Which record is showing: when it changes (a link to another record, Back), focus moves to the new title, so the
+   *  keyboard stays inside the modal and Escape keeps working. */
+  recordKey?: string;
   /** Where the record lives, above its name: plain text or links (site · gallery › project). */
   kicker?: ReactNode;
   size?: ModalSize;
@@ -30,6 +42,9 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
   children: ReactNode;
   className?: string;
 }) {
+  // Focus starts on the record's name (read first by a screen reader, no ring drawn), not on the first link above it.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useFocusOn(() => titleRef.current, recordKey);
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
       <DialogSurface className={`gp-modal is-${size}${className ? " " + className : ""}`}>
@@ -41,7 +56,7 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
           )}
           <div className="gp-modal-titles">
             {kicker && <div className="gp-modal-kicker">{kicker}</div>}
-            <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
+            <DialogTitle as="h2" className="gp-modal-title" ref={titleRef} tabIndex={-1}>{title}</DialogTitle>
           </div>
           <div className="gp-modal-tools">
             {actions}
@@ -71,6 +86,9 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
   wide?: boolean;
   children: ReactNode;
 }) {
+  // A form starts in its first field, not on Close.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useFocusOn(() => bodyRef.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [role=combobox]:not([aria-disabled=true])"), "form");
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className={"gp-modal gp-form-modal " + (wide ? "is-medium" : "is-small")}>
@@ -86,7 +104,7 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
               </Tooltip>
             </div>
           </header>
-          <div className="gp-modal-body gp-dialog-body">{children}</div>
+          <div className="gp-modal-body gp-dialog-body" ref={bodyRef}>{children}</div>
           <footer className="gp-modal-foot gp-modal-actions">
             {actions}
             <Button onClick={onCancel}>Cancel</Button>

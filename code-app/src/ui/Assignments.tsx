@@ -86,7 +86,7 @@ export function AssignmentsTab({ ctx, list }: { ctx: Ctx; list: Assignment[] }) 
         <TableHeader><TableRow>
           <TableHeaderCell>Assignment</TableHeaderCell>
           <TableHeaderCell className="gp-col-l">Project</TableHeaderCell>
-          <TableHeaderCell className="gp-col-l">Assigned to</TableHeaderCell>
+          <TableHeaderCell className="gp-col-l gp-col-who">Assigned to</TableHeaderCell>
           <TableHeaderCell className="gp-col-m">Due</TableHeaderCell>
           <TableHeaderCell className="gp-col-s">Status</TableHeaderCell>
         </TableRow></TableHeader>
@@ -105,7 +105,7 @@ export function AssignmentsTab({ ctx, list }: { ctx: Ctx; list: Assignment[] }) 
                   <span className="gp-cell-sub">{KIND_LABEL[x.kind]}{x.partOf ? ` · ${x.kind === "check" ? "in " : ""}${x.partOf}` : ""}</span>
                 </TableCell>
                 <TableCell className="gp-cell-quiet">{x.project}</TableCell>
-                <TableCell>{x.owner ? <span className="gp-assignee">{x.owner}</span> : <span className="gp-muted">Unassigned</span>}</TableCell>
+                <TableCell className="gp-cell-who">{x.owner ? <span className="gp-assignee">{x.owner}</span> : <span className="gp-muted">Unassigned</span>}</TableCell>
                 <TableCell className={"gp-nowrap" + (late ? " gp-cell-bad" : "")}>
                   {x.due ? <>{fmtDay(x.due, true)}{x.state !== "done" && <span className="gp-cell-sub">{dueText(x.due, ctx.today)}</span>}</> : <span className="gp-muted">—</span>}
                 </TableCell>

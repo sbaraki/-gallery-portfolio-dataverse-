@@ -31,6 +31,8 @@ export function InlineText({ initial = "", label, showLabel, placeholder, saveLa
     if (onSave(text.trim()) !== false && clearOnSave) setText("");
   };
   const keys = (e: KeyboardEvent) => {
+    // Enter on Save or Cancel is that button's own click: only Enter in the field saves.
+    if (e.key === "Enter" && (e.target as HTMLElement).closest("button")) return;
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCancel(); }
     else if (e.key === "Enter" && (!multiline || e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
   };

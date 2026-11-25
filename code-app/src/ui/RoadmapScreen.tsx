@@ -142,6 +142,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     setSpot(s);
     // Something the filter hides: show it rather than point at a row that isn't on screen.
     if (hiddenByFilter(data, filter, s)) { setFilter({}); ctx.toast("Filters cleared to show it.", "info"); }
+    // Once the modal has closed and the row is drawn: centre it and put the keyboard on it.
+    const t = setTimeout(() => {
+      const el = scrollRef.current?.querySelector<HTMLElement>(".is-selected");
+      if (!el) return;
+      el.scrollIntoView?.({ block: "center", inline: "nearest", behavior: scrollBehavior() });
+      (el.matches("button") ? el : el.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+    }, 60);
+    return () => clearTimeout(t);
   }, [ctx.spot]);
   const selection: Selection = opened ?? spot;
   // Whatever is highlighted shows its project's phases.

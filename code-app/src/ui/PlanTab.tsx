@@ -218,8 +218,10 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
   };
   const save = () => {
     const m = list.find((x) => x.id === editing?.id);
-    if (m && editing) run("Milestone saved", saveMilestone(m, phase, gate, { name: editing.name, date: editing.date || undefined }, tempId));
-    setEditing(undefined);
+    if (!m || !editing) { setEditing(undefined); return; }
+    const out = saveMilestone(m, phase, gate, { name: editing.name, date: editing.date || undefined }, tempId);
+    run("Milestone saved", out);
+    if (out.ok) setEditing(undefined); // a refused save keeps what was typed
   };
   return (
     <div className="gp-plan-ms">

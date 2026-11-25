@@ -108,8 +108,9 @@ body { background: #faf9f8; }
 .gp-modal-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gp-modal-kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; line-height: 16px; color: var(--gp-muted); }
 .gp-modal-kicker .gp-link-btn { font-size: 12px; }
-.gp-crumb-sep { color: var(--gp-muted); }
+.gp-crumb-sep { color: var(--gp-muted); margin-right: 6px; }
 .gp-modal-title.fui-DialogTitle { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.gp-modal-title.fui-DialogTitle:focus { outline: none; }
 .gp-modal-tools { flex: none; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .gp-modal-body { flex: 1; min-height: 0; overflow: auto; padding: 16px var(--gp-modal-x) 24px; }
 /* A record whose actions are pinned (gate, phase, gallery): they sit flush on the body's bottom edge. */
@@ -598,6 +599,8 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-project-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .gp-project-head .gp-page-meta { margin: 0; }
 .gp-project .gp-page-tabs { margin: 0 -8px; }
+/* On a phone the five tabs scroll as one row instead of pushing the whole modal sideways. */
+@media (max-width: 640px) { .gp-project .gp-page-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; } .gp-project .gp-page-tabs .fui-Tab { flex: none; } }
 .gp-project-tab { display: flex; flex-direction: column; gap: 14px; }
 /* The Overview's stage gates: each phase beside the gate that closes it. */
 .gp-stepper-wide li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; padding-left: 0; }
@@ -1070,7 +1073,10 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-table-flat .gp-col-gate { width: 170px; }
 .gp-table-flat .fui-TableCell { overflow: hidden; text-overflow: ellipsis; }
 .gp-table-flat .gp-cell-main { display: block; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1000px) { .gp-table-flat .gp-col-l, .gp-table-flat .gp-cell-quiet { display: none; } }
+/* Narrower, the project column goes first (its name is on the record a row opens); on a phone, the assignee too. Header
+   and cells hide together so the columns stay aligned. */
+@media (max-width: 1000px) { .gp-table-flat .gp-col-l:not(.gp-col-who), .gp-table-flat .gp-cell-quiet { display: none; } }
+@media (max-width: 640px) { .gp-table-flat .gp-col-who, .gp-table-flat .gp-cell-who { display: none; } }
 
 /* Project team (TeamTab) */
 .gp-team-note { margin: 0; padding: 10px 16px; font-size: 12px; border-bottom: 1px solid var(--gp-line); }
@@ -1153,14 +1159,18 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-summary { display: flex; flex-direction: column; gap: 4px; }
 /* Wide enough (the gate's modal on a laptop): where it stands and its facts side by side, then the requirements beside
    the milestones and the decision trail. Narrower, one column in reading order. */
-.gp-gate-grid { display: grid; gap: 16px 32px; grid-template-columns: minmax(0, 1fr) 400px; align-items: start;
-  grid-template-areas: "top facts" "req side"; }
-.gp-gate-top { grid-area: top; display: flex; flex-direction: column; gap: 12px; }
-.gp-gate-facts { grid-area: facts; padding-top: 4px; }
-.gp-gate-req { grid-area: req; }
-.gp-gate-side { grid-area: side; display: flex; flex-direction: column; gap: 16px; }
+/* Wide enough (the gate's modal on a laptop): two columns that each flow on their own, so neither leaves a hole:
+   where it stands and what's required on the left; the facts, milestones and decisions on the right. Narrower, one
+   column in reading order: status, facts, requirements, then the rest. */
+.gp-gate-grid { display: grid; gap: 16px 32px; grid-template-columns: minmax(0, 1fr) 400px; align-items: start; }
+.gp-gate-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.gp-gate-top { display: flex; flex-direction: column; gap: 12px; }
+.gp-gate-facts { padding-top: 4px; }
+.gp-gate-side { display: flex; flex-direction: column; gap: 16px; }
 @media (max-width: 960px) {
-  .gp-gate-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "facts" "req" "side"; }
+  .gp-gate-grid { grid-template-columns: minmax(0, 1fr); }
+  .gp-gate-col { display: contents; }
+  .gp-gate-top { order: 1; } .gp-gate-facts { order: 2; } .gp-gate-req { order: 3; } .gp-gate-side { order: 4; }
 }
 .gp-summary-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gp-summary-when { margin-left: auto; font-size: 13px; color: var(--gp-text2); font-variant-numeric: tabular-nums; }

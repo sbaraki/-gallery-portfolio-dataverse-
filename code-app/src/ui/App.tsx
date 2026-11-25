@@ -66,6 +66,8 @@ export function App({ source }: { source: Source }) {
     setTimeout(() => { if (el.isConnected) el.focus(); }, 0);
   }, [opened]);
   const showOnRoadmap = useCallback((o: { type: Open["type"]; id: string }) => {
+    // Focus goes to the record on the chart (RoadmapScreen), not back to whatever opened the modal.
+    opener.current = null;
     setSpot({ ...o, at: Date.now() });
     go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined });
   }, [go, filter]);

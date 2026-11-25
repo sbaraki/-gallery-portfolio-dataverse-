@@ -314,12 +314,14 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
   - **Dialog** (Fluent `Dialog`, 560px): kept for one answer only — a *decision that commits something* (record a
     gate decision, approve, send to the EO, record the EO's approval), a *confirmation* (delete, reset), or a
     *one-field change* (source of funds, a template's name).
-  A phone (under 640px) gets every modal full screen.
+  A phone (under 640px) gets every modal full screen. Focus: a record modal starts on the record's name (no ring
+  drawn) and moves there again whenever the modal changes record (a link, Back), so the keyboard never leaves it; a
+  form starts in its first field; **Show on roadmap** lands the keyboard on the record's row or mark, centred.
 - **Typing in place: one way.** Adding or renaming a requirement, a checklist item or a milestone, writing a note or
   a reason: a labelled 32px field with **Save** (or **Add**) and **Cancel** beside it (`InlineText`,
-  `code-app/src/ui/InlineEdit.tsx`). Enter saves; Escape cancels and closes only that field; clicking away never
+  `code-app/src/ui/InlineEdit.tsx`). Enter in the field saves (Enter on Cancel cancels); Escape cancels and closes only that field; clicking away never
   saves or discards. Adding leaves the field open and empty for the next one. The button that opens it is a blue text
-  button that says what it adds ("Add a requirement").
+  button that names what it adds ("+ Requirement", "+ Item").
 - **Spacing:** a 4px base, used mostly as 4 / 6 / 8 / 10 / 12 / 14 / 16 / 24. Odd values (6, 10, 14) are common and
   deliberate for compact density.
 - **Responsive:** desktop first. Below 1000px tables let columns size themselves and the spending table's first

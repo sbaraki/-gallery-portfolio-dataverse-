@@ -15,7 +15,7 @@ import {
 } from "../domain/project.ts";
 import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, Gallery, Location, RaidItem } from "../domain/types.ts";
-import type { Programme } from "../domain/stageGate.ts";
+import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, FindBox, HealthPill, MeterKey, PanelTitle, ShowAll, gateTitle, money, rowActivate, useShowAll } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -235,9 +235,9 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
   const pr = programme.project;
   const permanent = pr.type === ProjectType.Permanent;
   if (!programme.phases.length) return <p className="gp-muted">No phases yet.</p>;
-  return (
-    <ol className="gp-stepper gp-stepper-wide">
-      {programme.phases.map((pl) => (
+  // In date order: the public run sits between the work before opening and the deinstall after it.
+  const after = (pl: PhasePlan) => !!pr.opening && !!pl.forecastStart && pl.forecastStart >= pr.opening;
+  const step = (pl: PhasePlan) => (
         <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === programme.currentGate ? " is-now" : "")}>
           <button className="gp-step-phase" onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
             <span className="gp-step-num" aria-hidden="true" />
@@ -251,7 +251,10 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
             </button>
           ) : <span />}
         </li>
-      ))}
+  );
+  return (
+    <ol className="gp-stepper gp-stepper-wide">
+      {programme.phases.filter((pl) => !after(pl)).map(step)}
       {pr.opening && (
         <li className="is-run">
           <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
@@ -260,6 +263,7 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
           </span>
         </li>
       )}
+      {programme.phases.filter(after).map(step)}
     </ol>
   );
 }
