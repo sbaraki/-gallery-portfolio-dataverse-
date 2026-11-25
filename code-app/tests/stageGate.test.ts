@@ -104,7 +104,7 @@ test("hold: the overdue gate is forecast today, the next phase is locked and pus
   assert.ok(impl.slip > 0);
   assert.equal(impl.forecastEnd! > impl.phase.end!, true);
   assert.equal(p.opening!.atRisk, true);
-  assert.match(p.warnings[0], /Opening Jan 23, 2027 at risk/);
+  assert.ok(p.warnings.every((w) => !/at risk/i.test(w)), "no opening-at-risk banner: the dates speak");
   assert.equal(programmeHealth(p), "risk");
 });
 

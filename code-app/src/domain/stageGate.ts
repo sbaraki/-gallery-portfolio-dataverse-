@@ -352,8 +352,8 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     const lastGateForecast = last?.gateForecast ?? last?.forecastEnd;
     const floatDays = lastGateForecast ? workdaysBetween(lastGateForecast, project.opening) : undefined;
     const atRisk = !!lastGateForecast && lastGateForecast >= project.opening && !(last?.assessment?.open);
+    // atRisk feeds the Schedule health only: no "opening at risk" banner. The dates speak; stakeholders judge the risk.
     opening = { date: project.opening, lastGateForecast, floatDays, atRisk };
-    if (atRisk) warnings.unshift(`Opening ${fmtDay(project.opening)} at risk: ${last?.gate ? gateName(last.gate) : "last gate"} now ${fmtDay(lastGateForecast)}.`);
   }
   const dates = [
     ...out.flatMap((p) => [p.phase.start, p.forecastEnd, p.gateForecast]),
