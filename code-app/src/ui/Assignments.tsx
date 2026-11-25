@@ -53,7 +53,7 @@ export function AssignmentsTab({ ctx, list }: { ctx: Ctx; list: Assignment[] }) 
         <TabList size="small" selectedValue={status} onTabSelect={(_, d) => setStatus(d.value as StatusFilter)} aria-label="Status">
           <Tab value="todo">To do ({counts.todo})</Tab>
           <Tab value="overdue">Overdue ({counts.overdue})</Tab>
-          <Tab value="review">Awaiting review ({counts.review})</Tab>
+          <Tab value="review">Awaiting approval ({counts.review})</Tab>
           <Tab value="done">Done</Tab>
           <Tab value="all">All</Tab>
         </TabList>
@@ -117,7 +117,7 @@ export function AssignmentsTab({ ctx, list }: { ctx: Ctx; list: Assignment[] }) 
       </Table>
       {!rows.length && (
         <p className="gp-empty">
-          {search ? "Nothing matches." : status === "overdue" ? "Nothing overdue." : status === "review" ? "Nothing waiting on a reviewer."
+          {search ? "Nothing matches." : status === "overdue" ? "Nothing overdue." : status === "review" ? "Nothing waiting on approval."
             : status === "done" ? "Nothing finished yet." : who !== "all" ? `${whoText} has nothing to do here.` : "Nothing to do."}
         </p>
       )}

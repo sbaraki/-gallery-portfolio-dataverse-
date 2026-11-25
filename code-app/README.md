@@ -85,7 +85,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Portfolio** (`#/portfolio`): **Overview** — the rollups (money, health, approvals, RAID alerts, projects and sites
   tables) — and **Assignments** (`#/portfolio/assignments`): everyone's work across current projects in one list (gate
   decisions for their approver, requirements, checklist items, milestones, RAID items, spending requests), filtered by
-  To do / Overdue / Awaiting review / Done, by person ("Me", anyone, Unassigned) and by kind; a row opens the record
+  To do / Overdue / Awaiting approval (spending requests) / Done, by person ("Me", anyone, Unassigned) and by kind; a row opens the record
   where the work is done. Rules: `src/domain/assignments.ts`.
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.
   "Q3 · FY 2026-27"), then months with their year (day, month zoom) or calendar years (quarter, year zoom), then days,

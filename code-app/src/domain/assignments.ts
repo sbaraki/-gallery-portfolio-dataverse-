@@ -18,7 +18,8 @@ export const KIND_PLURAL: Record<AssignmentKind, string> = {
   gate: "Gate decisions", requirement: "Requirements", check: "Checklist items", milestone: "Milestones", raid: "RAID items", request: "Spending requests"
 };
 
-/** Where an assignment stands: still to do, waiting on a reviewer, sent back, or finished. */
+/** Where an assignment stands: still to do, waiting on an approver (spending requests), sent back, or finished.
+ *  Requirements follow their checklist, so they are never waiting on anyone but their owner. */
 export type AssignmentState = "todo" | "review" | "returned" | "done";
 
 /** The record that opens when an assignment is chosen. */
@@ -75,7 +76,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     const pr = g && live.get(g.projectId);
     if (!g || !pr) continue;
     const s = r.status ?? CriterionStatus.Pending;
-    const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.Submitted ? "review" : s === CriterionStatus.NotMet ? "returned" : "todo";
+    const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
     out.push({
       key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
       due: g.due, state, status: CRITERION_LABEL[s] ?? "Open", overdue: late(g.due, state), target: { type: "gate", id: g.id }
@@ -89,10 +90,10 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     if (!r || !g || !pr) continue;
     const s = c.status ?? CheckStatus.Open;
     const state: AssignmentState = s === CheckStatus.Met || s === CheckStatus.NotApplicable || isSettled(r) || decided(g.id) ? "done"
-      : s === CheckStatus.NotMet ? "returned" : r.status === CriterionStatus.Submitted ? "review" : "todo";
+      : s === CheckStatus.NotMet ? "returned" : "todo";
     out.push({
       key: "check:" + c.id, kind: "check", name: c.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: r.name,
-      due: g.due, state, status: state === "review" ? "To review" : CHECK_LABEL[s] ?? "Open", overdue: late(g.due, state), target: { type: "gate", id: g.id }
+      due: g.due, state, status: CHECK_LABEL[s] ?? "Open", overdue: late(g.due, state), target: { type: "gate", id: g.id }
     });
   }
 
@@ -153,7 +154,7 @@ export function filterAssignments(list: Assignment[], f: { status: StatusFilter;
     && (!f.kinds?.length || f.kinds.includes(x.kind)));
 }
 
-/** Counts for the tab's headline: what's still to do, how much is late, what waits on a reviewer. */
+/** Counts for the tab's headline: what's still to do, how much is late, what waits on an approver. */
 export function assignmentCounts(list: Assignment[]): { todo: number; overdue: number; review: number; done: number } {
   let todo = 0, overdue = 0, review = 0, done = 0;
   for (const x of list) {

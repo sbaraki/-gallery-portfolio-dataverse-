@@ -51,9 +51,9 @@ test("assignments: states read from each record; finished projects are left out"
   const by = (k: string) => list.find((x) => x.key === k)!;
   assert.equal(by("gate:g").owner, "Exhibitions committee", "a gate decision is its approver's");
   assert.equal(by("gate:g").state, "todo");
-  assert.equal(by("req:r").state, "review", "submitted: waiting on a reviewer");
+  assert.equal(by("req:r").state, "todo", "a legacy Submitted requirement is still its owner's to finish");
   assert.equal(by("check:c1").state, "done");
-  assert.equal(by("check:c2").state, "review");
+  assert.equal(by("check:c2").state, "todo");
   assert.equal(by("check:c2").owner, "Ana Ruiz", "a checklist item is its requirement's owner's");
   assert.equal(by("check:c2").partOf, "Final drawings");
   assert.equal(by("ms:m").overdue, true, "a milestone past its date and not done is late");
@@ -69,7 +69,7 @@ test("assignments: filters by status, person and kind; counts; owners", () => {
   assert.deepEqual(filterAssignments(list, { status: "overdue", owner: { kind: "all" } }).map((x) => x.key), ["ms:m"]);
   assert.deepEqual(filterAssignments(list, { status: "all", owner: { kind: "all" }, kinds: ["raid", "request"] }).map((x) => x.key).sort(), ["exp:e", "raid:x"]);
   assert.equal(filterAssignments(list, { status: "all", owner: { kind: "none" } }).length, 0);
-  assert.deepEqual(assignmentCounts(list), { todo: 6, overdue: 1, review: 2, done: 1 });
+  assert.deepEqual(assignmentCounts(list), { todo: 6, overdue: 1, review: 0, done: 1 });
   assert.deepEqual(owners(list), ["Ana Ruiz", "Ben Ode", "Exhibitions committee"]);
 });
 
