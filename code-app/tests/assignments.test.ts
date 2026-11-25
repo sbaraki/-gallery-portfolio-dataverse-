@@ -1,0 +1,90 @@
+/* Assignments: one list of everyone's work across projects (portfolio → Assignments). */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { CheckStatus, CriterionStatus, ExpenseStatus, RaidStatus, RecordStatus } from "../src/domain/choices.ts";
+import { assignmentCounts, assignments, dueText, filterAssignments, owners } from "../src/domain/assignments.ts";
+import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
+import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
+
+const TODAY = "2026-11-25";
+const seed = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+const plan = (d: Portfolio) => { const ix = indexPortfolio(d); return d.projects.map((p) => planProject(p, ix, TODAY)); };
+const all = (d: Portfolio) => assignments(d, plan(d), TODAY);
+
+test("assignments: every kind of work is listed, with its project and the record that opens it", () => {
+  const list = all(seed);
+  const kinds = new Set(list.map((x) => x.kind));
+  for (const k of ["gate", "requirement", "milestone", "raid"] as const) assert.ok(kinds.has(k), `has ${k}`);
+  for (const x of list) {
+    assert.ok(x.project, "names its project");
+    assert.ok(seed.projects.some((p) => p.id === x.projectId));
+    if (x.kind === "requirement" || x.kind === "check" || x.kind === "gate") assert.equal(x.target.type, "gate");
+    if (x.kind === "milestone") assert.equal(x.target.type, "phase");
+    if (x.kind === "raid") assert.deepEqual(x.target, { type: "project", id: x.projectId, tab: "raid" });
+  }
+  const dated = list.map((x) => x.due).filter(Boolean) as string[];
+  assert.deepEqual(dated, [...dated].sort(), "soonest due first");
+});
+
+/** A tiny portfolio: one project, one undecided gate with a requirement and two checklist items. */
+function small(): Portfolio {
+  const d = normalizePortfolio({
+    locations: [{ id: "l", name: "East Wing" }], galleries: [{ id: "gal", name: "Gallery 1", locationId: "l" }],
+    projects: [{ id: "p", name: "Mammoths", galleryId: "gal", status: RecordStatus.InProgress, opening: "2027-03-01" },
+      { id: "done", name: "Old show", galleryId: "gal", status: RecordStatus.Complete }],
+    phases: [{ id: "ph", name: "Design", projectId: "p", type: 100000002, sequence: 1, start: "2026-10-01", end: "2026-12-01" }],
+    gates: [{ id: "g", name: "Design gate", projectId: "p", phaseId: "ph", due: "2026-12-01", forum: "Exhibitions committee" }],
+    gateCriteria: [{ id: "r", name: "Final drawings", gateId: "g", assignee: "Ana Ruiz", status: CriterionStatus.Submitted }],
+    acceptanceCriteria: [{ id: "c1", name: "Floor plan", requirementId: "r", status: CheckStatus.Met },
+      { id: "c2", name: "Elevations", requirementId: "r", status: CheckStatus.Open }],
+    milestones: [{ id: "m", name: "Drawings issued", phaseId: "ph", date: "2026-11-20", assignee: "Ana Ruiz" }],
+    raidItems: [{ id: "x", name: "Loan late", projectId: "p", status: RaidStatus.Open, due: "2026-11-30", assignee: "Ben Ode" },
+      { id: "y", name: "Old risk", projectId: "done", status: RaidStatus.Open, assignee: "Ben Ode" }],
+    expenses: [{ id: "e", name: "Model maker", projectId: "p", amount: 900, status: ExpenseStatus.Returned, assignee: "Ben Ode" }]
+  } as unknown as Partial<Portfolio> & Record<string, unknown>);
+  return d;
+}
+
+test("assignments: states read from each record; finished projects are left out", () => {
+  const list = all(small());
+  const by = (k: string) => list.find((x) => x.key === k)!;
+  assert.equal(by("gate:g").owner, "Exhibitions committee", "a gate decision is its approver's");
+  assert.equal(by("gate:g").state, "todo");
+  assert.equal(by("req:r").state, "review", "submitted: waiting on a reviewer");
+  assert.equal(by("check:c1").state, "done");
+  assert.equal(by("check:c2").state, "review");
+  assert.equal(by("check:c2").owner, "Ana Ruiz", "a checklist item is its requirement's owner's");
+  assert.equal(by("check:c2").partOf, "Final drawings");
+  assert.equal(by("ms:m").overdue, true, "a milestone past its date and not done is late");
+  assert.equal(by("exp:e").state, "returned");
+  assert.ok(!list.some((x) => x.key === "raid:y"), "a finished project's items are not anyone's work now");
+});
+
+test("assignments: filters by status, person and kind; counts; owners", () => {
+  const list = all(small());
+  assert.deepEqual(filterAssignments(list, { status: "todo", owner: { kind: "person", name: "ana ruiz" } }).map((x) => x.key).sort(),
+    ["check:c2", "ms:m", "req:r"], "a person's open work, matched without case");
+  assert.deepEqual(filterAssignments(list, { status: "done", owner: { kind: "all" } }).map((x) => x.key), ["check:c1"]);
+  assert.deepEqual(filterAssignments(list, { status: "overdue", owner: { kind: "all" } }).map((x) => x.key), ["ms:m"]);
+  assert.deepEqual(filterAssignments(list, { status: "all", owner: { kind: "all" }, kinds: ["raid", "request"] }).map((x) => x.key).sort(), ["exp:e", "raid:x"]);
+  assert.equal(filterAssignments(list, { status: "all", owner: { kind: "none" } }).length, 0);
+  assert.deepEqual(assignmentCounts(list), { todo: 6, overdue: 1, review: 2, done: 1 });
+  assert.deepEqual(owners(list), ["Ana Ruiz", "Ben Ode", "Exhibitions committee"]);
+});
+
+test("assignments: a decided gate's leftover requirements are no one's work", () => {
+  const d = small();
+  d.gates[0].status = 100000002; // passed
+  const list = all(d);
+  assert.equal(list.find((x) => x.key === "req:r")!.state, "done");
+  assert.equal(list.find((x) => x.key === "check:c2")!.state, "done");
+  assert.equal(list.find((x) => x.key === "gate:g")!.state, "done");
+});
+
+test("dueText: today, ahead, late", () => {
+  assert.equal(dueText("2026-11-25", TODAY), "today");
+  assert.equal(dueText("2026-11-26", TODAY), "in 1 day");
+  assert.equal(dueText("2026-11-20", TODAY), "5 days late");
+  assert.equal(dueText(undefined, TODAY), "");
+});

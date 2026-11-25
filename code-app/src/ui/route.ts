@@ -1,46 +1,80 @@
-/** Hash routes, so the Power Apps player's own URL is never touched:
- *  #/ roadmap · #/portfolio · #/settings (sites & galleries; #/setup still opens it) · #/project/<id>[/plan|/raid|/spending|/team] · #/?gate=<id> (roadmap with a gate open).
- *  Filters (shared by the roadmap and the portfolio) ride along as f.site / f.gallery / f.project, so a filtered roadmap can be shared as a link. */
+/** Hash routes, so the Power Apps player's own URL is never touched.
+ *
+ *  Two screens (and Settings behind the gear), with records opening over them in a centred modal:
+ *    #/                    roadmap            #/portfolio            portfolio rollups
+ *    #/settings            sites & galleries  #/portfolio/assignments  everyone's assignments
+ *    …?project=<id>[&tab=plan|raid|spending|team]   a project, open over whichever screen you were on
+ *    …?gate=<id> · ?phase=<id> · ?gallery=<id>       a gate, phase or gallery, likewise
+ *  Older links still work: #/project/<id>[/tab] opens the project over the roadmap; #/setup opens Settings.
+ *  Filters (shared by the roadmap and the portfolio) ride along as f.site / f.gallery / f.project. */
 import { useCallback, useEffect, useState } from "react";
 
 export interface RouteFilter { site?: string; gallery?: string; project?: string }
 const FILTER_KEYS = ["site", "gallery", "project"] as const;
 
 export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
+const TABS: ProjectTab[] = ["plan", "raid", "spending", "team"];
+export type PortfolioTab = "overview" | "assignments";
+
+/** A record open in the modal. A project remembers which of its tabs is showing. */
+export type Open =
+  | { type: "project"; id: string; tab?: ProjectTab }
+  | { type: "gate" | "phase" | "gallery"; id: string };
+
 export type Route =
-  | { view: "roadmap"; select?: { type: "gate" | "phase" | "gallery" | "project"; id: string }; filter?: RouteFilter }
-  | { view: "portfolio"; filter?: RouteFilter }
-  | { view: "settings" }
-  | { view: "project"; id: string; tab: ProjectTab };
+  | { view: "roadmap"; select?: Open; filter?: RouteFilter }
+  | { view: "portfolio"; tab?: PortfolioTab; select?: Open; filter?: RouteFilter }
+  | { view: "settings" };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
-  if (parts[0] === "portfolio") { const filter = parseFilter(query); return filter ? { view: "portfolio", filter } : { view: "portfolio" }; }
   if (parts[0] === "settings" || parts[0] === "setup") return { view: "settings" };
-  if (parts[0] === "project" && parts[1]) {
-    const tab = parts[2] === "plan" || parts[2] === "raid" || parts[2] === "spending" || parts[2] === "team" ? parts[2] : "overview";
-    return { view: "project", id: parts[1], tab };
-  }
-  const q = new URLSearchParams(query);
   const filter = parseFilter(query);
+  if (parts[0] === "project" && parts[1]) {
+    const tab = TABS.find((t) => t === parts[2]);
+    const r: Route = { view: "roadmap", select: tab ? { type: "project", id: parts[1], tab } : { type: "project", id: parts[1] } };
+    if (filter) r.filter = filter;
+    return r;
+  }
+  const select = parseOpen(query);
+  if (parts[0] === "portfolio") {
+    const r: Route = { view: "portfolio" };
+    if (parts[1] === "assignments") r.tab = "assignments";
+    if (filter) r.filter = filter;
+    if (select) r.select = select;
+    return r;
+  }
   const r: Route = { view: "roadmap" };
   if (filter) r.filter = filter;
-  for (const type of ["gate", "phase", "gallery", "project"] as const) {
-    const id = q.get(type);
-    if (id) { r.select = { type, id }; break; }
-  }
+  if (select) r.select = select;
   return r;
 }
 
 export function formatRoute(r: Route): string {
-  if (r.view === "portfolio") { const q = filterQuery(r.filter).toString(); return q ? `#/portfolio?${q}` : "#/portfolio"; }
   if (r.view === "settings") return "#/settings";
-  if (r.view === "project") return `#/project/${encodeURIComponent(r.id)}${r.tab === "overview" ? "" : "/" + r.tab}`;
   const q = filterQuery(r.filter);
-  if (r.select) q.set(r.select.type, r.select.id);
+  if (r.select) {
+    q.set(r.select.type, r.select.id);
+    if (r.select.type === "project" && r.select.tab && r.select.tab !== "overview") q.set("tab", r.select.tab);
+  }
   const qs = q.toString();
-  return qs ? `#/?${qs}` : "#/";
+  const path = r.view === "portfolio" ? (r.tab === "assignments" ? "#/portfolio/assignments" : "#/portfolio") : "#/";
+  return qs ? `${path}?${qs}` : path;
+}
+
+function parseOpen(query: string): Open | undefined {
+  const q = new URLSearchParams(query);
+  const project = q.get("project");
+  if (project) {
+    const tab = TABS.find((t) => t === q.get("tab"));
+    return tab ? { type: "project", id: project, tab } : { type: "project", id: project };
+  }
+  for (const type of ["gate", "phase", "gallery"] as const) {
+    const id = q.get(type);
+    if (id) return { type, id };
+  }
+  return undefined;
 }
 
 function parseFilter(query: string): RouteFilter | undefined {
@@ -59,6 +93,13 @@ function safeDecode(s: string): string {
   try { return decodeURIComponent(s); } catch { return s; }
 }
 
+/** The same place with a different record open (or none): the screen behind the modal never changes. */
+export function withOpen(r: Route, select: Open | undefined): Route {
+  if (r.view === "settings") return select ? { view: "roadmap", select } : r;
+  const { select: _old, ...rest } = r;
+  return select ? { ...rest, select } : rest;
+}
+
 export function useRoute(): [Route, (r: Route) => void] {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   useEffect(() => {
@@ -68,9 +109,11 @@ export function useRoute(): [Route, (r: Route) => void] {
   }, []);
   const go = useCallback((r: Route) => {
     const h = formatRoute(r);
+    const screenChanged = parseRoute(location.hash).view !== r.view;
     if (location.hash !== h) location.hash = h;
     else setRoute(r);
-    window.scrollTo?.(0, 0);
+    // Opening or closing a record leaves the screen behind it where it was.
+    if (screenChanged) window.scrollTo?.(0, 0);
   }, []);
   return [route, go];
 }

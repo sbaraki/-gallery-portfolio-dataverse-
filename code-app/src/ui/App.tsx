@@ -4,7 +4,7 @@ import {
   useId, useToastController
 } from "@fluentui/react-components";
 import { Settings20Regular } from "@fluentui/react-icons";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
 import { todayISO } from "../domain/dates.ts";
@@ -12,11 +12,12 @@ import type { Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
 import type { ApplyOptions, Ctx, Need, Role } from "./ctx.ts";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
-import { ProjectScreen } from "./ProjectScreen.tsx";
+import { OpenRecord, useRecordTrail } from "./Records.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
-import { useRoute } from "./route.ts";
+import { useRoute, withOpen, type Open, type Route } from "./route.ts";
+import { isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
 
@@ -45,6 +46,29 @@ export function App({ source }: { source: Source }) {
   }, [source]);
   const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
   const [creating, setCreating] = useState<{ galleryId?: string }>();
+  const [spot, setSpot] = useState<Ctx["spot"]>();
+  const opened = route.view === "settings" ? undefined : route.select;
+  const trail = useRecordTrail(opened);
+  // The link carries the live filter (the screens keep it in the address without re-routing), so opening a record
+  // never brings back an older one.
+  const here = useCallback((): Route => (route.view === "settings" ? route : { ...route, filter: isFiltered(filter) ? filter : undefined }), [route, filter]);
+  // Closing a record returns focus to whatever opened it (a gate card, a bar, a table row), for keyboard users.
+  const opener = useRef<HTMLElement | null>(null);
+  const open = useCallback((o: Open | undefined) => {
+    if (o && !opened) opener.current = document.activeElement as HTMLElement | null;
+    go(withOpen(here(), o));
+  }, [go, here, opened]);
+  useEffect(() => {
+    if (opened || !opener.current) return;
+    const el = opener.current;
+    opener.current = null;
+    // After the dialog has finished closing (it restores focus to its own idea of the trigger first).
+    setTimeout(() => { if (el.isConnected) el.focus(); }, 0);
+  }, [opened]);
+  const showOnRoadmap = useCallback((o: { type: Open["type"]; id: string }) => {
+    setSpot({ ...o, at: Date.now() });
+    go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined });
+  }, [go, filter]);
   const toasterId = useId("toaster");
   const { dispatchToast } = useToastController(toasterId);
 
@@ -107,18 +131,18 @@ export function App({ source }: { source: Source }) {
 
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, me, user, users, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
-    undo, can, apply, toast, go, newProject, resolveId: store.resolveId, filter, setFilter
-  }, [filter, setFilter, store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, newProject, store.resolveId]);
+    undo, can, apply, toast, go, route, open, showOnRoadmap, spot, newProject, resolveId: store.resolveId, filter, setFilter
+  }, [filter, setFilter, store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, showOnRoadmap, spot, newProject, store.resolveId]);
 
-  // A project opened under its temporary id moves to the id Dataverse issued once the create lands.
+  // A record opened under its temporary id (a project just created) moves to the id Dataverse issued once it lands.
   useEffect(() => {
-    if (route.view !== "project" || !store.data || store.data.projects.some((p) => p.id === route.id)) return;
-    const real = store.resolveId(route.id);
-    if (real !== route.id) go({ ...route, id: real });
-  }, [route, store.data, store.resolveId, go]);
+    if (!opened || !store.data) return;
+    const real = store.resolveId(opened.id);
+    if (real !== opened.id) go(withOpen(route, { ...opened, id: real }));
+  }, [opened, route, store.data, store.resolveId, go]);
 
   // Settings is not a section: it sits behind the gear, so no tab is selected while it is open.
-  const section = route.view === "roadmap" ? "roadmap" : route.view === "settings" ? null : "portfolio";
+  const section = route.view === "settings" ? null : route.view;
   const header = (
     <header className="gp-header">
       <div className="gp-brand">
@@ -176,13 +200,14 @@ export function App({ source }: { source: Source }) {
       {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
       <main className="gp-body">
         <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap"} />
-        {route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
-        {route.view === "project" && <ProjectScreen ctx={ctx} id={route.id} tab={route.tab} />}
+        {route.view === "portfolio" && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} />}
         {route.view === "settings" && <SetupScreen ctx={ctx} />}
       </main>
+      {/* Records open over whichever screen you were on: a project, gate, phase or gallery. */}
+      {opened && <OpenRecord ctx={ctx} open={opened} trail={trail} />}
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
-          onCreated={(id) => { setCreating(undefined); go({ view: "roadmap", select: { type: "project", id } }); }} />
+          onCreated={(id) => { setCreating(undefined); open({ type: "project", id }); }} />
       )}
     </div>
   );

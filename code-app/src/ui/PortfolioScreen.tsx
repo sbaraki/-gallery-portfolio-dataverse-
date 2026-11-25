@@ -1,5 +1,6 @@
-/** Portfolio: a quiet summary — money, health, approvals and RAID alerts, one line per row. Detail is a click away:
- *  a row opens its project (or its gallery on the roadmap).
+/** Portfolio: the rollups — money, health, approvals and RAID alerts, one line per row — and, on its second tab,
+ *  everyone's assignments across projects (Assignments.tsx). Detail is a click away: a row opens its project (or its
+ *  gallery) in the record modal, over this page.
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count; the work queues
  *  (approvals, RAID, gates, openings) always show everything that still needs doing. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
@@ -27,13 +28,15 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { scrollBehavior } from "./keys.ts";
+import type { PortfolioTab } from "./route.ts";
+import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
 
 /** Every column of both tables sorts. */
 type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
 type Dir = "asc" | "desc";
 const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
-export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
+export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
   const { today } = ctx;
   // The same Site / Gallery / Project filter as the roadmap: totals, tables and queues all narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter), [ctx.data, ctx.filter]);
@@ -50,6 +53,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const [raidAll, setRaidAll] = useState(false);
   const [search, setSearch] = useState("");
   const t = r.totals;
+  const work = useAssignments(ctx, data);
+  const todo = work.filter((x) => x.state !== "done").length;
   // A fiscal year counts each cost by the year it's recorded in, across every project (budgets aren't split by year).
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
@@ -85,7 +90,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   const approvalPage = pageOf(approvals, approvalsAll, QUEUE_PAGE);
   const [raidListAll, onRaidListAll] = useShowAll(raidAll, ctx.filter);
   const raidPage = pageOf(raid, raidListAll, QUEUE_PAGE);
-  const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.go({ view: "project", id, tab });
+  const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
   const decide = (e: Expense, a: ApprovalAction, b: Budget, extras?: ApprovalExtras) => {
     const out = applyApproval(e, a, b, approvalLog(ctx, extras));
     if (out.ok) ctx.apply(`${e.name}: ${a.label}`, out, "admin");
@@ -105,10 +110,16 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
         </div>
         {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
       </header>
+      <TabList className="gp-page-tabs gp-portfolio-tabs" selectedValue={tab} aria-label="Portfolio"
+        onTabSelect={(_, d) => ctx.go({ view: "portfolio", tab: d.value as PortfolioTab })}>
+        <Tab value="overview">Overview</Tab>
+        <Tab value="assignments">Assignments {todo > 0 && <span className="gp-tabcount">{todo}</span>}</Tab>
+      </TabList>
       <div className="gp-page-filters">
         <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
-        <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
+        {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
       </div>
+      {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} /> : <>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
         {fyMoney ? (
@@ -203,7 +214,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                     onGo={() => ctx.go({ view: "roadmap", filter: { site: x.site.id } })} />
                   {x.galleries.map((g) => (
                     <GroupRow key={g.gallery.id} g={g} ctx={ctx} name={shortName(g.gallery.name)}
-                      onGo={() => ctx.go({ view: "roadmap", select: { type: "gallery", id: g.gallery.id } })} />
+                      onGo={() => ctx.open({ type: "gallery", id: g.gallery.id })} />
                   ))}
                 </Fragment>
               ))}
@@ -293,6 +304,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
           <ShowAll more={raidPage.more} total={raid.length} onShow={onRaidListAll} />
         </section>
       </div>
+      </>}
       <footer className="gp-page-foot">
         <span>{saveText(ctx.save)}</span>
         <UndoLink ctx={ctx} />

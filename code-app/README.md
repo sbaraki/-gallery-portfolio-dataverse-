@@ -17,7 +17,7 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | `src/dataverse.js` | Dataverse adapter: reads the 12 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
 | `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`../app/data/portfolio.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
 | `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
-| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio`, `#/project/<id>[/raid\|/spending]`, `#/?gate=<id>`), `RoadmapScreen` (timeline, decisions strip, side panel, decision dialog), `ProjectScreen`, `PortfolioScreen`, `forms.tsx` (RAID, request and expense forms; approval dialogs), `FormDrawer.tsx` (the side-panel shell every record form uses), styles. |
+| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio[/assignments]`, `#/settings`, with a record open over either screen as `?project=<id>[&tab=plan\|raid\|spending\|team]`, `?gate=`, `?phase=`, `?gallery=`; old `#/project/<id>` links still open), `RoadmapScreen` (timeline, decisions strip), `Records.tsx` (the record modal: project, gate, phase, gallery; Back trail; decision dialog), `ProjectScreen` (the project's body and tabs), `PortfolioScreen` + `Assignments.tsx`, `forms.tsx` (RAID, request and expense forms; approval dialogs), `Modal.tsx` (the record and form modal shells), `InlineEdit.tsx` (typing in place), styles. |
 
 ## Commands
 
@@ -62,21 +62,31 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Gate statuses** — six, one meaning each: Upcoming (every undecided gate; how soon is said by its date), Overdue,
   On hold, Passed, Passed with conditions, Sent back. A requirement is Open, Met, Not met or Waived. Decisions are Pass,
   Pass with conditions, Hold or Send back. No float or working-day counts are shown: just dates.
-- **Phase panel** — planned/forecast/baseline, lock, its milestones (tick, assign), and **Reschedule** with a live preview of what it pushes; **Edit phase** opens the full form.
-- **Side panel edits** — gates, phases, galleries and projects each get an edit button that opens the project page's own
-  form panel (it slides over this one), and the panel reuses its editors wholesale: the same requirements and milestone rows (with assignment), the
-  date and status fields, and RAID items opened — or added — inline.
+- **Phase** — planned/forecast/baseline, status, lock, its milestones (tick, assign); **Edit phase** (name, dates with a
+  live preview of what a slip pushes, status) is the one place to change it.
+- **Everything opens centred** — a click on the roadmap (a gate, phase, project or gallery) or a portfolio row opens
+  the record in a modal over that screen; Escape or Close puts you back where you were. Gate, phase and project link to
+  one another inside the modal, with Back. Each record's edit button opens its form as a smaller modal on top. **Show on
+  roadmap** closes the modal and highlights the record on the timeline.
+- **Typing in place** — adding or renaming requirements, checklist items and milestones, notes and reasons all use one
+  labelled field with Save/Add and Cancel; Enter saves, Escape cancels, clicking away never saves.
 
 ## Project page and portfolio
 
-- **Project** (`#/project/<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
+- **Project** (opens over the roadmap or the portfolio, `?project=<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
   health, **Edit details** for admins (name, gallery, kind, status, budget, progress, opening/closing; delete a project
   with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
   (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what
   the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
   remove requirements, set their status and assign a team member to each, set or remove the baseline), **RAID log** (filter by
   open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
-  with counts, requests with lines; approve / return / resubmit; new and edit requests).
+  with counts, requests with lines; approve / return / resubmit; new and edit requests). The Overview also lists every
+  phase beside the gate that closes it, each one click from its own modal.
+- **Portfolio** (`#/portfolio`): **Overview** — the rollups (money, health, approvals, RAID alerts, projects and sites
+  tables) — and **Assignments** (`#/portfolio/assignments`): everyone's work across current projects in one list (gate
+  decisions for their approver, requirements, checklist items, milestones, RAID items, spending requests), filtered by
+  To do / Overdue / Awaiting review / Done, by person ("Me", anyone, Unassigned) and by kind; a row opens the record
+  where the work is done. Rules: `src/domain/assignments.ts`.
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.
   "Q3 · FY 2026-27"), then months with their year (day, month zoom) or calendar years (quarter, year zoom), then days,
   weeks, or months. Labels use the fullest wording that fits, stay pinned while you scroll, and give the full range on

@@ -6,7 +6,7 @@
  *  Add link, for the team), who confirmed it and when, and the checklist count. Each checklist item carries its own
  *  link. Everything rarer (waive, reopen, describe, checklist items, rename, remove; order on the Plan tab) sits in
  *  the row's ⋯ menu. */
-import { Button, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
+import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, Checkmark12Filled, Checkmark16Regular, CheckmarkCircle16Filled,
   ChevronDown12Regular, ChevronRight12Regular, Circle16Regular, Delete16Regular, Dismiss12Filled, DismissCircle16Filled, Document16Regular,
@@ -24,6 +24,7 @@ import { gateName, type Outcome } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
+import { InlineText } from "./InlineEdit.tsx";
 import { AssignMenu, type Run } from "./PlanTab.tsx";
 
 const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -37,14 +38,13 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
   /** Offer Move up / Move down (the Plan tab); the gate panel leaves ordering to it. */
   reorder?: boolean;
 }) {
-  const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState(false);
   const editable = admin && !decided;
   const team = assignableNames(ctx.data, gate.projectId);
-  const add = () => {
-    const out = addCriterion(gate, criteria, draft, tempId);
+  const add = (name: string) => {
+    const out = addCriterion(gate, criteria, name, tempId);
     run(`Requirement added to ${gateName(gate)}`, out);
-    if (out.ok) setDraft("");
+    if (!out.ok) return false;
   };
   return (
     <div className="gp-reqs">
@@ -58,11 +58,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
         </ul>
       )}
       {editable && (adding ? (
-        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") setAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Requirement" aria-label={`New requirement for ${gateName(gate)}`} />
-          <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
-          <Button size="small" appearance="subtle" onClick={() => setAdding(false)}>Done</Button>
-        </form>
+        <InlineText label="New requirement" showLabel saveLabel="Add" clearOnSave onSave={add} onCancel={() => setAdding(false)} />
       ) : (
         <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Requirement</Button>
       ))}
@@ -94,19 +90,16 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
   // Who confirmed it, and when (the assignee's own name is implied).
   const when = isSettled(r) && r.reviewedOn ? fmtDay(r.reviewedOn, true) + (r.reviewedBy && !same(r.reviewedBy, r.assignee) ? ` · ${r.reviewedBy}` : "") : undefined;
 
-  const onForm = () => {
+  const save = (text: string) => {
     if (!mode) return;
-    if (mode.kind === "waive") done(`${r.name} waived`, waiveRequirement(gate, r, mode.text, who.by, ctx.today));
-    else if (mode.kind === "describe") done("Description saved", describeRequirement(gate, r, mode.text));
-    else { run("Requirement renamed", renameCriterion(gate, r, all, mode.text)); setMode(undefined); }
+    const out = mode.kind === "waive" ? waiveRequirement(gate, r, text, who.by, ctx.today)
+      : mode.kind === "describe" ? describeRequirement(gate, r, text) : renameCriterion(gate, r, all, text);
+    done(mode.kind === "waive" ? `${r.name} waived` : mode.kind === "describe" ? "Description saved" : "Requirement renamed", out);
+    return out.ok ? undefined : false;
   };
   const form = mode && mode.kind !== "rename" && (
-    <form className="gp-req-form" onSubmit={(e) => { e.preventDefault(); onForm(); }} onKeyDown={(e) => { if (e.key === "Escape") setMode(undefined); }}>
-      <Input size="small" value={mode.text} autoFocus onChange={(_, d) => setMode({ ...mode, text: d.value })}
-        placeholder={FORM[mode.kind].placeholder} aria-label={FORM[mode.kind].label} />
-      <Button size="small" type="submit" appearance="primary">{FORM[mode.kind].button}</Button>
-      <Button size="small" appearance="subtle" onClick={() => setMode(undefined)}>Cancel</Button>
-    </form>
+    <InlineText initial={mode.text} label={FORM[mode.kind].label} showLabel multiline={mode.kind === "describe"} optional={mode.kind === "describe"}
+      saveLabel={FORM[mode.kind].button} onSave={save} onCancel={() => setMode(undefined)} />
   );
 
   return (
@@ -115,8 +108,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
         <span className={"gp-pill " + reqPill(status)}>{CRITERION_LABEL[status]}</span>
         <div className="gp-req-main">
           {mode?.kind === "rename" ? (
-            <Input size="small" value={mode.text} autoFocus aria-label="Requirement" onChange={(_, d) => setMode({ kind: "rename", text: d.value })} onBlur={onForm}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onForm(); } if (e.key === "Escape") setMode(undefined); }} />
+            <InlineText initial={mode.text} label="Requirement name" onSave={save} onCancel={() => setMode(undefined)} />
           ) : <span className="gp-req-name">{r.name}</span>}
           {note && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{note}</span>}
           {form || (
@@ -167,8 +159,8 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
 }
 
 const FORM = {
-  waive: { label: "Reason", placeholder: "Reason", button: "Waive" },
-  describe: { label: "Description", placeholder: "Description", button: "Save" }
+  waive: { label: "Why waive it?", button: "Waive" },
+  describe: { label: "Description", button: "Save" }
 } as const;
 
 /** A reference link: the document's name (opens in a new tab), and for the team a way to add, change or clear it.
@@ -195,14 +187,9 @@ function RefLink({ url, what, canEdit, label, onSave }: { url?: string; what: st
 }
 
 function LinkForm({ initial, what, onSave, onCancel }: { initial: string; what: string; onSave(url: string): void; onCancel(): void }) {
-  const [text, setText] = useState(initial);
   return (
-    <form className="gp-req-form gp-link-form" onSubmit={(e) => { e.preventDefault(); onSave(text); }} onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}>
-      <Input size="small" type="url" value={text} autoFocus onChange={(_, d) => setText(d.value)} placeholder="https://… (empty removes it)"
-        aria-label={`Document link for ${what}`} />
-      <Button size="small" type="submit" appearance="primary">Save</Button>
-      <Button size="small" appearance="subtle" onClick={onCancel}>Cancel</Button>
-    </form>
+    <InlineText initial={initial} label={`Document link for ${what}`} placeholder="https://… (empty removes it)" optional
+      onSave={(t) => onSave(t)} onCancel={onCancel} />
   );
 }
 
@@ -218,36 +205,39 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
   gate: Gate; r: GateRequirement; checks: AcceptanceCriterion[]; canCheck: boolean; canShape: boolean; canLink: boolean; who: Actor; run: Run;
   adding: boolean; onAdding(v: boolean): void;
 }) {
-  const [draft, setDraft] = useState("");
-  const [editing, setEditing] = useState<{ id: string; field: "name" | "note"; text: string }>();
+  const [editing, setEditing] = useState<{ id: string; field: "name" | "note" }>();
   const [linking, setLinking] = useState<string>();
   const saveLink = (c: AcceptanceCriterion, url: string) => {
     run(url ? `Link saved on ${c.name}` : `Link removed from ${c.name}`, setCheckLink(gate, c, url), "member");
     setLinking(undefined);
   };
-  const add = () => {
-    const out = addCheck(gate, r, checks, draft, tempId);
+  const add = (name: string) => {
+    const out = addCheck(gate, r, checks, name, tempId);
     run(`Added to the checklist for ${r.name}`, out);
-    if (out.ok) setDraft("");
+    if (!out.ok) return false;
   };
-  const saveEdit = () => {
-    const c = checks.find((x) => x.id === editing?.id);
-    if (c && editing) run(editing.field === "name" ? "Checklist item reworded" : "Note saved", editing.field === "name"
-      ? renameCheck(gate, r, c, checks, editing.text) : checkCriterion(gate, r, checks, c, c.status ?? CheckStatus.Open, { note: editing.text, ...who }));
+  const saveEdit = (c: AcceptanceCriterion, text: string) => {
+    if (!editing) return;
+    const out = editing.field === "name" ? renameCheck(gate, r, c, checks, text)
+      : checkCriterion(gate, r, checks, c, c.status ?? CheckStatus.Open, { note: text, ...who });
+    run(editing.field === "name" ? "Checklist item reworded" : "Note saved", out);
+    if (!out.ok) return false;
     setEditing(undefined);
   };
   const set = (c: AcceptanceCriterion, s: number) => {
     const next = c.status === s ? CheckStatus.Open : s;
     run(`${c.name}: ${CHECK_LABEL[next]}`, checkCriterion(gate, r, checks, c, next, who));
     // Marking an item Not met asks for a note: it says what's missing.
-    if (next === CheckStatus.NotMet && !c.note) setEditing({ id: c.id, field: "note", text: "" });
+    if (next === CheckStatus.NotMet && !c.note) setEditing({ id: c.id, field: "note" });
   };
-  const edit = (c: AcceptanceCriterion, field: "name" | "note") => (
-    <Input size="small" className={field === "name" ? "gp-check-main" : undefined} value={editing!.text} autoFocus
-      aria-label={field === "name" ? "Checklist item" : `Note on ${c.name}`} placeholder={field === "note" ? "What's missing" : undefined}
-      onChange={(_, d) => setEditing({ ...editing!, text: d.value })} onBlur={saveEdit}
-      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); saveEdit(); } if (e.key === "Escape") setEditing(undefined); }} />
-  );
+  const edit = (c: AcceptanceCriterion, field: "name" | "note") => {
+    const box = (
+      <InlineText initial={field === "name" ? c.name : c.note ?? ""} label={field === "name" ? "Checklist item" : `Note on ${c.name}`}
+        placeholder={field === "note" ? "What's missing" : undefined} optional={field === "note"}
+        onSave={(t) => saveEdit(c, t)} onCancel={() => setEditing(undefined)} />
+    );
+    return field === "name" ? <span className="gp-check-main">{box}</span> : box;
+  };
   return (
     <div className="gp-checks">
       {checks.length > 0 && (
@@ -279,8 +269,8 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
               )}
               {canShape && (
                 <MoreMenu what={c.name}>
-                  {canCheck && <MenuItem icon={<Note16Regular />} onClick={() => setEditing({ id: c.id, field: "note", text: c.note ?? "" })}>Note</MenuItem>}
-                  <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, field: "name", text: c.name })}>Rename</MenuItem>
+                  {canCheck && <MenuItem icon={<Note16Regular />} onClick={() => setEditing({ id: c.id, field: "note" })}>Note</MenuItem>}
+                  <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: c.id, field: "name" })}>Rename</MenuItem>
                   <MenuDivider />
                   <MenuItem icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, -1))}>Move up</MenuItem>
                   <MenuItem icon={<ArrowDown16Regular />} disabled={i === checks.length - 1} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, 1))}>Move down</MenuItem>
@@ -293,11 +283,7 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
         </ul>
       )}
       {canShape && (adding ? (
-        <form className="gp-crit-add" onSubmit={(e) => { e.preventDefault(); add(); }} onKeyDown={(e) => { if (e.key === "Escape") onAdding(false); }}>
-          <Input size="small" value={draft} autoFocus onChange={(_, d) => setDraft(d.value)} placeholder="Checklist item" aria-label={`New checklist item for ${r.name}`} />
-          <Button size="small" type="submit" appearance="primary" disabled={!draft.trim()}>Add</Button>
-          <Button size="small" appearance="subtle" onClick={() => onAdding(false)}>Done</Button>
-        </form>
+        <InlineText label="New checklist item" showLabel saveLabel="Add" clearOnSave onSave={add} onCancel={() => onAdding(false)} />
       ) : (
         <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => onAdding(true)}>Item</Button>
       ))}

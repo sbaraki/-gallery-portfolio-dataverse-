@@ -13,7 +13,7 @@ import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
-import { FormDrawer } from "./FormDrawer.tsx";
+import { FormModal } from "./Modal.tsx";
 
 /** Who is on the hook. Options come from the environment's user directory (M365); the
  * signed-in user is pre-selected; without a directory it degrades to free text. */
@@ -69,7 +69,7 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
     [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
-    <FormDrawer title={item ? "Edit item" : "New item"} onCancel={onCancel}
+    <FormModal title={item ? "Edit item" : "New item"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{item ? "Save" : "Add"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(item ? "RAID item saved" : "RAID item added", out); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
@@ -89,7 +89,7 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
       {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -124,7 +124,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   // A retired category stays visible on the request that already has it; new picks come from the current list.
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
   return (
-    <FormDrawer title={expense ? "Edit request" : "New request"} onCancel={onCancel}
+    <FormModal title={expense ? "Edit request" : "New request"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{expense ? "Save" : "Submit request"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(expense ? "Request saved" : "Request submitted", out); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
@@ -148,7 +148,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
         <FiscalYearField value={fy} today={today} onChange={setFy} />
       </div>
       {!out.ok && (tried || !!expense) && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
-    </FormDrawer>
+    </FormModal>
   );
 }
 
@@ -365,7 +365,7 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
   const over = n > 0 && remaining > 0 && n > remaining;
   const pastCommitment = committed > 0 && otherSpent + n > committed;
   return (
-    <FormDrawer title={line ? "Edit expense" : "Log expense"} onCancel={onCancel}
+    <FormModal title={line ? "Edit expense" : "Log expense"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{line ? "Save" : "Record expense"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(line ? "Expense updated" : "Expense recorded", out); }}>
       <p className="gp-dialog-sub">{expense.name} · {money(spent)} of {money(committed)} spent</p>
@@ -386,6 +386,6 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
       <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>
       {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
-    </FormDrawer>
+    </FormModal>
   );
 }
