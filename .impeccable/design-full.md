@@ -278,7 +278,9 @@ no bold-black.
 An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role, settings gear), then the work area.
 
 - **Roadmap:** a full-height work column (12px 16px padding, 10px gap): toolbar, the Next gates strip of 268×150
-  cards scrolling horizontally, then the timeline filling the rest, with a 32px status bar joined to its foot. A
+  cards scrolling horizontally, then the timeline filling the rest, with a 32px footer joined to its foot that carries
+  the legend on one line (phases | gates | key dates; key dates drop under 1180px of footer, then the secondary marks
+  under 860px) and, on sample data, Reset sample. A
   420px inline drawer opens on the right for the selected gate, phase or project.
 - **Timeline:** a sticky left outline column (`--gp-outline`: 340px; 220px under 900px; 160px under 560px) and a
   scrolling chart. The axis has three 18px rows (fiscal quarter · month or year · day, week or month) in a 60px sticky
@@ -316,7 +318,7 @@ separating. Shadows are Fluent's own and rare.
 ### Shadow Vocabulary
 - **Resting lift** (`shadow2`: `0 0 2px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.14)`): decision cards only: things
   you are invited to act on.
-- **Floating** (`shadow16`: `0 0 2px rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.14)`): the legend popover. Fluent
+- **Floating** (`shadow16`: `0 0 2px rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.14)`): the drag chip. Fluent
   dialogs, menus and tooltips bring their own.
 - **Rings, not shadows,** for chart marks: a 1.5px surface ring separates milestone diamonds from bars; a 2px red ring
   marks a run at risk; a 1px blue ring marks a selected gate.
@@ -428,3 +430,8 @@ decision has been outstanding.
 - **Don't** use blue for anything that isn't current, selected or actionable.
 - **Don't** turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
 - **Don't** restyle Fluent components beyond layout; they should look as they do across Microsoft 365.
+
+### Environment marker
+- **DEV tag:** in the live DEV environment only (the same build runs in DEV and PROD), an amber-orange "DEV" tag
+  (Fluent's warning fill `colorStatusWarningBackground3` with dark ink, 11px/600, 0.08em tracking, 4px radius) sits
+  beside the app name. Deliberately unlike any state colour, so test work is never mistaken for the live app.

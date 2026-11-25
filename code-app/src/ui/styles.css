@@ -71,6 +71,12 @@ body { background: #faf9f8; }
 .gp-nav { margin-left: 8px; }
 .gp-header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .gp-user { font-size: 12px; color: var(--gp-text2); }
+/* DEV marker: Fluent's warning fill (dark ink on amber), loud on purpose, beside the app name. */
+.gp-envtag {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 4px; margin-left: 4px;
+  font-size: 11px; font-weight: 600; letter-spacing: .08em; cursor: default;
+  background: var(--colorStatusWarningBackground3, #f7630c); color: var(--colorNeutralForeground1Static, #242424);
+}
 .gp-header-end > * { white-space: nowrap; flex: none; }
 
 /* ----------------------------------------------------------------- layout */
@@ -435,27 +441,23 @@ body { background: #faf9f8; }
   background: var(--gp-surface); border: 1px solid var(--gp-line); border-top: 0; border-radius: 0 0 8px 8px; margin-bottom: 12px;
 }
 .gp-readonly { color: var(--gp-muted); }
-.gp-legend { position: relative; }
-.gp-legend summary { cursor: pointer; }
-/* Three short sections (phases, gates, key dates), each a two-column list. Every symbol sits in the same 28px slot,
-   so the labels line up down the whole card. */
-.gp-legend-pop {
-  position: absolute; bottom: 24px; right: 0; z-index: 10; width: 320px; box-sizing: border-box; padding: 12px 14px;
-  display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 16px; color: var(--gp-text);
-  background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px; box-shadow: var(--shadow16);
-}
-.gp-legend-sec + .gp-legend-sec { padding-top: 10px; border-top: 1px solid var(--gp-line-soft); }
-.gp-legend-sec h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; color: var(--gp-muted); }
-.gp-legend-sec ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-.gp-legend-sec li { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
-.gp-legend-sym { width: 28px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
-.gp-key-bar { width: 28px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
+/* The legend lives in the footer: phases | gates | key dates on one line, hairlines between the groups. The footer
+   is a size container, so the key sheds its least-needed items as a side panel narrows the chart. */
+.gp-status { container: gp-status / inline-size; }
+.gp-legend { display: flex; align-items: center; min-width: 0; overflow: hidden; color: var(--gp-text); }
+.gp-legend-group { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.gp-legend-group + .gp-legend-group { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--gp-line); }
+.gp-legend-group li { display: inline-flex; align-items: center; gap: 6px; }
+.gp-legend-sym { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+@container gp-status (max-width: 1180px) { .gp-legend-group.is-keydates { display: none; } }
+@container gp-status (max-width: 860px) { .gp-legend .is-extra { display: none; } }
+.gp-key-bar { width: 20px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
 .gp-key-bar.is-done { background: var(--gp-done); }
 .gp-key-bar.is-active { background: var(--gp-brand-bg); }
 .gp-key-bar.is-locked { background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 3px, var(--gp-surface) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--gp-done); }
 .gp-key-bar.is-ghost { border: 1px dashed var(--gp-muted); box-sizing: border-box; }
 .gp-key-run { background: var(--gp-run); }
-.gp-key-kd { width: 14px; height: 14px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 28%, transparent); box-shadow: inset 0 -3px 0 var(--kd); }
+.gp-key-kd { width: 12px; height: 12px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 28%, transparent); box-shadow: inset 0 -3px 0 var(--kd); }
 
 /* ---------------------------------------------------------------- drawer */
 .gp-kicker { display: block; font-size: 12px; font-weight: 400; color: var(--gp-muted); }
@@ -552,7 +554,7 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
   .gp-appname { display: none; }
   .gp-card { width: 236px; }
   .gp-status { gap: 10px; }
-  .gp-status .gp-status-next, .gp-status .gp-legend, .gp-status .gp-readonly { display: none; }
+  .gp-status .gp-legend, .gp-status .gp-readonly { display: none; }
 }
 
 /* ------------------------------------------------------------ pages (project, portfolio) */

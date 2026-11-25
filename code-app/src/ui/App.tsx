@@ -35,6 +35,14 @@ export function App({ source }: { source: Source }) {
   const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
   const [users, setUsers] = useState<User[]>([]);
+  /* The same build runs in DEV and PROD: DEV says so in the header, so test work is never mistaken for the real thing. */
+  const [isDev, setIsDev] = useState(false);
+  useEffect(() => {
+    if (source.kind !== "dataverse") return;
+    let live = true;
+    source.mail?.dev().then((d) => { if (live) setIsDev(d); }, () => {});
+    return () => { live = false; };
+  }, [source]);
   const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
   const [creating, setCreating] = useState<{ galleryId?: string }>();
   const toasterId = useId("toaster");
@@ -116,6 +124,11 @@ export function App({ source }: { source: Source }) {
       <div className="gp-brand">
         <Logo className="gp-logo" />
         <span className="gp-appname">Exhibitions Roadmap</span>
+        {isDev && (
+          <Tooltip content="Development environment, for testing. Changes here never reach the live app." relationship="description">
+            <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
+          </Tooltip>
+        )}
       </div>
       <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
         onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : { view: "roadmap" })}>

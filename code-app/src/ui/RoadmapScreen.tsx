@@ -12,13 +12,12 @@ import { buildModel, filterOptions, filterPortfolio, isFiltered, type Zoom } fro
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus } from "../domain/choices.ts";
-import { saveText, type Ctx } from "./ctx.ts";
+import type { Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
 import type { ReactNode } from "react";
 import { GateMark } from "./GateMark.tsx";
-import { UndoLink } from "./bits.tsx";
 import { ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
 import { escapeClosesPanel, scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
@@ -216,8 +215,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     </Drawer>
   );
 
-  const nextOpening = shownProgrammes.map((p) => p.project.opening).filter((d): d is string => !!d && d >= today).sort()[0];
-
   return (
     <div className="gp-main" hidden={!active}>
       <div className="gp-work">
@@ -262,13 +259,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
           onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
           onToggleProject={(id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
-        <footer className="gp-status" role="status">
-          <span>{saveText(ctx.save)}</span>
-          <UndoLink ctx={ctx} />
-          <span>{model.shown === model.total ? `${model.total} projects` : `${model.shown} of ${model.total} projects`}</span>
-          {nextOpening && <span className="gp-status-next">Next opening {fmtDay(nextOpening)}</span>}
-          <span className="gp-spacer" />
+        <footer className="gp-status">
           <Legend />
+          <span className="gp-spacer" />
           {!canEdit && <span className="gp-readonly">Read-only</span>}
           {ctx.source.kind === "sample" && <Link as="button" onClick={() => setResetting(true)}>Reset sample</Link>}
         </footer>
@@ -338,39 +331,39 @@ function rememberOutline(px: number | undefined) {
   try { if (px) localStorage.setItem(OUTLINE_KEY, String(px)); else localStorage.removeItem(OUTLINE_KEY); } catch { /* not remembered */ }
 }
 
-function LegendSection({ title, items }: { title: string; items: [ReactNode, string, string?][] }) {
+/* The key, always on show along the chart's foot: three groups on one line. As the footer narrows (a side panel
+   open), the key dates go first, then the secondary phase and gate marks (`is-extra`). */
+function LegendGroup({ label, className, items }: { label: string; className?: string; items: [ReactNode, string, string?, boolean?][] }) {
   return (
-    <section className="gp-legend-sec">
-      <h3>{title}</h3>
-      <ul>{items.map(([sym, label, hint]) => <li key={label} title={hint}><span className="gp-legend-sym">{sym}</span>{label}</li>)}</ul>
-    </section>
+    <ul className={"gp-legend-group" + (className ? " " + className : "")} aria-label={label}>
+      {items.map(([sym, text, hint, extra]) => (
+        <li key={text} title={hint} className={extra ? "is-extra" : undefined}><span className="gp-legend-sym" aria-hidden="true">{sym}</span>{text}</li>
+      ))}
+    </ul>
   );
 }
 
 function Legend() {
   return (
-    <details className="gp-legend">
-      <summary>Legend</summary>
-      <div className="gp-legend-pop">
-        <LegendSection title="Phases" items={[
-          [<i className="gp-key-bar is-done" />, "Done"],
-          [<i className="gp-key-bar is-active" />, "Current"],
-          [<i className="gp-key-bar is-locked" />, "Locked"],
-          [<i className="gp-key-bar is-ghost" />, "Original dates"],
-          [<i className="gp-key-bar gp-key-run" />, "Open to public"]
-        ]} />
-        <LegendSection title="Gates" items={[
-          [<GateMark state="passed" size={14} />, "Passed"],
-          [<GateMark state="conditional" size={14} />, "With conditions"],
-          [<GateMark state="upcoming" readiness={40} size={14} />, "Upcoming", "The fill shows how many requirements are met"],
-          [<GateMark state="overdue" size={14} />, "Overdue or on hold"]
-        ]} />
-        <LegendSection title="Key dates" items={[
-          [<i className="gp-key-kd is-holiday" />, "Holiday"],
-          [<i className="gp-key-kd is-event" />, "Special event"],
-          [<i className="gp-key-kd is-other" />, "Other"]
-        ]} />
-      </div>
-    </details>
+    <div className="gp-legend" role="group" aria-label="Legend">
+      <LegendGroup label="Phases" items={[
+        [<i className="gp-key-bar is-done" />, "Done"],
+        [<i className="gp-key-bar is-active" />, "Current"],
+        [<i className="gp-key-bar is-locked" />, "Locked"],
+        [<i className="gp-key-bar is-ghost" />, "Original dates", "Where a phase was planned before it moved", true],
+        [<i className="gp-key-bar gp-key-run" />, "Open to public"]
+      ]} />
+      <LegendGroup label="Gates" items={[
+        [<GateMark state="passed" size={14} />, "Passed"],
+        [<GateMark state="conditional" size={14} />, "With conditions", undefined, true],
+        [<GateMark state="upcoming" readiness={40} size={14} />, "Upcoming", "The fill shows how many requirements are met"],
+        [<GateMark state="overdue" size={14} />, "Overdue or on hold"]
+      ]} />
+      <LegendGroup label="Key dates" className="is-keydates" items={[
+        [<i className="gp-key-kd is-holiday" />, "Holiday"],
+        [<i className="gp-key-kd is-event" />, "Event"],
+        [<i className="gp-key-kd is-other" />, "Other date"]
+      ]} />
+    </div>
   );
 }
