@@ -4,7 +4,7 @@
   "appDisplayName": "Exhibitions Roadmap",
   "region": "prod",
   "environmentId": "17188f6d-4198-eb4e-9baf-fcb9e49785f3",
-  "description": " ",
+  "description": "Plans and tracks our exhibitions portfolio through phases, gates, and milestones across projects.",
   "buildPath": "./dist",
   "buildEntryPoint": "index.html",
   "localAppUrl": "http://localhost:3000",
