@@ -567,6 +567,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.39.0 True",
       "notes": "Assignment email: Fluent restyle + button into the app (app address = muse_setting notifications.appUrl)"
+    },
+    {
+      "date": "2026-11-26",
+      "solution": "dataversepmo",
+      "version": "1.0.40.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "73e6ec2",
+      "package": "alm/out/dataversepmo_1_0_40_0_managed.zip",
+      "sha256": "83cc426ae49056a1f0c9037ef5c2edd0e450a941719936844a2f72b5a4d15abe",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.40.0 True",
+      "notes": "Assignment email: plain copy (Hi/You have a new assignment/gate, type, project/due); button opens the record modal via query+hash deep link"
     }
   ]
 }
