@@ -502,7 +502,8 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
       {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} top={25} />)}
       {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
         <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless />
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless
+          date={fmtDay(gateMarkDay(pl)!, true)} />
       ))}
       {pr.opening && (
         <button className="gp-mile" style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
@@ -603,6 +604,8 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   const gateId = pl.gate ? "gate:" + pl.gate.id : "";
   const gateShift = gateFollows ? dr : (api?.shift(gateId).dl ?? 0);
   const gateMovable = !!api && !!pl.gate && !pl.assessment?.open && !!(pl.gate.due ?? ph.end);
+  // The label's date is where the mark sits: the committed day, plus whatever the drag in flight has moved it to.
+  const gateDate = pl.gate && (pl.gate.due ?? ph.end) ? fmtDay(addDays(pl.gate.due ?? ph.end!, Math.round(gateShift / scale.pxPerDay)), true) : undefined;
   const px1 = pl.phase.start ? scale.x(pl.phase.start) : x1, px2 = pl.phase.end ? scale.x(pl.phase.end) : x2;
   const prevGateX = prev?.gateForecast ? scale.x(prev.gateForecast) : undefined;
   const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;
@@ -654,7 +657,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
       {isHeld(pl) && <Overrun pl={pl} scale={scale} top={18} />}
       {pl.gate && gateMarkDay(pl) && (
         <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!) + gateShift} size={18} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel date={gateDate}
           onPointerDown={gateMovable ? (e) => {
             const base = pl.gate!.due ?? ph.end!;
             api!.begin(e, {
@@ -729,8 +732,10 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
   );
 }
 
-function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, extra, onPointerDown }: {
+function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, extra, date, onPointerDown }: {
   pl: PhasePlan; today: ISODay; x: number; size: number; onSelect(s: Selection): void; selected: boolean; showLabel?: boolean; extra?: string;
+  /** The day the mark sits on, shown beside the label the way milestone labels carry their date. */
+  date?: string;
   /** A collapsed project row: the status alone, no name (the expanded rows carry it). */
   nameless?: boolean;
   onPointerDown?: (e: React.PointerEvent) => void;
@@ -752,7 +757,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
       </Tooltip>
       {showLabel && (!nameless || detail || extra) && (
         <span className={"gp-gatelabel is-" + a.state} style={{ left: x + size / 2 + 5 }}>
-          {!nameless && <><b>{label}</b> </>}{detail}{extra && <em> {extra}</em>}
+          {!nameless && <><b>{label}</b> </>}{detail}{date && <> · {date}</>}{extra && <em> {extra}</em>}
         </span>
       )}
     </>
