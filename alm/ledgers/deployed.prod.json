@@ -511,6 +511,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.35.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-11-26",
+      "solution": "dataversepmo",
+      "version": "1.0.36.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "3e5b2e5",
+      "package": "alm/out/dataversepmo_1_0_36_0_managed.zip",
+      "sha256": "e76bf0729ddccc00a1782fb5473a0aab10d8275ef4911377f218072ecebee3cd",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.36.0 True",
+      "notes": "6faa85f on top of a42d23d: admin delete for spending requests/approvals and logged expenses; duration chips on Add phase; PROD-release review fixes. DEV app pushed via pac code push."
     }
   ]
 }
