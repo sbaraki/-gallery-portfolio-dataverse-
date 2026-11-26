@@ -270,7 +270,7 @@ function checkProjectFields(input: Pick<ProjectInput, "name" | "galleryId" | "ty
 }
 
 /**
- * Create a project, with the phase plan given (from a template) or none: phases are then drawn on the roadmap.
+ * Create a project, with the phase plan given (from a template) or none: phases are then added on its Plan tab.
  * Each row becomes a phase, with a gate closing every gated phase (on its last day) carrying the row's approver and
  * requirements. Nothing is added that the planner didn't choose. Baselines are set to the plan as created.
  * Records are created parent-first; the store swaps temporary ids for Dataverse's as they come back.
@@ -309,7 +309,7 @@ export function createProject(input: ProjectInput, rows: PlanRow[], data: Pick<P
   creates.push(...gates, ...criteria);
   const summary = [rows.length
     ? `${input.name.trim()} created with ${rows.length} phase${rows.length === 1 ? "" : "s"} and ${gates.length} gate${gates.length === 1 ? "" : "s"}.`
-    : `${input.name.trim()} created. Add its phases on the roadmap.`, ...check.warnings];
+    : `${input.name.trim()} created.`, ...check.warnings];
   return ok([], creates, summary);
 }
 

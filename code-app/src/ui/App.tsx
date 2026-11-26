@@ -240,7 +240,7 @@ export function App({ source }: { source: Source }) {
       {opened && <OpenRecord ctx={ctx} open={opened} trail={trail} />}
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
-          onCreated={(id) => { setCreating(undefined); open({ type: "project", id }); }} />
+          onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />
       )}
     </div>
   );

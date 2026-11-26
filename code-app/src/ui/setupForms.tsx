@@ -5,7 +5,7 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
   MessageBarBody, Option, OptionGroup, Textarea
 } from "@fluentui/react-components";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { DEFAULT_SITE_COLOUR, SITE_COLOURS } from "../domain/brand.ts";
 import { tempId } from "../data/store.ts";
 import {
@@ -84,7 +84,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   const [budget, setBudget] = useState("");
   const [opening, setOpening] = useState("");
   const [closing, setClosing] = useState("");
-  /** A saved template to start the phase plan from; none means the phases are drawn on the roadmap. */
+  /** A saved template to start the phase plan from; none means the phases are added on the Plan tab. */
   const [templateId, setTemplateId] = useState("");
   const [start, setStart] = useState("");
   const [tried, setTried] = useState(false);
@@ -102,13 +102,17 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
     [JSON.stringify(input), rows, data]);
   // The form stays until the create's outcome: a refusal keeps the typed project here, and the record only opens
   // once the row really exists (not on a temp id that never landed).
-  const save = useFormSave(() => onCreated(String(out.ok ? out.creates[0].record.id : "")));
+  // The id is taken when the create is sent: once it lands, the form's own outcome (worked out again from the new data)
+  // refuses the name as taken and has no id to give.
+  const createdId = useRef("");
+  const save = useFormSave(() => onCreated(createdId.current));
   const dirty = name !== "" || gallery !== (galleryId ?? "") || type !== ProjectType.Traveller
     || budget !== "" || opening !== "" || closing !== "" || templateId !== "" || start !== "";
 
   const submit = () => {
     setTried(true);
     if (!out.ok) return;
+    createdId.current = String(out.creates[0].record.id);
     save.run((onDone) => ctx.apply(`Created ${name.trim()}`, out, "admin", { onDone }));
   };
 

@@ -99,8 +99,8 @@ test("create project: project, phases, gates on phase ends with the plan's requi
   assert.equal(plain.creates.filter((x) => x.collection === "gateCriteria").length, 0, "no built-in requirements");
   assert.ok(plain.creates.filter((x) => x.collection === "gates").every((x) => x.record.forum === undefined), "no built-in approver");
   const bare = must(createProject({ name: "Bare", galleryId: "gal-408", type: ProjectType.Capital, opening: "2027-09-18" }, [], data, newId));
-  assert.deepEqual(bare.creates.map((x) => x.collection), ["projects"], "no phases: they are drawn on the roadmap");
-  assert.match(bare.summary[0], /roadmap/);
+  assert.deepEqual(bare.creates.map((x) => x.collection), ["projects"], "no phases: they are added on the Plan tab");
+  assert.equal(bare.summary[0], "Bare created.", "the project opens on its Plan tab; the toast doesn't send anyone elsewhere");
 });
 
 test("project details: diff only what changed; permanent clears closing; closing after opening", () => {
