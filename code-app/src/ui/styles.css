@@ -51,7 +51,6 @@ body { background: #faf9f8; }
   --gp-done: #857874;
   --gp-hatch: #918682; /* 409 at 90%: the locked bar's stripes, a touch lighter than its ring */
   /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
-  --gp-brand-red: #d22630;
   --gp-outline: 340px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
@@ -80,7 +79,7 @@ body { background: #faf9f8; }
   background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
 }
 .gp-brand { display: flex; align-items: center; flex: none; }
-.gp-logo { height: 22px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-brand-red); }
+.gp-logo { height: 22px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-text); }
 .gp-nav { align-self: flex-end; margin-left: 4px; }
 .gp-nav .fui-Tab { padding-bottom: 10px; }
 .gp-header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }

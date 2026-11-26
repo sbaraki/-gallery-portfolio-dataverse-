@@ -1,5 +1,5 @@
 // The museum's mammoth, traced from the supplied artwork to a single path so it stays crisp at any size and density.
-// It keeps its own red in both themes: it is the brand, not a Fluent accent.
+// It takes the text colour (near-black), not red, so it sits quietly under the purple Power Apps bar.
 export function Logo({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 656 414" aria-hidden="true" focusable="false">
