@@ -71,6 +71,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
 
   return (
     <RecordModal size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
+      viewKey={open.type === "project" ? open.tab ?? "overview" : undefined}
       onBack={back ? () => ctx.open(back) : undefined}
       actions={(
         <Tooltip content="Show on roadmap" relationship="label">

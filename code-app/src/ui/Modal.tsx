@@ -11,7 +11,7 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle, MessageBar, MessageBarBody, Tooltip } from "@fluentui/react-components";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 
 /** An open form holds typing: register the ones that changed, so refresh asks before dropping them (InlineEdit's
  *  hasDrafts covers in-place fields). */
@@ -76,8 +76,10 @@ export const SaveRefusedNote = () => (
   <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>
 );
 
-export function RecordModal({ title, kicker, size = "large", onClose, onBack, actions, foot, children, className, recordKey }: {
+export function RecordModal({ title, kicker, size = "large", onClose, onBack, actions, foot, children, className, recordKey, viewKey }: {
   title: ReactNode;
+  /** Which view of the record is showing (a project's tab): a new record or view starts at the top. */
+  viewKey?: string;
   /** Which record is showing: when it changes (a link to another record, Back), focus moves to the new title, so the
    *  keyboard stays inside the modal and Escape keeps working. */
   recordKey?: string;
@@ -97,6 +99,8 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ac
   // Focus starts on the record's name (read first by a screen reader, no ring drawn), not on the first link above it.
   const titleRef = useRef<HTMLHeadingElement>(null);
   useFocusOn(() => titleRef.current, recordKey);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey, viewKey]);
   // Leaving with unsaved typing in a field asks first; nothing else does.
   const [leaving, setLeaving] = useState<() => void>();
   const guard = (go: () => void) => () => { if (hasDrafts()) setLeaving(() => go); else go(); };
@@ -123,7 +127,7 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ac
             </Tooltip>
           </div>
         </header>
-        <div className="gp-modal-body">{children}</div>
+        <div className="gp-modal-body" ref={bodyRef}>{children}</div>
         {foot && <footer className="gp-modal-foot">{foot}</footer>}
       </DialogSurface>
     </Dialog>
