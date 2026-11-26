@@ -284,3 +284,19 @@ test("project codes: short, and not another project's", () => {
   assert.equal(checkCode("DINO", "b", projects), undefined, "a project keeps its own code");
   assert.match(checkCode("HOCKEY", "b", projects)!, /Hockey/, "a suggested code counts as taken");
 });
+
+test("project schedule health includes its gates, the same as its gallery's", () => {
+  // Study gallery rotation's design gate is on hold: its project reads At risk with no RAID alert needed,
+  // and a project whose next gate is merely coming up reads as on track by its gates.
+  const quiet = { ...data, raidItems: [] };
+  const r = rollup(quiet, TODAY);
+  const sga = r.projects.find((v) => v.project.id === "prj-sga")!;
+  assert.equal(sga.programme.currentGate?.assessment?.state, "hold");
+  assert.equal(sga.schedule, "risk", "a gate on hold puts the project's schedule at risk");
+  const gallery = r.galleries.find((g) => g.projects.some((v) => v.project.id === "prj-sga"))!;
+  assert.equal(gallery.health, "risk");
+  for (const v of r.projects) {
+    const gateRisk = v.programme.phases.some((x) => x.slip > 0 || ["overdue", "hold", "failed"].includes(x.assessment?.state ?? "")) || v.programme.opening?.atRisk;
+    if (!gateRisk && v.budget.health !== "risk" && v.budget.health !== "off" && !v.late) assert.notEqual(v.schedule, "risk", v.project.id + ": nothing at risk");
+  }
+});

@@ -1,5 +1,6 @@
 /** Settings: Sites & galleries — where the museum's places are kept — the sites, the galleries in each, and the projects they host.
  *  Admins add and rename them and start projects in a gallery. Rules: domain/setup.ts. */
+import { scheduleHealth } from "../domain/portfolio.ts";
 import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
@@ -43,7 +44,10 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const finishedCount = data.projects.filter(isFinished).length;
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const programmes = useMemo(() => new Map(data.projects.map((p) => [p.id, planProject(p, ix, today)])), [data, ix, today]);
-  const views = useMemo(() => new Map(data.projects.map((p) => [p.id, projectView(data, p, today)])), [data, today]);
+  const views = useMemo(() => new Map(data.projects.map((p) => {
+    const v = projectView(data, p, today);
+    return [p.id, { ...v, schedule: scheduleHealth(v.schedule, programmes.get(p.id)!) }];
+  })), [data, today, programmes]);
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }

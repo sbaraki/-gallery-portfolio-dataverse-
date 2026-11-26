@@ -41,8 +41,10 @@ export interface PortfolioRollup {
 const toHealth = (h: ReturnType<typeof programmeHealth>): Health => (h === "risk" ? "risk" : h === "watch" ? "risk" : h === "done" ? "done" : "ok");
 
 /** A project's schedule health: the worse of its stage-gate programme and its own schedule (late + RAID alerts).
- *  The programme never reads Off track by itself, so Off track comes from the schedule and must survive the merge. */
-const healthOf =(v: { programme: Programme; schedule: Health }): Health => {
+ *  The programme never reads Off track by itself, so Off track comes from the schedule and must survive the merge.
+ *  Every place that shows a project's schedule health uses this, so a gate on hold reads the same everywhere. */
+export const scheduleHealth = (schedule: Health, programme: Programme): Health => healthOf({ schedule, programme });
+const healthOf = (v: { programme: Programme; schedule: Health }): Health => {
   const ph = toHealth(programmeHealth(v.programme));
   if (v.schedule === "off") return "off";
   if (ph === "risk" || v.schedule === "risk") return "risk";
@@ -53,7 +55,11 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   const ix = indexPortfolio(data);
   const siteName = new Map(data.locations.map((l) => [l.id, l.name]));
   const galleryName = new Map(data.galleries.map((g) => [g.id, g.name]));
-  const all = data.projects.map((p) => projectView(data, p, today)).map((v) => ({ ...v, programme: planProject(v.project, ix, today) }));
+  // Each project's schedule health includes its gates (on hold, overdue, slipping, opening at risk), not only RAID.
+  const all = data.projects.map((p) => projectView(data, p, today)).map((v) => {
+    const programme = planProject(v.project, ix, today);
+    return { ...v, programme, schedule: healthOf({ programme, schedule: v.schedule }) };
+  });
   type Rolled = GalleryRollup["projects"];
   // The same figures for any group of projects: a gallery, or a whole site.
   const roll = (list: Rolled): Omit<GalleryRollup, "gallery"> => {

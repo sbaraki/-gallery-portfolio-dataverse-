@@ -210,6 +210,28 @@ test("decisions: the interlocks — send back needs a reason and keeps it, a pas
   }
 });
 
+test("decisions: never dated in the future; a passed gate isn't un-passed under a later decision", () => {
+  const p = plan("prj-408");
+  const impl = p.phases[3];
+  const id = () => "new-1";
+  const future = recordDecision(impl, p, { decision: GateDecisionValue.Hold, date: "2026-11-19", by: "Committee", rationale: "Wait", today: TODAY }, id);
+  assert.equal(future.ok, false);
+  assert.match((future as { reason: string }).reason, /future/);
+  assert.ok(recordDecision(impl, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Wait", today: TODAY }, id).ok,
+    "today itself is fine");
+  // 408: gates 1-3 passed. Holding gate 2 while gate 3 has passed is refused; changing gate 3 (the latest) is allowed.
+  const g2 = p.phases[1], g3 = p.phases[2];
+  assert.ok(g2.assessment?.open && g3.assessment?.open);
+  const hold2 = recordDecision(g2, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, id);
+  assert.equal(hold2.ok, false);
+  assert.match((hold2 as { reason: string }).reason, /has been decided since/);
+  assert.equal(recordDecision(g2, p, { decision: GateDecisionValue.Recycle, date: TODAY, by: "Committee", rationale: "Redo" }, id).ok, false);
+  assert.ok(recordDecision(g2, p, { decision: GateDecisionValue.Conditional, date: TODAY, by: "Committee", rationale: "Still passes" }, id).ok,
+    "passed stays passed: a change between pass and pass with conditions is fine");
+  assert.ok(recordDecision(g3, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, id).ok,
+    "the latest decided gate can be reopened");
+});
+
 test("decisions: a refused approval says not met and pending apart", () => {
   const p = plan("prj-408");
   const impl = p.phases[3];

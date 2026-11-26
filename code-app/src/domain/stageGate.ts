@@ -508,7 +508,9 @@ export function setPhaseStatus(plan: PhasePlan, status: number): Outcome {
   return { ok: true, patches: [{ collection: "phases", id: plan.phase.id, set: { status }, prev: { status: plan.phase.status } }], creates: [], summary: [] };
 }
 
-export interface DecisionInput { decision: number; date: ISODay; by: string; rationale?: string }
+export interface DecisionInput { decision: number; date: ISODay; by: string; rationale?: string;
+  /** Today, when known: a decision can't be dated after it. */
+  today?: ISODay }
 
 /**
  * Record a decision on a gate: the gate's status and decision change and the decision trail gains an entry.
@@ -516,13 +518,22 @@ export interface DecisionInput { decision: number; date: ISODay; by: string; rat
  * - Approved needs every criterion met or waived.
  * - Conditional go, Hold and Recycle need a rationale.
  * - A gate can't be decided while the gate before it is still undecided.
+ * - A decision can't be dated in the future.
+ * - A passed gate can't be un-passed (held or sent back) while a later gate has been decided: that later decision was
+ *   made on the strength of this one, so it is changed first.
  */
 export function recordDecision(plan: PhasePlan, programme: Programme, input: DecisionInput, newId: () => string): Outcome {
   const gate = plan.gate;
   if (!gate) return { ok: false, reason: "This phase has no gate." };
   if (plan.locked) return { ok: false, reason: `Waits on ${plan.waitsOn ? gateName(plan.waitsOn) : "the previous gate"}.` };
   if (!isISODay(input.date)) return { ok: false, reason: "Pick a valid date." };
+  if (input.today && input.date > input.today) return { ok: false, reason: "A decision can't be dated in the future." };
   const a = plan.assessment!;
+  const passesNow = input.decision === GateDecisionValue.Approved || input.decision === GateDecisionValue.Conditional;
+  if (!passesNow && isGateOpen(gate)) {
+    const later = programme.phases.slice(plan.index + 1).find((x) => x.gate && (isGateOpen(x.gate) || x.gate.status === GateStatus.Failed));
+    if (later) return { ok: false, reason: `${gateName(later.gate!)} has been decided since. Change that decision first.` };
+  }
   const needsWhy = input.decision !== GateDecisionValue.Approved;
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Add a reason." };
   if (input.decision === GateDecisionValue.Approved && a.blockers.length) {
@@ -594,7 +605,8 @@ export function decisionsDue(programmes: Programme[]): GateAgendaItem[] {
 
 export const programmeHealth = (p: Programme): "done" | "risk" | "watch" | "ok" => {
   if (p.opening?.atRisk || p.phases.some((x) => x.startedEarly || x.assessment?.state === "overdue" || x.assessment?.state === "hold" || x.assessment?.state === "failed")) return "risk";
-  if (p.phases.some((x) => x.slip > 0) || p.currentGate?.assessment?.state === "due-soon") return "watch";
+  // A gate coming up is the plan working, not a risk: only a slip (work pushed later than planned) is worth watching.
+  if (p.phases.some((x) => x.slip > 0)) return "watch";
   const gated = p.phases.some((x) => x.gate);
   // "Done" needs every gate to have passed; phases without gates to close them read as watch,
   // not complete — an ungated programme is unfinished business, not a finished one.

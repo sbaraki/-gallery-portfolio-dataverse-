@@ -1,4 +1,5 @@
 /** A project: where its gallery stands in the stage-gates, its budget and requests, its RAID log. */
+import { scheduleHealth } from "../domain/portfolio.ts";
 import {
   Button, Link, MessageBar, MessageBarBody, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow
@@ -66,7 +67,7 @@ export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab:
           {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
         </p>
         <div className="gp-page-pills">
-          <HealthPill health={view.schedule} label="Schedule" />
+          <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
           <HealthPill health={view.budget.health} label="Budget" />
           {project.libraryUrl && (
             <Button as="a" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />}>Files</Button>

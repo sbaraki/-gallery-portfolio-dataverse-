@@ -29,13 +29,13 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
   const [tried, setTried] = useState(false);
   useReturnFocus(); // closing the dialog returns focus to the gate that opened it
   const newId = () => `new-${Date.now().toString(36)}`;
-  const outcome = useMemo(() => decision === undefined ? undefined : recordDecision(plan, programme, { decision, date, by, rationale }, newId),
-    [plan, programme, decision, date, by, rationale]);
+  const outcome = useMemo(() => decision === undefined ? undefined : recordDecision(plan, programme, { decision, date, by, rationale, today }, newId),
+    [plan, programme, decision, date, by, rationale, today]);
   // The consequence preview never waits for the paperwork: it is worked out for the chosen decision as if the
   // decider and rationale were filled in. Only what the rules refuse (open criteria, a locked gate) replaces it.
   const preview = useMemo(() => decision === undefined ? undefined
-    : recordDecision(plan, programme, { decision, date, by: by.trim() || "—", rationale: rationale.trim() || "—" }, newId),
-  [plan, programme, decision, date, by, rationale]);
+    : recordDecision(plan, programme, { decision, date, by: by.trim() || "—", rationale: rationale.trim() || "—", today }, newId),
+  [plan, programme, decision, date, by, rationale, today]);
   const g = plan.gate!;
   const needsWhy = decision !== undefined && decision !== GateDecisionValue.Approved;
   // Missing fields are said on the field itself; what the rules refuse is said under the form.
@@ -77,7 +77,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
                 </RadioGroup>
               </Field>
               <div className="gp-two">
-                <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
+                <Field label="Date" required><Input type="date" value={date} max={today} onChange={(_, d) => setDate(d.value)} /></Field>
                 <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
                   <Input ref={byRef} value={by} onChange={(_, d) => setBy(d.value)} />
                 </Field>
