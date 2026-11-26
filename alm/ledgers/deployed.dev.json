@@ -35,6 +35,16 @@
         "push": "pac code push -s dataversepmo (pa CLI sign-in expired in this session)"
       },
       "notes": "Consolidated a42d23d: Add-phase duration chips (0e492ab) + PROD-release review fixes (e6dc053): member changes link-only on requirement/checklist rows, waive clears legacy submit stamps, orphaned hue-era CSS vars removed, .gp-phasemark kept in forced-colors. npm run check: ALL CHECKS PASS (208 code-app tests)."
+    },
+    {
+      "date": "2026-11-26",
+      "commit": "6faa85f",
+      "app": {
+        "name": "Exhibitions Roadmap",
+        "canvasAppId": "057e040a-87cf-408f-87a6-f70fcdf86d59",
+        "push": "pac code push -s dataversepmo (pa CLI sign-in expired in this session)"
+      },
+      "notes": "Admins can delete spending requests (approvals) and logged expense lines: removeExpense/removeExpenseLine, admin-only in mayApply (members never delete), ConfirmDialog-gated in the request menu (Spending tab + Portfolio Approvals queue), the request panel and per line. npm run check: ALL CHECKS PASS (210 code-app tests)."
     }
   ]
 }
