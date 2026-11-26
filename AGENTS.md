@@ -107,6 +107,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
   src/ui/                  App shell + hash routes; RoadmapScreen, PortfolioScreen (+ Assignments), records in modals; styles.css
   src/domain/assignments.ts  everyone's assignments across projects (portfolio → Assignments) (pure, tested)
+  src/domain/assignmentMail.ts  the "you've been assigned" email when work lands on someone (pure, tested; daily digest: docs/flows-spec.md Flow 4)
   src/ui/Modal.tsx         the record and form modal shells: everything opens centred, no side drawers
   src/ui/Records.tsx       the record modal's host: project / gate / phase / gallery, Back trail, decision dialog
   src/ui/InlineEdit.tsx    typing in place: one labelled field with Save/Add + Cancel

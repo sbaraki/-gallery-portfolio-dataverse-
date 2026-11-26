@@ -1,0 +1,90 @@
+/* Assignment notifications: the "you've been assigned" email built from the change that assigned the work. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assignmentNotices, newlyAssigned, noticeSubject, userByName } from "../src/domain/assignmentMail.ts";
+import type { Changes } from "../src/domain/stageGate.ts";
+import { normalizePortfolio, type Portfolio, type User } from "../src/domain/types.ts";
+
+const TODAY = "2026-11-25";
+const USERS: User[] = [
+  { id: "u1", name: "Ana Ruiz", email: "ana.ruiz@gov.ab.ca" },
+  { id: "u2", name: "Ben Ode", email: "ben.ode@gov.ab.ca" },
+  { id: "u3", name: "Cara Vey" } // no address in the directory
+];
+
+const data = (): Portfolio => normalizePortfolio({
+  projects: [{ id: "p", name: "Mammoths", galleryId: "gal" }],
+  phases: [{ id: "ph", name: "Design", projectId: "p" }],
+  gates: [{ id: "g", name: "Design gate", projectId: "p", phaseId: "ph", due: "2026-12-01" }],
+  gateCriteria: [{ id: "r", name: "Final drawings", gateId: "g", assignee: "Ben Ode" }],
+  milestones: [{ id: "m", name: "Drawings issued", phaseId: "ph", date: "2026-11-20", assignee: "Ben Ode" }],
+  raidItems: [{ id: "x", name: "Loan late", projectId: "p", type: 100000000, status: 100000000, due: "2026-11-30", assignee: "Ben Ode" }],
+  expenses: [{ id: "e", name: "Model maker", projectId: "p", reference: "MAMMOTH-FY26-27-001", assignee: "Ben Ode" }]
+} as unknown as Partial<Portfolio> & Record<string, unknown>);
+
+const change = (c: Partial<Changes>): Changes => ({ ok: true, patches: [], creates: [], summary: [], ...c });
+const notice = (c: Changes, opts: Partial<Parameters<typeof assignmentNotices>[3]> = {}) =>
+  assignmentNotices(data(), c, USERS, { today: TODAY, ...opts });
+
+test("newlyAssigned: a created record with an assignee, and a reassignment, are new work; the rest is not", () => {
+  const d = data();
+  const created = newlyAssigned(d, change({ creates: [{ collection: "milestones", record: { id: "m2", name: "Cases built", phaseId: "ph", date: "2026-12-15", assignee: "Ana Ruiz" } }] }));
+  assert.equal(created.length, 1);
+  assert.deepEqual(created[0].work, { kind: "milestone", name: "Cases built", project: "Mammoths", partOf: "Design", due: "2026-12-15" });
+
+  const moved = newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: "Ana Ruiz" }, prev: { assignee: "Ben Ode" } }] }));
+  assert.equal(moved.length, 1, "a reassignment tells the new owner");
+  assert.equal(moved[0].work.partOf, "Risk", "a RAID item says its type");
+
+  assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: "Ben Ode" }, prev: { assignee: "Ben Ode" } }] })).length, 0, "the same person again tells no one");
+  assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: undefined }, prev: { assignee: "Ben Ode" } }] })).length, 0, "taking work off someone tells no one");
+  assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { due: "2026-12-31" }, prev: { due: "2026-11-30" } }] })).length, 0, "a change that doesn't touch the assignee tells no one");
+  assert.equal(newlyAssigned(d, change({ creates: [{ collection: "keyDates", record: { id: "k", name: "Closure", assignee: "Ana Ruiz" } }] })).length, 0, "only work collections count");
+});
+
+test("assignmentNotices: one email per person, with what they were assigned and who assigned it", () => {
+  const c = change({ creates: [
+    { collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "ana ruiz" } },
+    { collection: "expenses", record: { id: "e2", name: "Crates", projectId: "p", reference: "MAMMOTH-FY26-27-002", assignee: "Ana Ruiz" } }
+  ] });
+  const { emails, noEmail } = notice(c, { by: "Sana Iqbal" });
+  assert.deepEqual(noEmail, []);
+  assert.equal(emails.length, 1, "both items, one email — the name matches whatever case it was typed in");
+  const m = emails[0];
+  assert.equal(m.name, "ana ruiz", "the name as it was written");
+  assert.equal(m.to, "ana.ruiz@gov.ab.ca");
+  assert.equal(m.subject, "Assigned to you: 2 items");
+  assert.match(m.html, /by Sana Iqbal/);
+  assert.match(m.html, /Fabric samples/);
+  assert.match(m.html, /Requirement · Mammoths/);
+  assert.match(m.html, /Design gate/);
+  assert.match(m.html, /Due Dec 1, 2026 \(in 6 days\)/);
+  assert.match(m.html, /Spending request · Mammoths/);
+  assert.match(m.html, /MAMMOTH-FY26-27-002/, "a request says its reference");
+});
+
+test("assignmentNotices: someone with no directory address is named, not emailed; the actor is skipped", () => {
+  const c = change({ creates: [
+    { collection: "milestones", record: { id: "m2", name: "Paint", phaseId: "ph", assignee: "Cara Vey" } },
+    { collection: "milestones", record: { id: "m3", name: "Labels", phaseId: "ph", assignee: "Ben Ode" } },
+    { collection: "milestones", record: { id: "m4", name: "Do it myself", phaseId: "ph", assignee: "Sana Iqbal" } }
+  ] });
+  const { emails, noEmail } = notice(c, { by: "Sana Iqbal", skip: "Sana Iqbal" });
+  assert.deepEqual(noEmail, ["Cara Vey"]);
+  assert.deepEqual(emails.map((x) => x.to), ["ben.ode@gov.ab.ca"], "only the person with an address");
+  assert.ok(!emails.some((x) => /Do it myself/.test(x.html)), "your own work is not emailed back to you");
+});
+
+test("noticeSubject and dev: one item names it; DEV emails say so in the subject", () => {
+  const w = { kind: "requirement" as const, name: "Final drawings", project: "Mammoths" };
+  assert.equal(noticeSubject([w]), "Assigned to you: Final drawings (Mammoths)");
+  assert.equal(noticeSubject([w], true), "[DEV] Assigned to you: Final drawings (Mammoths)");
+  const { emails } = notice(change({ creates: [{ collection: "milestones", record: { id: "m2", name: "Paint", phaseId: "ph", assignee: "Ana Ruiz" } }] }), { dev: true });
+  assert.match(emails[0].subject, /^\[DEV\] /);
+});
+
+test("userByName: the directory lookup the email needs, by name, ignoring case and edges", () => {
+  assert.equal(userByName(USERS, "ana ruiz")?.email, "ana.ruiz@gov.ab.ca");
+  assert.equal(userByName(USERS, " Ana Ruiz ")?.id, "u1");
+  assert.equal(userByName(USERS, "Nobody"), undefined);
+});

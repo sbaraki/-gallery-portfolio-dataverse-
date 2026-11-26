@@ -8,7 +8,7 @@ Merge the strongest parts of exhibition-pmo (the model-driven app on `ram_`, ret
 |---|---|
 | Schema | Keep `muse_`. Port exhibition-pmo ideas as additive tables/columns (done: phases, gate criteria, decision log, public run dates). **2026-11-19 re-shape (non-additive)**: operating model baked in — sites + galleries, projects are exhibitions or permanents, phases and gates re-parented to projects (see the [operating model](schema.md#operating-model)). The `ram_` tables were removed with ExhibitionPMO on 2026-11-20. |
 | Stack | React + TypeScript + Fluent UI 9 + Vite in `code-app/`. The zero-dependency `app/` stays as a legacy demo. |
-| Navigation | Roadmap is home → click into a project (RAID + spending) → portfolio level holds rollups. Notifications in-app first, M365 later. |
+| Navigation | Roadmap is home → click into a project (RAID + spending) → portfolio level holds rollups. Assignee notifications: an email the moment work is assigned (Outlook, sent as the assigner), a daily digest flow for what's still open ([flows-spec.md](flows-spec.md)). |
 | Gates | Hard stage-gate: a phase can't start until the gate before it passes; slipping a gate pushes later phases. Gate clarity = readiness at a glance + gate as the phase boundary + a decision trail. |
 | Look | Fluent 2, refined, M365-native. |
 | Roles (v1) | Admin (schedule, gates, money, assignments) and Member (their projects' work), from Dataverse security roles granted through two Entra groups; projects carry a team (`muse_projectmember`). See [security.md](security.md). |
@@ -17,7 +17,9 @@ Delivered: the roadmap slice (stage-gate rules + roadmap UI); the project page (
 route, health) and the portfolio screen (rollups, approvals queue, RAID alerts). Spending approvals: one admin decision
 per request, the decision logged (who/when), then the team logs expenses against the approved request. Descriptive UI
 copy is minimal on purpose and added back deliberately. Delivered since: security-role-driven
-Admin/Member with project teams, conflict-safe saves for many users ([security.md](security.md)). Next: notifications.
+Admin/Member with project teams, conflict-safe saves for many users ([security.md](security.md)). Since: assignee
+notifications — the "you've been assigned" email when work lands on someone (`code-app/src/domain/assignmentMail.ts`),
+with the daily digest specced as Flow 4 ([flows-spec.md](flows-spec.md)).
 
 Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** The Dataverse track
 (schema, seed, solution packaging) stays as the data backbone; the UI is a code app living in the

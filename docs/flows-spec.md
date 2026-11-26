@@ -77,9 +77,25 @@ Superseded by the emailed approval route and the EO reply logger above. Kept for
 | Step 2 | Compose an HTML digest grouped by Project (use a Select + Filter array, or a simple "Apply to each" for DEV) |
 | Notify | Outlook · "Send an email (V2)" to each project's team members: item name, type, priority, days overdue |
 
+## Flow 4 · Assignee digest
+
+**Purpose.** Each morning, everyone with work still open gets one email listing it — the daily half of assignee
+notifications. (The other half is in the app already: the moment work is assigned, `code-app/src/domain/assignmentMail.ts`
+emails the assignee as the person who assigned them — no flow involved.)
+
+| Aspect | Specification |
+|---|---|
+| Trigger | Schedule · Recurrence: every day at 08:00 (America/Edmonton; DEV: every hour to test faster) |
+| Step 1 | Dataverse · "List rows", four times — one per work table, each filtered to the work that is still someone's to do and `muse_assignee ne null`:<br>• Gate criteria `muse_gatecriterion`: `muse_criterionstatus ne 100000001 (Met) and muse_criterionstatus ne 100000003 (Waived)`<br>• Milestones `muse_milestones`: `muse_status ne 100000003 (Complete)`<br>• RAID items `muse_raiditem`: `muse_raidstatus ne 100000002 (Closed)`<br>• Spending requests `muse_expenses`: `muse_expensestatus eq 100000003 (Returned)` — the only request state that's the assignee's move (Submitted/In review wait on the approver; Approved is done) |
+| Step 2 | Expand each row with its context (Lookups or a second "List rows"): the project's name; a requirement's gate name and `muse_scheduledate`, a milestone's phase name and date, a RAID item's due date. Keep the row's kind label ("Requirement", "Milestone", "RAID", "Spending request") so the email can say it |
+| Step 3 | Dataverse · "List rows" `systemusers`: `isdisabled eq false`, columns `fullname`, `internalemailaddress` — resolve each row's `muse_assignee` (a display name) to an address, matching full name case-insensitively. Rows whose assignee has no address are dropped (the app's on-assign email already warns the assigner at the moment of assignment) |
+| Step 4 | Group the rows by assignee (Select + Filter array or "Apply to each"); sort each person's work with overdue first, then by due date |
+| Notify | Outlook · "Send an email from a shared mailbox (V2)" from `ExhibitionsRoadmap@gov.ab.ca`, one email per person: subject `Your assignments — <N> open` (prefix `[DEV] ` when `muse_ApprovalMailTag` is `DEV`, reusing the EO flow's tag), body in the app's words (`assignmentMail.ts` noticeHtml is the reference): each item as name, kind · project, context line, "Due <date> (<in N days / N days late>)", then "Open Exhibitions Roadmap to see it under your name in Assignments." |
+| Keep quiet | Nobody with zero open work gets an email; a digest is never sent empty |
+
 ## Build order tomorrow
 
-1. Flow 2 and 3 first (scheduled, no approval dependencies, easy to verify: run a manual test and watch Teams/Outlook).
+1. Flow 2, 3 and 4 first (scheduled, no approval dependencies, easy to verify: run a manual test and watch Teams/Outlook).
 2. Flow 1 last: it needs the Approvals connection and a nominated director account, and testing it properly requires a second user to approve (see connections guide).
 
 ## What cannot be tested solo tomorrow

@@ -19,6 +19,7 @@ import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute, withOpen, type Open, type Route } from "./route.ts";
+import { notifyAssignees } from "./notify.ts";
 import { isFiltered } from "../domain/roadmap.ts";
 import { Filters, useHeaderFilters, useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
@@ -128,7 +129,16 @@ export function App({ source }: { source: Source }) {
       return;
     }
     if (!c.patches.length && !c.creates.length && !c.removes?.length) { opts?.onDone?.(true); return; }
-    store.apply(label, c, opts);
+    const done = opts?.onDone;
+    store.apply(label, c, { ...opts, onDone: (ok) => {
+      done?.(ok);
+      // Once the work landed, tell whoever it was assigned to (ui/notify.ts; store.data is the portfolio as it was).
+      if (ok) void notifyAssignees({ mail: source.mail, users, data: store.data!, today, by: user }, c).then((r) => {
+        if (r.told.length) toast(`Emailed ${r.told.join(", ")} about their new assignment.`, "info");
+        if (r.noEmail.length) toast(`${r.noEmail.join(", ")} ${r.noEmail.length === 1 ? "has" : "have"} no email address in the directory — not notified.`, "warning");
+        if (r.failed.length) toast(`${r.failed.join(", ")}: the assignment email didn't send.`, "error");
+      }, () => {});
+    } });
     if (!opts?.quiet) {
       const title = c.summary.length ? c.summary.join(" ") : label;
       // Undo is offered only where it is honest: a removal never joins the journal, and the changes it drops
@@ -136,7 +146,7 @@ export function App({ source }: { source: Source }) {
       const undoable = !opts?.final && !c.removes?.length;
       undoable ? appliedToast(title) : toast(title, "success");
     }
-  }, [role, me, store, toast, appliedToast]);
+  }, [role, me, store, source, users, user, today, toast, appliedToast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
