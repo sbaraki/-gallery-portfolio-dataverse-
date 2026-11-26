@@ -49,27 +49,26 @@ test("assignmentNotices: one email per person, with what they were assigned and 
     { collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "ana ruiz" } },
     { collection: "expenses", record: { id: "e2", name: "Crates", projectId: "p", reference: "MAMMOTH-FY26-27-002", assignee: "Ana Ruiz" } }
   ] });
-  const { emails, noEmail } = notice(c, { by: "Sana Iqbal", appUrl: "https://apps.example/" });
+  const { emails, noEmail } = notice(c, { appUrl: "https://apps.example/" });
   assert.deepEqual(noEmail, []);
   assert.equal(emails.length, 1, "both items, one email — the name matches whatever case it was typed in");
   const m = emails[0];
   assert.equal(m.name, "Ana Ruiz", "the directory's spelling, for the greeting");
   assert.equal(m.to, "ana.ruiz@gov.ab.ca");
   assert.equal(m.subject, "Assigned to you: 2 items");
-  assert.match(m.html, /Ana Ruiz,/, "greets the person");
-  assert.match(m.html, /<b>Sana Iqbal<\/b> assigned you <b>2 items<\/b>/);
+  assert.match(m.html, /Hi Ana,/, "greets the person by first name");
+  assert.match(m.html, /You have 2 new assignments\./);
   assert.match(m.html, /Fabric samples/);
-  assert.match(m.html, /Requirement · Mammoths/);
-  assert.match(m.html, /Design gate/);
+  assert.match(m.html, /Design gate, Requirement, Mammoths/, "the meta line reads gate, type, project");
   assert.match(m.html, /Due Dec 1, 2026 \(in 6 days\)/);
-  assert.match(m.html, /Spending request · Mammoths/);
-  assert.match(m.html, /MAMMOTH-FY26-27-002/, "a request says its reference");
-  assert.match(m.html, /href="https:\/\/apps\.example#\/portfolio\/assignments"/, "several items: the button opens their assignments");
+  assert.match(m.html, /Crates/);
+  assert.match(m.html, /MAMMOTH-FY26-27-002, Spending request, Mammoths/, "a request's context is its reference");
+  assert.match(m.html, /href="https:\/\/apps\.example\?view=assignments#\/portfolio\/assignments"/, "several items: the button opens their assignments");
 });
 
 test("assignmentNotices: the button opens the item when there is one, and is left out without the app's address", () => {
   const one = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }), { appUrl: "https://apps.example/" });
-  assert.match(one.emails[0].html, /href="https:\/\/apps\.example#\/\?gate=g"/, "one item: the button opens it");
+  assert.match(one.emails[0].html, /href="https:\/\/apps\.example\?gate=g#\/\?gate=g"/, "one item: the button opens it, by query and by hash");
   assert.match(one.emails[0].html, /Open in Exhibitions Roadmap</);
 
   const bare = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }));
@@ -83,12 +82,12 @@ test("assignmentNotices: someone with no directory address is named, not emailed
     { collection: "milestones", record: { id: "m3", name: "Labels", phaseId: "ph", assignee: "Ben Ode" } },
     { collection: "milestones", record: { id: "m4", name: "Do it myself", phaseId: "ph", assignee: "Sana Iqbal" } }
   ] });
-  const { emails, noEmail } = notice(c, { by: "Sana Iqbal" });
+  const { emails, noEmail } = notice(c);
   assert.deepEqual(noEmail, ["Cara Vey"]);
   assert.deepEqual(emails.map((x) => x.to), ["ben.ode@gov.ab.ca", "sana.iqbal@gov.ab.ca"]);
   const mine = emails.find((x) => x.name === "Sana Iqbal")!;
   assert.match(mine.html, /Do it myself/, "work you assigned yourself is emailed to you (the self-test)");
-  assert.match(mine.html, /<b>Sana Iqbal<\/b> assigned you/);
+  assert.match(mine.html, /You have a new assignment\./);
 });
 
 test("noticeSubject and dev: one item names it; DEV emails say so in the subject", () => {

@@ -133,7 +133,7 @@ export function App({ source }: { source: Source }) {
     store.apply(label, c, { ...opts, onDone: (ok) => {
       done?.(ok);
       // Once the work landed, tell whoever it was assigned to (ui/notify.ts; store.data is the portfolio as it was).
-      if (ok) void notifyAssignees({ mail: source.mail, users, data: store.data!, today, by: user }, c).then((r) => {
+      if (ok) void notifyAssignees({ mail: source.mail, users, data: store.data!, today }, c).then((r) => {
         if (r.told.length) toast(`Emailed ${r.told.join(", ")} about their new assignment.`, "info");
         if (r.noEmail.length) toast(`${r.noEmail.join(", ")} ${r.noEmail.length === 1 ? "has" : "have"} no email address in the directory — not notified.`, "warning");
         if (r.failed.length) toast(`${r.failed.join(", ")}: the assignment email didn't send.`, "error");
@@ -146,7 +146,7 @@ export function App({ source }: { source: Source }) {
       const undoable = !opts?.final && !c.removes?.length;
       undoable ? appliedToast(title) : toast(title, "success");
     }
-  }, [role, me, store, source, users, user, today, toast, appliedToast]);
+  }, [role, me, store, source, users, today, toast, appliedToast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

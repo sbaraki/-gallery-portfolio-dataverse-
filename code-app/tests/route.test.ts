@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatRoute, parseRoute, withOpen } from "../src/ui/route.ts";
+import { formatRoute, parseRoute, routeFromQuery, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -30,4 +30,14 @@ test("route: withOpen changes only the record, never the screen behind it", () =
   assert.deepEqual(withOpen(r, { type: "gate", id: "g" }), { ...r, select: { type: "gate", id: "g" } });
   assert.deepEqual(withOpen({ ...r, select: { type: "gate", id: "g" } }, undefined), r);
   assert.deepEqual(withOpen({ view: "settings" }, { type: "project", id: "p" }), { view: "roadmap", select: { type: "project", id: "p" } }, "from Settings, a record opens over the roadmap");
+});
+
+test("route: a deep link's query parameters open the record's modal (the emailed button's form)", () => {
+  assert.deepEqual(routeFromQuery("?gate=g1"), { view: "roadmap", select: { type: "gate", id: "g1" } });
+  assert.deepEqual(routeFromQuery("?phase=ph1"), { view: "roadmap", select: { type: "phase", id: "ph1" } });
+  assert.deepEqual(routeFromQuery("?project=p1&tab=raid&item=x1"), { view: "roadmap", select: { type: "project", id: "p1", tab: "raid", item: "x1" } });
+  assert.deepEqual(routeFromQuery("?view=assignments"), { view: "portfolio", tab: "assignments" });
+  assert.deepEqual(routeFromQuery("?view=portfolio"), { view: "portfolio" });
+  assert.equal(routeFromQuery(""), undefined, "no parameters: nothing to open");
+  assert.equal(routeFromQuery("?source=dataverse"), undefined, "the host's own parameters stay out of the route");
 });

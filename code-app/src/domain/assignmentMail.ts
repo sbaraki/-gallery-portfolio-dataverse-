@@ -56,6 +56,16 @@ const routeHash = (params: Record<string, string>) =>
 /** The hash that opens everyone's assignments (the portfolio's Assignments tab). */
 export const ASSIGNMENTS_HASH = "#/portfolio/assignments";
 
+/** The emailed button's URL: the deep link twice over — as query parameters (the way the Power Apps player
+ *  passes a play link's parameters through to the app: canvas apps receive theirs like this) and as the hash
+ *  (the app's own routes, for when it opens directly) — so whichever form survives the trip, the record's modal
+ *  opens (ui/route.ts routeFromQuery reads the first, parseRoute the second). */
+export function openLink(appUrl: string, open: string): string {
+  const params = open.replace(/^#\/\?/, "");
+  const view = params.includes("=") ? params : "view=assignments";
+  return `${appUrl}?${view}${open}`;
+}
+
 /** The record as the email reads it, from the row as it now stands (a patch merged over what it was). */
 function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfolio): AssignedWork {
   const project = (id: unknown) => data.projects.find((p) => p.id === id)?.name ?? "the project";
@@ -110,7 +120,7 @@ export const userByName = (users: User[], name: string) =>
 
 /** The notice emails a change should send: grouped to one per person, everyone the directory can reach — the
  *  actor included, so assigning yourself emails you too (that's the self-test). */
-export function assignmentNotices(data: Portfolio, change: Changes, users: User[], opts: { today: ISODay; by?: string; dev?: boolean; appUrl?: string }): AssignmentNotices {
+export function assignmentNotices(data: Portfolio, change: Changes, users: User[], opts: { today: ISODay; dev?: boolean; appUrl?: string }): AssignmentNotices {
   const per = new Map<string, { assignee: string; work: AssignedWork[] }>();
   for (const x of newlyAssigned(data, change)) {
     const key = norm(x.assignee);
@@ -142,23 +152,26 @@ const APP = "Exhibitions Roadmap";
 const button = (url: string, label: string) =>
   `<a href="${esc(url)}" style="display:inline-block;background:${BLUE};color:#fff;text-decoration:none;font-weight:600;padding:8px 20px;border-radius:4px">${esc(label)}</a>`;
 
-/** The email: what landed on them, each item with its project, context and due day, and the button that opens
- *  the item in the app (when the app's address is set; without it, the closing line says where to look). */
-export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; by?: string; dev?: boolean; appUrl?: string; name?: string }): string {
+/** The email: what landed on them — title, gate (or phase, or RAID type), type, project, due day — and the
+ *  button that opens the item in the app (when the app's address is set; without it, the closing line says
+ *  where to look). */
+export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: boolean; appUrl?: string; name?: string }): string {
   const appUrl = opts.appUrl?.trim().replace(/\/+$/, "");
   const item = (w: AssignedWork) => {
     const rel = w.due ? dueText(w.due, opts.today) : "";
     const late = rel.includes("late");
     const due = w.due ? `<p style="margin:4px 0 0;color:${late ? BRAND.red : GREY};${late ? "font-weight:600;" : ""}">Due ${recordDay(w.due)} (${esc(rel)})</p>` : "";
+    const meta = [w.partOf, KIND_LABEL[w.kind], w.project].filter((x): x is string => !!x).map(esc).join(", ");
     return `<p style="margin:20px 0 0"><b>${esc(w.name)}</b></p>`
-      + `<p style="margin:4px 0 0;color:${GREY}">${esc(KIND_LABEL[w.kind])} · ${esc(w.project)}${w.partOf ? ` · ${esc(w.partOf)}` : ""}</p>`
+      + `<p style="margin:4px 0 0;color:${GREY}">${meta}</p>`
       + due;
   };
   const one = work.length === 1;
-  const intro = `<p style="margin:20px 0 0">${esc(opts.name ?? "Hello")},</p>`
-    + `<p style="margin:12px 0 0">${opts.by ? `<b>${esc(opts.by)}</b> assigned you` : `You've been assigned`} <b>${one ? "an item" : `${work.length} items`}</b> in ${APP}.</p>`;
+  const first = esc((opts.name ?? "Hello").trim().split(/\s+/)[0]);
+  const intro = `<p style="margin:20px 0 0">Hi ${first},</p>`
+    + `<p style="margin:12px 0 0">You have ${one ? "a new assignment" : `${work.length} new assignments`}.</p>`;
   const action = appUrl
-    ? `<p style="margin:24px 0 0">${button(appUrl + (one ? work[0].open : ASSIGNMENTS_HASH), `Open in ${APP}`)}</p>`
+    ? `<p style="margin:24px 0 0">${button(openLink(appUrl, one ? work[0].open : ASSIGNMENTS_HASH), `Open in ${APP}`)}</p>`
     : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} under your name in Assignments.</p>`;
   return `<div style="${BODY};max-width:600px;margin:0 auto">`
     + `<p style="margin:0 0 12px;font-size:13pt;font-weight:600">${APP}</p>`

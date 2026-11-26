@@ -15,8 +15,6 @@ export interface NotifyInput {
   /** The portfolio as it was before the change: the change itself carries what the records became. */
   data: Portfolio;
   today: ISODay;
-  /** Who made the change: named in the email. */
-  by?: string;
 }
 
 export interface NotifyReport {
@@ -33,7 +31,7 @@ export async function notifyAssignees(input: NotifyInput, change: Changes): Prom
   if (!input.mail) return report;
   const dev = await input.mail.dev().catch(() => false);
   const { emails, noEmail } = assignmentNotices(input.data, change, input.users, {
-    today: input.today, by: input.by, dev,
+    today: input.today, dev,
     // The app's own address (the setting, so DEV and PROD differ): the email's button opens the item in the app.
     appUrl: settingOf(input.data.settings ?? [], SETTING.appUrl)
   });

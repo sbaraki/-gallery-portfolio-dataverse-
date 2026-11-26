@@ -102,8 +102,26 @@ export function withOpen(r: Route, select: Open | undefined): Route {
   return select ? { ...rest, select } : rest;
 }
 
+/** A deep link's query parameters (?gate=<id>, ?project=<id>&tab=raid&item=<id>, ?view=assignments) — the form
+ *  the Power Apps player passes through from the app's play URL (canvas apps receive theirs this way), so a
+ *  link from outside the app (an emailed assignment) can open the record's modal. Used when the hash carries no
+ *  route of its own. */
+export function routeFromQuery(query: string): Route | undefined {
+  const clean = query.replace(/^\?/, "");
+  const select = parseOpen(clean);
+  if (select) return { view: "roadmap", select };
+  const view = new URLSearchParams(clean).get("view");
+  if (view === "assignments") return { view: "portfolio", tab: "assignments" };
+  if (view === "portfolio") return { view: "portfolio" };
+  return undefined;
+}
+
 export function useRoute(): [Route, (r: Route) => void] {
-  const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
+  const [route, setRoute] = useState<Route>(() => {
+    const fromHash = parseRoute(location.hash);
+    // The hash is the app's own memory; a deep link from outside may arrive as query parameters instead.
+    return fromHash.view === "roadmap" && !fromHash.select ? routeFromQuery(location.search) ?? fromHash : fromHash;
+  });
   useEffect(() => {
     const on = () => setRoute(parseRoute(location.hash));
     window.addEventListener("hashchange", on);
