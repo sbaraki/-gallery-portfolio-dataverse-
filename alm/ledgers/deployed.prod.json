@@ -539,6 +539,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.37.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-11-26",
+      "solution": "dataversepmo",
+      "version": "1.0.38.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "02977d0",
+      "package": "alm/out/dataversepmo_1_0_38_0_managed.zip",
+      "sha256": "b6e8fc45f85f7ee35a5b9ec63a57eec14d472e01b58078f93ee39a5a356df95b",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.38.0 True",
+      "notes": "Assignee notifications: on-assignment email (code-app); daily digest specced as Flow 4"
     }
   ]
 }
