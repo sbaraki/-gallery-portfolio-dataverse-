@@ -33,7 +33,9 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const msDone = milestones.filter((m) => m.done).length;
   const showMilestones = milestones.length > 0 || canEdit;
   // Why it's held, sent back or conditional: said once, in the summary (the trail's latest entry then omits it).
-  const reason = a.state === "hold" || a.state === "failed" || a.state === "conditional" ? trail[0]?.rationale?.trim() || undefined : undefined;
+  // Once a conditional pass has nothing open, "Conditions met" leads instead, and the conditions stay on the trail.
+  const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
+  const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet ? trail[0]?.rationale?.trim() || undefined : undefined;
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
