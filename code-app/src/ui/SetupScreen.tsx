@@ -163,7 +163,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               <TableHeaderCell>Name</TableHeaderCell>
               <TableHeaderCell>Type</TableHeaderCell>
               <TableHeaderCell>When</TableHeaderCell>
-              <TableHeaderCell className="gp-col-actions"><span className="gp-sr">Actions</span></TableHeaderCell>
+              <TableHeaderCell className="gp-col-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
             </TableRow></TableHeader>
             <TableBody>
               {shownKeyDates.map((k) => (
@@ -197,7 +197,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
             <TableHeader><TableRow>
               <TableHeaderCell>Name</TableHeaderCell>
               <TableHeaderCell>Phases</TableHeaderCell>
-              <TableHeaderCell className="gp-col-actions"><span className="gp-sr">Actions</span></TableHeaderCell>
+              <TableHeaderCell className="gp-col-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
             </TableRow></TableHeader>
             <TableBody>
               {templates.map((t) => {

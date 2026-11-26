@@ -137,7 +137,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
             <TableHeaderCell className="gp-col-cat">Category</TableHeaderCell>
             <TableHeaderCell className="gp-col-amt gp-num">Commitment</TableHeaderCell>
             <TableHeaderCell className="gp-col-dec">Status</TableHeaderCell>
-            <TableHeaderCell className="gp-col-act"><span className="gp-sr">Actions</span></TableHeaderCell>
+            <TableHeaderCell className="gp-col-act"><span className="gp-sr-only">Actions</span></TableHeaderCell>
           </TableRow></TableHeader>
           <TableBody>
             {shown.map((e) => {

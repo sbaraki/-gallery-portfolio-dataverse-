@@ -789,7 +789,6 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-table tr[tabindex]:focus-visible > td, .gp-table .gp-row-link:focus-visible > td { background: var(--gp-hover); }
 /* The hover tint alone is a 1.1:1 change: keyboard focus also gets the ring. */
 .gp-table tr[tabindex]:focus-visible, .gp-table .gp-row-link:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
-.gp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .gp-sortbtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font: inherit; border-radius: 4px; padding: 1px 3px; margin-left: -4px; }
 .gp-sortbtn:hover { background: var(--gp-subtle); }
 .gp-sortbtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
