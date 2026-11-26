@@ -53,11 +53,11 @@ export const DECIDED_LABEL: Record<number, string> = {
   [GateDecisionValue.Hold]: "On hold", [GateDecisionValue.Recycle]: "Sent back"
 };
 export const CRITERION_LABEL: Record<number, string> = {
-  [CriterionStatus.Pending]: "Open", [CriterionStatus.Submitted]: "Open", [CriterionStatus.Met]: "Met", [CriterionStatus.NotMet]: "Not met",
+  [CriterionStatus.Pending]: "Open", [CriterionStatus.Submitted]: "Open", [CriterionStatus.Met]: "Complete", [CriterionStatus.NotMet]: "Incomplete",
   [CriterionStatus.Waived]: "Waived"
 };
 export const CHECK_LABEL: Record<number, string> = {
-  [CheckStatus.Open]: "Open", [CheckStatus.Met]: "Met", [CheckStatus.NotMet]: "Not met", [CheckStatus.NotApplicable]: "N/A"
+  [CheckStatus.Open]: "Open", [CheckStatus.Met]: "Complete", [CheckStatus.NotMet]: "Incomplete", [CheckStatus.NotApplicable]: "N/A"
 };
 
 /** Work is under way or done: what a locked phase may not be. */

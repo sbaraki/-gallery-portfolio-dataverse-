@@ -67,7 +67,7 @@ test("gate assessment: criteria drive readiness, blockers and the verdict", () =
   assert.equal(a.readiness, 33);
   assert.equal(a.blockers[0].name, "Operations & maintenance manual", "not-met criteria lead");
   assert.equal(a.state, "in-review");
-  assert.match(a.verdict, /Blocked: 1 not met, 1 open/);
+  assert.match(a.verdict, /Blocked: 1 incomplete, 1 open/);
   const e308 = data.gates.find((x) => x.id === "gate-e308-g4")!;
   assert.equal(assessGate(e308, ix.criteriaByGate.get(e308.id)!, [], TODAY).state, "due-soon", "Dec 8 is 20 days out");
 });
@@ -210,10 +210,10 @@ test("decisions: a refused approval says not met and pending apart", () => {
   const out = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee" }, () => "n");
   assert.equal(out.ok, false);
   const reason = (out as { reason: string }).reason;
-  assert.match(reason, /1 not met, 1 open/);
+  assert.match(reason, /1 incomplete, 1 open/);
   if (a.pending) assert.match(reason, new RegExp(`${a.pending} open`));
-  if (a.notMet) assert.match(reason, new RegExp(`${a.notMet} not met`));
-  if (!a.notMet) assert.doesNotMatch(reason, /not met/);
+  if (a.notMet) assert.match(reason, new RegExp(`${a.notMet} incomplete`));
+  if (!a.notMet) assert.doesNotMatch(reason, /incomplete/);
 });
 
 test("decisions: the preview says what was decided and what it unlocks, nothing about opening risk", () => {

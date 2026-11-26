@@ -78,7 +78,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     out.push({
       key: "gate:" + g.id, kind: "gate", name: gateName(g), owner: g.forum, approver: true, projectId: pr.id, project: pr.name, partOf: pl.phase.name,
       due: t?.date ?? g.due, when: a.state === "hold" || a.state === "failed" ? t?.short : undefined, state, status: GATE_STATUS[a.state],
-      progress: a.total ? `${a.met + a.waived} of ${a.total} met` : undefined,
+      progress: a.total ? `${a.met + a.waived} of ${a.total} complete` : undefined,
       overdue: a.state === "overdue" || a.state === "hold", gateState: a.state, gateId: g.id, target: { type: "gate", id: g.id }
     });
   }

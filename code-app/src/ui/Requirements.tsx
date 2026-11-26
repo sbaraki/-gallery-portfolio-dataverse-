@@ -117,8 +117,8 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
                 onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
               {act.mark && status !== CriterionStatus.Met && (
                 <Button size="small" appearance="transparent" className="gp-req-cta" icon={<Checkmark16Regular />}
-                  aria-label={`Mark ${r.name} met`}
-                  onClick={() => run(`${r.name} met`, markRequirement(gate, r, checks, true, who))}>Mark met</Button>
+                  aria-label={`Mark ${r.name} complete`}
+                  onClick={() => run(`${r.name} complete`, markRequirement(gate, r, checks, true, who))}>Mark complete</Button>
               )}
               {when && <span className="gp-muted">{when}</span>}
               {checks.length > 0 && (
@@ -229,7 +229,7 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
   const set = (c: AcceptanceCriterion, s: number) => {
     const next = c.status === s ? CheckStatus.Open : s;
     run(`${c.name}: ${CHECK_LABEL[next]}`, checkCriterion(gate, r, checks, c, next, who));
-    // Marking an item Not met asks for a note: it says what's missing.
+    // Marking an item Incomplete asks for a note: it says what's missing.
     if (next === CheckStatus.NotMet && !c.note) setEditing({ id: c.id, field: "note" });
   };
   const edit = (c: AcceptanceCriterion, field: "name" | "note") => {
@@ -308,12 +308,12 @@ function MoreMenu({ what, children }: { what: string; children: ReactNode }) {
 }
 
 const TOGGLES = [
-  { s: CheckStatus.Met, label: "Met", icon: <Checkmark12Filled /> },
-  { s: CheckStatus.NotMet, label: "Not met", icon: <Dismiss12Filled /> },
+  { s: CheckStatus.Met, label: "Complete", icon: <Checkmark12Filled /> },
+  { s: CheckStatus.NotMet, label: "Incomplete", icon: <Dismiss12Filled /> },
   { s: CheckStatus.NotApplicable, label: "Not applicable", icon: <Subtract12Filled /> }
 ];
 
-/** Met / Not met / N/A in one click each, as a radio group; the chosen one is filled. Clicking it again clears it. */
+/** Complete / Incomplete / N/A in one click each, as a radio group; the chosen one is filled. Clicking it again clears it. */
 function CheckToggle({ c, onSet }: { c: AcceptanceCriterion; onSet(s: number): void }) {
   // One tab stop per item (the chosen option, else the first). Arrow keys only move between the three; Space, Enter
   // or a click picks. (Picking on arrival would write a status at every stop.)

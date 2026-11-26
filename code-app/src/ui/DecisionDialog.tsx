@@ -56,7 +56,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
           <DialogBody>
             <DialogTitle>{gateTitle(g)} · {programme.project.name}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">{a.total ? `${a.met + a.waived} of ${a.total} met` : "No requirements"}</p>
+              <p className="gp-dialog-sub">{a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}</p>
               <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
                 <RadioGroup value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
                   {[GateDecisionValue.Approved, GateDecisionValue.Conditional, GateDecisionValue.Hold, GateDecisionValue.Recycle].map((v) => (

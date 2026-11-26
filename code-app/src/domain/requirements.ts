@@ -142,7 +142,7 @@ export function markRequirement(gate: Gate, r: GateRequirement, checks: Acceptan
   if (isWaived(r)) return no(`${r.name} is waived. Reopen it first.`);
   if (checks.length) return no(`${r.name} follows its checklist: confirm the items instead.`);
   const p = toStatus(r, met ? CriterionStatus.Met : CriterionStatus.Pending, who);
-  return p ? ok([p], [], [`${r.name} ${met ? "met" : "reopened"}.`]) : nothing();
+  return p ? ok([p], [], [`${r.name} ${met ? "complete" : "reopened"}.`]) : nothing();
 }
 
 /** Settle a requirement without the work. Needs a reason: it is the record of why. */
@@ -231,7 +231,7 @@ export function checkCriterion(gate: Gate, r: GateRequirement, checks: Acceptanc
   return ok([{ collection: "acceptanceCriteria", id: c.id, set: s, prev }, ...req], [], summary);
 }
 
-const statusWord = (s: number) => s === CriterionStatus.Met ? "met" : s === CriterionStatus.NotMet ? "not met" : "open";
+const statusWord = (s: number) => s === CriterionStatus.Met ? "complete" : s === CriterionStatus.NotMet ? "incomplete" : "open";
 
 export function addCheck(gate: Gate, r: GateRequirement, existing: AcceptanceCriterion[], name: string, newId: NewId): Outcome {
   const bad = shapeGuard(gate, r);

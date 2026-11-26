@@ -55,7 +55,7 @@ test("assignments: states read from each record; finished projects are left out"
   assert.ok(!list.some((x) => x.key.startsWith("check:")), "checklist items are not listed on their own (only an admin ticks them)");
   assert.equal(by("req:r").progress, "Checklist 1 of 2", "the requirement carries its checklist");
   assert.equal(by("gate:g").status, "Upcoming", "a gate's status is its state");
-  assert.equal(by("gate:g").progress, "0 of 1 met");
+  assert.equal(by("gate:g").progress, "0 of 1 complete");
   assert.equal(by("ms:m").gateId, "g", "a milestone leads to its phase's gate");
   assert.equal(by("ms:m").status, "Open");
   assert.equal(by("ms:m").overdue, true, "a milestone past its date and not done is late");

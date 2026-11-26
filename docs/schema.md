@@ -129,9 +129,9 @@ the outputs of the work, with no approval tied to them (changed 2026-11-25: ther
 `code-app/src/domain/requirements.ts`.
 
 ```
-checklist items (admin confirms each: Met · Not met · N/A)
-  all Met or N/A ──▶ Met (stamped: confirmed by, on)      any Not met ──▶ Not met      otherwise ──▶ Open
-no checklist: an admin clicks Mark met (or Mark open)      Waive (admin, with a reason) · Reopen undoes a waiver
+checklist items (admin confirms each: Complete · Incomplete · N/A)
+  all Complete or N/A ──▶ Complete (stamped: confirmed by, on)      any Incomplete ──▶ Incomplete      otherwise ──▶ Open
+no checklist: an admin clicks Mark complete (or Mark open)      Waive (admin, with a reason) · Reopen undoes a waiver
 ```
 
 - Adding an item to a Met requirement takes it back to Open; removing the last open item can complete it. A waived
@@ -146,7 +146,7 @@ no checklist: an admin clicks Mark met (or Mark open)      Waive (admin, with a 
 | muse_name | String (200) | e.g. "Final design documentation delivered" |
 | muse_gateid | Lookup → muse_gate | Required, cascade delete |
 | muse_sequence | Whole number | Display order |
-| muse_criterionstatus | Choice | Requirement status: Pending ("Open") / Met / Not met / Waived; Submitted is legacy and reads as Open |
+| muse_criterionstatus | Choice | Requirement status: Pending ("Open") / Met ("Complete") / Not met ("Incomplete") / Waived; Submitted is legacy and reads as Open |
 | muse_description | Memo | What the deliverable is |
 | muse_documenturl | String (1000) | Reference link to an output of the work (normally in the project's SharePoint library); no approval tied to it |
 | muse_submittedon / muse_submittedby | Date only / String (200) | Legacy (the old submit step); cleared when such a row moves on |
@@ -340,8 +340,8 @@ column and any data in it; the next release then removes it from PROD.
 | muse_budgetline | Fabrication (100000000) · AVIT (100000001) · Graphics (100000003) · Other (100000006) · Base building (100000007) · Media production (100000008) · General supplies (100000009) · Licensing and translation (100000010) · Engagement (100000011). Retired, kept so old rows load: Art handling & logistics (100000002) · Insurance (100000004) · Conservation (100000005) |
 | muse_paymentmethod | PO (100000000) · P-Card (100000001) |
 | muse_approvalrecordstatus | Pending (100000000) · Saved (100000001) · Emailed (100000002) · Failed (100000003) |
-| muse_criterionstatus | Pending (100000000, shown "Open") · Met (100000001) · Not met (100000002) · Waived (100000003) · Submitted (100000004) |
-| muse_checkstatus (Checklist status) | Open (100000000) · Met (100000001) · Not met (100000002) · Not applicable (100000003) |
+| muse_criterionstatus | Pending (100000000, shown "Open") · Met (100000001, shown "Complete") · Not met (100000002, shown "Incomplete") · Waived (100000003) · Submitted (100000004) |
+| muse_checkstatus (Checklist status) | Open (100000000) · Met (100000001, shown "Complete") · Not met (100000002, shown "Incomplete") · Not applicable (100000003) |
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
 | muse_keydatetype | Closure (100000000, retired — shown and saved as Holiday) · Holiday (100000001) · Special event (100000002) · Other (100000003) |

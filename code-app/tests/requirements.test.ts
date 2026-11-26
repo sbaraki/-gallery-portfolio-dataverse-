@@ -43,7 +43,7 @@ test("the requirement follows its checklist: all met or N/A → Met (stamped), a
   const list = [chk("a", CheckStatus.Met, 1), chk("b", CheckStatus.Open, 2)];
   const done = must(checkCriterion(gate, r, list, list[1], CheckStatus.NotApplicable, who));
   assert.deepEqual(reqSet(done), { status: CriterionStatus.Met, reviewedOn: TODAY, reviewedBy: "Chair" });
-  assert.match(done.summary[0], /met/);
+  assert.match(done.summary[0], /complete/);
   const bad = must(checkCriterion(gate, r, list, list[1], CheckStatus.NotMet, who));
   assert.equal(reqSet(bad)!.status, CriterionStatus.NotMet);
   // Unticking an item of a met requirement takes it back to Open and clears the stamp.

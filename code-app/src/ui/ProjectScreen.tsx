@@ -96,7 +96,7 @@ export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab:
               <span className="gp-stagebar-progress">
                 {a.total ? <>
                   <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
-                  <span>{a.met + a.waived} of {a.total} met</span>
+                  <span>{a.met + a.waived} of {a.total} complete</span>
                 </> : <span>{GATE_STATE_LABEL[a.state]}</span>}
               </span>
               <span className="gp-stagebar-link"><span className="gp-sr-only">Open gate</span><ChevronRight20Regular aria-hidden="true" /></span>

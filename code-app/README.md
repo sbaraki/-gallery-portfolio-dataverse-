@@ -47,7 +47,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Filters** — Site, Gallery and Project dropdowns drill the roadmap and the portfolio down (one filter, shared by both screens; `src/ui/Filters.tsx`); each list is narrowed by the one above it and offers only places with projects, and the Next gates cards and footer follow. A filter that leaves nothing says so, with Clear filters and New project (in the chosen gallery). The filter rides in the link (`#/?f.site=…&f.gallery=…&f.project=…`, shareable) and is remembered per browser; stale ids drop out. Picking a project opens it. Health and RAID stay on the project page, not on roadmap rows.
 - **Project rows** — phase segments, gate diamonds and the public run on one lane; under the name only what it's waiting on (next gate or opening date), with "Permanent ·" for permanent projects. The gallery heads the group, so it isn't repeated. Chart labels sit above the today line; axis labels step aside for the Today flag.
 - **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
-- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Met / Waived / Not met / Open and assign them while the gate is undecided), the decision trail, **Record decision**, **Edit gate**.
+- **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Complete / Waived / Incomplete / Open and assign them while the gate is undecided), the decision trail, **Record decision**, **Edit gate**.
 - **Editing on the chart** (admins) — drag a phase bar to move it or either end to change its start or finish; drag a
   gate diamond, a milestone dot, or the public run (or its ends) to re-date it. A chip shows the new dates while dragging;
   Escape cancels. Drops run the same rules as the phase and gate forms (push-forward cascade, refusals explained) and can be undone.
@@ -60,7 +60,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Naming** — gates are named in full ("Gate 1", never "G1"; short labels read from older rows are shown in full), and
   what a gate needs is a **requirement** (stored in `muse_gatecriterion` — the table name is unchanged).
 - **Gate statuses** — six, one meaning each: Upcoming (every undecided gate; how soon is said by its date), Overdue,
-  On hold, Passed, Passed with conditions, Sent back. A requirement is Open, Met, Not met or Waived. Decisions are Pass,
+  On hold, Passed, Passed with conditions, Sent back. A requirement is Open, Complete, Incomplete or Waived. Decisions are Pass,
   Pass with conditions, Hold or Send back. No float or working-day counts are shown: just dates.
 - **Phase** — planned/forecast/baseline, status, lock, its milestones (tick, assign); **Edit phase** (name, dates with a
   live preview of what a slip pushes, status) is the one place to change it.

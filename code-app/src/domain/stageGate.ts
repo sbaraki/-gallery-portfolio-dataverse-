@@ -159,7 +159,7 @@ export function gateCardLines(a: Pick<GateAssessment, "blockers" | "criteria">, 
 
 /** "Blocked" only when a criterion has failed; criteria that simply aren't settled yet are "pending". */
 function blockerText(a: { notMet: number; pending: number }): string {
-  if (a.notMet) return `Blocked: ${[`${a.notMet} not met`, a.pending ? `${a.pending} open` : ""].filter(Boolean).join(", ")}.`;
+  if (a.notMet) return `Blocked: ${[`${a.notMet} incomplete`, a.pending ? `${a.pending} open` : ""].filter(Boolean).join(", ")}.`;
   if (a.pending) return `${a.pending} requirement${a.pending === 1 ? "" : "s"} open.`;
   return "Ready to decide.";
 }
@@ -519,7 +519,7 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Add a reason." };
   if (input.decision === GateDecisionValue.Approved && a.blockers.length) {
     // Say "not met" and "pending" apart: a pending criterion hasn't failed, it just isn't settled yet.
-    const counts = [a.notMet ? `${a.notMet} not met` : "", a.pending ? `${a.pending} open` : ""].filter(Boolean).join(", ");
+    const counts = [a.notMet ? `${a.notMet} incomplete` : "", a.pending ? `${a.pending} open` : ""].filter(Boolean).join(", ");
     return { ok: false, reason: `${counts}: ${a.blockers.map((b) => b.name).join("; ")}.` };
   }
   if (!input.by.trim()) return { ok: false, reason: "Add who decided." };

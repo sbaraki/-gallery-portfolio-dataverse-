@@ -296,7 +296,7 @@ function Legend() {
       <LegendGroup label="Gates" items={[
         [<GateMark state="passed" size={14} />, "Passed"],
         [<GateMark state="conditional" size={14} />, "With conditions", undefined, true],
-        [<GateMark state="upcoming" readiness={40} size={14} />, "Upcoming", "The fill shows how many requirements are met"],
+        [<GateMark state="upcoming" readiness={40} size={14} />, "Upcoming", "The fill shows how many requirements are complete"],
         [<GateMark state="overdue" size={14} />, "Overdue or on hold"]
       ]} />
       <LegendGroup label="Key dates" className="is-keydates" items={[
