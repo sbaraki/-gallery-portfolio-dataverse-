@@ -5,6 +5,16 @@ html, body, #app { height: 100%; margin: 0; }
 /* Dark mode is off for now: the background stays light even when the OS prefers dark. */
 body { background: #faf9f8; }
 
+/* The browser's own surfaces carry the design too: the selection tint, the caret, and hairline scrollbar thumbs.
+   (Firefox takes scrollbar-color on the app; everyone gets the Webkit rules.) */
+.gp-app ::selection { background: var(--gp-brand-soft); }
+.gp-app input, .gp-app textarea, .gp-app select { caret-color: var(--gp-brand); }
+.gp-app { scrollbar-color: var(--gp-line) transparent; }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--gp-line); border: 3px solid transparent; background-clip: content-box; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--gp-muted); }
+
 /* Theme aliases sit on the FluentProvider class, which Fluent also copies onto portals (tooltips, menus, dialogs):
    keep this rule free of layout. Layout lives on .gp-root, a plain div inside the provider. */
 .gp-theme {
@@ -170,7 +180,9 @@ body { background: #faf9f8; }
 /* Toolbar groups: view controls, then edits; a hairline keeps them apart. */
 .gp-toolgroup { display: flex; align-items: center; gap: 4px; }
 .gp-toolgroup + .gp-toolgroup { padding-left: 8px; border-left: 1px solid var(--gp-line); }
-.gp-zoom.fui-Dropdown { min-width: 112px; }
+/* The zoom stepper: one level per click, the current level named between the buttons. */
+.gp-zoom-step { display: flex; align-items: center; gap: 3px; }
+.gp-zoom-step .gp-zoom-word { color: var(--gp-muted); font-size: 12px; min-width: 56px; text-align: center; }
 .gp-filter.fui-Dropdown { min-width: 140px; max-width: 220px; }
 /* One line, however long the name: the full name is in the list and the tooltip. */
 .gp-filter-value { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -294,6 +306,10 @@ body { background: #faf9f8; }
 .gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; background: color-mix(in srgb, var(--gp-brand) 7%, transparent); }
 .gp-axis-row.is-r0 > span.is-major { border-left: 2px solid var(--gp-brand); }
 .gp-axis-row.is-r1 > span { color: var(--gp-text); }
+/* The calendar-year row under the fiscal row: quiet, so the two year systems read side by side. */
+.gp-axis-row.is-year > span { color: var(--gp-text2); }
+/* Where the year row takes the month row's old slot, the month row keeps its tone one row down. */
+.gp-axis-row.is-r2 > span { color: var(--gp-text); }
 .gp-axis-row.is-last > span { color: var(--gp-muted); font-weight: 400; }
 .gp-today-flag {
   position: absolute; z-index: 3; transform: translateX(-50%); font-size: 12px; font-weight: 600; line-height: 16px;
@@ -448,8 +464,9 @@ body { background: #faf9f8; }
 .gp-gc-meta { display: flex; align-items: center; gap: 8px; color: var(--gp-text2); }
 .gp-gc-muted { color: var(--gp-muted); }
 .gp-gc-count { display: flex; flex-direction: column; gap: 3px; color: var(--gp-text2); margin-top: 2px; }
-.gp-gc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.gp-gc-list li { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 6px; }
+.gp-gc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+/* The pill column sizes to the pill (a "In progress" chip is wider than a fixed track); the name takes what's left, the assignee anchors. */
+.gp-gc-list li { display: grid; grid-template-columns: max-content 1fr auto; align-items: center; gap: 6px; }
 .gp-gc-list .gp-pill { justify-self: start; }
 .gp-gc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-gc-who { color: var(--gp-text2); white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }

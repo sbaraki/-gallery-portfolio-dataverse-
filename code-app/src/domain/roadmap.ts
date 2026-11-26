@@ -124,13 +124,14 @@ function spans(scale: Scale, first: ISODay, next: (d: ISODay) => ISODay,
 }
 
 /**
- * The header: rows whose detail follows the zoom, and the gridlines they imply. Nothing is said twice: the fiscal
- * row names the quarter and its year, and the rows under it divide it.
- *   day      fiscal quarter · month and year · day (weekends shaded)
- *   week     fiscal quarter · month and year · week from Monday, with its date (weekends shaded)
- *   month    fiscal quarter · month and year · week from Monday (weekends shaded)
- *   quarter  fiscal quarter · month
- *   year     fiscal quarter · month (initial)
+ * The header: rows whose detail follows the zoom, and the gridlines they imply. The calendar year sits under the
+ * fiscal row ("Year" in the corner), so both year systems read side by side. Otherwise nothing is said twice: the
+ * fiscal row names the quarter and its year, and the rows under it divide it.
+ *   day      fiscal quarter · calendar year · month and year · day (weekends shaded)
+ *   week     fiscal quarter · calendar year · month and year · week from Monday, with its date (weekends shaded)
+ *   month    fiscal quarter · calendar year · month and year · week from Monday (weekends shaded)
+ *   quarter  fiscal quarter · calendar year · month
+ *   year     fiscal quarter · calendar year · month (initial)
  * Fiscal quarters label themselves as fully as their width allows ("Q3 · FY 2026-27" down to "Q3"); a Q1 too
  * narrow for both shows its fiscal year instead, so every fiscal year stays named. Calendar years still draw lines.
  */
@@ -155,6 +156,12 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
     : spans(scale, scale.start.slice(0, 4) + "-01-01", (d) => `${+d.slice(0, 4) + 1}-01-01`, (s, e) => ({
       labels: [s.slice(0, 4), "'" + s.slice(2, 4)], title: `${s.slice(0, 4)} · ${range(s, e)}`, major: true
     }));
+
+  // The calendar year, named "Year" under the fiscal row: where the museum's fiscal year (April) and the calendar
+  // year differ, the row shows it at a glance.
+  const year = spans(scale, scale.start.slice(0, 4) + "-01-01", (d) => `${+d.slice(0, 4) + 1}-01-01`, (s, e) => ({
+    labels: [s.slice(0, 4)], title: `Calendar year ${s.slice(0, 4)} · ${range(s, e)}`, major: true
+  }));
 
   const fine =
     zoom === "day" ? spans(scale, scale.start, (d) => addDays(d, 1), (s) => ({
@@ -190,8 +197,8 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
   }
 
   return {
-    rows: close ? [fiscal, calendar, fine] : [fiscal, fine],
-    names: close ? ["Fiscal", "Month", zoom === "day" ? "Day" : "Week"] : ["Fiscal", "Month"],
+    rows: close ? [fiscal, year, calendar, fine] : [fiscal, year, fine],
+    names: close ? ["Fiscal", "Year", "Month", zoom === "day" ? "Day" : "Week"] : ["Fiscal", "Year", "Month"],
     lines: [...lines.values()].sort((a, b) => a.day.localeCompare(b.day)),
     weekends
   };

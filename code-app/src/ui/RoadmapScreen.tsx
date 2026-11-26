@@ -1,6 +1,6 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, Dropdown, MessageBar, MessageBarBody, Option, Tooltip
+  Button, MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular
@@ -177,20 +177,24 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                 onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
             </Tooltip>
             <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
-            <Dropdown size="small" className="gp-zoom" aria-label="Zoom" value={ZOOM_LABEL[zoom]}
-              selectedOptions={[zoom]} onOptionSelect={(_, d) => setZoom(d.optionValue as Zoom)}>
-              {ZOOMS.map((z) => <Option key={z} value={z} text={ZOOM_LABEL[z]}>{ZOOM_LABEL[z]}</Option>)}
-            </Dropdown>
+            {/* The zoom stepper: one level per click, the current level named between. */}
+            <div className="gp-zoom-step" role="group" aria-label="Zoom">
+              <Button appearance="subtle" size="small" aria-label="Zoom out" disabled={ZOOMS.indexOf(zoom) === 0}
+                onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>–</Button>
+              <span className="gp-zoom-word">{ZOOM_LABEL[zoom]}</span>
+              <Button appearance="subtle" size="small" aria-label="Zoom in" disabled={ZOOMS.indexOf(zoom) === ZOOMS.length - 1}
+                onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>+</Button>
+            </div>
             <Legend />
           </div>
           {/* Edit: changes to the plan. */}
           <div className="gp-toolgroup" role="group" aria-label="Edit">
-            <Tooltip content={"Undo"} relationship="label">
+            <Tooltip content={"Undo · Ctrl/⌘ Z"} relationship="label">
               <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
             </Tooltip>
             {canEdit && (compact
               ? <Tooltip content="New project" relationship="label"><Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
-              : <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>)}
+              : <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>)}
           </div>
         </div>
         {ctx.save.kind === "error" && (

@@ -210,7 +210,7 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             {axis.rows.map((cells, r) => (
-              <div key={r} className={"gp-axis-row is-r" + r + (r === axis.rows.length - 1 ? " is-last" : "")} style={{ top: AXIS_PAD + r * AXIS_ROW }} aria-label={axis.names[r]}>
+              <div key={r} className={"gp-axis-row is-r" + r + (axis.names[r] === "Year" ? " is-year" : "") + (r === axis.rows.length - 1 ? " is-last" : "")} style={{ top: AXIS_PAD + r * AXIS_ROW }} aria-label={axis.names[r]}>
                 {cells.map((c) => {
                   // The Today flag sits on the last row: a label it would cover moves past it, or steps aside.
                   const shift = r === axis.rows.length - 1 && c.label ? clearOfToday(c, todayX) : 0;
@@ -381,7 +381,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <span className="gp-indent gp-run-label">
-              <span className="gp-run-swatch" />Open to public
+              <span className="gp-run-swatch" />Open
               <span className="gp-meta">{project.closing && project.closing >= project.opening! ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening!, true)}`}</span>
             </span>
           </div>
