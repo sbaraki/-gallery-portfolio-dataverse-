@@ -80,30 +80,35 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, minWidth: chartWidth }),
     [data, today, zoom, collapsed, expanded, filter, chartWidth, canEdit]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
+  // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
+  // re-renders only when what it draws changes: not on every route change or toast.
+  const latest = useRef({ ctx, ix });
+  latest.current = { ctx, ix };
   // Dragging on the chart runs the same rules as the record modals: refusals explain themselves, cascades are applied.
   const edit = useMemo<TimelineEdit | undefined>(() => {
     if (!canEdit) return undefined;
     const run = (label: string, out: Outcome) => {
+      const { ctx } = latest.current;
       if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
       if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, "admin");
     };
-    const phasesOf = (p: Programme) => ix.phasesByProject.get(p.project.id) ?? [];
+    const phasesOf = (p: Programme) => latest.current.ix.phasesByProject.get(p.project.id) ?? [];
     return {
-      phase: (pl, p, start, end) => run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
-        reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones)),
-      gate: (pl, p, date) => run(`${gateName(pl.gate!)} moved to ${fmtDay(date)}`,
-        setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)),
+      phase: (pl, p, start, end) => { const { ix } = latest.current; run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
+        reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones)); },
+      gate: (pl, p, date) => { const { ix } = latest.current; run(`${gateName(pl.gate!)} moved to ${fmtDay(date)}`,
+        setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)); },
       milestone: (pl, m, date) => run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId)),
       run: (p, opening, closing) => {
         const pr = p.project;
-        if (closing && closing < opening) { ctx.toast("The run would close before it opens.", "warning"); return; }
+        if (closing && closing < opening) { latest.current.ctx.toast("The run would close before it opens.", "warning"); return; }
         run(closing ? `${pr.name} runs ${fmtRange(opening, closing)}` : `${pr.name} opens ${fmtDay(opening)}`, {
           ok: true, creates: [], summary: [],
           patches: [{ collection: "projects", id: pr.id, set: { opening, closing }, prev: { opening: pr.opening, closing: pr.closing } }]
         });
       }
     };
-  }, [canEdit, ctx, ix, data]);
+  }, [canEdit]);
   // The cards follow the filters: only the projects the timeline shows.
   const shownProgrammes = useMemo(() => {
     if (!isFiltered(filter)) return model.programmes;
@@ -149,14 +154,18 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     }, 60);
     return () => clearTimeout(t);
   }, [ctx.spot]);
-  const selection: Selection = opened ?? spot;
+  const picked: Selection = opened ?? spot;
+  // One object per selected record, so the memoised chart isn't redrawn for an equal selection.
+  const selection = useMemo<Selection>(() => picked && { type: picked.type, id: picked.id }, [picked?.type, picked?.id]);
   // Whatever is highlighted shows its project's phases.
   useEffect(() => {
     if (!selection) return;
     const projectId = projectOf(data, selection);
     if (projectId) setExpanded((e) => (e.has(projectId) ? e : new Set([...e, projectId])));
   }, [selection?.type, selection?.id]);
-  const select = useCallback((s: Selection) => { setSpot(undefined); ctx.open(s); }, [ctx]);
+  const select = useCallback((s: Selection) => { setSpot(undefined); latest.current.ctx.open(s); }, []);
+  const toggleLocation = useCallback((id: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
+  const toggleProject = useCallback((id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
 
   const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: scrollBehavior() }); };
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
@@ -210,8 +219,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         )}
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
           collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
-          onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
-          onToggleProject={(id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
+          onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
       </div>
     </div>
   );
