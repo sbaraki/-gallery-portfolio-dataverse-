@@ -1074,35 +1074,42 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-table-flat .fui-TableCell { height: 32px; white-space: nowrap; }
 .gp-table-flat .gp-num { font-variant-numeric: tabular-nums; }
 .gp-cell-quiet { color: var(--gp-text2); }
-/* The Portfolio's Approvals and RAID tables carry what their project tabs show, plus the project. */
-.gp-table-queue .fui-TableCell { height: 44px; }
-.gp-table-flat.gp-table-queue .gp-cell-main { display: flex; align-items: center; gap: 8px; }
-.gp-table-queue .gp-spend-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.gp-table-queue .gp-cell-sub { overflow: hidden; text-overflow: ellipsis; }
-.gp-table-queue .gp-q-project { width: 200px; }
-.gp-table-queue .gp-q-cat { width: 130px; }
-.gp-table-queue .gp-q-type { width: 90px; }
-.gp-table-queue .gp-q-amt { width: 110px; }
-.gp-table-queue .gp-q-pri { width: 90px; }
-.gp-table-queue .gp-q-status { width: 120px; }
-.gp-table-queue .gp-q-due { width: 90px; }
-.gp-table-queue .gp-q-acts { width: 180px; }
+/* The Portfolio's Approvals and RAID tables share one column grid, so switching tabs moves nothing: the record (name
+   over its project and detail) takes the room; owner, kind, value, status and actions or due keep fixed widths. */
+.gp-table-queue .fui-TableCell { height: 52px; }
+.gp-table-queue .gp-cell-main, .gp-table-queue .gp-cell-sub { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-table-queue .gp-q-owner { width: 160px; }
+.gp-table-queue .gp-q-kind { width: 140px; }
+.gp-table-queue .gp-q-val { width: 110px; text-align: right; }
+.gp-table-queue .gp-q-val .fui-TableHeaderCell__button { justify-content: flex-end; }
+.gp-table-queue .gp-q-status { width: 140px; padding-left: 32px; }
+.gp-table-queue .gp-q-end { width: 180px; text-align: right; }
+.gp-table-queue .gp-q-end .fui-TableHeaderCell__button { justify-content: flex-end; }
 .gp-table-queue .gp-queue-acts { justify-content: flex-end; }
 @media (max-width: 1000px) {
-  .gp-table-queue .gp-q-extra { display: none; }
-  .gp-table-queue .gp-q-project { width: 140px; }
+  .gp-table-queue .gp-q-kind { display: none; }
+  .gp-table-queue .gp-q-val { width: 90px; }
+  .gp-table-queue .gp-q-status { width: 120px; padding-left: 20px; }
+  .gp-table-queue .gp-q-end { width: 90px; }
+  .gp-table-queue[aria-label="Approvals"] .gp-q-end { width: 170px; }
 }
-/* Phones: each row stacks (name, then the facts, then the actions) instead of scrolling sideways. */
+.gp-q-who { display: none; }
+/* Tablet widths: the owner moves under the name, so the name keeps its room. */
+@media (min-width: 641px) and (max-width: 1000px) {
+  .gp-table-queue .gp-q-owner { display: none; }
+  .gp-q-who { display: inline; }
+}
+/* Phones: each row stacks (the record, then its facts, then the actions or due date) instead of scrolling sideways. */
 @media (max-width: 640px) {
   .gp-table-flat.gp-table-queue { min-width: 0; display: block; }
   .gp-table-queue thead { display: none; }
   .gp-table-queue tbody { display: block; }
   .gp-table-queue tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; }
-  .gp-table-queue tr > .fui-TableCell { display: block; width: auto; height: auto; flex: none; padding: 0; }
-  .gp-table-queue tr > .fui-TableCell:not([class*="gp-"]) { flex-basis: 100%; min-width: 0; }
-  .gp-table-queue tr > .gp-q-extra { display: none; }
-  .gp-table-queue tr > .gp-num { flex: none; }
-  .gp-table-queue tr > .gp-q-acts { margin-left: auto; }
+  .gp-table-queue tr > .fui-TableCell { display: block; flex: none; width: auto; height: auto; min-height: 0; padding: 0; text-align: left; }
+  .gp-table-queue tr > .gp-q-name { flex-basis: 100%; min-width: 0; }
+  .gp-table-queue tr > .gp-q-kind { display: none; }
+  .gp-table-queue tr > .gp-q-end { margin-left: auto; width: auto; }
+  .gp-table-queue[aria-label="Approvals"] tr > .gp-q-end { width: auto; }
   .gp-table-queue .gp-q-status .gp-cell-sub { display: none; }
 }
 @media (max-width: 1000px) {

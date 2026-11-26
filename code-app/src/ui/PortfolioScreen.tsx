@@ -269,11 +269,11 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
           <Table size="small" aria-label="Approvals" className="gp-table gp-table-flat gp-table-queue">
             <TableHeader><TableRow>
               <TableHeaderCell>Request</TableHeaderCell>
-              <TableHeaderCell className="gp-q-project">Project</TableHeaderCell>
-              <TableHeaderCell className="gp-q-extra gp-q-cat">Category</TableHeaderCell>
-              <TableHeaderCell className="gp-q-amt gp-num">Commitment</TableHeaderCell>
+              <TableHeaderCell className="gp-q-owner">Owner</TableHeaderCell>
+              <TableHeaderCell className="gp-q-kind">Category</TableHeaderCell>
+              <TableHeaderCell className="gp-q-val">Commitment</TableHeaderCell>
               <TableHeaderCell className="gp-q-status">Status</TableHeaderCell>
-              {isAdmin && <TableHeaderCell className="gp-q-acts"><span className="gp-sr-only">Actions</span></TableHeaderCell>}
+              <TableHeaderCell className="gp-q-end"><span className="gp-sr-only">Actions</span></TableHeaderCell>
             </TableRow></TableHeader>
             <TableBody>
               {approvalPage.shown.map(({ expense: e, project }) => {
@@ -285,25 +285,23 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
                 const open = () => openProject(project.project.id, "spending");
                 return (
                   <TableRow key={e.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
-                    <TableCell>
-                      <span className="gp-cell-main"><span className="gp-spend-name">{e.name}</span>{e.assignee && <span className="gp-assignee">{e.assignee}</span>}</span>
-                      <span className="gp-cell-sub">{[e.vendor, lines ? `${lines} expense${lines === 1 ? "" : "s"}` : undefined, e.justification].filter(Boolean).join(" · ") || " "}</span>
+                    <TableCell className="gp-q-name">
+                      <span className="gp-cell-main">{e.name}</span>
+                      <span className="gp-cell-sub">{e.assignee && <span className="gp-q-who">{e.assignee} · </span>}{[project.project.name, e.vendor, lines ? `${lines} expense${lines === 1 ? "" : "s"}` : undefined, e.justification].filter(Boolean).join(" · ")}</span>
                     </TableCell>
-                    <TableCell className="gp-q-project">{project.project.name}</TableCell>
-                    <TableCell className="gp-q-extra">{category(e) || "—"}</TableCell>
-                    <TableCell className={"gp-num" + (over ? " gp-cell-bad" : "")}>{money(e.amount ?? 0)}</TableCell>
+                    <TableCell className="gp-q-owner">{e.assignee || <span className="gp-muted">—</span>}</TableCell>
+                    <TableCell className="gp-q-kind">{category(e) || "—"}</TableCell>
+                    <TableCell className={"gp-q-val gp-num" + (over ? " gp-cell-bad" : "")}>{money(e.amount ?? 0)}</TableCell>
                     <TableCell className="gp-q-status"><StageCell e={e} today={today} admin={isAdmin} /></TableCell>
-                    {isAdmin && (
-                      <TableCell className="gp-q-acts">
-                        <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
-                          {acts.map((a) => (
-                            <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
-                              onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
-                                : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.key === "record" ? "Approve" : a.label}</Button>
-                          ))}
-                        </span>
-                      </TableCell>
-                    )}
+                    <TableCell className="gp-q-end">
+                      <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
+                        {acts.map((a) => (
+                          <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
+                            onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
+                              : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.key === "record" ? "Approve" : a.label}</Button>
+                        ))}
+                      </span>
+                    </TableCell>
                   </TableRow>
                 );
               })}
@@ -316,27 +314,27 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
           {raid.length > 0 && (
           <Table size="small" aria-label="RAID" className="gp-table gp-table-flat gp-table-queue">
             <TableHeader><TableRow>
-              <TableHeaderCell className="gp-q-extra gp-q-type">Type</TableHeaderCell>
               <TableHeaderCell>Item</TableHeaderCell>
-              <TableHeaderCell className="gp-q-project">Project</TableHeaderCell>
-              <TableHeaderCell className="gp-q-pri">Priority</TableHeaderCell>
+              <TableHeaderCell className="gp-q-owner">Owner</TableHeaderCell>
+              <TableHeaderCell className="gp-q-kind">Type</TableHeaderCell>
+              <TableHeaderCell className="gp-q-val">Priority</TableHeaderCell>
               <TableHeaderCell className="gp-q-status">Status</TableHeaderCell>
-              <TableHeaderCell className="gp-q-due">Due</TableHeaderCell>
+              <TableHeaderCell className="gp-q-end">Due</TableHeaderCell>
             </TableRow></TableHeader>
             <TableBody>
               {raidPage.shown.map(({ item, project }) => {
                 const open = () => ctx.open({ type: "project", id: project.project.id, tab: "raid", item: item.id });
                 return (
                   <TableRow key={item.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
-                    <TableCell className="gp-q-extra">{RAID_TYPE_LABEL[item.type ?? 100000000]}</TableCell>
-                    <TableCell>
-                      <span className="gp-cell-main"><span className="gp-spend-name">{item.name}</span>{item.assignee && <span className="gp-assignee">{item.assignee}</span>}</span>
-                      <span className="gp-cell-sub">{item.details || " "}</span>
+                    <TableCell className="gp-q-name">
+                      <span className="gp-cell-main">{item.name}</span>
+                      <span className="gp-cell-sub">{item.assignee && <span className="gp-q-who">{item.assignee} · </span>}{[project.project.name, item.details].filter(Boolean).join(" · ")}</span>
                     </TableCell>
-                    <TableCell className="gp-q-project">{project.project.name}</TableCell>
-                    <TableCell className="gp-q-pri"><span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[item.priority ?? 0] ?? "—"}</span></TableCell>
+                    <TableCell className="gp-q-owner">{item.assignee || <span className="gp-muted">—</span>}</TableCell>
+                    <TableCell className="gp-q-kind">{RAID_TYPE_LABEL[item.type ?? 100000000]}</TableCell>
+                    <TableCell className="gp-q-val"><span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[item.priority ?? 0] ?? "—"}</span></TableCell>
                     <TableCell className="gp-q-status">{RAID_STATUS_LABEL[item.status ?? RaidStatus.Open]}</TableCell>
-                    <TableCell className={"gp-q-due" + (isOverdueRaid(item, today) ? " gp-cell-bad" : "")}>{item.due ? fmtDay(item.due, true) : <span className="gp-muted">No date</span>}</TableCell>
+                    <TableCell className={"gp-q-end gp-num" + (isOverdueRaid(item, today) ? " gp-cell-bad" : "")}>{item.due ? fmtDay(item.due, true) : <span className="gp-muted">No date</span>}</TableCell>
                   </TableRow>
                 );
               })}
