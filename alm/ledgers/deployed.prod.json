@@ -553,6 +553,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.38.0 True",
       "notes": "Assignee notifications: on-assignment email (code-app); daily digest specced as Flow 4"
+    },
+    {
+      "date": "2026-11-26",
+      "solution": "dataversepmo",
+      "version": "1.0.39.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "0af9e06",
+      "package": "alm/out/dataversepmo_1_0_39_0_managed.zip",
+      "sha256": "4a7a25747fd847eff291ec0fde2c8fc6e57c765838be394ffe05d2fdaa8fead9",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.39.0 True",
+      "notes": "Assignment email: Fluent restyle + button into the app (app address = muse_setting notifications.appUrl)"
     }
   ]
 }
