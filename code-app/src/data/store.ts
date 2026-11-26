@@ -96,10 +96,15 @@ export function useStore(adapter: DataAdapter) {
   const [undoStack, setUndoStack] = useState<Applied[]>(() => (adapter.kind === "sample" ? readPersistedUndo() : []));
   const dataRef = useRef(data);
   dataRef.current = data;
+  /** Set the data now, not at the next render: a second change applied before React renders (a send, then its
+   *  bookkeeping) must start from the first one, or it would draw over it. */
+  const put = useCallback((next: Portfolio) => { dataRef.current = next; setData(next); }, []);
   const queue = useRef(Promise.resolve());
   /** Writes queued or running: a background refresh waits for none. */
   const pending = useRef(0);
   const loadedAt = useRef(0);
+  /** Bumped by every local change: a background read that started before one is stale when it lands. */
+  const changes = useRef(0);
   /** modifiedon per row, as last read or written by us (live mode only). */
   const versions = useRef<Versions>({});
   /** Temporary id -> the id Dataverse issued. Kept for the session so a screen still holding a temporary id
@@ -115,13 +120,17 @@ export function useStore(adapter: DataAdapter) {
   /** Load (or reload) everything. A background reload keeps the current screen if it fails. */
   const load = useCallback(async (background = false) => {
     if (!background) setLoadError(undefined);
+    const startedAt = changes.current;
     try {
       const d = await adapter.load();
+      // A change made while this read was in flight isn't in it: showing it would hide that change until the next
+      // refresh. Drop it; the next refresh (or the change's own write) brings the screen up to date.
+      if (background && startedAt !== changes.current) return;
       const before = versions.current;
       versions.current = d.versions ?? {};
       loadedAt.current = Date.now();
       if (Object.keys(before).length) setUndoStack((s) => pruneUndo(s, before, versions.current, real));
-      setData(normalizePortfolio(d as never));
+      put(normalizePortfolio(d as never));
     } catch (e) {
       if (background) console.warn("[gallery-portfolio] background refresh failed: " + (e as Error).message);
       else setLoadError(e as Error);
@@ -198,7 +207,7 @@ export function useStore(adapter: DataAdapter) {
           // Dataverse issues its own key: swap the temporary id so later edits and undo target the real row.
           if (res?.id && res.id !== id) {
             aliases.current.set(String(id), res.id);
-            setData((d) => d && swapId(d, c.collection, String(id), res.id));
+            if (dataRef.current) put(swapId(dataRef.current, c.collection, String(id), res.id));
             c.record.id = res.id;
           }
           created.push({ collection: c.collection, id: String(c.record.id) });
@@ -229,7 +238,8 @@ export function useStore(adapter: DataAdapter) {
     const creates = change.creates.map((c) => ({ collection: c.collection as Collection, record: c.record }));
     const removes: Removal[] = (change.removes ?? []).map((r) => ({ collection: r.collection, id: real(r.id) }));
     const removedRows = removes.map((r) => ({ r, row: rowOf(d, r) })).filter((x) => x.row);
-    setData(applyLocal(d, change.patches, creates, removes));
+    changes.current++;
+    put(applyLocal(d, change.patches, creates, removes));
     const entry: Applied = { label, patches: change.patches, creates };
     write(label, change.patches, creates, removes, (ok) => {
       opts?.onDone?.(ok);
@@ -240,17 +250,17 @@ export function useStore(adapter: DataAdapter) {
         const gone = new Set(removes.map((r) => r.id));
         setUndoStack((s) => s.filter((a) => !a.patches.some((p) => gone.has(real(p.id))) && !a.creates.some((c) => gone.has(String(c.record.id)))));
       } else {
-        setData((cur) => {
-          if (!cur) return cur;
+        const cur = dataRef.current;
+        if (cur) put((() => {
           const back = applyLocal(cur, change.patches.map(invert), [], createdOf(entry));
           // Put back what the failed change removed (removes run first, so none or some reached the server; reload to be sure).
           return applyLocal(back, [], removedRows.map((x) => ({ collection: x.r.collection, record: x.row! })));
-        });
+        })());
         if (removes.length) void load(true);
       }
     }, opts?.unchecked);
     return true;
-  }, [write, real, load]);
+  }, [write, real, load, put]);
 
   const undo = useCallback(() => {
     const last = undoStack[undoStack.length - 1];
@@ -258,11 +268,12 @@ export function useStore(adapter: DataAdapter) {
     if (!last || !d) return;
     setUndoStack((s) => s.slice(0, -1));
     const inverse = [...last.patches].reverse().map(invert);
-    setData(applyLocal(d, inverse, [], createdOf(last)));
+    changes.current++;
+    put(applyLocal(d, inverse, [], createdOf(last)));
     write(`Undid: ${last.label}`, inverse, [], createdOf(last), (ok) => {
-      if (!ok) { setData((cur) => cur && applyLocal(cur, last.patches, last.creates)); setUndoStack((s) => [...s, last]); }
+      if (!ok) { if (dataRef.current) put(applyLocal(dataRef.current, last.patches, last.creates)); setUndoStack((s) => [...s, last]); }
     });
-  }, [undoStack, write]);
+  }, [undoStack, write, put]);
 
   return { data, loadError, load, save, apply, undo, resolveId: real, canUndo: undoStack.length > 0, undoLabel: undoStack[undoStack.length - 1]?.label };
 }
