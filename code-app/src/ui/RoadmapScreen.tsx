@@ -1,9 +1,9 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, MessageBar, MessageBarBody, Tooltip
+  Button, MessageBar, MessageBarBody, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ZoomIn20Regular, ZoomOut20Regular
+  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, TextDensity20Regular, ZoomIn20Regular, ZoomOut20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -49,6 +49,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
+  // Compact rows fit more of the portfolio on one screen: the viewer's choice, remembered per browser.
+  const [dense, setDense] = useState(initialDense);
+  const toggleDense = () => setDense((d) => { rememberDense(!d); return !d; });
   // The project column's width: the viewer's own (remembered per browser) on wide screens, the stylesheet's otherwise.
   const [outlinePref, setOutlinePref] = useState<number | undefined>(initialOutline);
   const outline = wide ? outlinePref : undefined;
@@ -188,6 +191,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
                 onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
             </Tooltip>
+            <Tooltip content="Compact rows" relationship="label">
+              <ToggleButton appearance="subtle" size="small" icon={<TextDensity20Regular />} checked={dense} onClick={toggleDense} />
+            </Tooltip>
             <Legend />
           </div>
           {/* Edit: changes to the plan. Undo sits beside the one primary action. */}
@@ -220,7 +226,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           </div>
         )}
         <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-          collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
+          collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline} compact={dense}
           onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
       </div>
     </div>
@@ -270,4 +276,13 @@ function initialOutline(): number | undefined {
 }
 function rememberOutline(px: number | undefined) {
   try { if (px) localStorage.setItem(OUTLINE_KEY, String(px)); else localStorage.removeItem(OUTLINE_KEY); } catch { /* not remembered */ }
+}
+
+/* Compact rows, remembered per browser once the viewer turns them on or off. */
+const DENSE_KEY = "gp.roadmapRows";
+function initialDense(): boolean {
+  try { return localStorage.getItem(DENSE_KEY) === "compact"; } catch { return false; }
+}
+function rememberDense(compact: boolean) {
+  try { if (compact) localStorage.setItem(DENSE_KEY, "compact"); else localStorage.removeItem(DENSE_KEY); } catch { /* not remembered */ }
 }

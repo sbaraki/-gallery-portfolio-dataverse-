@@ -349,16 +349,17 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* Centred on today's x, in the header and the body alike, so the two halves meet and run through the pill's middle. */
 .gp-today { position: absolute; top: 0; bottom: 0; margin-left: -1px; border-left: 2px solid var(--gp-brand); z-index: 1; }
 
-/* Key dates: a strip along the foot of the axis (hover for the name) and a light band down the chart. */
+/* Key dates: a thin strip along the foot of the axis (hover for the name) and a faint wash down the chart. They are
+   background context for the work, so they stay quiet: the bars and gates are what the eye should land on. */
 .gp-tl-axis, .gp-grid, .gp-kd-chip { --kd: var(--colorNeutralForeground3); }
 .is-holiday { --kd: var(--colorPaletteMarigoldBorderActive, #c19c00); }
 .is-event { --kd: var(--colorPaletteBerryForeground1, #c239b3); }
 .is-other { --kd: var(--colorPaletteTealForeground2, #00666d); }
-.gp-kd-head { position: absolute; bottom: 0; height: 5px; min-width: 3px; background: var(--kd); border-radius: 2px 2px 0 0; z-index: 1; cursor: default; }
-.gp-kd-head:hover { height: 8px; }
+.gp-kd-head { position: absolute; bottom: 0; height: 3px; min-width: 3px; background: color-mix(in srgb, var(--kd) 70%, transparent); border-radius: 2px 2px 0 0; z-index: 1; cursor: default; }
+.gp-kd-head:hover, .gp-kd-head:focus-visible { height: 6px; background: var(--kd); }
 /* The keyboard reaches the chips too: the focus ring is the app's standard 2px. */
 .gp-kd-head:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-kd-band { position: absolute; top: 0; bottom: 0; min-width: 2px; background: color-mix(in srgb, var(--kd) 26%, transparent); }
+.gp-kd-band { position: absolute; top: 0; bottom: 0; min-width: 2px; background: color-mix(in srgb, var(--kd) 9%, transparent); }
 .gp-kd-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .gp-kd-chip::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--kd); }
 .gp-settings-section { margin: 24px 0 8px; }
@@ -413,8 +414,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-lock { color: var(--gp-muted); flex: none; }
 .gp-warnicon { color: var(--gp-bad); flex: none; }
 
-.gp-run-label { display: flex; align-items: center; gap: 8px; font-size: 13px; width: 100%; }
-.gp-run-swatch { width: 12px; height: 8px; border-radius: 2px; background: var(--gp-run); flex: none; display: inline-block; }
+.gp-run-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--gp-run-strong); width: 100%; }
+.gp-run-label .gp-meta { font-weight: 400; }
+.gp-run-swatch { width: 14px; height: 10px; border-radius: 5px; background: var(--gp-run); flex: none; display: inline-block; }
 /* lane (gallery summary) */
 .gp-lane { position: absolute; inset: 0; }
 .gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
@@ -423,8 +425,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-seg.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1px var(--gp-warn-strong); }
 .gp-seg.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
-.gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; background: var(--gp-run-soft); border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); }
-.gp-seg-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
+/* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
+.gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; display: flex; align-items: center;
+  background: var(--gp-run); color: var(--gp-on-solid); box-shadow: 0 1px 2px color-mix(in srgb, var(--gp-run) 45%, transparent); }
+.gp-seg-run.is-open { background: linear-gradient(90deg, var(--gp-run) 70%, var(--gp-run-soft)); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
  * (.gp-mile/.gp-gatebtn are position:absolute already; ::after offsets from them.) */
@@ -452,6 +456,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-phasebar.is-late, .gp-phasemark.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1.5px var(--gp-warn-strong); }
 .gp-phasebar.is-locked, .gp-phasemark.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 /* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
+.gp-overrun.is-lane { top: 25px; }
+.gp-overrun.is-bar { top: 18px; }
 .gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
 .gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
 .gp-ghost { position: absolute; top: 11px; height: 16px; border-radius: 4px; border: 1.5px dashed var(--gp-muted); box-sizing: border-box; }
@@ -498,16 +504,20 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-row-project .gp-gatelabel { top: 4px; transform: none; font-size: 12px; line-height: 15px; }
 
 /* run + projects */
+/* The public run: taller than a phase bar, a solid violet pill with the name in white and a soft lift, so it is the
+   unmistakable end point of the plan (phases are flat 16px bars with square-ish ends). */
 .gp-run {
-  position: absolute; top: 14px; height: 18px; border-radius: 9px; background: var(--gp-run-soft); box-sizing: border-box;
-  border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); font-size: 12px; font-weight: 600; display: flex; align-items: center; padding: 0 8px; overflow: hidden;
+  position: absolute; top: 12px; height: 22px; border-radius: 11px; background: var(--gp-run); box-sizing: border-box;
+  color: var(--gp-on-solid); font-size: 12px; font-weight: 600; letter-spacing: .01em; display: flex; align-items: center; padding: 0 10px; overflow: hidden;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 50%, transparent);
 }
-.gp-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
+/* No closing yet: the pill fades out at its end instead of stopping. */
+.gp-run.is-open { background: linear-gradient(90deg, var(--gp-run) 75%, var(--gp-run-soft)); }
 .gp-run > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Opening before the work is ready: the run's first days struck in red hatching (the locked bar's stripes, in the
    danger colour) up to the forecast ready date, the date above. */
-.gp-run-gap { position: absolute; top: 14px; height: 18px; border-radius: 9px 0 0 9px; z-index: 1; pointer-events: none;
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-bad) 55%, transparent) 0 2px, transparent 2px 6px);
+.gp-run-gap { position: absolute; top: 12px; height: 22px; border-radius: 11px 0 0 11px; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-bad) 55%, transparent) 0 2px, transparent 2px 6px), var(--gp-surface);
   box-shadow: inset 0 0 0 1.5px var(--gp-bad); }
 .gp-run-gap-label { position: absolute; bottom: 100%; left: 0; margin-bottom: 1px; font-size: 12px; line-height: 14px; font-weight: 600;
   color: var(--gp-bad); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -536,8 +546,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-key-bar.is-active { background: var(--gp-brand-bg); }
 .gp-key-bar.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 .gp-key-bar.is-ghost { border: 1px dashed var(--gp-muted); box-sizing: border-box; }
-.gp-key-run { background: var(--gp-run); }
-.gp-key-kd { width: 12px; height: 12px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 28%, transparent); box-shadow: inset 0 -3px 0 var(--kd); }
+.gp-key-run { background: var(--gp-run); border-radius: 5px; height: 12px; }
+.gp-key-kd { width: 12px; height: 12px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 12%, transparent); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kd) 70%, transparent); }
 
 /* ---------------------------------------------------------------- record details */
 .gp-details { display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
@@ -1101,6 +1111,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* The run on a collapsed project carries the project's name. */
 .gp-seg-run { overflow: hidden; display: flex; align-items: center; }
 .gp-seg-name { padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-seg-run .gp-seg-name { padding-left: 10px; } /* clear of the opening diamond */
 
 /* Settings: a template's phases open on demand. */
 .gp-tpl summary { cursor: pointer; color: var(--gp-text2); }
@@ -1443,3 +1454,27 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-cell-quiet-text { color: var(--gp-text2); font-size: 13px; }
 /* "Unassigned" sits at the chips' size, so the column reads as one rhythm. */
 .gp-assignments .gp-cell-who .gp-muted { font-size: 12px; }
+
+/* Compact rows (the roadmap's density toggle): every row tighter, phase rows without the milestone label lane (the
+   dots keep their names in the tooltip). Heights are ROW_H_COMPACT in Timeline.tsx; each mark keeps its place on the
+   bar's centre line: phase/run rows 28px (centre 14), project rows 38px (lane centre 24, under the gate label). */
+.gp-tl.is-compact .gp-row-phase > .gp-chart { top: 0; height: 28px; }
+.gp-tl.is-compact .gp-row-phase > .gp-cell { padding-top: 0; }
+.gp-tl.is-compact .gp-mslabel { display: none; }
+.gp-tl.is-compact .gp-phasebar, .gp-tl.is-compact .gp-ghost { top: 6px; }
+.gp-tl.is-compact .gp-msmark { top: 14px; }
+.gp-tl.is-compact .gp-baseline { top: 23px; }
+.gp-tl.is-compact .gp-barlabel { top: 5px; }
+.gp-tl.is-compact .gp-overrun.is-bar { top: 14px; }
+.gp-tl.is-compact .gp-row-phase .gp-link { top: -14px; height: 28px; }
+.gp-tl.is-compact .gp-run, .gp-tl.is-compact .gp-run-gap { top: 3px; }
+.gp-tl.is-compact .gp-row-run .gp-mile { top: 9px; }
+.gp-tl.is-compact .gp-row-project .gp-namebtn { gap: 1px; }
+.gp-tl.is-compact .gp-row-project .gp-gal-name { font-size: 13px; line-height: 17px; }
+.gp-tl.is-compact .gp-row-project .gp-gal-sub { line-height: 15px; }
+.gp-tl.is-compact .gp-row-project .gp-gatelabel { top: 1px; }
+.gp-tl.is-compact .gp-seg { top: 21px; height: 6px; }
+.gp-tl.is-compact .gp-seg-run { top: 17px; height: 14px; border-radius: 7px; }
+.gp-tl.is-compact .gp-row-project .gp-mile { top: 19px; }
+.gp-tl.is-compact .gp-row-project .gp-gatebtn { top: 24px; }
+.gp-tl.is-compact .gp-overrun.is-lane { top: 24px; }

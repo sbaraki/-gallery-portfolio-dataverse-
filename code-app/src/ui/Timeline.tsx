@@ -137,6 +137,8 @@ interface Props {
   /** The project column's width in px (undefined: the stylesheet's default for the screen size). */
   outline?: number;
   onOutline(px: number | undefined): void;
+  /** Tighter rows, so more of the portfolio fits on one screen (the viewer's choice, remembered per browser). */
+  compact?: boolean;
 }
 
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
@@ -144,12 +146,14 @@ const AXIS_ROW = 24, AXIS_PAD = 4;
 /** Every phase row is one height, with room above the bar for milestone labels whether or not it has any; the
  *  run row matches it (keep in step with .gp-row-phase / .gp-row-run in styles.css). */
 const ROW_H: Record<Row["kind"], number> = { location: 34, gallery: 30, phase: 46, run: 46, milestone: 30, project: 52 };
-const rowHeight = (r: Row) => ROW_H[r.kind];
+/** Compact rows (the viewer's choice): no milestone label lane, tighter rows (keep in step with .gp-tl.is-compact). */
+const ROW_H_COMPACT: Record<Row["kind"], number> = { location: 26, gallery: 22, phase: 28, run: 28, milestone: 28, project: 38 };
+const rowHeight = (r: Row, compact?: boolean) => (compact ? ROW_H_COMPACT : ROW_H)[r.kind];
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline, compact }: Props) {
   const { scale, rows } = model;
   const axis = useMemo(() => buildAxis(scale, zoom), [scale, zoom]);
-  const height = rows.reduce((h, r) => h + rowHeight(r), 0);
+  const height = rows.reduce((h, r) => h + rowHeight(r, compact), 0);
   const todayX = scale.x(today);
   const suppressClick = useRef(false);
   const dragging = useDrag(scale.pxPerDay, suppressClick);
@@ -228,7 +232,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
   return (
     <DragCtx.Provider value={dragApi}>
     <div className={"gp-tl-frame" + (edit ? " is-editable" : "")} ref={frameRef} style={outline ? { "--gp-outline": `${outline}px` } as CSSProperties : undefined}>
-    <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
+    <div className={"gp-tl" + (compact ? " is-compact" : "")} ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row" style={{ "--gp-axis-rows": axis.rows.length } as CSSProperties}>
@@ -272,7 +276,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
           </div>
           {rows.map((r, i) => (
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
-              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
+              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} compact={compact} />
           ))}
           {!rows.length && <div className="gp-empty">{model.total ? "Nothing here. Choose All." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
@@ -335,14 +339,14 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, compact }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row; compact?: boolean;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
   const shift = useShift(api, runId ? [runId] : []);
-  const style: CSSProperties = { height: rowHeight(row) };
+  const style: CSSProperties = { height: rowHeight(row, compact) };
   const aria = { role: "row" as const, "aria-rowindex": index + 2 };
   switch (row.kind) {
     case "location": {
@@ -545,7 +549,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
           <span className="gp-seg-name">{pr.name}</span>
         </span>
       )}
-      {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} top={25} />)}
+      {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} on="lane" />)}
       {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
         <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless
@@ -701,7 +705,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
       <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
         {pl.gate ? null : label}
       </span>
-      {isHeld(pl) && <Overrun pl={pl} scale={scale} top={18} />}
+      {isHeld(pl) && <Overrun pl={pl} scale={scale} on="bar" />}
       {pl.gate && gateMarkDay(pl) && (
         <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!) + gateShift} size={18} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel date={gateDate}
@@ -723,10 +727,11 @@ const isHeld = (pl: PhasePlan) => !!pl.gate && !!pl.gateForecast && gateMarkDay(
 const barEnd = (pl: PhasePlan) => (isHeld(pl) ? pl.workEnd ?? pl.forecastEnd : pl.forecastEnd);
 
 /** The red line from a held gate's due day to today: how long the decision has been outstanding. */
-function Overrun({ pl, scale, top }: { pl: PhasePlan; scale: Scale; top: number }) {
+/** Its height follows the summary lane or the phase bar it runs along (.gp-overrun.is-lane / .is-bar in styles.css). */
+function Overrun({ pl, scale, on }: { pl: PhasePlan; scale: Scale; on: "lane" | "bar" }) {
   const from = scale.x(gateMarkDay(pl)!), to = scale.x(pl.gateForecast!);
   if (to <= from) return null;
-  return <span className="gp-overrun" style={{ left: from, width: to - from, top }} aria-hidden="true" />;
+  return <span className={"gp-overrun is-" + on} style={{ left: from, width: to - from }} aria-hidden="true" />;
 }
 
 const TONE_PILL = { success: "is-ok", warning: "is-warn", danger: "is-bad", info: "is-info", neutral: "is-neutral" } as const;
