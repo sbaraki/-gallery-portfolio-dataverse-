@@ -532,7 +532,8 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
     <div className="gp-lane">
       {p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
         <span key={pl.phase.id} className={"gp-seg " + segClass(pl) + " " + phaseHue(pl)} data-glide={"sg:" + pl.phase.id}
-          style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(barEnd(pl)!) - scale.x(pl.forecastStart)) }} />
+          style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(barEnd(pl)!) - scale.x(pl.forecastStart)) }}
+          title={`${pl.phase.name} · ${fmtRange(pl.forecastStart, barEnd(pl)!)}${pl.slip > 0 ? " · running late" : ""}${pl.locked ? " · locked" : ""}`} />
       ))}
       {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
       {pr.opening && runEndDay && (
