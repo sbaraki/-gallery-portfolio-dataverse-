@@ -6,17 +6,17 @@
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
+import { PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
 import { filterPortfolio } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import { applyApproval, approvalActions, budgetOf, STAGE_LABEL, stageOf, type ApprovalAction, type Budget } from "../domain/project.ts";
+import { applyApproval, approvalActions, budgetOf, isOverdueRaid, type ApprovalAction, type Budget } from "../domain/project.ts";
 import type { Expense, ISODay } from "../domain/types.ts";
 import { approvalLog, approve, keepsRecords, routeFor } from "./approval.ts";
 import { useEmailRoute } from "./EmailRoute.tsx";
-import { isStale, loggedReply, waitingDays } from "../domain/emailApproval.ts";
+import { loggedReply } from "../domain/emailApproval.ts";
 import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import {
@@ -30,6 +30,7 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
+import { category, StageCell } from "./SpendingTab.tsx";
 
 /** Every column of both tables sorts. */
 type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
@@ -264,60 +265,84 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
         </div>
         {queue === "approvals" ? <>
           {!approvals.length && <p className="gp-empty">Nothing to approve.</p>}
-          <ul className="gp-queue gp-queue-flat">
-            {approvalPage.shown.map(({ expense: e, project }) => {
-              const reply = loggedReply(e);
-              const st = stageOf(e);
-              // Emailed route: Approve shows once the EO reply flow has logged a reply; until then the line says how long it's waited.
-              const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "record" || !!reply) : [];
-              const pb = budgetOf(project.project.budget, project.expenses);
-              const over = (e.amount ?? 0) > pb.remaining;
-              return (
-                <li key={e.id}>
-                  <button className="gp-queue-line" onClick={() => openProject(project.project.id, "spending")}>
-                    <span className="gp-cell-main gp-nowrap">{e.name}</span>
-                    <span className="gp-cell-sub">
-                      {project.project.name}
-                      {route === "email" && <> · <span className={isStale(e, today) ? "gp-cell-bad" : undefined}>{st === "witheo"
-                        ? reply ? "EO replied" : `${STAGE_LABEL.witheo}${waitingDays(e, today) !== undefined ? ` · ${waitingDays(e, today)}d` : ""}`
-                        : STAGE_LABEL[st]}</span></>}
-                    </span>
-                  </button>
-                  <b className={"gp-num gp-queue-amt" + (over ? " gp-cell-bad" : "")}>{money(e.amount ?? 0)}</b>
-                  {isAdmin && (
-                    <span className="gp-queue-acts">
-                      {acts.map((a) => (
-                        <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
-                          onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
-                            : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.label}</Button>
-                      ))}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          {approvals.length > 0 && (
+          <Table size="small" aria-label="Approvals" className="gp-table gp-table-flat gp-table-queue">
+            <TableHeader><TableRow>
+              <TableHeaderCell>Request</TableHeaderCell>
+              <TableHeaderCell className="gp-q-project">Project</TableHeaderCell>
+              <TableHeaderCell className="gp-q-extra gp-q-cat">Category</TableHeaderCell>
+              <TableHeaderCell className="gp-q-amt gp-num">Commitment</TableHeaderCell>
+              <TableHeaderCell className="gp-q-status">Status</TableHeaderCell>
+              {isAdmin && <TableHeaderCell className="gp-q-acts"><span className="gp-sr-only">Actions</span></TableHeaderCell>}
+            </TableRow></TableHeader>
+            <TableBody>
+              {approvalPage.shown.map(({ expense: e, project }) => {
+                // Emailed route: Approve shows once the EO reply flow has logged a reply.
+                const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "record" || !!loggedReply(e)) : [];
+                const pb = budgetOf(project.project.budget, project.expenses);
+                const over = (e.amount ?? 0) > pb.remaining;
+                const lines = data.expenseLines.filter((l) => l.expenseId === e.id).length;
+                const open = () => openProject(project.project.id, "spending");
+                return (
+                  <TableRow key={e.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
+                    <TableCell>
+                      <span className="gp-cell-main"><span className="gp-spend-name">{e.name}</span>{e.assignee && <span className="gp-assignee">{e.assignee}</span>}</span>
+                      <span className="gp-cell-sub">{[e.vendor, lines ? `${lines} expense${lines === 1 ? "" : "s"}` : undefined, e.justification].filter(Boolean).join(" · ") || " "}</span>
+                    </TableCell>
+                    <TableCell className="gp-q-project">{project.project.name}</TableCell>
+                    <TableCell className="gp-q-extra">{category(e) || "—"}</TableCell>
+                    <TableCell className={"gp-num" + (over ? " gp-cell-bad" : "")}>{money(e.amount ?? 0)}</TableCell>
+                    <TableCell className="gp-q-status"><StageCell e={e} today={today} admin={isAdmin} /></TableCell>
+                    {isAdmin && (
+                      <TableCell className="gp-q-acts">
+                        <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
+                          {acts.map((a) => (
+                            <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
+                              onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
+                                : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.key === "record" ? "Approve" : a.label}</Button>
+                          ))}
+                        </span>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          )}
           <ShowAll more={approvalPage.more} total={approvals.length} onShow={onApprovalsAll} />
         </> : <>
           {!raid.length && <p className="gp-empty">{raidAll ? "Nothing open." : "No alerts."}</p>}
-          <ul className="gp-queue gp-queue-flat">
-            {raidPage.shown.map(({ item, project }) => {
-              const late = !!item.due && item.due < today;
-              return (
-                <li key={item.id}>
-                  <button className="gp-queue-line" onClick={() => openProject(project.project.id, "raid")}>
-                    <span className="gp-cell-main gp-nowrap">
-                      <i className={"gp-dot-pri " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}
-                        title={`${RAID_TYPE_LABEL[item.type ?? 100000000]} · ${PRIORITY_LABEL[item.priority ?? 0]} priority`} />
-                      {item.name}
-                    </span>
-                    <span className="gp-cell-sub">{project.project.name}</span>
-                  </button>
-                  <span className={"gp-num gp-queue-amt" + (late ? " gp-cell-bad" : "")}>{item.due ? fmtDay(item.due, true) : <span className="gp-muted">No date</span>}</span>
-                </li>
-              );
-            })}
-          </ul>
+          {raid.length > 0 && (
+          <Table size="small" aria-label="RAID" className="gp-table gp-table-flat gp-table-queue">
+            <TableHeader><TableRow>
+              <TableHeaderCell className="gp-q-extra gp-q-type">Type</TableHeaderCell>
+              <TableHeaderCell>Item</TableHeaderCell>
+              <TableHeaderCell className="gp-q-project">Project</TableHeaderCell>
+              <TableHeaderCell className="gp-q-pri">Priority</TableHeaderCell>
+              <TableHeaderCell className="gp-q-status">Status</TableHeaderCell>
+              <TableHeaderCell className="gp-q-due">Due</TableHeaderCell>
+            </TableRow></TableHeader>
+            <TableBody>
+              {raidPage.shown.map(({ item, project }) => {
+                const open = () => ctx.open({ type: "project", id: project.project.id, tab: "raid", item: item.id });
+                return (
+                  <TableRow key={item.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
+                    <TableCell className="gp-q-extra">{RAID_TYPE_LABEL[item.type ?? 100000000]}</TableCell>
+                    <TableCell>
+                      <span className="gp-cell-main"><span className="gp-spend-name">{item.name}</span>{item.assignee && <span className="gp-assignee">{item.assignee}</span>}</span>
+                      <span className="gp-cell-sub">{item.details || " "}</span>
+                    </TableCell>
+                    <TableCell className="gp-q-project">{project.project.name}</TableCell>
+                    <TableCell className="gp-q-pri"><span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[item.priority ?? 0] ?? "—"}</span></TableCell>
+                    <TableCell className="gp-q-status">{RAID_STATUS_LABEL[item.status ?? RaidStatus.Open]}</TableCell>
+                    <TableCell className={"gp-q-due" + (isOverdueRaid(item, today) ? " gp-cell-bad" : "")}>{item.due ? fmtDay(item.due, true) : <span className="gp-muted">No date</span>}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          )}
           <ShowAll more={raidPage.more} total={raid.length} onShow={onRaidListAll} />
         </>}
       </section>

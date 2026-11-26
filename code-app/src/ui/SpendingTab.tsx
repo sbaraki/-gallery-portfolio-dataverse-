@@ -16,7 +16,7 @@ import {
 } from "../domain/project.ts";
 import { APPROVALS_INBOX, hasRecord, nextRecordStep, recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, loggedReply, requestRef, waitingDays } from "../domain/emailApproval.ts";
-import type { Expense, ExpenseLine } from "../domain/types.ts";
+import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import { approvalLog, approve, downloadEml, downloadRecord, emailedApproval, eoNameOf, keepsRecords, routeFor, runRecord } from "./approval.ts";
 import { useEmailRoute } from "./EmailRoute.tsx";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
@@ -27,10 +27,34 @@ import { ApproveDialog, FundsDialog, type ApprovalExtras } from "./forms.tsx";
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
 
-const category = (e: Expense) => BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "";
+export const category = (e: Expense) => BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "";
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 /** An admin should act: a direct approval's record didn't finish. (An emailed approval's record is the EO's email.) */
 const recordTrouble = (e: Expense) => stageOf(e) === "approved" && e.recordStatus !== undefined && !emailedApproval(e) ? nextRecordStep(e.recordStatus) : undefined;
+
+/** A request's status, the same in its project and in the Portfolio queue: the stage, any warning, and its date. */
+export function StageCell({ e, today, admin }: { e: Expense; today: ISODay; admin: boolean }) {
+  const st = stageOf(e);
+  const trouble = admin ? recordTrouble(e) : undefined;
+  return (
+    <>
+      <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+      {trouble && (
+        <Tooltip relationship="label" content={trouble === "save" ? "Record not saved" : "Email not sent"}>
+          <Warning16Filled className="gp-record-flag" />
+        </Tooltip>
+      )}
+      {st === "witheo" && isStale(e, today) && (
+        <Tooltip relationship="label" content={`With EO ${waitingDays(e, today)} days`}>
+          <Warning16Filled className="gp-record-flag" />
+        </Tooltip>
+      )}
+      <span className="gp-cell-sub">{st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
+        : st === "witheo" ? (loggedReply(e) ? "EO replied" : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
+        : e.decisionDate ? fmtDay(e.decisionDate, true) : " "}</span>
+    </>
+  );
+}
 
 export function SpendingTab({ ctx, view, onEdit, onLog }: {
   ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
@@ -114,8 +138,6 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
               const reply = loggedReply(e);
               // The row's one button: Approve (direct), Send to EO, or Approve once the EO's reply is logged.
               const approveAction = isAdmin ? approvalActions(e, route).find((a) => a.key === "approve" || a.key === "send" || (a.key === "record" && !!reply)) : undefined;
-              const stale = st === "witheo" && isStale(e, ctx.today);
-              const trouble = isAdmin ? recordTrouble(e) : undefined;
               const n = ctx.data.expenseLines.filter((l) => l.expenseId === e.id).length;
               return (
                 <TableRow key={e.id} className={"gp-row-link is-" + st + (e.id === openId ? " is-selected" : "")} tabIndex={0}
@@ -138,20 +160,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
                     )}
                   </TableCell>
                   <TableCell>
-                    <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
-                    {trouble && (
-                      <Tooltip relationship="label" content={trouble === "save" ? "Record not saved" : "Email not sent"}>
-                        <Warning16Filled className="gp-record-flag" />
-                      </Tooltip>
-                    )}
-                    {stale && (
-                      <Tooltip relationship="label" content={`With EO ${waitingDays(e, ctx.today)} days`}>
-                        <Warning16Filled className="gp-record-flag" />
-                      </Tooltip>
-                    )}
-                    <span className="gp-cell-sub">{st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
-                      : st === "witheo" ? (reply ? "EO replied" : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
-                      : e.decisionDate ? fmtDay(e.decisionDate, true) : " "}</span>
+                    <StageCell e={e} today={ctx.today} admin={isAdmin} />
                   </TableCell>
                   <TableCell className="gp-actions-cell-wrap">
                     {approveAction && (

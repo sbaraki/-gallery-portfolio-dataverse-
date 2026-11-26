@@ -96,7 +96,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
   next opening), then **projects** first (opening, money, RAID and health; every column sorts), **galleries** second (next gate and
   stage, opening, budget, RAID, health; every column sorts), and one full-width panel with an Approvals tab and a RAID tab —
-  both lists share one row shape: label and owner, title, context | the figure that matters (amount, due date) | actions.
+  tables with the same columns as a project's Spending and RAID tabs, plus the project (Approvals keeps its actions).
 - **Settings → Key dates** (same page): closures, holidays and special days — a name, a type and a day or span.
   They appear as shaded bands down the roadmap timeline with a strip on the axis (hover for the name); admins add,
   edit and delete them. An environment whose schema predates `muse_keydate` still loads, without key dates.
