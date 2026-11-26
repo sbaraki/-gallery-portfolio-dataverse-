@@ -18,7 +18,7 @@
  *   template, domain/templates.ts), and none when they gave none.
  */
 import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
-import { addWorkdays, fmtDay, isISODay, isWorkday, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
+import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
 import { byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
@@ -88,9 +88,9 @@ export function assignCriterion(gate: Gate, c: GateCriterion, team: string[], na
     [who ? `${c.name} assigned to ${who}.` : `${c.name} unassigned.`]);
 }
 
-/* ---------------------------------------------------------- phase lengths */
+/* ---------------------------------------------------------- phase durations */
 
-/** Working days a phase takes when it is placed without a length (a click on the roadmap, a template phase with none). */
+/** Working days a phase takes when it is placed without a duration (a click on the roadmap, a template phase with none). */
 export const DEFAULT_WORKDAYS: Record<number, number> = {
   [PhaseType.IdeaDevelopment]: 20, [PhaseType.ContentDevelopment]: 30, [PhaseType.DesignDevelopment]: 40,
   [PhaseType.Implementation]: 50, [PhaseType.Deinstall]: 10
@@ -124,18 +124,54 @@ export const typeRank = (type: number | undefined): number => PHASE_ORDER.indexO
 export const defaultTypes = (projectType: number): number[] =>
   projectType === ProjectType.Permanent ? PHASE_ORDER.filter(isPreRun) : [...PHASE_ORDER];
 
+/* ------------------------------------------------------- durations by unit */
+
+/** A phase duration the planner picks as a unit: weeks or months. */
+export interface Duration { weeks?: number; months?: number }
+
+/** The durations offered as one-click chips when a phase is added: short stints in working weeks, longer ones in
+ *  calendar months (four months is a usual concept phase). */
+export const DURATION_PRESETS: (Duration & { label: string })[] = [
+  { label: "2 weeks", weeks: 2 }, { label: "4 weeks", weeks: 4 }, { label: "8 weeks", weeks: 8 },
+  { label: "1 month", months: 1 }, { label: "2 months", months: 2 }, { label: "3 months", months: 3 },
+  { label: "4 months", months: 4 }, { label: "6 months", months: 6 }
+];
+
+/** A phase's last day for a duration, from its first: weeks are working weeks (5 workdays each, like DEFAULT_WORKDAYS);
+ *  months are calendar months (addMonths), rolled back onto a working day so the gate never sits on a weekend. */
+export function durationEnd(start: ISODay, d: Duration): ISODay {
+  if (d.weeks && d.weeks > 0) return addWorkdays(start, Math.round(d.weeks) * 5 - 1);
+  const months = Math.round(d.months ?? 0);
+  if (months <= 0) return start;
+  return maxDay(start, rollBack(addMonths(start, months)));
+}
+
+/** The gate (or end) of the last phase at or before this type that has dates: where a new phase of the type may start after. */
+function prevPhaseEnd(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number): ISODay | undefined {
+  const pos = typeRank(type);
+  const before = data.phases.filter((p) => p.projectId === project.id && typeRank(p.type) <= pos && p.end).sort(byPhaseOrder).pop();
+  return before ? (data.gates.find((g) => g.phaseId === before.id)?.due ?? before.end) : undefined;
+}
+
+/** The first working day a new phase of this type can start on when no day is picked: after the previous phase's
+ *  gate (or end), else the next working day. */
+export function nextPhaseStart(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, today: ISODay): ISODay {
+  const prevEnd = prevPhaseEnd(project, data, type);
+  return prevEnd ? nextWorkday(prevEnd) : nextWorkday(today);
+}
+
 /* ------------------------------------------------------------ plan drafts */
 
 /** One phase of a plan about to be created. A template carries the gate's approver and requirements with it. */
 export interface PlanRow { type: number; name: string; start?: ISODay; end?: ISODay; approver?: string; requirements?: (RequirementSpec | string)[] }
 
-/** One phase of a plan to draft: its type, its name (the type's label when blank) and its usual length. */
+/** One phase of a plan to draft: its type, its name (the type's label when blank) and its usual duration. */
 export interface DraftPhase { type: number; name?: string; days?: number }
 
 export interface DraftInput {
   /** The phases, in order; a type may repeat. Kept in the canonical order of types (stable within a type). */
   phases?: DraftPhase[];
-  /** Shorthand for one phase of each type given, at its default length. */
+  /** Shorthand for one phase of each type given, at its default duration. */
   types?: number[];
   /** First working day of the project; used when there's no opening to plan back from. */
   start?: ISODay;
@@ -147,8 +183,8 @@ export interface DraftInput {
 /**
  * A first phase plan, for the planner to adjust before anything is saved.
  * - With an opening: the pre-run phases end OPENING_FLOAT working days before it — fitted between the start and
- *   that day in proportion to their default lengths when a start is given, else planned back at default lengths.
- * - Without an opening: planned forward from the start (or the next working day) at default lengths.
+ *   that day in proportion to their default durations when a start is given, else planned back at default durations.
+ * - Without an opening: planned forward from the start (or the next working day) at default durations.
  * - Deinstall starts the working day after closing; with no closing it stays undated.
  */
 export function draftPlan(input: DraftInput): PlanRow[] {
@@ -163,7 +199,7 @@ export function draftPlan(input: DraftInput): PlanRow[] {
     const lastEnd = input.opening ? addWorkdays(input.opening, -(OPENING_FLOAT + 1)) : undefined;
     const start = input.start ? rollForward(input.start) : undefined;
     if (lastEnd && start && start <= lastEnd && workdaysBetween(start, lastEnd) + 1 >= pre.length) {
-      // Fit: share the working days available in proportion to the default lengths.
+      // Fit: share the working days available in proportion to the default durations.
       const available = workdaysBetween(start, lastEnd) + 1;
       const total = pre.reduce((s, i) => s + len(i), 0);
       let cursor = start;
@@ -533,7 +569,7 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
 
 /**
  * Place a phase on the roadmap, Gantt-style: from a drag (start and end as drawn) or a click (start only:
- * the phase gets its usual length). A click inside the previous phase starts the new one the working day after that
+ * the phase gets its usual duration). A click inside the previous phase starts the new one the working day after that
  * phase's gate, so a quick click always lands somewhere the rules allow; a drawn range is taken as drawn and
  * addPhase refuses it with a reason if it overlaps a neighbour.
  */
@@ -543,12 +579,21 @@ export function placePhase(project: Project, data: Pick<Portfolio, "phases" | "g
     const [a, b] = start <= end ? [start, end] : [end, start];
     return addPhase(project, data, { type, start: rollForward(a), end: rollBack(b) < rollForward(a) ? rollForward(a) : rollBack(b) }, newId);
   }
-  const pos = typeRank(type);
-  const before = data.phases.filter((p) => p.projectId === project.id && typeRank(p.type) <= pos && p.end).sort(byPhaseOrder).pop();
-  const prevEnd = before ? (data.gates.find((g) => g.phaseId === before.id)?.due ?? before.end) : undefined;
+  const prevEnd = prevPhaseEnd(project, data, type);
   let s = rollForward(start);
   if (prevEnd && s <= prevEnd) s = nextWorkday(prevEnd);
   return addPhase(project, data, { type, start: s, end: addWorkdays(s, (DEFAULT_WORKDAYS[type] ?? 20) - 1) }, newId);
+}
+
+/**
+ * Add a phase by duration, one click: the start is the day given or the first free working day (nextPhaseStart), the
+ *  end is the duration from there (durationEnd). A duration that doesn't fit between the neighbours is refused by
+ *  addPhase with its reason, like a hand-drawn range.
+ */
+export function addPhaseByDuration(project: Project, data: Pick<Portfolio, "phases" | "gates">, input: PhaseInput & { duration: Duration; today: ISODay }, newId: NewId): Outcome {
+  const { duration, today, ...rest } = input;
+  const start = rest.start ?? nextPhaseStart(project, data, rest.type, today);
+  return addPhase(project, data, { ...rest, start, end: durationEnd(start, duration) }, newId);
 }
 
 /** Rename a phase. Dates move through the reschedule rule, status through setPhaseStatus. */

@@ -138,7 +138,7 @@ test("reschedule: a slipping phase pushes later phases just enough, gates follow
   assert.deepEqual(byId.get("gates:gate-vis-g3"), { due: "2027-03-12" });
   const impl = byId.get("phases:ph-vis-4") as Partial<Phase>;
   assert.equal(impl.start, "2027-03-15", "Monday after the Friday gate");
-  assert.equal(workdaysBetween(impl.start!, impl.end!), workdaysBetween(phases[3].start!, phases[3].end!), "keeps its length");
+  assert.equal(workdaysBetween(impl.start!, impl.end!), workdaysBetween(phases[3].start!, phases[3].end!), "keeps its duration");
   assert.deepEqual(byId.get("gates:gate-vis-g4"), { due: impl.end });
   assert.equal(out.summary.length, 1);
   // undo data is captured
@@ -425,7 +425,7 @@ test("a gate on the post-run deinstall phase never threatens the opening", () =>
   assert.equal(ps.opening!.atRisk, false, "the re-seated stray can't threaten the opening either");
 });
 
-test("forecast pushes keep a phase's exact length even when its recorded end is a weekend day", () => {
+test("forecast pushes keep a phase's exact duration even when its recorded end is a weekend day", () => {
   const pf = normalizePortfolio({
     projects: [{ id: "A", name: "A", galleryId: "G", type: ProjectType.Traveller, opening: "2027-01-15", closing: "2027-03-15" }],
     phases: [
@@ -442,7 +442,7 @@ test("forecast pushes keep a phase's exact length even when its recorded end is 
   assert.equal(design.forecastStart, "2026-10-02", "the working day after the late Gate 1 decision");
   assert.equal(design.forecastEnd, "2026-12-14", "one workday past the Saturday end, not rolled an extra day");
   assert.equal(workdaysBetween(design.phase.start!, design.phase.end!), workdaysBetween(design.forecastStart!, design.forecastEnd!),
-    "the push preserves the phase's working-day length (no weekend inflation)");
+    "the push preserves the phase's working-day Duration (no weekend inflation)");
   assert.equal(design.slip, 1, "the slip is exactly the one workday push");
 });
 
@@ -517,7 +517,7 @@ test("gate date: a later override pushes the next phases, their gates and milest
   assert.ok(out.ok);
   const b = apply(phases, out, "phases").find((x) => x.id === "b")!;
   assert.equal(b.start, "2027-02-08", "next phase starts the working day after the gate");
-  assert.equal(workdaysBetween(b.start!, b.end!), workdaysBetween("2027-02-01", "2027-02-26"), "keeps its length");
+  assert.equal(workdaysBetween(b.start!, b.end!), workdaysBetween("2027-02-01", "2027-02-26"), "keeps its duration");
   assert.equal(apply(milestones, out, "milestones")[0].date, "2027-02-19", "milestone moved with its phase (5 working days)");
   assert.ok(out.patches.some((x) => x.id === "gb"), "the pushed phase's gate follows its new end");
   const refuse = setGateDate(phases, ix.gateByPhase, "ga", "2026-12-31");

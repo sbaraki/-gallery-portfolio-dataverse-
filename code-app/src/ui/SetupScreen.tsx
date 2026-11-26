@@ -17,7 +17,7 @@ import { ConfirmDialog, GalleryForm, KeyDateForm, LocationForm, RenameTemplateDi
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
 import { SpendingSettings } from "./SpendingSettings.tsx";
 
-/** A phase's usual length in plain words: "about 6 weeks", or days when it's shorter than a week. */
+/** A phase's usual duration in plain words: "about 6 weeks", or days when it's shorter than a week. */
 const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
 
 

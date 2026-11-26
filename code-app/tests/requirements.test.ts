@@ -93,6 +93,11 @@ test("waive needs a reason; reopen undoes it, back to what the checklist says", 
   assert.equal(after(waived, must(reopenRequirement(gate, waived, [chk("a", CheckStatus.Met)], who))).status, CriterionStatus.Met);
   assert.deepEqual(must(reopenRequirement(gate, req(), [])).patches, [], "not waived: nothing to do");
   refused(waiveRequirement(gate, req(CriterionStatus.Met), "x", "Chair", TODAY), /already settled/);
+  const legacy = req(CriterionStatus.Submitted, { submittedOn: "2026-11-20", submittedBy: "Sam" });
+  const lw = reqSet(must(waiveRequirement(gate, legacy, "covered", "Chair", TODAY)));
+  assert.equal(lw?.status, CriterionStatus.Waived);
+  assert.equal(lw?.submittedOn, undefined, "legacy submit stamp cleared when the row moves on");
+  assert.equal(lw?.submittedBy, undefined);
 });
 
 test("links are references: set, changed or cleared at any status until the gate is decided; must be web links", () => {

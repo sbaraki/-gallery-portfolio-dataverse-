@@ -2,7 +2,7 @@
  * Plan templates: a planner builds a project's phases, gates and requirements on the roadmap, then saves them as a
  * template; a new project can start from one. Pure, unit-tested (tests/templates.test.ts).
  *
- * A template keeps what is reusable and drops what belongs to one project: the phases (type, name, length in
+ * A template keeps what is reusable and drops what belongs to one project: the phases (type, name, duration in
  * working days), each gate's approver, its requirements' wording and description, and each requirement's acceptance
  * criteria. Dates, statuses, checks, submissions, decisions and evidence stay
  * with the project they came from. The plan is stored as JSON in the template row's `body` (muse_definition).
@@ -28,7 +28,7 @@ export interface TemplatePlan { phases: TemplatePhase[] }
 
 const MAX_DAYS = 2000;
 
-/** Read a template's plan. Tolerant: unknown phase types, repeated names and bad lengths are dropped or repaired,
+/** Read a template's plan. Tolerant: unknown phase types, repeated names and bad durations are dropped or repaired,
  *  and the phases come back in the canonical order of types (keeping their order within a type), so a hand-edited or
  *  older row still applies cleanly. A type may repeat: Design development as Concept, Refinement and Final. */
 export function readTemplate(t: Pick<PlanTemplate, "body">): TemplatePlan {
@@ -66,7 +66,7 @@ function uniqueSpecs(list: unknown[]): RequirementSpec[] {
 /** Version 2: requirements carry their description and acceptance criteria. readTemplate still reads version 1. */
 export const writeTemplate = (plan: TemplatePlan): string => JSON.stringify({ version: 2, phases: plan.phases });
 
-/** A project's plan as a template: its phases with their current lengths, each gate's approver and requirements. */
+/** A project's plan as a template: its phases with their current durations, each gate's approver and requirements. */
 export function templateFromProject(project: Project, data: Pick<Portfolio, "phases" | "gates" | "gateCriteria"> & Partial<Pick<Portfolio, "acceptanceCriteria">>): TemplatePlan {
   const phases = data.phases.filter((p) => p.projectId === project.id && p.type !== undefined && PHASE_ORDER.includes(p.type))
     .sort(byPhaseOrder);
@@ -98,7 +98,7 @@ export function describeTemplate(plan: TemplatePlan): string {
 /**
  * A template's phases dated for a new project, ready for createProject: fitted between the start and opening when
  * both are given, else planned back from the opening, else forward from the start (or the next working day) —
- * the same drafting rules as any plan, at the template's lengths.
+ * the same drafting rules as any plan, at the template's durations.
  */
 export function templateRows(plan: TemplatePlan, when: { start?: ISODay; opening?: ISODay; closing?: ISODay; today: ISODay }): PlanRow[] {
   const rank = (t: number) => PHASE_ORDER.indexOf(t);

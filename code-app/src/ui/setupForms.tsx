@@ -12,8 +12,9 @@ import {
   KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import {
-  addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl
+  addPhase, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl
 } from "../domain/setup.ts";
+import { fmtRange } from "../domain/dates.ts";
 import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
@@ -151,7 +152,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
 
 /* ---------------------------------------------------------------- templates */
 
-/** Save a project's plan (phases, lengths, approvers, requirements — not dates) as a new template or over one. */
+/** Save a project's plan (phases, durations, approvers, requirements — not dates) as a new template or over one. */
 export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; project: Project; onCancel(): void }) {
   const { data } = ctx;
   const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
@@ -356,6 +357,22 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
+      {/* One click sets both days: the start is the day picked or the first free one after the previous gate. */}
+      <Field label="Duration" hint={start && end ? fmtRange(start, end) : "Sets the start and end above; the days can still be picked by hand."}>
+        <div className="gp-chiprow" role="group" aria-label="Phase duration">
+          {DURATION_PRESETS.map((p) => {
+            const on = !!start && !!end && end === durationEnd(start, p);
+            return (
+              <button key={p.label} type="button" className={"gp-chip" + (on ? " is-selected" : "")} aria-pressed={on}
+                onClick={() => {
+                  const s = start || nextPhaseStart(project, data, type ?? initialType, ctx.today);
+                  setStart(s);
+                  setEnd(durationEnd(s, p));
+                }}>{p.label}</button>
+            );
+          })}
+        </div>
+      </Field>
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>

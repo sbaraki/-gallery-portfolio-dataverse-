@@ -74,6 +74,32 @@ test("a member change is traced to its project, however deep the record sits", a
   assert.ok(!mayApply("member", d, move, avery, "member"), "Avery can't move p1's request into p3");
 });
 
+test("members set reference links on requirement rows — and nothing else on them", async () => {
+  const { mayApply } = await import("../src/domain/access.ts");
+  const { normalizePortfolio } = await import("../src/domain/types.ts");
+  const d = normalizePortfolio({
+    projects: data.projects, projectMembers: members,
+    phases: [{ id: "ph1", name: "Ph", projectId: "p1" }],
+    gates: [{ id: "g1", name: "G", phaseId: "ph1", projectId: "p1" }],
+    gateCriteria: [{ id: "r1", name: "R", gateId: "g1", status: 0 }],
+    acceptanceCriteria: [{ id: "c1", name: "C", requirementId: "r1", sequence: 1, status: 0 }]
+  } as never);
+  const link = { patches: [{ collection: "gateCriteria" as const, id: "r1", set: { documentUrl: "https://x/y" }, prev: {} }], creates: [] };
+  const checkLink = { patches: [{ collection: "acceptanceCriteria" as const, id: "c1", set: { documentUrl: "https://x/y" }, prev: {} }], creates: [] };
+  const status = { patches: [{ collection: "acceptanceCriteria" as const, id: "c1", set: { status: 1 }, prev: {} }], creates: [] };
+  const mixed = { patches: [{ collection: "gateCriteria" as const, id: "r1", set: { documentUrl: "https://x/y", status: 1 }, prev: {} }], creates: [] };
+  const create = { patches: [], creates: [{ collection: "acceptanceCriteria" as const, record: { id: "c2", requirementId: "r1", name: "x", status: 0 } }] };
+  const del = { patches: [], creates: [], removes: [{ collection: "gateCriteria" as const, id: "r1" }] };
+  assert.ok(mayApply("member", d, link, avery, "member"), "link on a requirement of my project");
+  assert.ok(mayApply("member", d, checkLink, avery, "member"), "link on a checklist item of my project");
+  assert.ok(!mayApply("member", d, status, avery, "member"), "members can't confirm checklist items");
+  assert.ok(!mayApply("member", d, mixed, avery, "member"), "a link patch carrying other fields is refused");
+  assert.ok(!mayApply("member", d, create, avery, "member"), "members can't add checklist items");
+  assert.ok(!mayApply("member", d, del, avery, "member"), "members can't remove requirements");
+  assert.ok(mayApply("admin", d, status, avery, "admin"), "admins can");
+  assert.ok(!mayApply("member", d, link, { name: "Marcus Webb" }, "member"), "only on my own project");
+});
+
 test("removing someone from a team is an explicit delete", () => {
   assert.deepEqual(unassign(members[0]).removes, [{ collection: "projectMembers", id: "m1" }]);
 });

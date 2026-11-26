@@ -46,14 +46,8 @@ body { background: #faf9f8; }
   --gp-run: #7a5bb5;
   --gp-run-strong: #5e4389; /* text-only violet: 6.5:1 on white */
   --gp-run-soft: rgba(122, 91, 181, 0.26);
-  /* Chart states, each a clear step from the next: done (warm grey) · underway (blue) · late (amber) · locked (hatched).
-     Done is the org's Pantone 409 (4.25:1 on white): finished work carries the brand; meaning stays with Fluent. */
+  /* Done phases are the org's Pantone 409 (4.25:1 on white); every other phase takes its type's hue (see .gp-hue-*). */
   --gp-done: #857874;
-  --gp-hatch: #918682; /* 409 at 90%: the locked bar's stripes, a touch lighter than its ring */
-  /* Locked phases: faint stripes and a soft ring, so "can't start yet" reads without outshouting the work in hand.
-     The lock icon (on the bar and by the name) carries the meaning; the stripes only hint at it. */
-  --gp-lock-stripes: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-hatch) 45%, transparent) 0 1.5px, transparent 1.5px 6px);
-  --gp-lock-ring: color-mix(in srgb, var(--gp-hatch) 75%, transparent);
   /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
   --gp-outline: 340px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
@@ -192,6 +186,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-chip.is-due-soon { border-color: var(--colorStatusWarningBorder1); background: var(--gp-warn-bg); }
 .gp-chip-name { font-weight: 600; color: var(--gp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .gp-chip .gp-card-when { margin-left: 0; }
+/* A wrapping row of chips inside a form (phase durations on Add phase). */
+.gp-chiprow { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Toolbar groups: view controls, then edits; a hairline keeps them apart. */
 .gp-toolgroup { display: flex; align-items: center; gap: 4px; }
@@ -1256,7 +1252,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* Windows High Contrast (forced colours): the browser repaints backgrounds as Canvas, which would erase every bar,
    meter and mark on the chart. Data marks keep their own colours; selection, focus and pills use system colours. */
 @media (forced-colors: active) {
-  .gp-phasebar, .gp-seg, .gp-run, .gp-seg-run, .gp-mile, .gp-msmark, .gp-gatemark, .gp-critbar, .gp-meter,
+  .gp-phasebar, .gp-seg, .gp-phasemark, .gp-run, .gp-seg-run, .gp-mile, .gp-msmark, .gp-gatemark, .gp-critbar, .gp-meter,
   .gp-overrun, .gp-baseline, .gp-ghost, .gp-today, .gp-today-flag, .gp-kd-head, .gp-kd-band, .gp-kd-chip, .gp-key-bar, .gp-key-kd,
   .gp-dot, .gp-swatch, .gp-swatchbtn, .gp-run-swatch, .gp-plan-step, .gp-ms-mark, .gp-trail li, .gp-draw-band {
     forced-color-adjust: none;

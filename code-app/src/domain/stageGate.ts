@@ -373,7 +373,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
 }
 
 /** The day `n` workdays strictly after `d` — no rollForward first, so a weekend `d` isn't inflated
- *  by a day (the forecast keeps the phase's exact length even when its recorded end is a weekend). */
+ *  by a day (the forecast keeps the phase's exact duration even when its recorded end is a weekend). */
 function shiftAfter(d: ISODay, n: number): ISODay {
   let x = d;
   for (let i = 0; i < n;) { x = addDays(x, 1); if (isWorkday(x)) i++; }
@@ -415,7 +415,7 @@ const boundaryOf = (p: Phase, g: Gate | undefined): ISODay | undefined =>
   g && isGateOpen(g) ? (g.decisionDate ?? g.due ?? p.end) : (g?.due ?? p.end);
 
 /** Push the phases after `from` forward so each starts the working day after the boundary before it, each keeping
- *  its length (push-forward only: slack absorbs a move). Milestones and gate overrides move by the same days. */
+ *  its duration (push-forward only: slack absorbs a move). Milestones and gate overrides move by the same days. */
 function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined, gateByPhase: Map<string, Gate>,
   milestones: Milestone[], patches: Patch[], summary: string[]) {
   for (let j = from + 1; j < ordered.length && boundary; j++) {
@@ -445,7 +445,7 @@ function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined,
 
 /**
  * Move a phase to new dates. Its gate follows the phase's last day unless it was set on another day; later phases are
- * pushed forward just enough to start the working day after the gate before them, each keeping its length.
+ * pushed forward just enough to start the working day after the gate before them, each keeping its duration.
  */
 export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>, phaseId: string, start: ISODay, end: ISODay,
   milestones: Milestone[] = []): Outcome {

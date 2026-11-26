@@ -4,7 +4,7 @@
  * Two roles, decided by Dataverse security roles (schema/security.json), not by the app:
  * - Admin: manages sites, galleries, projects, schedules, gates, budgets, spending approvals and assignments.
  * - Member: sees everything; does the work on projects they are assigned to: RAID items, spending requests,
- *   expenses against approved requests, ticking milestones.
+ *   expenses against approved requests, ticking milestones, reference links on gate requirements and checklist items.
  *
  * Assignment is the `muse_projectmembers` table: one row per person per project. Everyone on a team is simply a
  * team member: there is no lead or other designation.
@@ -83,10 +83,21 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
   return { projects, other };
 }
 
+/** Collections a member may touch only on these fields: the requirement and checklist rows. Members set reference
+ *  links on them and nothing else — status, notes and shaping stay admin-only (the Dataverse role grants the tables
+ *  Write, so this app-level check keeps member changes to the same shape). */
+const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"], acceptanceCriteria: ["documentUrl"] };
+
 /** May this person make this change? Admin changes need an admin; project work needs the project. */
 export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "patches" | "creates" | "removes">, me: Me, need: "admin" | "member"): boolean {
   if (role === "admin") return true;
   if (need === "admin") return false;
+  for (const p of change.patches) {
+    const fields = MEMBER_LINK_ONLY[p.collection];
+    if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;
+  }
+  if (change.creates.some((c) => MEMBER_LINK_ONLY[c.collection])) return false;
+  if ((change.removes ?? []).some((r) => MEMBER_LINK_ONLY[r.collection])) return false;
   const { projects, other } = projectsTouched(data, change);
   return !other && projects.size > 0 && [...projects].every((p) => canWorkOn(role, data, p, me));
 }

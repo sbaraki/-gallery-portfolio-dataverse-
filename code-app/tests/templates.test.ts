@@ -20,7 +20,7 @@ const refused = (o: Outcome, re: RegExp) => { assert.equal(o.ok, false); assert.
 /** A requirement with no acceptance criteria, as a version 1 template's string reads. */
 const req = (name: string) => ({ name, criteria: [] as string[] });
 
-test("template from a project: phases in order with lengths, approvers and requirements in order; no dates", () => {
+test("template from a project: phases in order with durations, approvers and requirements in order; no dates", () => {
   const project = data.projects.find((p) => data.gateCriteria.some((c) => data.gates.some((g) => g.id === c.gateId && g.projectId === p.id)))!;
   const plan = templateFromProject(project, data);
   const phases = data.phases.filter((p) => p.projectId === project.id);
@@ -45,14 +45,14 @@ test("read template: tolerant of bad rows, repeated names, order and junk; a typ
     { type: PhaseType.Deinstall, requirements: ["ignored: no gate"], approver: "x" }
   ] }) });
   assert.deepEqual(plan.phases.map((p) => p.name), ["Idea development", "Second idea", "Design", "Deinstall"], "a repeated name is dropped; a repeated type is kept");
-  assert.equal(plan.phases[0].days, 20, "a bad length falls back to the usual one");
+  assert.equal(plan.phases[0].days, 20, "a bad duration falls back to the usual one");
   assert.equal(plan.phases[0].approver, "Board");
   assert.deepEqual(plan.phases[2], { type: PhaseType.DesignDevelopment, name: "Design", days: 12, approver: undefined, requirements: [req("A"), req("B")] });
   assert.deepEqual(plan.phases[3].requirements, []);
   assert.equal(plan.phases[3].approver, undefined);
 });
 
-test("template rows: dated at the template's lengths, carrying approver and requirements into the new project", () => {
+test("template rows: dated at the template's durations, carrying approver and requirements into the new project", () => {
   const plan = readTemplate({ body: writeTemplate({ phases: [
     { type: PhaseType.IdeaDevelopment, name: "Concept", days: 10, approver: "Board", requirements: [req("Brief agreed")] },
     { type: PhaseType.Implementation, name: "Build", days: 15, requirements: [req("Snag list clear"), req("Insurance signed")] }

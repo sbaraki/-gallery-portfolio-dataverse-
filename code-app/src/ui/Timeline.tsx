@@ -563,7 +563,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
 
 /**
  * An empty stretch of a row to draw a phase on, Gantt-style: press and drag across the days it should take, or
- * click to place it at its usual length from that day. Escape cancels a drag. The rules decide whether it fits.
+ * click to place it at its usual duration from that day. Escape cancels a drag. The rules decide whether it fits.
  */
 function DrawSurface({ scale, onDraw }: { scale: Scale; onDraw(start: ISODay, end?: ISODay): void }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -631,7 +631,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   const shift = useShift(api, ["ph:" + pl.phase.id, pl.gate ? "gate:" + pl.gate.id : "", ...pl.milestones.map((m) => "ms:" + m.milestone.id)]);
   const end = barEnd(pl);
   if (!pl.forecastStart || !end) {
-    // An undated phase is drawn like a missing one: drag its dates, or click for its usual length.
+    // An undated phase is drawn like a missing one: drag its dates, or click for its usual duration.
     if (!api || (pl.gate && pl.assessment?.open)) return null;
     const ph = pl.phase;
     return <DrawSurface scale={scale} onDraw={(a, b) => {

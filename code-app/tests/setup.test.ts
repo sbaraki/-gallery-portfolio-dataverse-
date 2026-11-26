@@ -6,7 +6,7 @@ import { CriterionStatus, GateStatus, KeyDateType, PhaseType, ProjectType, Recor
 import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
-  addCriterion, addPhase, subPhaseOf, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, moveCriterion, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
+  addCriterion, addPhase, addPhaseByDuration, subPhaseOf, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, DURATION_PRESETS, durationEnd, moveCriterion, nextPhaseStart, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
   clearBaseline, hasBaseline, removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
@@ -201,7 +201,7 @@ test("split phases: Design development as Concept, Refinement and Final, each ga
   assert.deepEqual(prog.warnings.filter((w) => !/opening/.test(w)), [], "no shared steps or misplaced phases");
 });
 
-test("place phase on the roadmap: a click gets the usual length after the previous gate; a drag is taken as drawn", () => {
+test("place phase on the roadmap: a click gets the usual duration after the previous gate; a drag is taken as drawn", () => {
   const base = applyTo(data, must(createProject({ name: "Drawn", galleryId: "gal-408", type: ProjectType.Traveller }, [], data, newId)));
   const prj = base.projects.find((p) => p.name === "Drawn")!;
   const first = must(placePhase(prj, base, PhaseType.IdeaDevelopment, "2027-01-02", undefined, newId));
@@ -221,6 +221,47 @@ test("place phase on the roadmap: a click gets the usual length after the previo
   const gated = must(placePhase(prj, withApprover, PhaseType.ContentDevelopment, "2027-03-01", undefined, newId));
   assert.equal(gated.creates.find((x) => x.collection === "gates")!.record.forum, "Board");
   assert.equal(gated.creates.filter((x) => x.collection === "gateCriteria").length, 0);
+});
+
+test("phase durations: weeks are working weeks, months are calendar months rolled back onto a working day", () => {
+  // 2027-01-04 is a Monday: 4 weeks is 20 working days, ending Friday 2027-01-29.
+  assert.equal(durationEnd("2027-01-04", { weeks: 4 }), "2027-01-29");
+  assert.equal(workdaysBetween("2027-01-04", durationEnd("2027-01-04", { weeks: 4 })) + 1, 20);
+  assert.equal(durationEnd("2027-01-04", { weeks: 2 }), "2027-01-15");
+  // Calendar months keep the day when they can: 4 months from Thu 2026-11-19 is Fri 2027-03-19.
+  assert.equal(durationEnd("2026-11-19", { months: 4 }), "2027-03-19");
+  // A month landing on a weekend rolls back to the Friday, so the gate never sits on a weekend.
+  assert.equal(durationEnd("2027-01-04", { months: 3 }), "2027-04-02", "2027-04-04 is a Sunday");
+  assert.equal(durationEnd("2027-01-30", { months: 1 }), "2027-02-26", "2027-02-28 is a Sunday");
+  // Month-end clamping: May 31 + 2 months is Jul 31, a Saturday, rolls back to Jul 30.
+  assert.equal(durationEnd("2027-05-31", { months: 2 }), "2027-07-30");
+  assert.equal(durationEnd("2027-01-04", {}), "2027-01-04", "no duration: the day itself");
+  for (const p of DURATION_PRESETS) {
+    const e = durationEnd("2027-01-04", p);
+    assert.ok(e >= "2027-01-04" && isWorkday(e), `${p.label} ends on a working day on or after the start`);
+  }
+});
+
+test("add phase by duration: one click lands after the previous gate, for the duration picked; refusals stay", () => {
+  const base = applyTo(data, must(createProject({ name: "Durations", galleryId: "gal-408", type: ProjectType.Traveller }, [], data, newId)));
+  const prj = base.projects.find((p) => p.name === "Durations")!;
+  // No phases yet: the default start is the next working day.
+  assert.equal(nextPhaseStart(prj, base, PhaseType.DesignDevelopment, TODAY), "2026-11-19");
+  // "4 months" on an empty project: Thu 2026-11-19 to Fri 2027-03-19, with its gate on the last day.
+  const concept = must(addPhaseByDuration(prj, base, { type: PhaseType.DesignDevelopment, name: "Concept", duration: { months: 4 }, today: TODAY }, newId));
+  const ph = concept.creates[0].record as unknown as { start: string; end: string };
+  assert.deepEqual([ph.start, ph.end], ["2026-11-19", "2027-03-19"]);
+  const gate = concept.creates.find((x) => x.collection === "gates")!.record as unknown as { due: string };
+  assert.equal(gate.due, ph.end);
+  assert.match(concept.summary[0], /Concept added to Durations, with its gate/);
+  // With a phase down, the next one starts the working day after its gate.
+  const next = applyTo(base, concept);
+  assert.equal(nextPhaseStart(prj, next, PhaseType.Implementation, TODAY), nextWorkday("2027-03-19"));
+  // "4 weeks" from a picked start: 20 working days from Mon 2027-03-22.
+  const impl = must(addPhaseByDuration(prj, next, { type: PhaseType.Implementation, duration: { weeks: 4 }, today: TODAY, start: "2027-03-22" }, newId));
+  assert.deepEqual([(impl.creates[0].record as unknown as { start: string }).start, (impl.creates[0].record as unknown as { end: string }).end], ["2027-03-22", "2027-04-16"]);
+  // A duration that would run into the next dated phase is refused, like a hand-drawn overlap.
+  refused(addPhaseByDuration(prj, next, { type: PhaseType.ContentDevelopment, duration: { months: 6 }, today: TODAY, start: "2027-01-04" }, newId), /must end before Concept starts/);
 });
 
 test("remove phase and criteria edits respect the decision record", () => {

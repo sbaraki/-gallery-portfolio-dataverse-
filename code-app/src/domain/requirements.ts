@@ -161,7 +161,10 @@ export function waiveRequirement(gate: Gate, r: GateRequirement, reason: string,
   if (isSettled(r)) return no(`${r.name} is already settled.`);
   const why = reason.trim();
   if (!why) return no("Say why it is waived.");
-  return ok([patch(r, { status: CriterionStatus.Waived, reviewedOn: today, reviewedBy: by || undefined, evidence: why })], [], [`${r.name} waived.`]);
+  const set: Partial<GateRequirement> = { status: CriterionStatus.Waived, reviewedOn: today, reviewedBy: by || undefined, evidence: why };
+  // A legacy Submitted row moves on: its submit stamps go with it, as toStatus does (docs/schema.md).
+  if (r.status === CriterionStatus.Submitted) { set.submittedOn = undefined; set.submittedBy = undefined; }
+  return ok([patch(r, set)], [], [`${r.name} waived.`]);
 }
 
 /** Undo a waiver: the requirement goes back to what its checklist says (Open without one). */
