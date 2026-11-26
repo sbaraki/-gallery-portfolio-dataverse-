@@ -60,7 +60,9 @@ and each phase's gate sits on its last day by default (admins may set another da
 **Permanent** projects skip the run: their last gate **is** the opening milestone. The roadmap
 shows this spine: site → gallery (group) → project (expandable programme lane) → phase and run
 rows; `code-app/src/domain/stageGate.ts` enforces the ladder, and opening risk reads the last
-gated phase so a post-run deinstall can never threaten an opening.
+gated phase so a post-run deinstall can never threaten an opening. The grouping (site → gallery) is
+fixed; the order within it is the viewer's choice — planned start (the default) or public opening,
+undated last — remembered per browser (`code-app/src/domain/roadmap.ts`).
 
 Planners build the structure in the app, not in Dataverse forms: **New project** drafts the phase plan from the
 opening (or start) and creates the project, phases, gates and starting exit criteria in one change; the project's

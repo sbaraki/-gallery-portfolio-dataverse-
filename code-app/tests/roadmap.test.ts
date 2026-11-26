@@ -206,6 +206,39 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
   assert.equal(byProject.total, all.total, "the total still counts the whole portfolio");
 });
 
+test("sort: projects and their galleries follow the chosen order; the grouping never changes", () => {
+  const ids = (m: ReturnType<typeof buildModel>) => m.rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
+  // The default is the timeline sort: an explicit "timeline" reads the same.
+  const def = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
+  assert.deepEqual(ids(def), ids(buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "timeline" })));
+  // Opening: sites stay (East Wing, Main Building, North Annex); within each, galleries and projects by opening.
+  const op = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "opening" });
+  assert.deepEqual(ids(op), ["prj-e214", "prj-e308", "prj-205", "prj-408", "prj-sga", "prj-vis"],
+    "East Wing (Oct 3, Dec 12), Main Building (Oct 17, Feb 12), North Annex (Jan 23, Jun 12)");
+  for (const m of [def, op]) {
+    const galOrder = m.rows.flatMap((r) => (r.kind === "project" ? [r.gallery.id] : []));
+    assert.ok(galOrder.every((id, i) => galOrder.indexOf(id) === i || galOrder[i - 1] === id), "a gallery's projects stay together");
+    assert.ok(m.rows.some((r) => r.kind === "location"), "the outline still groups by site");
+  }
+});
+
+test("sort: within a gallery, opening follows the public date; a project without one sorts last", () => {
+  const pf = normalizePortfolio({
+    locations: [{ id: "L", name: "Main" }],
+    galleries: [{ id: "G", name: "Gallery", locationId: "L" }],
+    projects: [
+      { id: "late", name: "Starts first, opens last", galleryId: "G", type: ProjectType.Traveller, start: "2026-01-01", opening: "2027-09-01" },
+      { id: "early", name: "Starts last, opens first", galleryId: "G", type: ProjectType.Traveller, start: "2026-06-01", opening: "2026-07-01" },
+      { id: "undated", name: "No opening yet", galleryId: "G", type: ProjectType.Traveller, start: "2026-03-01" }
+    ],
+    phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
+  } as never);
+  const ids = (sort?: "timeline" | "opening") => buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
+    .rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
+  assert.deepEqual(ids(), ["late", "undated", "early"], "timeline: by planned start");
+  assert.deepEqual(ids("opening"), ["early", "late", "undated"], "opening: by public date, the undated project last");
+});
+
 test("the project type, not its dates, decides run vs milestone", () => {
   const pf = normalizePortfolio({
     locations: [{ id: "L", name: "Main" }],

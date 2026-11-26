@@ -1,6 +1,6 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, MessageBar, MessageBarBody, ToggleButton, Tooltip
+  Button, Dropdown, MessageBar, MessageBarBody, Option, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, CalendarStar20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, TextDensity20Regular, ZoomIn20Regular, ZoomOut20Regular
@@ -8,7 +8,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
-import { buildModel, filterOptions, filterPortfolio, isFiltered, type Zoom } from "../domain/roadmap.ts";
+import { buildModel, filterOptions, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus } from "../domain/choices.ts";
@@ -55,6 +55,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
   const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
   const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
+  // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
+  const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
+  const changeSort = useCallback((s: SortOrder) => { setSortOrder(s); rememberSort(s); }, []);
   // The project column's width: the viewer's own (remembered per browser) on wide screens, the stylesheet's otherwise.
   const [outlinePref, setOutlinePref] = useState<number | undefined>(initialOutline);
   const outline = wide ? outlinePref : undefined;
@@ -74,8 +77,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return () => ro.disconnect();
   }, [outline, active]);
 
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, minWidth: chartWidth }),
-    [data, today, zoom, collapsed, expanded, filter, chartWidth, canEdit]);
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
+    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth, canEdit]);
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
@@ -191,6 +194,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                   onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
               </Tooltip>
             </div>
+            {/* Order: how the projects sort inside their galleries. The grouping (site → gallery) is fixed. */}
+            <Dropdown size="small" className="gp-filter" listbox={{ className: "gp-filter-list" }} aria-label="Sort projects by"
+              value={SORT_LABEL[sortOrder]}
+              button={{ children: <span className="gp-filter-value" title={SORT_LABEL[sortOrder]}>{SORT_LABEL[sortOrder]}</span> }}
+              selectedOptions={[sortOrder]} onOptionSelect={(_, d) => changeSort(d.optionValue as SortOrder)}>
+              <Option value="timeline" text="Timeline">Timeline</Option>
+              <Option value="opening" text="Opening date">Opening date</Option>
+            </Dropdown>
             <Tooltip content={allExpanded ? "Collapse all" : "Expand all"} relationship="label">
               <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
                 onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
@@ -257,6 +268,7 @@ function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection):
 
 const ZOOMS: Zoom[] = ["day", "week", "month", "quarter", "year"];
 const ZOOM_LABEL: Record<Zoom, string> = { day: "Days", week: "Weeks", month: "Months", quarter: "Quarters", year: "Years" };
+const SORT_LABEL: Record<SortOrder, string> = { timeline: "Timeline", opening: "Opening date" };
 
 /* The decisions strip remembers being collapsed per browser (a viewer convenience, not shared state). Until the
    viewer chooses, it starts collapsed on short screens, where the cards would leave the timeline a few rows. */
@@ -301,4 +313,13 @@ function initialDense(): boolean {
 }
 function rememberDense(compact: boolean) {
   try { if (compact) localStorage.setItem(DENSE_KEY, "compact"); else localStorage.removeItem(DENSE_KEY); } catch { /* not remembered */ }
+}
+
+/* The projects' order inside their galleries, remembered per browser once the viewer chooses; Timeline is the default. */
+const SORT_ORDER_KEY = "gp.roadmapSort";
+function initialSort(): SortOrder {
+  try { return localStorage.getItem(SORT_ORDER_KEY) === "opening" ? "opening" : "timeline"; } catch { return "timeline"; }
+}
+function rememberSort(sort: SortOrder) {
+  try { if (sort === "opening") localStorage.setItem(SORT_ORDER_KEY, sort); else localStorage.removeItem(SORT_ORDER_KEY); } catch { /* not remembered */ }
 }

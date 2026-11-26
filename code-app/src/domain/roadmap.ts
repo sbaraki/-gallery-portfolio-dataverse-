@@ -217,6 +217,11 @@ export type Row =
 /** Drill-down filter: a site, a gallery, a project. Each narrows the next; an unset level shows everything. */
 export interface RoadmapFilter { site?: string; gallery?: string; project?: string }
 
+/** How the roadmap orders projects inside their gallery — and the galleries, by their first project. The
+ *  site → gallery grouping is the roadmap's shape either way; only the order within it follows the viewer.
+ *  `timeline` (the default) follows the planned start; `opening` follows the public opening, undated last. */
+export type SortOrder = "timeline" | "opening";
+
 /** `hint` tells look-alike options apart: a gallery's site while every site is listed. */
 export interface FilterOption { id: string; name: string; hint?: string }
 
@@ -312,7 +317,7 @@ export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> 
  * The roadmap's rows. An expanded project lists its phases in order, then its public run (or opening), then
  * Deinstall — which follows the run. Phases are added from the project page, not here.
  */
-export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; minWidth?: number }): Model {
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; sort?: SortOrder; minWidth?: number }): Model {
   const ix = indexPortfolio(data);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
@@ -330,19 +335,23 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   const rows: Row[] = [];
   const dates: ISODay[] = [opts.today];
   let shown = 0;
+  // The order the viewer chose: "9999" sorts after every ISO day, so a project without an opening sits last.
+  const sortKey = opts.sort === "opening" ? (p: Programme) => p.project.opening ?? "9999" : (p: Programme) => p.start ?? "";
+  const byKey = (a: Programme, b: Programme) => sortKey(a).localeCompare(sortKey(b)) || a.project.name.localeCompare(b.project.name);
   const sites = [...data.locations].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name));
   for (const site of sites) {
     const galleries = data.galleries.filter((g) => g.locationId === site.id)
       .map((g) => ({ gallery: g, projects: data.projects.filter((x) => x.galleryId === g.id).map((x) => byProject.get(x.id)!).filter(Boolean).filter(matches) }))
-      .filter((entry) => entry.projects.length > 0)
-      .sort((a, b) => (a.projects[0]?.start ?? "").localeCompare(b.projects[0]?.start ?? ""));
+      .filter((entry) => entry.projects.length > 0);
+    // Projects in the chosen order, then the galleries by their first project; the grouping never changes.
+    for (const entry of galleries) entry.projects.sort(byKey);
+    galleries.sort((a, b) => byKey(a.projects[0], b.projects[0]) || a.gallery.name.localeCompare(b.gallery.name));
     if (!galleries.length) continue;
     // With a site chosen the filter already names it: no header row, and nothing to fold.
     if (!f.site) rows.push({ kind: "location", key: "loc:" + site.id, location: site, projects: galleries.reduce((s, g) => s + g.projects.length, 0) });
     if (!f.site && opts.collapsed.has(site.id)) { shown += galleries.reduce((s, g) => s + g.projects.length, 0); continue; }
     for (const entry of galleries) {
       const g = entry.gallery;
-      entry.projects.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.project.name.localeCompare(b.project.name));
       // No row of its own: projects stay grouped by gallery, and each names its gallery beside its title.
       for (const programme of entry.projects) {
         shown++;
