@@ -1,4 +1,4 @@
-/** "Next gates": every project's current gate as a card, overdue and on-hold first — the roadmap's agenda, however
+/** "Upcoming gates": every project's current gate as a card, overdue and on-hold first — the roadmap's agenda, however
  *  far off.
  *  Collapsible to one line of chips (same gates, same order, still one click to the gate) so the timeline keeps the
  *  room on a laptop screen. */
@@ -19,11 +19,11 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
   if (!items.length) return null;
   const isSel = (id: string) => selection?.type === "gate" && selection.id === id;
   return (
-    <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label="Next gates">
+    <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label="Upcoming gates">
       <h2 className="gp-strip-title">
         <button className="gp-strip-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={onToggle}>
           {collapsed ? <ChevronRight16Regular /> : <ChevronDown16Regular />}
-          Next gates <span>{items.length}</span>
+          Upcoming gates <span>{items.length}</span>
         </button>
       </h2>
       {collapsed ? (

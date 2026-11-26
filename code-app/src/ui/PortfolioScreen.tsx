@@ -175,7 +175,7 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
           <Table size="small" aria-label="Projects" className="gp-table gp-table-flat">
             <TableHeader><TableRow>
               {head("name", "Project")}
-              {head("gate", "Next gate", "gp-col-gate gp-wide-only")}
+              {head("gate", "Upcoming gate", "gp-col-gate gp-wide-only")}
               {head("opening", "Opens", "gp-col-m")}
               {head("budget", "Budget", "gp-col-s gp-num")}
               {head("committed", "Committed", "gp-col-s gp-num")}
@@ -213,7 +213,7 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
           <Table size="small" aria-label="Sites and their galleries" className="gp-table gp-table-flat">
             <TableHeader><TableRow>
               {head("name", "Site / gallery")}
-              {head("gate", "Next gate", "gp-col-gate gp-wide-only")}
+              {head("gate", "Upcoming gate", "gp-col-gate gp-wide-only")}
               {head("opening", "Opens", "gp-col-m")}
               {head("budget", "Budget", "gp-col-s gp-num")}
               {head("committed", "Committed", "gp-col-s gp-num")}
