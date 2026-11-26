@@ -190,7 +190,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             </Tooltip>
             {canEdit && (compact
               ? <Tooltip content="New project" relationship="label"><Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
-              : <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>)}
+              : <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>)}
           </div>
         </div>
         {ctx.save.kind === "error" && (
