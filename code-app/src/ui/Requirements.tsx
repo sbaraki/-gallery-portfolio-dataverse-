@@ -48,7 +48,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
   };
   return (
     <div className="gp-reqs">
-      {!criteria.length && <p className="gp-reqs-empty">None.</p>}
+      {!criteria.length && <p className="gp-reqs-empty">No requirements.</p>}
       {criteria.length > 0 && (
         <ul className="gp-req-list">
           {criteria.map((c, i) => (
@@ -135,7 +135,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
             onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
           {editable && (
             <MoreMenu what={r.name}>
-              {act.mark && status === CriterionStatus.Met && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, markRequirement(gate, r, checks, false, who))}>Mark open</MenuItem>}
+              {act.mark && status === CriterionStatus.Met && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, markRequirement(gate, r, checks, false, who))}>Mark incomplete</MenuItem>}
               {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setMode({ kind: "waive", text: "" })}>Waive</MenuItem>}
               {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, checks, who))}>Reopen</MenuItem>}
               {(act.waive || act.reopen || (act.mark && status === CriterionStatus.Met)) && <MenuDivider />}
@@ -160,7 +160,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
 }
 
 const FORM = {
-  waive: { label: "Why waive it?", button: "Waive" },
+  waive: { label: "Reason for waiving", button: "Waive" },
   describe: { label: "Description", button: "Save" }
 } as const;
 
@@ -190,13 +190,13 @@ function RefLink({ url, what, canEdit, label, onSave }: { url?: string; what: st
 
 function LinkForm({ initial, what, onSave, onCancel }: { initial: string; what: string; onSave(url: string): void; onCancel(): void }) {
   return (
-    <InlineText initial={initial} label={`Document link for ${what}`} placeholder="https://…" optional
+    <InlineText initial={initial} label={`Document link for ${what}`} optional
       onSave={(t) => onSave(t)} onCancel={onCancel} />
   );
 }
 
 const DocChip = ({ url }: { url: string }) => (
-  <a className="gp-req-doc" href={url} target="_blank" rel="noreferrer" title={url}>
+  <a className="gp-req-doc" href={url} target="_blank" rel="noreferrer">
     <Document16Regular aria-hidden="true" />{docName(url)}
   </a>
 );
@@ -235,7 +235,7 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
   const edit = (c: AcceptanceCriterion, field: "name" | "note") => {
     const box = (
       <InlineText initial={field === "name" ? c.name : c.note ?? ""} label={field === "name" ? "Checklist item" : `Note on ${c.name}`}
-        placeholder={field === "note" ? "What's missing" : undefined} optional={field === "note"}
+        optional={field === "note"}
         onSave={(t) => saveEdit(c, t)} onCancel={() => setEditing(undefined)} />
     );
     return field === "name" ? <span className="gp-check-main">{box}</span> : box;

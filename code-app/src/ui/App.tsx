@@ -151,9 +151,7 @@ export function App({ source }: { source: Source }) {
         <Logo className="gp-logo" />
         <span className="gp-appname">Exhibitions Roadmap</span>
         {isDev && (
-          <Tooltip content="Test environment: changes never reach the live app." relationship="description">
-            <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
-          </Tooltip>
+          <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
         )}
       </div>
       <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
@@ -162,15 +160,11 @@ export function App({ source }: { source: Source }) {
         <Tab value="portfolio">Portfolio</Tab>
       </TabList>
       <div className="gp-header-end">
-        <Tooltip content={source.badge.title} relationship="description">
-          <Badge appearance="tint" color={source.kind === "dataverse" ? "success" : "informative"}>{source.badge.label}</Badge>
-        </Tooltip>
+        <Badge appearance="tint" color={source.kind === "dataverse" ? "success" : "informative"}>{source.badge.label}</Badge>
         {source.kind === "sample" ? (
-          <Tooltip content="Switch view" relationship="description">
-            <ToggleButton size="small" appearance="subtle" checked={role === "member"} onClick={() => setRole(role === "admin" ? "member" : "admin")}>
-              {role === "admin" ? "Admin" : "Member"} view
-            </ToggleButton>
-          </Tooltip>
+          <ToggleButton size="small" appearance="subtle" checked={role === "member"} onClick={() => setRole(role === "admin" ? "member" : "admin")}>
+            {role === "admin" ? "Admin" : "Member"}<span className="gp-hide-xs">&nbsp;view</span>
+          </ToggleButton>
         ) : <span className="gp-user">{user ?? ""}{role === "admin" ? " · Admin" : ""}</span>}
         <Tooltip content="Settings" relationship="label">
           <Button appearance={route.view === "settings" ? "secondary" : "subtle"} icon={<Settings20Regular />}

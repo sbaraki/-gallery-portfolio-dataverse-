@@ -74,7 +74,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 ## Project page and portfolio
 
 - **Project** (opens over the roadmap or the portfolio, `?project=<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
-  health, **Edit details** for admins (name, gallery, kind, status, budget, progress, opening/closing; delete a project
+  health, **Edit project** for admins (name, gallery, kind, status, budget, progress, opening/closing; delete a project
   with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
   (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what
   the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
@@ -95,7 +95,7 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   in `src/domain/roadmap.ts`.
 - **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
   next opening), then **projects** first (opening, money, RAID and health; every column sorts), **galleries** second (next gate and
-  stage, opening, budget, RAID, health; every column sorts), and the approvals queue (Director first) beside RAID —
+  stage, opening, budget, RAID, health; every column sorts), and one full-width panel with an Approvals tab and a RAID tab —
   both lists share one row shape: label and owner, title, context | the figure that matters (amount, due date) | actions.
 - **Settings → Key dates** (same page): closures, holidays and special days — a name, a type and a day or span.
   They appear as shaded bands down the roadmap timeline with a strip on the axis (hover for the name); admins add,

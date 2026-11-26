@@ -204,7 +204,7 @@ chart greys are the app's own values, set in `styles.css`.
   segments. Fill only; never text.
 - **Marigold Ink** (`colors.marigold-ink`): amber as text (due soon, float, late labels); 6.1:1 on white.
 - **Hold Red** (`colors.hold-red`, wash `colors.hold-red-wash`): on hold, recycled and overdue gates, not-met
-  criteria, opening risk (a red ring on the run), overspend, the danger button.
+  criteria, opening risk (the run's first days hatched red up to the date the work is ready), overspend, the danger button.
 
 ### Neutral
 - **Ink** (`colors.ink`): primary text, names, figures.
@@ -212,8 +212,9 @@ chart greys are the app's own values, set in `styles.css`.
 - **Ink Muted** (`colors.ink-muted`): metadata, dates, table headers, locked phase names; 7:1 on white (Fluent's
   Foreground3 is 5.4:1 and read as faint, so the app sets its own).
 - **Surface** (`colors.surface`): panels, cards, the timeline, the header.
-- **Page** (`colors.page`, `#f0f0f0`, Fluent Background4): behind every screen, the roadmap included, and the
-  site-group rows: a clear step under the white panels.
+- **Page** (`colors.page`, `#f5f5f5`, Fluent Background3): behind every screen, the roadmap included: a light step
+  under the white panels.
+- **Band** (`colors.band`, `#f0f0f0`, Fluent Background4): the roadmap's site-group rows.
 - **Canvas** (`colors.canvas`): reserved; no longer the app background.
 - **Hover** (`colors.hover`): the hover tint on rows, cards, chips and list buttons.
 - **Subtle** (`colors.subtle`): neutral pills, meter and criteria tracks, closed or settled pills; visibly off the
@@ -238,7 +239,9 @@ Fluent carries everything that means something: current and actionable (blue), s
 never a state, and Fluent's brand ramp stays blue. No mammoth on records.
 
 **The One Warm Note Rule.** Gallery Amethyst marks the public run and its opening/closing milestones only. It never
-decorates, never means "selected", never appears on a button.
+decorates, never means "selected", never appears on a button. Opening dates as figures count as the opening: the
+project modal's countdown and the Portfolio's Next opening tile set their figure in Gallery Amethyst Ink (red, with the
+ready date, when the work is forecast to finish after opening day).
 
 **The Text-Safe Ink Rule.** Amber and violet have separate text inks (Marigold Ink, Gallery Amethyst Ink). The fill
 tones are never used for text.
@@ -259,7 +262,13 @@ part of Microsoft 365, not a product with its own voice.
   page's peak at 40px/48px. Units in a 15px secondary-ink `small`; dates at 28px.
 - **Screen title** (600, 20px/28px): the Roadmap toolbar title and every modal title (18px/24px on a phone).
 - **Panel title** (600, 16px/22px): panel and table-tools headings; 15px for page subtitles.
-- **Row name** (600, 14px): project and decision-card names; section headings inside a record modal.
+- **Verdict** (the record modal's headline band): state 600 20px/28px in its state's ink, the when beside it at 14px
+  secondary ink, the reason at 14px/20px (60ch), and the figure in the KPI face (600 32px/36px, tabular; the
+  denominator 20px 400) with a 12px unit under it. A phone: the when drops to its own line, the figure 28px.
+- **Countdown** (the project modal's header): days to opening in the KPI face (32px/36px) in Gallery Amethyst Ink.
+- **Row name** (600, 14px): project and decision-card names; section headings inside a record modal. On the roadmap
+  outline the ladder runs site (overline) → gallery (600 12px, secondary ink: a quiet label) → project (600 14px) →
+  phase (400 13px), so the project is the row you read first.
 - **Body** (400, 13px): table cells, criteria, facts, lists.
 - **Meta** (400, 12px): dates, counts, sub-lines, table headers (600), helper text.
 - **Overline** (600, 12px, 0.04em, uppercase): site names on the roadmap, the "Next gates" strip title. Axis row
@@ -278,9 +287,9 @@ no bold-black.
 An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role, settings gear), then the work area.
 
 - **Roadmap:** a full-height work column (12px 16px padding, 10px gap): toolbar, the Next gates strip of 268×150
-  cards scrolling horizontally, then the timeline filling the rest, with a 32px footer joined to its foot that carries
-  the legend on one line (phases | gates | key dates; key dates drop under 1180px of footer, then the secondary marks
-  under 860px) and, on sample data, Reset sample. The timeline keeps the full width: a click opens the record in the
+  cards scrolling horizontally, then the timeline filling the rest (no footer: the chart gets the height). The legend is a popover behind an info button beside
+  the zoom (hover, click or keyboard), and members see "Read-only" in the toolbar.
+  The timeline keeps the full width: a click opens the record in the
   centred record modal (below), and the record stays highlighted on the chart.
 - **Timeline:** a sticky left outline column (`--gp-outline`: 340px; 220px under 900px; 160px under 560px) and a
   scrolling chart. The axis has three 18px rows (fiscal quarter · month or year · day, week or month) in a 60px sticky
@@ -290,6 +299,9 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
   vertical rhythm. Two-column panel grids collapse to one under 1000px; KPIs go 2fr + 4×1fr, then 2 columns. The
   portfolio has two tabs: **Overview** (the rollups) and **Assignments** (everyone's work across projects). A project
   is not a page: it opens in the record modal over whichever screen you were on.
+  The Projects and Sites tables put **Next gate** second: the gate mark, its name and when, the when in the gate's
+  ink when it holds the work (Hold Red) or is due soon (Marigold Ink); under 1000px it folds into the name cell's
+  sub-line. The Next gates strip's cards share the strip's width (268–380px each).
 - **Forms (form modals and dialogs):** title → one context line (`.gp-dialog-sub`) → fields → a foot MessageBar
   for refusals and consequences → actions. Three roles on the theme: `--gp-form-row` 12px between field rows,
   `--gp-form-col` 12px between paired columns, `--gp-form-group` 24px before a group that stands apart (the phase-plan
@@ -304,16 +316,25 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
   - **Record modal** (`RecordModal`): a record to look at and work in. Header: the record's place on one quiet line
     (kind · site · gallery › project, the project a link), its name at 20px, then **Show on roadmap** and Close; a
     Back arrow when it was opened from another record (gate → project → phase; the browser's Back does the same).
+    A gate and a phase open on a **verdict band**: one tone step in the state's colour (hairline edge, no shadow)
+    holding the mark at full size (the gate diamond at 40px; for a phase, its roadmap bar in the same tone), the state
+    and where it stands, the one reason that matters, and a figure on the right (requirements complete for a gate;
+    working days late, or milestones done, for a phase). Gate tones: red for held, sent back or overdue; amber for
+    due soon or passed with conditions; green for passed; neutral while upcoming. Phase tones: amber late, the blue
+    wash while current (blue means now), neutral when done or locked. Facts below the band say only what it doesn't.
+    The project modal's header leads with the opening countdown, then the meta line and health pills.
     Sizes: a project fills a **full** 1240px modal of fixed height (tabs don't make it jump) on the page grey; a gate
     is **large** (1040px, two columns: status card and requirements on the left, facts, milestones and decisions on
     the right; one column under 960px); a phase, gallery or spending request is **medium** (800px). The record's
     actions are pinned at the body's foot; a quiet strip under them shows the save state and Undo.
-  - **Form modal** (`FormModal`): entering or changing a record — New project, Project details, Add/Edit phase, Edit
+  - **Form modal** (`FormModal`): entering or changing a record — New project, Edit project, Add/Edit phase, Edit
     gate, RAID item, spending request, expense, site, gallery, key date. **Small** (640px), title, scrolling fields,
     primary + Cancel pinned at the foot. A form opened from a record stacks over it; one Escape closes one layer.
   - **Dialog** (Fluent `Dialog`, 560px): kept for one answer only — a *decision that commits something* (record a
     gate decision, approve, send to the EO, record the EO's approval), a *confirmation* (delete, reset), or a
-    *one-field change* (source of funds, a template's name).
+    *one-field change* (source of funds, a template's name). Recording a gate decision offers its four choices as a
+    2×2 of tiles (one column on a phone), each wearing the gate mark it will leave; the chosen tile takes that state's
+    wash and edge. The radios are Fluent's own.
   A phone (under 640px) gets every modal full screen. Focus: a record modal starts on the record's name (no ring
   drawn) and moves there again whenever the modal changes record (a link, Back), so the keyboard never leaves it; a
   form starts in its first field; **Show on roadmap** lands the keyboard on the record's row or mark, centred.
@@ -325,12 +346,17 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
   button that names what it adds ("+ Requirement", "+ Item").
 - **Spacing:** a 4px base, used mostly as 4 / 6 / 8 / 10 / 12 / 14 / 16 / 24. Odd values (6, 10, 14) are common and
   deliberate for compact density.
+- **Touch:** under 640px or on a coarse pointer, every control a finger hits is at least 32px: Fluent's small buttons,
+  toggle buttons, dropdowns, fields and tabs grow to 32px; text links, panel-title links and sort headings get a taller
+  hit area (padding with an equal negative margin, so rows keep their height). Chart marks keep their size.
+- **Header and toolbar:** under 900px the roadmap's New project is its icon (the toolbar stays one line on a tablet held
+  upright); under 400px the role toggle drops "view", so the header fits a 320px phone.
 - **Responsive:** desktop first. Below 1000px tables let columns size themselves and the spending table's first
   column sticks; below 640px tables scroll at a 640px minimum; below 560px secondary header and status items hide.
 
 ## Elevation & Depth
 
-Flat by default, layered by tone: page (`#f0f0f0`) under white surfaces, with 1px hairline borders doing the
+Flat by default, layered by tone: page (`#f5f5f5`) under white surfaces, with 1px hairline borders doing the
 separating. Shadows are Fluent's own and rare.
 
 ### Shadow Vocabulary
@@ -338,8 +364,9 @@ separating. Shadows are Fluent's own and rare.
   you are invited to act on.
 - **Floating** (`shadow16`: `0 0 2px rgba(0,0,0,0.12), 0 8px 16px rgba(0,0,0,0.14)`): the drag chip. Fluent
   dialogs, menus and tooltips bring their own.
-- **Rings, not shadows,** for chart marks: a 1.5px surface ring separates milestone diamonds from bars; a 2px red ring
-  marks a run at risk; a 1px blue ring marks a selected gate.
+- **Rings, not shadows,** for chart marks: a 1.5px surface ring separates milestone diamonds from bars; red hatching
+  (the locked bar's stripes in Hold Red, inset ring) over a run's first days marks an opening before the work is
+  ready; a 1px blue ring marks a selected gate.
 
 ### Named Rules
 **The Hairline First Rule.** Separate with a 1px stroke or a tone step before reaching for a shadow. Panels, tables
@@ -348,7 +375,7 @@ and the timeline never cast one.
 ## Shapes
 
 Gently rounded, never pill-soft for containers: 8px for panels, cards and the timeline frame; 6px for list buttons,
-steppers and gate buttons; 4px for Fluent controls and phase bars; 2-3px for swatches, key-date strips and the
+phase rows and gate buttons; 4px for Fluent controls and phase bars; 2-3px for swatches, key-date strips and the
 criteria bar. Pills and run bars are fully rounded (9px on an 18px height). The one non-rectangular form is the
 **diamond**: gates (a rotated square in SVG) and run milestones. Patterns carry meaning: 135° hatching = locked or
 closed, dashed outline = planned/ghost/open-ended, dashed elbow with arrowhead = waits on the gate before it.
@@ -417,7 +444,8 @@ decision has been outstanding.
   hatched with a hairline. A dashed ghost shows planned dates when forecast late; a 3px baseline sits underneath.
 - **Gallery lane:** 8px segments in the same states, the run in amethyst, opening diamond and hollow closing diamond.
 - **Run bar:** 18px amethyst-veil capsule with an amethyst border and ink label; open-ended runs fade right with a
-  dashed end; at risk turns red.
+  dashed end. When the last gate before opening is forecast after opening day, its first days are hatched red up to
+  that date, with "Ready {date} · N days late" above in Hold Red; the bar's label starts after the hatching.
 - **Today:** a 2px blue line at 55% opacity meeting a blue pill flag in the axis.
 - **Criteria bar:** 6px segmented bar (met, waived, not met, pending) with an `aria-label` count.
 

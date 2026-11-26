@@ -24,7 +24,7 @@ function useFocusOn(get: () => HTMLElement | null | undefined, key: unknown) {
 
 export type ModalSize = "small" | "medium" | "large" | "full";
 
-export function RecordModal({ title, kicker, size = "large", onClose, onBack, backLabel, actions, foot, children, className, recordKey }: {
+export function RecordModal({ title, kicker, size = "large", onClose, onBack, actions, foot, children, className, recordKey }: {
   title: ReactNode;
   /** Which record is showing: when it changes (a link to another record, Back), focus moves to the new title, so the
    *  keyboard stays inside the modal and Escape keeps working. */
@@ -35,7 +35,6 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
   onClose(): void;
   /** Back to the record this one was opened from. */
   onBack?(): void;
-  backLabel?: string;
   /** Header tools to the left of Close (Show on roadmap, Files, Edit). */
   actions?: ReactNode;
   /** A quiet strip pinned at the foot (save status, undo). */
@@ -57,7 +56,7 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
       <DialogSurface className={`gp-modal is-${size}${className ? " " + className : ""}`}>
         <header className="gp-modal-head">
           {onBack && (
-            <Tooltip content={backLabel ? `Back to ${backLabel}` : "Back"} relationship="label">
+            <Tooltip content="Back" relationship="label">
               <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={back} className="gp-modal-back" />
             </Tooltip>
           )}
@@ -67,7 +66,7 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
           </div>
           <div className="gp-modal-tools">
             {actions}
-            <Tooltip content="Close (Esc)" relationship="label">
+            <Tooltip content="Close" relationship="label">
               <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={close} />
             </Tooltip>
           </div>
@@ -118,11 +117,6 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
             <div className="gp-modal-titles">
               {kicker && <div className="gp-modal-kicker">{kicker}</div>}
               <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
-            </div>
-            <div className="gp-modal-tools">
-              <Tooltip content="Close (Esc)" relationship="label">
-                <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={onCancel} />
-              </Tooltip>
             </div>
           </header>
           <div className="gp-modal-body gp-dialog-body" ref={bodyRef}>{children}</div>

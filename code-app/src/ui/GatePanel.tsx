@@ -1,13 +1,15 @@
-/** The gate modal's body. Left: where it stands (state, when, why) and its requirements. Right: the facts (date,
+/** The gate modal's body. Across the top, the verdict band: where it stands (state, when, why, readiness). Below it,
+ *  left: the requirements. Right: the facts (date,
  *  approver, the phase it closes, what it unlocks), the phase's milestones, and decisions. Close Gate stays at the foot.
  *  Rules: domain/stageGate.ts (state, timing), domain/requirements.ts (requirements). */
-import { Button, Tooltip } from "@fluentui/react-components";
+import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
-import { Fact, GateStateBadge, gateTitle } from "./bits.tsx";
+import { Fact, gateTitle } from "./bits.tsx";
+import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
 import { findPlan } from "./Details.tsx";
 import { Milestones, runner } from "./PlanTab.tsx";
@@ -17,7 +19,7 @@ import { GateForm } from "./setupForms.tsx";
 export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
-  if (!found) return <p className="gp-muted">No phase.</p>;
+  if (!found) return <p className="gp-muted">Gate not found.</p>;
   const { plan, programme } = found;
   const g = plan.gate!;
   const a = plan.assessment!;
@@ -35,15 +37,13 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
-      <div className="gp-gate-grid">
-      <div className="gp-gate-col gp-gate-main">
-      <div className="gp-gate-top">
       <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined}
         reason={reason} />
-      </div>
 
-      <section className="gp-sec gp-sec-rule gp-gate-req" aria-labelledby="gp-sec-req">
-        <h3 id="gp-sec-req">Requirements {a.total > 0 && <span className="gp-count">{a.met + a.waived} of {a.total} complete</span>}</h3>
+      <div className="gp-gate-grid">
+      <div className="gp-gate-col gp-gate-main">
+      <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
+        <h3 id="gp-sec-req">Requirements</h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
         <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} />
       </section>
@@ -98,12 +98,10 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       {canEdit && (
         <div className="gp-panel-foot">
-          <Tooltip content={plan.locked ? `Waits on ${gateTitle(plan.waitsOn)}` : a.open ? "Record a different decision" : "Record the committee's decision"} relationship="description">
-            <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
-              {a.open ? "Change decision" : "Close Gate"}
-            </Button>
-          </Tooltip>
-          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit Gate</Button>
+          <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
+            {a.open ? "Change decision" : "Close gate"}
+          </Button>
+          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
         </div>
       )}
       {editing && <GateForm ctx={ctx} gate={g} onCancel={() => setEditing(false)} />}
@@ -115,19 +113,31 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 const decisionPill = (d?: number) => d === GateDecisionValue.Approved ? "is-ok" : d === GateDecisionValue.Conditional ? "is-warn"
   : d === GateDecisionValue.Hold || d === GateDecisionValue.Recycle ? "is-bad" : "is-neutral";
 
-/** Where the gate stands: its state and when, then the one sentence that matters — why it is held, sent back or
- *  conditional (the latest decision's reason), or the verdict when it adds something the counts below don't. */
+/** Where the gate stands, as the modal's headline: the mark and state at full size, when, and the one sentence that
+ *  matters — why it is held, sent back or conditional (the latest decision's reason), or the verdict when it adds
+ *  something the requirements below don't. Its readiness figure sits on the right, the requirements bar along the foot.
+ *  A tone step in the state's colour (no shadow) makes it the peak of the modal. */
 function GateSummary({ a, when, locked, reason }: { a: GateAssessment; when: string; locked?: string; reason?: string }) {
   const say = a.open || a.state === "failed" || (a.total > 0 && !a.blockers.length);
   const line = reason?.trim() || (say ? a.detail : undefined);
+  const done = a.met + a.waived;
   return (
-    <div className="gp-summary">
-      <div className="gp-summary-top">
-        <GateStateBadge a={a} />
-        <span className={"gp-summary-when is-" + a.state}>{when}</span>
+    <div className={"gp-verdictband is-" + a.state}>
+      <div className="gp-verdictband-row">
+        <GateMark state={a.state} readiness={a.readiness} size={40} />
+        <div className="gp-verdictband-main">
+          <p className="gp-verdictband-state">{GATE_STATE_LABEL[a.state]} <span className="gp-verdictband-when">{when}</span></p>
+          {line && <p className="gp-verdictband-why">{line}</p>}
+          {locked && <p className="gp-summary-lock"><LockClosed16Regular aria-hidden="true" /> Waits on {locked}</p>}
+        </div>
+        {a.total > 0 && (
+          <p className="gp-verdictband-figure" aria-label={`${done} of ${a.total} requirements complete`}>
+            <span className="gp-verdictband-num">{done}<span className="gp-verdictband-of">/{a.total}</span></span>
+            <span className="gp-verdictband-unit" aria-hidden="true">complete</span>
+          </p>
+        )}
       </div>
-      {line && <p className="gp-summary-verdict">{line}</p>}
-      {locked && <p className="gp-summary-lock"><LockClosed16Regular aria-hidden="true" /> Waits on {locked}</p>}
+      {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} className="gp-verdictband-bar" />}
     </div>
   );
 }

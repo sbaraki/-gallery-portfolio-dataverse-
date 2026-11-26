@@ -69,7 +69,7 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
     [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
-    <FormModal title={item ? "Edit item" : "New item"} onCancel={onCancel}
+    <FormModal title={item ? "Edit RAID item" : "New RAID item"} onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">{item ? "Save" : "Add"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(item ? "RAID item saved" : "RAID item added", out); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
@@ -81,11 +81,11 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
       {/* Same three columns as the row above: Owner spans two, so every column edge lines up. */}
       <div className="gp-three">
         <div className="gp-span-2"><AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Owner" /></div>
-        <Field label="Due">
+        <Field label="Due date">
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
       </div>
-      <Field label={closing ? "How it was resolved" : "Details"} required={closing}>
+      <Field label={closing ? "Resolution" : "Details"} required={closing}>
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
       {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
@@ -214,13 +214,13 @@ export function ApproveDialog({ expense, project, impact, over, users, emailsTo,
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <Field label="Also tell"
+              <Field label="Cc"
                 validationState={unknown.length && tried ? "error" : undefined}
                 validationMessage={unknown.length && tried ? `Not in the directory: ${unknown.join(", ")}. Use an email address.` : undefined}>
                 <Input value={cc} onChange={(_, d) => setCc(d.value)} list="gp-approve-people" />
                 <datalist id="gp-approve-people">{users.map((u) => <option key={u.id} value={u.name} />)}</datalist>
               </Field>
-              {emailsTo && <p className="gp-dialog-note">The approval record (PDF) is saved on the request and emailed from you to {emailsTo}. Approving can't be undone.</p>}
+              {emailsTo && <p className="gp-dialog-note">Emails the PDF to {emailsTo}. Can't be undone.</p>}
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
@@ -304,17 +304,17 @@ export function RecordApprovalDialog({ expense, eoName, reply, onCancel, onRecor
                 </div>
               ) : (
                 <Checkbox checked={outside} onChange={(_, d) => setOutside(!!d.checked)}
-                  label={`${eoName} approved it outside email (their reply isn't here).`} />
+                  label={`${eoName} approved outside email`} />
               )}
               <Field label="Budget reference">
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <p className="gp-dialog-note">This can't be undone.</p>
+              <p className="gp-dialog-note">Can't be undone.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={!ready}>Approve</Button>
+              <Button appearance="primary" type="submit" disabled={!ready}>Record approval</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -329,9 +329,9 @@ function useFiscalYear(saved: number | undefined, date: string, today: ISODay): 
   return [picked ?? fiscalYearOf(date || today), setPicked];
 }
 
-export function FiscalYearField({ value, today, onChange, hint }: { value: number; today: ISODay; onChange(fy: number): void; hint?: string }) {
+export function FiscalYearField({ value, today, onChange }: { value: number; today: ISODay; onChange(fy: number): void }) {
   return (
-    <Field label="Fiscal year" required hint={hint}>
+    <Field label="Fiscal year" required>
       <Dropdown value={fiscalLabel(value)} selectedOptions={[String(value)]} onOptionSelect={(_, d) => d.optionValue && onChange(Number(d.optionValue))}>
         {fiscalYearChoices(today, value).map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
       </Dropdown>
@@ -365,11 +365,11 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
   const over = n > 0 && remaining > 0 && n > remaining;
   const pastCommitment = committed > 0 && otherSpent + n > committed;
   return (
-    <FormModal title={line ? "Edit expense" : "Log expense"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{line ? "Save" : "Record expense"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(line ? "Expense updated" : "Expense recorded", out); }}>
+    <FormModal title={line ? "Edit expense" : "New expense"} onCancel={onCancel}
+      actions={<Button appearance="primary" type="submit">{line ? "Save" : "Add expense"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(line ? "Expense updated" : "Expense added", out); }}>
       <p className="gp-dialog-sub">{expense.name} · {money(spent)} of {money(committed)} spent</p>
-      <Field label="Item" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+      <Field label="Description" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Field label="Amount" required
           validationState={over || pastCommitment ? "warning" : undefined}
@@ -380,7 +380,7 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
         <FiscalYearField value={fy} today={today} onChange={setFy} />
       </div>
       <div className="gp-two">
-        <Field label="Paid to"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
+        <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
         <Field label="Invoice / PO"><Input value={reference} onChange={(_, d) => setReference(d.value)} /></Field>
       </div>
       <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />

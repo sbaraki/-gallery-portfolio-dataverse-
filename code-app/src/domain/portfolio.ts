@@ -27,7 +27,8 @@ export interface PortfolioRollup {
   galleries: GalleryRollup[];
   /** Sites with projects in scope, each with its galleries. */
   sites: SiteRollup[];
-  projects: ProjectView[];
+  /** Each project with its plan, so a table can say which gate holds it. */
+  projects: (ProjectView & { programme: Programme })[];
   totals: { budget: number; committed: number; inApproval: number; remaining: number; spent: number; raidAlerts: number; openRaid: number; awaiting: number; awaitingAmount: number };
   decisions: GateAgendaItem[];
   /** Gates due within 30 days, or overdue / on hold. */

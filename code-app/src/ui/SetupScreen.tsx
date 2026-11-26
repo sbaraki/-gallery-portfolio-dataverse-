@@ -19,7 +19,6 @@ import { SpendingSettings } from "./SpendingSettings.tsx";
 /** A phase's usual length in plain words: "about 6 weeks", or days when it's shorter than a week. */
 const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
 
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
 
@@ -48,7 +47,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    setConfirm({ title, action: "Delete", body: "This can't be undone.", run: () => ctx.apply(label, out, "admin") });
+    setConfirm({ title, action: "Delete", body: "Can't be undone.", run: () => ctx.apply(label, out, "admin") });
   };
 
   return (
@@ -57,7 +56,6 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         <div>
           <h1 className="gp-page-title">Settings</h1>
           <h2 className="gp-page-sub">Sites &amp; galleries</h2>
-          <p className="gp-page-meta">{plural(data.locations.length, "site")} · {plural(data.galleries.length, "gallery", "galleries")} · {plural(data.projects.length, "project")}</p>
         </div>
         <div className="gp-page-pills">
           <FinishedSwitch count={finishedCount} on={showFinished} onChange={setShowFinished} />
@@ -82,7 +80,6 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
               <span className="gp-swatch" style={{ background: l.color ?? "var(--gp-line)" }} aria-hidden="true" />
               <h2>{l.name}</h2>
               {l.code && <span className="gp-pill is-neutral">{l.code}</span>}
-              <span className="gp-muted gp-small">{plural(galleries.length, "gallery", "galleries")}</span>
               <span className="gp-spacer" />
               {admin && <>
                 <Button size="small" icon={<Add20Regular />} onClick={() => setGal({ locationId: l.id })}>Gallery</Button>
@@ -111,10 +108,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                         <TableCell colSpan={5}>
                           <div className="gp-setup-galhead">
                             <span className="gp-setup-galname">{g.name}</span>
-                            <span className="gp-muted gp-small">
-                              {projects.length ? plural(projects.length, "project") : hidden ? "No current projects" : "No projects"}
-                              {hidden > 0 && ` · ${hidden} finished`}
-                            </span>
+                            {hidden > 0 && <span className="gp-muted gp-small">{hidden} finished</span>}
                             <span className="gp-spacer" />
                             {admin && <>
                               <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
@@ -245,7 +239,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
       <footer className="gp-page-foot">
         <span>{saveText(ctx.save)}</span>
         <UndoLink ctx={ctx} />
-        {!admin && <span className="gp-readonly">View only</span>}
+        {!admin && <span className="gp-readonly">Read-only</span>}
       </footer>
 
       {loc && <LocationForm ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}

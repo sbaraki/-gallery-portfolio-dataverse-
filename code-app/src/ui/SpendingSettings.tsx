@@ -43,11 +43,9 @@ function EoPicker({ users, saved, eo, error, onSave }: { users: User[]; saved: s
   const search = pick && query === pick.name ? "" : query;
   const { shown, more } = useMemo(() => eoChoices(users, search), [users, search]);
   const changed = !!pick?.email && pick.email.toLowerCase() !== saved.toLowerCase();
-  const hint = pick ? [pick.email, pick.title].filter(Boolean).join(" · ")
-    : saved ? `The EO now: ${eo?.name ?? saved}` : undefined;
   return (
     <form className="gp-settings-row" onSubmit={(e) => { e.preventDefault(); if (changed) onSave(pick!.email!); }}>
-      <Field label="EO" validationState={error ? "error" : undefined} validationMessage={error} hint={hint}>
+      <Field label="EO" validationState={error ? "error" : undefined} validationMessage={error}>
         <Combobox value={query} selectedOptions={pick ? [pick.id] : []} onChange={(ev) => { setQuery(ev.target.value); setPick(undefined); }}
           onOptionSelect={(_, d) => { const u = users.find((x) => x.id === d.optionValue); setPick(u); setQuery(u?.name ?? ""); }}>
           {shown.map((u) => (
@@ -58,8 +56,8 @@ function EoPicker({ users, saved, eo, error, onSave }: { users: User[]; saved: s
               </span>
             </Option>
           ))}
-          {!shown.length && <Option disabled value="" text="">Nobody in the user list matches.</Option>}
-          {more > 0 && <Option disabled value="" text="">{`Keep typing to narrow ${more} more.`}</Option>}
+          {!shown.length && <Option disabled value="" text="">No match</Option>}
+          {more > 0 && <Option disabled value="" text="">{`${more} more`}</Option>}
         </Combobox>
       </Field>
       <Button appearance="primary" type="submit" disabled={!changed}>Save</Button>
@@ -75,7 +73,7 @@ function EoAddress({ saved, error, onSave }: { saved: string; error?: string; on
   return (
     <form className="gp-settings-row" onSubmit={(e) => { e.preventDefault(); onSave(value); }}>
       <Field label="EO's email address" validationState={error ? "error" : undefined} validationMessage={error}>
-        <Input type="email" value={value} onChange={(_, d) => setValue(d.value)} placeholder="name@gov.ab.ca" />
+        <Input type="email" value={value} onChange={(_, d) => setValue(d.value)} />
       </Field>
       <Button appearance="primary" type="submit" disabled={value.trim() === saved}>Save</Button>
     </form>

@@ -1,12 +1,12 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, Dropdown, Link, MessageBar, MessageBarBody, Option, Tooltip
+  Button, Dropdown, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { clearPersistedUndo, tempId } from "../data/store.ts";
+import { tempId } from "../data/store.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterOptions, filterPortfolio, isFiltered, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
@@ -14,12 +14,10 @@ import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus } from "../domain/choices.ts";
 import type { Ctx } from "./ctx.ts";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
-import type { ReactNode } from "react";
-import { GateMark } from "./GateMark.tsx";
-import { ConfirmDialog } from "./setupForms.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters } from "./Filters.tsx";
+import { Legend } from "./Legend.tsx";
 import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function useWide(min = 900) {
@@ -55,10 +53,10 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   }, [filter.project]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
-  const phone = !useWide(640);
+  // Under 900px (a tablet held upright, a phone) New project is its icon, so the toolbar keeps to one line.
+  const compact = !useWide(900);
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
-  const [resetting, setResetting] = useState(false);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
   // The project column's width: the viewer's own (remembered per browser) on wide screens, the stylesheet's otherwise.
   const [outlinePref, setOutlinePref] = useState<number | undefined>(initialOutline);
@@ -106,7 +104,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       }
     };
   }, [canEdit, ctx, ix, data]);
-  // The cards and the footer follow the filters: only the projects the timeline shows.
+  // The cards follow the filters: only the projects the timeline shows.
   const shownProgrammes = useMemo(() => {
     if (!isFiltered(filter)) return model.programmes;
     const shown = new Set(filter.project ? [filter.project] : filterOptions(data, filter).projects.map((p) => p.id));
@@ -171,9 +169,10 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <h1 className="gp-sr-only">Roadmap</h1>
           <Filters data={data} filter={filter} onChange={setFilter} />
           <span className="gp-spacer" />
+          {!canEdit && <span className="gp-readonly gp-small">Read-only</span>}
           {/* View: how the timeline is framed. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
-            <Tooltip content={allExpanded ? "Collapse all projects" : "Expand all projects"} relationship="label">
+            <Tooltip content={allExpanded ? "Collapse all" : "Expand all"} relationship="label">
               <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
                 onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
             </Tooltip>
@@ -182,13 +181,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               selectedOptions={[zoom]} onOptionSelect={(_, d) => setZoom(d.optionValue as Zoom)}>
               {ZOOMS.map((z) => <Option key={z} value={z} text={ZOOM_LABEL[z]}>{ZOOM_LABEL[z]}</Option>)}
             </Dropdown>
+            <Legend />
           </div>
           {/* Edit: changes to the plan. */}
           <div className="gp-toolgroup" role="group" aria-label="Edit">
-            <Tooltip content={ctx.canUndo ? `Undo: ${ctx.undoLabel}` : "Nothing to undo"} relationship="label">
+            <Tooltip content={"Undo"} relationship="label">
               <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
             </Tooltip>
-            {canEdit && (phone
+            {canEdit && (compact
               ? <Tooltip content="New project" relationship="label"><Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
               : <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>)}
           </div>
@@ -208,20 +208,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
           onToggleLocation={(id) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
           onToggleProject={(id) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
-        <footer className="gp-status">
-          <Legend />
-          <span className="gp-spacer" />
-          {!canEdit && <span className="gp-readonly">Read-only</span>}
-          {ctx.source.kind === "sample" && <Link as="button" onClick={() => setResetting(true)}>Reset sample</Link>}
-        </footer>
       </div>
-      {resetting && <ConfirmDialog title="Reset sample data?" action="Reset sample"
-        body="Your edits in this browser will be cleared."
-        onCancel={() => setResetting(false)} onConfirm={() => {
-        clearPersistedUndo(); // the journal holds seed-row ids: stale undo would re-edit the fresh rows
-        (ctx.source.adapter as { reset?: () => void }).reset?.();
-        location.reload();
-      }} />}
     </div>
   );
 }
@@ -269,41 +256,4 @@ function initialOutline(): number | undefined {
 }
 function rememberOutline(px: number | undefined) {
   try { if (px) localStorage.setItem(OUTLINE_KEY, String(px)); else localStorage.removeItem(OUTLINE_KEY); } catch { /* not remembered */ }
-}
-
-/* The key, always on show along the chart's foot: three groups on one line. As the footer narrows (a narrow window
-   open), the key dates go first, then the secondary phase and gate marks (`is-extra`). */
-function LegendGroup({ label, className, items }: { label: string; className?: string; items: [ReactNode, string, string?, boolean?][] }) {
-  return (
-    <ul className={"gp-legend-group" + (className ? " " + className : "")} aria-label={label}>
-      {items.map(([sym, text, hint, extra]) => (
-        <li key={text} title={hint} className={extra ? "is-extra" : undefined}><span className="gp-legend-sym" aria-hidden="true">{sym}</span>{text}</li>
-      ))}
-    </ul>
-  );
-}
-
-function Legend() {
-  return (
-    <div className="gp-legend" role="group" aria-label="Legend">
-      <LegendGroup label="Phases" items={[
-        [<i className="gp-key-bar is-done" />, "Done"],
-        [<i className="gp-key-bar is-active" />, "Current"],
-        [<i className="gp-key-bar is-locked" />, "Locked"],
-        [<i className="gp-key-bar is-ghost" />, "Original dates", "Where a phase was planned before it moved", true],
-        [<i className="gp-key-bar gp-key-run" />, "Open to public"]
-      ]} />
-      <LegendGroup label="Gates" items={[
-        [<GateMark state="passed" size={14} />, "Passed"],
-        [<GateMark state="conditional" size={14} />, "With conditions", undefined, true],
-        [<GateMark state="upcoming" readiness={40} size={14} />, "Upcoming", "The fill shows how many requirements are complete"],
-        [<GateMark state="overdue" size={14} />, "Overdue or on hold"]
-      ]} />
-      <LegendGroup label="Key dates" className="is-keydates" items={[
-        [<i className="gp-key-kd is-holiday" />, "Holiday"],
-        [<i className="gp-key-kd is-event" />, "Event"],
-        [<i className="gp-key-kd is-other" />, "Other date"]
-      ]} />
-    </div>
-  );
 }

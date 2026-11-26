@@ -5,9 +5,16 @@ import {
 } from "@fluentui/react-components";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { DECISION_LABEL, GateDecisionValue } from "../domain/choices.ts";
-import { recordDecision, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { recordDecision, type GateState, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
+import { CriteriaBar, GateMark } from "./GateMark.tsx";
+
+/** The four decisions, each with the state its gate takes once recorded. */
+const DECISIONS: [number, GateState][] = [
+  [GateDecisionValue.Approved, "passed"], [GateDecisionValue.Conditional, "conditional"],
+  [GateDecisionValue.Hold, "hold"], [GateDecisionValue.Recycle, "failed"]
+];
 
 export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, onSubmit }: {
   plan: PhasePlan; programme: Programme; today: ISODay; defaultBy: string;
@@ -56,11 +63,16 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
           <DialogBody>
             <DialogTitle>{gateTitle(g)} · {programme.project.name}</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">{a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}</p>
+              <div className="gp-dialog-sub gp-dialog-crit">
+                {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />}
+                {a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}
+              </div>
               <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
-                <RadioGroup value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
-                  {[GateDecisionValue.Approved, GateDecisionValue.Conditional, GateDecisionValue.Hold, GateDecisionValue.Recycle].map((v) => (
-                    <Radio key={v} value={String(v)} label={DECISION_LABEL[v]} />
+                {/* Each choice wears the mark the gate will carry once it's recorded, and fills with that state's tone. */}
+                <RadioGroup className="gp-dtiles" value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
+                  {DECISIONS.map(([v, state]) => (
+                    <Radio key={v} value={String(v)} className={"gp-dtile is-" + state}
+                      label={<span className="gp-dtile-label"><GateMark state={state} size={18} />{DECISION_LABEL[v]}</span>} />
                   ))}
                 </RadioGroup>
               </Field>

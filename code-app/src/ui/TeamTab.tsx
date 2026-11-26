@@ -26,7 +26,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
 
   return (
     <section className="gp-panel gp-panel-flush">
-      {!admin && !onTeam && <p className="gp-muted gp-team-note">Read-only: you're not on this team.</p>}
+      {!admin && !onTeam && <p className="gp-muted gp-team-note">Read-only</p>}
       {admin && (
         <div className="gp-tabletools">
           {ctx.users.length ? (
@@ -50,7 +50,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             <TableRow key={m.id}>
               <TableCell>
                 <span className="gp-cell-main">{m.name}{isMe(m, ctx.me) && <span className="gp-assignee">You</span>}</span>
-                {!m.userId && <span className="gp-cell-sub">Not linked: remove and add again.</span>}
+                {!m.userId && <span className="gp-cell-sub">Not linked</span>}
               </TableCell>
               {admin && (
                 <TableCell>
@@ -66,7 +66,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           ))}
         </TableBody>
       </Table>
-      {!team.length && <p className="gp-empty">Nobody is on the team yet{admin ? ": add the people doing the work." : "."}</p>}
+      {!team.length && <p className="gp-empty">No team members.</p>}
     </section>
   );
 }

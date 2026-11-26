@@ -70,7 +70,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   const baseline = () => {
     const out = setBaseline(project, phases.map((p) => p.phase));
     if (!out.ok) { ctx.toast(out.reason, "info"); return; }
-    setConfirm({ title: "Set baseline?", action: "Set baseline", body: "Today's dates become the baseline.", run: () => run("Baseline set", out) });
+    setConfirm({ title: "Set baseline?", action: "Set baseline", run: () => run("Baseline set", out) });
   };
   const based = hasBaseline(project, phases.map((p) => p.phase));
   const unbaseline = () => {
@@ -111,8 +111,8 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
               onRemove={() => {
                 const out = removePhase(pl.phase, data);
                 if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-                setConfirm({ title: `Remove ${pl.phase.name}?`, action: "Remove",
-                  body: "Its gate, requirements and milestones go too. Can't be undone.",
+                setConfirm({ title: `Remove ${pl.phase.name}?`, action: "Remove phase",
+                  body: "Removes its gate too. Can't be undone.",
                   run: () => run(`Removed ${pl.phase.name}`, out) });
               }}
               onAddGate={() => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
@@ -277,7 +277,7 @@ function MilestoneFields({ title, value, saveLabel, onChange, onSave, onCancel }
 }) {
   return (
     <form className="gp-ms-form" aria-label={title} onSubmit={(e) => { e.preventDefault(); if (value.name.trim()) onSave(); }} onKeyDown={escapeCloses(onCancel)}>
-      <Field label="Milestone" className="gp-ms-name"><Input value={value.name} autoFocus onChange={(_, d) => onChange({ name: d.value })} placeholder="e.g. Drawings issued" /></Field>
+      <Field label="Milestone" className="gp-ms-name"><Input value={value.name} autoFocus onChange={(_, d) => onChange({ name: d.value })} /></Field>
       <Field label="Date" className="gp-ms-when"><Input type="date" value={value.date} onChange={(_, d) => onChange({ date: d.value })} /></Field>
       <span className="gp-inline-btns">
         <Button type="submit" appearance="primary" disabled={!value.name.trim()}>{saveLabel}</Button>

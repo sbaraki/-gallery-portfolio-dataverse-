@@ -1,5 +1,5 @@
 /** Small shared pieces. */
-import { Button, Input, Switch, Tooltip } from "@fluentui/react-components";
+import { Button, Input, Switch } from "@fluentui/react-components";
 import { ChevronRight16Regular, Search20Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -94,9 +94,7 @@ export function PanelTitle({ onClick, children, level = 2 }: { onClick(): void; 
 export function UndoLink({ ctx }: { ctx: Ctx }) {
   if (!ctx.canUndo) return null;
   return (
-    <Tooltip content={`Undo: ${ctx.undoLabel}`} relationship="label">
-      <button type="button" className="gp-link-btn gp-undo" onClick={ctx.undo}>Undo</button>
-    </Tooltip>
+    <button type="button" className="gp-link-btn gp-undo" onClick={ctx.undo}>Undo</button>
   );
 }
 

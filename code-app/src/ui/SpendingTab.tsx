@@ -124,7 +124,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
                   <TableCell>
                     <span className="gp-cell-main">
                       <span className="gp-spend-name">{e.name}</span>
-                      {e.assignee && <span className="gp-assignee" title={`Owner: ${e.assignee}`}>{e.assignee}</span>}
+                      {e.assignee && <span className="gp-assignee">{e.assignee}</span>}
                     </span>
                     <span className="gp-cell-sub">{[e.vendor, n ? plural(n, "expense") : undefined].filter(Boolean).join(" · ") || " "}</span>
                   </TableCell>
@@ -132,7 +132,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
                   <TableCell className="gp-num">
                     {money(e.amount ?? 0)}
                     {st === "approved" && (
-                      <Tooltip relationship="description" content={`${money(spent)} spent of ${money(e.amount ?? 0)}${over ? ` · ${money(spent - (e.amount ?? 0))} over` : ""}`}>
+                      <Tooltip relationship="description" content={`${money(spent)} spent`}>
                         <span><BudgetMeter className="gp-meter-line" pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
                       </Tooltip>
                     )}
@@ -140,12 +140,12 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
                   <TableCell>
                     <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                     {trouble && (
-                      <Tooltip relationship="label" content={trouble === "save" ? "The approval record wasn't saved. Open the request to try again." : "The approval email wasn't sent. Open the request to try again."}>
+                      <Tooltip relationship="label" content={trouble === "save" ? "Record not saved" : "Email not sent"}>
                         <Warning16Filled className="gp-record-flag" />
                       </Tooltip>
                     )}
                     {stale && (
-                      <Tooltip relationship="label" content={`With the EO for ${waitingDays(e, ctx.today)} days`}>
+                      <Tooltip relationship="label" content={`With EO ${waitingDays(e, ctx.today)} days`}>
                         <Warning16Filled className="gp-record-flag" />
                       </Tooltip>
                     )}
@@ -248,7 +248,7 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
               <div className="gp-reply-status">
                 {reply
                   ? <p className="gp-request-why"><b>The EO replied {recordMoment(reply.at)}:</b> {reply.gist || "(no text)"}</p>
-                  : <span className="gp-muted gp-small">No reply yet. It shows here a few minutes after it reaches {APPROVALS_INBOX}.</span>}
+                  : <span className="gp-muted gp-small">No reply yet.</span>}
                 {reply && e.eoReplyId && (
                   <Button size="small" appearance="subtle" icon={<Mail20Regular />} onClick={() => downloadEml(ctx, e)}>EO's email (.eml)</Button>
                 )}
@@ -265,7 +265,7 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
               {fact("On", e.decisionDate ? fmtDay(e.decisionDate, true) : undefined)}
               {fact("Recorded by", e.recordedBy)}
               {fact("Budget reference", e.budgetReference)}
-              {fact("Also told", cc.join(", "))}
+              {fact("Cc", cc.join(", "))}
               {fact("Record emailed", e.recordSentAt ? fmtDay(e.recordSentAt.slice(0, 10), true) : undefined)}
             </dl>
             {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
@@ -316,8 +316,8 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
                   </li>
                 ))}
               </ul>
-            ) : <p className="gp-muted gp-small">No expenses recorded yet.</p>}
-            {logging && <Button icon={<Add20Regular />} onClick={() => onLog()}>Record an expense</Button>}
+            ) : <p className="gp-muted gp-small">No expenses yet.</p>}
+            {logging && <Button icon={<Add20Regular />} onClick={() => onLog()}>Add expense</Button>}
           </>
         )}
       </div>

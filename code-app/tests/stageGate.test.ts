@@ -8,7 +8,7 @@ import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType,
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type ISODay, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
+  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
   setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
@@ -106,6 +106,13 @@ test("hold: the overdue gate is forecast today, the next phase is locked and pus
   assert.equal(p.opening!.atRisk, true);
   assert.ok(p.warnings.every((w) => !/at risk/i.test(w)), "no opening-at-risk banner: the dates speak");
   assert.equal(programmeHealth(p), "risk");
+  const gap = openingGap(p);
+  assert.equal(gap.ready, p.opening!.lastGateForecast);
+  assert.ok(gap.days > 0 && gap.ready! > p.project.opening!, "ready after opening day, by that many days");
+});
+
+test("opening gap: none while the work is ready in time or the run is live", () => {
+  assert.deepEqual(openingGap(plan("prj-205")), { days: 0 });
 });
 
 test("an open exhibition has no gate to wait on", () => {

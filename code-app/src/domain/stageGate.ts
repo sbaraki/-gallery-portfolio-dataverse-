@@ -203,6 +203,14 @@ export interface Programme {
   warnings: string[];
 }
 
+/** How late the work is for opening day: the last gate before the run forecast to pass after it. `days` is 0 when it
+ *  is ready in time (or passed). Shown as dates (ready X, N days after opening), never as a banner. */
+export function openingGap(p: Programme): { ready?: ISODay; days: number } {
+  const o = p.opening;
+  if (!o?.atRisk || !o.lastGateForecast || o.lastGateForecast <= o.date) return { days: 0 };
+  return { ready: o.lastGateForecast, days: daysBetween(o.date, o.lastGateForecast) };
+}
+
 export interface Index {
   phasesByProject: Map<string, Phase[]>;
   gateByPhase: Map<string, Gate>;

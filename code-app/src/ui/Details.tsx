@@ -1,8 +1,8 @@
 /** A record modal's body for a gate, phase or gallery: what it is, what holds it, and what an admin can change. */
-import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
-import { Add16Regular, ChevronRight16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { Button } from "@fluentui/react-components";
+import { Add16Regular, ChevronRight16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL } from "../domain/choices.ts";
+import { PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import type { Changes, Index, PhasePlan, Programme } from "../domain/stageGate.ts";
@@ -10,7 +10,7 @@ import type { ISODay, Portfolio } from "../domain/types.ts";
 import { Fact, gateTitle, money } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import type { Selection } from "./Timeline.tsx";
+import { segClass, type Selection } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Milestones, runner } from "./PlanTab.tsx";
 import { GatePanel } from "./GatePanel.tsx";
@@ -83,25 +83,11 @@ function PhaseDetails({ ctx, programmes, selection, canEdit, onSelect }: Details
   const prevPlan = programme.phases[plan.index - 1];
   return (
     <div className={"gp-details" + (canEdit ? " has-foot" : "")}>
-      {plan.locked && (
-        <MessageBar intent="warning" icon={<LockClosed16Regular />} layout="multiline">
-          <MessageBarBody>Locked until <b>{gateTitle(plan.waitsOn)}</b> passes.</MessageBarBody>
-        </MessageBar>
-      )}
-      {plan.startedEarly && <MessageBar intent="error"><MessageBarBody>Marked {RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before {gateTitle(plan.waitsOn)} passed.</MessageBarBody></MessageBar>}
-      {/* Late because of the gate before it: say which. (Its own gate's hold is in "Closed by" below.) */}
-      {plan.slip > 0 && prevPlan?.gate && !prevPlan.assessment?.open && (
-        <MessageBar intent="warning" layout="multiline"><MessageBarBody>
-          Starts after {gateTitle(prevPlan.gate)}, forecast {fmtDay(prevPlan.gateForecast, true)}.
-        </MessageBarBody></MessageBar>
-      )}
+      <PhaseSummary plan={plan} prev={prevPlan} />
       <dl className="gp-facts">
-        <Fact label="Planned">{fmtRange(ph.start, ph.end)}</Fact>
-        {/* A held or overdue gate has no honest end date: its forecast would just move with today. */}
-        {plan.slip > 0 && <Fact label="Forecast">{a && (a.state === "hold" || a.state === "overdue") && !(prevPlan?.gate && !prevPlan.assessment?.open)
-          ? <>{fmtDay(plan.forecastStart)} – <span className="gp-rel is-overdue">open-ended</span></> : fmtRange(plan.forecastStart, plan.forecastEnd)}</Fact>}
+        {/* The band says where it runs now; the plan (and the baseline) only when they differ from it. */}
+        {plan.slip > 0 && <Fact label="Planned">{fmtRange(ph.start, ph.end)}</Fact>}
         {ph.baselineEnd && <Fact label="Baseline">{fmtRange(ph.baselineStart, ph.baselineEnd)}{plan.baselineSlip ? <span className="gp-rel is-overdue"> · {plan.baselineSlip} days later</span> : null}</Fact>}
-        <Fact label="Status">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "—"}</Fact>
         {plan.gate && a && (
           <Fact label="Closed by">
             <button className="gp-link-btn gp-inline-gate" onClick={() => onSelect({ type: "gate", id: plan.gate!.id })}>
@@ -111,9 +97,10 @@ function PhaseDetails({ ctx, programmes, selection, canEdit, onSelect }: Details
           </Fact>
         )}
       </dl>
-      {(plan.milestones.length > 0 || canEdit) && (
+      {/* A finished phase takes no new milestones: with none, the section would be an empty heading. */}
+      {(plan.milestones.length > 0 || (canEdit && ph.status !== RecordStatus.Complete)) && (
         <section className="gp-sec">
-          <h3>Milestones {plan.milestones.length > 0 && <span className="gp-count">{plan.milestones.filter((m) => m.done).length} of {plan.milestones.length} done</span>}</h3>
+          <h3>Milestones {plan.slip > 0 && plan.milestones.length > 0 && <span className="gp-count">{plan.milestones.filter((m) => m.done).length} of {plan.milestones.length} done</span>}</h3>
           <Milestones ctx={ctx} phase={ph} gate={plan.gate} list={plan.milestones.map((x) => x.milestone)} admin={canEdit} run={runner(ctx)} />
         </section>
       )}
@@ -123,6 +110,50 @@ function PhaseDetails({ ctx, programmes, selection, canEdit, onSelect }: Details
         </div>
       )}
       {editing && <EditPhaseForm ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />}
+    </div>
+  );
+}
+
+/** Where the phase stands, as the modal's headline (the gate modal's band, in the phase's own terms): the bar in the
+ *  roadmap's tone for it, its state and where it runs now, the one reason that matters (what it waits on, or work
+ *  marked started too early), and on the right how late it runs, or its milestones when it is on time. */
+function PhaseSummary({ plan, prev }: { plan: PhasePlan; prev?: PhasePlan }) {
+  const ph = plan.phase;
+  const a = plan.assessment;
+  const tone = segClass(plan);
+  const state = plan.startedEarly ? "Started early" : tone === "is-done" ? "Complete" : tone === "is-locked" ? "Locked"
+    : plan.slip > 0 ? "Late" : RECORD_STATUS_LABEL[ph.status ?? 0] ?? "In progress";
+  // A held or overdue gate has no honest end date: its forecast would just move with today.
+  const waitsOnPrev = plan.slip > 0 && !!prev?.gate && !prev.assessment?.open;
+  const openEnded = plan.slip > 0 && !!a && (a.state === "hold" || a.state === "overdue") && !waitsOnPrev;
+  const why = plan.startedEarly ? `Marked ${RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before ${gateTitle(plan.waitsOn)} passed.`
+    : plan.locked ? `Waits on ${gateTitle(plan.waitsOn)}.`
+    : waitsOnPrev ? `Starts after ${gateTitle(prev!.gate)}, forecast ${fmtDay(prev!.gateForecast, true)}.` : undefined;
+  const ms = plan.milestones;
+  const msDone = ms.filter((m) => m.done).length;
+  const band = plan.startedEarly ? "is-failed" : tone === "is-late" ? "is-late" : tone === "is-active" ? "is-current" : "is-quiet";
+  return (
+    <div className={"gp-verdictband " + band}>
+      <div className="gp-verdictband-row">
+        <span className={"gp-phasemark " + tone} aria-hidden="true" />
+        <div className="gp-verdictband-main">
+          <p className="gp-verdictband-state">{state} <span className="gp-verdictband-when">
+            {openEnded ? <>{fmtDay(plan.forecastStart)} – open-ended</> : fmtRange(plan.forecastStart, plan.forecastEnd)}
+          </span></p>
+          {why && <p className="gp-verdictband-why">{why}</p>}
+        </div>
+        {plan.slip > 0 && tone !== "is-done" ? (
+          <p className="gp-verdictband-figure" aria-label={`${plan.slip} working days late`}>
+            <span className="gp-verdictband-num">+{plan.slip}</span>
+            <span className="gp-verdictband-unit" aria-hidden="true">working days</span>
+          </p>
+        ) : ms.length > 0 && (
+          <p className="gp-verdictband-figure" aria-label={`${msDone} of ${ms.length} milestones done`}>
+            <span className="gp-verdictband-num">{msDone}<span className="gp-verdictband-of">/{ms.length}</span></span>
+            <span className="gp-verdictband-unit" aria-hidden="true">milestones</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }

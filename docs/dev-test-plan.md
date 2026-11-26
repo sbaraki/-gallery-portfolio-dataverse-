@@ -74,7 +74,7 @@ starts with `[DEV]`.
 
 ## 5c. Project files link — the SharePoint library, linked by hand (5 min, backlog 2.1)
 
-- [ ] Open a project → **Edit details** → in **Files** paste one of the exhibitions site's library addresses (`https://abgov.sharepoint.com/sites/S500D30-RAMVE/…`) → Save; the field's hint names the library
+- [ ] Open a project → **Edit project** → in **SharePoint library link** paste one of the exhibitions site's library addresses (`https://abgov.sharepoint.com/sites/S500D30-RAMVE/…`) → Save; the field's hint names the library
 - [ ] A sharing link, a list/document URL, or another site's URL is refused with the reason shown under the field
 - [ ] The project header shows **Files**; it opens the library in a new tab
 - [ ] Clear the field and Save → the **Files** button disappears

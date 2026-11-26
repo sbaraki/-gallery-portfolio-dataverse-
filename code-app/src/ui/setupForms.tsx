@@ -11,11 +11,10 @@ import { tempId } from "../data/store.ts";
 import {
   KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl, EXHIBITIONS_SITE
+  addPhase, createProject, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl
 } from "../domain/setup.ts";
-import { describeTemplate, readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
+import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
@@ -57,7 +56,7 @@ function Problems({ reason, warnings, show = true }: { reason?: string; warnings
 export function GalleryField({ data, value, onChange }: { data: Portfolio; value: string; onChange(id: string): void }) {
   const g = data.galleries.find((x) => x.id === value);
   return (
-    <Field label="Gallery" required hint={data.galleries.length ? undefined : "Add one in Settings first"}>
+    <Field label="Gallery" required hint={data.galleries.length ? undefined : "Add a gallery in Settings"}>
       <Dropdown value={g?.name ?? ""} selectedOptions={value ? [value] : []} 
         onOptionSelect={(_, d) => onChange(d.optionValue ?? "")}>
         {data.locations.map((l) => {
@@ -101,7 +100,6 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   const input = { name, galleryId: gallery, type, budget: num(budget), opening: opening || undefined, closing: runClosing };
   const out = useMemo(() => createProject(input, rows, data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
     [JSON.stringify(input), rows, data]);
-  const first = rows.find((r) => r.start)?.start, last = [...rows].reverse().find((r) => r.end)?.end;
 
   const submit = () => {
     setTried(true);
@@ -122,12 +120,12 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
           onChange={(v) => { const t = v ?? ProjectType.Traveller; setType(t); if (t === ProjectType.Permanent) setClosing(""); }} />
       </div>
       <div className="gp-two">
-        <Field label="Opens"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
-        {!permanent && <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>}
+        <Field label="Opening date"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
+        {!permanent && <Field label="Closing date"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>}
       </div>
       <div className="gp-two">
         <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
-        <Field label="Phases" hint={plan ? describeTemplate(plan) + (first && last ? ` · ${fmtRange(first, last)}` : "") : undefined}>
+        <Field label="Plan template">
           <Dropdown value={template?.name ?? "None"} selectedOptions={[templateId]} onOptionSelect={(_, d) => setTemplateId(d.optionValue ?? "")}>
             <Option value="" text="None">None</Option>
             {templates.map((t) => <Option key={t.id} value={t.id} text={t.name}>{t.name}</Option>)}
@@ -160,7 +158,6 @@ export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; proje
           <DialogBody>
             <DialogTitle>Save as template</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-muted gp-small">{describeTemplate(plan)} from {project.name}. Dates aren't kept.</p>
               {templates.length > 0 && (
                 <Field label="Save as">
                   <Dropdown value={existing ? `Replace ${existing.name}` : "New template"} selectedOptions={[target]}
@@ -236,7 +233,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
   const del = useMemo(() => removeProject(project, data), [project, data]);
 
   return (
-    <FormModal title="Project details" onCancel={onCancel}
+    <FormModal title="Edit project" onCancel={onCancel}
       actions={<Button appearance="primary" type="submit">Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -250,11 +247,11 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
         <Choice label="Type" value={type} options={PROJECT_TYPE_LABEL} order={PROJECT_TYPE_ORDER} onChange={(v) => setType(v ?? ProjectType.Traveller)} required />
       </div>
       <div className="gp-two">
-        <Field label="Opens">
+        <Field label="Opening date">
           <Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} />
         </Field>
         {type !== ProjectType.Permanent
-          ? <Field label="Closes"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
+          ? <Field label="Closing date"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
           : null}
       </div>
       <div className="gp-two">
@@ -267,9 +264,9 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
           <Input value={code} onChange={(_, d) => setCode(cleanCode(d.value))} placeholder={suggestCode(name)} maxLength={12} />
         </Field>
       </div>
-      <Field label="Files" hint={lib.ok && lib.name ? `SharePoint library: ${lib.name}` : undefined}
+      <Field label="SharePoint library link"
         validationState={lib.ok ? undefined : "error"} validationMessage={lib.ok ? undefined : lib.reason}>
-        <Input value={library} onChange={(_, d) => setLibrary(d.value)} placeholder={`${EXHIBITIONS_SITE}/…`} />
+        <Input value={library} onChange={(_, d) => setLibrary(d.value)} />
       </Field>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
       <details className="gp-danger gp-form-group">
@@ -277,10 +274,10 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
         {del.ok ? (
           deleting ? (
             <div className="gp-danger-body">
-              <p>Delete {project.name} and everything in it? This can't be undone.</p>
+              <p>Delete {project.name}? Can't be undone.</p>
               <div className="gp-actions">
                 <Button onClick={() => setDeleting(false)}>Cancel</Button>
-                <Button className="gp-btn-danger" onClick={() => { ctx.apply(`Deleted ${project.name}`, del, "admin"); onDeleted(); }}>Delete</Button>
+                <Button className="gp-btn-danger" onClick={() => { ctx.apply(`Deleted ${project.name}`, del, "admin"); onDeleted(); }}>Delete project</Button>
               </div>
             </div>
           ) : <div className="gp-danger-body"><Button onClick={() => setDeleting(true)}>Delete project</Button></div>
@@ -313,7 +310,7 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) { ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin"); onCancel(); } }}>
       <div className="gp-two">
         <Choice label="Phase" value={type} options={options} onChange={setType} required />
-        <Field label="Sub-phase (optional)"><Input value={name} onChange={(_, d) => setName(d.value)} /></Field>
+        <Field label="Sub-phase name"><Input value={name} onChange={(_, d) => setName(d.value)} /></Field>
       </div>
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
@@ -355,8 +352,8 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
     }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
-        <Field label="Start" hint={ph.baselineStart ? `Baseline ${fmtDay(ph.baselineStart, true)}` : undefined}><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="End" hint={ph.baselineEnd ? `Baseline ${fmtDay(ph.baselineEnd, true)}` : undefined}><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+        <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
+        <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
         <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       </div>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((s) => <div key={s}>{s}</div>)}</MessageBarBody></MessageBar>}
@@ -391,9 +388,9 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         {phase ? (
-          <Field label="Date" hint={phase.end && due !== phase.end && !decided
-            ? <>Phase ends {fmtDay(phase.end, true)} · <Button appearance="transparent" size="small" className="gp-inline-btn" onClick={() => setDue(phase.end!)}>Use phase end</Button></>
-            : "Phase end"}>
+          <Field label="Gate date" hint={phase.end && due !== phase.end && !decided
+            ? <Button appearance="transparent" size="small" className="gp-inline-btn" onClick={() => setDue(phase.end!)}>Use phase end</Button>
+            : undefined}>
             <Input type="date" value={due} disabled={decided} onChange={(_, d) => setDue(d.value)} />
           </Field>
         ) : <span />}
@@ -421,7 +418,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(location ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two is-code-first">
-        <Field label="Code"><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
+        <Field label="Site code"><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
         <Field label="Colour">
           <div className="gp-colorstack">
             <div className="gp-colorfield">
@@ -483,8 +480,8 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
       <div className="gp-three">
         <Field label="Name" required className="gp-span-2"><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
         <Choice label="Type" required value={type} options={KEY_DATE_TYPE_LABEL} onChange={setType} />
-        <Field label="Date" required><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="Until"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
+        <Field label="Start" required><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
+        <Field label="End"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
     </FormModal>

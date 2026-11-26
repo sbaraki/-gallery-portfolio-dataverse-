@@ -42,6 +42,8 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today)), [data, ix, today]);
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const [savingTemplate, setSavingTemplate] = useState<string>();
+  // A dialog belongs to the record it was opened on: Back (or a link) to another record closes it.
+  useEffect(() => { setDeciding(undefined); setSavingTemplate(undefined); }, [open.type, open.id]);
   const canEdit = ctx.can("admin");
   const back = trail[trail.length - 1];
   const close = () => ctx.open(undefined);
@@ -50,7 +52,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const exists = open.type === "project" ? data.projects.some((x) => x.id === open.id) : open.type === "gate" ? data.gates.some((x) => x.id === open.id)
     : open.type === "phase" ? data.phases.some((x) => x.id === open.id) : data.galleries.some((x) => x.id === open.id);
   if (!exists) {
-    return <RecordModal size="medium" title="Not found" onClose={close} recordKey={`${open.type}:${open.id}`}><p className="gp-muted">It may have been deleted.</p></RecordModal>;
+    return <RecordModal size="medium" title="Not found" onClose={close} recordKey={`${open.type}:${open.id}`}>{null}</RecordModal>;
   }
   const place = recordPlace(ctx, open, programmes);
   const project = place.project;
@@ -69,7 +71,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
 
   return (
     <RecordModal size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
-      onBack={back ? () => ctx.open(back) : undefined} backLabel={back ? recordName(ctx, back, programmes) : undefined}
+      onBack={back ? () => ctx.open(back) : undefined}
       actions={(
         <Tooltip content="Show on roadmap" relationship="label">
           <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })}>
@@ -121,9 +123,4 @@ function recordPlace(ctx: Ctx, open: Open, programmes: Programme[]) {
       : open.type === "phase" ? ["Phase", where].filter(Boolean).join(" · ")
         : ["Gate", where].filter(Boolean).join(" · ");
   return { project, label };
-}
-
-function recordName(ctx: Ctx, o: Open, programmes: Programme[]): string {
-  if (o.type === "project") return ctx.data.projects.find((p) => p.id === o.id)?.name ?? "the project";
-  return detailsTitle({ type: o.type, id: o.id }, ctx.data, programmes).title;
 }

@@ -20,7 +20,8 @@ colors:
   ink-muted: "#595959"
   surface: "#ffffff"
   canvas: "#fafafa"
-  page: "#f0f0f0"
+  page: "#f5f5f5"
+  band: "#f0f0f0"
   hover: "#f5f5f5"
   subtle: "#ebebeb"
   done-grey: "#857874"
@@ -172,7 +173,7 @@ Rules:
 Elevation:
 - Resting lift: shadow2
 - Floating: shadow16
-- Rings, not shadows, for chart marks: a 1.5px surface ring separates milestone diamonds from bars; a 2px red ring
+- Rings, not shadows, for chart marks: a 1.5px surface ring separates milestone diamonds from bars; red hatching
 Don't:
 - Don't add shadows to panels, tables or the timeline; hairlines and tone steps separate them.
 - Don't introduce a second typeface or weights other than 400/600 (500 only where it already lives).

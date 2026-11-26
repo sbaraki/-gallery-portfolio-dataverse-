@@ -6,7 +6,7 @@ import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, k
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
-import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
@@ -344,7 +344,7 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
               aria-label={of ? `${pl.phase.name}, part of ${of}` : undefined} title={of ? `Part of ${of}` : undefined}>
               <span className="gp-phase-name">{pl.phase.name}</span>
               {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="description"><LockClosed12Regular className="gp-lock" /></Tooltip>}
-              {pl.startedEarly && <Tooltip content="Started before its gate" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
+              {pl.startedEarly && <Tooltip content="Started early" relationship="description"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               <span className="gp-meta">{fmtRange(pl.forecastStart, barEnd(pl))}</span>
             </button>
           </div>
@@ -372,6 +372,10 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
       const barText = project.closing
           ? `${project.name} · Open ${fmtDay(project.opening!, true)} – ${fmtDay(project.closing, true)}`
           : `${project.name} · Opens ${fmtDay(project.opening!, true)}`;
+      // When the work is forecast ready after opening day, the run's first days are struck through in red up to that
+      // date, with the date above: the slip shows where it lands, in dates, not as a banner.
+      const gap = openingGap(row.programme);
+      const gx2 = gap.days > 0 ? Math.min(scale.x(gap.ready!) + dl, x2) : 0;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
@@ -383,9 +387,15 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
           <div className="gp-chart" role="gridcell">
             <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}
               onPointerDown={api ? (e) => api.begin(e, runSpec("move")) : undefined}>
-              <span title={barText}>{barText}</span>
+              <span title={barText} style={gap.days > 0 ? { marginLeft: Math.max(0, gx2 - x1 - 4) } : undefined}>{barText}</span>
               {api && closed && <Grips api={api} spec={runSpec} />}
             </div>
+            {gap.days > 0 && (
+              <div className="gp-run-gap" style={{ left: x1, width: Math.max(6, gx2 - x1) }}
+                title={`Ready ${fmtDay(gap.ready!)}: ${gap.days} ${gap.days === 1 ? "day" : "days"} after opening`}>
+                <span className="gp-run-gap-label">Ready {fmtDay(gap.ready!, true)} · {gap.days} {gap.days === 1 ? "day" : "days"} late</span>
+              </div>
+            )}
           </div>
         </div>
       );
@@ -429,8 +439,9 @@ function RowView({ row, index, scale, today, selection, onSelect, onToggleLocati
             {/* The gallery heads the group above, so the line under the name says only what the project waits on. */}
             <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
               <span className="gp-gal-name">{pr.name}</span>
-              <span className="gp-gal-sub">
-                {pr.type === ProjectType.Permanent ? "Permanent · " : ""}{waitingText(p, today)}
+              <span className={"gp-gal-sub" + (p.currentGate?.assessment ? " is-" + p.currentGate.assessment.state : "")}>
+                {p.currentGate?.assessment && <GateMark state={p.currentGate.assessment.state} readiness={p.currentGate.assessment.readiness} size={12} />}
+                <span className="gp-gal-subtext">{pr.type === ProjectType.Permanent ? "Permanent · " : ""}{waitingText(p, today)}</span>
               </span>
             </button>
           </div>
@@ -557,7 +568,8 @@ function DrawSurface({ scale, onDraw }: { scale: Scale; onDraw(start: ISODay, en
   );
 }
 
-const segClass = (pl: PhasePlan) =>
+/** A phase's tone everywhere it is drawn (the chart's bar, the phase modal's band): done, locked, late or current. */
+export const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
 
 function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, linkAcrossRun }: {

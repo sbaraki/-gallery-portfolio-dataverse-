@@ -84,8 +84,8 @@ projects over time, and each project carries its own run — or, for permanents,
 | muse_budgetapproved | Currency | The approved budget expenses draw down |
 | muse_opening | Date only | Exhibitions: first public day. Permanents: the opening milestone. The schedule never moves it; a late last gate shows as an opening risk |
 | muse_closing | Date only | Exhibitions: last public day. Empty for permanents, which run indefinitely after opening |
-| muse_documentlibraryurl | String (1000) | The project's SharePoint library on the exhibitions site. An admin pastes it in Edit details; the app trims it to the library and refuses sharing links, lists and other sites. The project's **Files** button opens it |
-| muse_projectcode | String (20) | Short code that starts each spending request's reference (e.g. HOCKEY). Admins set it in Edit details; empty uses the first word of the name. Unique across projects (app check) |
+| muse_documentlibraryurl | String (1000) | The project's SharePoint library on the exhibitions site. An admin pastes it in Edit project; the app trims it to the library and refuses sharing links, lists and other sites. The project's **Files** button opens it |
+| muse_projectcode | String (20) | Short code that starts each spending request's reference (e.g. HOCKEY). Admins set it in Edit project; empty uses the first word of the name. Unique across projects (app check) |
 
 ### muse_phase — one development phase of a project
 | Column | Type | Notes |
@@ -131,7 +131,7 @@ the outputs of the work, with no approval tied to them (changed 2026-11-25: ther
 ```
 checklist items (admin confirms each: Complete · Incomplete · N/A)
   all Complete or N/A ──▶ Complete (stamped: confirmed by, on)      any Incomplete ──▶ Incomplete      otherwise ──▶ Open
-no checklist: an admin clicks Mark complete (or Mark open)      Waive (admin, with a reason) · Reopen undoes a waiver
+no checklist: an admin clicks Mark complete (or Mark incomplete)      Waive (admin, with a reason) · Reopen undoes a waiver
 ```
 
 - Adding an item to a Met requirement takes it back to Open; removing the last open item can complete it. A waived
