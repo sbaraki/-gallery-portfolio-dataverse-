@@ -1,6 +1,6 @@
 /** Shell: header and navigation, data, role, toasts; the screens below it. */
 import {
-  Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastTitle, Toaster, ToggleButton, Tooltip,
+  Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
 import { Settings20Regular } from "@fluentui/react-icons";
@@ -74,7 +74,9 @@ export function App({ source }: { source: Source }) {
     go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined });
   }, [go, filter]);
   const toasterId = useId("toaster");
-  const { dispatchToast } = useToastController(toasterId);
+  const { dispatchToast, dismissToast } = useToastController(toasterId);
+  // Each undoable toast gets its own id, so its Undo can dismiss exactly that toast.
+  const toastSeq = useRef(0);
 
   useEffect(() => {
     source.user().then(setUser).catch(() => undefined);
@@ -97,6 +99,26 @@ export function App({ source }: { source: Source }) {
     toast(`Undid: ${label}`, "info");
   }, [store, toast]);
 
+  // A toast outlives the render that made it: its Undo must reach the undo of the moment of the click, not the
+  // render-time closure (whose `store.canUndo` predates the change it just applied — an empty stack stays empty).
+  const latestUndo = useRef(undo);
+  useEffect(() => { latestUndo.current = undo; }, [undo]);
+
+  /** The change toast carries its own way back: the same quiet Undo link as the record foot, one click from the act
+   *  itself — a roadmap drag lands here too. It pauses while the pointer is on it, so reaching for Undo keeps it open. */
+  const appliedToast = useCallback((title: string) => {
+    const id = `gp-toast-${++toastSeq.current}`;
+    dispatchToast(
+      <Toast>
+        <ToastTitle>{title}</ToastTitle>
+        <ToastFooter>
+          <button type="button" className="gp-link-btn gp-undo" onClick={() => { dismissToast(id); latestUndo.current(); }}>Undo</button>
+        </ToastFooter>
+      </Toast>,
+      { intent: "success", timeout: 6000, pauseOnHover: true, toastId: id }
+    );
+  }, [dispatchToast, dismissToast]);
+
   const apply = useCallback((label: string, c: Changes, need: Need = "admin", opts?: ApplyOptions) => {
     // One check for every change: a member's change must stay inside projects they're assigned to.
     if (!store.data || !mayApply(role, store.data, c, me, need)) {
@@ -106,8 +128,12 @@ export function App({ source }: { source: Source }) {
     }
     if (!c.patches.length && !c.creates.length && !c.removes?.length) { opts?.onDone?.(true); return; }
     store.apply(label, c, opts);
-    if (!opts?.quiet) toast(c.summary.length ? c.summary.join(" ") : label, "success");
-  }, [role, me, store, toast]);
+    if (!opts?.quiet) {
+      const title = c.summary.length ? c.summary.join(" ") : label;
+      // A final write (an emailed approval) has no undo to offer; every other change invites its own way back.
+      opts?.final ? toast(title, "success") : appliedToast(title);
+    }
+  }, [role, me, store, toast, appliedToast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

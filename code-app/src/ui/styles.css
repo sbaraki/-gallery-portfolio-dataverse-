@@ -260,7 +260,9 @@ body { background: #faf9f8; }
   position: absolute; top: 0; bottom: 0; left: calc(var(--gp-outline) - 3px); width: 7px; z-index: 9;
   cursor: col-resize; touch-action: none; border-radius: 3px;
 }
-.gp-outline-grip:hover, .gp-outline-grip:focus-visible, .gp-resizing .gp-outline-grip { background: color-mix(in srgb, var(--gp-brand) 35%, transparent); outline: none; }
+.gp-outline-grip:hover, .gp-resizing .gp-outline-grip { background: color-mix(in srgb, var(--gp-brand) 35%, transparent); }
+/* Where the arrow keys land: the app's 2px focus ring, so the separator reads as the control it is. */
+.gp-outline-grip:focus-visible { background: color-mix(in srgb, var(--gp-brand) 35%, transparent); outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-resizing, .gp-resizing * { cursor: col-resize !important; user-select: none; }
 /* Dragging dates on the chart (admins). */
 .is-draggable { cursor: grab; touch-action: none; }
