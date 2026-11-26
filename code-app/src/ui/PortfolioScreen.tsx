@@ -144,7 +144,10 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
           <span className="gp-kpi-label">Gates in 30 days</span>
           <span className={"gp-kpi-value" + (w.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{w.decisionsSoon}</span>
-          <span className="gp-kpi-sub">{w.decisions.length} open</span>
+          {/* What makes it red, when something does; otherwise how many gates are still to come. */}
+          <span className="gp-kpi-sub">{[
+            w.decisions.filter((d) => d.plan.assessment!.state === "hold").length, w.decisions.filter((d) => d.plan.assessment!.state === "overdue").length
+          ].map((n, i) => (n ? `${n} ${i ? "overdue" : "on hold"}` : "")).filter(Boolean).join(" · ") || `of ${w.decisions.length} to decide`}</span>
         </button>
         {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
         {nextOpening ? (
