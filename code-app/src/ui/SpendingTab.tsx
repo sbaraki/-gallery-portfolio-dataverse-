@@ -33,26 +33,32 @@ const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? o
 /** An admin should act: a direct approval's record didn't finish. (An emailed approval's record is the EO's email.) */
 const recordTrouble = (e: Expense) => stageOf(e) === "approved" && e.recordStatus !== undefined && !emailedApproval(e) ? nextRecordStep(e.recordStatus) : undefined;
 
-/** A request's status, the same in its project and in the Portfolio queue: the stage, any warning, and its date. */
+/** A request's status, the same in its project and in the Portfolio queue: the stage, any warning, and its date.
+ *  Warnings are never hover-only: the flag is focusable and labelled, and the sub line says what it says. */
 export function StageCell({ e, today, admin }: { e: Expense; today: ISODay; admin: boolean }) {
   const st = stageOf(e);
   const trouble = admin ? recordTrouble(e) : undefined;
+  const stale = st === "witheo" && isStale(e, today);
+  const troubleLabel = trouble === "save" ? "Record not saved" : trouble ? "Email not sent" : undefined;
+  const base = st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
+    : st === "witheo" ? (loggedReply(e) ? "EO replied" : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
+    : e.decisionDate ? fmtDay(e.decisionDate, true) : " ";
+  const note = [base.trim() ? base : undefined, trouble ? troubleLabel?.toLowerCase() : undefined,
+    stale ? `waiting ${waitingDays(e, today)} days` : undefined].filter(Boolean).join(" · ");
   return (
     <>
       <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
       {trouble && (
-        <Tooltip relationship="label" content={trouble === "save" ? "Record not saved" : "Email not sent"}>
-          <Warning16Filled className="gp-record-flag" />
+        <Tooltip relationship="description" content={troubleLabel!}>
+          <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={troubleLabel} />
         </Tooltip>
       )}
-      {st === "witheo" && isStale(e, today) && (
-        <Tooltip relationship="label" content={`Waiting ${waitingDays(e, today)} days`}>
-          <Warning16Filled className="gp-record-flag" />
+      {stale && (
+        <Tooltip relationship="description" content={`Waiting ${waitingDays(e, today)} days`}>
+          <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={`Waiting ${waitingDays(e, today)} days`} />
         </Tooltip>
       )}
-      <span className="gp-cell-sub">{st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
-        : st === "witheo" ? (loggedReply(e) ? "EO replied" : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
-        : e.decisionDate ? fmtDay(e.decisionDate, true) : " "}</span>
+      <span className="gp-cell-sub">{note || " "}</span>
     </>
   );
 }
@@ -138,13 +144,18 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
               const st = stageOf(e);
               const { spent, over } = spentOf(e, ctx.data.expenseLines);
               const reply = loggedReply(e);
+              // What the status cell flags: said in the row's own label too, so triage order reaches keyboard and screen readers.
+              const trouble = isAdmin ? recordTrouble(e) : undefined;
+              const stale = st === "witheo" && isStale(e, ctx.today);
               // The row's one button: Approve (direct), Send to EO, or Approve once the EO's reply is logged.
               const approveAction = isAdmin ? approvalActions(e, route).find((a) => a.key === "approve" || a.key === "send" || (a.key === "record" && !!reply)) : undefined;
               const n = ctx.data.expenseLines.filter((l) => l.expenseId === e.id).length;
               return (
                 <TableRow key={e.id} className={"gp-row-link is-" + st + (e.id === openId ? " is-selected" : "")} tabIndex={0}
                   onClick={() => setOpenId(e.id)} onKeyDown={rowActivate(() => setOpenId(e.id))}
-                  aria-label={`${e.name}, ${money(e.amount ?? 0)}, ${STAGE_LABEL[st]}`}>
+                  aria-label={[`${e.name}`, money(e.amount ?? 0), STAGE_LABEL[st],
+                    trouble ? (trouble === "save" ? "record not saved" : "email not sent") : undefined,
+                    stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}>
                   <TableCell>
                     <span className="gp-cell-main">
                       <span className="gp-spend-name">{e.name}</span>
@@ -336,7 +347,7 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
         )}
       </div>
       {funds && <FundsDialog expense={e} onCancel={() => setFunds(false)}
-        onSave={(l, c) => { ctx.apply(l, c, "member"); setFunds(false); }} />}
+        onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setFunds(false); } })} />}
     </RecordModal>
   );
 }

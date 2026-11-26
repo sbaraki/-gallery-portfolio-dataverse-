@@ -11,7 +11,21 @@
 import { Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
+
+/** An open form holds typing: register the ones that changed, so refresh asks before dropping them (InlineEdit's
+ *  hasDrafts covers in-place fields). */
+const formDrafts = new Set<string>();
+export const hasFormDrafts = () => formDrafts.size > 0;
+
+/** Register one form's "has unsaved typing" flag with the page; refreshes warn while any is live (App.tsx). */
+export function useFormDraft(dirty: boolean) {
+  const id = useId();
+  useEffect(() => {
+    if (dirty) formDrafts.add(id); else formDrafts.delete(id);
+    return () => { formDrafts.delete(id); };
+  }, [dirty, id]);
+}
 
 /** After Fluent has placed its own first focus (and its focus restorer has run, when the content was swapped), move
  *  it to the element we want. */
@@ -92,7 +106,7 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ac
   );
 }
 
-export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate, formRef, wide, children }: {
+export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate, formRef, wide, dirty, children }: {
   title: ReactNode;
   /** One quiet line above the title: what the record belongs to. */
   kicker?: ReactNode;
@@ -104,8 +118,11 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
   formRef?: Ref<HTMLFormElement>;
   /** Room for a table of fields (a phase plan). */
   wide?: boolean;
+  /** Something in this form differs from the saved record, so a refresh should ask before dropping it. */
+  dirty?: boolean;
   children: ReactNode;
 }) {
+  useFormDraft(!!dirty);
   // A form starts in its first field, not on Close.
   const bodyRef = useRef<HTMLDivElement>(null);
   useFocusOn(() => bodyRef.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [role=combobox]:not([aria-disabled=true])"), "form");

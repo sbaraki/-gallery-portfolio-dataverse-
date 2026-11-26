@@ -296,7 +296,7 @@ body { background: #faf9f8; }
 .gp-axis-row.is-r1 > span { color: var(--gp-text); }
 .gp-axis-row.is-last > span { color: var(--gp-muted); font-weight: 400; }
 .gp-today-flag {
-  position: absolute; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
+  position: absolute; z-index: 3; transform: translateX(-50%); font-size: 12px; font-weight: 600; line-height: 16px;
   padding: 0 6px; border-radius: 8px; background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand);
 }
 
@@ -318,6 +318,8 @@ body { background: #faf9f8; }
 .is-other { --kd: var(--colorPaletteTealForeground2, #00666d); }
 .gp-kd-head { position: absolute; bottom: 0; height: 5px; min-width: 3px; background: var(--kd); border-radius: 2px 2px 0 0; z-index: 1; cursor: default; }
 .gp-kd-head:hover { height: 8px; }
+/* The keyboard reaches the chips too: the focus ring is the app's standard 2px. */
+.gp-kd-head:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-kd-band { position: absolute; top: 0; bottom: 0; min-width: 2px; background: color-mix(in srgb, var(--kd) 26%, transparent); }
 .gp-kd-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .gp-kd-chip::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--kd); }
@@ -457,12 +459,12 @@ body { background: #faf9f8; }
 .gp-gatelabel b { color: var(--gp-text); }
 .gp-gatelabel em { font-style: normal; color: var(--gp-warn-strong); font-weight: 600; }
 .gp-gatelabel.is-overdue, .gp-gatelabel.is-hold, .gp-gatelabel.is-failed { color: var(--gp-bad); }
-.gp-row-project .gp-gatelabel { top: 4px; transform: none; font-size: 11px; line-height: 14px; }
+.gp-row-project .gp-gatelabel { top: 4px; transform: none; font-size: 12px; line-height: 15px; }
 
 /* run + projects */
 .gp-run {
   position: absolute; top: 14px; height: 18px; border-radius: 9px; background: var(--gp-run-soft); box-sizing: border-box;
-  border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); font-size: 11px; font-weight: 600; display: flex; align-items: center; padding: 0 8px; overflow: hidden;
+  border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); font-size: 12px; font-weight: 600; display: flex; align-items: center; padding: 0 8px; overflow: hidden;
 }
 .gp-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
 .gp-run > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -471,7 +473,7 @@ body { background: #faf9f8; }
 .gp-run-gap { position: absolute; top: 14px; height: 18px; border-radius: 9px 0 0 9px; z-index: 1; pointer-events: none;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-bad) 55%, transparent) 0 2px, transparent 2px 6px);
   box-shadow: inset 0 0 0 1.5px var(--gp-bad); }
-.gp-run-gap-label { position: absolute; bottom: 100%; left: 0; margin-bottom: 1px; font-size: 11px; line-height: 13px; font-weight: 600;
+.gp-run-gap-label { position: absolute; bottom: 100%; left: 0; margin-bottom: 1px; font-size: 12px; line-height: 14px; font-weight: 600;
   color: var(--gp-bad); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
 
@@ -594,7 +596,11 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 900px) {
   .gp-theme { --gp-outline: 220px; }
-  .gp-meta { display: none; }
+  /* Dates stay with their rows on small screens: the name gives way to them (both truncate) instead of hiding them. */
+  .gp-namebtn, .gp-run-label { min-width: 0; }
+  .gp-namebtn .gp-meta, .gp-run-label .gp-meta { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* The folded-galleries count is the one quiet detail that still gives way. */
+  .gp-twisty .gp-meta { display: none; }
 }
 @media (max-width: 560px) {
   .gp-theme { --gp-outline: 190px; }
@@ -1013,7 +1019,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
    reads leftwards to the dot), with a clear gap above the bar (wording fitted by milestoneLabels). */
 .gp-mslabel {
   position: absolute; top: -7px; pointer-events: none; z-index: 3;
-  font-size: 11px; line-height: 13px; white-space: nowrap; color: var(--gp-muted);
+  font-size: 12px; line-height: 14px; white-space: nowrap; color: var(--gp-muted);
 }
 .gp-mslabel.is-start { margin-left: -7px; }
 .gp-mslabel.is-end { transform: translateX(calc(-100% + 7px)); }

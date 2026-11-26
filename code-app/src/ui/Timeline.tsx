@@ -224,9 +224,10 @@ export function Timeline({ model, zoom, today, selection, onSelect, onToggleLoca
             ))}
             {model.keyDates.map((m) => {
               const label = `${m.keyDate.name} · ${KEY_DATE_TYPE_LABEL[keyDateKind(m.keyDate.type) ?? 0] ?? "Key date"} · ${m.end > m.start ? fmtRange(m.start, m.end) : fmtDay(m.start)}`;
+              // Focusable and labelled, not hover-only: the keyboard reaches what the pointer is told.
               return (
-                <Tooltip key={m.keyDate.id} content={label} relationship="label" positioning="below">
-                  <span className={"gp-kd-head " + keyDateClass(m.keyDate.type)} style={{ left: m.x, width: m.width }} role="img" />
+                <Tooltip key={m.keyDate.id} content={label} relationship="description" positioning="below">
+                  <span className={"gp-kd-head " + keyDateClass(m.keyDate.type)} style={{ left: m.x, width: m.width }} role="img" tabIndex={0} aria-label={label} />
                 </Tooltip>
               );
             })}

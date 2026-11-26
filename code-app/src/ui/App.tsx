@@ -11,8 +11,10 @@ import { todayISO } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
 import type { ApplyOptions, Ctx, Need, Role } from "./ctx.ts";
+import { hasDrafts } from "./InlineEdit.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { OpenRecord, useRecordTrail } from "./Records.tsx";
+import { hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
@@ -115,6 +117,13 @@ export function App({ source }: { source: Source }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [store, undo]);
+
+  // Refreshing with unsaved typing would lose it: an inline field or an open form asks first.
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => { if (hasDrafts() || hasFormDrafts()) { e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, []);
 
   // Fluent's unselected tabs reserve their label width with a duplicate text node; hide the copy from assistive tech.
   useEffect(() => {

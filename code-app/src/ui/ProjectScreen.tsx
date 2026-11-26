@@ -131,17 +131,19 @@ export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab:
       {raidEdit && (
         <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
           onCancel={() => setRaidEdit(undefined)}
-          onSave={(l, c) => { ctx.apply(l, c, "member"); setRaidEdit(undefined); }} />
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
       )}
       {expEdit && (
         <ExpenseForm expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
           remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
-          onCancel={() => setExpEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setExpEdit(undefined); }} />
+          onCancel={() => setExpEdit(undefined)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })} />
       )}
       {lineEdit && (
         <ExpenseLineForm expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
           committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, data.expenseLines).spent}
-          onCancel={() => setLineEdit(undefined)} onSave={(l, c) => { ctx.apply(l, c, "member"); setLineEdit(undefined); }} />
+          onCancel={() => setLineEdit(undefined)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
       )}
     </div>
   );

@@ -13,7 +13,7 @@ import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
-import { FormModal } from "./Modal.tsx";
+import { FormModal, useFormDraft } from "./Modal.tsx";
 
 /** Who is on the hook. Options come from the environment's user directory (M365); the
  * signed-in user is pre-selected; without a directory it degrades to free text. */
@@ -54,7 +54,7 @@ export function Choice({ label, value, options, onChange, required, order }: { l
 
 export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
   item?: RaidItem; projectId: string; today?: ISODay; users: User[]; me?: string;
-  onCancel(): void; onSave(label: string, c: Changes): void;
+  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
 }) {
   const [name, setName] = useState(item?.name ?? "");
   const [type, setType] = useState<number>(item?.type ?? RaidType.Risk);
@@ -64,14 +64,20 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
   const [details, setDetails] = useState(item?.details ?? "");
   const [assignee, setAssignee] = useState(item?.assignee ?? me ?? "");
   const [tried, setTried] = useState(false);
+  // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
+  const dirty = name !== (item?.name ?? "") || type !== (item?.type ?? RaidType.Risk) || priority !== (item?.priority ?? Priority.Medium)
+    || status !== (item?.status ?? RaidStatus.Open) || due !== (item?.due ?? "") || details !== (item?.details ?? "") || assignee !== (item?.assignee ?? me ?? "");
   const out = useMemo(() => saveRaid(item, projectId, { name, type, priority, status, due: due || undefined, details, assignee }, () => tempId("raid")),
     [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
-    <FormModal title={item ? "Edit RAID item" : "New RAID item"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{item ? "Save" : "Add"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(item ? "RAID item saved" : "RAID item added", out); }}>
+    <FormModal title={item ? "Edit RAID item" : "New RAID item"} onCancel={onCancel} dirty={dirty}
+      actions={<Button appearance="primary" type="submit" disabled={saving}>{item ? "Save" : "Add"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
+        onSave(item ? "RAID item saved" : "RAID item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Choice label="Type" value={type} options={RAID_TYPE_LABEL} onChange={(v) => setType(v ?? RaidType.Risk)} required />
@@ -89,6 +95,7 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
       {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
+      {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
   );
 }
@@ -99,7 +106,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   expense?: Expense; projectId: string; today: ISODay; remaining: number; users: User[]; me?: string; meId?: string;
   /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
   refFor?(fiscalYear: number): string;
-  onCancel(): void; onSave(label: string, c: Changes): void;
+  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
 }) {
   const [name, setName] = useState(expense?.name ?? "");
   const [amount, setAmount] = useState(expense?.amount ? String(expense.amount) : "");
@@ -113,7 +120,13 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   const date = expense?.date;
   const [fy, setFy] = useFiscalYear(expense?.fiscalYear, date ?? "", today);
   const [tried, setTried] = useState(false);
+  // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
+  const dirty = name !== (expense?.name ?? "") || amount !== (expense?.amount ? String(expense.amount) : "") || method !== expense?.paymentMethod
+    || io !== (expense?.sourceOfFunds ?? "") || why !== (expense?.justification ?? "") || owner !== (expense?.assignee ?? me ?? "")
+    || line !== expense?.budgetLine || vendor !== (expense?.vendor ?? "") || fy !== (expense?.fiscalYear ?? fiscalYearOf(date ?? today));
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const ownerId = users.find((u) => u.name === owner)?.id ?? (owner === expense?.assignee ? expense?.ownerId : undefined);
   const out = useMemo(() => saveExpense(expense, projectId, {
@@ -124,9 +137,10 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   // A retired category stays visible on the request that already has it; new picks come from the current list.
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
   return (
-    <FormModal title={expense ? "Edit request" : "New request"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{expense ? "Save" : "Add request"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(expense ? "Request saved" : "Request added", out); }}>
+    <FormModal title={expense ? "Edit request" : "New request"} onCancel={onCancel} dirty={dirty}
+      actions={<Button appearance="primary" type="submit" disabled={saving}>{expense ? "Save" : "Add request"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
+        onSave(expense ? "Request saved" : "Request added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Total cost" required
@@ -148,29 +162,35 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
         <FiscalYearField value={fy} today={today} onChange={setFy} />
       </div>
       {!out.ok && (tried || !!expense) && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
+      {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
   );
 }
 
 /** Add or change a request's source of funds, at any stage: it often arrives after the approval. */
-export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; onCancel(): void; onSave(label: string, c: Changes): void }) {
+export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void }) {
   const [value, setValue] = useState(expense.sourceOfFunds ?? "");
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   useReturnFocus();
+  useFormDraft(value !== (expense.sourceOfFunds ?? ""));
   const out = setSourceOfFunds(expense, value);
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); if (out.ok) onSave("Source of funds saved", out); else onCancel(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (!out.ok) { onCancel(); return; } setSaving(true); setFailed(false);
+          onSave("Source of funds saved", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
           <DialogBody>
             <DialogTitle>Source of funds</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <Field label={expense.name}>
                 <Input value={value} onChange={(_, d) => setValue(d.value)} autoFocus />
               </Field>
+              {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entry is still here. Try again.</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit">Save</Button>
+              <Button appearance="primary" type="submit" disabled={saving}>Save</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -345,7 +365,7 @@ export function FiscalYearField({ value, today, onChange }: { value: number; tod
  * explain refusals; the commitment context is measured in the spending table. */
 export function ExpenseLineForm({ expense, line, today, committed, spent, users, me, onCancel, onSave }: {
   expense: Expense; line?: ExpenseLine; today: ISODay; committed: number; spent: number; users: User[]; me?: string;
-  onCancel(): void; onSave(label: string, c: Changes): void;
+  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
 }) {
   const [name, setName] = useState(line?.name ?? "");
   const [amount, setAmount] = useState(line?.amount ? String(line.amount) : "");
@@ -356,7 +376,13 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
   const [assignee, setAssignee] = useState(line?.assignee ?? me ?? "");
   const [fy, setFy] = useFiscalYear(line?.fiscalYear, date, today);
   const [tried, setTried] = useState(false);
+  // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
+  const dirty = name !== (line?.name ?? "") || amount !== (line?.amount ? String(line.amount) : "") || date !== (line?.date ?? today)
+    || vendor !== (line?.vendor ?? expense.vendor ?? "") || reference !== (line?.reference ?? "") || notes !== (line?.notes ?? "")
+    || assignee !== (line?.assignee ?? me ?? "") || fy !== (line?.fiscalYear ?? fiscalYearOf(today));
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const out = useMemo(() => saveLine(expense, { name, amount: n, date, vendor, reference, notes, assignee, fiscalYear: fy }, () => tempId("line"), line),
     [expense, name, n, date, vendor, reference, notes, assignee, fy, line]);
@@ -365,9 +391,10 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
   const over = n > 0 && remaining > 0 && n > remaining;
   const pastCommitment = committed > 0 && otherSpent + n > committed;
   return (
-    <FormModal title={line ? "Edit expense" : "New expense"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{line ? "Save" : "Add expense"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(line ? "Expense updated" : "Expense added", out); }}>
+    <FormModal title={line ? "Edit expense" : "New expense"} onCancel={onCancel} dirty={dirty}
+      actions={<Button appearance="primary" type="submit" disabled={saving}>{line ? "Save" : "Add expense"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
+        onSave(line ? "Expense updated" : "Expense added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
       <p className="gp-dialog-sub">{expense.name} · {money(spent)} of {money(committed)} spent</p>
       <Field label="Description" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
@@ -386,6 +413,7 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
       <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>
       {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
+      {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
   );
 }
