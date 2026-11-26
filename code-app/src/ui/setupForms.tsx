@@ -41,7 +41,10 @@ const num = (s: string): number | undefined => {
   return t === "" ? undefined : Number(t);
 };
 
-function Problems({ reason, warnings, show = true }: { reason?: string; warnings?: string[]; show?: boolean }) {
+/** A form's refusal and warnings. Quiet while its save is in flight: the store applies the change at once, so the
+ *  form's rules, worked out again, would otherwise object to the record just added ("already has a phase called…"). */
+function Problems({ reason, warnings, show = true, busy = false }: { reason?: string; warnings?: string[]; show?: boolean; busy?: boolean }) {
+  if (busy) return null;
   return (
     <>
       {reason && show && <MessageBar intent="warning"><MessageBarBody>{reason}</MessageBarBody></MessageBar>}
@@ -140,7 +143,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
         </Field>
       </div>
       {plan && <div className="gp-two"><Field label="Work starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field></div>}
-      <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
@@ -183,7 +186,7 @@ export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; proje
                 </Field>
               )}
               <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-              <Problems reason={out.ok ? undefined : out.reason} show={tried || !plan.phases.length} />
+              <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || !plan.phases.length} />
               {save.failed && <SaveRefusedNote />}
             </DialogContent>
             <DialogActions>
@@ -219,7 +222,7 @@ export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; te
             <DialogTitle>Rename template</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-              <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+              <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
               {save.failed && <SaveRefusedNote />}
             </DialogContent>
             <DialogActions>
@@ -301,7 +304,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
         validationState={lib.ok ? undefined : "error"} validationMessage={lib.ok ? undefined : lib.reason}>
         <Input value={library} onChange={(_, d) => setLibrary(d.value)} />
       </Field>
-      <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
       <details className="gp-danger gp-form-group">
         <summary>Delete project</summary>
@@ -353,7 +356,7 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
-      <Problems reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
@@ -397,7 +400,7 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
         <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       </div>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((s) => <div key={s}>{s}</div>)}</MessageBarBody></MessageBar>}
-      <Problems reason={out.ok ? undefined : out.reason} show={tried || datesChanged || status !== ph.status} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || datesChanged || status !== ph.status} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
@@ -446,7 +449,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
       </div>
       <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" /></Field>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
-      <Problems reason={out.ok ? undefined : out.reason} show={tried || dateChanged} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || dateChanged} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
@@ -492,7 +495,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
           </div>
         </Field>
       </div>
-      <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
@@ -523,7 +526,7 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; 
           {data.locations.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
         </Dropdown>
       </Field>
-      <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
@@ -556,7 +559,7 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
         <Field label="Start" required><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
-      <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
   );

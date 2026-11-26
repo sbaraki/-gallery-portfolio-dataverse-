@@ -94,7 +94,7 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
       <Field label={closing ? "Resolution" : "Details"} required={closing}>
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
-      {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
+      {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
   );
@@ -144,7 +144,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Total cost" required
-          validationState={over ? "warning" : undefined} validationMessage={over ? `Only ${money(remaining)} left` : undefined}>
+          validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(remaining)} left` : undefined}>
           <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
         </Field>
         <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
@@ -161,7 +161,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
         <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
         <FiscalYearField value={fy} today={today} onChange={setFy} />
       </div>
-      {!out.ok && (tried || !!expense) && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
+      {!out.ok && (tried || !!expense) && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
   );
@@ -406,8 +406,8 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
       <Field label="Description" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Field label="Amount" required
-          validationState={over || pastCommitment ? "warning" : undefined}
-          validationMessage={over && remaining > 0 ? `Only ${money(remaining)} left` : pastCommitment ? "Over the approved amount" : undefined}>
+          validationState={(over || pastCommitment) && !saving ? "warning" : undefined}
+          validationMessage={saving ? undefined : over && remaining > 0 ? `Only ${money(remaining)} left` : pastCommitment ? "Over the approved amount" : undefined}>
           <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
         </Field>
         <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
@@ -419,7 +419,7 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
       </div>
       <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>
-      {!out.ok && tried && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
+      {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>
   );
