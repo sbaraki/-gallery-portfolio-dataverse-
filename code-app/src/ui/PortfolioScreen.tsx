@@ -67,7 +67,6 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
   const emailRoute = useEmailRoute(ctx);
   const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
   const nextOpening = w.openings[0];
-  const attention = r.projects.filter((v) => ["off", "risk"].includes(worst(v.schedule, v.budget.health))).length;
   const sortBy = (c: Sort) => () => {
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
     else { setSort(c); setDir(DEFAULT_DIR[c]); }
@@ -104,10 +103,8 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
   return (
     <div className="gp-page gp-page-wide">
       <header className="gp-page-head">
-        <div>
-          <h1 className="gp-page-title">Portfolio</h1>
-          {attention > 0 && <p className="gp-page-meta"><span className="gp-rel is-overdue">{attention} need{attention === 1 ? "s" : ""} attention</span></p>}
-        </div>
+        {/* No "N need attention" line: it named no project and led nowhere. The Health column says which, and why. */}
+        <h1 className="gp-page-title">Portfolio</h1>
         {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
       </header>
       <TabList className="gp-page-tabs gp-portfolio-tabs" selectedValue={tab} aria-label="Portfolio"
