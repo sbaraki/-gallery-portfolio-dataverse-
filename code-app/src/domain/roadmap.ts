@@ -207,8 +207,7 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
 export interface ProjectSummary { project: Project; openRaid: number; highRaid: number; approvedSpend: number; pendingSpend: number; spend: number }
 
 export type Row =
-  | { kind: "location"; key: string; location: Location; galleries: number }
-  | { kind: "gallery"; key: string; gallery: Gallery; projects: number; start?: ISODay }
+  | { kind: "location"; key: string; location: Location; projects: number }
   | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean }
   | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
   /** A phase the project doesn't have yet: an empty row an admin draws it on. */
@@ -339,12 +338,12 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
       .sort((a, b) => (a.projects[0]?.start ?? "").localeCompare(b.projects[0]?.start ?? ""));
     if (!galleries.length) continue;
     // With a site chosen the filter already names it: no header row, and nothing to fold.
-    if (!f.site) rows.push({ kind: "location", key: "loc:" + site.id, location: site, galleries: galleries.length });
+    if (!f.site) rows.push({ kind: "location", key: "loc:" + site.id, location: site, projects: galleries.reduce((s, g) => s + g.projects.length, 0) });
     if (!f.site && opts.collapsed.has(site.id)) { shown += galleries.reduce((s, g) => s + g.projects.length, 0); continue; }
     for (const entry of galleries) {
       const g = entry.gallery;
       entry.projects.sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.project.name.localeCompare(b.project.name));
-      rows.push({ kind: "gallery", key: "gal:" + g.id, gallery: g, projects: entry.projects.length, start: entry.projects[0]?.start });
+      // No row of its own: projects stay grouped by gallery, and each names its gallery beside its title.
       for (const programme of entry.projects) {
         shown++;
         const project = programme.project;

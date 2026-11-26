@@ -388,13 +388,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-row-location { background: var(--gp-band); border-bottom-color: var(--gp-line); }
 .gp-row-location .gp-cell { background: var(--gp-band); }
 .gp-loc-name { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text); }
-/* gallery summary row under a site: a room's projects, selectable like every other row */
-/* Site (overline) → gallery (a quiet 12px label) → project (14px, the row you work in) → phase (13px). */
-.gp-row-galleryhead .gp-galhead-name { font-weight: 600; font-size: 12px; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-row-galleryhead .gp-namebtn { padding-left: 30px; }
-
-.gp-row-project { border-bottom-color: var(--gp-line); }
+/* Site (overline) → project (14px, the row you work in; its gallery a quiet label at the right) → phase (13px).
+   Lines between projects only: a project's own rows read as one block. */
+.gp-row-project { border-top: 1px solid var(--gp-line); border-bottom: 0; }
+.gp-row-location + .gp-row-project { border-top: 0; }
+.gp-row-phase, .gp-row-run { border-bottom: 0; }
 .gp-row-project .gp-namebtn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+.gp-gal-line { display: flex; align-items: baseline; width: 100%; min-width: 0; }
+.gp-gal-where { overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; }
 .gp-gal-name { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-gal-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
 .gp-gal-sub > .gp-gatemark { flex: none; }

@@ -155,8 +155,11 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
   assert.equal(all.total, 6);
   assert.equal(all.shown, 6);
   assert.ok(all.rows.some((r) => r.kind === "location"), "the outline groups by site");
-  assert.ok(all.rows.every((r) => r.kind !== "location" || r.galleries > 0));
-  assert.ok(all.rows.some((r) => r.kind === "gallery" && r.gallery.name.includes("Sculure") === false), "galleries head their project groups");
+  assert.ok(all.rows.every((r) => r.kind !== "location" || r.projects > 0));
+  assert.deepEqual([...new Set(all.rows.map((r) => r.kind))].sort(), ["location", "project"], "no gallery header rows: a project names its gallery");
+  // Projects stay grouped by gallery: each gallery's projects sit together under their site.
+  const galOrder = all.rows.flatMap((r) => r.kind === "project" ? [r.gallery.id] : []);
+  assert.ok(galOrder.every((id, i) => galOrder.indexOf(id) === i || galOrder[i - 1] === id), "a gallery's projects are contiguous");
 
   // An exhibition expands to its canonical phases and the public run.
   const expanded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(["prj-408"]) });
@@ -193,11 +196,11 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
   const g0 = data.galleries.find((g) => g.id === p0.galleryId)!;
   const bySite = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { site: g0.locationId } });
   assert.equal(bySite.rows.filter((r) => r.kind === "location").length, 0, "a chosen site needs no header row");
-  assert.ok(bySite.rows.filter((r) => r.kind === "gallery").every((r) => r.kind === "gallery" && r.gallery.locationId === g0.locationId), "a site filter shows that site only");
+  assert.ok(bySite.rows.filter((r) => r.kind === "project").every((r) => r.kind === "project" && r.gallery.locationId === g0.locationId), "a site filter shows that site only");
   const folded = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set([g0.locationId]), expanded: new Set(), filter: { site: g0.locationId } });
   assert.ok(folded.rows.some((r) => r.kind === "project"), "a folded site still shows when it is the one chosen");
   const byGallery = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { gallery: g0.id } });
-  assert.ok(byGallery.rows.filter((r) => r.kind === "gallery").every((r) => r.kind === "gallery" && r.gallery.id === g0.id));
+  assert.ok(byGallery.rows.filter((r) => r.kind === "project").every((r) => r.kind === "project" && r.gallery.id === g0.id));
   const byProject = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { project: p0.id } });
   assert.equal(byProject.shown, 1);
   assert.equal(byProject.total, all.total, "the total still counts the whole portfolio");
