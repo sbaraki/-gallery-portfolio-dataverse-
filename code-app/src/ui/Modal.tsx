@@ -8,10 +8,10 @@
  *  - Small centred dialogs (ConfirmDialog, DecisionDialog, ApproveDialog) stay for one answer: a decision that commits
  *    something, a confirmation, or a one-field change.
  *  A form opened from a record stacks on top of it; one Escape closes one layer. */
-import { Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
+import { Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle, MessageBar, MessageBarBody, Tooltip } from "@fluentui/react-components";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 
 /** An open form holds typing: register the ones that changed, so refresh asks before dropping them (InlineEdit's
  *  hasDrafts covers in-place fields). */
@@ -37,6 +37,44 @@ function useFocusOn(get: () => HTMLElement | null | undefined, key: unknown) {
 }
 
 export type ModalSize = "small" | "medium" | "large" | "full";
+
+/** "Discard what you typed?" — the one question any leaving-with-typing asks, whatever shell carries the typing. */
+export function DiscardDialog({ onDiscard, onKeep }: { onDiscard(): void; onKeep(): void }) {
+  return (
+    <Dialog open modalType="alert" onOpenChange={(_, d) => { if (!d.open) onKeep(); }}>
+      <DialogSurface className="gp-dialog">
+        <DialogBody>
+          <DialogTitle>Discard what you typed?</DialogTitle>
+          <DialogActions>
+            <Button appearance="primary" onClick={onDiscard}>Discard</Button>
+            <Button onClick={onKeep}>Keep typing</Button>
+          </DialogActions>
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/** The save-outcome state every writing form shares: the submit disables while the write is in flight, a refused
+ *  save is said inline, and the form never closes before the outcome — the typing is never eaten. The write itself
+ *  stays the caller's: `run` only hands it `onDone`, so the same hook serves admin and member flows. */
+export function useFormSave(onSaved: () => void) {
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // The save answers after the render that started it; reach the success handler of the moment, not the closure.
+  const savedRef = useRef(onSaved);
+  useEffect(() => { savedRef.current = onSaved; }, [onSaved]);
+  const run = useCallback((apply: (onDone: (ok: boolean) => void) => void, andThen?: () => void) => {
+    setSaving(true); setFailed(false);
+    apply((ok) => { setSaving(false); if (ok) (andThen ?? savedRef.current)(); else setFailed(true); });
+  }, []);
+  return { saving, failed, run };
+}
+
+/** The inline note a form shows when its save was refused: the entries are still there. */
+export const SaveRefusedNote = () => (
+  <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>
+);
 
 export function RecordModal({ title, kicker, size = "large", onClose, onBack, actions, foot, children, className, recordKey }: {
   title: ReactNode;
@@ -89,24 +127,12 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ac
         {foot && <footer className="gp-modal-foot">{foot}</footer>}
       </DialogSurface>
     </Dialog>
-    {leaving && (
-      <Dialog open modalType="alert" onOpenChange={(_, d) => { if (!d.open) setLeaving(undefined); }}>
-        <DialogSurface className="gp-dialog">
-          <DialogBody>
-            <DialogTitle>Discard what you typed?</DialogTitle>
-            <DialogActions>
-              <Button appearance="primary" onClick={() => { const go = leaving; setLeaving(undefined); go(); }}>Discard</Button>
-              <Button onClick={() => setLeaving(undefined)}>Keep typing</Button>
-            </DialogActions>
-          </DialogBody>
-        </DialogSurface>
-      </Dialog>
-    )}
+    {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />}
     </>
   );
 }
 
-export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate, formRef, wide, dirty, children }: {
+export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate, formRef, wide, dirty, busy, children }: {
   title: ReactNode;
   /** One quiet line above the title: what the record belongs to. */
   kicker?: ReactNode;
@@ -118,16 +144,22 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
   formRef?: Ref<HTMLFormElement>;
   /** Room for a table of fields (a phase plan). */
   wide?: boolean;
-  /** Something in this form differs from the saved record, so a refresh should ask before dropping it. */
+  /** Something in this form differs from the saved record, so a refresh — or leaving it — asks before dropping it. */
   dirty?: boolean;
+  /** A write is in flight: the form stays put until its outcome arrives, so Escape or Cancel can't eat it. */
+  busy?: boolean;
   children: ReactNode;
 }) {
   useFormDraft(!!dirty);
   // A form starts in its first field, not on Close.
   const bodyRef = useRef<HTMLDivElement>(null);
   useFocusOn(() => bodyRef.current?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [role=combobox]:not([aria-disabled=true])"), "form");
+  // Leaving a dirty form asks before it discards, exactly as a single typed field does on a record (one rule).
+  const [leaving, setLeaving] = useState(false);
+  const close = () => { if (busy) return; dirty ? setLeaving(true) : onCancel(); };
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+    <>
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) close(); }}>
       <DialogSurface className={"gp-modal gp-form-modal " + (wide ? "is-medium" : "is-small")}>
         <form className="gp-modal-form" noValidate={noValidate} ref={formRef} onSubmit={onSubmit}>
           <header className="gp-modal-head">
@@ -139,10 +171,12 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
           <div className="gp-modal-body gp-dialog-body" ref={bodyRef}>{children}</div>
           <footer className="gp-modal-foot gp-modal-actions">
             {actions}
-            <Button onClick={onCancel}>Cancel</Button>
+            <Button onClick={close} disabled={busy}>Cancel</Button>
           </footer>
         </form>
       </DialogSurface>
     </Dialog>
+    {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
+    </>
   );
 }

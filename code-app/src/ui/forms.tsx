@@ -13,7 +13,7 @@ import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
-import { FormModal, useFormDraft } from "./Modal.tsx";
+import { DiscardDialog, FormModal, useFormDraft } from "./Modal.tsx";
 
 /** Who is on the hook. Options come from the environment's user directory (M365); the
  * signed-in user is pre-selected; without a directory it degrades to free text. */
@@ -74,7 +74,7 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
     [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
-    <FormModal title={item ? "Edit RAID item" : "New RAID item"} onCancel={onCancel} dirty={dirty}
+    <FormModal title={item ? "Edit RAID item" : "New RAID item"} onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{item ? "Save" : "Add"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(item ? "RAID item saved" : "RAID item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
@@ -137,7 +137,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   // A retired category stays visible on the request that already has it; new picks come from the current list.
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
   return (
-    <FormModal title={expense ? "Edit request" : "New request"} onCancel={onCancel} dirty={dirty}
+    <FormModal title={expense ? "Edit request" : "New request"} onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{expense ? "Save" : "Add request"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(expense ? "Request saved" : "Request added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
@@ -172,11 +172,16 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
   const [value, setValue] = useState(expense.sourceOfFunds ?? "");
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   useReturnFocus();
-  useFormDraft(value !== (expense.sourceOfFunds ?? ""));
+  const dirty = value !== (expense.sourceOfFunds ?? "");
+  useFormDraft(dirty);
   const out = setSourceOfFunds(expense, value);
+  // One field, the same rule as any typing: leaving with a change asks before it discards; a save in flight can't be escaped.
+  const close = () => { if (saving) return; dirty ? setLeaving(true) : onCancel(); };
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+    <>
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
       <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); if (!out.ok) { onCancel(); return; } setSaving(true); setFailed(false);
           onSave("Source of funds saved", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
@@ -189,13 +194,15 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
               {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entry is still here. Try again.</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
-              <Button onClick={onCancel}>Cancel</Button>
+              <Button onClick={close} disabled={saving}>Cancel</Button>
               <Button appearance="primary" type="submit" disabled={saving}>Save</Button>
             </DialogActions>
           </DialogBody>
         </form>
       </DialogSurface>
     </Dialog>
+    {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
+    </>
   );
 }
 
@@ -391,7 +398,7 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
   const over = n > 0 && remaining > 0 && n > remaining;
   const pastCommitment = committed > 0 && otherSpent + n > committed;
   return (
-    <FormModal title={line ? "Edit expense" : "New expense"} onCancel={onCancel} dirty={dirty}
+    <FormModal title={line ? "Edit expense" : "New expense"} onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{line ? "Save" : "Add expense"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(line ? "Expense updated" : "Expense added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>

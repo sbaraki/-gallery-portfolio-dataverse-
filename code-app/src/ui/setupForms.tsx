@@ -18,7 +18,7 @@ import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templa
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
-import { FormModal } from "./Modal.tsx";
+import { DiscardDialog, FormModal, SaveRefusedNote, useFormSave } from "./Modal.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Choice } from "./forms.tsx";
 
@@ -100,18 +100,21 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   const input = { name, galleryId: gallery, type, budget: num(budget), opening: opening || undefined, closing: runClosing };
   const out = useMemo(() => createProject(input, rows, data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
     [JSON.stringify(input), rows, data]);
+  // The form stays until the create's outcome: a refusal keeps the typed project here, and the record only opens
+  // once the row really exists (not on a temp id that never landed).
+  const save = useFormSave(() => onCreated(String(out.ok ? out.creates[0].record.id : "")));
+  const dirty = name !== "" || gallery !== (galleryId ?? "") || type !== ProjectType.Traveller
+    || budget !== "" || opening !== "" || closing !== "" || templateId !== "" || start !== "";
 
   const submit = () => {
     setTried(true);
     if (!out.ok) return;
-    const id = String(out.creates[0].record.id);
-    ctx.apply(`Created ${name.trim()}`, out, "admin");
-    onCreated(id);
+    save.run((onDone) => ctx.apply(`Created ${name.trim()}`, out, "admin", { onDone }));
   };
 
   return (
-    <FormModal title="New project" onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">Create project</Button>}
+    <FormModal title="New project" onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>Create project</Button>}
       onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
@@ -134,6 +137,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
       </div>
       {plan && <div className="gp-two"><Field label="Work starts"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field></div>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
 }
@@ -147,14 +151,21 @@ export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; proje
   const [target, setTarget] = useState("");
   const [name, setName] = useState("");
   const [tried, setTried] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   useReturnFocus();
   const existing = templates.find((t) => t.id === target);
   const plan = useMemo(() => templateFromProject(project, data), [project, data]);
   const out = saveTemplate(existing, name, plan, data, tempId);
+  const save = useFormSave(onCancel);
+  const dirty = target !== "" || name !== "";
+  const close = () => { if (save.saving) return; dirty ? setLeaving(true) : onCancel(); };
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+    <>
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(`Template ${name.trim()} saved`, out, "admin"); onCancel(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return;
+          if (!out.patches.length && !out.creates.length) { onCancel(); return; }
+          save.run((onDone) => ctx.apply(`Template ${name.trim()} saved`, out, "admin", { onDone })); }}>
           <DialogBody>
             <DialogTitle>Save as template</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -169,41 +180,54 @@ export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; proje
               )}
               <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <Problems reason={out.ok ? undefined : out.reason} show={tried || !plan.phases.length} />
+              {save.failed && <SaveRefusedNote />}
             </DialogContent>
             <DialogActions>
-              <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit">Save template</Button>
+              <Button onClick={close} disabled={save.saving}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={save.saving}>Save template</Button>
             </DialogActions>
           </DialogBody>
         </form>
       </DialogSurface>
     </Dialog>
+    {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
+    </>
   );
 }
 
 export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; template: PlanTemplate; onCancel(): void }) {
   const [name, setName] = useState(template.name);
   const [tried, setTried] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   useReturnFocus();
   const out = renameTemplate(template, name, ctx.data);
+  const save = useFormSave(onCancel);
+  const dirty = name !== template.name;
+  const close = () => { if (save.saving) return; dirty ? setLeaving(true) : onCancel(); };
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+    <>
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`Renamed to ${name.trim()}`, out, "admin"); onCancel(); }}>
+        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return;
+          if (!out.patches.length) { onCancel(); return; }
+          save.run((onDone) => ctx.apply(`Renamed to ${name.trim()}`, out, "admin", { onDone })); }}>
           <DialogBody>
             <DialogTitle>Rename template</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
               <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+              {save.failed && <SaveRefusedNote />}
             </DialogContent>
             <DialogActions>
-              <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit">Save</Button>
+              <Button onClick={close} disabled={save.saving}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>
             </DialogActions>
           </DialogBody>
         </form>
       </DialogSurface>
     </Dialog>
+    {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
+    </>
   );
 }
 
@@ -231,15 +255,20 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
   }, data);
   const lib = parseLibraryUrl(library);
   const del = useMemo(() => removeProject(project, data), [project, data]);
+  const save = useFormSave(onCancel);
+  const dirty = name !== project.name || gallery !== project.galleryId || type !== (project.type ?? ProjectType.Traveller)
+    || status !== project.status || budget !== (project.budget !== undefined ? String(project.budget) : "")
+    || progress !== (project.progress !== undefined ? String(project.progress) : "") || opening !== (project.opening ?? "")
+    || closing !== (project.closing ?? "") || library !== (project.libraryUrl ?? "") || code !== (project.code ?? "");
 
   return (
-    <FormModal title="Edit project" onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">Save</Button>}
+    <FormModal title="Edit project" onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
-      if (out.patches.length) ctx.apply(`${name.trim()} details saved`, out, "admin");
-      onCancel();
+      if (!out.patches.length) { onCancel(); return; }
+      save.run((onDone) => ctx.apply(`${name.trim()} details saved`, out, "admin", { onDone }));
     }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
@@ -269,6 +298,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
         <Input value={library} onChange={(_, d) => setLibrary(d.value)} />
       </Field>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      {save.failed && <SaveRefusedNote />}
       <details className="gp-danger gp-form-group">
         <summary>Delete project</summary>
         {del.ok ? (
@@ -277,7 +307,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
               <p>Delete {project.name}? Can't be undone.</p>
               <div className="gp-actions">
                 <Button onClick={() => setDeleting(false)}>Cancel</Button>
-                <Button className="gp-btn-danger" onClick={() => { ctx.apply(`Deleted ${project.name}`, del, "admin"); onDeleted(); }}>Delete project</Button>
+                <Button className="gp-btn-danger" onClick={() => save.run((onDone) => ctx.apply(`Deleted ${project.name}`, del, "admin", { onDone }), onDeleted)}>Delete project</Button>
               </div>
             </div>
           ) : <div className="gp-danger-body"><Button onClick={() => setDeleting(true)}>Delete project</Button></div>
@@ -295,7 +325,8 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
   // project has no run to take down, so no Deinstall.
   const types = PHASE_ORDER.filter((t) => !(project.type === ProjectType.Permanent && t === PhaseType.Deinstall));
   const have = new Set(data.phases.filter((p) => p.projectId === project.id).map((p) => p.type));
-  const [type, setType] = useState<number | undefined>(types.find((t) => !have.has(t)) ?? types[0]);
+  const initialType = types.find((t) => !have.has(t)) ?? types[0];
+  const [type, setType] = useState<number | undefined>(initialType);
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -304,10 +335,12 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
   const out = type === undefined ? { ok: false as const, reason: "Choose a phase type." }
     : addPhase(project, data, { type, name, start: start || undefined, end: end || undefined }, tempId);
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
+  const save = useFormSave(onCancel);
+  const dirty = type !== initialType || !!name.trim() || !!start || !!end;
   return (
-    <FormModal title="Add phase or sub-phase" onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{name.trim() ? "Add sub-phase" : "Add phase"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) { ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin"); onCancel(); } }}>
+    <FormModal title="Add phase or sub-phase" onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>{name.trim() ? "Add sub-phase" : "Add phase"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; save.run((onDone) => ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin", { onDone })); }}>
       <div className="gp-two">
         <Choice label="Phase" value={type} options={options} onChange={setType} required />
         <Field label="Sub-phase name"><Input value={name} onChange={(_, d) => setName(d.value)} /></Field>
@@ -317,6 +350,7 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       <Problems reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
+      {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
 }
@@ -341,14 +375,16 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] }
   );
   const pushes = out.ok ? out.summary.filter((s) => / moves /.test(s)) : [];
+  const save = useFormSave(onCancel);
+  const dirty = name !== ph.name || start !== (ph.start ?? "") || end !== (ph.end ?? "") || status !== ph.status;
   return (
-    <FormModal title={<>Edit {ph.name}</>} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">Save</Button>}
+    <FormModal title={<>Edit {ph.name}</>} onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
-      if (out.patches.length) ctx.apply(`${name.trim()} saved`, out, "admin");
-      onCancel();
+      if (!out.patches.length) { onCancel(); return; }
+      save.run((onDone) => ctx.apply(`${name.trim()} saved`, out, "admin", { onDone }));
     }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
@@ -358,6 +394,7 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
       </div>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((s) => <div key={s}>{s}</div>)}</MessageBarBody></MessageBar>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried || datesChanged || status !== ph.status} />
+      {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
 }
@@ -381,10 +418,17 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   );
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
   const decided = isGateOpen(gate);
+  const save = useFormSave(onCancel);
+  const dirty = name !== gate.name || due !== (gate.due ?? "") || forum !== (gate.forum ?? "") || note !== (gate.criteriaNote ?? "");
   return (
-    <FormModal title={`Edit ${gateTitle(gate)}`} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">Save</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length) ctx.apply(`${gateName({ ...gate, name })} saved`, out, "admin"); onCancel(); }}>
+    <FormModal title={`Edit ${gateTitle(gate)}`} onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
+      onSubmit={(e) => {
+      e.preventDefault(); setTried(true);
+      if (!out.ok) return;
+      if (!out.patches.length) { onCancel(); return; }
+      save.run((onDone) => ctx.apply(`${gateName({ ...gate, name })} saved`, out, "admin", { onDone }));
+    }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         {phase ? (
@@ -399,6 +443,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
       <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" /></Field>
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
       <Problems reason={out.ok ? undefined : out.reason} show={tried || dateChanged} />
+      {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
 }
@@ -412,10 +457,17 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const out = saveLocation(location, { name, code, color }, ctx.data, tempId);
+  const save = useFormSave(onCancel);
+  const dirty = name !== (location?.name ?? "") || code !== (location?.code ?? "") || color !== (location?.color ?? DEFAULT_SITE_COLOUR);
   return (
-    <FormModal title={location ? "Edit site" : "New site"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{location ? "Save" : "Add site"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(location ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
+    <FormModal title={location ? "Edit site" : "New site"} onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>{location ? "Save" : "Add site"}</Button>}
+      onSubmit={(e) => {
+      e.preventDefault(); setTried(true);
+      if (!out.ok) return;
+      if (!out.patches.length && !out.creates.length) { onCancel(); return; }
+      save.run((onDone) => ctx.apply(location ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin", { onDone }));
+    }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two is-code-first">
         <Field label="Site code"><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
@@ -437,6 +489,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
         </Field>
       </div>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
 }
@@ -449,10 +502,17 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; 
   useReturnFocus();
   const out = saveGallery(gallery, { name, locationId: loc }, data, tempId);
   const options = Object.fromEntries(data.locations.map((l) => [l.id, l.name]));
+  const save = useFormSave(onCancel);
+  const dirty = name !== (gallery?.name ?? "") || loc !== (gallery?.locationId ?? locationId ?? data.locations[0]?.id ?? "");
   return (
-    <FormModal title={gallery ? "Edit gallery" : "New gallery"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{gallery ? "Save" : "Add gallery"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(gallery ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
+    <FormModal title={gallery ? "Edit gallery" : "New gallery"} onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>{gallery ? "Save" : "Add gallery"}</Button>}
+      onSubmit={(e) => {
+      e.preventDefault(); setTried(true);
+      if (!out.ok) return;
+      if (!out.patches.length && !out.creates.length) { onCancel(); return; }
+      save.run((onDone) => ctx.apply(gallery ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin", { onDone }));
+    }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <Field label="Site" required>
         <Dropdown value={options[loc] ?? ""} selectedOptions={loc ? [loc] : []} onOptionSelect={(_, d) => setLoc(d.optionValue ?? "")}>
@@ -460,6 +520,7 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; 
         </Dropdown>
       </Field>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
 }
@@ -473,10 +534,18 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const out = saveKeyDate(keyDate, { name, type, start, end }, tempId);
+  const save = useFormSave(onCancel);
+  const dirty = name !== (keyDate?.name ?? "") || type !== (keyDateKind(keyDate?.type) ?? KeyDateType.Holiday)
+    || start !== (keyDate?.start ?? "") || end !== (keyDate?.end ?? "");
   return (
-    <FormModal title={keyDate ? "Edit key date" : "New key date"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{keyDate ? "Save" : "Add key date"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; if (out.patches.length || out.creates.length) ctx.apply(keyDate ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin"); onCancel(); }}>
+    <FormModal title={keyDate ? "Edit key date" : "New key date"} onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>{keyDate ? "Save" : "Add key date"}</Button>}
+      onSubmit={(e) => {
+      e.preventDefault(); setTried(true);
+      if (!out.ok) return;
+      if (!out.patches.length && !out.creates.length) { onCancel(); return; }
+      save.run((onDone) => ctx.apply(keyDate ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin", { onDone }));
+    }}>
       <div className="gp-three">
         <Field label="Name" required className="gp-span-2"><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
         <Choice label="Type" required value={type} options={KEY_DATE_TYPE_LABEL} onChange={setType} />
@@ -484,6 +553,7 @@ export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: Ke
         <Field label="End"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       <Problems reason={out.ok ? undefined : out.reason} show={tried} />
+      {save.failed && <SaveRefusedNote />}
     </FormModal>
   );
 }
