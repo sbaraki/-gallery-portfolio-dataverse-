@@ -96,7 +96,7 @@ export function forApprovalEmail(input: RecordInput & {
   return { from: input.inbox ?? APPROVALS_INBOX, to: eoEmail, cc, subject: `${dev ? "[DEV] " : ""}FOR APPROVAL - ${project} - ${e.name} ${refTag(e)}`, html };
 }
 
-/** Sent: the request is With EO from this moment. Only after the email went. The reference the email carried is
+/** Sent: the request is Submitted from this moment. Only after the email went. The reference the email carried is
  *  stored (older requests had none), and a reply logged in an earlier round is cleared, so a resubmitted request waits
  *  for a new one. */
 export function markSent(e: Expense, at: string): Changes {
@@ -123,7 +123,7 @@ export const isStale = (e: Expense, today: ISODay) => (waitingDays(e, today) ?? 
 
 /* ------------------------------------------------------------------ step 3: the EO's reply, as the flow logged it */
 
-/** The reply the EO reply flow logged on a request that's With EO: when, from whom, its own words, and a hint. */
+/** The reply the EO reply flow logged on a request that's Submitted: when, from whom, its own words, and a hint. */
 export interface LoggedReply { at: string; from?: string; gist: string; hint?: "approved" | "declined" }
 
 export function loggedReply(e: Expense): LoggedReply | undefined {

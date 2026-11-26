@@ -42,7 +42,7 @@ export interface Assignment {
   partOf?: string;
   due?: ISODay;
   state: AssignmentState;
-  /** The status in the record's own words ("Submitted", "With EO", "In progress"). */
+  /** The status in the record's own words ("Open", "Submitted", "In progress"). */
   status: string;
   overdue: boolean;
   /** For a gate decision: the gate's state, so it can draw its mark. */

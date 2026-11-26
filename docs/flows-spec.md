@@ -17,7 +17,7 @@ definition back into the file), and release.
 | Trigger | Office 365 Outlook · *When a new email arrives in a shared mailbox (V2)* · `ExhibitionsRoadmap@gov.ab.ca` · Inbox · every 3 minutes · split per email · trigger condition: the subject has `[` and `]` |
 | Reference | The text inside the subject's last brackets (`subjectRef` in `code-app/src/domain/emailApproval.ts` is the same rule, tested) |
 | Checks | From = the EO's address (`muse_setting` `spending.eoEmail`, case-insensitive); `[DEV]` in the subject exactly when `muse_ApprovalMailTag` is `DEV`; a reference was found |
-| Find | Dataverse *List rows* `muse_expenses`: `muse_requestreference eq '<ref>' and muse_expensestatus eq 100000001` (With EO), top 1. None: stop quietly |
+| Find | Dataverse *List rows* `muse_expenses`: `muse_requestreference eq '<ref>' and muse_expensestatus eq 100000001` (shown "Submitted"), top 1. None: stop quietly |
 | Log | *Update a row*: `muse_eoreplyid` (message id), `muse_eoreplyat` (received), `muse_eoreplyfrom`, `muse_eoreplytext` (body preview) |
 | Keep | Outlook *Export email (V2)* from the shared mailbox → Dataverse *Upload a file* into `muse_approvalemail` (`EO reply <ref>.eml`) |
 
@@ -33,7 +33,7 @@ settle. The import itself succeeds. Turn the flow on afterwards: PATCH the workf
 worked straight away on 1.0.12.0, 2026-11-21), or use the On switch in make.powerautomate.com.
 
 **When it misses a reply** (the EO wrote a new email without the reference, or replied from another address): the
-request stays With EO with "No reply yet"; the PM ticks "approved, but their reply hasn't shown up" and approves.
+request stays Submitted with "No reply yet"; the PM ticks "approved, but their reply hasn't shown up" and approves.
 
 ## Flow 1 · Expense approval chain (superseded)
 

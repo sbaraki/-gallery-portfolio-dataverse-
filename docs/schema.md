@@ -218,7 +218,7 @@ approval, and it can be added or changed at any stage, approved included (`setSo
 | muse_requestedby | Lookup → systemuser | Who submitted it: the signed-in user, stamped on create |
 | muse_vendor | String (100) | Optional |
 | muse_expensedate | Date only | Was "Needed by"; no longer asked for (2026-11-21). Older rows keep it |
-| muse_expensestatus | Choice | Submitted ("To vet") / With EO (100000001, was "In review") / Approved / Returned |
+| muse_expensestatus | Choice | Submitted (shown "Open") / In review (100000001, shown "Submitted") / Approved / Returned |
 | muse_approvalstep | Whole number | 0 Returned · 1 Submitted · 2 Approved. (The legacy standalone app wrote a longer 0-4 curator/director route.) |
 | muse_decisiondate | Date only | Approval: the day an admin approved it |
 | muse_decisionby | String (100) | Approval: who approved it (name) |

@@ -87,7 +87,7 @@ test("the whole route: send from the shared mailbox, the reply is logged, approv
   assert.equal(sent.length, 1, "no second email");
 });
 
-test("an email that fails to send leaves the request To vet", async () => {
+test("an email that fails to send leaves the request Open", async () => {
   const { ctx, applied } = fakeCtx();
   ctx.source.mail!.send = async () => { throw new Error("You don't have permission to send as this sender"); };
   assert.equal(await sendToEo(ctx, waiting), false);

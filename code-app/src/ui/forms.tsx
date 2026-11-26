@@ -125,8 +125,8 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
   return (
     <FormModal title={expense ? "Edit request" : "New request"} onCancel={onCancel}
-      actions={<Button appearance="primary" type="submit">{expense ? "Save" : "Submit request"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(expense ? "Request saved" : "Request submitted", out); }}>
+      actions={<Button appearance="primary" type="submit">{expense ? "Save" : "Add request"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (out.ok) onSave(expense ? "Request saved" : "Request added", out); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Total cost" required

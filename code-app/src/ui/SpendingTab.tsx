@@ -19,6 +19,7 @@ import { isStale, loggedReply, requestRef, waitingDays } from "../domain/emailAp
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import { approvalLog, approve, downloadEml, downloadRecord, emailedApproval, eoNameOf, keepsRecords, routeFor, runRecord } from "./approval.ts";
 import { useEmailRoute } from "./EmailRoute.tsx";
+import { RequestMenu } from "./RequestMenu.tsx";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -45,7 +46,7 @@ export function StageCell({ e, today, admin }: { e: Expense; today: ISODay; admi
         </Tooltip>
       )}
       {st === "witheo" && isStale(e, today) && (
-        <Tooltip relationship="label" content={`With EO ${waitingDays(e, today)} days`}>
+        <Tooltip relationship="label" content={`Waiting ${waitingDays(e, today)} days`}>
           <Warning16Filled className="gp-record-flag" />
         </Tooltip>
       )}
@@ -56,8 +57,8 @@ export function StageCell({ e, today, admin }: { e: Expense; today: ISODay; admi
   );
 }
 
-export function SpendingTab({ ctx, view, onEdit, onLog }: {
-  ctx: Ctx; view: ProjectView; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
+export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
+  ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
 }) {
   const b = view.budget;
   // Costs carry a fiscal year: once a project spans more than one, the list can show one year at a time.
@@ -68,6 +69,7 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
   const [filter, setFilter] = useState<SpendFilter>("all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string>();
+  useEffect(() => { if (item) setOpenId(item); }, [item]);
   const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
   const isAdmin = ctx.can("admin");
   const route = routeFor(ctx);
@@ -163,9 +165,12 @@ export function SpendingTab({ ctx, view, onEdit, onLog }: {
                     <StageCell e={e} today={ctx.today} admin={isAdmin} />
                   </TableCell>
                   <TableCell className="gp-actions-cell-wrap">
-                    {approveAction && (
-                      <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); startApproval(e, approveAction); }}>{approveAction.key === "record" ? "Approve" : approveAction.label}</Button>
-                    )}
+                    <span className="gp-queue-acts">
+                      {approveAction && (
+                        <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); startApproval(e, approveAction); }}>{approveAction.key === "record" ? "Approve" : approveAction.label}</Button>
+                      )}
+                      <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => setOpenId(e.id)} />
+                    </span>
                   </TableCell>
                 </TableRow>
               );
@@ -241,13 +246,13 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
           )}
           {!member && fact("Source of funds", fundsLabel(e.sourceOfFunds))}
           {fact("Fiscal year", fiscalLabel(requestYear(e, ctx.today)))}
-          {fact("Submitted", e.submittedOn ? fmtDay(e.submittedOn, true) : undefined)}
+          {fact("Raised", e.submittedOn ? fmtDay(e.submittedOn, true) : undefined)}
         </dl>
         {e.justification && <p className="gp-request-why">{e.justification}</p>}
 
         {st === "witheo" && (
           <>
-            <h3 className="gp-request-h">With the EO</h3>
+            <h3 className="gp-request-h">Sent to EO</h3>
             <dl className="gp-request-facts">
               {fact("Sent to", route === "email" ? eoNameOf(ctx) : undefined)}
               {fact("Sent", e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined)}

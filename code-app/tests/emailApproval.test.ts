@@ -59,13 +59,13 @@ test("the flow's subject rule: the reference is what's inside the last brackets"
   assert.equal(subjectRef("Odd [] subject"), undefined);
 });
 
-test("stages and actions: To vet → Send to EO; With EO → Approve; direct keeps Approve", () => {
+test("stages and actions: Open → Send to EO; Submitted → Approve; direct keeps Approve", () => {
   assert.equal(stageOf(req), "submitted");
   assert.equal(stageOf(sent), "witheo");
   assert.deepEqual(approvalActions(req, "email").map((a) => a.key), ["send", "return"]);
   assert.deepEqual(approvalActions(sent, "email").map((a) => a.key), ["record", "return"]);
   assert.deepEqual(approvalActions(req).map((a) => a.key), ["approve", "return"]);
-  assert.deepEqual(approvalActions(sent).map((a) => a.key), ["approve", "return"], "left With EO, still decidable directly");
+  assert.deepEqual(approvalActions(sent).map((a) => a.key), ["approve", "return"], "left Submitted, still decidable directly");
   assert.equal(spendCounts([req, sent]).awaiting, 2, "both waiting stages are awaiting approval");
   assert.deepEqual(spendRows([sent, req], "awaiting").map((e) => e.status), [ExpenseStatus.Submitted, ExpenseStatus.InReview], "to vet comes first");
 });

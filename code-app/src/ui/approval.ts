@@ -71,7 +71,7 @@ export async function forApproval(ctx: Ctx, e: Expense, note?: string) {
   return forApprovalEmail({ expense: e, project: projectName(ctx, e), users: ctx.users, submittedOn: e.submittedOn, eoEmail: eo, note, pm, dev: await ctx.source.mail.dev() });
 }
 
-/** Email the EO from the shared mailbox, then mark the request With EO. Nothing changes if the email didn't go. */
+/** Email the EO from the shared mailbox, then mark the request Submitted. Nothing changes if the email didn't go. */
 export async function sendToEo(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
   let m: Awaited<ReturnType<typeof forApproval>>;
   try {

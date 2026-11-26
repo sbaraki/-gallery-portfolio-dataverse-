@@ -87,10 +87,11 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
 
 export const isAwaiting = (e: Expense) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview;
 
-/** submitted: waiting for the PM to vet it; witheo: the PM emailed it to the EO (In review, relabelled "With EO");
+/** Shown as Open (raised, not yet sent), Submitted (emailed to the EO), Approved, Returned. The keys keep their names:
+ *  submitted = Open; witheo = Submitted (In review);
  *  then approved or returned. Both waiting stages count as "in approval". */
 export type ApprovalStage = "submitted" | "witheo" | "approved" | "returned";
-export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "To vet", witheo: "With EO", approved: "Approved", returned: "Returned" };
+export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "Open", witheo: "Submitted", approved: "Approved", returned: "Returned" };
 
 /** The stage an approval is at. */
 export function stageOf(e: Expense): ApprovalStage {
@@ -159,8 +160,8 @@ export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "send
 const RETURN: ApprovalAction = { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } };
 
 /** What an approver can do with a request, and the change each makes. Every decision is an admin's.
- *  Emailed route: To vet → Send to EO; With EO → Approve (from the EO's logged reply). Direct: Approve. Either way a
- *  waiting request can be returned. A request left With EO when the route is direct can still be approved. */
+ *  Emailed route: Open → Send to EO; Submitted → Approve (from the EO's logged reply). Direct: Approve. Either way a
+ *  waiting request can be returned. A request left Submitted when the route is direct can still be approved. */
 export function approvalActions(e: Expense, route: ApprovalRoute = "direct"): ApprovalAction[] {
   const stage = stageOf(e);
   if (route === "email" && stage === "submitted") return [
@@ -172,7 +173,7 @@ export function approvalActions(e: Expense, route: ApprovalRoute = "direct"): Ap
   if (stage === "submitted" || stage === "witheo") return [
     { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN
   ];
-  if (stage === "returned") return [{ key: "resubmit", label: "Resubmit", set: { status: ExpenseStatus.Submitted, step: 1 } }];
+  if (stage === "returned") return [{ key: "resubmit", label: "Reopen", set: { status: ExpenseStatus.Submitted, step: 1 } }];
   return [];
 }
 

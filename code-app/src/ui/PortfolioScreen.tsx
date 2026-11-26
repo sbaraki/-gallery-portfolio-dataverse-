@@ -30,6 +30,7 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
+import { RequestMenu } from "./RequestMenu.tsx";
 import { category, StageCell } from "./SpendingTab.tsx";
 
 /** Every column of both tables sorts. */
@@ -278,11 +279,11 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
             <TableBody>
               {approvalPage.shown.map(({ expense: e, project }) => {
                 // Emailed route: Approve shows once the EO reply flow has logged a reply.
-                const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "record" || !!loggedReply(e)) : [];
+                const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "return" && (a.key !== "record" || !!loggedReply(e))) : [];
                 const pb = budgetOf(project.project.budget, project.expenses);
                 const over = (e.amount ?? 0) > pb.remaining;
                 const lines = data.expenseLines.filter((l) => l.expenseId === e.id).length;
-                const open = () => openProject(project.project.id, "spending");
+                const open = () => ctx.open({ type: "project", id: project.project.id, tab: "spending", item: e.id });
                 return (
                   <TableRow key={e.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
                     <TableCell className="gp-q-name">
@@ -296,10 +297,11 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
                     <TableCell className="gp-q-end">
                       <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
                         {acts.map((a) => (
-                          <Button key={a.key} size="small" appearance={a.key !== "return" ? "primary" : "subtle"}
+                          <Button key={a.key} size="small" appearance="primary"
                             onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
                               : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.key === "record" ? "Approve" : a.label}</Button>
                         ))}
+                        <RequestMenu ctx={ctx} view={project} e={e} onOpen={open} />
                       </span>
                     </TableCell>
                   </TableRow>

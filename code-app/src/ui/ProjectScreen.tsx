@@ -42,11 +42,10 @@ export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab:
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [detailsOpen, setDetailsOpen] = useState(false);
-  // A link to one RAID item or spending request (from Assignments) opens it over its tab.
+  // A link to one RAID item opens it over its tab (a linked spending request is opened by the Spending tab).
   useEffect(() => {
     if (!item) return;
     if (tab === "raid") { const r = data.raidItems.find((x) => x.id === item); if (r) setRaidEdit(r); }
-    if (tab === "spending") { const e = data.expenses.find((x) => x.id === item); if (e) setExpEdit(e); }
   }, [item, tab]);
 
   if (!project || !view || !gallery || !programme) {
@@ -122,7 +121,7 @@ export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab:
         {(tab === "raid" || tab === "spending" || tab === "team") && <h3 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h3>}
         {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
         {tab === "team" && <TeamTab ctx={ctx} project={project} />}
-        {tab === "spending" && <SpendingTab ctx={ctx} view={view} onEdit={setExpEdit} onLog={setLineEdit} />}
+        {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
       </div>
 
       {detailsOpen && (

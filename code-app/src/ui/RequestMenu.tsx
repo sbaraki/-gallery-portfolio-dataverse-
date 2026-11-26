@@ -1,0 +1,62 @@
+/** A spending request's ⋯ menu, the same in its project's Spending tab and the Portfolio queue. The row keeps the one
+ *  next step as a button (Send to EO, Approve); everything else is here, offered only when it applies. */
+import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components";
+import {
+  Add16Regular, ArrowReply16Regular, ArrowUndo16Regular, DocumentPdf16Regular, Edit16Regular, Mail16Regular, MoneyHand16Regular,
+  MoreHorizontal16Regular, Open16Regular
+} from "@fluentui/react-icons";
+import { useState, type SyntheticEvent } from "react";
+import { hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
+import { applyApproval, approvalActions, canLogExpenses, nextReference, spentOf, stageOf, type ProjectView } from "../domain/project.ts";
+import type { Expense } from "../domain/types.ts";
+import { approvalLog, downloadEml, downloadRecord, emailedApproval, routeFor } from "./approval.ts";
+import type { Ctx } from "./ctx.ts";
+import { ExpenseForm, ExpenseLineForm, FundsDialog } from "./forms.tsx";
+
+/** Clicks and keys inside the menu (and its dialogs, which bubble through React) must not open the row behind. */
+const keep = (e: SyntheticEvent) => e.stopPropagation();
+
+export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectView; e: Expense; onOpen(): void }) {
+  const [dialog, setDialog] = useState<"edit" | "funds" | "line">();
+  const close = () => setDialog(undefined);
+  const st = stageOf(e);
+  const member = ctx.can("member", view.project.id);
+  const actions = ctx.can("admin") ? approvalActions(e, routeFor(ctx)).filter((a) => a.key === "return" || a.key === "resubmit") : [];
+  const editable = member && (st === "submitted" || st === "returned");
+  const pdf = hasRecord(e) && (!emailedApproval(e) || (e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save"));
+  const save = (label: string, c: Parameters<Ctx["apply"]>[1]) => { ctx.apply(label, c, "member"); close(); };
+  return (
+    <span className="gp-reqmenu" onClick={keep} onKeyDown={keep}>
+      <Menu positioning="below-end">
+        <MenuTrigger disableButtonEnhancement>
+          <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label={`More for ${e.name}`} />
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem icon={<Open16Regular />} onClick={onOpen}>Open request</MenuItem>
+            {editable && <MenuItem icon={<Edit16Regular />} onClick={() => setDialog("edit")}>Edit</MenuItem>}
+            {member && <MenuItem icon={<MoneyHand16Regular />} onClick={() => setDialog("funds")}>Source of funds</MenuItem>}
+            {member && canLogExpenses(e) && <MenuItem icon={<Add16Regular />} onClick={() => setDialog("line")}>Add expense</MenuItem>}
+            {pdf && <MenuItem icon={<DocumentPdf16Regular />} onClick={() => downloadRecord(ctx, e)}>Approval record (PDF)</MenuItem>}
+            {e.eoReplyId && <MenuItem icon={<Mail16Regular />} onClick={() => downloadEml(ctx, e)}>EO's email (.eml)</MenuItem>}
+            {actions.length > 0 && <MenuDivider />}
+            {actions.map((a) => (
+              <MenuItem key={a.key} icon={a.key === "return" ? <ArrowReply16Regular /> : <ArrowUndo16Regular />}
+                onClick={() => ctx.apply(`${e.name}: ${a.label}`, applyApproval(e, a, view.budget, approvalLog(ctx)), "admin")}>{a.label}</MenuItem>
+            ))}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+      {dialog === "funds" && <FundsDialog expense={e} onCancel={close} onSave={save} />}
+      {dialog === "edit" && (
+        <ExpenseForm expense={e} projectId={view.project.id} today={ctx.today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
+          remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(view.project, fy, ctx.data.expenses)}
+          onCancel={close} onSave={save} />
+      )}
+      {dialog === "line" && (
+        <ExpenseLineForm expense={e} today={ctx.today} users={ctx.users} me={ctx.user}
+          committed={e.amount ?? 0} spent={spentOf(e, ctx.data.expenseLines).spent} onCancel={close} onSave={save} />
+      )}
+    </span>
+  );
+}

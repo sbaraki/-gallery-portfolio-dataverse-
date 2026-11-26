@@ -51,7 +51,7 @@ Mirrors the concept's budget card and approval tracker.
 - [ ] Open Project "Install & AV integration": approved budget 142,000; 5 seeded expenses (2 approved, 3 in the approval process)
 - [ ] **Budget & spend** → **New expense request**: vendor, budget line Insurance, two line items totalling 5,200 → Submitted, step 1
 - [ ] **Approve, send to Director** (over $5,000) → In review, step 3 → **Director approve and post** → Approved, step 4; Spent and Remaining update
-- [ ] A ≤ $5,000 request posts on the curator's approval; **Return to requester** → Returned; **Resubmit** puts it back at step 1
+- [ ] A ≤ $5,000 request posts on the curator's approval; **Return to requester** → Returned; **Reopen** puts it back at step 1
 - [ ] Expenses pending approval view: shows your Submitted/In review expenses, not Approved ones
 
 ## 5b. Emailed spending approval in the code app (15 min, backlog Epic 4 and 5)
@@ -61,7 +61,7 @@ flow on in DEV, and a mailbox to play the EO (a colleague, or yourself: set your
 starts with `[DEV]`.
 
 - [ ] **Settings → Spending approvals**: search the user list for the test EO, pick them → Save. The hint shows their address and title
-- [ ] As a member, raise a request on a project you're on → **To vet**
+- [ ] As a member, raise a request on a project you're on → **Open**
 - [ ] As the PM (admin): **Send to EO** → the dialog shows From `ExhibitionsRoadmap@gov.ab.ca`, To the EO, Cc you, and the subject ending with the reference, e.g. `[408-FY26-27-001]`; send → **With EO**
 - [ ] The EO's inbox has the FOR APPROVAL email from the shared mailbox, your note signed with your name; it's in your Inbox too (CC)
 - [ ] As the EO, press **Reply** (not Reply All) and write "Approved. Please use VE27-03."

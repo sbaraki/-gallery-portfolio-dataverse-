@@ -718,7 +718,7 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
   }
   .gp-table-spend th:first-child { z-index: 3; }
 }
-.gp-col-cat { width: 145px; } .gp-col-dec { width: 145px; } .gp-col-act { width: 104px; } .gp-col-amt { width: 130px; }
+.gp-col-cat { width: 145px; } .gp-col-dec { width: 145px; } .gp-col-act { width: 140px; } .gp-col-amt { width: 130px; }
 /* Spending list: one line per request (name ellipsizes), detail in the request panel. */
 .gp-spend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .gp-table-spend .gp-cell-main { min-width: 0; }
@@ -819,7 +819,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-nowrap { white-space: nowrap; }
 .gp-impact { font-weight: 600; color: var(--gp-text2); }
 .gp-impact.is-over { color: var(--gp-bad); }
-.gp-queue-acts { display: flex; gap: 6px; flex: none; }
+.gp-queue-acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.gp-table-spend .gp-queue-acts { justify-content: flex-end; width: 100%; }
 
 @media (max-width: 1000px) {
   .gp-kpis { grid-template-columns: repeat(2, 1fr); }
