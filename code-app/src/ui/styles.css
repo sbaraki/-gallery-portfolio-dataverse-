@@ -428,7 +428,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
 .gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; display: flex; align-items: center;
   background: var(--gp-run); color: var(--gp-on-solid); box-shadow: 0 1px 2px color-mix(in srgb, var(--gp-run) 45%, transparent); }
-.gp-seg-run.is-open { background: linear-gradient(90deg, var(--gp-run) 70%, var(--gp-run-soft)); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
  * (.gp-mile/.gp-gatebtn are position:absolute already; ::after offsets from them.) */
@@ -511,8 +510,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   color: var(--gp-on-solid); font-size: 12px; font-weight: 600; letter-spacing: .01em; display: flex; align-items: center; padding: 0 10px; overflow: hidden;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 50%, transparent);
 }
-/* No closing yet: the pill fades out at its end instead of stopping. */
-.gp-run.is-open { background: linear-gradient(90deg, var(--gp-run) 75%, var(--gp-run-soft)); }
 .gp-run > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Opening before the work is ready: the run's first days struck in red hatching (the locked bar's stripes, in the
    danger colour) up to the forecast ready date, the date above. */
