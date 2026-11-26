@@ -492,7 +492,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               <span className="gp-gal-name">{pr.name}</span>
               <span className={"gp-gal-sub" + (p.currentGate?.assessment ? " is-" + p.currentGate.assessment.state : "")}>
                 {p.currentGate?.assessment && <GateMark state={p.currentGate.assessment.state} readiness={p.currentGate.assessment.readiness} size={12} />}
-                <span className="gp-gal-subtext">{pr.type === ProjectType.Permanent ? "Permanent · " : ""}{waitingText(p, today)}</span>
+                <span className="gp-gal-subtext">{waitingText(p, today)}</span>
               </span>
             </button>
           </div>
