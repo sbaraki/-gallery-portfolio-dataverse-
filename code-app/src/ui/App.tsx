@@ -130,8 +130,10 @@ export function App({ source }: { source: Source }) {
     store.apply(label, c, opts);
     if (!opts?.quiet) {
       const title = c.summary.length ? c.summary.join(" ") : label;
-      // A final write (an emailed approval) has no undo to offer; every other change invites its own way back.
-      opts?.final ? toast(title, "success") : appliedToast(title);
+      // Undo is offered only where it is honest: a removal never joins the journal, and the changes it drops
+      // with it belong to other rows. Final writes (an emailed approval) have nothing to take back either.
+      const undoable = !opts?.final && !c.removes?.length;
+      undoable ? appliedToast(title) : toast(title, "success");
     }
   }, [role, me, store, toast, appliedToast]);
 

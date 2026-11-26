@@ -26,6 +26,7 @@ import type { AcceptanceCriterion, Gate, GateRequirement } from "../domain/types
 import type { Ctx } from "./ctx.ts";
 import { InlineText } from "./InlineEdit.tsx";
 import { AssignMenu, type Run } from "./PlanTab.tsx";
+import { ConfirmDialog } from "./setupForms.tsx";
 
 const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Who is signed in, by display name: requirements are assigned by name. */
@@ -80,6 +81,8 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
   const [showChecks, setShowChecks] = useState(false);
   const [addingCheck, setAddingCheck] = useState(false);
   const [mode, setMode] = useState<Mode>();
+  // A removal asks first, like its siblings: it cascades to the checklist and can't be undone.
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
   const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
   const done = (label: string, out: Outcome) => {
     run(label, out);
@@ -146,7 +149,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
               {reorder && <MenuItem icon={<ArrowUp16Regular />} disabled={first} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
               {reorder && <MenuItem icon={<ArrowDown16Regular />} disabled={last} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
               <MenuDivider />
-              <MenuItem icon={<Delete16Regular />} onClick={() => run(`Requirement removed from ${gateName(gate)}`, removeCriterion(gate, r, ctx.data.acceptanceCriteria))}>Remove</MenuItem>
+              <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
             </MoreMenu>
           )}
         </span>
@@ -154,6 +157,15 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
       {showChecks && (checks.length > 0 || addingCheck) && (
         <Checklist gate={gate} r={r} checks={checks} canCheck={act.check} canShape={act.shape} canLink={act.link} who={who} run={run}
           adding={addingCheck} onAdding={setAddingCheck} />
+      )}
+      {confirmingRemove && (
+        <ConfirmDialog title={`Remove ${r.name}?`} action="Remove requirement"
+          body="Removes its checklist too. Can't be undone."
+          onCancel={() => setConfirmingRemove(false)}
+          onConfirm={() => {
+            setConfirmingRemove(false);
+            run(`Requirement removed from ${gateName(gate)}`, removeCriterion(gate, r, ctx.data.acceptanceCriteria));
+          }} />
       )}
     </li>
   );
@@ -209,6 +221,7 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
 }) {
   const [editing, setEditing] = useState<{ id: string; field: "name" | "note" }>();
   const [linking, setLinking] = useState<string>();
+  const [removing, setRemoving] = useState<string>();
   const saveLink = (c: AcceptanceCriterion, url: string) => {
     run(url ? `Link saved on ${c.name}` : `Link removed from ${c.name}`, setCheckLink(gate, c, url), "member");
     setLinking(undefined);
@@ -277,8 +290,17 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
                   <MenuItem icon={<ArrowUp16Regular />} disabled={i === 0} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, -1))}>Move up</MenuItem>
                   <MenuItem icon={<ArrowDown16Regular />} disabled={i === checks.length - 1} onClick={() => run("Checklist reordered", moveCheck(gate, r, checks, c.id, 1))}>Move down</MenuItem>
                   <MenuDivider />
-                  <MenuItem icon={<Delete16Regular />} onClick={() => run(`Removed from the checklist for ${r.name}`, removeCheck(gate, r, checks, c, who))}>Remove</MenuItem>
+                  <MenuItem icon={<Delete16Regular />} onClick={() => setRemoving(c.id)}>Remove</MenuItem>
                 </MoreMenu>
+              )}
+              {/* Removes ask first like every other delete — one click destroys the item and its link. */}
+              {removing === c.id && (
+                <ConfirmDialog title={`Remove ${c.name}?`} action="Remove item" body="Can't be undone."
+                  onCancel={() => setRemoving(undefined)}
+                  onConfirm={() => {
+                    setRemoving(undefined);
+                    run(`Removed from the checklist for ${r.name}`, removeCheck(gate, r, checks, c, who));
+                  }} />
               )}
             </li>
           ))}

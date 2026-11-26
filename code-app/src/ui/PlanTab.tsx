@@ -210,6 +210,7 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
   const [draft, setDraft] = useState({ name: "", date: "" });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string; date: string }>();
+  const [removing, setRemoving] = useState<Milestone>();
   const canTick = ctx.can("member", phase.projectId);
   const team = assignableNames(ctx.data, phase.projectId);
   if (!list.length && !admin) return null;
@@ -253,7 +254,7 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
             {admin && (
               <span className="gp-crit-tools">
                 <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })} /></Tooltip>
-                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => run("Milestone removed", removeMilestone(m))} /></Tooltip>
+                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => setRemoving(m)} /></Tooltip>
               </span>
             )}
           </li>
@@ -265,6 +266,12 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
       ) : (
         <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Milestone</Button>
       ))}
+      {/* A removal asks first too, like every other delete: it can't be undone. */}
+      {removing && (
+        <ConfirmDialog title={`Remove ${removing.name}?`} action="Remove milestone" body="Can't be undone."
+          onCancel={() => setRemoving(undefined)}
+          onConfirm={() => { const m = removing; setRemoving(undefined); run("Milestone removed", removeMilestone(m)); }} />
+      )}
     </div>
   );
 }
