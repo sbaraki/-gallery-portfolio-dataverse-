@@ -606,8 +606,6 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-dialog.fui-DialogSurface { max-width: 560px; max-height: calc(100dvh - 48px); }
 .gp-dialog-body { display: flex; flex-direction: column; gap: var(--gp-form-row); }
 .gp-dialog-body > p { margin: 0; }
-/* A dialog whose content changes height as you choose (Record decision): pinned near the top so it grows downward. */
-.gp-dialog.gp-dialog-pinned.fui-DialogSurface { margin-top: 48px; margin-bottom: auto; }
 /* A group after the fields (the phase-plan table, the delete zone) stands apart. */
 .gp-dialog-body > .gp-form-group { margin-top: calc(var(--gp-form-group) - var(--gp-form-row)); }
 .gp-radio-help { display: block; font-size: 12px; color: var(--gp-muted); }

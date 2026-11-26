@@ -56,9 +56,9 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
   };
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
-      {/* Pinned to the top: as the preview and messages change height the dialog grows downward, so the choices
-          never move under the pointer. */}
-      <DialogSurface className="gp-dialog gp-dialog-pinned">
+      {/* Centred like every other modal (DESIGN.md · Modals: one rule): the preview note that appears under a
+          chosen decision is the only height change, and the card grows around its centre. */}
+      <DialogSurface className="gp-dialog">
         <form noValidate onSubmit={submit} ref={formRef}>
           <DialogBody>
             <DialogTitle>{gateTitle(g)} · {programme.project.name}</DialogTitle>
