@@ -12,9 +12,16 @@ export function Legend() {
       </PopoverTrigger>
       <PopoverSurface className="gp-legend" aria-label="Legend">
         <LegendGroup label="Phases" items={[
-          [<i className="gp-key-bar is-done" />, "Done"],
-          [<i className="gp-key-bar is-active" />, "Current"],
-          [<i className="gp-key-bar is-locked" />, "Locked"],
+          [<i className="gp-key-bar is-active gp-hue-content" />, "Content development"],
+          [<i className="gp-key-bar is-active gp-hue-design" />, "Design development"],
+          [<i className="gp-key-bar is-active gp-hue-build" />, "Implementation"],
+          [<i className="gp-key-bar is-active gp-hue-other" />, "Other phases"]
+        ]} />
+        <LegendGroup label="Phase state" items={[
+          [<i className="gp-key-bar is-active gp-hue-content" />, "Current"],
+          [<i className="gp-key-bar is-done gp-hue-content" />, "Done"],
+          [<i className="gp-key-bar is-locked gp-hue-content" />, "Locked"],
+          [<i className="gp-key-bar is-late gp-hue-content" />, "Running late"],
           [<i className="gp-key-bar is-ghost" />, "Original dates"],
           [<i className="gp-key-bar gp-key-run" />, "Open to public"]
         ]} />

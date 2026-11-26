@@ -2,7 +2,7 @@
 import { Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
@@ -531,7 +531,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
   return (
     <div className="gp-lane">
       {p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
-        <span key={pl.phase.id} className={"gp-seg " + segClass(pl)} data-glide={"sg:" + pl.phase.id}
+        <span key={pl.phase.id} className={"gp-seg " + segClass(pl) + " " + phaseHue(pl)} data-glide={"sg:" + pl.phase.id}
           style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(barEnd(pl)!) - scale.x(pl.forecastStart)) }} />
       ))}
       {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
@@ -613,6 +613,13 @@ function DrawSurface({ scale, onDraw }: { scale: Scale; onDraw(start: ISODay, en
   );
 }
 
+/** A phase's colour is its type, so the kind of work reads at a glance; its state (done, locked, late) is the
+ *  treatment of that colour (segClass). Idea development, Deinstall and untyped phases stay a neutral warm grey. */
+const PHASE_HUE: Record<number, string> = {
+  [PhaseType.ContentDevelopment]: "gp-hue-content", [PhaseType.DesignDevelopment]: "gp-hue-design", [PhaseType.Implementation]: "gp-hue-build"
+};
+export const phaseHue = (pl: PhasePlan) => PHASE_HUE[pl.phase.type ?? 0] ?? "gp-hue-other";
+
 /** A phase's tone everywhere it is drawn (the chart's bar, the phase modal's band): done, locked, late or current. */
 export const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
@@ -667,7 +674,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
       )}
       {pl.slip > 0 && <span className="gp-ghost" data-glide={"gh:" + ph.id} style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
       {bx !== undefined && <span className="gp-baseline" data-glide={"bl:" + ph.id} style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
-      <button className={"gp-phasebar " + segClass(pl) + (movable ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(6, x2 - x1) }}
+      <button className={"gp-phasebar " + segClass(pl) + " " + phaseHue(pl) + (movable ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(6, x2 - x1) }}
         onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
         onPointerDown={movable ? (e) => api!.begin(e, phaseSpec("move")) : undefined}
         aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + gateTitle(pl.waitsOn) + " passes" : ""}${pl.slip ? ", running late" : ""}`}>

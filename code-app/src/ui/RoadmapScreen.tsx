@@ -3,7 +3,7 @@ import {
   Button, MessageBar, MessageBarBody, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, TextDensity20Regular, ZoomIn20Regular, ZoomOut20Regular
+  Add20Regular, ArrowUndo20Regular, CalendarStar20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, TextDensity20Regular, ZoomIn20Regular, ZoomOut20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -52,6 +52,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   // Compact rows fit more of the portfolio on one screen: the viewer's choice, remembered per browser.
   const [dense, setDense] = useState(initialDense);
   const toggleDense = () => setDense((d) => { rememberDense(!d); return !d; });
+  // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
+  const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
+  const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
   // The project column's width: the viewer's own (remembered per browser) on wide screens, the stylesheet's otherwise.
   const [outlinePref, setOutlinePref] = useState<number | undefined>(initialOutline);
   const outline = wide ? outlinePref : undefined;
@@ -73,6 +76,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
 
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, minWidth: chartWidth }),
     [data, today, zoom, collapsed, expanded, filter, chartWidth, canEdit]);
+  const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
   // re-renders only when what it draws changes: not on every route change or toast.
@@ -194,6 +198,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             <Tooltip content="Compact rows" relationship="label">
               <ToggleButton appearance="subtle" size="small" icon={<TextDensity20Regular />} checked={dense} onClick={toggleDense} />
             </Tooltip>
+            <Tooltip content="Key dates" relationship="label">
+              <ToggleButton appearance="subtle" size="small" icon={<CalendarStar20Regular />} checked={showKeyDates} onClick={toggleKeyDates} />
+            </Tooltip>
             <Legend />
           </div>
           {/* Edit: changes to the plan. Undo sits beside the one primary action. */}
@@ -225,7 +232,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             {canEdit && <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
           </div>
         )}
-        <Timeline model={model} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
+        <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
           collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline} compact={dense}
           onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
       </div>
@@ -276,6 +283,15 @@ function initialOutline(): number | undefined {
 }
 function rememberOutline(px: number | undefined) {
   try { if (px) localStorage.setItem(OUTLINE_KEY, String(px)); else localStorage.removeItem(OUTLINE_KEY); } catch { /* not remembered */ }
+}
+
+/* Key dates on the chart, shown by default; hiding them is remembered per browser. */
+const KEY_DATES_KEY = "gp.roadmapKeyDates";
+function initialKeyDates(): boolean {
+  try { return localStorage.getItem(KEY_DATES_KEY) !== "hidden"; } catch { return true; }
+}
+function rememberKeyDates(show: boolean) {
+  try { if (show) localStorage.removeItem(KEY_DATES_KEY); else localStorage.setItem(KEY_DATES_KEY, "hidden"); } catch { /* not remembered */ }
 }
 
 /* Compact rows, remembered per browser once the viewer turns them on or off. */

@@ -174,12 +174,15 @@ Elevation:
 - Resting lift: shadow2
 - Floating: shadow16
 - Rings, not shadows, for chart marks: a 1.5px surface ring separates milestone diamonds from bars; red hatching
-- Locked phases whisper: thin light stripes (hatch-grey at 45%) on white and a soft 1px ring, quieter than the work in
+- Locked phases whisper: thin light stripes (the phase type's hue at 40%) on white and a soft 1px ring, quieter than the work in
   hand; the lock icon on the bar and beside the name carries the meaning.
 Don't:
 - Don't add shadows to panels, tables or the timeline; hairlines and tone steps separate them.
 - Don't introduce a second typeface or weights other than 400/600 (500 only where it already lives).
-- Don't use blue for anything that isn't current, selected or actionable.
+- Don't use blue for anything that isn't current, selected, actionable or a Content development phase.
+- Phase bars take their type's hue (Content blue #0f6cbd, Design green #107c10, Implementation orange #e8890c with a
+  #a35a00 ring, other phases done-grey); state is the treatment: current solid, done a pale tint, locked stripes,
+  late solid with a red ring.
 - Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
 - Don't restyle Fluent components beyond layout; they should look as they do across Microsoft 365.
 - Don't open a side drawer: records and forms open in centred modals over the screen you were on (Modals: one rule).

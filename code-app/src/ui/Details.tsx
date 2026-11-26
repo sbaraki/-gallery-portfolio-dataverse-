@@ -10,7 +10,7 @@ import type { ISODay, Portfolio } from "../domain/types.ts";
 import { Fact, gateTitle, money } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { segClass, type Selection } from "./Timeline.tsx";
+import { phaseHue, segClass, type Selection } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Milestones, runner } from "./PlanTab.tsx";
 import { GatePanel } from "./GatePanel.tsx";
@@ -135,7 +135,7 @@ function PhaseSummary({ plan, prev }: { plan: PhasePlan; prev?: PhasePlan }) {
   return (
     <div className={"gp-verdictband " + band}>
       <div className="gp-verdictband-row">
-        <span className={"gp-phasemark " + tone} aria-hidden="true" />
+        <span className={"gp-phasemark " + tone + " " + phaseHue(plan)} aria-hidden="true" />
         <div className="gp-verdictband-main">
           <p className="gp-verdictband-state">{state} <span className="gp-verdictband-when">
             {openEnded ? <>{fmtDay(plan.forecastStart)} – open-ended</> : fmtRange(plan.forecastStart, plan.forecastEnd)}

@@ -421,10 +421,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* lane (gallery summary) */
 .gp-lane { position: absolute; inset: 0; }
 .gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
-.gp-seg.is-done { background: var(--gp-done); }
-.gp-seg.is-active { background: var(--gp-brand-bg); }
-.gp-seg.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1px var(--gp-warn-strong); }
-.gp-seg.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
 .gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; display: flex; align-items: center;
@@ -452,11 +448,20 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-phasebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 /* A phase changing state (done, late) eases into its new colour while glide.ts moves it to its new dates. */
 .gp-phasebar, .gp-seg { transition: background-color .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s cubic-bezier(.16, 1, .3, 1); }
-.gp-phasebar.is-done, .gp-phasemark.is-done { background: var(--gp-done); }
-.gp-phasebar.is-active, .gp-phasemark.is-active { background: var(--gp-brand-bg); }
-/* Amber alone is 2.6:1 on white: an inset ring in Marigold Ink lifts the bar's edge past 3:1, as the locked bar's ring does. */
-.gp-phasebar.is-late, .gp-phasemark.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1.5px var(--gp-warn-strong); }
-.gp-phasebar.is-locked, .gp-phasemark.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
+/* Phase colour = phase type (Timeline.tsx phaseHue), on the chart's bars, the gallery lane, the phase modal and the
+   legend. --ph is the hue; --ph-ring lifts a light hue's solid edge past 3:1 on white (orange alone is ~2.4:1). */
+.gp-hue-content { --ph: #0f6cbd; }
+.gp-hue-design { --ph: #107c10; }
+.gp-hue-build { --ph: #e8890c; --ph-ring: #a35a00; }
+.gp-hue-other { --ph: var(--gp-done); }
+/* State is the treatment of the hue: current solid · done a pale tint · locked faint stripes · late solid with a red ring. */
+:is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-active { background: var(--ph); box-shadow: inset 0 0 0 1.5px var(--ph-ring, transparent); }
+:is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-done {
+  background: color-mix(in srgb, var(--ph) 28%, var(--gp-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) 55%, transparent); }
+:is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-locked {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ph) 40%, transparent) 0 1.5px, transparent 1.5px 6px), var(--gp-surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) 60%, transparent); }
+:is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-late { background: var(--ph); box-shadow: 0 0 0 1px var(--gp-surface), 0 0 0 2.5px var(--gp-bad); }
 /* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
 .gp-overrun.is-lane { top: 25px; }
 .gp-overrun.is-bar { top: 18px; }
@@ -542,9 +547,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-legend li { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .gp-legend-sym { display: inline-flex; align-items: center; justify-content: center; width: 20px; flex: none; }
 .gp-key-bar { width: 20px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
-.gp-key-bar.is-done { background: var(--gp-done); }
-.gp-key-bar.is-active { background: var(--gp-brand-bg); }
-.gp-key-bar.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 .gp-key-bar.is-ghost { border: 1px dashed var(--gp-muted); box-sizing: border-box; }
 .gp-key-run { background: var(--gp-run); border-radius: 5px; height: 12px; }
 .gp-key-kd { width: 12px; height: 12px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 12%, transparent); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--kd) 70%, transparent); }
