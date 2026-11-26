@@ -33,12 +33,13 @@ npm run push:first # first publish only: also adds the app to the dataversepmo s
 
 URL parameters for checking by hand: `?role=member` (read-only view), `?today=2026-11-18` (pin the date the rules use).
 
-The purple Power Apps header (the player toolbar above the app) is hidden by default:
-`power.config.json` carries `appSettings.showHeader: false`, and `npm run push` (`pa app push`)
+The purple Power Apps header (the player toolbar above the app) is shown, so people can see at a glance that this
+is a Power Apps app: `power.config.json` carries `appSettings.showHeader: true`, and `npm run push` (`pa app push`)
 publishes it with the app — `pa app push` is the only publish path that applies `appSettings`
-(legacy `pac code push` doesn't). To show it again for everyone:
-`npx -y @microsoft/power-apps-cli app set-setting --show-header true`, then push. To hide it
-on one shared link only (setting left on), append `?hideNavBar=true` to the play URL.
+(legacy `pac code push` doesn't). That bar names the app and the signed-in person, so the app's own header below it
+carries only the museum mark, Roadmap / Portfolio, the DEV tag, an Admin badge for admins and Settings. To hide the
+bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide it for everyone, set
+`showHeader` back to `false` (or `npx -y @microsoft/power-apps-cli app set-setting --show-header false`) and push.
 `npx -y @microsoft/power-apps-cli app get-settings` reviews the saved settings.
 
 ## What the roadmap shows
@@ -163,5 +164,5 @@ Dataverse) — choose **Allow**. If loading times out meanwhile, the app says so
 - make.powerapps.com → DEV → Solutions → **dataversepmo** → the app appears as a component (type **300**),
   next to the connection reference (type **10169**) and the 13 tables (type 1) / 12 choices (type 9)
 - `.\scripts\verify-env.ps1` still passes
-- Apps → play **Exhibitions Roadmap** in DEV: badge **Live**, **no purple Power Apps header** above the app, your name top-right, 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
+- Apps → play **Exhibitions Roadmap** in DEV: the **purple Power Apps header** above the app (it carries your name), the slim section bar under it (Admin badge for admins), 6 galleries and 4 decisions due with the seed data; click a gate → the gate panel
 - Editing round-trip: record a decision on Study Gallery A's G2 (conditional go, with a rationale) → Installation unlocks, the trail gains an entry, "All changes saved"; refresh → it comes back from Dataverse. Reschedule a phase → later phases move; Undo restores them

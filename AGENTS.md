@@ -68,7 +68,7 @@ Two independent tracks:
 | Run the code app (sample data, edits kept in your browser) | `cd code-app && npm install && npm run dev` → http://127.0.0.1:3000/ (`?role=member`, `?today=YYYY-MM-DD`) |
 | Code app tests / type-check / build | `cd code-app && npm test` · `npm run typecheck` · `npm run build` |
 | **Release: DEV + PROD in one go** (guards, DEV app push, solution version bump, managed export, PROD import, ledger). `-DevOnly` stops after DEV; `-SkipDevPush` ships what DEV already has | `.\scripts\release.ps1` |
-| Publish the code app to DEV (build + `pa app push`, updating the existing app in dataversepmo; applies `appSettings` — the purple player header is hidden by default). First publish into the solution: `npm run push:first` | `cd code-app && npm run push` |
+| Publish the code app to DEV (build + `pa app push`, updating the existing app in dataversepmo; applies `appSettings` — the purple Power Apps header is shown, `showHeader: true`). First publish into the solution: `npm run push:first` | `cd code-app && npm run push` |
 | Run the legacy standalone app | `cd app && npm run serve` → http://localhost:8080/ |
 | Verify a deployed app URL | `node app/scripts/verify-app.mjs https://your-dev-host/app` |
 | Regenerate app data from the seed | `cd app && npm run seed` |

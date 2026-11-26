@@ -182,27 +182,30 @@ export function App({ source }: { source: Source }) {
 
   // Settings is not a section: it sits behind the gear, so no tab is selected while it is open.
   const section = route.view === "settings" ? null : route.view;
+  /* The purple Power Apps bar sits above this one and already names the app and the signed-in person, so this bar
+     carries only what is ours: the museum mark, the sections, DEV, the admin role and Settings. */
   const header = (
     <header className="gp-header">
-      <div className="gp-brand">
+      <div className="gp-brand" role="img" aria-label="Exhibitions Roadmap">
         <Logo className="gp-logo" />
-        <span className="gp-appname">Exhibitions Roadmap</span>
-        {isDev && (
-          <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
-        )}
       </div>
-      <TabList className="gp-nav" selectedValue={section} size="small" aria-label="Sections"
+      {isDev && (
+        <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
+      )}
+      <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
         onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : { view: "roadmap" })}>
         <Tab value="roadmap">Roadmap</Tab>
         <Tab value="portfolio">Portfolio</Tab>
       </TabList>
       <div className="gp-header-end">
-        <Badge appearance="tint" color={source.kind === "dataverse" ? "success" : "informative"}>{source.badge.label}</Badge>
         {source.kind === "sample" ? (
-          <ToggleButton size="small" appearance="subtle" checked={role === "member"} onClick={() => setRole(role === "admin" ? "member" : "admin")}>
-            {role === "admin" ? "Admin" : "Member"}<span className="gp-hide-xs">&nbsp;view</span>
-          </ToggleButton>
-        ) : <span className="gp-user">{user ?? ""}{role === "admin" ? " · Admin" : ""}</span>}
+          <>
+            <Badge appearance="tint" color="informative" title={source.badge.title}>{source.badge.label}</Badge>
+            <ToggleButton size="small" appearance="subtle" checked={role === "member"} onClick={() => setRole(role === "admin" ? "member" : "admin")}>
+              {role === "admin" ? "Admin" : "Member"}<span className="gp-hide-xs">&nbsp;view</span>
+            </ToggleButton>
+          </>
+        ) : role === "admin" ? <Badge appearance="tint" color="brand" title={user}>Admin</Badge> : null}
         <Tooltip content="Settings" relationship="label">
           <Button appearance={route.view === "settings" ? "secondary" : "subtle"} icon={<Settings20Regular />}
             aria-current={route.view === "settings" ? "page" : undefined} onClick={() => go({ view: "settings" })} />

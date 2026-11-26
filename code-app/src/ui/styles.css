@@ -73,18 +73,20 @@ body { background: #faf9f8; }
 .gp-spacer { flex: 1; }
 
 /* ---------------------------------------------------------------- header */
+/* Under the purple Power Apps bar: a slim white section bar. The bar above names the app and the person, so this one
+   is the mark, the sections (tabs sit on the bottom edge, their underline meeting the hairline), DEV and Settings. */
 .gp-header {
-  display: flex; align-items: center; gap: 16px; height: 48px; padding: 0 16px; flex: none;
+  display: flex; align-items: stretch; gap: 12px; height: 44px; padding: 0 12px 0 16px; flex: none;
   background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
 }
-.gp-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; white-space: nowrap; }
-.gp-logo { height: 20px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-brand-red); margin-top: -2px; }
-.gp-nav { margin-left: 8px; }
+.gp-brand { display: flex; align-items: center; flex: none; }
+.gp-logo { height: 22px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-brand-red); }
+.gp-nav { align-self: flex-end; margin-left: 4px; }
+.gp-nav .fui-Tab { padding-bottom: 10px; }
 .gp-header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.gp-user { font-size: 12px; color: var(--gp-text2); }
-/* DEV marker: Fluent's warning fill (dark ink on amber), loud on purpose, beside the app name. */
+/* DEV marker: Fluent's warning fill (dark ink on amber), loud on purpose, beside the mark. */
 .gp-envtag {
-  display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 4px; margin-left: 4px;
+  align-self: center; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 4px;
   font-size: 11px; font-weight: 600; letter-spacing: .08em; cursor: default;
   background: var(--colorStatusWarningBackground3, #f7630c); color: var(--colorNeutralForeground1Static, #242424);
 }
@@ -625,9 +627,7 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 @media (max-width: 560px) {
   .gp-theme { --gp-outline: 190px; }
   .gp-work { padding: 8px; }
-  .gp-toolbar .gp-readonly { display: none; } /* the header already says Member; the toolbar keeps to two lines */
   .gp-header { gap: 8px; padding: 0 8px; }
-  .gp-appname { display: none; }
   .gp-strip-list li { flex-basis: 236px; }
 }
 
