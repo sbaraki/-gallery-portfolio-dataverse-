@@ -6,12 +6,12 @@ import {
   Button, Dropdown, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add20Regular, Delete16Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, lineYear, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, lineYear, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type ApprovalAction, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { APPROVALS_INBOX, hasRecord, nextRecordStep, recordMoment } from "../domain/approvalRecord.ts";
@@ -24,6 +24,7 @@ import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActiv
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveDialog, FundsDialog, type ApprovalExtras } from "./forms.tsx";
+import { ConfirmDialog } from "./setupForms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
@@ -221,6 +222,8 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
   const member = ctx.can("member", view.project.id);
   const editable = (st === "submitted" || st === "returned") && member;
   const [funds, setFunds] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const logging = canLogExpenses(e) && ctx.can("member", view.project.id);
   const lines = requestLines(e, ctx.data.expenseLines);
   const trouble = isAdmin ? recordTrouble(e) : undefined;
@@ -233,12 +236,13 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
           <span className="gp-request-amount">{money(e.amount ?? 0)}</span>
           <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
         </div>
-        {(actions.length > 0 || editable) && (
+        {(actions.length > 0 || editable || isAdmin) && (
           <div className="gp-request-actions">
             {actions.map((a) => (
               <Button key={a.key} appearance={a.key !== "return" ? "primary" : "secondary"} onClick={() => onDecide(a)}>{a.label}</Button>
             ))}
             {editable && <Button appearance="subtle" onClick={onEdit}>Edit request</Button>}
+            {isAdmin && <Button appearance="subtle" icon={<Delete16Regular />} onClick={() => setConfirm(true)}>Delete request</Button>}
           </div>
         )}
 
@@ -338,6 +342,10 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
                       </span>
                       <span className="gp-num">{money(l.amount ?? 0)}</span>
                     </button>
+                    {isAdmin && (
+                      <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`}
+                        onClick={(ev) => { ev.stopPropagation(); setRemovingLine(l); }} />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -348,6 +356,25 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
       </div>
       {funds && <FundsDialog expense={e} onCancel={() => setFunds(false)}
         onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setFunds(false); } })} />}
+      {confirm && (
+        <ConfirmDialog title={`Delete ${e.name}?`} action="Delete request"
+          body="The request, its approval record and its logged expenses go too. Can't be undone."
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => {
+            setConfirm(false); onClose();
+            const out = removeExpense(e, ctx.data.expenseLines);
+            if (out.ok) ctx.apply(`${e.name} deleted`, out, "admin");
+          }} />
+      )}
+      {removingLine && (
+        <ConfirmDialog title={`Delete ${removingLine.name}?`} action="Delete expense" body="Can't be undone."
+          onCancel={() => setRemovingLine(undefined)}
+          onConfirm={() => {
+            const l = removingLine; setRemovingLine(undefined);
+            const out = removeExpenseLine(l);
+            if (out.ok) ctx.apply(`${l.name} deleted`, out, "admin");
+          }} />
+      )}
     </RecordModal>
   );
 }

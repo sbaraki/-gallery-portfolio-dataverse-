@@ -100,6 +100,24 @@ test("members set reference links on requirement rows — and nothing else on th
   assert.ok(!mayApply("member", d, link, { name: "Marcus Webb" }, "member"), "only on my own project");
 });
 
+test("deletes are admin-only: the member role has no Delete privilege, whatever the collection", async () => {
+  const { mayApply } = await import("../src/domain/access.ts");
+  const { normalizePortfolio } = await import("../src/domain/types.ts");
+  const d = normalizePortfolio({
+    projects: data.projects, projectMembers: members,
+    expenses: [{ id: "e1", name: "E", projectId: "p1", amount: 10, status: 0 }],
+    expenseLines: [{ id: "l1", name: "L", expenseId: "e1", amount: 5 }],
+    raidItems: [{ id: "r1", name: "R", projectId: "p1", type: 0, priority: 0, status: 0 }]
+  } as never);
+  const delExpense = { patches: [], creates: [], removes: [{ collection: "expenses" as const, id: "e1" }] };
+  const delLine = { patches: [], creates: [], removes: [{ collection: "expenseLines" as const, id: "l1" }] };
+  const delRaid = { patches: [], creates: [], removes: [{ collection: "raidItems" as const, id: "r1" }] };
+  assert.ok(!mayApply("member", d, delExpense, avery, "member"), "a member can't delete a request, even on their own project");
+  assert.ok(!mayApply("member", d, delLine, avery, "member"), "nor a logged expense");
+  assert.ok(!mayApply("member", d, delRaid, avery, "member"), "nor a RAID item");
+  assert.ok(mayApply("admin", d, delExpense, avery, "admin"), "an admin can");
+});
+
 test("removing someone from a team is an explicit delete", () => {
   assert.deepEqual(unassign(members[0]).removes, [{ collection: "projectMembers", id: "m1" }]);
 });

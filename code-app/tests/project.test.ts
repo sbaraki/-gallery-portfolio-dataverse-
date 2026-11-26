@@ -6,7 +6,7 @@ import { ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "..
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
   fundsLabel, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
-  applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
+  applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, removeExpense, removeExpenseLine, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 import { rollup } from "../src/domain/portfolio.ts";
 
@@ -155,6 +155,30 @@ test("expenses against a request: only approved ones accept lines; detail and ow
     { id: "l1", name: "Bolts", expenseId: "a", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231" });
   assert.ok(edited.ok);
   assert.deepEqual(edited.patches[0].set, { amount: 30 }, "a correction records only what changed");
+});
+
+test("deleting requests and logged expenses (admin): lines go first, the request last; one line on its own", () => {
+  const e: Expense = { id: "a", name: "Approved", projectId: "p", amount: 100, status: ExpenseStatus.Approved, step: 2, decisionDate: "2026-11-18", decisionBy: "N. Kapoor" };
+  const lines = [
+    { id: "l1", name: "Bolts", expenseId: "a", amount: 25 },
+    { id: "l2", name: "Paint", expenseId: "a", amount: 40 },
+    { id: "l9", name: "Other request", expenseId: "other", amount: 5 }
+  ] as never;
+  const out = removeExpense(e, lines);
+  assert.ok(out.ok);
+  if (!out.ok) return;
+  assert.deepEqual(out.removes, [
+    { collection: "expenseLines", id: "l1" }, { collection: "expenseLines", id: "l2" },
+    { collection: "expenses", id: "a" }
+  ], "only its own lines, then the request (the approval record lives on the request)");
+  assert.match(out.summary[0], /deleted/);
+  const one = removeExpenseLine(lines[0]);
+  assert.ok(one.ok);
+  if (one.ok) assert.deepEqual(one.removes, [{ collection: "expenseLines", id: "l1" }]);
+  assert.match(one.summary[0], /deleted/);
+  const bare = removeExpense(e, []);
+  assert.ok(bare.ok);
+  if (bare.ok) assert.deepEqual(bare.removes, [{ collection: "expenses", id: "a" }], "no lines: just the request");
 });
 
 test("spent: expenses measure what's used of each commitment, and roll up", () => {

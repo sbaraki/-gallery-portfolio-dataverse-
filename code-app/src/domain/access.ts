@@ -88,10 +88,13 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
  *  Write, so this app-level check keeps member changes to the same shape). */
 const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"], acceptanceCriteria: ["documentUrl"] };
 
-/** May this person make this change? Admin changes need an admin; project work needs the project. */
+/** May this person make this change? Admin changes need an admin; project work needs the project; deletes are
+ *  admin-only (the member role has no Delete privilege). */
 export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "patches" | "creates" | "removes">, me: Me, need: "admin" | "member"): boolean {
   if (role === "admin") return true;
   if (need === "admin") return false;
+  // The member role has no Delete privilege: removals are admin-only, whatever the collection.
+  if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {
     const fields = MEMBER_LINK_ONLY[p.collection];
     if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;

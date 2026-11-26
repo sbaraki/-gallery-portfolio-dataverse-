@@ -2,25 +2,28 @@
  *  next step as a button (Send to EO, Approve); everything else is here, offered only when it applies. */
 import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowReply16Regular, ArrowUndo16Regular, DocumentPdf16Regular, Edit16Regular, Mail16Regular, MoneyHand16Regular,
+  Add16Regular, ArrowReply16Regular, ArrowUndo16Regular, Delete16Regular, DocumentPdf16Regular, Edit16Regular, Mail16Regular, MoneyHand16Regular,
   MoreHorizontal16Regular, Open16Regular
 } from "@fluentui/react-icons";
 import { useState, type SyntheticEvent } from "react";
 import { hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
-import { applyApproval, approvalActions, canLogExpenses, nextReference, spentOf, stageOf, type ProjectView } from "../domain/project.ts";
+import { applyApproval, approvalActions, canLogExpenses, nextReference, removeExpense, spentOf, stageOf, type ProjectView } from "../domain/project.ts";
 import type { Expense } from "../domain/types.ts";
 import { approvalLog, downloadEml, downloadRecord, emailedApproval, routeFor } from "./approval.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, FundsDialog } from "./forms.tsx";
+import { ConfirmDialog } from "./setupForms.tsx";
 
 /** Clicks and keys inside the menu (and its dialogs, which bubble through React) must not open the row behind. */
 const keep = (e: SyntheticEvent) => e.stopPropagation();
 
 export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectView; e: Expense; onOpen(): void }) {
   const [dialog, setDialog] = useState<"edit" | "funds" | "line">();
+  const [confirm, setConfirm] = useState(false);
   const close = () => setDialog(undefined);
   const st = stageOf(e);
   const member = ctx.can("member", view.project.id);
+  const isAdmin = ctx.can("admin");
   const actions = ctx.can("admin") ? approvalActions(e, routeFor(ctx)).filter((a) => a.key === "return" || a.key === "resubmit") : [];
   const editable = member && (st === "submitted" || st === "returned");
   const pdf = hasRecord(e) && (!emailedApproval(e) || (e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save"));
@@ -44,6 +47,10 @@ export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectV
               <MenuItem key={a.key} icon={a.key === "return" ? <ArrowReply16Regular /> : <ArrowUndo16Regular />}
                 onClick={() => ctx.apply(`${e.name}: ${a.label}`, applyApproval(e, a, view.budget, approvalLog(ctx)), "admin")}>{a.label}</MenuItem>
             ))}
+            {isAdmin && <MenuDivider />}
+            {isAdmin && (
+              <MenuItem icon={<Delete16Regular />} onClick={() => setConfirm(true)}>Delete request</MenuItem>
+            )}
           </MenuList>
         </MenuPopover>
       </Menu>
@@ -56,6 +63,16 @@ export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectV
       {dialog === "line" && (
         <ExpenseLineForm expense={e} today={ctx.today} users={ctx.users} me={ctx.user}
           committed={e.amount ?? 0} spent={spentOf(e, ctx.data.expenseLines).spent} onCancel={close} onSave={save} />
+      )}
+      {confirm && (
+        <ConfirmDialog title={`Delete ${e.name}?`} action="Delete request"
+          body="The request, its approval record and its logged expenses go too. Can't be undone."
+          onCancel={() => setConfirm(false)}
+          onConfirm={() => {
+            setConfirm(false);
+            const out = removeExpense(e, ctx.data.expenseLines);
+            if (out.ok) ctx.apply(`${e.name} deleted`, out, "admin");
+          }} />
       )}
     </span>
   );

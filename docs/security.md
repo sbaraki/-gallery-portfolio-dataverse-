@@ -11,9 +11,9 @@ little admin work as possible.
 | Sees | Everything | Everything (except saved plan templates) |
 | Sites, galleries, key dates, templates | Create, change, delete | Read |
 | Projects, phases, gates, requirements, decisions, budgets | Create, change, delete | Read |
-| Spending approvals | Approve / return | Read |
+| Spending approvals | Approve / return / delete the request (and its logged expenses) | Read |
 | Who is on each project (Team tab) | Assign, change role, remove | Read |
-| RAID items, spending requests, expenses, milestones | Everywhere | **Only on projects they're assigned to**; never delete |
+| RAID items, spending requests, expenses, milestones | Everywhere; requests and logged expenses can be deleted | **Only on projects they're assigned to**; never delete |
 
 Dataverse security roles enforce the table-level rules. They are defined in [`schema/security.json`](../schema/security.json)
 and shipped in the `dataverse-pmo` solution as **EXHIBITIONS ROADMAP ADMIN** and **EXHIBITIONS ROADMAP MEMBER**.

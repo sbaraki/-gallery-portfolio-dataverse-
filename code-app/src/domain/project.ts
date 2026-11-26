@@ -17,7 +17,7 @@
  * - RAID alert: an open High risk or issue, or an open action or decision past its due date.
  */
 import { ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
-import type { Changes, Outcome, Patch } from "./stageGate.ts";
+import type { Changes, Outcome, Patch, Removal } from "./stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
 import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
 
@@ -381,6 +381,23 @@ export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => strin
   if (!Object.keys(set).length) return { ok: true, patches: [], creates: [], summary: [] };
   return { ok: true, patches: [{ collection: "expenseLines", id: existing.id, set, prev }], creates: [],
     summary: [`${fields.name} on ${e.name} updated.`] };
+}
+
+/* ------------------------------------------------------- deletions (admin) */
+
+/** Delete a spending request — an admin's act (the member role has no Delete). Its expense lines go first, and the
+ *  approval record goes with the request: the decision lives on the request itself. Final: deletes can't be undone. */
+export function removeExpense(e: Expense, lines: ExpenseLine[]): Outcome {
+  const removes: Removal[] = [
+    ...lines.filter((l) => l.expenseId === e.id).map((l) => ({ collection: "expenseLines" as const, id: l.id })),
+    { collection: "expenses" as const, id: e.id }
+  ];
+  return { ok: true, patches: [], creates: [], removes, summary: [`${e.name} deleted.`] };
+}
+
+/** Delete one logged expense line — an admin's act. Final. */
+export function removeExpenseLine(l: ExpenseLine): Outcome {
+  return { ok: true, patches: [], creates: [], removes: [{ collection: "expenseLines" as const, id: l.id }], summary: [`${l.name} deleted.`] };
 }
 
 /* ---------------------------------------------------------------- health */
