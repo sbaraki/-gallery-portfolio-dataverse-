@@ -17,7 +17,7 @@ const waiting: Expense = {
   reference: "HOCKEY-FY26-27-004"
 };
 
-function fakeCtx({ eo = "michael.thome@gov.ab.ca", replyField = true } = {}) {
+function fakeCtx({ eo = "michael.thome@gov.ab.ca", replyField = true, saves = true } = {}) {
   const applied: { label: string; set: Record<string, unknown>; opts?: ApplyOptions }[] = [];
   const files = new Map<string, Uint8Array>();
   const mailbox = sampleMailbox();
@@ -34,7 +34,7 @@ function fakeCtx({ eo = "michael.thome@gov.ab.ca", replyField = true } = {}) {
     toast(t: string) { this.toasts.push(t); },
     apply(label: string, c: { patches: { set: Record<string, unknown> }[] }, _need: string, opts?: ApplyOptions) {
       applied.push({ label, set: c.patches[0]?.set ?? {}, opts });
-      opts?.onDone?.(true);
+      opts?.onDone?.(saves);
     },
     source: {
       adapter: {
@@ -65,14 +65,15 @@ test("the whole route: send from the shared mailbox, the reply is logged, approv
   assert.equal(sent[0].subject, "FOR APPROVAL - Hockey - Smudging Honorarium [HOCKEY-FY26-27-004]");
   assert.equal(applied[0].set.status, ExpenseStatus.InReview);
   assert.equal(applied[0].opts?.final, true, "an emailed request can't be un-sent");
-  const withEo: Expense = { ...waiting, ...(applied[0].set as Partial<Expense>) };
+  // Saved first, then sent; the sample EO's reply is logged after (as the flow would, minutes later).
+  const withEo: Expense = { ...waiting, ...(applied[0].set as Partial<Expense>), ...(applied[1].set as Partial<Expense>) };
 
   const reply = loggedReply(withEo);
   assert.ok(reply, "the sample EO's reply is logged as the flow would");
   assert.equal(reply!.hint, "approved");
 
   recordApproval(ctx, withEo, budgetOf(10000, []), { budgetReference: "VE27-03" });
-  const rec = applied[1];
+  const rec = applied[2];
   assert.equal(rec.opts?.final, true);
   assert.equal(rec.set.status, ExpenseStatus.Approved);
   assert.equal(rec.set.decisionBy, "Michael Thome");
@@ -80,17 +81,26 @@ test("the whole route: send from the shared mailbox, the reply is logged, approv
   assert.equal(rec.set.recordedBy, "Sana Iqbal");
   assert.equal(rec.set.approvedOn, withEo.eoReplyAt);
   assert.equal(rec.set.recordStatus, undefined, "an emailed approval has no PDF steps");
-  assert.equal(applied.length, 2);
+  assert.equal(applied.length, 3);
 
   await runRecord(ctx, { ...withEo, ...(rec.set as Partial<Expense>) });
   assert.equal(files.size, 0, "nothing is rendered or saved by the app");
   assert.equal(sent.length, 1, "no second email");
 });
 
-test("an email that fails to send leaves the request Open", async () => {
+test("an email that fails to send leaves the request Open: the Submitted mark is taken back", async () => {
   const { ctx, applied } = fakeCtx();
   ctx.source.mail!.send = async () => { throw new Error("You don't have permission to send as this sender"); };
   assert.equal(await sendToEo(ctx, waiting), false);
-  assert.equal(applied.length, 0);
+  assert.equal(applied.length, 2, "marked, then the mark rolled back");
+  assert.equal(applied[0].set.status, ExpenseStatus.InReview);
+  assert.equal(applied[1].set.status, ExpenseStatus.Submitted, "back to Open");
   assert.ok(ctx.toasts.some((t) => /wasn't sent to the EO\. You don't have permission/.test(t)));
+});
+
+test("a request that can't be marked Submitted is never emailed", async () => {
+  const { ctx, sent } = fakeCtx({ saves: false });
+  assert.equal(await sendToEo(ctx, waiting), false);
+  assert.equal(sent.length, 0, "no email goes out while the request still reads Open");
+  assert.ok(ctx.toasts.some((t) => /couldn't be saved/.test(t)));
 });

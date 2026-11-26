@@ -71,21 +71,41 @@ export async function forApproval(ctx: Ctx, e: Expense, note?: string) {
   return forApprovalEmail({ expense: e, project: projectName(ctx, e), users: ctx.users, submittedOn: e.submittedOn, eoEmail: eo, note, pm, dev: await ctx.source.mail.dev() });
 }
 
-/** Email the EO from the shared mailbox, then mark the request Submitted. Nothing changes if the email didn't go. */
+/** Mark the request Submitted, then email the EO from the shared mailbox; if the email doesn't go, the mark is taken
+ *  back. In this order a failed save never leaves an email out with the request still Open (which invites a second
+ *  email to the EO): the worst case is a request marked Submitted whose email failed and whose roll-back failed too,
+ *  which its "waiting N days" flag brings to light. */
 export async function sendToEo(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
   let m: Awaited<ReturnType<typeof forApproval>>;
   try {
     m = await forApproval(ctx, e, note);
-    await ctx.source.mail!.send({ from: m.from, to: m.to, cc: m.cc, subject: m.subject, html: m.html, label: "Protected A" });
   } catch (err) {
     ctx.toast(`${e.name} wasn't sent to the EO. ${(err as Error).message}`, "error");
     return false;
   }
   const out = markSent(e, new Date().toISOString());
+  const write = (c: typeof out) => new Promise<boolean>((resolve) =>
+    ctx.apply(`${e.name}: sent to ${eoNameOf(ctx)}`, c, "admin", { final: true, quiet: true, unchecked: true, onDone: resolve }));
+  if (!(await write(out))) {
+    ctx.toast(`${e.name} wasn't sent to the EO: it couldn't be saved.`, "error");
+    return false;
+  }
+  try {
+    await ctx.source.mail!.send({ from: m.from, to: m.to, cc: m.cc, subject: m.subject, html: m.html, label: "Protected A" });
+  } catch (err) {
+    const p = out.patches[0];
+    if (p) await write({ ok: true, creates: [], summary: [], patches: [{ ...p, set: p.prev, prev: p.set }] });
+    ctx.toast(`${e.name} wasn't sent to the EO. ${(err as Error).message}`, "error");
+    return false;
+  }
   // Sample mode has no flow: its EO answers at once, logged the way the flow would log it.
   const reply = ctx.source.mail!.sampleReply?.(m);
-  if (reply && out.patches[0]) Object.assign(out.patches[0].set, reply);
-  ctx.apply(`${e.name}: sent to ${eoNameOf(ctx)}`, out, "admin", { final: true });
+  if (reply && out.patches[0]) {
+    const sent = { ...e, ...(out.patches[0].set as Partial<Expense>) };
+    const prev = Object.fromEntries(Object.keys(reply).map((k) => [k, (sent as unknown as Record<string, unknown>)[k]]));
+    await write({ ok: true, creates: [], summary: [], patches: [{ collection: "expenses", id: e.id, set: reply, prev }] });
+  }
+  ctx.toast(`${e.name} sent to ${eoNameOf(ctx)}.`, "success");
   return true;
 }
 

@@ -327,7 +327,7 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
   if (!existing) {
     const record = { id: newId(), projectId, status: ExpenseStatus.Submitted, step: 1 } as Record<string, unknown> & { id: string };
     for (const [k, v] of Object.entries({ ...fields, requestedById: input.requestedById || undefined, reference: input.reference || undefined })) if (v !== undefined) record[k] = v;
-    return { ok: true, patches: [], creates: [{ collection: "expenses", record }], summary: [`Request “${fields.name}” submitted.`] };
+    return { ok: true, patches: [], creates: [{ collection: "expenses", record }], summary: [`Request “${fields.name}” added.`] };
   }
   const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {

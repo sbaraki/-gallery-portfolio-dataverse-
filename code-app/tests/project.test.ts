@@ -86,7 +86,7 @@ test("expense requests: the approval template's fields, approved requests locked
   assert.equal(rec.requestedById, "u-sub", "the submitter is stamped on create");
   assert.equal(rec.ownerId, "u-own");
   assert.ok(!("vendor" in rec), "empty optional fields are left off");
-  assert.match(created.summary[0], /submitted/, "created requests await one admin decision");
+  assert.match(created.summary[0], /added/, "a new request is added (Open); Submitted means sent to the EO");
   const approved = data.expenses.find((e) => e.status === ExpenseStatus.Approved)!;
   assert.equal(saveExpense(approved, approved.projectId, { ...full, name: approved.name, amount: approved.amount! + 1 }, id).ok, false);
   // A request raised before the template can still be edited without the new fields.
