@@ -20,7 +20,7 @@ import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute, withOpen, type Open, type Route } from "./route.ts";
 import { isFiltered } from "../domain/roadmap.ts";
-import { useSharedFilter } from "./Filters.tsx";
+import { Filters, useHeaderFilters, useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
 
 export type { Role } from "./ctx.ts";
@@ -32,6 +32,7 @@ export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
   const [route, go] = useRoute();
   const [filter, setFilter] = useSharedFilter(store.data, route);
+  const headerFilters = useHeaderFilters();
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
   // security roles; it is never the boundary itself.
   const [role, setRole] = useState<Role>("member");
@@ -197,6 +198,13 @@ export function App({ source }: { source: Source }) {
         <Tab value="roadmap">Roadmap</Tab>
         <Tab value="portfolio">Portfolio</Tab>
       </TabList>
+      {/* The Site → Gallery → Project filter belongs to both sections, so on a laptop it rides up here and the
+          screens below keep their height. Narrower, each screen shows it itself. */}
+      {headerFilters && store.data && (route.view === "roadmap" || route.view === "portfolio") && (
+        <div className="gp-header-filters">
+          <Filters data={store.data} filter={filter} onChange={setFilter} />
+        </div>
+      )}
       <div className="gp-header-end">
         {source.kind === "sample" ? (
           <>

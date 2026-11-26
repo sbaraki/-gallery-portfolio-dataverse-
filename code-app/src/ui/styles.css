@@ -90,6 +90,9 @@ body { background: #faf9f8; }
   background: var(--colorStatusWarningBackground3, #f7630c); color: var(--colorNeutralForeground1Static, #242424);
 }
 .gp-header-end > * { white-space: nowrap; flex: none; }
+/* Laptop and wider: the Site → Gallery → Project filter sits in the header after the sections (Filters.tsx). */
+.gp-header-filters { display: flex; align-items: center; min-width: 0; margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--gp-line); margin-block: 10px; }
+.gp-header-filters .gp-filter.fui-Dropdown { min-width: 132px; max-width: 200px; }
 /* The smallest phones (under 400px): the header keeps every control on one line by dropping the toggle's "view". */
 @media (max-width: 400px) { .gp-hide-xs { display: none; } .gp-header-end { gap: 4px; } }
 
@@ -165,6 +168,11 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-strip-toggle:hover { background: var(--gp-subtle); color: var(--gp-text); }
 .gp-strip-toggle:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-strip-toggle svg { color: var(--gp-muted); flex: none; }
+/* The title line also carries the roadmap's tools on a laptop (RoadmapScreen), right-aligned. */
+.gp-strip-head { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 8px; }
+.gp-strip-head .gp-strip-title { margin: 0; }
+.gp-strip-head.is-bare { justify-content: flex-end; margin-bottom: 0; }
+.gp-strip .gp-roadmap-tools, .gp-strip-head .gp-roadmap-tools { margin-left: auto; flex: none; flex-wrap: nowrap; }
 .gp-strip.is-collapsed { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .gp-strip.is-collapsed .gp-strip-title { margin: 0; flex: none; }
 .gp-strip-chips { list-style: none; margin: 0; padding: 2px; display: flex; gap: 6px; overflow-x: auto; min-width: 0; flex: 1; scrollbar-width: thin; }

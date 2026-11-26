@@ -34,6 +34,22 @@ export function Filters({ data, filter, onChange }: { data: Portfolio; filter: R
   );
 }
 
+/** Is the window at least `min` px wide? Follows resizes. */
+export function useWide(min = 900) {
+  const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= min);
+  useEffect(() => {
+    const on = () => setWide(window.innerWidth >= min);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, [min]);
+  return wide;
+}
+
+/** On a laptop or wider the filters ride in the app header, so the screens below keep the height; narrower, the
+ *  header has no room and each screen shows them itself. */
+export const HEADER_FILTERS_MIN = 1100;
+export const useHeaderFilters = () => useWide(HEADER_FILTERS_MIN);
+
 /** The shell's filter state: from the link first, else this browser's last one; the link follows it. */
 export function useSharedFilter(data: Portfolio | undefined, route: Route): [RoadmapFilter, (f: RoadmapFilter) => void] {
   const routeFilter = route.view === "roadmap" || route.view === "portfolio" ? route.filter : undefined;

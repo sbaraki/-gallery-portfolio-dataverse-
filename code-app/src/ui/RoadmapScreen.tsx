@@ -16,19 +16,9 @@ import type { Ctx } from "./ctx.ts";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
-import { Filters } from "./Filters.tsx";
+import { Filters, useHeaderFilters, useWide } from "./Filters.tsx";
 import { Legend } from "./Legend.tsx";
 import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
-
-export function useWide(min = 900) {
-  const [wide, setWide] = useState(() => typeof window === "undefined" || window.innerWidth >= min);
-  useEffect(() => {
-    const on = () => setWide(window.innerWidth >= min);
-    window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
-  }, [min]);
-  return wide;
-}
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
   const { data, today } = ctx;
@@ -55,6 +45,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const wide = useWide();
   // Under 900px (a tablet held upright, a phone) New project is its icon, so the toolbar keeps to one line.
   const compact = !useWide(900);
+  const headerFilters = useHeaderFilters();
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
@@ -171,12 +162,11 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
 
-  return (
-    <div className="gp-main" hidden={!active}>
-      <div className="gp-work">
-        <div className="gp-toolbar" role="toolbar" aria-label="Roadmap tools">
-          <h1 className="gp-sr-only">Roadmap</h1>
-          <Filters data={data} filter={filter} onChange={setFilter} />
+  /* The roadmap's tools. On a laptop the filters are in the app header, so these share the Upcoming gates line and
+     the chart gains a row; narrower, they keep their own toolbar row with the filters. */
+  const tools = (
+        <div className="gp-toolbar gp-roadmap-tools" role="toolbar" aria-label="Roadmap tools">
+          {!headerFilters && <Filters data={data} filter={filter} onChange={setFilter} />}
           <span className="gp-spacer" />
           {!canEdit && <span className="gp-readonly gp-small">Read-only</span>}
           {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view toggles. */}
@@ -210,10 +200,18 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               : <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>)}
           </div>
         </div>
+  );
+
+  return (
+    <div className="gp-main" hidden={!active}>
+      <div className="gp-work">
+        <h1 className="gp-sr-only">Roadmap</h1>
+        {!headerFilters && tools}
         {ctx.save.kind === "error" && (
           <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>
         )}
-        <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
+        <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select}
+          tools={headerFilters ? tools : undefined} />
         {model.shown === 0 && (
           <div className="gp-empty-state" role="status">
             <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>

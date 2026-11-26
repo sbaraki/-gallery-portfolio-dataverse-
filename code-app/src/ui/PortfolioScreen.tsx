@@ -10,7 +10,7 @@ import { PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatu
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
 import { filterPortfolio } from "../domain/roadmap.ts";
-import { Filters } from "./Filters.tsx";
+import { Filters, useHeaderFilters } from "./Filters.tsx";
 import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { applyApproval, approvalActions, budgetOf, isOverdueRaid, type ApprovalAction, type Budget } from "../domain/project.ts";
 import type { Expense, ISODay } from "../domain/types.ts";
@@ -62,6 +62,7 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
+  const headerFilters = useHeaderFilters();
   const route = routeFor(ctx);
   const emailRoute = useEmailRoute(ctx);
   const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
@@ -114,10 +115,12 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
         <Tab value="overview">Overview</Tab>
         <Tab value="assignments">Assignments {todo > 0 && <span className="gp-tabcount">{todo}</span>}</Tab>
       </TabList>
-      <div className="gp-page-filters">
-        <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
-        {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
-      </div>
+      {(!headerFilters || tab === "overview") && (
+        <div className="gp-page-filters">
+          {!headerFilters && <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />}
+          {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
+        </div>
+      )}
       {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} /> : <>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
