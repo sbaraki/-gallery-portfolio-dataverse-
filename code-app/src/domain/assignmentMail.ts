@@ -83,11 +83,11 @@ export function newlyAssigned(data: Portfolio, change: Changes): { assignee: str
 export const userByName = (users: User[], name: string) =>
   users.find((u) => norm(u.name) === norm(name));
 
-/** The notice emails a change should send: grouped to one per person, everyone the directory can reach. */
-export function assignmentNotices(data: Portfolio, change: Changes, users: User[], opts: { today: ISODay; by?: string; dev?: boolean; skip?: string }): AssignmentNotices {
+/** The notice emails a change should send: grouped to one per person, everyone the directory can reach — the
+ *  actor included, so assigning yourself emails you too (that's the self-test). */
+export function assignmentNotices(data: Portfolio, change: Changes, users: User[], opts: { today: ISODay; by?: string; dev?: boolean }): AssignmentNotices {
   const per = new Map<string, { assignee: string; work: AssignedWork[] }>();
   for (const x of newlyAssigned(data, change)) {
-    if (opts.skip && norm(opts.skip) === norm(x.assignee)) continue; // you assigned yourself: no email to you
     const key = norm(x.assignee);
     const group = per.get(key) ?? per.set(key, { assignee: x.assignee, work: [] }).get(key)!;
     group.work.push(x.work);

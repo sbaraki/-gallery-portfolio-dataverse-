@@ -9,7 +9,8 @@ const TODAY = "2026-11-25";
 const USERS: User[] = [
   { id: "u1", name: "Ana Ruiz", email: "ana.ruiz@gov.ab.ca" },
   { id: "u2", name: "Ben Ode", email: "ben.ode@gov.ab.ca" },
-  { id: "u3", name: "Cara Vey" } // no address in the directory
+  { id: "u3", name: "Cara Vey" }, // no address in the directory
+  { id: "u4", name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" }
 ];
 
 const data = (): Portfolio => normalizePortfolio({
@@ -63,16 +64,18 @@ test("assignmentNotices: one email per person, with what they were assigned and 
   assert.match(m.html, /MAMMOTH-FY26-27-002/, "a request says its reference");
 });
 
-test("assignmentNotices: someone with no directory address is named, not emailed; the actor is skipped", () => {
+test("assignmentNotices: someone with no directory address is named, not emailed; your own work reaches you too", () => {
   const c = change({ creates: [
     { collection: "milestones", record: { id: "m2", name: "Paint", phaseId: "ph", assignee: "Cara Vey" } },
     { collection: "milestones", record: { id: "m3", name: "Labels", phaseId: "ph", assignee: "Ben Ode" } },
     { collection: "milestones", record: { id: "m4", name: "Do it myself", phaseId: "ph", assignee: "Sana Iqbal" } }
   ] });
-  const { emails, noEmail } = notice(c, { by: "Sana Iqbal", skip: "Sana Iqbal" });
+  const { emails, noEmail } = notice(c, { by: "Sana Iqbal" });
   assert.deepEqual(noEmail, ["Cara Vey"]);
-  assert.deepEqual(emails.map((x) => x.to), ["ben.ode@gov.ab.ca"], "only the person with an address");
-  assert.ok(!emails.some((x) => /Do it myself/.test(x.html)), "your own work is not emailed back to you");
+  assert.deepEqual(emails.map((x) => x.to), ["ben.ode@gov.ab.ca", "sana.iqbal@gov.ab.ca"]);
+  const mine = emails.find((x) => x.name === "Sana Iqbal")!;
+  assert.match(mine.html, /Do it myself/, "work you assigned yourself is emailed to you (the self-test)");
+  assert.match(mine.html, /by Sana Iqbal/);
 });
 
 test("noticeSubject and dev: one item names it; DEV emails say so in the subject", () => {

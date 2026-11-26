@@ -14,7 +14,7 @@ export interface NotifyInput {
   /** The portfolio as it was before the change: the change itself carries what the records became. */
   data: Portfolio;
   today: ISODay;
-  /** Who made the change: named in the email, and never emailed for their own work. */
+  /** Who made the change: named in the email. */
   by?: string;
 }
 
@@ -32,7 +32,7 @@ export async function notifyAssignees(input: NotifyInput, change: Changes): Prom
   if (!input.mail) return report;
   const dev = await input.mail.dev().catch(() => false);
   const { emails, noEmail } = assignmentNotices(input.data, change, input.users, {
-    today: input.today, by: input.by, dev, skip: input.by
+    today: input.today, by: input.by, dev
   });
   report.noEmail = noEmail;
   for (const m of emails) {
