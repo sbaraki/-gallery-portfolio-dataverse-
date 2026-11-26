@@ -50,6 +50,10 @@ body { background: #faf9f8; }
      Done is the org's Pantone 409 (4.25:1 on white): finished work carries the brand; meaning stays with Fluent. */
   --gp-done: #857874;
   --gp-hatch: #918682; /* 409 at 90%: the locked bar's stripes, a touch lighter than its ring */
+  /* Locked phases: faint stripes and a soft ring, so "can't start yet" reads without outshouting the work in hand.
+     The lock icon (on the bar and by the name) carries the meaning; the stripes only hint at it. */
+  --gp-lock-stripes: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-hatch) 45%, transparent) 0 1.5px, transparent 1.5px 6px);
+  --gp-lock-ring: color-mix(in srgb, var(--gp-hatch) 75%, transparent);
   /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
   --gp-outline: 340px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
@@ -417,7 +421,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-seg.is-done { background: var(--gp-done); }
 .gp-seg.is-active { background: var(--gp-brand-bg); }
 .gp-seg.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1px var(--gp-warn-strong); }
-.gp-seg.is-locked { background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--gp-hatch); }
+.gp-seg.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 .gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; background: var(--gp-run-soft); border: 1.5px solid var(--gp-run); color: var(--gp-run-strong); }
 .gp-seg-run.is-open { border-right-style: dashed; background: linear-gradient(90deg, var(--gp-run-soft) 70%, transparent); }
@@ -446,10 +450,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-phasebar.is-active, .gp-phasemark.is-active { background: var(--gp-brand-bg); }
 /* Amber alone is 2.6:1 on white: an inset ring in Marigold Ink lifts the bar's edge past 3:1, as the locked bar's ring does. */
 .gp-phasebar.is-late, .gp-phasemark.is-late { background: var(--gp-warn); box-shadow: inset 0 0 0 1.5px var(--gp-warn-strong); }
-.gp-phasebar.is-locked, .gp-phasemark.is-locked {
-  background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 4px, var(--gp-surface) 4px 8px);
-  box-shadow: inset 0 0 0 1.5px var(--gp-done);
-}
+.gp-phasebar.is-locked, .gp-phasemark.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 /* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
 .gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
 .gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
@@ -533,7 +534,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-key-bar { width: 20px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
 .gp-key-bar.is-done { background: var(--gp-done); }
 .gp-key-bar.is-active { background: var(--gp-brand-bg); }
-.gp-key-bar.is-locked { background: repeating-linear-gradient(135deg, var(--gp-hatch) 0 3px, var(--gp-surface) 3px 6px); box-shadow: inset 0 0 0 1.5px var(--gp-done); }
+.gp-key-bar.is-locked { background: var(--gp-lock-stripes), var(--gp-surface); box-shadow: inset 0 0 0 1px var(--gp-lock-ring); }
 .gp-key-bar.is-ghost { border: 1px dashed var(--gp-muted); box-sizing: border-box; }
 .gp-key-run { background: var(--gp-run); }
 .gp-key-kd { width: 12px; height: 12px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--kd) 28%, transparent); box-shadow: inset 0 -3px 0 var(--kd); }

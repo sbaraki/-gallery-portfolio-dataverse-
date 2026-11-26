@@ -174,6 +174,8 @@ Elevation:
 - Resting lift: shadow2
 - Floating: shadow16
 - Rings, not shadows, for chart marks: a 1.5px surface ring separates milestone diamonds from bars; red hatching
+- Locked phases whisper: thin light stripes (hatch-grey at 45%) on white and a soft 1px ring, quieter than the work in
+  hand; the lock icon on the bar and beside the name carries the meaning.
 Don't:
 - Don't add shadows to panels, tables or the timeline; hairlines and tone steps separate them.
 - Don't introduce a second typeface or weights other than 400/600 (500 only where it already lives).
