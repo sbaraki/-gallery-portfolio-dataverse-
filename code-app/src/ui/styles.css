@@ -325,7 +325,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-axis-row b { padding: 0 6px !important; }
 .gp-axis-row > span.is-major { border-left-color: var(--gp-line); }
 .gp-axis-row b { position: sticky; left: var(--gp-outline); display: inline-block; padding: 0 3px; font-weight: inherit; }
-.gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; background: color-mix(in srgb, var(--gp-brand) 7%, transparent); }
+.gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; }
 .gp-axis-row.is-r0 > span.is-major { border-left: 2px solid var(--gp-brand); }
 .gp-axis-row.is-r1 > span { color: var(--gp-text); }
 /* The calendar-year row under the fiscal row: quiet, so the two year systems read side by side. */
