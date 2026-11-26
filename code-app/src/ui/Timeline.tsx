@@ -10,6 +10,7 @@ import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, op
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
+import { useGlide } from "./glide.ts";
 import { scrollBehavior } from "./keys.ts";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
@@ -76,7 +77,7 @@ function DragChip({ store }: { store: DragStore }) {
 }
 
 /** Drag to change dates: a press that travels more than a few pixels becomes a drag (and not a click); Escape cancels. */
-function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean>) {
+function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean>, glide: { snapshot(): void; run(): void }) {
   const [store] = useState(() => new DragStore());
   const setDrag = (d: DragState | undefined) => store.set(d);
   const begin = useCallback((e: React.PointerEvent, spec: DragSpec) => {
@@ -96,8 +97,11 @@ function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean
       window.removeEventListener("pointerup", up);
       window.removeEventListener("keydown", key, true);
       document.body.classList.remove("gp-dragging");
+      // Where the drag left things, so the cascade glides on from there (and Escape glides the bar home).
+      if (moved) glide.snapshot();
       setDrag(undefined);
       if (!moved) return;
+      requestAnimationFrame(glide.run);
       suppressClick.current = true;
       setTimeout(() => { suppressClick.current = false; }, 0);
       if (commit && days !== 0) spec.commit(days);
@@ -108,7 +112,7 @@ function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean
     window.addEventListener("pointerup", up);
     window.addEventListener("keydown", key, true);
     document.body.classList.add("gp-dragging");
-  }, [pxPerDay, suppressClick, store]);
+  }, [pxPerDay, suppressClick, store, glide]);
   return { store, begin };
 }
 
@@ -156,7 +160,8 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
   const height = rows.reduce((h, r) => h + rowHeight(r, compact), 0);
   const todayX = scale.x(today);
   const suppressClick = useRef(false);
-  const dragging = useDrag(scale.pxPerDay, suppressClick);
+  const glide = useGlide(scrollRef, `${scale.pxPerDay}|${scale.x(today)}|${compact ? 1 : 0}`);
+  const dragging = useDrag(scale.pxPerDay, suppressClick, glide);
   const dragApi = useMemo<DragApi | undefined>(() => edit ? { store: dragging.store, begin: dragging.begin, pxPerDay: scale.pxPerDay, edit } : undefined,
     [dragging.store, dragging.begin, scale.pxPerDay, edit]);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -346,7 +351,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
   const shift = useShift(api, runId ? [runId] : []);
   const style: CSSProperties = { height: rowHeight(row, compact) };
-  const aria = { role: "row" as const, "aria-rowindex": index + 2 };
+  const aria = { role: "row" as const, "aria-rowindex": index + 2, "data-glide-row": row.key };
   switch (row.kind) {
     case "location": {
       const open = !collapsed.has(row.location.id);
@@ -421,13 +426,13 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
-            <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} style={{ left: x1, width: Math.max(4, x2 - x1) }}
+            <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(4, x2 - x1) }}
               onPointerDown={api ? (e) => api.begin(e, runSpec("move")) : undefined}>
               <span title={barText} style={gap.days > 0 ? { marginLeft: Math.max(0, gx2 - x1 - 4) } : undefined}>{barText}</span>
               {api && closed && <Grips api={api} spec={runSpec} />}
             </div>
             {gap.days > 0 && (
-              <div className="gp-run-gap" style={{ left: x1, width: Math.max(6, gx2 - x1) }}
+              <div className="gp-run-gap" data-glide={"gap:" + project.id} style={{ left: x1, width: Math.max(6, gx2 - x1) }}
                 title={`Ready ${fmtDay(gap.ready!)}: ${gap.days} ${gap.days === 1 ? "day" : "days"} after opening`}>
                 <span className="gp-run-gap-label">Ready {fmtDay(gap.ready!, true)} · {gap.days} {gap.days === 1 ? "day" : "days"} late</span>
               </div>
@@ -450,7 +455,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
-            <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} style={{ left: x }}
+            <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x }}
               onClick={() => onSelect({ type: "project", id: project.id })}
               onPointerDown={api ? (e) => api.begin(e, {
                 id: dragId, mode: "start", label: (d) => `Opens ${fmtDay(addDays(project.opening!, d))}`,
@@ -526,12 +531,12 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
   return (
     <div className="gp-lane">
       {p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
-        <span key={pl.phase.id} className={"gp-seg " + segClass(pl)}
+        <span key={pl.phase.id} className={"gp-seg " + segClass(pl)} data-glide={"sg:" + pl.phase.id}
           style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(barEnd(pl)!) - scale.x(pl.forecastStart)) }} />
       ))}
       {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
       {pr.opening && runEndDay && (
-        <span className={"gp-seg gp-seg-run" + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")}
+        <span className={"gp-seg gp-seg-run" + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")} data-glide={"sr:" + pr.id}
           style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }}
           title={`${pr.name} · ${pr.closing ? `Open ${fmtRange(pr.opening, pr.closing)}` : `Opens ${fmtDay(pr.opening)}`}`}>
           <span className="gp-seg-name">{pr.name}</span>
@@ -544,12 +549,12 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
           date={fmtDay(gateMarkDay(pl)!, true)} />
       ))}
       {pr.opening && (
-        <button className="gp-mile" style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
+        <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
           title={`Opens ${fmtDay(pr.opening)}`}
           aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
       )}
       {pr.closing && !permanent && pr.closing >= pr.opening! && (
-        <button className="gp-mile is-close" style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
+        <button className="gp-mile is-close" data-glide={"lc:" + pr.id} style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
           title={`Closes ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
       )}
     </div>
@@ -658,11 +663,11 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   return (
     <>
       {prevGateX !== undefined && x1 > prevGateX && !linkAcrossRun && (
-        <span className={"gp-link" + (pl.locked ? " is-locked" : "")} style={{ left: prevGateX, width: x1 - prevGateX }} aria-hidden="true" />
+        <span className={"gp-link" + (pl.locked ? " is-locked" : "")} data-glide={"lk:" + ph.id} style={{ left: prevGateX, width: x1 - prevGateX }} aria-hidden="true" />
       )}
-      {pl.slip > 0 && <span className="gp-ghost" style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
-      {bx !== undefined && <span className="gp-baseline" style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
-      <button className={"gp-phasebar " + segClass(pl) + (movable ? " is-draggable" : "")} style={{ left: x1, width: Math.max(6, x2 - x1) }}
+      {pl.slip > 0 && <span className="gp-ghost" data-glide={"gh:" + ph.id} style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
+      {bx !== undefined && <span className="gp-baseline" data-glide={"bl:" + ph.id} style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
+      <button className={"gp-phasebar " + segClass(pl) + (movable ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(6, x2 - x1) }}
         onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
         onPointerDown={movable ? (e) => api!.begin(e, phaseSpec("move")) : undefined}
         aria-label={`${pl.phase.name}, ${fmtRange(pl.forecastStart, end)}${pl.locked ? ", locked until " + gateTitle(pl.waitsOn) + " passes" : ""}${pl.slip ? ", running late" : ""}`}>
@@ -675,12 +680,12 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
         return (
           <Fragment key={m.id}>
           {msLabels[i].name && (
-            <span className={"gp-mslabel is-" + msLabels[i].align + (done ? " is-done" : "")} style={{ left: x }} aria-hidden="true">
+            <span className={"gp-mslabel is-" + msLabels[i].align + (done ? " is-done" : "")} data-glide={"msl:" + m.id} style={{ left: x }} aria-hidden="true">
               <span className="gp-mslabel-text"><b>{msLabels[i].name}</b>{msLabels[i].date && <> · {msLabels[i].date}</>}</span>
             </span>
           )}
           <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
-            <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} style={{ left: x }}
+            <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} data-glide={msId} style={{ left: x }}
               onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
               onPointerDown={can ? (e) => api!.begin(e, {
                 id: msId, mode: "move", label: (d) => `${m.name} · ${fmtDay(addDays(m.date!, d))}`,
@@ -690,7 +695,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
           </Fragment>
         );
       })}
-      <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
+      <span className={"gp-barlabel" + (pl.slip > 0 ? " is-late" : "")} data-glide={"lb:" + ph.id} style={{ left: x2 + (pl.gate ? 18 : 6) }}>
         {pl.gate ? null : label}
       </span>
       {isHeld(pl) && <Overrun pl={pl} scale={scale} on="bar" />}
@@ -719,7 +724,7 @@ const barEnd = (pl: PhasePlan) => (isHeld(pl) ? pl.workEnd ?? pl.forecastEnd : p
 function Overrun({ pl, scale, on }: { pl: PhasePlan; scale: Scale; on: "lane" | "bar" }) {
   const from = scale.x(gateMarkDay(pl)!), to = scale.x(pl.gateForecast!);
   if (to <= from) return null;
-  return <span className={"gp-overrun is-" + on} style={{ left: from, width: to - from }} aria-hidden="true" />;
+  return <span className={"gp-overrun is-" + on} data-glide={"ov:" + on + pl.phase.id} style={{ left: from, width: to - from }} aria-hidden="true" />;
 }
 
 const TONE_PILL = { success: "is-ok", warning: "is-warn", danger: "is-bad", info: "is-info", neutral: "is-neutral" } as const;
@@ -799,14 +804,14 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
       {/* The card mounts only while shown (dozens of gates stay cheap); the button's name says what it says. */}
       <Tooltip content={{ className: "gp-gatetip", children: <GateCard pl={pl} today={today} /> }}
         relationship="inaccessible" withArrow>
-        <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
+        <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} data-glide={"gt:" + (nameless ? "lane:" : "") + g.id} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
           onPointerDown={onPointerDown}
           onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }); }} aria-label={gateButtonName(pl, today)}>
           <GateMark state={a.state} readiness={a.readiness} size={size} locked={pl.locked} />
         </button>
       </Tooltip>
       {showLabel && (!nameless || detail || extra) && (
-        <span className={"gp-gatelabel is-" + a.state} style={{ left: x + size / 2 + 5 }}>
+        <span className={"gp-gatelabel is-" + a.state} data-glide={"gl:" + (nameless ? "lane:" : "") + g.id} style={{ left: x + size / 2 + 5 }}>
           {!nameless && <><b>{label}</b> </>}{detail}{date && <> · {date}</>}{extra && <em> {extra}</em>}
         </span>
       )}

@@ -450,6 +450,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   display: flex; align-items: center; justify-content: center; color: var(--gp-muted);
 }
 .gp-phasebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+/* A phase changing state (done, late) eases into its new colour while glide.ts moves it to its new dates. */
+.gp-phasebar, .gp-seg { transition: background-color .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s cubic-bezier(.16, 1, .3, 1); }
 .gp-phasebar.is-done, .gp-phasemark.is-done { background: var(--gp-done); }
 .gp-phasebar.is-active, .gp-phasemark.is-active { background: var(--gp-brand-bg); }
 /* Amber alone is 2.6:1 on white: an inset ring in Marigold Ink lifts the bar's edge past 3:1, as the locked bar's ring does. */
@@ -1243,7 +1245,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-table .gp-gallery-row .gp-cell-main { font-weight: 400; }
 
 /* ------------------------------------------------------- user settings */
-/* Reduced motion: the few fades go instant (smooth scrolling is switched off in keys.ts's scrollBehavior()). */
+/* Reduced motion: the few fades go instant (smooth scrolling is switched off in keys.ts's scrollBehavior(); the roadmap's
+   date glides in glide.ts become a short opacity step). */
 @media (prefers-reduced-motion: reduce) {
   .gp-theme *, .gp-theme *::before, .gp-theme *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
 }
