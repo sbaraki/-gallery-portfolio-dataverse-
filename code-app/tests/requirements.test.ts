@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CheckStatus, CriterionStatus, GateStatus } from "../src/domain/choices.ts";
+import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus } from "../src/domain/choices.ts";
 import {
   addCheck, checkCriterion, checksOf, markRequirement, moveCheck, readRequirementSpec, removeCheck, renameCheck, reopenRequirement, requirementActions,
   requirementLine, requirementProgress, requirementRecords, setCheckLink, setRequirementLink, statusFromChecks, statusOf, waiveRequirement
@@ -188,4 +188,32 @@ test("access: a checklist item belongs to its requirement's project", () => {
   const t = projectsTouched(data, { patches: [{ collection: "acceptanceCriteria", id: c.id, set: {}, prev: {} }], creates: [] });
   assert.deepEqual([...t.projects], ["prj-sga"]);
   assert.equal(t.other, false);
+});
+
+test("a pass with conditions: its open requirements stay workable until settled; the rest stays the record", () => {
+  const cond: Gate = { ...gate, status: GateStatus.Passed, decision: GateDecisionValue.Conditional };
+  const open = req(CriterionStatus.Pending);
+  const acts = requirementActions(cond, open, [], { admin: true, member: true });
+  assert.ok(acts.mark && acts.waive && acts.link, "an open condition can be completed, waived and linked");
+  assert.equal(acts.shape, false, "its wording and checklist stay as decided");
+  const marked = must(markRequirement(cond, open, [], true, who));
+  assert.equal(reqSet(marked)?.status, CriterionStatus.Met);
+  must(waiveRequirement(cond, open, "Covered by the install plan", "Chair", TODAY));
+  must(setRequirementLink(cond, open, "https://a/b"));
+  // Checklist items of an open condition can be confirmed; the requirement follows.
+  const list = [chk("a", CheckStatus.Met), chk("b", CheckStatus.Open, 2)];
+  const done = must(checkCriterion(cond, open, list, list[1], CheckStatus.Met, who));
+  assert.equal(reqSet(done)?.status, CriterionStatus.Met);
+  refused(addCheck(cond, open, list, "New item", newId), /decided/);
+  // Settled requirements of the same gate are frozen, and a plain pass freezes everything.
+  const settled = req(CriterionStatus.Met);
+  refused(markRequirement(cond, settled, [], false, who), /decided/);
+  assert.equal(requirementActions(cond, settled, [], { admin: true, member: true }).link, false);
+  refused(markRequirement(decided, open, [], true, who), /decided/);
+  // Once nothing is open, the gate says its conditions are met.
+  const a = assessGate(cond, [settled, req(CriterionStatus.Waived, { id: "r2" })], [], TODAY);
+  assert.equal(a.state, "conditional");
+  assert.equal(a.detail, "Conditions met.");
+  assert.equal(a.tone, "success");
+  assert.equal(assessGate(cond, [settled, open], [], TODAY).tone, "warning", "still conditions to meet");
 });

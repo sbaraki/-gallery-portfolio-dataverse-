@@ -114,7 +114,7 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_scheduledate | Date only | Decision due. Defaults to the phase's last day; an admin may set another day (an override: it stays put when the phase moves, shifts with it when pushed, and the next phase still starts after it) |
 | muse_gatestatus | Choice | Upcoming / In review / Passed / Failed |
 | muse_readiness | Whole number | 0-100, drives the gate chip fill |
-| muse_gatedecision | Choice | Approved / Conditional go / Hold / Recycle |
+| muse_gatedecision | Choice | Approved / Conditional go / Hold / Recycle. A decision is never dated after today; a passed gate can't be held or sent back while a later gate has been decided |
 | muse_decisiondate | Date only | |
 | muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
 | muse_forum | String (200) | Approver (shown as "Approver" in the app) |
@@ -135,7 +135,10 @@ no checklist: an admin clicks Mark complete (or Mark incomplete)      Waive (adm
 ```
 
 - Adding an item to a Met requirement takes it back to Open; removing the last open item can complete it. A waived
-  requirement's checklist is frozen until reopened; a decided gate freezes everything.
+  requirement's checklist is frozen until reopened; a decided gate freezes everything, except the **conditions** of a
+  pass with conditions: requirements still open when the gate passed stay workable (confirm the checklist, mark complete,
+  waive, links) until settled. Their wording and checklist stay as decided. With none left open the gate reads
+  "Conditions met".
 - Links: one on the requirement (`muse_documenturl`) and one on each checklist item. The project team adds, changes or
   clears them at any status until the gate is decided.
 - The gate counts requirements, not checklist items: readiness = (met + waived) / total.

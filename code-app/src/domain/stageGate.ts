@@ -78,9 +78,11 @@ export function assessGate(gate: Gate, criteria: GateCriterion[], decisions: Gat
 
   if (gate.status === GateStatus.Passed) {
     const conditional = gate.decision === GateDecisionValue.Conditional;
-    const detail = conditional ? "Next phase can start, with conditions." : "Next phase can start.";
-    return { ...base, state: conditional ? "conditional" : "passed", open: true, tone: conditional ? "warning" : "success",
-      verdict: `${conditional ? "Passed with conditions" : "Passed"}: ${detail[0].toLowerCase()}${detail.slice(1)}`, detail };
+    // The conditions are the requirements still open: once they are all settled, the conditions are met.
+    const met = conditional && total > 0 && !blockers.length;
+    const detail = met ? "Conditions met." : conditional ? "Next phase can start, with conditions." : "Next phase can start.";
+    return { ...base, state: conditional ? "conditional" : "passed", open: true, tone: conditional && !met ? "warning" : "success",
+      verdict: met ? "Passed with conditions: conditions met." : `${conditional ? "Passed with conditions" : "Passed"}: ${detail[0].toLowerCase()}${detail.slice(1)}`, detail };
   }
   if (gate.status === GateStatus.Failed) {
     const detail = "Phase repeats, then returns to this gate.";

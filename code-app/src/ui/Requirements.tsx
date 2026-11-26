@@ -136,6 +136,12 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
         <span className="gp-req-side">
           <AssignMenu value={r.assignee} team={team} canAssign={editable} what={r.name}
             onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
+          {!editable && act.waive && (
+            /* An open condition of a gate passed with conditions: it can still be waived (or completed, above). */
+            <MoreMenu what={r.name}>
+              <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setMode({ kind: "waive", text: "" })}>Waive</MenuItem>
+            </MoreMenu>
+          )}
           {editable && (
             <MoreMenu what={r.name}>
               {act.mark && status === CriterionStatus.Met && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, markRequirement(gate, r, checks, false, who))}>Mark incomplete</MenuItem>}
@@ -223,7 +229,7 @@ function Checklist({ gate, r, checks, canCheck, canShape, canLink, who, run, add
   const [linking, setLinking] = useState<string>();
   const [removing, setRemoving] = useState<string>();
   const saveLink = (c: AcceptanceCriterion, url: string) => {
-    run(url ? `Link saved on ${c.name}` : `Link removed from ${c.name}`, setCheckLink(gate, c, url), "member");
+    run(url ? `Link saved on ${c.name}` : `Link removed from ${c.name}`, setCheckLink(gate, c, url, r), "member");
     setLinking(undefined);
   };
   const add = (name: string) => {

@@ -17,10 +17,13 @@
  *   change or clear them, whatever the status, until the gate is decided. No approval is tied to them.
  * - Once the gate is decided everything is frozen (the record of that decision). A waived requirement's checklist is
  *   frozen until it is reopened.
+ * - Except the conditions of a pass with conditions (2026-11-26): a requirement still open when its gate passed with
+ *   conditions stays workable — admins confirm its checklist, mark it complete or waive it, and the team keeps its
+ *   links — until it is settled; then it freezes like the rest. Its wording and checklist stay as decided.
  * - The gate counts requirements, not checklist items (stageGate.assessGate).
  * - Legacy: rows marked Submitted (the old workflow) read as Open.
  */
-import { CheckStatus, CriterionStatus, GateStatus } from "./choices.ts";
+import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus } from "./choices.ts";
 import { fmtDay } from "./dates.ts";
 import { gateName, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement, ISODay } from "./types.ts";
@@ -31,6 +34,12 @@ const no = (reason: string): Outcome => ({ ok: false, reason });
 const nothing = (): Outcome => ok([], [], []);
 
 const isDecided = (g: Gate) => g.status === GateStatus.Passed || g.status === GateStatus.Failed;
+/** Passed with conditions: its still-open requirements are the conditions, and stay workable until settled. */
+const isConditionalPass = (g: Gate) => g.status === GateStatus.Passed && g.decision === GateDecisionValue.Conditional;
+/** A requirement of a conditionally passed gate that wasn't settled when it passed (or since). */
+export const isCondition = (g: Gate, r: Pick<GateRequirement, "status">): boolean => isConditionalPass(g) && !isSettled(r);
+/** Its status and links can't change: the gate is decided, and it isn't an open condition. */
+const frozenFor = (g: Gate, r: Pick<GateRequirement, "status">) => isDecided(g) && !isCondition(g, r);
 const frozenGate = (g: Gate) => `${gateName(g)} has been decided: its requirements are the record of that decision.`;
 /** A requirement's status as the app reads it: unset and the old Submitted both read as Open. */
 export const statusOf = (r: Pick<GateRequirement, "status">): number =>
@@ -90,14 +99,15 @@ export interface RequirementActions {
 }
 
 export function requirementActions(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], who: { admin: boolean; member: boolean }): RequirementActions {
-  const open = !isDecided(gate);
+  const open = !frozenFor(gate, r);
   const admin = open && who.admin;
   return {
     link: open && (who.admin || who.member),
     mark: admin && !isWaived(r) && checks.length === 0,
     waive: admin && !isSettled(r),
     reopen: admin && isWaived(r),
-    shape: admin && !isWaived(r),
+    // The wording of a condition's checklist is what the gate passed on: only an undecided gate's is shaped.
+    shape: admin && !isWaived(r) && !isDecided(gate),
     check: admin && !isWaived(r)
   };
 }
@@ -138,7 +148,7 @@ function follow(r: GateRequirement, next: AcceptanceCriterion[], who?: Actor): P
 
 /** Mark a requirement without a checklist met, or back to open (an admin's judgement). */
 export function markRequirement(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], met: boolean, who: Actor): Outcome {
-  if (isDecided(gate)) return no(frozenGate(gate));
+  if (frozenFor(gate, r)) return no(frozenGate(gate));
   if (isWaived(r)) return no(`${r.name} is waived. Reopen it first.`);
   if (checks.length) return no(`${r.name} follows its checklist: confirm the items instead.`);
   const p = toStatus(r, met ? CriterionStatus.Met : CriterionStatus.Pending, who);
@@ -147,7 +157,7 @@ export function markRequirement(gate: Gate, r: GateRequirement, checks: Acceptan
 
 /** Settle a requirement without the work. Needs a reason: it is the record of why. */
 export function waiveRequirement(gate: Gate, r: GateRequirement, reason: string, by: string, today: ISODay): Outcome {
-  if (isDecided(gate)) return no(frozenGate(gate));
+  if (frozenFor(gate, r)) return no(frozenGate(gate));
   if (isSettled(r)) return no(`${r.name} is already settled.`);
   const why = reason.trim();
   if (!why) return no("Say why it is waived.");
@@ -156,7 +166,7 @@ export function waiveRequirement(gate: Gate, r: GateRequirement, reason: string,
 
 /** Undo a waiver: the requirement goes back to what its checklist says (Open without one). */
 export function reopenRequirement(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], who?: Actor): Outcome {
-  if (isDecided(gate)) return no(frozenGate(gate));
+  if (frozenFor(gate, r)) return no(frozenGate(gate));
   if (!isWaived(r)) return nothing();
   const p = toStatus(r, statusFromChecks(checks) ?? CriterionStatus.Pending, who);
   return p ? ok([p], [], [`${r.name} reopened.`]) : nothing();
@@ -190,16 +200,16 @@ function readLink(url: string): { url?: string; bad?: string } {
 
 /** Set (or clear, with an empty link) the requirement's reference document. */
 export function setRequirementLink(gate: Gate, r: GateRequirement, url: string): Outcome {
-  if (isDecided(gate)) return no(frozenGate(gate));
+  if (frozenFor(gate, r)) return no(frozenGate(gate));
   const l = readLink(url);
   if (l.bad) return no(l.bad);
   if (l.url === r.documentUrl) return nothing();
   return ok([patch(r, { documentUrl: l.url })], [], [l.url ? `Link ${r.documentUrl ? "changed" : "added"} on ${r.name}.` : `Link removed from ${r.name}.`]);
 }
 
-/** Set (or clear) a checklist item's reference document. */
-export function setCheckLink(gate: Gate, c: AcceptanceCriterion, url: string): Outcome {
-  if (isDecided(gate)) return no(frozenGate(gate));
+/** Set (or clear) a checklist item's reference document. `r`, its requirement: an open condition's items stay linkable. */
+export function setCheckLink(gate: Gate, c: AcceptanceCriterion, url: string, r?: Pick<GateRequirement, "status">): Outcome {
+  if (r ? frozenFor(gate, r) : isDecided(gate)) return no(frozenGate(gate));
   const l = readLink(url);
   if (l.bad) return no(l.bad);
   if (l.url === c.documentUrl) return nothing();
@@ -215,10 +225,11 @@ function shapeGuard(gate: Gate, r: GateRequirement): string | undefined {
   return undefined;
 }
 
-/** Confirm one item (Met, Not met, N/A or back to Open), with an optional note. The requirement follows. */
+/** Confirm one item (Met, Not met, N/A or back to Open), with an optional note. The requirement follows. An open
+ *  condition's items can be confirmed after its gate passed with conditions. */
 export function checkCriterion(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], c: AcceptanceCriterion, status: number,
   opts: { note?: string } & Partial<Actor> = {}): Outcome {
-  const bad = shapeGuard(gate, r);
+  const bad = frozenFor(gate, r) ? frozenGate(gate) : isWaived(r) ? `${r.name} is waived: reopen it to change its checklist.` : undefined;
   if (bad) return no(bad);
   const set: Partial<AcceptanceCriterion> = { status };
   if (opts.note !== undefined) set.note = opts.note.trim() || undefined;
