@@ -16,14 +16,15 @@ import type { Expense, ISODay, Setting, User } from "./types.ts";
 /* ------------------------------------------------------------------ settings */
 
 /** Setting keys (muse_setting.muse_name). The EO reply flow reads spending.eoEmail too: keep the key. */
-export const SETTING = { eoEmail: "spending.eoEmail" } as const;
+export const SETTING = { eoEmail: "spending.eoEmail", appUrl: "notifications.appUrl" } as const;
 
 export const settingOf = (settings: Setting[], key: string) => settings.find((s) => s.name === key)?.value?.trim() || undefined;
 
-/** Set, change or clear a setting. The EO's address must be one address. */
+/** Set, change or clear a setting. The EO's address must be one address; the app's address must be https. */
 export function saveSetting(settings: Setting[], key: string, value: string, newId: () => string): Outcome {
   const v = value.trim();
   if (key === SETTING.eoEmail && v && !isEmail(v)) return { ok: false, reason: "Enter one email address, like name@gov.ab.ca." };
+  if (key === SETTING.appUrl && v && !/^https:\/\/\S+\.\S+/i.test(v)) return { ok: false, reason: "Paste the app's address as it opens (https), from its Play link." }
   const row = settings.find((s) => s.name === key);
   if (!row) {
     if (!v) return { ok: true, patches: [], creates: [], summary: [] };

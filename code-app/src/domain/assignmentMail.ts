@@ -5,14 +5,22 @@
  *  flow "Assignee digest" (docs/flows-spec.md). Pure: no React, no Fluent, no mail client. */
 import { KIND_LABEL, dueText, type AssignmentKind } from "./assignments.ts";
 import { BODY, CLASSIFICATION, escapeHtml as esc, isEmail, recordDay } from "./approvalRecord.ts";
+import { BRAND } from "./brand.ts";
 import { RAID_TYPE_LABEL } from "./choices.ts";
 import { gateName, type Changes } from "./stageGate.ts";
 import type { ISODay, Portfolio, User } from "./types.ts";
 
+/** Fluent's actionable blue (DESIGN.md: blue is current, selected, actionable) — the button, not the brand. */
+const BLUE = "#0f6cbd";
+/** Fluent neutralForeground2: secondary lines in the email, 4.5:1 on white. */
+const GREY = "#616161";
+/** The email's hairlines (the Hairline First Rule: strokes, not shadows). */
+const LINE = "#e0e0e0";
+
 /** The work collections: their records carry an assignee (muse_assignee). */
 const WORK: Partial<Record<string, AssignmentKind>> = { gateCriteria: "requirement", milestones: "milestone", raidItems: "raid", expenses: "request" };
 
-/** The work as the email says it: what it is, where, and when it's due. */
+/** The work as the email says it: what it is, where, when it's due, and the hash that opens it. */
 export interface AssignedWork {
   kind: AssignmentKind;
   name: string;
@@ -20,6 +28,8 @@ export interface AssignedWork {
   /** What it belongs to: the gate, the phase, the RAID type, the request's reference. */
   partOf?: string;
   due?: ISODay;
+  /** The hash route that opens the record over the app (ui/route.ts's format; see routeHash). */
+  open: string;
 }
 
 /** One email: everything one person was just assigned. */
@@ -38,22 +48,37 @@ export interface AssignmentNotices {
   noEmail: string[];
 }
 
+/** The hash route that opens a record, in ui/route.ts's own format (formatRoute's counterpart here, so the
+ *  domain stays free of React): "#/?gate=<id>", "#/?project=<id>&tab=raid&item=<id>", "#/portfolio/assignments". */
+const routeHash = (params: Record<string, string>) =>
+  "#/?" + Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+
+/** The hash that opens everyone's assignments (the portfolio's Assignments tab). */
+export const ASSIGNMENTS_HASH = "#/portfolio/assignments";
+
 /** The record as the email reads it, from the row as it now stands (a patch merged over what it was). */
 function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfolio): AssignedWork {
   const project = (id: unknown) => data.projects.find((p) => p.id === id)?.name ?? "the project";
   const name = String(row.name ?? "");
+  const id = String(row.id ?? "");
   if (kind === "requirement") {
     const gate = data.gates.find((g) => g.id === row.gateId);
-    return { kind, name, project: project(gate?.projectId), partOf: gate ? gateName(gate) : undefined, due: gate?.due };
+    return { kind, name, project: project(gate?.projectId), partOf: gate ? gateName(gate) : undefined, due: gate?.due, open: routeHash({ gate: String(row.gateId ?? "") }) };
   }
   if (kind === "milestone") {
     const phase = data.phases.find((p) => p.id === row.phaseId);
-    return { kind, name, project: project(phase?.projectId), partOf: phase?.name, due: row.date as ISODay | undefined };
+    return { kind, name, project: project(phase?.projectId), partOf: phase?.name, due: row.date as ISODay | undefined, open: routeHash({ phase: String(row.phaseId ?? "") }) };
   }
   if (kind === "raid") {
-    return { kind, name, project: project(row.projectId), partOf: RAID_TYPE_LABEL[row.type as number], due: row.due as ISODay | undefined };
+    return {
+      kind, name, project: project(row.projectId), partOf: RAID_TYPE_LABEL[row.type as number], due: row.due as ISODay | undefined,
+      open: routeHash({ project: String(row.projectId ?? ""), tab: "raid", item: id })
+    };
   }
-  return { kind, name, project: project(row.projectId), partOf: (row.reference as string | undefined)?.trim() || undefined };
+  return {
+    kind, name, project: project(row.projectId), partOf: (row.reference as string | undefined)?.trim() || undefined,
+    open: routeHash({ project: String(row.projectId ?? ""), tab: "spending", item: id })
+  };
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -74,7 +99,7 @@ export function newlyAssigned(data: Portfolio, change: Changes): { assignee: str
     const rows = (data as unknown as Record<string, { id: string; assignee?: string }[]>)[p.collection] ?? [];
     const before = rows.find((r) => r.id === p.id)?.assignee ?? (p.prev as { assignee?: string } | undefined)?.assignee;
     if (before !== undefined && norm(before) === norm(a)) continue;
-    out.push({ assignee: a, work: workOf(kind, { ...rows.find((r) => r.id === p.id), ...p.set }, data) });
+    out.push({ assignee: a, work: workOf(kind, { ...rows.find((r) => r.id === p.id), ...p.set, id: p.id }, data) });
   }
   return out;
 }
@@ -85,7 +110,7 @@ export const userByName = (users: User[], name: string) =>
 
 /** The notice emails a change should send: grouped to one per person, everyone the directory can reach — the
  *  actor included, so assigning yourself emails you too (that's the self-test). */
-export function assignmentNotices(data: Portfolio, change: Changes, users: User[], opts: { today: ISODay; by?: string; dev?: boolean }): AssignmentNotices {
+export function assignmentNotices(data: Portfolio, change: Changes, users: User[], opts: { today: ISODay; by?: string; dev?: boolean; appUrl?: string }): AssignmentNotices {
   const per = new Map<string, { assignee: string; work: AssignedWork[] }>();
   for (const x of newlyAssigned(data, change)) {
     const key = norm(x.assignee);
@@ -94,9 +119,12 @@ export function assignmentNotices(data: Portfolio, change: Changes, users: User[
   }
   const emails: AssignmentNoticeMail[] = [], noEmail: string[] = [];
   for (const { assignee, work } of per.values()) {
-    const email = userByName(users, assignee)?.email;
-    if (email && isEmail(email)) emails.push({ name: assignee, to: email, subject: noticeSubject(work, opts.dev), html: noticeHtml(work, opts) });
-    else noEmail.push(assignee);
+    const user = userByName(users, assignee);
+    const email = user?.email;
+    if (email && isEmail(email)) {
+      const name = user?.name ?? assignee; // the directory's spelling, for the greeting and the toast
+      emails.push({ name, to: email, subject: noticeSubject(work, opts.dev), html: noticeHtml(work, { ...opts, name }) });
+    } else noEmail.push(assignee);
   }
   return { emails, noEmail };
 }
@@ -109,17 +137,35 @@ export function noticeSubject(work: AssignedWork[], dev?: boolean): string {
 
 const APP = "Exhibitions Roadmap";
 
-/** The email: what landed on them, each item with its project, its context and its due day. */
-export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; by?: string }): string {
+/** Fluent's primary button as email HTML: blue fill, white text, 4px radius. Outlook draws it square; that
+ *  reads as the same button. */
+const button = (url: string, label: string) =>
+  `<a href="${esc(url)}" style="display:inline-block;background:${BLUE};color:#fff;text-decoration:none;font-weight:600;padding:8px 20px;border-radius:4px">${esc(label)}</a>`;
+
+/** The email: what landed on them, each item with its project, context and due day, and the button that opens
+ *  the item in the app (when the app's address is set; without it, the closing line says where to look). */
+export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; by?: string; dev?: boolean; appUrl?: string; name?: string }): string {
+  const appUrl = opts.appUrl?.trim().replace(/\/+$/, "");
   const item = (w: AssignedWork) => {
-    const lines = [`<b>${esc(w.name)}</b>`, `${esc(KIND_LABEL[w.kind])} · ${esc(w.project)}`];
-    if (w.partOf) lines.push(esc(w.partOf));
-    if (w.due) lines.push(`Due ${recordDay(w.due)} (${esc(dueText(w.due, opts.today))})`);
-    return `<p>${lines.join("<br>")}</p>`;
+    const rel = w.due ? dueText(w.due, opts.today) : "";
+    const late = rel.includes("late");
+    const due = w.due ? `<p style="margin:4px 0 0;color:${late ? BRAND.red : GREY};${late ? "font-weight:600;" : ""}">Due ${recordDay(w.due)} (${esc(rel)})</p>` : "";
+    return `<p style="margin:20px 0 0"><b>${esc(w.name)}</b></p>`
+      + `<p style="margin:4px 0 0;color:${GREY}">${esc(KIND_LABEL[w.kind])} · ${esc(w.project)}${w.partOf ? ` · ${esc(w.partOf)}` : ""}</p>`
+      + due;
   };
-  return `<div style="${BODY}">`
-    + `<p>You've been assigned <b>${work.length === 1 ? "a new item" : `${work.length} new items`}</b> in ${APP}${opts.by ? ` by ${esc(opts.by)}` : ""}:</p>`
+  const one = work.length === 1;
+  const intro = `<p style="margin:20px 0 0">${esc(opts.name ?? "Hello")},</p>`
+    + `<p style="margin:12px 0 0">${opts.by ? `<b>${esc(opts.by)}</b> assigned you` : `You've been assigned`} <b>${one ? "an item" : `${work.length} items`}</b> in ${APP}.</p>`;
+  const action = appUrl
+    ? `<p style="margin:24px 0 0">${button(appUrl + (one ? work[0].open : ASSIGNMENTS_HASH), `Open in ${APP}`)}</p>`
+    : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} under your name in Assignments.</p>`;
+  return `<div style="${BODY};max-width:600px;margin:0 auto">`
+    + `<p style="margin:0 0 12px;font-size:13pt;font-weight:600">${APP}</p>`
+    + `<hr style="border:none;border-top:1px solid ${LINE};margin:0">`
+    + intro
     + work.map(item).join("")
-    + `<p>Open ${APP} to see it under your name in Assignments.</p>`
-    + `<p style="color:#666;font-size:9pt">Classification: ${esc(CLASSIFICATION)} · ${APP}</p></div>`;
+    + action
+    + `<hr style="border:none;border-top:1px solid ${LINE};margin:24px 0 0">`
+    + `<p style="margin:8px 0 0;color:#666;font-size:9pt">Classification: ${esc(CLASSIFICATION)} · ${APP}</p></div>`;
 }

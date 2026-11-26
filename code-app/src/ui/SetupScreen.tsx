@@ -16,6 +16,7 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { ConfirmDialog, GalleryForm, KeyDateForm, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
 import { SpendingSettings } from "./SpendingSettings.tsx";
+import { NotificationSettings } from "./NotificationSettings.tsx";
 
 /** A phase's usual duration in plain words: "about 6 weeks", or days when it's shorter than a week. */
 const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
@@ -193,6 +194,8 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
       </section>
 
       <SpendingSettings ctx={ctx} />
+
+      <NotificationSettings ctx={ctx} />
 
       <h2 className="gp-page-sub gp-settings-section" id="templates">Plan templates</h2>
       <section className="gp-panel gp-panel-flush" aria-labelledby="templates">

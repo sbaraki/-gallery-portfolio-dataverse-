@@ -131,12 +131,16 @@ export const SAMPLE_TEAM: User[] = [
   { id: "u-rowan", name: "Rowan Ellis", title: "Executive Director" }
 ].map((u) => ({ ...u, email: u.name.toLowerCase().replace(/\s+/g, ".") + "@example.org" }));
 
-/** The sample starts with the EO set, so the emailed route is what you try first (clear it in Settings for direct). */
-const SAMPLE_SETTINGS = [{ id: "set-eo", name: SETTING.eoEmail, value: "rowan.ellis@example.org" }];
+/** The sample starts with the EO set, so the emailed route is what you try first (clear it in Settings for direct),
+ *  and with the app's address, so the assignment email's button is there to click (it points at the dev server). */
+const SAMPLE_SETTINGS = [
+  { id: "set-eo", name: SETTING.eoEmail, value: "rowan.ellis@example.org" },
+  { id: "set-app", name: SETTING.appUrl, value: "http://127.0.0.1:3000/" }
+];
 
 const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
-const SAMPLE_KEY = "gallery-portfolio.sample.v7"; // v7: requirements with acceptance criteria
+const SAMPLE_KEY = "gallery-portfolio.sample.v8"; // v8: the assignment email's app link
 
 /** The seeded sample, with edits kept in this browser's storage (it may be unavailable: then edits last the session). */
 export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(samplePortfolio as unknown as Partial<Portfolio>), settings: SAMPLE_SETTINGS }), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {

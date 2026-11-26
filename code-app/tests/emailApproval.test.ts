@@ -43,6 +43,20 @@ test("settings: the EO address is validated, saved, changed and cleared; the rou
   assert.equal(routeOf([], true), "direct", "no EO address: direct");
 });
 
+test("settings: the app's address for assignment emails is validated, saved and cleared", () => {
+  let n = 0;
+  const id = () => `set-${n++}`;
+  assert.equal(SETTING.appUrl, "notifications.appUrl");
+  assert.equal(saveSetting([], SETTING.appUrl, "http://insecure.example/app", id).ok, false, "https only");
+  assert.equal(saveSetting([], SETTING.appUrl, "https://", id).ok, false, "a host is needed");
+  const created = saveSetting([], SETTING.appUrl, " https://apps.powerapps.com/play/e/1/app/2 ", id);
+  assert.ok(created.ok && created.creates[0].record.value === "https://apps.powerapps.com/play/e/1/app/2");
+  const withUrl = [{ id: "set-app", name: SETTING.appUrl, value: "https://apps.example/" }];
+  const cleared = saveSetting(withUrl, SETTING.appUrl, "", id);
+  assert.ok(cleared.ok && cleared.patches[0].set.value === undefined && cleared.patches[0].prev.value === "https://apps.example/");
+  assert.ok(saveSetting(withUrl, SETTING.appUrl, "https://apps.example/", id).ok, "unchanged is a no-op");
+});
+
 test("reference: a stored one wins; otherwise short and stable, from a GUID or hashed from any other id", () => {
   assert.equal(requestRef(req), "EXP-3F2A9C1B");
   assert.equal(requestRef({ id: "exp-hockey-1" }), requestRef({ id: "exp-hockey-1" }));
