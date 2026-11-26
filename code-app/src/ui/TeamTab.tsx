@@ -26,11 +26,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
 
   return (
     <section className="gp-panel gp-panel-flush">
-      <p className="gp-muted gp-team-note">
-        {admin ? "Team members can update this project's RAID log, spending requests, expenses and milestones."
-          : onTeam ? "You're on this team: you can update its RAID log, spending requests, expenses and milestones."
-            : "You're not on this team, so this project is read-only for you."}
-      </p>
+      {!admin && !onTeam && <p className="gp-muted gp-team-note">Read-only: you're not on this team.</p>}
       {admin && (
         <div className="gp-tabletools">
           {ctx.users.length ? (
@@ -41,7 +37,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
               </Dropdown>
               <Button appearance="primary" icon={<Add20Regular />} disabled={!pick} onClick={add}>Add to team</Button>
             </>
-          ) : <span className="gp-empty">The people directory isn't available, so nobody can be added right now.</span>}
+          ) : <span className="gp-empty">Directory unavailable.</span>}
         </div>
       )}
       <Table size="small" aria-label="Project team" className="gp-table">
@@ -54,7 +50,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
             <TableRow key={m.id}>
               <TableCell>
                 <span className="gp-cell-main">{m.name}{isMe(m, ctx.me) && <span className="gp-assignee">You</span>}</span>
-                {!m.userId && <span className="gp-cell-sub">Not linked to a directory account: remove and add them again from the list to link them.</span>}
+                {!m.userId && <span className="gp-cell-sub">Not linked: remove and add again.</span>}
               </TableCell>
               {admin && (
                 <TableCell>

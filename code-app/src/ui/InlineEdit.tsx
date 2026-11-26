@@ -3,7 +3,11 @@
  *  closes this field, not the window around it). Nothing is saved by clicking away: what you typed stays until you
  *  choose. Adding keeps the field open and empty for the next one. */
 import { Button, Input, Textarea } from "@fluentui/react-components";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
+
+/** Fields with typing nobody has saved or cancelled yet: closing the window around them asks first (Modal.tsx). */
+const drafts = new Set<string>();
+export const hasDrafts = () => drafts.size > 0;
 
 export function InlineText({ initial = "", label, showLabel, placeholder, saveLabel = "Save", hint, multiline, optional, clearOnSave, onSave, onCancel }: {
   initial?: string;
@@ -26,6 +30,11 @@ export function InlineText({ initial = "", label, showLabel, placeholder, saveLa
   const [text, setText] = useState(initial);
   const id = useId();
   const ok = optional || !!text.trim();
+  const dirty = text.trim() !== initial.trim();
+  useEffect(() => {
+    if (dirty) drafts.add(id); else drafts.delete(id);
+    return () => { drafts.delete(id); };
+  }, [dirty, id]);
   const save = () => {
     if (!ok) return;
     if (onSave(text.trim()) !== false && clearOnSave) setText("");
@@ -45,7 +54,7 @@ export function InlineText({ initial = "", label, showLabel, placeholder, saveLa
               onChange={(_, d) => setText(d.value)} />
           : <Input id={id} value={text} autoFocus aria-label={showLabel ? undefined : label} placeholder={placeholder} onChange={(_, d) => setText(d.value)} />}
         <span className="gp-inline-btns">
-          <Button appearance="primary" disabled={!ok} onClick={save}>{saveLabel}</Button>
+          <Button disabled={!ok} onClick={save}>{saveLabel}</Button>
           <Button onClick={onCancel}>Cancel</Button>
         </span>
       </div>

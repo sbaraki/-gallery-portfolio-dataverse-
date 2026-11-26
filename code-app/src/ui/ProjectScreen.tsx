@@ -4,7 +4,7 @@ import {
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow
 } from "@fluentui/react-components";
 import { Add20Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, LockClosed16Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus
 } from "../domain/choices.ts";
@@ -14,7 +14,7 @@ import {
   type ProjectView
 } from "../domain/project.ts";
 import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
-import type { Expense, Gallery, Location, RaidItem } from "../domain/types.ts";
+import type { Expense, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, FindBox, HealthPill, MeterKey, PanelTitle, ShowAll, gateTitle, money, rowActivate, useShowAll } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
@@ -32,17 +32,22 @@ import { ProjectDetailsForm } from "./setupForms.tsx";
 
 /** A project, as the record modal shows it: where it stands, then its tabs. Opened from the roadmap or the portfolio,
  *  it sits over the screen you were on; closing it puts you back there. */
-export function ProjectBody({ ctx, id, tab }: { ctx: Ctx; id: string; tab: ProjectTab }) {
+export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab: ProjectTab; item?: string }) {
   const { data, today } = ctx;
   const project = data.projects.find((p) => p.id === id);
   const view = useMemo(() => project && projectView(data, project, today), [data, project, today]);
   const gallery = project && data.galleries.find((g) => g.id === project.galleryId);
-  const location = gallery && data.locations.find((l) => l.id === gallery.locationId);
   const programme = useMemo(() => project && planProject(project, indexPortfolio(data), today), [data, project, today]);
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // A link to one RAID item or spending request (from Assignments) opens it over its tab.
+  useEffect(() => {
+    if (!item) return;
+    if (tab === "raid") { const r = data.raidItems.find((x) => x.id === item); if (r) setRaidEdit(r); }
+    if (tab === "spending") { const e = data.expenses.find((x) => x.id === item); if (e) setExpEdit(e); }
+  }, [item, tab]);
 
   if (!project || !view || !gallery || !programme) {
     return <MessageBar intent="warning"><MessageBarBody>This project isn't in the portfolio any more.</MessageBarBody></MessageBar>;
@@ -56,6 +61,8 @@ export function ProjectBody({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Proje
       <div className="gp-project-head">
         <p className="gp-page-meta">
           {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
+          {project.opening && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
+            : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
           {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
         </p>
         <div className="gp-page-pills">
@@ -109,7 +116,7 @@ export function ProjectBody({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Proje
       {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>}
 
       <div className="gp-project-tab">
-        {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} gallery={gallery} location={location ?? undefined} />}
+        {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} />}
         {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
         {/* The table tabs have no visible heading; this one lets heading navigation land on them. */}
         {(tab === "raid" || tab === "spending" || tab === "team") && <h3 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h3>}
@@ -143,42 +150,48 @@ export function ProjectBody({ ctx, id, tab }: { ctx: Ctx; id: string; tab: Proje
 
 /* --------------------------------------------------------------- overview */
 
-function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
-  ctx: Ctx; view: ProjectView; setTab(t: ProjectTab): void; onRaid(r: RaidItem): void;
-  programme: Programme; gallery: Gallery; location: Location | undefined;
+function Overview({ ctx, view, setTab, onRaid, programme }: {
+  ctx: Ctx; view: ProjectView; setTab(t: ProjectTab): void; onRaid(r: RaidItem): void; programme: Programme;
 }) {
   const { today } = ctx;
   const b = view.budget;
-  const project = view.project;
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
   return (
     <div className="gp-cards">
-      {/* Details first, full width: the long values (gallery, run) read on one line. */}
       <section className="gp-panel gp-panel-wide">
-        <header><h2>Details</h2></header>
-        <dl className="gp-figs">
-          <div><dt>Site</dt><dd>{location ? location.name : "—"}</dd></div>
-          <div><dt>Gallery</dt><dd>{gallery.name}</dd></div>
-          <div><dt>{project.type === ProjectType.Permanent ? "Opens" : "Run"}</dt>
-            <dd>{project.opening
-              ? (project.type === ProjectType.Permanent
-                ? <>{fmtDay(project.opening)}<span className="gp-muted"> · permanent</span></>
-                : project.closing && project.closing >= project.opening ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening)}`)
-              : "—"}</dd></div>
-          <div><dt>Phase</dt>
-            <dd>{programme.currentGate?.phase.name ?? (programme.phases.length ? "All gates passed" : "No phases")}</dd></div>
-        </dl>
+        <header><PanelTitle level={3} onClick={() => setTab("plan")}>Stage gates</PanelTitle></header>
+        <StageSteps ctx={ctx} programme={programme} />
       </section>
 
+      {/* What to act on comes straight after where the project stands. */}
       <section className="gp-panel gp-panel-wide">
-        <header><PanelTitle onClick={() => setTab("plan")}>Stage gates</PanelTitle><span className="gp-count">{programme.phases.filter((pl) => pl.gate).length} gates</span></header>
-        <StageSteps ctx={ctx} programme={programme} />
+        <header><h3>Needs attention</h3><span className="gp-count">{alerts.length + waiting.length + (view.late ? 1 : 0)}</span></header>
+        {!alerts.length && !waiting.length && !view.late && <p className="gp-muted">All clear.</p>}
+        <ul className="gp-attn">
+          {view.late && <li><span className="gp-pill is-bad">Late</span><span>Past its end date ({fmtDay(view.project.end)})</span></li>}
+          {alerts.slice(0, QUEUE_PAGE).map((r) => (
+            <li key={r.id}><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
+              <button className="gp-link-btn" onClick={() => onRaid(r)}>{r.name}</button>
+              <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0] + " priority"}</span></li>
+          ))}
+          {waiting.slice(0, QUEUE_PAGE).map((e) => (
+            <li key={e.id}><span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
+              <button className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: e.projectId, tab: "spending", item: e.id })}>{e.name}</button>
+              <span className="gp-muted">{money(e.amount ?? 0)}</span></li>
+          ))}
+        </ul>
+        {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
+          <p className="gp-attn-more">
+            {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more RAID alerts</Link>}
+            {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more awaiting approval</Link>}
+          </p>
+        )}
       </section>
 
       {/* The header's Schedule and Budget pills carry health; each card's title opens its tab. */}
       <section className="gp-panel">
-        <header><PanelTitle onClick={() => setTab("spending")}>Budget</PanelTitle></header>
+        <header><PanelTitle level={3} onClick={() => setTab("spending")}>Budget</PanelTitle></header>
         {b.budget > 0 ? (
           <>
             <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
@@ -194,7 +207,7 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
       </section>
 
       <section className="gp-panel">
-        <header><PanelTitle onClick={() => setTab("raid")}>RAID</PanelTitle></header>
+        <header><PanelTitle level={3} onClick={() => setTab("raid")}>RAID</PanelTitle></header>
         <dl className="gp-figs">
           <div><dt>Open</dt><dd>{view.counts.open}</dd></div>
           <div><dt>Alerts</dt><dd className={view.counts.alerts ? "is-bad" : undefined}>{view.counts.alerts}</dd></div>
@@ -203,29 +216,6 @@ function Overview({ ctx, view, setTab, onRaid, programme, gallery, location }: {
         </dl>
       </section>
 
-      <section className="gp-panel gp-panel-wide">
-        <header><h2>Needs attention</h2><span className="gp-count">{alerts.length + waiting.length + (view.late ? 1 : 0)}</span></header>
-        {!alerts.length && !waiting.length && !view.late && <p className="gp-muted">All clear.</p>}
-        <ul className="gp-attn">
-          {view.late && <li><span className="gp-pill is-bad">Late</span><span>Past its end date ({fmtDay(view.project.end)})</span></li>}
-          {alerts.slice(0, QUEUE_PAGE).map((r) => (
-            <li key={r.id}><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
-              <button className="gp-link-btn" onClick={() => onRaid(r)}>{r.name}</button>
-              <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0] + " priority"}</span></li>
-          ))}
-          {waiting.slice(0, QUEUE_PAGE).map((e) => (
-            <li key={e.id}><span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
-              <button className="gp-link-btn" onClick={() => setTab("spending")}>{e.name}</button>
-              <span className="gp-muted">{money(e.amount ?? 0)}</span></li>
-          ))}
-        </ul>
-        {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
-          <p className="gp-attn-more">
-            {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more RAID alerts</Link>}
-            {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more awaiting approval</Link>}
-          </p>
-        )}
-      </section>
     </div>
   );
 }
@@ -237,6 +227,10 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
   if (!programme.phases.length) return <p className="gp-muted">No phases yet.</p>;
   // In date order: the public run sits between the work before opening and the deinstall after it.
   const after = (pl: PhasePlan) => !!pr.opening && !!pl.forecastStart && pl.forecastStart >= pr.opening;
+  // The opening is at risk when the last gate before it is forecast to pass after opening day: the run says so.
+  const lastGate = [...programme.phases].filter((pl) => !after(pl) && pl.gate && !pl.assessment?.open).pop();
+  const ready = lastGate?.gateForecast;
+  const risk = !!pr.opening && !!ready && ready > pr.opening ? daysBetween(pr.opening, ready) : 0;
   const step = (pl: PhasePlan) => (
         <li key={pl.phase.id} className={(pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : "is-current") + (pl === programme.currentGate ? " is-now" : "")}>
           <button className="gp-step-phase" onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
@@ -247,7 +241,9 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
           {pl.gate && pl.assessment ? (
             <button className="gp-step-gate" onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
               <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={16} locked={pl.locked} />
-              <span><b>{gateTitle(pl.gate)}</b><span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {gateTiming(pl, ctx.today, programme)!.short}</span></span>
+              <span><b>{gateTitle(pl.gate)}</b>
+                {/* The current gate's state and timing are in the bar above the tabs. */}
+                {pl !== programme.currentGate && <span className="gp-muted">{GATE_STATE_LABEL[pl.assessment.state]} · {gateTiming(pl, ctx.today, programme)!.short}</span>}</span>
             </button>
           ) : <span />}
         </li>
@@ -256,10 +252,11 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
     <ol className="gp-stepper gp-stepper-wide">
       {programme.phases.filter((pl) => !after(pl)).map(step)}
       {pr.opening && (
-        <li className="is-run">
+        <li className={"is-run" + (risk ? " is-risk" : "")}>
           <span className="gp-step-phase"><span className="gp-step-num gp-run-swatch" />
             <span><b>{permanent ? "Opens to public" : "Open to public"}</b>
-              <span className="gp-muted">{permanent ? `${fmtDay(pr.opening)} · permanent` : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – closing to confirm`}</span></span>
+              <span className="gp-muted">{permanent ? `${fmtDay(pr.opening)} · permanent` : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – closing to confirm`}</span>
+              {risk > 0 && <span className="gp-step-risk">Ready {fmtDay(ready!, true)} · {risk} {risk === 1 ? "day" : "days"} after opening</span>}</span>
           </span>
         </li>
       )}

@@ -1,31 +1,34 @@
 /** Assignments: everything someone has to do, across every project, in one list — gate decisions (the approver's),
- *  requirements to deliver, checklist items to satisfy, milestones, RAID items and spending requests. The portfolio's
+ *  requirements to deliver (each with its checklist progress), milestones, RAID items and spending requests. Work that
+ *  leads to a gate carries the gate's id, so the list can show it under the gate it blocks. The portfolio's
  *  Assignments tab reads it; a row opens the record where the work is done. Pure: no React, no Fluent. */
-import { CheckStatus, CriterionStatus, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, CRITERION_LABEL, CHECK_LABEL } from "./choices.ts";
+import { CriterionStatus, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, CRITERION_LABEL } from "./choices.ts";
 import { daysBetween } from "./dates.ts";
 import { isFinished } from "./list.ts";
 import { stageOf, STAGE_LABEL } from "./project.ts";
-import { isSettled } from "./requirements.ts";
+import { checksOf, isSettled, requirementProgress } from "./requirements.ts";
 import { isMilestoneDone } from "./setup.ts";
-import { gateName, type GateState, type Programme } from "./stageGate.ts";
+import { gateName, gateTiming, type GateState, type Programme } from "./stageGate.ts";
 import type { ISODay, Portfolio } from "./types.ts";
 
-export type AssignmentKind = "gate" | "requirement" | "check" | "milestone" | "raid" | "request";
+/** Checklist items are not listed on their own: only an admin can tick them, and the requirement row carries their
+ *  progress ("Checklist 2 of 5"). */
+export type AssignmentKind = "gate" | "requirement" | "milestone" | "raid" | "request";
 export const KIND_LABEL: Record<AssignmentKind, string> = {
-  gate: "Gate decision", requirement: "Requirement", check: "Checklist item", milestone: "Milestone", raid: "RAID", request: "Spending request"
+  gate: "Gate decision", requirement: "Requirement", milestone: "Milestone", raid: "RAID", request: "Spending request"
 };
 export const KIND_PLURAL: Record<AssignmentKind, string> = {
-  gate: "Gate decisions", requirement: "Requirements", check: "Checklist items", milestone: "Milestones", raid: "RAID items", request: "Spending requests"
+  gate: "Gate decisions", requirement: "Requirements", milestone: "Milestones", raid: "RAID items", request: "Spending requests"
 };
 
-/** Where an assignment stands: still to do, waiting on an approver (spending requests), sent back, or finished.
- *  Requirements follow their checklist, so they are never waiting on anyone but their owner. */
+/** Where an assignment stands: still to do, waiting on someone else (a spending request with its approver), sent back,
+ *  or finished. Waiting work is not in anyone's To do. */
 export type AssignmentState = "todo" | "review" | "returned" | "done";
 
 /** The record that opens when an assignment is chosen. */
 export type AssignmentTarget =
   | { type: "gate" | "phase"; id: string }
-  | { type: "project"; id: string; tab: "raid" | "spending" };
+  | { type: "project"; id: string; tab: "raid" | "spending"; item: string };
 
 export interface Assignment {
   key: string;
@@ -44,6 +47,14 @@ export interface Assignment {
   overdue: boolean;
   /** For a gate decision: the gate's state, so it can draw its mark. */
   gateState?: GateState;
+  /** The gate this work leads to (the gate itself, its requirements, its phase's milestones). */
+  gateId?: string;
+  /** How the date reads, when not "in 3 days" / "2 days late": a gate's own timing ("since Oct 30"). */
+  when?: string;
+  /** Progress under the name: "1 of 4 met" for a gate, "Checklist 2 of 5" for a requirement. */
+  progress?: string;
+  /** The owner is an approver (a committee), not a person from the directory. */
+  approver?: boolean;
   target: AssignmentTarget;
 }
 
@@ -62,40 +73,30 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     if (!pr || !pl?.assessment) continue;
     const a = pl.assessment;
     const state: AssignmentState = a.open || a.state === "failed" ? "done" : "todo";
-    const due = pl.gateForecast ?? g.due;
+    const prog = programmes.find((p) => p.project.id === pr.id);
+    const t = gateTiming(pl, today, prog);
     out.push({
-      key: "gate:" + g.id, kind: "gate", name: gateName(g), owner: g.forum, projectId: pr.id, project: pr.name, partOf: pl.phase.name,
-      due: g.due ?? due, state, status: a.total ? `${a.met + a.waived} of ${a.total} met` : "No requirements",
-      overdue: a.state === "overdue" || a.state === "hold", gateState: a.state, target: { type: "gate", id: g.id }
+      key: "gate:" + g.id, kind: "gate", name: gateName(g), owner: g.forum, approver: true, projectId: pr.id, project: pr.name, partOf: pl.phase.name,
+      due: t?.date ?? g.due, when: a.state === "hold" || a.state === "failed" ? t?.short : undefined, state, status: GATE_STATUS[a.state],
+      progress: a.total ? `${a.met + a.waived} of ${a.total} met` : undefined,
+      overdue: a.state === "overdue" || a.state === "hold", gateState: a.state, gateId: g.id, target: { type: "gate", id: g.id }
     });
   }
 
-  const reqById = new Map(data.gateCriteria.map((r) => [r.id, r]));
   for (const r of data.gateCriteria) {
     const g = gateById.get(r.gateId);
     const pr = g && live.get(g.projectId);
     if (!g || !pr) continue;
     const s = r.status ?? CriterionStatus.Pending;
     const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
+    const p = requirementProgress(checksOf(r, data.acceptanceCriteria));
     out.push({
       key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
-      due: g.due, state, status: CRITERION_LABEL[s] ?? "Open", overdue: late(g.due, state), target: { type: "gate", id: g.id }
+      due: g.due, state, status: CRITERION_LABEL[s] ?? "Open", overdue: late(g.due, state), gateId: g.id,
+      progress: p.total ? `Checklist ${p.done} of ${p.total}` : undefined, target: { type: "gate", id: g.id }
     });
   }
 
-  for (const c of data.acceptanceCriteria) {
-    const r = reqById.get(c.requirementId);
-    const g = r && gateById.get(r.gateId);
-    const pr = g && live.get(g.projectId);
-    if (!r || !g || !pr) continue;
-    const s = c.status ?? CheckStatus.Open;
-    const state: AssignmentState = s === CheckStatus.Met || s === CheckStatus.NotApplicable || isSettled(r) || decided(g.id) ? "done"
-      : s === CheckStatus.NotMet ? "returned" : "todo";
-    out.push({
-      key: "check:" + c.id, kind: "check", name: c.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: r.name,
-      due: g.due, state, status: CHECK_LABEL[s] ?? "Open", overdue: late(g.due, state), target: { type: "gate", id: g.id }
-    });
-  }
 
   const phaseById = new Map(data.phases.map((p) => [p.id, p]));
   for (const m of data.milestones) {
@@ -103,9 +104,10 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     const pr = ph && live.get(ph.projectId);
     if (!ph || !pr) continue;
     const state: AssignmentState = isMilestoneDone(m) ? "done" : "todo";
+    const gate = data.gates.find((g) => g.phaseId === ph.id);
     out.push({
       key: "ms:" + m.id, kind: "milestone", name: m.name, owner: m.assignee, projectId: pr.id, project: pr.name, partOf: ph.name,
-      due: m.date, state, status: state === "done" ? "Done" : "Not done", overdue: late(m.date, state), target: { type: "phase", id: ph.id }
+      due: m.date, state, status: state === "done" ? "Done" : "Open", overdue: late(m.date, state), gateId: gate?.id, target: { type: "phase", id: ph.id }
     });
   }
 
@@ -117,7 +119,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     out.push({
       key: "raid:" + r.id, kind: "raid", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
       partOf: RAID_TYPE_LABEL[r.type ?? 100000000], due: r.due, state, status: RAID_STATUS_LABEL[s] ?? "Open",
-      overdue: late(r.due, state), target: { type: "project", id: pr.id, tab: "raid" }
+      overdue: late(r.due, state), target: { type: "project", id: pr.id, tab: "raid", item: r.id }
     });
   }
 
@@ -128,12 +130,17 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     const state: AssignmentState = st === "approved" ? "done" : st === "returned" ? "returned" : "review";
     out.push({
       key: "exp:" + e.id, kind: "request", name: e.name, owner: e.assignee, projectId: pr.id, project: pr.name,
-      partOf: e.reference, due: undefined, state, status: STAGE_LABEL[st], overdue: false, target: { type: "project", id: pr.id, tab: "spending" }
+      partOf: e.reference, due: undefined, state, status: STAGE_LABEL[st], overdue: false, target: { type: "project", id: pr.id, tab: "spending", item: e.id }
     });
   }
 
   return out.sort(byDue);
 }
+
+/** A gate's status in one word, as its mark says it. */
+const GATE_STATUS: Record<GateState, string> = {
+  passed: "Passed", conditional: "Passed", hold: "On hold", failed: "Sent back", overdue: "Overdue", "due-soon": "Upcoming", "in-review": "Upcoming", upcoming: "Upcoming"
+};
 
 /** Soonest due first; undated last; then by project and name. */
 export function byDue(a: Assignment, b: Assignment): number {
@@ -141,6 +148,8 @@ export function byDue(a: Assignment, b: Assignment): number {
 }
 
 export type StatusFilter = "todo" | "overdue" | "review" | "done" | "all";
+/** The tabs: to do (mine to act on), overdue, waiting on someone else, done. */
+export const STATUS_TABS: StatusFilter[] = ["todo", "overdue", "review", "done"];
 /** Who: everyone, a named person, or nobody yet. */
 export type OwnerFilter = { kind: "all" } | { kind: "person"; name: string } | { kind: "none" };
 
@@ -149,7 +158,7 @@ const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() ==
 export function filterAssignments(list: Assignment[], f: { status: StatusFilter; owner: OwnerFilter; kinds?: AssignmentKind[] }): Assignment[] {
   return list.filter((x) =>
     (f.status === "all" || (f.status === "done" ? x.state === "done" : f.status === "overdue" ? x.overdue && x.state !== "done"
-      : f.status === "review" ? x.state === "review" : x.state !== "done"))
+      : f.status === "review" ? x.state === "review" : x.state !== "done" && x.state !== "review"))
     && (f.owner.kind === "all" || (f.owner.kind === "none" ? !x.owner?.trim() : same(x.owner, f.owner.name)))
     && (!f.kinds?.length || f.kinds.includes(x.kind)));
 }
@@ -159,18 +168,23 @@ export function assignmentCounts(list: Assignment[]): { todo: number; overdue: n
   let todo = 0, overdue = 0, review = 0, done = 0;
   for (const x of list) {
     if (x.state === "done") { done++; continue; }
+    if (x.state === "review") { review++; continue; }
     todo++;
     if (x.overdue) overdue++;
-    if (x.state === "review") review++;
   }
   return { todo, overdue, review, done };
 }
 
-/** Everyone who holds something, A–Z (approvers included). */
-export function owners(list: Assignment[]): string[] {
-  const seen = new Map<string, string>();
-  for (const x of list) { const n = x.owner?.trim(); if (n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); }
-  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+/** Everyone who holds something, A–Z: people, then approvers (committees) apart. */
+export function owners(list: Assignment[]): { people: string[]; approvers: string[] } {
+  const people = new Map<string, string>(), approvers = new Map<string, string>();
+  for (const x of list) {
+    const n = x.owner?.trim();
+    if (n) (x.approver ? approvers : people).set(n.toLowerCase(), n);
+  }
+  for (const k of approvers.keys()) people.delete(k);
+  const az = (m: Map<string, string>) => [...m.values()].sort((a, b) => a.localeCompare(b));
+  return { people: az(people), approvers: az(approvers) };
 }
 
 /** "in 3 days", "today", "2 days late": how a due date reads beside today. */

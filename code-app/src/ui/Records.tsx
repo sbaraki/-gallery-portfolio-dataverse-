@@ -46,6 +46,12 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const back = trail[trail.length - 1];
   const close = () => ctx.open(undefined);
 
+  // A link to something that has since been deleted (or never existed) says so plainly.
+  const exists = open.type === "project" ? data.projects.some((x) => x.id === open.id) : open.type === "gate" ? data.gates.some((x) => x.id === open.id)
+    : open.type === "phase" ? data.phases.some((x) => x.id === open.id) : data.galleries.some((x) => x.id === open.id);
+  if (!exists) {
+    return <RecordModal size="medium" title="Not found" onClose={close} recordKey={`${open.type}:${open.id}`}><p className="gp-muted">It may have been deleted.</p></RecordModal>;
+  }
   const place = recordPlace(ctx, open, programmes);
   const project = place.project;
   const kicker = (
@@ -60,13 +66,12 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
     </>
   );
   const title = open.type === "project" ? (project?.name ?? "Project") : detailsTitle(open, data, programmes).title;
-  const onRoadmap = ctx.route.view === "roadmap";
 
   return (
     <RecordModal size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
       onBack={back ? () => ctx.open(back) : undefined} backLabel={back ? recordName(ctx, back, programmes) : undefined}
       actions={(
-        <Tooltip content={onRoadmap ? "Close and show it on the roadmap" : "Show it on the roadmap"} relationship="description">
+        <Tooltip content="Show on roadmap" relationship="label">
           <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })}>
             <span className="gp-hide-narrow">Show on roadmap</span>
           </Button>
@@ -74,7 +79,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
       )}
       foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}>
       {open.type === "project" ? (
-        <ProjectBody key={open.id} ctx={ctx} id={open.id} tab={open.tab ?? "overview"} />
+        <ProjectBody key={open.id} ctx={ctx} id={open.id} tab={open.tab ?? "overview"} item={open.item} />
       ) : (
         <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={{ type: open.type, id: open.id }} today={today} canEdit={canEdit}
           onSelect={(s) => ctx.open(s)} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
@@ -86,7 +91,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
         <SaveTemplateDialog ctx={ctx} project={data.projects.find((p) => p.id === savingTemplate)!} onCancel={() => setSavingTemplate(undefined)} />
       )}
       {deciding && (
-        <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={ctx.user ?? "Exhibitions committee"}
+        <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
           onCancel={() => setDeciding(undefined)}
           onSubmit={(out) => {
             const g = deciding.plan.gate!;

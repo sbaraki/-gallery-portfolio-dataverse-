@@ -151,7 +151,7 @@ export function App({ source }: { source: Source }) {
         <Logo className="gp-logo" />
         <span className="gp-appname">Exhibitions Roadmap</span>
         {isDev && (
-          <Tooltip content="Development environment, for testing. Changes here never reach the live app." relationship="description">
+          <Tooltip content="Test environment: changes never reach the live app." relationship="description">
             <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
           </Tooltip>
         )}

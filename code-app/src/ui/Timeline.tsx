@@ -14,7 +14,7 @@ import { scrollBehavior } from "./keys.ts";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
 
-/** Date edits made by dragging on the chart (admins). Each runs the same rules as the side panel's date fields. */
+/** Date edits made by dragging on the chart (admins). Each runs the same rules as the phase and gate forms. */
 export interface TimelineEdit {
   phase(pl: PhasePlan, p: Programme, start: ISODay, end: ISODay): void;
   gate(pl: PhasePlan, p: Programme, date: ISODay): void;
@@ -575,7 +575,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
     }} />;
   }
   const ph = pl.phase;
-  // A phase whose gate has passed is history: its dates are the record. Undated phases are set in the side panel.
+  // A phase whose gate has passed is history: its dates are the record. Undated phases are set in the phase's modal.
   const movable = !!api && !!ph.start && !!ph.end && !(pl.gate && pl.assessment?.open);
   const dragId = "ph:" + ph.id;
   const { dl, dr } = api?.shift(dragId) ?? NO_SHIFT;

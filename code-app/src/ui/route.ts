@@ -18,7 +18,7 @@ export type PortfolioTab = "overview" | "assignments";
 
 /** A record open in the modal. A project remembers which of its tabs is showing. */
 export type Open =
-  | { type: "project"; id: string; tab?: ProjectTab }
+  | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to open on that tab. */ item?: string }
   | { type: "gate" | "phase" | "gallery"; id: string };
 
 export type Route =
@@ -57,6 +57,7 @@ export function formatRoute(r: Route): string {
   if (r.select) {
     q.set(r.select.type, r.select.id);
     if (r.select.type === "project" && r.select.tab && r.select.tab !== "overview") q.set("tab", r.select.tab);
+    if (r.select.type === "project" && r.select.item) q.set("item", r.select.item);
   }
   const qs = q.toString();
   const path = r.view === "portfolio" ? (r.tab === "assignments" ? "#/portfolio/assignments" : "#/portfolio") : "#/";
@@ -68,7 +69,8 @@ function parseOpen(query: string): Open | undefined {
   const project = q.get("project");
   if (project) {
     const tab = TABS.find((t) => t === q.get("tab"));
-    return tab ? { type: "project", id: project, tab } : { type: "project", id: project };
+    const item = q.get("item") ?? undefined;
+    return tab ? { type: "project", id: project, tab, ...(item ? { item } : {}) } : { type: "project", id: project };
   }
   for (const type of ["gate", "phase", "gallery"] as const) {
     const id = q.get(type);

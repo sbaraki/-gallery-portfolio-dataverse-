@@ -44,13 +44,13 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
 ## What the roadmap shows
 
 - **Next gates** — every project's current gate as a card (or, folded, a line of chips): overdue and on-hold first, requirements bar, what it unlocks (the opening, for the last gate before the run). Whether an opening is at risk is the stakeholders' call: the app shows dates, never an "opening at risk" banner.
-- **Filters** — Site, Gallery and Project dropdowns drill the roadmap and the portfolio down (one filter, shared by both screens; `src/ui/Filters.tsx`); each list is narrowed by the one above it and offers only places with projects, and the Next gates cards and footer follow. A filter that leaves nothing says so, with Clear filters and New project (in the chosen gallery). The filter rides in the link (`#/?f.site=…&f.gallery=…&f.project=…`, shareable) and is remembered per browser; stale ids drop out. Picking a project opens it. Health and RAID stay on the project page, not on roadmap rows or the side panel.
+- **Filters** — Site, Gallery and Project dropdowns drill the roadmap and the portfolio down (one filter, shared by both screens; `src/ui/Filters.tsx`); each list is narrowed by the one above it and offers only places with projects, and the Next gates cards and footer follow. A filter that leaves nothing says so, with Clear filters and New project (in the chosen gallery). The filter rides in the link (`#/?f.site=…&f.gallery=…&f.project=…`, shareable) and is remembered per browser; stale ids drop out. Picking a project opens it. Health and RAID stay on the project page, not on roadmap rows.
 - **Project rows** — phase segments, gate diamonds and the public run on one lane; under the name only what it's waiting on (next gate or opening date), with "Permanent ·" for permanent projects. The gallery heads the group, so it isn't repeated. Chart labels sit above the today line; axis labels step aside for the Today flag.
 - **Phase rows** — the bar (hatched + lock when the gate before it hasn't passed), a dashed link from the gate before it, a dashed ghost of the planned dates when it's forecast late, the baseline underneath, and its gate at the end.
 - **Gate panel** — state and verdict, due/forecast, what it closes and unlocks, the requirements (admins set Met / Waived / Not met / Open and assign them while the gate is undecided), the decision trail, **Record decision**, **Edit gate**.
 - **Editing on the chart** (admins) — drag a phase bar to move it or either end to change its start or finish; drag a
   gate diamond, a milestone dot, or the public run (or its ends) to re-date it. A chip shows the new dates while dragging;
-  Escape cancels. Drops run the same rules as the side panel (push-forward cascade, refusals explained) and can be undone.
+  Escape cancels. Drops run the same rules as the phase and gate forms (push-forward cascade, refusals explained) and can be undone.
 - **Assignments** — every requirement and milestone can name one person from the project's team: a quiet person chip
   under the wording (Assign until someone is picked). Requirements freeze with the gate's decision; milestones are the
   team's to tick and reassign. Someone who has left the team stays on what they held, greyed out, until replaced or cleared.
@@ -84,9 +84,10 @@ on one shared link only (setting left on), append `?hideNavBar=true` to the play
   phase beside the gate that closes it, each one click from its own modal.
 - **Portfolio** (`#/portfolio`): **Overview** — the rollups (money, health, approvals, RAID alerts, projects and sites
   tables) — and **Assignments** (`#/portfolio/assignments`): everyone's work across current projects in one list (gate
-  decisions for their approver, requirements, checklist items, milestones, RAID items, spending requests), filtered by
-  To do / Overdue / Awaiting approval (spending requests) / Done, by person ("Me", anyone, Unassigned) and by kind; a row opens the record
-  where the work is done. Rules: `src/domain/assignments.ts`.
+  decisions for their approver, requirements with their checklist progress, milestones, RAID items, spending requests),
+  with the work that leads to a gate indented under it. Tabs: To do / Overdue / Waiting (requests with their approver) /
+  Done; filtered by person (people, then approvers) and kind; a row opens the record, a RAID item or request opens
+  itself (`&item=<id>`). Rules: `src/domain/assignments.ts`.
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.
   "Q3 · FY 2026-27"), then months with their year (day, month zoom) or calendar years (quarter, year zoom), then days,
   weeks, or months. Labels use the fullest wording that fits, stay pinned while you scroll, and give the full range on

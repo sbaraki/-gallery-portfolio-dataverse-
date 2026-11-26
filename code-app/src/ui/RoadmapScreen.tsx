@@ -82,7 +82,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, minWidth: chartWidth }),
     [data, today, zoom, collapsed, expanded, filter, chartWidth, canEdit]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
-  // Dragging on the chart runs the same rules as the side panel: refusals explain themselves, cascades are applied.
+  // Dragging on the chart runs the same rules as the record modals: refusals explain themselves, cascades are applied.
   const edit = useMemo<TimelineEdit | undefined>(() => {
     if (!canEdit) return undefined;
     const run = (label: string, out: Outcome) => {
@@ -271,7 +271,7 @@ function rememberOutline(px: number | undefined) {
   try { if (px) localStorage.setItem(OUTLINE_KEY, String(px)); else localStorage.removeItem(OUTLINE_KEY); } catch { /* not remembered */ }
 }
 
-/* The key, always on show along the chart's foot: three groups on one line. As the footer narrows (a side panel
+/* The key, always on show along the chart's foot: three groups on one line. As the footer narrows (a narrow window
    open), the key dates go first, then the secondary phase and gate marks (`is-extra`). */
 function LegendGroup({ label, className, items }: { label: string; className?: string; items: [ReactNode, string, string?, boolean?][] }) {
   return (

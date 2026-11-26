@@ -8,9 +8,10 @@
  *  - Small centred dialogs (ConfirmDialog, DecisionDialog, ApproveDialog) stay for one answer: a decision that commits
  *    something, a confirmation, or a one-field change.
  *  A form opened from a record stacks on top of it; one Escape closes one layer. */
-import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
+import { Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
+import { hasDrafts } from "./InlineEdit.tsx";
 import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
-import { useEffect, useRef, type FormEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 
 /** After Fluent has placed its own first focus (and its focus restorer has run, when the content was swapped), move
  *  it to the element we want. */
@@ -45,13 +46,19 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
   // Focus starts on the record's name (read first by a screen reader, no ring drawn), not on the first link above it.
   const titleRef = useRef<HTMLHeadingElement>(null);
   useFocusOn(() => titleRef.current, recordKey);
+  // Leaving with unsaved typing in a field asks first; nothing else does.
+  const [leaving, setLeaving] = useState<() => void>();
+  const guard = (go: () => void) => () => { if (hasDrafts()) setLeaving(() => go); else go(); };
+  const close = guard(onClose);
+  const back = onBack && guard(onBack);
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
+    <>
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
       <DialogSurface className={`gp-modal is-${size}${className ? " " + className : ""}`}>
         <header className="gp-modal-head">
           {onBack && (
             <Tooltip content={backLabel ? `Back to ${backLabel}` : "Back"} relationship="label">
-              <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={onBack} className="gp-modal-back" />
+              <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={back} className="gp-modal-back" />
             </Tooltip>
           )}
           <div className="gp-modal-titles">
@@ -61,7 +68,7 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
           <div className="gp-modal-tools">
             {actions}
             <Tooltip content="Close (Esc)" relationship="label">
-              <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={onClose} />
+              <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={close} />
             </Tooltip>
           </div>
         </header>
@@ -69,6 +76,20 @@ export function RecordModal({ title, kicker, size = "large", onClose, onBack, ba
         {foot && <footer className="gp-modal-foot">{foot}</footer>}
       </DialogSurface>
     </Dialog>
+    {leaving && (
+      <Dialog open modalType="alert" onOpenChange={(_, d) => { if (!d.open) setLeaving(undefined); }}>
+        <DialogSurface className="gp-dialog">
+          <DialogBody>
+            <DialogTitle>Discard what you typed?</DialogTitle>
+            <DialogActions>
+              <Button appearance="primary" onClick={() => { const go = leaving; setLeaving(undefined); go(); }}>Discard</Button>
+              <Button onClick={() => setLeaving(undefined)}>Keep typing</Button>
+            </DialogActions>
+          </DialogBody>
+        </DialogSurface>
+      </Dialog>
+    )}
+    </>
   );
 }
 

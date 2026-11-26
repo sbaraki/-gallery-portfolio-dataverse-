@@ -7,7 +7,7 @@ import {
   Add16Regular, Add20Regular, CheckmarkCircle16Filled, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { useState } from "react";
-import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
+import { RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
   addGate, subPhaseOf, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
@@ -25,7 +25,7 @@ import { escapeCloses } from "./InlineEdit.tsx";
 type Confirm = { title: string; body?: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
 
-/** Apply a rules outcome through the shell, or explain the refusal. Shared by the Plan tab and the roadmap's side panel. */
+/** Apply a rules outcome through the shell, or explain the refusal. Shared by the Plan tab and the record modals. */
 export const runner = (ctx: Ctx): Run => (label, out, need = "admin") => {
   if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
   if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, need);
@@ -82,16 +82,17 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   return (
     <div className="gp-plan">
       <section className="gp-panel gp-panel-flush">
-        <div className="gp-tabletools">
-          <h2>Plan</h2>
-          <span className="gp-spacer" />
-          {admin && <Button onClick={() => setSavingTemplate(true)} disabled={!phases.length}>Save as template</Button>}
-          {admin && <Button onClick={baseline} disabled={!phases.length}>Set baseline</Button>}
-          {admin && based && <Button onClick={unbaseline}>Remove baseline</Button>}
-          {admin && (
+        {/* The tab already says "Plan": the heading is for screen readers; the toolbar is the admin's. */}
+        <h3 className="gp-sr-only">Plan</h3>
+        {admin && (
+          <div className="gp-tabletools">
+            <span className="gp-spacer" />
+            <Button onClick={() => setSavingTemplate(true)} disabled={!phases.length}>Save as template</Button>
+            <Button onClick={baseline} disabled={!phases.length}>Set baseline</Button>
+            {based && <Button onClick={unbaseline}>Remove baseline</Button>}
             <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>
-          )}
-        </div>
+          </div>
+        )}
         {programme.warnings.length > 0 && (
           <MessageBar intent="warning" layout="multiline" className="gp-plan-warn">
             <MessageBarBody>{programme.warnings.map((w) => <div key={w}>{w}</div>)}</MessageBarBody>
@@ -111,7 +112,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
                 const out = removePhase(pl.phase, data);
                 if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
                 setConfirm({ title: `Remove ${pl.phase.name}?`, action: "Remove",
-                  body: "This deletes the phase with its gate, requirements and milestones. It can't be undone.",
+                  body: "Its gate, requirements and milestones go too. Can't be undone.",
                   run: () => run(`Removed ${pl.phase.name}`, out) });
               }}
               onAddGate={() => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
@@ -149,19 +150,20 @@ function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAdd
   const milestones = data.milestones.filter((m) => m.phaseId === ph.id)
     .sort((x, y) => (x.date ?? "").localeCompare(y.date ?? "") || x.name.localeCompare(y.name));
   return (
-    <li className={"gp-plan-phase" + (plan.locked ? " is-locked" : "")}>
+    <li className={"gp-plan-phase" + (plan.locked ? " is-locked" : "") + (a?.open || ph.status === RecordStatus.Complete ? " is-done" : "")}>
       <div className="gp-plan-phase-head">
         <span className="gp-plan-step" aria-hidden="true" />
         <div className="gp-plan-phase-main">
           <h3>{ph.name}{plan.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}</h3>
           <span className="gp-muted gp-small">
             {of && `Sub-phase of ${of} · `}
-            {ph.start ? fmtRange(ph.start, ph.end) : "No dates"}
-            {plan.slip > 0 && <span className="gp-rel is-overdue"> · running late</span>}
+            {/* The forecast, as the Overview and the roadmap show it; the plan it slipped from beside it. */}
+            {plan.slip > 0 ? <><span className="gp-rel is-overdue">{fmtRange(plan.forecastStart, plan.forecastEnd)}</span> · planned {fmtDay(ph.end, true)}</>
+              : ph.start ? fmtRange(ph.start, ph.end) : "No dates"}
             {plan.baselineSlip ? <span> · {plan.baselineSlip > 0 ? `${plan.baselineSlip} days past baseline` : `${-plan.baselineSlip} days ahead`}</span> : null}
           </span>
         </div>
-        <span className="gp-pill is-neutral">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "No status"}</span>
+        <span className={"gp-pill " + (ph.status === RecordStatus.AtRisk ? "is-warn" : "is-neutral")}>{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "No status"}</span>
         {admin && (
           <div className="gp-plan-actions">
             <Tooltip content={`Edit ${ph.name}`} relationship="label">
@@ -244,7 +246,10 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
             )}
             <AssignMenu value={m.assignee} team={team} canAssign={canTick} what={m.name}
               onAssign={(who) => run(who ? `${m.name} assigned to ${who}` : `${m.name} unassigned`, assignMilestone(m, team, who), "member")} />
-            <span className={"gp-muted gp-small gp-ms-date" + (!isMilestoneDone(m) && m.date && m.date < ctx.today ? " is-late" : "")}>{m.date ? fmtDay(m.date, true) : "No date"}</span>
+            {(() => {
+              const late = !isMilestoneDone(m) && !!m.date && m.date < ctx.today;
+              return <span className={"gp-muted gp-small gp-ms-date" + (late ? " is-late" : "")}>{m.date ? fmtDay(m.date, true) : "No date"}{late && " · late"}</span>;
+            })()}
             {admin && (
               <span className="gp-crit-tools">
                 <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })} /></Tooltip>
@@ -254,10 +259,11 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
           </li>
         ))}
       </ul>
-      {admin && (adding ? (
+      {/* A finished phase takes no new milestones. */}
+      {admin && phase.status !== RecordStatus.Complete && (adding ? (
         <MilestoneFields title="New milestone" value={draft} saveLabel="Add" onChange={(v) => setDraft({ ...draft, ...v })} onSave={add} onCancel={() => setAdding(false)} />
       ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Add a milestone</Button>
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Milestone</Button>
       ))}
     </div>
   );

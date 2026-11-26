@@ -470,7 +470,8 @@ body { background: #faf9f8; }
   flex: none; display: flex; align-items: center; gap: 16px; height: 32px; padding: 0 12px; font-size: 12px; color: var(--gp-text2);
   background: var(--gp-surface); border: 1px solid var(--gp-line); border-top: 0; border-radius: 0 0 8px 8px; margin-bottom: 12px;
 }
-.gp-readonly { color: var(--gp-muted); }
+.gp-readonly { color: var(--gp-muted); white-space: nowrap; }
+.gp-status > .fui-Link { white-space: nowrap; }
 /* The legend lives in the footer: phases | gates | key dates on one line, hairlines between the groups. The footer
    is a size container, so the key sheds its least-needed items as a side panel narrows the chart. */
 .gp-status { container: gp-status / inline-size; }
@@ -554,10 +555,17 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 /* Locked steps step back in tone, not opacity: fading the row took its grey text under 4.5:1. */
 .gp-stepper li.is-locked b { color: var(--gp-text2); font-weight: 400; }
 .gp-stepper li.is-run .gp-step-num { width: 20px; height: 10px; border-radius: 3px; }
-.gp-stepper li.is-risk b { color: var(--gp-bad); }
+.gp-stepper li.is-risk b, .gp-step-risk { color: var(--gp-bad); }
+.gp-step-risk { font-size: 12px; font-weight: 600; }
+/* A run at risk wears the timeline's red ring. */
+.gp-stepper li.is-risk .gp-step-num { box-shadow: 0 0 0 2px var(--gp-bad); }
 
 .gp-projlist button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
 .gp-projlist button:hover { background: var(--gp-hover); }
+/* Each project row opens the project: a chevron says so. */
+.gp-projlist button { position: relative; padding-right: 32px; }
+.gp-projlist-go { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--gp-muted); }
+.gp-projlist button:hover .gp-projlist-go { color: var(--gp-text); }
 .gp-projlist .gp-muted { font-size: 12px; }
 .gp-raid li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--gp-line-soft); }
 
@@ -611,7 +619,7 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-tabcount.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; }
 .gp-page-foot { font-size: 12px; color: var(--gp-muted); min-height: 16px; display: flex; align-items: center; gap: 10px; }
 .gp-undo { font-size: 12px; color: var(--colorBrandForegroundLink); }
-.gp-tabcount { margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--gp-subtle); color: var(--gp-text2); }
+.gp-tabcount { margin-left: 6px; font-size: 12px; padding: 0 6px; border-radius: 8px; background: var(--gp-subtle); color: var(--gp-text2); }
 .gp-tabcount.is-due { background: var(--gp-brand-soft); color: var(--gp-brand); font-weight: 600; }
 
 /* The project's next gate: the line the whole page answers to. Gate and timing first, phase and date under it,
@@ -638,7 +646,7 @@ button.gp-step-phase:focus-visible, .gp-step-gate:focus-visible, .gp-projlist bu
 .gp-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .gp-panel { background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .gp-panel > header { display: flex; align-items: center; gap: 8px; }
-.gp-panel h2, .gp-tabletools h2 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0; }
+.gp-panel h2, .gp-panel h3, .gp-tabletools h2, .gp-tabletools h3 { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0; }
 /* A card title that opens the card's tab: reads as the heading, acts as the link. */
 .gp-panel-title { all: unset; display: inline-flex; align-items: center; gap: 4px; min-height: 24px; cursor: pointer; border-radius: 4px; color: var(--gp-text); }
 .gp-panel-title svg { color: var(--gp-text2); transition: transform .15s cubic-bezier(.16, 1, .3, 1); }
@@ -830,7 +838,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* Who's on the hook, anywhere a record shows up: a person chip from the environment's directory. */
 .gp-assignee {
   display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 7px; height: 17px;
-  border-radius: 9px; background: var(--gp-subtle); color: var(--gp-text2); font-size: 11px; font-weight: 500;
+  border-radius: 9px; background: var(--gp-subtle); color: var(--gp-text2); font-size: 12px; font-weight: 500;
   vertical-align: 1px; white-space: nowrap;
 }
 .gp-assignee::before {
@@ -899,6 +907,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-plan-phase-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gp-plan-step { width: 10px; height: 10px; margin: 7px; border-radius: 5px; background: var(--gp-brand); color: var(--gp-brand); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .gp-plan-phase.is-locked .gp-plan-step { background: var(--colorNeutralStroke1); color: var(--gp-muted); }
+/* Blue is for what's current: a finished phase takes the chart's done grey, as on the Overview. */
+.gp-plan-phase.is-done .gp-plan-step { background: var(--gp-done); color: var(--gp-done); }
 .gp-plan-phase-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .gp-plan-phase-main h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .gp-plan-lock { color: var(--gp-muted); }
@@ -951,7 +961,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 .gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
 .gp-ms-check { flex: 1; min-width: 0; }
-.gp-ms-date { flex: none; width: 56px; font-variant-numeric: tabular-nums; }
+.gp-ms-date { flex: none; min-width: 56px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-ms-date.is-late { color: var(--gp-bad); font-weight: 600; }
 .gp-ms-ro { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; font-size: 14px; color: var(--gp-text); }
 .gp-ms-ro > svg { flex: none; color: var(--gp-muted); }
@@ -1157,8 +1167,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-gate { gap: 16px; }
 .gp-gate.has-foot { padding-bottom: 0; }
 .gp-summary { display: flex; flex-direction: column; gap: 4px; }
-/* Wide enough (the gate's modal on a laptop): where it stands and its facts side by side, then the requirements beside
-   the milestones and the decision trail. Narrower, one column in reading order. */
 /* Wide enough (the gate's modal on a laptop): two columns that each flow on their own, so neither leaves a hole:
    where it stands and what's required on the left; the facts, milestones and decisions on the right. Narrower, one
    column in reading order: status, facts, requirements, then the rest. */
@@ -1187,8 +1195,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-panel-foot { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   margin: 8px calc(-1 * var(--gp-modal-x, 24px)) 0; padding: 14px var(--gp-modal-x, 24px); background: var(--gp-surface); border-top: 1px solid var(--gp-line); }
 .gp-details.has-foot { padding-bottom: 0; }
-.gp-foot-note { margin-left: auto; font-size: 12px; color: var(--gp-muted); }
-.gp-details .gp-plan-ms { margin-left: 0; }
 
 /* -------------------------------------------------------- requirements */
 /* Requirements.tsx (gate panel and Plan tab): one row per requirement — status, name, owner — with one line under the
@@ -1196,7 +1202,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-reqs { display: flex; flex-direction: column; gap: 4px; }
 .gp-reqs-empty { margin: 0; font-size: 13px; color: var(--gp-muted); }
 .gp-req-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.gp-req { max-width: 760px; padding: 8px 0; }
+/* The divider runs the full width; the content keeps a readable measure. */
+.gp-req { padding: 8px 0; }
+.gp-req > * { max-width: 760px; }
 .gp-req + .gp-req { border-top: 1px solid var(--gp-line); }
 .gp-req-row { display: flex; align-items: flex-start; gap: 10px; }
 .gp-req-row > .gp-pill { margin-top: 1px; min-width: 72px; justify-content: center; }
@@ -1215,8 +1223,13 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-req-cta.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); text-decoration: underline; }
 .gp-req-checkcount { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
 /* Reference links: the document's name, then (for the team) a small edit or add button. */
-/* Add link is offered on every row, so it stays quiet: secondary ink, brand only on hover. */
-.gp-req-addlink.fui-Button { font-weight: 400; color: var(--gp-text2); }
+/* Add link is offered on every row, so it stays out of sight until the row is pointed at or focused (always shown on
+   touch), in secondary ink, brand only on hover. It keeps its place so nothing shifts. */
+.gp-req-addlink.fui-Button { font-weight: 400; color: var(--gp-text2); opacity: 0; transition: opacity .1s; }
+.gp-req-row:hover .gp-req-addlink, .gp-req-row:focus-within .gp-req-addlink { opacity: 1; }
+/* Last on its line, so a hidden Add link never leaves a gap before Mark met or the checklist. */
+.gp-req-line > .gp-req-addlink { order: 9; }
+@media (hover: none) { .gp-req-addlink.fui-Button { opacity: 1; } }
 .gp-req-addlink.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); }
 .gp-link-edit.fui-Button { min-width: 22px; width: 22px; height: 22px; padding: 0; color: var(--gp-muted); }
 .gp-link-edit.fui-Button:hover { color: var(--gp-text); }
@@ -1262,7 +1275,16 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-req-row { flex-wrap: wrap; }
   .gp-req-main { flex: 1 1 140px; }
   .gp-req-row > .gp-pill { min-width: 0; }
+  /* The owner and ⋯ drop to their own line so the name keeps the width. */
+  .gp-req-side { order: 3; flex-basis: 100%; justify-content: flex-end; }
   .gp-checks { margin-left: 0; }
+}
+/* Touch: every control in a record is at least 32px to hit, whatever its drawn size. */
+@media (max-width: 640px), (pointer: coarse) {
+  .gp-req-cta.fui-Button, .gp-assign.fui-Button, .gp-req-checkcount { min-height: 32px; }
+  .gp-link-edit.fui-Button, .gp-more.fui-Button { width: 32px; height: 32px; min-width: 32px; }
+  .gp-ct { width: 36px; height: 32px; }
+  .gp-modal-kicker .gp-link-btn, .gp-facts .gp-link-btn, .gp-plan-ms .gp-link-btn { padding: 8px 0; margin: -8px 0; }
 }
 
 /* -------------------------------------------------------- typing in place */
@@ -1280,3 +1302,10 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-assignments .gp-table-flat .gp-col-l { width: 190px; }
 .gp-assignments .gp-table-flat .gp-col-m { width: 120px; }
 .gp-assignments .gp-table-flat .gp-col-s { width: 120px; }
+/* Work under a gate: indented beneath the gate's row, no rule between them, so a held gate reads as one block. */
+.gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child { padding-left: 32px; }
+.gp-assignments .gp-row-link.is-child > .fui-TableCell { border-top-color: transparent; }
+.gp-assignments .gp-row-link.is-child .gp-cell-main { font-weight: 400; }
+.gp-cell-quiet-text { color: var(--gp-text2); font-size: 13px; }
+/* "Unassigned" sits at the chips' size, so the column reads as one rhythm. */
+.gp-assignments .gp-cell-who .gp-muted { font-size: 12px; }

@@ -55,4 +55,4 @@ export interface Ctx {
 export interface ApplyOptions { final?: boolean; quiet?: boolean; unchecked?: boolean; onDone?(ok: boolean): void }
 
 export const saveText = (s: SaveState) =>
-  s.kind === "saving" ? "Saving…" : s.kind === "saved" ? "All changes saved" : s.kind === "error" ? "Not saved" : "";
+  s.kind === "saving" ? "Saving…" : s.kind === "saved" ? "Saved" : s.kind === "error" ? "Not saved" : "";

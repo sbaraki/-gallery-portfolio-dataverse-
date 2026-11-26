@@ -225,7 +225,7 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
           <p className="gp-empty">
             {search ? "Nothing matches."
               : scope.kind === "fy" ? `Nothing runs in ${scopeLabel(scope)}.`
-              : scope.kind === "current" && data.projects.some(isFinished) ? "Every project here is finished. Choose All projects to see them."
+              : scope.kind === "current" && data.projects.some(isFinished) ? "All finished. Choose All projects."
               : "Nothing here."}
           </p>
         )}

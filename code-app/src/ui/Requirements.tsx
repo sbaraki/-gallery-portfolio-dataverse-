@@ -48,7 +48,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
   };
   return (
     <div className="gp-reqs">
-      {!criteria.length && <p className="gp-reqs-empty">None yet.</p>}
+      {!criteria.length && <p className="gp-reqs-empty">None.</p>}
       {criteria.length > 0 && (
         <ul className="gp-req-list">
           {criteria.map((c, i) => (
@@ -117,6 +117,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
                 onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
               {act.mark && status !== CriterionStatus.Met && (
                 <Button size="small" appearance="transparent" className="gp-req-cta" icon={<Checkmark16Regular />}
+                  aria-label={`Mark ${r.name} met`}
                   onClick={() => run(`${r.name} met`, markRequirement(gate, r, checks, true, who))}>Mark met</Button>
               )}
               {when && <span className="gp-muted">{when}</span>}
@@ -176,7 +177,8 @@ function RefLink({ url, what, canEdit, label, onSave }: { url?: string; what: st
           <Button size="small" appearance="subtle" className="gp-link-edit" icon={<Edit16Regular />} aria-label={`Change the link for ${what}`} onClick={() => setDraft(url)} />
         </Tooltip>
       ) : label ? (
-        <Button size="small" appearance="transparent" className="gp-req-cta gp-req-addlink" icon={<Link16Regular />} onClick={() => setDraft("")}>Add link</Button>
+        <Button size="small" appearance="transparent" className="gp-req-cta gp-req-addlink" icon={<Link16Regular />}
+          aria-label={`Add a link for ${what}`} onClick={() => setDraft("")}>Add link</Button>
       ) : (
         <Tooltip content="Add link" relationship="label">
           <Button size="small" appearance="subtle" className="gp-link-edit" icon={<Link16Regular />} aria-label={`Add a link for ${what}`} onClick={() => setDraft("")} />
@@ -188,7 +190,7 @@ function RefLink({ url, what, canEdit, label, onSave }: { url?: string; what: st
 
 function LinkForm({ initial, what, onSave, onCancel }: { initial: string; what: string; onSave(url: string): void; onCancel(): void }) {
   return (
-    <InlineText initial={initial} label={`Document link for ${what}`} placeholder="https://… (empty removes it)" optional
+    <InlineText initial={initial} label={`Document link for ${what}`} placeholder="https://…" optional
       onSave={(t) => onSave(t)} onCancel={onCancel} />
   );
 }
@@ -313,15 +315,18 @@ const TOGGLES = [
 
 /** Met / Not met / N/A in one click each, as a radio group; the chosen one is filled. Clicking it again clears it. */
 function CheckToggle({ c, onSet }: { c: AcceptanceCriterion; onSet(s: number): void }) {
-  // One tab stop per item (the chosen option, else the first); arrow keys move between the three and pick.
+  // One tab stop per item (the chosen option, else the first). Arrow keys only move between the three; Space, Enter
+  // or a click picks. (Picking on arrival would write a status at every stop.)
   const current = Math.max(0, TOGGLES.findIndex((t) => t.s === c.status));
   const onKey = (e: KeyboardEvent<HTMLSpanElement>) => {
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = (current + step + TOGGLES.length) % TOGGLES.length;
-    onSet(TOGGLES[next].s);
-    e.currentTarget.querySelectorAll<HTMLElement>("[role=radio]")[next]?.focus();
+    const radios = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("[role=radio]"));
+    const at = Math.max(0, radios.indexOf(document.activeElement as HTMLElement));
+    const next = radios[(at + step + radios.length) % radios.length];
+    radios.forEach((r) => { r.tabIndex = r === next ? 0 : -1; });
+    next?.focus();
   };
   return (
     <span className="gp-check-toggle" role="radiogroup" aria-label={c.name} onKeyDown={onKey}>

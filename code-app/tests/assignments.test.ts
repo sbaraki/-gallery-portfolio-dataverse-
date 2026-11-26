@@ -19,9 +19,9 @@ test("assignments: every kind of work is listed, with its project and the record
   for (const x of list) {
     assert.ok(x.project, "names its project");
     assert.ok(seed.projects.some((p) => p.id === x.projectId));
-    if (x.kind === "requirement" || x.kind === "check" || x.kind === "gate") assert.equal(x.target.type, "gate");
+    if (x.kind === "requirement" || x.kind === "gate") { assert.equal(x.target.type, "gate"); assert.ok(x.gateId, "leads to its gate"); }
     if (x.kind === "milestone") assert.equal(x.target.type, "phase");
-    if (x.kind === "raid") assert.deepEqual(x.target, { type: "project", id: x.projectId, tab: "raid" });
+    if (x.kind === "raid") assert.deepEqual(x.target, { type: "project", id: x.projectId, tab: "raid", item: x.key.slice(5) }, "opens the item itself");
   }
   const dated = list.map((x) => x.due).filter(Boolean) as string[];
   assert.deepEqual(dated, [...dated].sort(), "soonest due first");
@@ -52,10 +52,12 @@ test("assignments: states read from each record; finished projects are left out"
   assert.equal(by("gate:g").owner, "Exhibitions committee", "a gate decision is its approver's");
   assert.equal(by("gate:g").state, "todo");
   assert.equal(by("req:r").state, "todo", "a legacy Submitted requirement is still its owner's to finish");
-  assert.equal(by("check:c1").state, "done");
-  assert.equal(by("check:c2").state, "todo");
-  assert.equal(by("check:c2").owner, "Ana Ruiz", "a checklist item is its requirement's owner's");
-  assert.equal(by("check:c2").partOf, "Final drawings");
+  assert.ok(!list.some((x) => x.key.startsWith("check:")), "checklist items are not listed on their own (only an admin ticks them)");
+  assert.equal(by("req:r").progress, "Checklist 1 of 2", "the requirement carries its checklist");
+  assert.equal(by("gate:g").status, "Upcoming", "a gate's status is its state");
+  assert.equal(by("gate:g").progress, "0 of 1 met");
+  assert.equal(by("ms:m").gateId, "g", "a milestone leads to its phase's gate");
+  assert.equal(by("ms:m").status, "Open");
   assert.equal(by("ms:m").overdue, true, "a milestone past its date and not done is late");
   assert.equal(by("exp:e").state, "returned");
   assert.ok(!list.some((x) => x.key === "raid:y"), "a finished project's items are not anyone's work now");
@@ -64,13 +66,23 @@ test("assignments: states read from each record; finished projects are left out"
 test("assignments: filters by status, person and kind; counts; owners", () => {
   const list = all(small());
   assert.deepEqual(filterAssignments(list, { status: "todo", owner: { kind: "person", name: "ana ruiz" } }).map((x) => x.key).sort(),
-    ["check:c2", "ms:m", "req:r"], "a person's open work, matched without case");
-  assert.deepEqual(filterAssignments(list, { status: "done", owner: { kind: "all" } }).map((x) => x.key), ["check:c1"]);
+    ["ms:m", "req:r"], "a person's open work, matched without case");
+  assert.deepEqual(filterAssignments(list, { status: "done", owner: { kind: "all" } }).map((x) => x.key), []);
   assert.deepEqual(filterAssignments(list, { status: "overdue", owner: { kind: "all" } }).map((x) => x.key), ["ms:m"]);
   assert.deepEqual(filterAssignments(list, { status: "all", owner: { kind: "all" }, kinds: ["raid", "request"] }).map((x) => x.key).sort(), ["exp:e", "raid:x"]);
   assert.equal(filterAssignments(list, { status: "all", owner: { kind: "none" } }).length, 0);
-  assert.deepEqual(assignmentCounts(list), { todo: 6, overdue: 1, review: 0, done: 1 });
-  assert.deepEqual(owners(list), ["Ana Ruiz", "Ben Ode", "Exhibitions committee"]);
+  assert.deepEqual(assignmentCounts(list), { todo: 5, overdue: 1, review: 0, done: 0 });
+  assert.deepEqual(owners(list), { people: ["Ana Ruiz", "Ben Ode"], approvers: ["Exhibitions committee"] });
+});
+
+test("assignments: a request waiting on its approver is not in anyone's To do", () => {
+  const d = small();
+  d.expenses[0].status = ExpenseStatus.Submitted;
+  const list = all(d);
+  assert.equal(list.find((x) => x.key === "exp:e")!.state, "review");
+  assert.deepEqual(filterAssignments(list, { status: "todo", owner: { kind: "all" }, kinds: ["request"] }), []);
+  assert.deepEqual(filterAssignments(list, { status: "review", owner: { kind: "all" } }).map((x) => x.key), ["exp:e"]);
+  assert.equal(assignmentCounts(list).review, 1);
 });
 
 test("assignments: a decided gate's leftover requirements are no one's work", () => {
@@ -78,7 +90,6 @@ test("assignments: a decided gate's leftover requirements are no one's work", ()
   d.gates[0].status = 100000002; // passed
   const list = all(d);
   assert.equal(list.find((x) => x.key === "req:r")!.state, "done");
-  assert.equal(list.find((x) => x.key === "check:c2")!.state, "done");
   assert.equal(list.find((x) => x.key === "gate:g")!.state, "done");
 });
 

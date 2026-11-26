@@ -1,6 +1,6 @@
-/** The side panel: what a gate, phase, gallery or project is, what holds it, and what an admin can change. */
+/** A record modal's body for a gate, phase or gallery: what it is, what holds it, and what an admin can change. */
 import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
-import { Add16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronRight16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
@@ -89,14 +89,17 @@ function PhaseDetails({ ctx, programmes, selection, canEdit, onSelect }: Details
         </MessageBar>
       )}
       {plan.startedEarly && <MessageBar intent="error"><MessageBarBody>Marked {RECORD_STATUS_LABEL[ph.status ?? 0]?.toLowerCase()} before {gateTitle(plan.waitsOn)} passed.</MessageBarBody></MessageBar>}
-      {plan.slip > 0 && (
+      {/* Late because of the gate before it: say which. (Its own gate's hold is in "Closed by" below.) */}
+      {plan.slip > 0 && prevPlan?.gate && !prevPlan.assessment?.open && (
         <MessageBar intent="warning" layout="multiline"><MessageBarBody>
-          Running late: {prevPlan?.gate && !prevPlan.assessment?.open ? `${gateTitle(prevPlan.gate)} is forecast ${fmtDay(prevPlan.gateForecast, true)}, so this phase can't start before ${fmtDay(plan.forecastStart, true)}.` : `its gate can't be decided before today.`}
+          Starts after {gateTitle(prevPlan.gate)}, forecast {fmtDay(prevPlan.gateForecast, true)}.
         </MessageBarBody></MessageBar>
       )}
       <dl className="gp-facts">
         <Fact label="Planned">{fmtRange(ph.start, ph.end)}</Fact>
-        {plan.slip > 0 && <Fact label="Forecast">{fmtRange(plan.forecastStart, plan.forecastEnd)}</Fact>}
+        {/* A held or overdue gate has no honest end date: its forecast would just move with today. */}
+        {plan.slip > 0 && <Fact label="Forecast">{a && (a.state === "hold" || a.state === "overdue") && !(prevPlan?.gate && !prevPlan.assessment?.open)
+          ? <>{fmtDay(plan.forecastStart)} – <span className="gp-rel is-overdue">open-ended</span></> : fmtRange(plan.forecastStart, plan.forecastEnd)}</Fact>}
         {ph.baselineEnd && <Fact label="Baseline">{fmtRange(ph.baselineStart, ph.baselineEnd)}{plan.baselineSlip ? <span className="gp-rel is-overdue"> · {plan.baselineSlip} days later</span> : null}</Fact>}
         <Fact label="Status">{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "—"}</Fact>
         {plan.gate && a && (
@@ -110,14 +113,13 @@ function PhaseDetails({ ctx, programmes, selection, canEdit, onSelect }: Details
       </dl>
       {(plan.milestones.length > 0 || canEdit) && (
         <section className="gp-sec">
-          <h3>Milestones <span className="gp-count">{plan.milestones.length ? `${plan.milestones.filter((m) => m.done).length}/${plan.milestones.length}` : "none"}</span></h3>
+          <h3>Milestones {plan.milestones.length > 0 && <span className="gp-count">{plan.milestones.filter((m) => m.done).length} of {plan.milestones.length} done</span>}</h3>
           <Milestones ctx={ctx} phase={ph} gate={plan.gate} list={plan.milestones.map((x) => x.milestone)} admin={canEdit} run={runner(ctx)} />
         </section>
       )}
       {canEdit && (
         <div className="gp-panel-foot">
           <Button appearance="primary" icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit phase</Button>
-          <span className="gp-foot-note">Name, dates and status</span>
         </div>
       )}
       {editing && <EditPhaseForm ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />}
@@ -144,7 +146,6 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
     <div className={"gp-details" + (canEdit ? " has-foot" : "")}>
       <dl className="gp-facts">
         {site && <Fact label="Site"><span className="gp-dot" style={{ background: site.color ?? "var(--gp-muted)" }} /> {site.name}</Fact>}
-        <Fact label="Projects">{all.length}{finished.length > 0 && <span className="gp-muted"> · {finished.length} finished</span>}</Fact>
       </dl>
       <section className="gp-sec">
         <h3>Projects <span className="gp-count">{projects.length}</span></h3>
@@ -155,6 +156,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
             const open = pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today);
             return (
               <li key={pr.id}><button onClick={() => onOpenProject(pr.id)}>
+                <ChevronRight16Regular className="gp-projlist-go" aria-hidden="true" />
                 <b>{pr.name}{pr.type === ProjectType.Permanent && <span className="gp-pill is-perm">Permanent</span>}</b>
                 <span className="gp-muted">
                   {open ? "Open to public" : plan?.opening ? `Opens ${fmtDay(plan.opening.date, true)}` : RECORD_STATUS_LABEL[pr.status ?? 0]}

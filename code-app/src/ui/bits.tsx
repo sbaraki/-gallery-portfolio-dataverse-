@@ -1,5 +1,5 @@
 /** Small shared pieces. */
-import { Button, Input, Switch } from "@fluentui/react-components";
+import { Button, Input, Switch, Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, Search20Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -83,9 +83,10 @@ export function MeterKey({ kind, health }: { kind: "committed" | "pending" | "sp
 }
 
 /** A card title that opens the card's full view: the title is the link, a chevron says so. */
-export function PanelTitle({ onClick, children }: { onClick(): void; children: ReactNode }) {
+export function PanelTitle({ onClick, children, level = 2 }: { onClick(): void; children: ReactNode; level?: 2 | 3 }) {
+  const H = level === 3 ? "h3" : "h2";
   return (
-    <h2><button type="button" className="gp-panel-title" onClick={onClick}>{children}<ChevronRight16Regular aria-hidden="true" /></button></h2>
+    <H><button type="button" className="gp-panel-title" onClick={onClick}>{children}<ChevronRight16Regular aria-hidden="true" /></button></H>
   );
 }
 
@@ -93,9 +94,9 @@ export function PanelTitle({ onClick, children }: { onClick(): void; children: R
 export function UndoLink({ ctx }: { ctx: Ctx }) {
   if (!ctx.canUndo) return null;
   return (
-    <button type="button" className="gp-link-btn gp-undo" onClick={ctx.undo}>
-      Undo: {ctx.undoLabel}
-    </button>
+    <Tooltip content={`Undo: ${ctx.undoLabel}`} relationship="label">
+      <button type="button" className="gp-link-btn gp-undo" onClick={ctx.undo}>Undo</button>
+    </Tooltip>
   );
 }
 

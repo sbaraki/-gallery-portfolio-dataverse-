@@ -1,5 +1,5 @@
-/** The gate panel: the roadmap's side panel for one gate. Top to bottom: state and when, the facts (date, approver,
- *  the phase it closes, what it unlocks), requirements, the phase's milestones, and decisions; Close Gate stays at the foot.
+/** The gate modal's body. Left: where it stands (state, when, why) and its requirements. Right: the facts (date,
+ *  approver, the phase it closes, what it unlocks), the phase's milestones, and decisions. Close Gate stays at the foot.
  *  Rules: domain/stageGate.ts (state, timing), domain/requirements.ts (requirements). */
 import { Button, Tooltip } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
@@ -75,10 +75,10 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         </section>
       )}
 
+      {/* The trail appears once there is one: an empty "Decisions" heading says nothing the Close Gate button doesn't. */}
+      {trail.length > 0 && (
       <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-dec">
         <h3 id="gp-sec-dec">Decisions</h3>
-        {!trail.length && <p className="gp-reqs-empty">None yet.</p>}
-        {trail.length > 0 && (
           <ol className="gp-trail gp-trail-pills">
             {trail.map((d, i) => (
               <li key={d.id}>
@@ -90,8 +90,8 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
               </li>
             ))}
           </ol>
-        )}
       </section>
+      )}
       </div>
       </div>
       </div>

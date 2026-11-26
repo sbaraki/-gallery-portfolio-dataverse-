@@ -318,9 +318,10 @@ An app shell: a 48px header (brand, Roadmap / Portfolio tabs, source badge, role
   drawn) and moves there again whenever the modal changes record (a link, Back), so the keyboard never leaves it; a
   form starts in its first field; **Show on roadmap** lands the keyboard on the record's row or mark, centred.
 - **Typing in place: one way.** Adding or renaming a requirement, a checklist item or a milestone, writing a note or
-  a reason: a labelled 32px field with **Save** (or **Add**) and **Cancel** beside it (`InlineText`,
-  `code-app/src/ui/InlineEdit.tsx`). Enter in the field saves (Enter on Cancel cancels); Escape cancels and closes only that field; clicking away never
-  saves or discards. Adding leaves the field open and empty for the next one. The button that opens it is a blue text
+  a reason: a labelled 32px field with **Save** (or **Add**) and **Cancel** beside it, both secondary so the surface keeps
+  one primary (`InlineText`, `code-app/src/ui/InlineEdit.tsx`). Enter in the field saves (Enter on Cancel cancels);
+  Escape cancels and closes only that field; clicking away never saves or discards, and closing the record (or Back)
+  with unsaved typing asks "Discard what you typed?". Adding leaves the field open and empty for the next one. The button that opens it is a blue text
   button that names what it adds ("+ Requirement", "+ Item").
 - **Spacing:** a 4px base, used mostly as 4 / 6 / 8 / 10 / 12 / 14 / 16 / 24. Odd values (6, 10, 14) are common and
   deliberate for compact density.
@@ -400,8 +401,8 @@ dropdowns colour their value text by state (met green, not met red, waived amber
 ### Navigation
 The Roadmap toolbar groups its controls: **view** (expand all, Today, Zoom showing its current scale) then, after a
 hairline, **edit** (Undo, New project). Header `TabList` (small) for Roadmap / Portfolio; Settings is not a tab but the gear, which turns secondary while open.
-Project pages use Fluent `Breadcrumb` and a `TabList` (Overview, Plan, RAID log, Spending) with small count badges
-(blue wash when something is due).
+A project opens in the record modal: its place line, then a `TabList` (Overview, Plan, RAID, Spending, Team) with
+small count badges (blue wash when something is due).
 
 ### Gate Mark (signature)
 The diamond that stands for a gate everywhere: roadmap, gate modal, cards, plan, assignments, legend. Outline while undecided, filled
@@ -435,9 +436,9 @@ decision has been outstanding.
   takes its grey text under 4.5:1.
 - **Do** give a pale fill (amber, the light greys) a darker inset ring so the mark clears 3:1 against white, and add any
   new chart mark to the `forced-colors` list at the foot of `styles.css` so it survives Windows High Contrast.
-- **Do** build each side-panel form on one column grid, top to bottom: two columns (`gp-two`) or three (`gp-three`,
-  with `gp-span-2` for a wide field). Never mix a two-column row with a three-column row in the same form; every
-  panel is one width (`--gp-panel-w`).
+- **Do** build each form on one column grid, top to bottom: two columns (`gp-two`) or three (`gp-three`, with
+  `gp-span-2` for a wide field). Never mix a two-column row with a three-column row in the same form; every form modal
+  is one width.
 - **Do** take org colours from `BRAND` in `code-app/src/domain/brand.ts` (or a `--gp-*` alias that names it); never
   retype a Pantone hex.
 
