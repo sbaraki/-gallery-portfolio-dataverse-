@@ -184,9 +184,13 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* Toolbar groups: view controls, then edits; a hairline keeps them apart. */
 .gp-toolgroup { display: flex; align-items: center; gap: 4px; }
 .gp-toolgroup + .gp-toolgroup { padding-left: 8px; border-left: 1px solid var(--gp-line); }
-/* The zoom stepper: one level per click, the current level named between the buttons. */
-.gp-zoom-step { display: flex; align-items: center; gap: 3px; }
-.gp-zoom-step .gp-zoom-word { color: var(--gp-muted); font-size: 12px; min-width: 56px; text-align: center; }
+/* Time navigation: Today and the zoom stepper framed as one control, the current level named between − and +.
+   The word has a fixed width so the buttons don't shift as the level changes. */
+.gp-timenav { display: inline-flex; align-items: center; height: 28px; padding: 0 1px; border: 1px solid var(--gp-line);
+  border-radius: 4px; background: var(--colorNeutralBackground1, #fff); }
+.gp-timenav .fui-Button { min-width: 0; border-radius: 3px; }
+.gp-timenav-rule { width: 1px; align-self: stretch; margin: 5px 2px; background: var(--gp-line); }
+.gp-timenav-word { min-width: 60px; text-align: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .gp-filter.fui-Dropdown { min-width: 140px; max-width: 220px; }
 /* One line, however long the name: the full name is in the list and the tooltip. */
 .gp-filter-value { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

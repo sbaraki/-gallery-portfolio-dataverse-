@@ -3,7 +3,7 @@ import {
   Button, MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular
+  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ZoomIn20Regular, ZoomOut20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -179,31 +179,35 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <Filters data={data} filter={filter} onChange={setFilter} />
           <span className="gp-spacer" />
           {!canEdit && <span className="gp-readonly gp-small">Read-only</span>}
-          {/* View: how the timeline is framed. */}
+          {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view toggles. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
+            <div className="gp-timenav" role="group" aria-label="Time">
+              <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
+              <span className="gp-timenav-rule" aria-hidden="true" />
+              <Tooltip content="Zoom out" relationship="label">
+                <Button appearance="subtle" size="small" icon={<ZoomOut20Regular />} disabled={ZOOMS.indexOf(zoom) === ZOOMS.length - 1}
+                  onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])} />
+              </Tooltip>
+              <span className="gp-timenav-word" aria-live="polite">{ZOOM_LABEL[zoom]}</span>
+              <Tooltip content="Zoom in" relationship="label">
+                <Button appearance="subtle" size="small" icon={<ZoomIn20Regular />} disabled={ZOOMS.indexOf(zoom) === 0}
+                  onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
+              </Tooltip>
+            </div>
             <Tooltip content={allExpanded ? "Collapse all" : "Expand all"} relationship="label">
               <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
                 onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
             </Tooltip>
-            <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
-            {/* The zoom stepper: one level per click, the current level named between. */}
-            <div className="gp-zoom-step" role="group" aria-label="Zoom">
-              <Button appearance="subtle" size="small" aria-label="Zoom out" disabled={ZOOMS.indexOf(zoom) === 0}
-                onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>–</Button>
-              <span className="gp-zoom-word">{ZOOM_LABEL[zoom]}</span>
-              <Button appearance="subtle" size="small" aria-label="Zoom in" disabled={ZOOMS.indexOf(zoom) === ZOOMS.length - 1}
-                onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>+</Button>
-            </div>
             <Legend />
           </div>
-          {/* Edit: changes to the plan. */}
+          {/* Edit: changes to the plan. Undo sits beside the one primary action. */}
           <div className="gp-toolgroup" role="group" aria-label="Edit">
             <Tooltip content={"Undo · Ctrl/⌘ Z"} relationship="label">
               <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
             </Tooltip>
             {canEdit && (compact
               ? <Tooltip content="New project" relationship="label"><Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
-              : <Button appearance="subtle" size="small" onClick={() => ctx.newProject(filter.gallery)}>New project</Button>)}
+              : <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>)}
           </div>
         </div>
         {ctx.save.kind === "error" && (
