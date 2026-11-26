@@ -69,6 +69,9 @@ test("a member change is traced to its project, however deep the record sits", a
   assert.ok(mayApply("admin", d, keyDate, {}, "admin"));
   const ghost = { patches: [{ collection: "raidItems" as const, id: "missing", set: {}, prev: {} }], creates: [] };
   assert.ok(!mayApply("member", d, ghost, avery, "member"), "an untraceable record is refused");
+  const move = { patches: [{ collection: "expenses" as const, id: "e1", set: { projectId: "p3" }, prev: { projectId: "p1" } }], creates: [] };
+  assert.deepEqual([...projectsTouched(d, move).projects].sort(), ["p1", "p3"], "a re-parented record touches both projects");
+  assert.ok(!mayApply("member", d, move, avery, "member"), "Avery can't move p1's request into p3");
 });
 
 test("removing someone from a team is an explicit delete", () => {

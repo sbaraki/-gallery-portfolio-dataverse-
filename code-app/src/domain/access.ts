@@ -72,7 +72,12 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
     const p = parentOf(c, r);
     if (p) projects.add(p); else other = true;
   };
-  for (const p of change.patches) add(p.collection, byId(p.collection, p.id));
+  for (const p of change.patches) {
+    const row = byId(p.collection, p.id);
+    add(p.collection, row);
+    // A patch that re-parents a record (another project, phase, request…) touches where it lands too.
+    if (row && Object.keys(p.set).some((k) => /Id$/.test(k))) add(p.collection, { ...row, ...p.set } as Row);
+  }
   for (const c of change.creates) add(c.collection, c.record as Row);
   for (const r of change.removes ?? []) add(r.collection, byId(r.collection, r.id));
   return { projects, other };
