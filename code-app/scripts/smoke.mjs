@@ -4,8 +4,12 @@
  * No network beyond 127.0.0.1; closes itself. Each check names the thing it protects. */
 
 import { spawn } from "node:child_process";
+import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+
+const here = dirname(fileURLToPath(import.meta.url)); // code-app/scripts — works from any cwd
 
 const PORT = 3900 + (process.pid % 100);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -24,13 +28,16 @@ async function main() {
     console.log(`SMOKE SKIPPED — no local browser (${String(e && e.message ? e.message.split("\n")[0] : e)}). Run \`npx playwright install chromium\` to run it here; CI runs it either way.`);
     process.exit(0);
   }
-  const vite = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
+  const vite = spawn(process.execPath, [join(here, "..", "node_modules", "vite", "bin", "vite.js"), "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: join(here, ".."), stdio: ["ignore", "pipe", "pipe"] });
+let viteLog = "";
+vite.stdout.on("data", (d) => { viteLog += d; });
+vite.stderr.on("data", (d) => { viteLog += d; });
   try {
     let up = false;
-    for (let i = 0; i < 100 && !up; i++) {
+    for (let i = 0; i < 400 && !up; i++) { // up to a minute: cold runners are slow
       try { up = (await fetch(BASE + "/")).ok; } catch { await delay(150); }
     }
-    if (!up) throw new Error(`vite preview did not start on ${BASE}`);
+    if (!up) throw new Error(`vite preview did not start on ${BASE}${viteLog ? "\n" + viteLog.split("\n").slice(-6).join("\n") : ""}`);
 
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
