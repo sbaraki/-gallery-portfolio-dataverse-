@@ -798,7 +798,13 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 
 /* The expense log grid: a request's lines, editable in place (ui/ExpenseGrid.tsx). Named gp-explog:
    .gp-grid is the Timeline's chart overlay (absolute, pointer-events: none) — never reuse it. */
-.gp-explog { margin: 6px 0; overflow-x: auto; }
+.gp-explog { margin: 2px 0; overflow-x: auto; }
+/* One strip says the whole story: how much of the request is spent, what is left, and the way to add. */
+.gp-explog-strip { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
+.gp-explog-strip .gp-meter { flex: 1; min-width: 80px; }
+.gp-explog-total { font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
+.gp-explog-total.is-over { color: var(--colorPaletteRedForeground1); }
+.gp-explog-strip .gp-add-inline { flex: none; }
 .gp-explog-table { width: 100%; table-layout: fixed; }
 .gp-explog-table .gp-explog-c-date { width: 118px; }
 .gp-explog-table .gp-explog-c-amount { width: 108px; }
@@ -806,7 +812,12 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-explog-table th:nth-child(4) { width: 17%; }
 .gp-explog-table .gp-explog-c-amount input { text-align: right; }
 .gp-explog-table .gp-explog-c-amount .fui-Input__contentBefore { align-self: center; }
+.gp-explog-table .fui-TableCell, .gp-explog-table .fui-TableHeaderCell { padding-block: 3px; padding-inline: 8px; }
 .gp-explog-table .gp-explog-actions { width: 1%; text-align: right; white-space: nowrap; }
+.gp-explog-row .gp-explog-actions .fui-Button { opacity: 0; transition: opacity 120ms; }
+.gp-explog-row:hover .gp-explog-actions .fui-Button, .gp-explog-row:focus-within .gp-explog-actions .fui-Button, .gp-explog-row:focus-visible .gp-explog-actions .fui-Button { opacity: 1; }
+.gp-explog-row .gp-explog-actions .fui-Button:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .gp-explog-row .gp-explog-actions .fui-Button { opacity: 1; } }
 .gp-explog-table .gp-explog-actions .fui-Button { padding: 2px; }
 .gp-explog-table .fui-TableCell input { width: 100%; }
 .gp-explog-table .gp-explog-muted { color: var(--gp-muted); overflow-wrap: anywhere; }

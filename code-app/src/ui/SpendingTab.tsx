@@ -322,13 +322,7 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
         {(st === "approved" || lines.lines.length > 0) && (
           <>
             <h3 className="gp-request-h">Expenses</h3>
-            <div className="gp-request-spent">
-              <BudgetMeter pctCommitted={Math.min(100, (lines.spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={lines.over ? "off" : "ok"} />
-              <span className={lines.over ? "gp-cell-bad gp-small" : "gp-muted gp-small"}>
-                {money(lines.spent)} spent of {money(e.amount ?? 0)} · {lines.over ? `${money(-lines.left)} over` : `${money(lines.left)} left`}
-              </span>
-            </div>
-            <ExpenseGrid ctx={ctx} expense={e} lines={lines.lines} canLog={logging} isAdmin={isAdmin}
+            <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={logging} isAdmin={isAdmin}
               onFormEdit={(l) => onLog(l)} onRemove={(l) => setRemovingLine(l)} />
           </>
         )}

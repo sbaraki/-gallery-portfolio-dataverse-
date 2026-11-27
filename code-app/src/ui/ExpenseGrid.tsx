@@ -11,7 +11,7 @@ import { useMemo, useRef, useState } from "react";
 import { fmtDay, fiscalYearOf } from "../domain/dates.ts";
 import { saveLine, type ExpenseLineInput } from "../domain/project.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
-import { money } from "./bits.tsx";
+import { BudgetMeter, money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { useInPlaceDraft } from "./InlineEdit.tsx";
 import { tempId } from "../data/store.ts";
@@ -20,10 +20,11 @@ type Draft = { line?: ExpenseLine; fresh: boolean; name: string; amount: string;
 
 const HEAD = ["Date", "Description", "Vendor", "Invoice", "Amount", ""];
 
-export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, onRemove }: {
-  ctx: Ctx; expense: Expense; lines: ExpenseLine[]; canLog: boolean; isAdmin: boolean;
+export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, onRemove }: {
+  ctx: Ctx; expense: Expense; log: { lines: ExpenseLine[]; spent: number; left: number; over: boolean }; canLog: boolean; isAdmin: boolean;
   onFormEdit(line?: ExpenseLine): void; onRemove(line: ExpenseLine): void;
 }) {
+  const lines = log.lines;
   const [edit, setEdit] = useState<Draft | undefined>();
   const [failed, setFailed] = useState(false);
   const [tried, setTried] = useState(false);
@@ -110,6 +111,16 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
 
   return (
     <div className="gp-explog">
+      <div className="gp-explog-strip">
+        <BudgetMeter pctCommitted={Math.min(100, (log.spent / Math.max(1, expense.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={log.over ? "off" : "ok"} />
+        <span className={log.over ? "gp-explog-total is-over" : "gp-explog-total"}>
+          {money(log.spent)} of {money(expense.amount ?? 0)} · {log.over ? `${money(-log.left)} over` : `${money(log.left)} left`}
+        </span>
+        {canLog && !edit && (
+          <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} ref={addBtn}
+            onClick={() => open()}>Expense</Button>
+        )}
+      </div>
       <Table size="small" className="gp-explog-table" aria-label={`Expenses for ${expense.name}`}>
         <TableHeader>
           <TableRow>{HEAD.map((h) => <TableHeaderCell key={h}>{h}</TableHeaderCell>)}</TableRow>
@@ -167,10 +178,6 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
           )}
         </TableBody>
       </Table>
-      {canLog && !edit && (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} ref={addBtn}
-          onClick={() => open()}>Expense</Button>
-      )}
     </div>
   );
 }
