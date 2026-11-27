@@ -73,7 +73,8 @@ if (!quick) {
   await step("smoke: the built app loads and its core screens render (needs the Playwright browser)", async () => {
     const r = run(process.execPath, [join("code-app", "scripts", "smoke.mjs")], root);
     if (r.out.includes("SMOKE SKIPPED")) return "skipped (no local browser; CI runs it)";
-    assert(r.code === 0, "\n" + r.out.trim().split("\n").slice(-40).join("\n"));
+    if (r.code !== 0) console.log(r.out.trim().split("\n").slice(-40).join("\n")); // the full Playwright call log, unswallowed
+    assert(r.code === 0, r.out.split("\n").filter((l) => l.startsWith("FAIL")).join(" | ") || "exit " + r.code);
     return "ALL SMOKE CHECKS PASS";
   });
 
