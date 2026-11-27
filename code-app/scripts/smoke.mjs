@@ -88,29 +88,16 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     let gridRows = await grid.getByRole("row").count();
     check(gridRows >= 3, `expense grid renders its header and seeded lines (${gridRows} rows)`);
     await shot(page, "expense-grid");
-    // Add expense: the new row opens in the grid, Enter saves it, and the next row opens for the following one.
-    const add = request.getByRole("button", { name: "Add expense" });
-    try {
-      await add.waitFor({ state: "visible", timeout: 10000 });
-      await add.scrollIntoViewIfNeeded({ timeout: 10000 });
-      await add.click({ timeout: 20000 });
-    } catch (e) {
-      await shot(page, "expense-grid-click-failed");
-      const geom = await add.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        const at = document.elementFromPoint(cx, cy);
-        return { rect: { x: r.x, y: r.y, w: r.width, h: r.height }, scrollY: el.closest(".gp-modal-body")?.scrollTop,
-          atPoint: at ? at.className + " / " + at.tagName : null,
-          pointerEvents: getComputedStyle(el).pointerEvents,
-          parentChain: (() => { let n = el, out = []; while (n && n.className && out.length < 6) { out.push(String(n.className).slice(0, 40) + ":" + getComputedStyle(n).overflow + "/" + getComputedStyle(n).transform.slice(0, 30)); n = n.parentElement; } return out; })() };
-      });
-      console.log("CLICK GEOMETRY " + JSON.stringify(geom, null, 1));
-      throw e;
-    }
+    // Add an expense: the inline "+ Expense" button opens a row in the grid.
+    const add = request.getByRole("button", { name: "Expense" });
+    await add.waitFor({ state: "visible", timeout: 10000 });
+    await add.click({ timeout: 20000 });
     await grid.getByLabel("Description").waitFor({ timeout: 5000 });
     await shot(page, "expense-grid-new-row");
+    // Enter in any field saves (InlineText's contract): Enter in Description with no amount shows the reason by the row.
     await grid.getByLabel("Description").fill("Smoke test line");
+    await grid.getByLabel("Description").press("Enter");
+    check(await request.getByText("Enter an amount above zero.").isVisible(), "an invalid row names what it needs, beside the row");
     await grid.getByLabel("Amount").fill("25");
     await grid.getByLabel("Amount").press("Enter");
     await page.waitForTimeout(500);
@@ -118,6 +105,14 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(gridRows >= 4, `the new row saved into the grid (${gridRows} rows)`);
     check(await request.getByText("Smoke test line").first().isVisible(), "the logged expense shows in the grid");
     await shot(page, "expense-grid-saved");
+    // Clicking a row opens it for editing; Escape cancels and keeps focus on the row.
+    await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().click();
+    check(await grid.getByLabel("Description").isVisible(), "clicking a row opens it for editing");
+    await grid.getByLabel("Description").press("Escape");
+    check(await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().isVisible(), "Escape closes the row");
+    // A phone-width shot: the grid scrolls horizontally inside the modal.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "expense-grid-390");
     // 6. Nothing threw while the app ran.
     check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));
   } finally {
