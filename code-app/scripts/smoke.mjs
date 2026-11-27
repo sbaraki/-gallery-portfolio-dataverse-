@@ -89,7 +89,15 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(gridRows >= 3, `expense grid renders its header and seeded lines (${gridRows} rows)`);
     await shot(page, "expense-grid");
     // Add expense: the new row opens in the grid, Enter saves it, and the next row opens for the following one.
-    await request.getByRole("button", { name: "Add expense" }).click();
+    const add = request.getByRole("button", { name: "Add expense" });
+    try {
+      await add.waitFor({ state: "visible", timeout: 10000 });
+      await add.scrollIntoViewIfNeeded({ timeout: 10000 });
+      await add.click({ timeout: 20000 });
+    } catch (e) {
+      await shot(page, "expense-grid-click-failed");
+      throw e;
+    }
     await grid.getByLabel("Description").waitFor({ timeout: 5000 });
     await shot(page, "expense-grid-new-row");
     await grid.getByLabel("Description").fill("Smoke test line");
