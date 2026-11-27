@@ -581,6 +581,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.40.0 True",
       "notes": "Assignment email: plain copy (Hi/You have a new assignment/gate, type, project/due); button opens the record modal via query+hash deep link"
+    },
+    {
+      "date": "2026-11-26",
+      "solution": "dataversepmo",
+      "version": "1.0.41.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "3722973",
+      "package": "alm/out/dataversepmo_1_0_41_0_managed.zip",
+      "sha256": "e60e68611070c7feabe89f15acfdf2b66b6e0c36307852f833c42f93d238b8c0",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.41.0 True",
+      "notes": "Roadmap polish: collapsed lane phase segments carry a hover title"
     }
   ]
 }
