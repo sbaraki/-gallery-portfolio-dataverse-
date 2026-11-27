@@ -118,4 +118,4 @@ vite.stderr.on("data", (d) => { viteLog += d; });
   process.exit(failures.length ? 1 : 0);
 }
 
-main().catch((e) => { console.error("SMOKE ERROR " + (e && e.message ? e.message : e)); process.exit(1); });
+main().catch((e) => { console.error("SMOKE ERROR " + ((e && e.message ? e.message : String(e)))); process.exit(1); });
