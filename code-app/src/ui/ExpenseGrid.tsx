@@ -18,7 +18,10 @@ import { tempId } from "../data/store.ts";
 
 type Draft = { line?: ExpenseLine; fresh: boolean; name: string; amount: string; date: string; vendor: string; reference: string };
 
-const HEAD = ["Date", "Description", "Vendor", "Invoice", "Amount", ""];
+const HEAD: { t: string; c?: string }[] = [
+  { t: "Date", c: "gp-explog-c-date" }, { t: "Description" }, { t: "Vendor" }, { t: "Invoice" },
+  { t: "Amount", c: "gp-explog-c-amount gp-num" }, { t: "", c: "gp-explog-actions" },
+];
 
 export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, onRemove }: {
   ctx: Ctx; expense: Expense; log: { lines: ExpenseLine[]; spent: number; left: number; over: boolean }; canLog: boolean; isAdmin: boolean;
@@ -125,7 +128,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
       </div>
       <Table size="small" className="gp-explog-table" aria-label={`Expenses for ${expense.name}`}>
         <TableHeader>
-          <TableRow>{HEAD.map((h) => <TableHeaderCell key={h}>{h}</TableHeaderCell>)}</TableRow>
+          <TableRow>{HEAD.map((h) => <TableHeaderCell key={h.t} className={h.c}>{h.t}</TableHeaderCell>)}</TableRow>
         </TableHeader>
         <TableBody>
           {lines.map((l, i) => (

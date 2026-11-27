@@ -803,8 +803,11 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-explog-strip { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
 .gp-explog-strip .gp-meter { flex: 1; min-width: 80px; }
 .gp-explog-total { font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
-.gp-explog-total.is-over { color: var(--colorPaletteRedForeground1); }
+.gp-explog-total.is-over { color: var(--gp-bad); }
 .gp-explog-strip .gp-add-inline { flex: none; }
+/* The log's meter says what the request row's meter-line says: spent against its commitment (green ok, red over). */
+.gp-explog-strip .gp-meter .gp-meter-committed { background: var(--gp-done); }
+.gp-explog-strip .gp-meter.is-ok .gp-meter-committed { background: var(--gp-ok); opacity: .8; }
 .gp-explog-table { width: 100%; table-layout: fixed; }
 .gp-explog-table .gp-explog-c-date { width: 118px; }
 .gp-explog-table .gp-explog-c-amount { width: 108px; }
@@ -832,7 +835,7 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 @keyframes gp-row-saved { from { background: var(--gp-brand-soft, #ebf3fc); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved { animation: none; } }
 /* The validation/failure note belongs to the row it names, not the whole table. */
-.gp-explog-noterow .gp-explog-note { color: var(--colorPaletteRedForeground1); font-size: 12px; padding-top: 2px; padding-bottom: 8px; }
+.gp-explog-noterow .gp-explog-note { color: var(--gp-bad); font-size: 12px; padding-top: 2px; padding-bottom: 8px; }
 .gp-request-line:disabled { cursor: default; }
 .gp-request-line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gp-cell-main { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--gp-text); font-weight: 500; }
@@ -1298,7 +1301,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
     forced-color-adjust: none;
   }
   .gp-theme :focus-visible { outline-color: Highlight !important; }
-  .gp-row.is-selected, .gp-table tr.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
+  .gp-row.is-selected, .gp-table tr.is-selected, .gp-explog-row.is-editing { outline: 2px solid Highlight; outline-offset: -2px; }
   .gp-card.is-selected, .gp-chip.is-selected, .gp-gatebtn.is-selected { border-color: Highlight; outline: 2px solid Highlight; }
   .gp-pill, .gp-stage, .gp-tabcount, .gp-assignee { border: 1px solid CanvasText; }
 }
