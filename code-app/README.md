@@ -14,8 +14,8 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | `src/domain/portfolio.ts` | Rollups per gallery and across the portfolio: totals, decisions due, openings, the approvals queue, RAID alerts. Pure. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
 | `src/domain/{types,choices,dates}.ts` | Payload types, choice values (the 100000000+ contract), working-day arithmetic. |
-| `src/dataverse.js` | Dataverse adapter: reads the 12 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
-| `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`../app/data/portfolio.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
+| `src/dataverse.ts` | Dataverse adapter: reads the 12 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
+| `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`src/data/sample-portfolio.json`, generated from `data/seed.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
 | `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
 | `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio[/assignments]`, `#/settings`, with a record open over either screen as `?project=<id>[&tab=plan\|raid\|spending\|team]`, `?gate=`, `?phase=`, `?gallery=`; old `#/project/<id>` links still open), `RoadmapScreen` (timeline, decisions strip), `Records.tsx` (the record modal: project, gate, phase, gallery; Back trail; decision dialog), `ProjectScreen` (the project's body and tabs), `PortfolioScreen` + `Assignments.tsx`, `forms.tsx` (RAID, request and expense forms; approval dialogs), `Modal.tsx` (the record and form modal shells), `InlineEdit.tsx` (typing in place), styles. |
 
@@ -27,6 +27,7 @@ npm install        # once
 npm run dev        # http://127.0.0.1:3000 — sample data, hot reload
 npm test           # node --test: stage-gate rules + Dataverse mapping (+ dist layout once built)
 npm run build      # tsc + vite build -> dist/ (power.config.json buildPath)
+npm run smoke      # Playwright over the built app on loopback (npx playwright install chromium once)
 npm run push       # build + `pa app push`: updates the existing DEV app in place (already in dataversepmo)
 npm run push:first # first publish only: also adds the app to the dataversepmo solution (--solution-id)
 ```

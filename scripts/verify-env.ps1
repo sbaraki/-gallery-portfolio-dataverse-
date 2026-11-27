@@ -185,7 +185,7 @@ foreach ($kv in $expected.GetEnumerator()) {
 
 Write-Host ""
 if ($failures -eq 0) {
-  Write-Host "ALL CHECKS PASS — schema and seed verified. Next: code app quickstart (docs/code-app-quickstart.md), then the standalone Gantt app (app/)." -ForegroundColor Green
+  Write-Host "ALL CHECKS PASS — schema and seed verified. Next: code app quickstart (docs/code-app-quickstart.md)." -ForegroundColor Green
 } else {
   Write-Host "$failures CHECK(S) FAILED — re-run .\scripts\deploy-schema.ps1 and .\scripts\seed-data.ps1, then verify again." -ForegroundColor Red
 }

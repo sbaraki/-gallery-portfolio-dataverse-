@@ -9,6 +9,16 @@ import { useEffect, useId, useState, type KeyboardEvent } from "react";
 const drafts = new Set<string>();
 export const hasDrafts = () => drafts.size > 0;
 
+/** An in-place editor outside InlineText (the expense grid's row) registers itself the same way, so closing
+ *  the window around it asks "Discard what you typed?" too. */
+export function useInPlaceDraft(active: boolean): void {
+  const id = useId();
+  useEffect(() => {
+    if (active) drafts.add(id); else drafts.delete(id);
+    return () => { drafts.delete(id); };
+  }, [active, id]);
+}
+
 export function InlineText({ initial = "", label, showLabel, placeholder, saveLabel = "Save", hint, multiline, optional, clearOnSave, onSave, onCancel }: {
   initial?: string;
   /** What the field is for: read aloud always, shown when showLabel is set. */

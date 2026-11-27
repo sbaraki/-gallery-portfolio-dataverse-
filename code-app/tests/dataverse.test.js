@@ -4,13 +4,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, storedFileName, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.js";
-import { normalizeData, validateData, buildRows } from "../../app/src/model.js";
+import { DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, storedFileName, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.ts";
+import { normalizePortfolio } from "../src/domain/types.ts";
 
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 const seed = read("../../data/seed.json");
 const model = read("../../schema/model.json");
-const portfolio = read("../../app/data/portfolio.json");
+const portfolio = read("../src/data/sample-portfolio.json");
 /** Columns Dataverse keeps on every row; read for conflict checks, never written. */
 const SYSTEM_COLUMNS = new Set(["modifiedon", "createdon"]);
 
@@ -72,17 +72,17 @@ test("data sources match power.config.json databaseReferences", () => {
   const ds = cfg.databaseReferences["default.cds"].dataSources;
   for (const t of Object.keys(DATA_SOURCES_INFO)) assert.ok(ds[t], t + " not wired in power.config.json (npm run wire)");
   // Dataverse stays native: the shared_commondataservice connector here left the player's consent Allow button
-  // disabled (2026-11-18). The only connector is Office 365 Outlook, for approval emails (docs/backlog.md 0.1).
+  // disabled (2026-11-18). The only connector is Office 365 Outlook, for approval emails .
   const apis = Object.values(cfg.connectionReferences ?? {}).map((r) => r.id);
   assert.deepEqual(apis, ["/providers/Microsoft.PowerApps/apis/shared_office365"], "only the Outlook connector is referenced");
 });
 
-test("seed rows shaped like Dataverse map to the same portfolio as app/data/portfolio.json", async () => {
+test("seed rows shaped like Dataverse map to the same portfolio as src/data/sample-portfolio.json", async () => {
   const { out, guid } = seedAsDataverse();
   const client = fakeClient(out);
   const data = await loadPortfolio(client);
   assert.equal(data.dropped, 0);
-  const valid = validateData(normalizeData(data));
+  const valid = normalizePortfolio(data);
   for (const k of Object.keys(QUERIES)) assert.equal((valid[k] ?? data[k]).length, (portfolio[k] ?? []).length, k); // the seed has no templates: planners make their own
   const expRaid = portfolio.raidItems.find((r) => r.details);
   const gotRaid = valid.raidItems.find((r) => r.id === guid.get(expRaid.id));
@@ -104,7 +104,6 @@ test("seed rows shaped like Dataverse map to the same portfolio as app/data/port
   for (const f of ["name", "label", "due", "status", "readiness", "decision", "forum"]) assert.equal(gotGate[f], expGate[f], "gate." + f);
   const expPrj = portfolio.projects.find((p) => p.budget !== undefined);
   assert.equal(valid.projects.find((x) => x.id === byTag(expPrj.id)).budget, expPrj.budget);
-  assert.ok(buildRows(valid, new Set()).length > 0);
   // Stage-gate tables: phases belong to projects, gates carry their phase, criteria and the decision trail.
   const gate408 = data.gates.find((x) => x.id === byTag("gate-408-g3"));
   assert.ok(gate408, "gates now hang off the project");
@@ -152,12 +151,9 @@ test("drops orphans, not undated gates: a dateless gate on a live project is kep
   assert.equal(data.gates[0].due, undefined);
   assert.equal(data.dropped, 2); // the orphan gallery and the orphan gate
   assert.equal(data.locations[0].id, "l1", "GUIDs are lower-cased so lookups match");
-  // The adapter keeps the undated row; the shared Gantt validator still requires dates for its
-  // timeline markers, so it names exactly that gate — the boundary between the two contracts.
-  assert.throws(() => validateData(normalizeData(data)), /gate x1: missing due date/);
-  const dated = normalizeData(data);
-  dated.gates = dated.gates.filter((g) => g.due);
-  validateData(dated);
+  // The adapter keeps the undated row: it is a decision waiting for its date, and the app asks for one.
+  const norm = normalizePortfolio(data);
+  assert.ok(norm.gates.some((g) => g.id === "x1" && g.due === undefined));
 });
 
 test("errors name the table and explain access problems", async () => {

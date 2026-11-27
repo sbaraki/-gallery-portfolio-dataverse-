@@ -1,4 +1,4 @@
-/* Stage-gate rules against the seeded portfolio (app/data/portfolio.json) and small hand-built cases.
+/* Stage-gate rules against the seeded portfolio (src/data/sample-portfolio.json) and small hand-built cases.
  * The programme belongs to the project: a site's gallery hosts exhibitions, each with the canonical phases.
  * node --test runs .ts directly (Node 22+ type stripping). */
 import test from "node:test";
@@ -13,7 +13,7 @@ import {
 } from "../src/domain/stageGate.ts";
 
 const TODAY = "2026-11-18";
-const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
 const ix = indexPortfolio(data);
 const project = (id: string) => data.projects.find((p) => p.id === id)!;
 const plan = (id: string) => planProject(project(id), ix, TODAY);
@@ -397,7 +397,7 @@ test("a gate on the post-run deinstall phase never threatens the opening", () =>
   const p205 = plan("prj-205"); // open exhibition: Gate 1..Gate 4 all passed, run live, deinstall ungated
   assert.equal(p205.opening!.atRisk, false);
   const withDeinstallGate = normalizePortfolio({
-    ...JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")),
+    ...JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")),
     gates: [
       ...data.gates.filter((g) => g.projectId !== "prj-205"),
       ...data.gates.filter((g) => g.projectId === "prj-205"),
@@ -412,7 +412,7 @@ test("a gate on the post-run deinstall phase never threatens the opening", () =>
     p5.phases[4], "the deinstall gate sits on the deinstall phase");
   // A stray (undated-phaseId) gate re-seats onto the free deinstall phase and still can't threaten the opening.
   const withStray = normalizePortfolio({
-    ...JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")),
+    ...JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")),
     gates: [
       ...data.gates.filter((g) => g.projectId !== "prj-205"),
       ...data.gates.filter((g) => g.projectId === "prj-205"),

@@ -8,7 +8,7 @@ import { PhaseType, ProjectType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-18";
-const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
 
 // makeScale(["2026-11-01", "2026-12-15"]) pads into 2026-10-01 → 2027-02-01 (the 120-day floor is not hit).
 const scale = (z: Zoom) => makeScale(["2026-11-01", "2026-12-15"], z);

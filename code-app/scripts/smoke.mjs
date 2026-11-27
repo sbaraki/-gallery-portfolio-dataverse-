@@ -1,0 +1,126 @@
+/* Smoke test of the BUILT app (vite preview, sample data, loopback only): the screens that must work after any
+ * release. Run: node scripts/smoke.mjs   (from code-app/, after `npm run build`; scripts/check.mjs runs it in full mode).
+ * CI installs the browser (`.github/workflows/check.yml`); locally run `npx playwright install chromium` once.
+ * No network beyond 127.0.0.1; closes itself. Each check names the thing it protects. */
+
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const here = dirname(fileURLToPath(import.meta.url)); // code-app/scripts — works from any cwd
+
+const PORT = 3900 + (process.pid % 100);
+const BASE = `http://127.0.0.1:${PORT}`;
+// Set GP_SMOKE_SHOTS=<dir> to save screenshots there (CI uploads them as artifacts).
+const shots = process.env.GP_SMOKE_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
+
+const failures = [];
+const check = (ok, what) => {
+  console.log((ok ? "PASS  " : "FAIL  ") + what);
+  if (!ok) failures.push(what);
+};
+
+async function main() {
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch (e) {
+    console.log(`SMOKE SKIPPED — no local browser (${String(e && e.message ? e.message.split("\n")[0] : e)}). Run \`npx playwright install chromium\` to run it here; CI runs it either way.`);
+    process.exit(0);
+  }
+  const vite = spawn(process.execPath, [join(here, "..", "node_modules", "vite", "bin", "vite.js"), "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: join(here, ".."), stdio: ["ignore", "pipe", "pipe"] });
+let viteLog = "";
+vite.stdout.on("data", (d) => { viteLog += d; });
+vite.stderr.on("data", (d) => { viteLog += d; });
+  try {
+    let up = false;
+    for (let i = 0; i < 400 && !up; i++) { // up to a minute: cold runners are slow
+      try { up = (await fetch(BASE + "/")).ok; } catch { await delay(150); }
+    }
+    if (!up) throw new Error(`vite preview did not start on ${BASE}${viteLog ? "\n" + viteLog.split("\n").slice(-6).join("\n") : ""}`);
+
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+
+    // 1. The roadmap loads with the sample portfolio: the grid and its gallery lanes.
+    await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 20000 });
+    const rows = await page.locator("[role=row]").count();
+    check(rows > 10, `roadmap grid renders (${rows} rows)`);
+    check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
+
+    // 2. A project opens from a deep link: the record modal over the roadmap, with its tabs.
+    await page.goto(`${BASE}/?project=prj-408`, { waitUntil: "networkidle" });
+    const project = page.getByRole("dialog").first();
+    await project.waitFor({ timeout: 20000 });
+    for (const tab of ["Plan", "RAID", "Spending", "Team"]) {
+      check(await page.getByRole("tab", { name: new RegExp(tab) }).first().isVisible(), `project modal: ${tab} tab`);
+    }
+
+    // 3. A gate opens from a deep link: requirements, the decision trail, its actions.
+    await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
+    const gate = page.getByRole("dialog").first();
+    await gate.waitFor({ timeout: 20000 });
+    const gateText = await gate.innerText();
+    check(/Requirements/.test(gateText), "gate modal shows its requirements");
+    check(/Decisions/.test(gateText), "gate modal shows the decision trail");
+    check(/Edit gate/.test(gateText), "gate modal offers its actions");
+
+    // 4. The portfolio tab: rollups render over the same data.
+    await page.goto(`${BASE}/#/?`, { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: "Portfolio" }).click();
+    await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
+    await page.waitForLoadState("networkidle");
+    check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
+
+    // 5. The expense log grid: an approved request's lines, editable in place (sample data: ex-408m-case).
+    await page.goto(`${BASE}/?project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
+    const request = page.getByRole("dialog").first();
+    await request.waitFor({ timeout: 20000 });
+    const grid = request.getByRole("table");
+    await grid.waitFor({ timeout: 10000 });
+    let gridRows = await grid.getByRole("row").count();
+    check(gridRows >= 3, `expense grid renders its header and seeded lines (${gridRows} rows)`);
+    await shot(page, "expense-grid");
+    // Add an expense: the inline "+ Expense" button opens a row in the grid.
+    const add = request.getByRole("button", { name: "Expense" });
+    await add.waitFor({ state: "visible", timeout: 10000 });
+    await add.click({ timeout: 20000 });
+    await grid.getByLabel("Description").waitFor({ timeout: 5000 });
+    await shot(page, "expense-grid-new-row");
+    // Enter in any field saves (InlineText's contract): Enter in Description with no amount shows the reason by the row.
+    await grid.getByLabel("Description").fill("Smoke test line");
+    await grid.getByLabel("Description").press("Enter");
+    check(await request.getByText("Enter an amount above zero.").isVisible(), "an invalid row names what it needs, beside the row");
+    await grid.getByLabel("Amount").fill("25");
+    await grid.getByLabel("Amount").press("Enter");
+    await page.waitForTimeout(500);
+    gridRows = await grid.getByRole("row").count();
+    check(gridRows >= 4, `the new row saved into the grid (${gridRows} rows)`);
+    check(await request.getByText("Smoke test line").first().isVisible(), "the logged expense shows in the grid");
+    await shot(page, "expense-grid-saved");
+    // Clicking a row opens it for editing; Escape cancels and keeps focus on the row.
+    await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().click();
+    check(await grid.getByLabel("Description").isVisible(), "clicking a row opens it for editing");
+    await grid.getByLabel("Description").press("Escape");
+    check(await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().isVisible(), "Escape closes the row");
+    // A phone-width shot: the grid scrolls horizontally inside the modal.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "expense-grid-390");
+    // 6. Nothing threw while the app ran.
+    check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));
+  } finally {
+    vite.kill("SIGKILL");
+    await browser.close().catch(() => {});
+  }
+  console.log(failures.length ? `\n${failures.length} SMOKE CHECK(S) FAILED` : "\nALL SMOKE CHECKS PASS");
+  process.exit(failures.length ? 1 : 0);
+}
+
+main().catch((e) => { console.error("SMOKE ERROR " + ((e && e.message ? e.message : String(e)))); process.exit(1); });

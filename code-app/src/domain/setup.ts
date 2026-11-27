@@ -373,7 +373,7 @@ export interface DetailsInput {
   code?: string;
 }
 
-/** The exhibitions SharePoint site: every project's library lives here (docs/backlog.md). */
+/** The exhibitions SharePoint site: every project's library lives here . */
 export const EXHIBITIONS_SITE = "https://abgov.sharepoint.com/sites/S500D30-RAMVE";
 
 /** A library address an admin pasted, checked and trimmed to the library itself: the browser address of the library or

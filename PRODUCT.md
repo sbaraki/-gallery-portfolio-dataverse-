@@ -65,9 +65,9 @@ Two things together, neither enough alone:
 
 ## Evidence on Hand
 
-- Seeded sample portfolio: `data/seed.json` → `app/data/portfolio.json` (fictional sites, galleries and projects; it
-  proves structure, not real programme data).
-- Original interface concept: `design/concept.html`; its critique: `docs/design-audit.md`.
+- Seeded sample portfolio: `data/seed.json` → `code-app/src/data/sample-portfolio.json` (fictional sites, galleries
+  and projects; it proves structure, not real programme data).
+- The shipped app itself (what is live in PROD) is the reference interface; its visual system is mapped in `DESIGN.md`.
 - No real users' quotes, usage data or museum branding assets are in the repo; don't invent them.
 
 ## Product Principles
@@ -80,5 +80,5 @@ Two things together, neither enough alone:
 
 ## Accessibility & Inclusion
 
-No product-specific standard has been confirmed yet. The design audit (`docs/design-audit.md`) lists keyboard
-access to the timeline, focus handling, reduced motion and non-colour status as known gaps to keep closing.
+No product-specific standard has been confirmed yet. Keyboard access to the timeline, focus handling, reduced
+motion and non-colour status remain known gaps to keep closing (the built app is the reference).

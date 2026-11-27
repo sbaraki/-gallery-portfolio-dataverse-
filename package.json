@@ -2,7 +2,7 @@
   "name": "gallery-portfolio-dataverse",
   "version": "0.1.0",
   "private": true,
-  "description": "Gallery Portfolio: standalone Gantt roadmap app (app/) plus the Dataverse model-driven track (schema/, pcf/, docs/). Agent entry point: AGENTS.md.",
+  "description": "Gallery Portfolio: the Exhibitions Roadmap Power Apps code app over the Dataverse schema (schema/, code-app/, docs/). Agent entry point: AGENTS.md.",
   "scripts": {
     "check": "node scripts/check.mjs",
     "test": "node scripts/check.mjs --quick"

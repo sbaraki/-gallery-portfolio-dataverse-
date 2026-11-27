@@ -2,7 +2,7 @@
  * refusal to overwrite a colleague's newer change. A fake SDK client; no network. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ADMIN_PROBE, QUERIES, TABLES, createDataverseAdapter, isAccessDenied, loadPortfolio, probeRole, toPortfolio } from "../src/dataverse.js";
+import { ADMIN_PROBE, QUERIES, TABLES, createDataverseAdapter, isAccessDenied, loadPortfolio, probeRole, toPortfolio } from "../src/dataverse.ts";
 import { pruneUndo, staleRows } from "../src/data/store.ts";
 
 const noSleep = async () => {};

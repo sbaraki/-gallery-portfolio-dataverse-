@@ -795,6 +795,44 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-request-line { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--gp-text); cursor: pointer; }
 .gp-request-line:hover:not(:disabled) { background: var(--gp-hover); }
 .gp-request-line:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+
+/* The expense log grid: a request's lines, editable in place (ui/ExpenseGrid.tsx). Named gp-explog:
+   .gp-grid is the Timeline's chart overlay (absolute, pointer-events: none) — never reuse it. */
+.gp-explog { margin: 2px 0; overflow-x: auto; }
+/* One strip says the whole story: how much of the request is spent, what is left, and the way to add. */
+.gp-explog-strip { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
+.gp-explog-strip .gp-meter { flex: 1; min-width: 80px; }
+.gp-explog-total { font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
+.gp-explog-total.is-over { color: var(--colorPaletteRedForeground1); }
+.gp-explog-strip .gp-add-inline { flex: none; }
+.gp-explog-table { width: 100%; table-layout: fixed; }
+.gp-explog-table .gp-explog-c-date { width: 118px; }
+.gp-explog-table .gp-explog-c-amount { width: 108px; }
+.gp-explog-table th:nth-child(3) { width: 22%; }
+.gp-explog-table th:nth-child(4) { width: 17%; }
+.gp-explog-table .gp-explog-c-amount input { text-align: right; }
+.gp-explog-table .gp-explog-c-amount .fui-Input__contentBefore { align-self: center; }
+.gp-explog-table .fui-TableCell, .gp-explog-table .fui-TableHeaderCell { padding-block: 3px; padding-inline: 8px; }
+.gp-explog-table .gp-explog-actions { width: 1%; text-align: right; white-space: nowrap; }
+.gp-explog-row .gp-explog-actions .fui-Button { opacity: 0; transition: opacity 120ms; }
+.gp-explog-row:hover .gp-explog-actions .fui-Button, .gp-explog-row:focus-within .gp-explog-actions .fui-Button, .gp-explog-row:focus-visible .gp-explog-actions .fui-Button { opacity: 1; }
+.gp-explog-row .gp-explog-actions .fui-Button:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .gp-explog-row .gp-explog-actions .fui-Button { opacity: 1; } }
+.gp-explog-table .gp-explog-actions .fui-Button { padding: 2px; }
+.gp-explog-table .fui-TableCell input { width: 100%; }
+.gp-explog-table .gp-explog-muted { color: var(--gp-muted); overflow-wrap: anywhere; }
+.gp-explog-table .gp-num { text-align: right; }
+/* A row you can open: hover and the pointer say so (the old list's affordance, kept). */
+.gp-explog-row.is-editable { cursor: pointer; }
+.gp-explog-row.is-editable:hover { background: var(--gp-hover); }
+.gp-explog-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+/* The row being edited sits a tone up; the row that just landed settles back with a brief wash. */
+.gp-explog-row.is-editing { background: var(--gp-hover); }
+.gp-explog-row.is-saved { animation: gp-row-saved 1.6s ease-out; }
+@keyframes gp-row-saved { from { background: var(--gp-brand-soft, #ebf3fc); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved { animation: none; } }
+/* The validation/failure note belongs to the row it names, not the whole table. */
+.gp-explog-noterow .gp-explog-note { color: var(--colorPaletteRedForeground1); font-size: 12px; padding-top: 2px; padding-bottom: 8px; }
 .gp-request-line:disabled { cursor: default; }
 .gp-request-line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gp-cell-main { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--gp-text); font-weight: 500; }

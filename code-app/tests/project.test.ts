@@ -11,7 +11,7 @@ import {
 import { rollup } from "../src/domain/portfolio.ts";
 
 const TODAY = "2026-11-18";
-const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
 const project = (id: string) => data.projects.find((p) => p.id === id)!;
 const id = () => "new-1";
 

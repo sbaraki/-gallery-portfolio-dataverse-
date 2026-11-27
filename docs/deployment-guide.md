@@ -105,12 +105,6 @@ After deploy + seed, run the step-by-step verifier (one PASS/FAIL per check; exi
 
 It checks: transport (bridge or CLI), active auth profile, environment reachability (WhoAmI, optionally pinned to an expected OrganizationId), publisher `muse`, the `dataverse-pmo` solution and its component count, all 13 tables, all 12 choices with option counts, and per-table seed record counts against `data/seed.json`. Tables/choices are read from `schema/model.json`, so the checks stay correct as the model evolves.
 
-For the standalone Gantt app, verify a deployment with:
-
-```bash
-node app/scripts/verify-app.mjs http://localhost:8080     # or your deployed app URL
-```
-
 ## Verify in the maker portal
 
 1. Sign in to [make.powerapps.com](https://make.powerapps.com), select the DEV environment (bottom right).

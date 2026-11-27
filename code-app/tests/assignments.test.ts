@@ -8,7 +8,7 @@ import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-25";
-const seed = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+const seed = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
 const plan = (d: Portfolio) => { const ix = indexPortfolio(d); return d.projects.map((p) => planProject(p, ix, TODAY)); };
 const all = (d: Portfolio) => assignments(d, plan(d), TODAY);
 

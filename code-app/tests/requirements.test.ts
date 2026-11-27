@@ -13,7 +13,7 @@ import { projectsTouched } from "../src/domain/access.ts";
 import { normalizePortfolio, type AcceptanceCriterion, type Gate, type GateRequirement } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-25";
-const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
 let n = 0;
 const newId = (p: string) => `${p}-r${n++}`;
 const must = (o: Outcome): Changes => { assert.ok(o.ok, o.ok ? "" : o.reason); return o as Changes; };

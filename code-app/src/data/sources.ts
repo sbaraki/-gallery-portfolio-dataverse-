@@ -1,13 +1,13 @@
 /**
  * Where the data comes from:
  * - inside the Power Apps player (framed): live Dataverse through the Power Apps SDK, as the signed-in user;
- * - opened directly (vite dev / preview): the seeded sample (app/data/portfolio.json) with edits kept in this browser.
+ * - opened directly (vite dev / preview): the seeded sample (src/data/sample-portfolio.json) with edits kept in this browser.
  * Override with ?source=dataverse or ?source=sample.
  */
-import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.js";
+import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.ts";
 import { dataSourcesInfo as connectorSourcesInfo } from "../../.power/schemas/appschemas/dataSourcesInfo";
 import type { Me, Role } from "../domain/access.ts";
-import samplePortfolio from "../../../app/data/portfolio.json";
+import samplePortfolio from "./sample-portfolio.json";
 import { COLLECTIONS, normalizePortfolio, type Portfolio, type User } from "../domain/types.ts";
 import { SETTING } from "../domain/emailApproval.ts";
 import { sampleMailbox } from "./sampleMail.ts";

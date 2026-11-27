@@ -119,7 +119,7 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
 | muse_forum | String (200) | Approver (shown as "Approver" in the app) |
 | muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
-| muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`app/scripts/from-seed.mjs` synthesizes it from criterion rows for the legacy app) |
+| muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`code-app/scripts/from-seed.mjs` synthesizes the summary line for the sample data) |
 
 ### muse_gatecriterion — a gate requirement (a deliverable)
 Shown as **Gate requirement**; the table name predates requirements having criteria and is kept (renaming a deployed
@@ -201,7 +201,7 @@ templates (requirements as plain strings) still read.
 
 ### muse_expense — a spend request against a project budget
 
-Fields follow the museum's approval template (docs/backlog.md): TITLE, TOTAL COST, PAYMENT METHOD, SOURCE OF FUNDS,
+Fields follow the museum's approval template: TITLE, TOTAL COST, PAYMENT METHOD, SOURCE OF FUNDS,
 RATIONALE, OWNER, CATEGORY. Payment method, owner and category are required on **new** requests by the app
 (`saveExpense`); Dataverse keeps them optional so older rows load. Source of funds is optional: it often arrives after
 approval, and it can be added or changed at any stage, approved included (`setSourceOfFunds`).
@@ -245,7 +245,7 @@ approval, and it can be added or changed at any stage, approved included (`setSo
 The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, saved on the request,
 and emailed from the approver to the shared mailbox (`code-app/src/ui/approval.ts`). Anyone who can see the request can
 download it. The app reads every approval column as optional: an environment whose schema
-predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.js`).
+predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.ts`).
 
 **Emailed route** (when an EO address is set; [app strategy](app-strategy.md#spending-approval-pm-vets-eo-approves-by-email-decided-2026-11-21)):
 the PM sends the request to the EO by email, the EO replies in Outlook, and the PM records the approval from that
@@ -360,7 +360,30 @@ All choice values start at 100000000 (the safe custom range, above Microsoft's r
 - **The budget card and approval flow** became `muse_budgetapproved` on the project plus `muse_expense` (status, approval step and the logged decision on `muse_decisiondate`/`muse_decisionby`) and `muse_expenseline` for the team's expenses against an approved request.
 - **User lookups** (gate owner, RAID owner, requested by) are optional systemuser references, NoCascade, so staff changes never disturb delivery records.
 
-## Deliberate exclusions (MVP)
+## Rollup and calculated columns (reporting)
 
-- No rollup columns yet (gallery progress could aggregate its projects).
+The Web API cannot create rollup or calculated columns (no such metadata types — the maker portal sets
+their `SourceType`), so these four are **created by hand in the DEV maker portal, inside the
+`dataverse-pmo` solution**, and travel to PROD inside the managed export. `schema/model.json` carries
+them (`"manual": true`) so the deploy script *reports* them — `MANUAL …` when missing, `SKIP` when
+present — and never fails. The definitions are the reporting contract; the app computes the same
+figures live (given below), so a report and the app can differ only inside a rollup refresh window.
+
+| Column | Table | Kind | Definition (maker portal wording) | App's live twin |
+|---|---|---|---|---|
+| `muse_approvedtotal` | `muse_project` | Rollup (money) | SUM of `muse_amount` on `muse_expense` (related via `muse_ProjectId`) where `muse_expensestatus` **equals** Approved (100000002) | `budgetOf().committed` (`code-app/src/domain/project.ts`) |
+| `muse_openraidcount` | `muse_project` | Rollup (whole number) | COUNT of `muse_raiditem` (related via `muse_ProjectId`) where `muse_raidstatus` **does not equal** Closed (100000002) | `isOpenRaid` / `raidCounts().open` (`code-app/src/domain/project.ts`) |
+| `muse_baselinevariance` | `muse_project` | Calculated (whole number) | `DiffInDays(muse_end, muse_baselineend)` → finish minus baseline finish; positive is late against baseline | the baseline ghost on the roadmap (planned vs planned-baseline) |
+| `muse_daysuntildue` | `muse_gate` | Calculated (whole number) | `DiffInDays(Now()`, **`muse_scheduledate`**) → due minus today; negative is overdue | `gateTiming` (`code-app/src/domain/stageGate.ts`) |
+
+**Creating them (DEV, once):** make.powerapps.com → Tables → the table → Add column → the kind and
+definition above, data type Money / Whole number, always inside the `dataverse-pmo` solution
+(Tables → the solution's tables, not "All" tables, so the column is a solution component). Then
+`.\scripts\deploy-schema.ps1` reports `SKIP … (present)`, and the next `release.ps1` ships them.
+
+**Refresh:** rollups recalculate on the platform's hourly schedule. Reporting should say so, and can
+force a recalc on demand (`CalculateRollupField`) before a committee pack — see
+[reporting.md](reporting.md).
+
+## Deliberate exclusions (MVP)
 - Security: two roles (EXHIBITIONS ROADMAP ADMIN / MEMBER) from `schema/security.json`; auditing on for every table (`auditAllTables`). See [security.md](security.md).
