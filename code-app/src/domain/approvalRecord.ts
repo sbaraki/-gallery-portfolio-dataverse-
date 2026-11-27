@@ -139,7 +139,7 @@ export function recordText(r: ApprovalRecord): string {
 
 /* ------------------------------------------------------------- the email and the steps after approval */
 
-/** Where approval records go. The same shared mailbox for DEV and PROD (docs/backlog.md); DEV subjects say [DEV]. */
+/** Where approval records go. The same shared mailbox for DEV and PROD ; DEV subjects say [DEV]. */
 export const APPROVALS_INBOX = "ExhibitionsRoadmap@gov.ab.ca";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

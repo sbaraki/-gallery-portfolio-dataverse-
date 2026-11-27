@@ -1,9 +1,9 @@
 # Code app quickstart (command-by-command)
 
 Build the **Exhibitions Roadmap** code app in DEV and associate it with the **`dataversepmo`** solution
-(friendly name "dataverse-pmo"). The UI starts from the standalone Gantt in `app/` — its pure modules
-(`src/model.js`, `src/view.js`, `src/timelineMath.js`) port directly, and `src/app.js` is the DOM layer
-to rewrite as React components. The app source lives in [`code-app/`](../code-app/README.md).
+(friendly name "dataverse-pmo"). The app already exists in DEV and PROD; this guide is the command-by-command
+path to rebuild it in a fresh environment (or republish after a DEV reset). The app source lives in
+[`code-app/`](../code-app/README.md).
 
 ## Prerequisites
 
@@ -17,8 +17,7 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
   fails with `CodeAppOperationNotAllowedInEnvironment`.
 - Node.js 22+
 - Schema deployed and packaged: `.\scripts\deploy-schema.ps1` (see [deployment-guide.md](deployment-guide.md))
-- Licensing: all users have premium licenses, so the Dataverse connector is covered — no per-app plan
-  needed (see [connections-guide.md](connections-guide.md))
+- Licensing: all users have premium licenses, so the Dataverse connector is covered — no per-app plan needed
 
 ## Create the app
 
@@ -70,5 +69,5 @@ to rewrite as React components. The app source lives in [`code-app/`](../code-ap
 
 - If the CLI is blocked by conditional access, the repo scripts use the browser bridge
   (`tools/browser-bridge/`) — but `pac` itself still needs its own auth profile.
-- Keep data access in pure, testable modules (the `app/src/model.js` pattern) so the `node --test`
-  conventions carry over into the code app.
+- Keep data access in pure, testable modules (`code-app/src/domain/`) so the `node --test`
+  conventions carry over.

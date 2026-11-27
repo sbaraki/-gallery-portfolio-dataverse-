@@ -1,7 +1,8 @@
-/* Regenerates app/data/portfolio.json from the repo's data/seed.json (single source of truth).
- * Run: node scripts/from-seed.mjs   (from app/) — or: npm run seed */
+/* Regenerates code-app/src/data/sample-portfolio.json from the repo's data/seed.json (single source of
+ * truth) — the sample data the app uses when opened outside the Power Apps player.
+ * Run: node scripts/from-seed.mjs   (from code-app/) — or: npm run sample */
 
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -142,18 +143,18 @@ const galIds = new Set(out.galleries.map((g) => g.id));
 const prjIds = new Set(out.projects.map((p) => p.id));
 const problems = [];
 
-// The legacy app edits the exit criteria as a memo; the seed keeps them as records.
-// Fill each gate's criteriaNote from its structured criteria in sequence order.
+// Fill each gate's criteriaNote summary from its structured criteria in sequence order, as the sample seed
+// keeps the criteria as records and the app also shows the one-line summary.
 const critState = (st) => (st === 100000001 ? "pass" : st === 100000002 ? "fail" : "pending");
 for (const g of out.gates) {
   const items = out.gateCriteria.filter((c) => c.gateId === g.id)
     .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
   if (items.length && !g.criteriaNote) {
     g.criteriaNote = items.map((it) => {
-      const text = it.name.replace(/\s+·\s+/g, " - ").replace(/[()]/g, "");
-      const ev = it.evidence ? ", " + it.evidence.replace(/[()]/g, "").replace(/\s+·\s+/g, " - ") : "";
+      const text = it.name.replace(/\s+\u00b7\s+/g, " - ").replace(/[()]/g, "");
+      const ev = it.evidence ? ", " + it.evidence.replace(/[()]/g, "").replace(/\s+\u00b7\s+/g, " - ") : "";
       return text + " (" + critState(it.status) + ev + ")";
-    }).join(" · ");
+    }).join(" \u00b7 ");
   }
 }
 for (const g of out.galleries) if (!locIds.has(g.locationId)) problems.push("gallery " + g.id + " -> unknown location " + g.locationId);
@@ -175,9 +176,7 @@ if (problems.length) {
   process.exit(1);
 }
 
-const dataDir = join(here, "..", "data");
-mkdirSync(dataDir, { recursive: true });
-const target = join(dataDir, "portfolio.json");
+const target = join(here, "..", "src", "data", "sample-portfolio.json");
 writeFileSync(target, JSON.stringify(out, null, 2) + "\n");
 console.log(
   "wrote " + target + ": " + out.locations.length + " locations, " + out.galleries.length +

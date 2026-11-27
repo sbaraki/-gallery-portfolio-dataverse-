@@ -83,7 +83,7 @@ export const TABLES = {
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], ownerId: ["muse_SpendOwner", null, "keep"], requestedById: ["muse_RequestedBy", null, "keep"], approvedById: ["muse_ApprovedBy", null, "keep"] },
     /** When the row was created: the day the request was first submitted, for the approval record. */
     created: "submittedOn",
-    // The approval template's columns (docs/backlog.md 1.2): an environment whose schema predates them still loads.
+    // The approval template's columns : an environment whose schema predates them still loads.
     optional: ["paymentMethod", "sourceOfFunds", "approvedOn", "budgetReference", "decisionNote", "approvalCc", "recordStatus", "recordSentAt", "ownerId", "requestedById", "approvedById", "fiscalYear",
       "sentToEoAt", "eoReplyId", "recordedBy", "reference", "eoReplyAt", "eoReplyFrom", "eoReplyText"] },
   expenseLines: { entity: "muse_expenseline", set: "muse_expenselines", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled line)",

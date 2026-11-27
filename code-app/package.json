@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test",
+    "sample": "node scripts/from-seed.mjs",
     "wire": "node scripts/wire-dataverse.mjs",
     "serve": "vite preview --host 127.0.0.1 --port 3000 --strictPort",
     "push": "npm run build && npx -y @microsoft/power-apps-cli app push",

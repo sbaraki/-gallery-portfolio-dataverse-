@@ -12,7 +12,7 @@ import {
 import { normalizePortfolio, type PlanTemplate } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-18";
-const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../../app/data/portfolio.json", import.meta.url), "utf8")));
+const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
 let n = 0;
 const newId = (p: string) => `${p}-t${n++}`;
 const must = (o: Outcome): Changes => { assert.ok(o.ok, o.ok ? "" : o.reason); return o as Changes; };

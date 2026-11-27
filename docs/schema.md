@@ -119,7 +119,7 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_decisionby | String (200) | e.g. "Aug 12, 2026 · Exhibitions committee" |
 | muse_forum | String (200) | Approver (shown as "Approver" in the app) |
 | muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
-| muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`app/scripts/from-seed.mjs` synthesizes it from criterion rows for the legacy app) |
+| muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`code-app/scripts/from-seed.mjs` synthesizes the summary line for the sample data) |
 
 ### muse_gatecriterion — a gate requirement (a deliverable)
 Shown as **Gate requirement**; the table name predates requirements having criteria and is kept (renaming a deployed
@@ -201,7 +201,7 @@ templates (requirements as plain strings) still read.
 
 ### muse_expense — a spend request against a project budget
 
-Fields follow the museum's approval template (docs/backlog.md): TITLE, TOTAL COST, PAYMENT METHOD, SOURCE OF FUNDS,
+Fields follow the museum's approval template: TITLE, TOTAL COST, PAYMENT METHOD, SOURCE OF FUNDS,
 RATIONALE, OWNER, CATEGORY. Payment method, owner and category are required on **new** requests by the app
 (`saveExpense`); Dataverse keeps them optional so older rows load. Source of funds is optional: it often arrives after
 approval, and it can be added or changed at any stage, approved included (`setSourceOfFunds`).

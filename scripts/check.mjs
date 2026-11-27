@@ -3,11 +3,10 @@
  *   node scripts/check.mjs           full check
  *   node scripts/check.mjs --quick   tests only
  *
- * Steps (full): app test suite, PCF timeline tests, schema generation matches model.json,
- * app/data/portfolio.json in sync with data/seed.json, and a loopback serve -> verify-app
- * roundtrip. Prints PASS/FAIL per step; exit code = number of failures. */
+ * Steps (full): code-app tests, type-check, Vite build, schema generation matches model.json,
+ * and code-app sample data in sync with data/seed.json. Prints PASS/FAIL per step; exit code = number of failures. */
 
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,13 +32,6 @@ async function step(name, fn) {
 
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 
-await step("app tests (app/, node --test, no deps)", async () => {
-  const r = run(process.execPath, ["--test"], join(root, "app"));
-  assert(r.code === 0, r.out.split("\n").filter((l) => l.startsWith("not ok") || /# fail [1-9]/.test(l)).join(" | ") || "exit " + r.code);
-  const m = r.out.match(/# pass (\d+)/);
-  return m ? m[1] + " passed" : "";
-});
-
 await step("code-app tests (stage-gate rules, Dataverse mapping, paging, errors; dist layout if built)", async () => {
   const r = run(process.execPath, ["--experimental-strip-types", "--test"], join(root, "code-app"));
   assert(r.code === 0, r.out.split("\n").filter((l) => l.startsWith("not ok") || /# fail [1-9]/.test(l)).join(" | ") || "exit " + r.code);
@@ -61,12 +53,6 @@ await step("code-app type-check and Vite build (needs `npm install` in code-app/
   return "types ok, dist built";
 });
 
-await step("pcf timeline tests (pcf/GanttTimeline)", async () => {
-  const r = run(process.execPath, ["--experimental-strip-types", join("pcf", "GanttTimeline", "tests", "timeline.test.ts")], root);
-  assert(r.code === 0 && r.out.includes("ALL PASS"), r.out.trim().split("\n").slice(-3).join(" | "));
-  return "ALL PASS";
-});
-
 if (!quick) {
   await step("schema generation matches schema/model.json", async () => {
     const r = run(process.execPath, [join("scripts", "generate-schema.mjs")], root);
@@ -83,31 +69,12 @@ if (!quick) {
     return ops.length + " operations";
   });
 
-  await step("app/data/portfolio.json in sync with data/seed.json", async () => {
-    const r = run(process.execPath, [join("app", "scripts", "from-seed.mjs")], root);
+  await step("code-app sample data in sync with data/seed.json", async () => {
+    const r = run(process.execPath, [join("code-app", "scripts", "from-seed.mjs")], root);
     assert(r.code === 0, "from-seed exited " + r.code);
-    const d = run("git", ["diff", "--exit-code", "--quiet", "--", "app/data/portfolio.json"], root);
-    assert(d.code === 0, "portfolio.json drifted — run `cd app && npm run seed` and commit the result");
+    const d = run("git", ["diff", "--exit-code", "--quiet", "--", "code-app/src/data/sample-portfolio.json"], root);
+    assert(d.code === 0, "sample-portfolio.json drifted — run `cd code-app && npm run sample` and commit the result");
     return "in sync";
-  });
-
-  await step("app serves on loopback and verify-app passes", async () => {
-    const port = 8300 + (process.pid % 200);
-    const base = "http://127.0.0.1:" + port;
-    const srv = spawn(process.execPath, [join(root, "app", "scripts", "serve.mjs"), String(port)], { stdio: "ignore" });
-    try {
-      const deadline = Date.now() + 10000;
-      let up = false;
-      while (Date.now() < deadline && !up) {
-        try { up = (await fetch(base + "/")).ok; } catch { await new Promise((r) => setTimeout(r, 150)); }
-      }
-      assert(up, "server did not start on " + base);
-      const v = run(process.execPath, [join("app", "scripts", "verify-app.mjs"), base], root);
-      assert(v.code === 0, v.out.split("\n").filter((l) => l.startsWith("FAIL")).join(" | ") || "verify-app exited " + v.code);
-      return "ALL CHECKS PASS";
-    } finally {
-      srv.kill("SIGKILL");
-    }
   });
 }
 

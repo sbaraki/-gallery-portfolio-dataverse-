@@ -1,4 +1,4 @@
-/** The portfolio payload: what src/dataverse.js (live) and app/data/portfolio.json (sample) both produce.
+/** The portfolio payload: what src/dataverse.js (live) and src/data/sample-portfolio.json (sample) both produce.
  *  Dates are ISO days ("2026-11-18"). Choice fields hold the 100000000+ integers from schema/model.json. */
 
 export type ISODay = string;
