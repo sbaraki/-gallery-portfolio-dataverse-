@@ -9,10 +9,29 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { WRITE_MAP, type DataAdapter, type Versions } from "../dataverse.ts";
+import type { LoadDiagnostics } from "../domain/dataHealth.ts";
 import { normalizePortfolio, type Collection, type Portfolio } from "../domain/types.ts";
 import type { Changes, Patch, Removal } from "../domain/stageGate.ts";
 
-export type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; label: string } | { kind: "error"; message: string };
+export type SaveState =
+  | { kind: "idle" }
+  | { kind: "saving" }
+  | { kind: "saved"; label: string }
+  | { kind: "error"; message: string; conflict?: boolean };
+
+const EMPTY_DIAGNOSTICS: LoadDiagnostics = { dropped: 0, missingFields: {}, skippedTables: [] };
+
+export function extractDiagnostics(d: { dropped?: number; missing?: Partial<Record<Collection, Set<string>>>; skippedTables?: Collection[] }): LoadDiagnostics {
+  const missingFields: Partial<Record<Collection, string[]>> = {};
+  for (const [k, set] of Object.entries(d.missing ?? {})) {
+    if (set && set.size) missingFields[k as Collection] = [...set].sort();
+  }
+  return {
+    dropped: d.dropped ?? 0,
+    missingFields,
+    skippedTables: [...(d.skippedTables ?? [])].sort()
+  };
+}
 
 interface Applied { label: string; patches: Patch[]; creates: { collection: Collection; record: Record<string, unknown> }[] }
 /** What undoing an applied change deletes: its created records, children first (they were created parent-first). */
@@ -92,6 +111,9 @@ export function useStore(adapter: DataAdapter) {
   const [data, setData] = useState<Portfolio | undefined>();
   const [loadError, setLoadError] = useState<(Error & { hint?: string }) | undefined>();
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastLoadedAt, setLastLoadedAt] = useState<number>();
+  const [diagnostics, setDiagnostics] = useState<LoadDiagnostics>(EMPTY_DIAGNOSTICS);
   const persistUndo = adapter.kind === "sample" && typeof localStorage !== "undefined";
   const [undoStack, setUndoStack] = useState<Applied[]>(() => (adapter.kind === "sample" ? readPersistedUndo() : []));
   const dataRef = useRef(data);
@@ -118,24 +140,44 @@ export function useStore(adapter: DataAdapter) {
   }, [undoStack, persistUndo]);
 
   /** Load (or reload) everything. A background reload keeps the current screen if it fails. */
-  const load = useCallback(async (background = false) => {
+  const load = useCallback(async (background = false): Promise<{ ok: boolean; message?: string }> => {
     if (!background) setLoadError(undefined);
     const startedAt = changes.current;
     try {
       const d = await adapter.load();
       // A change made while this read was in flight isn't in it: showing it would hide that change until the next
       // refresh. Drop it; the next refresh (or the change's own write) brings the screen up to date.
-      if (background && startedAt !== changes.current) return;
+      if (background && startedAt !== changes.current) return { ok: true };
       const before = versions.current;
       versions.current = d.versions ?? {};
       loadedAt.current = Date.now();
+      setLastLoadedAt(loadedAt.current);
+      setDiagnostics(extractDiagnostics(d));
       if (Object.keys(before).length) setUndoStack((s) => pruneUndo(s, before, versions.current, real));
       put(normalizePortfolio(d as never));
+      return { ok: true };
     } catch (e) {
-      if (background) console.warn("[gallery-portfolio] background refresh failed: " + (e as Error).message);
+      const msg = (e as Error).message;
+      if (background) console.warn("[gallery-portfolio] background refresh failed: " + msg);
       else setLoadError(e as Error);
+      return { ok: false, message: msg };
     }
-  }, [adapter, real]);
+  }, [adapter, real, put]);
+
+  /** Explicit user refresh: waits until no save is in flight and never blanks the visible screen if it fails. */
+  const refresh = useCallback(async (): Promise<{ ok: boolean; message?: string }> => {
+    if (pending.current > 0) return { ok: false, message: "Wait for changes to finish saving." };
+    setRefreshing(true);
+    try {
+      return await load(true);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
+  const dismissError = useCallback(() => {
+    setSave((s) => (s.kind === "error" ? { kind: "idle" } : s));
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -213,6 +255,8 @@ export function useStore(adapter: DataAdapter) {
           created.push({ collection: c.collection, id: String(c.record.id) });
         }
         await restamp([...updated, ...created], removes.map((r) => ({ collection: r.collection, id: real(r.id) })));
+        loadedAt.current = Date.now();
+        setLastLoadedAt(loadedAt.current);
         setSave({ kind: "saved", label });
         onDone(true);
       } catch (e) {
@@ -221,14 +265,14 @@ export function useStore(adapter: DataAdapter) {
           for (const c of created.reverse()) await adapter.remove(c.collection, c.id);
           for (const u of updated.reverse()) await adapter.update(u.collection, u.id, forWrite(u.prev));
         } catch { /* best effort: the error below still tells the user the save failed */ }
-        setSave({ kind: "error", message: (e as Error).message });
+        setSave({ kind: "error", message: (e as Error).message, conflict: e instanceof ConflictError });
         onDone(false);
         if (e instanceof ConflictError) void load(true);
       } finally {
         pending.current--;
       }
     });
-  }, [adapter, real, checkFresh, restamp, load]);
+  }, [adapter, real, checkFresh, restamp, load, put]);
 
   /** Apply an outcome from the rules. Returns false when nothing was applied. `final` changes (an approval whose
    *  record goes out by email) don't join the undo stack; `onDone` hears whether the write reached the server. */
@@ -275,7 +319,7 @@ export function useStore(adapter: DataAdapter) {
     });
   }, [undoStack, write, put]);
 
-  return { data, loadError, load, save, apply, undo, resolveId: real, canUndo: undoStack.length > 0, undoLabel: undoStack[undoStack.length - 1]?.label };
+  return { data, loadError, load, refresh, refreshing, lastLoadedAt, diagnostics, save, dismissError, apply, undo, resolveId: real, canUndo: undoStack.length > 0, undoLabel: undoStack[undoStack.length - 1]?.label };
 }
 
 function rowOf(d: Portfolio, r: Removal): Record<string, unknown> | undefined {
