@@ -297,6 +297,7 @@ export async function listSystemUsers(client, { timeoutMs = 30000, sleep } = {})
 export async function loadPortfolio(client, { timeoutMs = 90000, sleep } = {}) {
   const keys = Object.keys(QUERIES);
   const missing = {};
+  const skippedTables = [];
   const read = (k) => readAll(client, QUERIES[k], { timeoutMs, sleep }).catch((err) => {
     const optional = TABLES[k].optional;
     if (!optional?.length || err.accessDenied) throw err;
@@ -310,10 +311,13 @@ export async function loadPortfolio(client, { timeoutMs = 90000, sleep } = {}) {
   const results = await Promise.all(keys.map((k) => read(k).catch((err) => {
     if (!OPTIONAL_TABLES.has(k)) throw err;
     // Admin-only and not-yet-deployed tables both land here; neither stops the portfolio loading.
-    if (!err.accessDenied) console.warn("[gallery-portfolio] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
+    if (!err.accessDenied) {
+      skippedTables.push(k);
+      console.warn("[gallery-portfolio] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
+    }
     return [];
   })));
-  return Object.assign(toPortfolio(Object.fromEntries(keys.map((k, i) => [k, results[i]]))), { missing });
+  return Object.assign(toPortfolio(Object.fromEntries(keys.map((k, i) => [k, results[i]]))), { missing, skippedTables });
 }
 
 /**

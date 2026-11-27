@@ -1,6 +1,7 @@
 /** What every screen gets from the shell. */
 import type { Source } from "../data/sources.ts";
 import type { SaveState } from "../data/store.ts";
+import type { LoadDiagnostics } from "../domain/dataHealth.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio, User } from "../domain/types.ts";
 import type { Open, Route } from "./route.ts";
@@ -23,6 +24,11 @@ export interface Ctx {
   users: User[];
   source: Source;
   save: SaveState;
+  refreshing: boolean;
+  lastLoadedAt?: number;
+  refresh(): Promise<void>;
+  dismissError(): void;
+  diagnostics: LoadDiagnostics;
   canUndo: boolean;
   undoLabel?: string;
   undo(): void;
@@ -55,4 +61,12 @@ export interface Ctx {
 export interface ApplyOptions { final?: boolean; quiet?: boolean; unchecked?: boolean; onDone?(ok: boolean): void }
 
 export const saveText = (s: SaveState) =>
-  s.kind === "saving" ? "Saving…" : s.kind === "saved" ? "Saved" : s.kind === "error" ? "Not saved" : "";
+  s.kind === "saving" ? "Saving…" : s.kind === "saved" ? "Saved" : s.kind === "error" ? (s.conflict ? "Conflict — refreshed" : "Not saved") : "";
+
+/** Turn a failed save into a banner message without mangling ConflictError's own ending punctuation. */
+export function formatSaveError(s: SaveState): { intent: "error" | "warning"; text: string } | undefined {
+  if (s.kind !== "error") return undefined;
+  if (s.conflict) return { intent: "warning", text: s.message };
+  const trimmed = s.message.replace(/\.+$/, "");
+  return { intent: "error", text: `${trimmed}. The change was undone.` };
+}

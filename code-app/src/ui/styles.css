@@ -1477,3 +1477,32 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-tl.is-compact .gp-row-project .gp-mile { top: 19px; }
 .gp-tl.is-compact .gp-row-project .gp-gatebtn { top: 24px; }
 .gp-tl.is-compact .gp-overrun.is-lane { top: 24px; }
+
+/* ----------------------------------------------------- confidence & sync */
+@keyframes gp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.gp-spin { animation: gp-spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .gp-spin { animation: none; } }
+
+.gp-settings-alert { position: relative; }
+.gp-settings-alert::after {
+  content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gp-warn); border: 1.5px solid var(--gp-surface);
+}
+.gp-save-status { color: var(--gp-muted); white-space: nowrap; }
+.gp-readonly-group { display: inline-flex; align-items: center; gap: 4px; }
+
+.gp-error-modal { padding: 24px; display: flex; justify-content: center; }
+.gp-error-card { width: min(600px, 100%); display: flex; flex-direction: column; gap: 12px; }
+.gp-error-details { background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--gp-text2); }
+.gp-error-details summary { cursor: pointer; font-weight: 600; color: var(--gp-text); }
+.gp-error-actions { margin: 8px 0 4px; }
+.gp-error-details pre { margin: 6px 0 0; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 11px; color: var(--gp-muted); }
+
+.gp-health-ok, .gp-health-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.gp-health-ok { color: var(--gp-ok); }
+.gp-health-head { color: var(--gp-warn-strong); font-weight: 600; }
+.gp-health-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gp-health-list li { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid var(--gp-line-soft); font-size: 13px; }
+.gp-health-list li:first-child { border-top: 0; padding-top: 0; }
+.gp-health-warns { margin: 0; padding-left: 18px; color: var(--gp-text2); font-size: 12px; }
+

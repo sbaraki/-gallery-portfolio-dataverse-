@@ -1,18 +1,21 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, Dropdown, MessageBar, MessageBarBody, Option, ToggleButton, Tooltip
+  Button, Dropdown, Option, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, CalendarStar20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, TextDensity20Regular, ZoomIn20Regular, ZoomOut20Regular
+  Add20Regular, ArrowUndo20Regular, CalendarStar20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Person16Regular, TextDensity20Regular, ZoomIn20Regular, ZoomOut20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
+import { assignments, filterAssignments } from "../domain/assignments.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterOptions, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus } from "../domain/choices.ts";
-import type { Ctx } from "./ctx.ts";
+import { saveText, type Ctx } from "./ctx.ts";
+import { SaveErrorBar } from "./bits.tsx";
+import { myName } from "./Requirements.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
@@ -117,6 +120,12 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return model.programmes.filter((p) => shown.has(p.project.id));
   }, [model, filter, data]);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
+  const me = myName(ctx);
+  const myTodo = useMemo(() => {
+    if (canEdit || !me) return 0;
+    const list = assignments(data, model.programmes, today);
+    return filterAssignments(list, { status: "todo", owner: { kind: "person", name: me } }).length;
+  }, [canEdit, me, data, model.programmes, today]);
 
   const scrolled = useRef(false);
   useEffect(() => {
@@ -178,7 +187,17 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <div className="gp-toolbar gp-roadmap-tools" role="toolbar" aria-label="Roadmap tools">
           {!headerFilters && <Filters data={data} filter={filter} onChange={setFilter} />}
           <span className="gp-spacer" />
-          {!canEdit && <span className="gp-readonly gp-small">Read-only</span>}
+          {!canEdit && (
+            <span className="gp-readonly-group">
+              <span className="gp-readonly gp-small" title="Ask an admin to assign you to a project on its Team tab to edit work there">Read-only</span>
+              {me && (
+                <Button appearance="subtle" size="small" icon={<Person16Regular />}
+                  onClick={() => ctx.go({ view: "portfolio", tab: "assignments", mine: true })}>
+                  My work{myTodo > 0 ? ` (${myTodo})` : ""}
+                </Button>
+              )}
+            </span>
+          )}
           {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view toggles. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
             <div className="gp-timenav" role="group" aria-label="Time">
@@ -216,6 +235,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           </div>
           {/* Edit: changes to the plan. Undo sits beside the one primary action. */}
           <div className="gp-toolgroup" role="group" aria-label="Edit">
+            {(ctx.save.kind === "saving" || ctx.save.kind === "saved") && (
+              <span className="gp-save-status gp-small" role="status" aria-live="polite">{saveText(ctx.save)}</span>
+            )}
             <Tooltip content={"Undo · Ctrl/⌘ Z"} relationship="label">
               <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
             </Tooltip>
@@ -231,9 +253,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       <div className="gp-work">
         <h1 className="gp-sr-only">Roadmap</h1>
         {!headerFilters && tools}
-        {ctx.save.kind === "error" && (
-          <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>
-        )}
+        <SaveErrorBar ctx={ctx} />
         <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select}
           tools={headerFilters ? tools : undefined} />
         {model.shown === 0 && (

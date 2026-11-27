@@ -17,7 +17,7 @@ import {
 import { gateName, gateTiming, indexPortfolio, openingGap, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, FindBox, HealthPill, MeterKey, PanelTitle, ShowAll, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, HealthPill, MeterKey, PanelTitle, SaveErrorBar, ShowAll, money, rowActivate, useShowAll } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
@@ -113,7 +113,7 @@ export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab:
         <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
       </TabList>
 
-      {ctx.save.kind === "error" && <MessageBar intent="error"><MessageBarBody>{ctx.save.message}. The change was undone.</MessageBarBody></MessageBar>}
+      <SaveErrorBar ctx={ctx} />
 
       <div className="gp-project-tab">
         {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} />}

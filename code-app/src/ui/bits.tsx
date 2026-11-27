@@ -1,12 +1,12 @@
 /** Small shared pieces. */
-import { Button, Input, Switch } from "@fluentui/react-components";
-import { ChevronRight16Regular, Search20Regular } from "@fluentui/react-icons";
+import { Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch } from "@fluentui/react-components";
+import { ChevronRight16Regular, Dismiss16Regular, Search20Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { gateName, type GateAssessment } from "../domain/stageGate.ts";
 import type { ProjectView } from "../domain/project.ts";
-import type { Ctx } from "./ctx.ts";
+import { formatSaveError, type Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 
 /** The colour class a key date wears in Settings and on the timeline. */
@@ -96,6 +96,25 @@ export function UndoLink({ ctx }: { ctx: Ctx }) {
   return (
     <button type="button" className="gp-link-btn gp-undo" onClick={ctx.undo}>Undo</button>
   );
+}
+
+/** Persistent banner for save failures and multi-user conflicts, with a dismiss button so users can clear it once read. */
+export function SaveErrorBar({ ctx }: { ctx: Ctx }) {
+  const err = formatSaveError(ctx.save);
+  if (!err) return null;
+  return (
+    <MessageBar intent={err.intent} layout="multiline">
+      <MessageBarBody>{err.text}</MessageBarBody>
+      <MessageBarActions
+        containerAction={<Button appearance="transparent" size="small" icon={<Dismiss16Regular />} aria-label="Dismiss" onClick={ctx.dismissError} />} />
+    </MessageBar>
+  );
+}
+
+/** Quiet local time stamp for when data was last loaded or saved ("2:14 PM"). */
+export function formatSyncTime(ms: number | undefined): string | undefined {
+  if (!ms) return undefined;
+  return new Date(ms).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" });
 }
 
 /** Rows act like buttons: Enter *and* Space activate, without breaking page scroll. */

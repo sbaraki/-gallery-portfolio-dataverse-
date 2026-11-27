@@ -3,14 +3,17 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
 import { todayISO } from "../domain/dates.ts";
-import type { Changes } from "../domain/stageGate.ts";
+import { assessDataHealth } from "../domain/dataHealth.ts";
+import { indexPortfolio, planProject, type Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
 import type { ApplyOptions, Ctx, Need, Role } from "./ctx.ts";
+import { formatSyncTime } from "./bits.tsx";
+import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { OpenRecord, useRecordTrail } from "./Records.tsx";
@@ -157,9 +160,13 @@ export function App({ source }: { source: Source }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [store, undo]);
 
-  // Refreshing with unsaved typing would lose it: an inline field or an open form asks first.
+  // Refreshing with unsaved typing or an in-flight write would lose or interrupt it: ask first.
+  const savingRef = useRef(false);
+  savingRef.current = store.save.kind === "saving";
   useEffect(() => {
-    const onUnload = (e: BeforeUnloadEvent) => { if (hasDrafts() || hasFormDrafts()) { e.preventDefault(); e.returnValue = ""; } };
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (savingRef.current || hasDrafts() || hasFormDrafts()) { e.preventDefault(); e.returnValue = ""; }
+    };
     window.addEventListener("beforeunload", onUnload);
     return () => window.removeEventListener("beforeunload", onUnload);
   }, []);
@@ -179,10 +186,24 @@ export function App({ source }: { source: Source }) {
     setCreating({ galleryId });
   }, [can, toast]);
 
+  const refresh = useCallback(async () => {
+    const res = await store.refresh();
+    if (!res.ok && res.message) toast(`Couldn't refresh: ${res.message}`, "warning");
+  }, [store, toast]);
+
+  const dataHealthIssues = useMemo(() => {
+    if (role !== "admin" || !store.data) return false;
+    const ix = indexPortfolio(store.data);
+    const programmes = store.data.projects.map((p) => planProject(p, ix, today));
+    return assessDataHealth(programmes, store.diagnostics).hasIssues;
+  }, [role, store.data, store.diagnostics, today]);
+
   const ctx: Ctx | undefined = useMemo(() => store.data && {
-    data: store.data, today, role, me, user, users, source, save: store.save, canUndo: store.canUndo, undoLabel: store.undoLabel,
+    data: store.data, today, role, me, user, users, source, save: store.save, refreshing: store.refreshing,
+    lastLoadedAt: store.lastLoadedAt, refresh, dismissError: store.dismissError, diagnostics: store.diagnostics,
+    canUndo: store.canUndo, undoLabel: store.undoLabel,
     undo, can, apply, toast, go, route, open, showOnRoadmap, spot, newProject, resolveId: store.resolveId, filter, setFilter
-  }, [filter, setFilter, store.data, store.save, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, showOnRoadmap, spot, newProject, store.resolveId]);
+  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, showOnRoadmap, spot, newProject, store.resolveId]);
 
   // A record opened under its temporary id (a project just created) moves to the id Dataverse issued once it lands.
   useEffect(() => {
@@ -224,8 +245,16 @@ export function App({ source }: { source: Source }) {
             </ToggleButton>
           </>
         ) : role === "admin" ? <Badge appearance="tint" color="brand" title={user}>Admin</Badge> : null}
-        <Tooltip content="Settings" relationship="label">
-          <Button appearance={route.view === "settings" ? "secondary" : "subtle"} icon={<Settings20Regular />}
+        {store.data && (
+          <Tooltip content={store.refreshing ? "Refreshing…" : formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)} · Refresh` : "Refresh data"} relationship="label">
+            <Button appearance="subtle" icon={<ArrowSync20Regular className={store.refreshing ? "gp-spin" : undefined} />}
+              disabled={store.refreshing || store.save.kind === "saving"} onClick={() => void refresh()} />
+          </Tooltip>
+        )}
+        <Tooltip content={dataHealthIssues ? "Settings · Data health checks need attention" : "Settings"} relationship="label">
+          <Button appearance={route.view === "settings" ? "secondary" : "subtle"}
+            className={dataHealthIssues ? "gp-settings-alert" : undefined}
+            icon={<Settings20Regular />}
             aria-current={route.view === "settings" ? "page" : undefined} onClick={() => go({ view: "settings" })} />
         </Tooltip>
       </div>
@@ -254,11 +283,15 @@ export function App({ source }: { source: Source }) {
       {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
       <main className="gp-body">
         <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap"} />
-        {route.view === "portfolio" && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} />}
+        {route.view === "portfolio" && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} mine={route.mine} />}
         {route.view === "settings" && <SetupScreen ctx={ctx} />}
       </main>
       {/* Records open over whichever screen you were on: a project, gate, phase or gallery. */}
-      {opened && <OpenRecord ctx={ctx} open={opened} trail={trail} />}
+      {opened && (
+        <ErrorBoundary scope="modal" resetKey={`${opened.type}:${opened.id}`} recoverLabel="Close record" onRecover={() => open(undefined)}>
+          <OpenRecord ctx={ctx} open={opened} trail={trail} />
+        </ErrorBoundary>
+      )}
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />

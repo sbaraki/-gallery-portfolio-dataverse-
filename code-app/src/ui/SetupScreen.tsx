@@ -2,15 +2,16 @@
  *  Admins add and rename them and start projects in a gallery. Rules: domain/setup.ts. */
 import { scheduleHealth } from "../domain/portfolio.ts";
 import { Button, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
-import { Add20Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
+import { Add20Regular, Delete16Regular, Edit16Regular, ShieldCheckmark16Regular, Warning16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, keyDateKind, PROJECT_TYPE_LABEL } from "../domain/choices.ts";
+import { assessDataHealth, collectionLabel } from "../domain/dataHealth.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { removeGallery, removeKeyDate, removeLocation, subPhaseOf } from "../domain/setup.ts";
-import { indexPortfolio, planProject } from "../domain/stageGate.ts";
+import { indexPortfolio, planProject, type Programme } from "../domain/stageGate.ts";
 import { projectView } from "../domain/project.ts";
-import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
-import { FinishedSwitch, ProjectHealthPill, UndoLink, keyDateClass } from "./bits.tsx";
+import type { Collection, Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
+import { FinishedSwitch, ProjectHealthPill, SaveErrorBar, UndoLink, formatSyncTime, keyDateClass } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ConfirmDialog, GalleryForm, KeyDateForm, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
@@ -71,6 +72,8 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         </>)}
         </div>
       </header>
+
+      <SaveErrorBar ctx={ctx} />
 
       {!data.locations.length && (
         <section className="gp-panel"><p>No sites yet.</p>
@@ -243,8 +246,10 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         ) : <p className="gp-empty">No templates yet.</p>}
       </section>
 
+      {admin && <DataHealthSection ctx={ctx} programmes={[...programmes.values()]} />}
+
       <footer className="gp-page-foot">
-        <span>{saveText(ctx.save)}</span>
+        <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
         <UndoLink ctx={ctx} />
         {!admin && <span className="gp-readonly">Read-only</span>}
       </footer>
@@ -255,5 +260,64 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
       {kd && <KeyDateForm ctx={ctx} keyDate={kd === "new" ? undefined : kd} onCancel={() => setKd(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
     </div>
+  );
+}
+
+/** Portfolio-wide integrity summary for admins: plan warnings per project plus Dataverse orphan/schema diagnostics. */
+function DataHealthSection({ ctx, programmes }: { ctx: Ctx; programmes: Programme[] }) {
+  const report = useMemo(() => assessDataHealth(programmes, ctx.diagnostics), [programmes, ctx.diagnostics]);
+  const missingEntries = Object.entries(report.missingFields) as [Collection, string[]][];
+  return (
+    <>
+      <h2 className="gp-page-sub gp-settings-section" id="data-health">Data health</h2>
+      <section className="gp-panel" aria-labelledby="data-health">
+        {!report.hasIssues ? (
+          <p className="gp-health-ok">
+            <ShieldCheckmark16Regular aria-hidden="true" />
+            All checks passed across {programmes.length} {programmes.length === 1 ? "project" : "projects"}.
+          </p>
+        ) : (
+          <>
+            <p className="gp-health-head">
+              <Warning16Regular aria-hidden="true" />
+              {[
+                report.warningCount ? `${report.warningCount} schedule ${report.warningCount === 1 ? "warning" : "warnings"}` : "",
+                report.dropped ? `${report.dropped} orphaned ${report.dropped === 1 ? "row" : "rows"} skipped` : "",
+                missingEntries.length || report.skippedTables.length ? "schema not up to date" : ""
+              ].filter(Boolean).join(" · ")}
+            </p>
+            <ul className="gp-health-list">
+              {report.projectIssues.map(({ project, warnings }) => (
+                <li key={project.id}>
+                  <div>
+                    <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: project.id, tab: "plan" })}>
+                      {project.name}
+                    </button>
+                  </div>
+                  <ul className="gp-health-warns">
+                    {warnings.map((w) => <li key={w}>{w}</li>)}
+                  </ul>
+                </li>
+              ))}
+              {report.dropped > 0 && (
+                <li>
+                  <span>{report.dropped} active {report.dropped === 1 ? "record was" : "records were"} skipped on load because a parent record is inactive or unreadable.</span>
+                </li>
+              )}
+              {missingEntries.map(([c, fields]) => (
+                <li key={c}>
+                  <span>{collectionLabel(c)}: missing optional column{fields.length === 1 ? "" : "s"} ({fields.join(", ")}).</span>
+                </li>
+              ))}
+              {report.skippedTables.map((t) => (
+                <li key={t}>
+                  <span>{collectionLabel(t)}: table not present in this environment yet.</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+    </>
   );
 }

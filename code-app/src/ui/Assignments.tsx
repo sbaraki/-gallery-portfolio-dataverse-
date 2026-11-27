@@ -44,12 +44,15 @@ function grouped(rows: Assignment[]): { row: Assignment; child: boolean }[] {
   });
 }
 
-export function AssignmentsTab({ ctx, list }: { ctx: Ctx; list: Assignment[] }) {
+export function AssignmentsTab({ ctx, list, mine }: { ctx: Ctx; list: Assignment[]; mine?: boolean }) {
   const me = myName(ctx);
   const { people, approvers } = useMemo(() => owners(list), [list]);
   const [stored, setStatus] = useRemembered<StatusFilter>("gp.assign.status", "todo");
   const status: StatusFilter = STATUS_TABS.includes(stored) ? stored : "todo";
   const [who, setWho] = useRemembered<string>("gp.assign.who", "all");
+  useEffect(() => {
+    if (mine && me) setWho("me");
+  }, [mine, me, setWho]);
   const [kind, setKind] = useRemembered<string>("gp.assign.kind", "all");
   const [search, setSearch] = useState("");
   const owner: OwnerFilter = who === "all" ? { kind: "all" } : who === "none" ? { kind: "none" } : { kind: "person", name: who === "me" ? me ?? "" : who };

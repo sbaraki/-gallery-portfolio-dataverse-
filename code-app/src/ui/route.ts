@@ -23,7 +23,7 @@ export type Open =
 
 export type Route =
   | { view: "roadmap"; select?: Open; filter?: RouteFilter }
-  | { view: "portfolio"; tab?: PortfolioTab; select?: Open; filter?: RouteFilter }
+  | { view: "portfolio"; tab?: PortfolioTab; mine?: boolean; select?: Open; filter?: RouteFilter }
   | { view: "settings" };
 
 export function parseRoute(hash: string): Route {
@@ -40,7 +40,10 @@ export function parseRoute(hash: string): Route {
   const select = parseOpen(query);
   if (parts[0] === "portfolio") {
     const r: Route = { view: "portfolio" };
-    if (parts[1] === "assignments") r.tab = "assignments";
+    if (parts[1] === "assignments") {
+      r.tab = "assignments";
+      if (new URLSearchParams(query).get("mine") === "1") r.mine = true;
+    }
     if (filter) r.filter = filter;
     if (select) r.select = select;
     return r;
@@ -54,6 +57,7 @@ export function parseRoute(hash: string): Route {
 export function formatRoute(r: Route): string {
   if (r.view === "settings") return "#/settings";
   const q = filterQuery(r.filter);
+  if (r.view === "portfolio" && r.tab === "assignments" && r.mine) q.set("mine", "1");
   if (r.select) {
     q.set(r.select.type, r.select.id);
     if (r.select.type === "project" && r.select.tab && r.select.tab !== "overview") q.set("tab", r.select.tab);

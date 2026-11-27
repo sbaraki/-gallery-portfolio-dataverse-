@@ -41,3 +41,9 @@ test("route: a deep link's query parameters open the record's modal (the emailed
   assert.equal(routeFromQuery(""), undefined, "no parameters: nothing to open");
   assert.equal(routeFromQuery("?source=dataverse"), undefined, "the host's own parameters stay out of the route");
 });
+
+test("route: assignments ?mine=1 round-trips through the link", () => {
+  const mine = { view: "portfolio" as const, tab: "assignments" as const, mine: true };
+  assert.equal(formatRoute(mine), "#/portfolio/assignments?mine=1");
+  assert.deepEqual(parseRoute(formatRoute(mine)), mine);
+});

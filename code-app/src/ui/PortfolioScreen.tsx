@@ -20,7 +20,7 @@ import { loggedReply } from "../domain/emailApproval.ts";
 import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
 import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import {
-  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, ShowAll, UndoLink, worstHealth as worst, approveImpact, money, rowActivate, useShowAll
+  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, UndoLink, formatSyncTime, worstHealth as worst, approveImpact, money, rowActivate, useShowAll
 } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
@@ -38,7 +38,7 @@ type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" |
 type Dir = "asc" | "desc";
 const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
-export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
+export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTab; mine?: boolean }) {
   const { today } = ctx;
   // The same Site / Gallery / Project filter as the roadmap: totals, tables and queues all narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter), [ctx.data, ctx.filter]);
@@ -118,7 +118,8 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
           {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
         </div>
       )}
-      {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} /> : <>
+      <SaveErrorBar ctx={ctx} />
+      {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} mine={mine} /> : <>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
         {fyMoney ? (
@@ -351,7 +352,7 @@ export function PortfolioScreen({ ctx, tab }: { ctx: Ctx; tab: PortfolioTab }) {
       </section>
       </>}
       <footer className="gp-page-foot">
-        <span>{saveText(ctx.save)}</span>
+        <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
         <UndoLink ctx={ctx} />
         {approving && (
           <ApproveDialog expense={approving.expense} project={approving.project} users={ctx.users}

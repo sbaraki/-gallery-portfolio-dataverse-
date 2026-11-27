@@ -17,7 +17,7 @@ export type Versions = Partial<Record<Collection, Record<string, string>>>;
 export interface DataAdapter {
   kind: string;
   label: string;
-  load(): Promise<Portfolio & { dropped?: number; versions?: Versions }>;
+  load(): Promise<Portfolio & { dropped?: number; versions?: Versions; missing?: Partial<Record<Collection, Set<string>>>; skippedTables?: Collection[] }>;
   create(collection: string, record: Record<string, unknown>): Promise<{ id: string } | null>;
   update(collection: string, id: string, patch: Record<string, unknown>): Promise<void>;
   remove(collection: string, id: string): Promise<void>;
@@ -42,7 +42,7 @@ export interface TableSpec {
 export const TABLES: Record<Collection, TableSpec>;
 export const QUERIES: Record<Collection, { table: string; select: string[]; orderBy: string[] }>;
 export const OPTIONAL_TABLES: Set<Collection>;
-export type Loaded = Portfolio & { dropped: number; versions: Versions };
+export type Loaded = Portfolio & { dropped: number; versions: Versions; missing?: Partial<Record<Collection, Set<string>>>; skippedTables?: Collection[] };
 export function toPortfolio(raw: Partial<Record<Collection, Record<string, unknown>[]>>): Loaded;
 export function loadPortfolio(client: Pick<SdkClient, "retrieveMultipleRecordsAsync">, opts?: Opts): Promise<Loaded>;
 export function readVersions(client: Pick<SdkClient, "retrieveMultipleRecordsAsync">, collection: Collection, ids: string[], opts?: Opts): Promise<Record<string, string>>;

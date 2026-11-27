@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { pickSource } from "./data/sources.ts";
 import { App } from "./ui/App.tsx";
+import { ErrorBoundary } from "./ui/ErrorBoundary.tsx";
 import "./ui/styles.css";
 
 const source = pickSource();
@@ -13,7 +14,11 @@ const darkMode = false;
 function Root() {
   return (
     <FluentProvider theme={darkMode ? webDarkTheme : webLightTheme} className={"gp-theme" + (darkMode ? " is-dark" : "")}>
-      <div className="gp-root"><App source={source} /></div>
+      <div className="gp-root">
+        <ErrorBoundary scope="app" recoverLabel="Reload app" onRecover={() => location.reload()}>
+          <App source={source} />
+        </ErrorBoundary>
+      </div>
     </FluentProvider>
   );
 }
