@@ -7,7 +7,7 @@ import {
   Button, Input, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import { Add16Regular, Checkmark16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular } from "@fluentui/react-icons";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtDay, fiscalYearOf } from "../domain/dates.ts";
 import { saveLine, type ExpenseLineInput } from "../domain/project.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
@@ -93,6 +93,8 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
   };
 
   const reason = failed ? "Not saved — the row is still here. Try again." : tried && out && !out.ok ? out.reason : undefined;
+  const noteRef = useRef<HTMLTableCellElement>(null);
+  useEffect(() => { if (reason) noteRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [reason]);
 
   const editCells = (d: Draft) => (
     <>
@@ -173,7 +175,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
           )}
           {edit && reason && (
             <TableRow className="gp-explog-noterow">
-              <TableCell className="gp-explog-note" colSpan={6}>{reason}</TableCell>
+              <TableCell className="gp-explog-note" colSpan={6} ref={noteRef}>{reason}</TableCell>
             </TableRow>
           )}
         </TableBody>

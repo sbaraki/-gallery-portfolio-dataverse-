@@ -918,6 +918,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-three > :first-child { grid-column: 1 / -1; }
   .gp-two.is-code-first, .gp-two.is-wide-first { grid-template-columns: 1fr; }
   .gp-table { min-width: 640px; }
+  /* The expense log grid scrolls the same way inside its modal. */
+  .gp-explog-table { min-width: 640px; }
   .gp-header-end .fui-Badge { display: none; }
   .gp-page .fui-Breadcrumb ol { flex-wrap: wrap; }
   /* Mark, gate and arrow on the first line; the requirements bar runs under the gate's name. */
