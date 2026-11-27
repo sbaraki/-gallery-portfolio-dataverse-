@@ -17,17 +17,23 @@ Forward-looking work, ordered by leverage per unit of effort. Everything already
   Outlook and into a flow, without changing the screens. The groundwork (people stored as real users with email
   addresses) is already in place.
 
-## 3. Rollups as server-side columns (before any reporting)
+## 3. Rollups as server-side columns — **specified, creation pending**
 
-- Rollup: sum of approved expenses per project → Budget remaining; open RAID count per project; gates pending per
-  gallery. Calculated: days until gate decision due; variance against baseline finish.
-- Do these **before** any Power BI / dashboard work: the app currently computes rollups client-side
-  (`code-app/src/domain/portfolio.ts`); reporting over raw tables would fork the numbers. Server-side rollup
-  columns give the app and reporting one source of truth.
+Done: the four columns are specified in `schema/model.json` (`"manual": true`) with exact definitions in
+[docs/schema.md](schema.md) → "Rollup and calculated columns" (the Web API cannot create them; the maker portal can).
+The app deliberately does **not** read them — it computes live (`portfolio.ts`), and rollups refresh hourly, which
+would show stale money right after an approval.
 
-## 4. Reporting
+**Remaining:** create the four columns in the DEV maker portal inside the `dataverse-pmo` solution (one sitting,
+~10 minutes with the schema.md definitions); `deploy-schema.ps1` then reports `SKIP … (present)` and the next
+release ships them to PROD.
 
-- Power BI portfolio dashboard over the Dataverse tables: portfolio health, spend vs budget by gallery, gate calendar.
+## 4. Reporting — gated on 3
+
+- [docs/reporting.md](reporting.md) is the contract: report from the server-side columns and plain measures, never
+  re-derive the app's rules; the hourly refresh window and its mitigations are spelled out.
+- First dashboard (portfolio health): health from `muse_status` / `muse_baselinevariance` / `muse_openraidcount`,
+  spend vs budget by gallery, the gate calendar from `muse_daysuntildue`.
 - Gate readiness trend chart feeding the monthly exhibitions committee pack.
 
 ## 5. Accessibility

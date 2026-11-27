@@ -88,6 +88,7 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 - [Deployment guide](docs/deployment-guide.md)
 - [Code app quickstart (pac code, dataverse-pmo solution)](docs/code-app-quickstart.md)
 - [Power Automate flow specs (the EO reply logger; the planned assignee digest)](docs/flows-spec.md)
+- [Reporting over the Dataverse tables](docs/reporting.md)
 - [Roadmap](docs/roadmap.md)
 
 ## Status

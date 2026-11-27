@@ -149,7 +149,10 @@ for (const t of model.tables) {
       RequiredLevel: requiredLevel('ApplicationRequired')
     }
   ];
+  // Manual columns (rollup/calculated: only the maker portal can create them) never ride the
+  // table-creation payload - a new environment creates the table first, then someone adds them.
   for (const a of t.attributes) {
+    if (a.manual) continue;
     attributes.push(attributePayload(a));
   }
   ops.push({
@@ -185,6 +188,17 @@ for (const t of model.tables) {
 // added to model.json later only reaches Dataverse through these (each skips when already present).
 for (const t of model.tables) {
   for (const a of t.attributes) {
+    // A manual column (rollup or calculated) becomes a check-only op: the deploy script reports
+    // it as MANUAL when the environment doesn't have it yet, with the docs as the how-to.
+    if (a.manual) {
+      ops.push({
+        type: 'manual',
+        label: `Manual column ${a.schemaName} on ${t.schemaName} (create in the maker portal - docs/schema.md)`,
+        checkPath: `${API}/EntityDefinitions(LogicalName='${t.schemaName}')/Attributes(LogicalName='${a.schemaName.toLowerCase()}')?$select=LogicalName`,
+        checkNeedle: a.schemaName.toLowerCase()
+      });
+      continue;
+    }
     const body = attributePayload(a);
     if (a.type === 'choice') {
       // A standalone attribute binds its global choice by reference, not by the inline OptionSet.

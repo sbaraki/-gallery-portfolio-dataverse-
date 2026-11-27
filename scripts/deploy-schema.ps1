@@ -101,6 +101,20 @@ foreach ($op in $ops) {
     continue
   }
 
+  # A manual column (rollup or calculated: only the maker portal can create them): report its
+  # state, never fail the deploy. The definitions live in docs/schema.md; create them in the DEV
+  # solution so they travel to PROD inside the managed export.
+  if ($op.type -eq 'manual') {
+    $check = Invoke-Api GET $op.checkPath
+    if ($check.Status -eq 200 -and $check.Body -match [regex]::Escape($op.checkNeedle)) {
+      Write-Host "SKIP $($op.label)  (present)" -ForegroundColor DarkGray
+    } else {
+      Write-Host "MANUAL $($op.label)" -ForegroundColor Yellow
+    }
+    $skipped++
+    continue
+  }
+
   # Idempotency check: GET the definition; if it exists (2xx) and the needle appears in the response, skip.
   $check = Invoke-Api GET $op.checkPath
   if ($check.Status -eq 200 -and $check.Body -match [regex]::Escape($op.checkNeedle)) {

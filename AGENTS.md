@@ -117,6 +117,8 @@ DESIGN.md / PRODUCT.md     product and design-system definition (.impeccable/des
   run `cd code-app && npm test && npm run build`, then check it in a browser (`npm run dev`).
 - **Schema change**: edit `schema/model.json` only, then `node scripts/generate-schema.mjs`,
   deploy, `.\scripts\verify-env.ps1`. Additive columns are safe; never renumber choice values.
+  Rollup/calculated columns are `"manual": true` — the Web API cannot create them; they are made in the DEV
+  maker portal inside the solution and only reported by the deploy script (see `docs/schema.md`).
 - **Seed change**: edit `data/seed.json`, run `cd code-app && npm run sample`, commit both.
 - **Docs**: update the matching file in `docs/` and the README index in the same commit.
 
