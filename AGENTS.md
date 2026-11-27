@@ -12,7 +12,7 @@ and portfolio rollups follow (direction and decisions: `docs/app-strategy.md`). 
 `code-app/src/domain/stageGate.ts`.
 
 The schema (`schema/model.json`), seed data (`data/seed.json`), deploy/verify scripts (`scripts/*.ps1`) and the
-browser bridge (`tools/browser-bridge/`) are the data backbone. `code-app/src/dataverse.js` is the create/update/
+browser bridge (`tools/browser-bridge/`) are the data backbone. `code-app/src/dataverse.ts` is the create/update/
 remove adapter; the sample adapter (`code-app/src/data/sources.ts`) follows the same contract and serves
 `code-app/src/data/sample-portfolio.json` (generated) when the app runs outside the Power Apps player.
 
@@ -20,6 +20,7 @@ remove adapter; the sample adapter (`code-app/src/data/sources.ts`) follows the 
 
 - **Choice values are the contract.** The `100000000+` integers in `schema/model.json` are
   referenced by seeds, flows, and `code-app/src/domain/choices.ts`. Labels may change freely; values never.
+  `code-app/tests/choices.test.ts` cross-checks every choice against `model.json`, so neither side can drift.
 - **`code-app/src/data/sample-portfolio.json` is generated** from `data/seed.json`
   (`cd code-app && npm run sample`). Never hand-edit it; regenerate instead. `npm run check` detects drift.
 - **Stage-gate rules are the contract for gates.** A phase's gate sits on its last day by default (an admin can set another day; it
@@ -51,7 +52,9 @@ remove adapter; the sample adapter (`code-app/src/data/sources.ts`) follows the 
 
 | Task | Command |
 |---|---|
-| Full repo check (tests + build + schema + sample-data sync) | `npm run check` |
+| Full repo check (tests + build + schema + sample-data sync + browser smoke) | `npm run check` |
+| CI (every push and PR: `npm run check` on GitHub Actions, incl. the Playwright smoke) | `.github/workflows/check.yml` |
+| Browser smoke of the built app (loopback, sample data; `npx playwright install chromium` once) | `cd code-app && npm run smoke` |
 | Tests only | `npm test` |
 | Code app tests / type-check / build | `cd code-app && npm test` · `npm run typecheck` · `npm run build` |
 | Run the code app (sample data, edits kept in your browser) | `cd code-app && npm install && npm run dev` → http://127.0.0.1:3000/ (`?role=member`, `?today=YYYY-MM-DD`) |
@@ -89,7 +92,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/emailApproval.ts   the emailed approval route: sent from the shared mailbox, the EO reply flow logs the answer (pure, tested)
   src/domain/assignments.ts      everyone's assignments across projects (portfolio → Assignments) (pure, tested)
   src/domain/assignmentMail.ts   the "you've been assigned" email when work lands on someone (pure, tested; daily digest: docs/flows-spec.md Flow 4)
-  src/dataverse.js         Dataverse adapter (the muse_ tables), Node-tested with a fake SDK client
+  src/dataverse.ts         Dataverse adapter (the muse_ tables), Node-tested with a fake SDK client
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
   src/ui/                  App shell + hash routes; RoadmapScreen, PortfolioScreen (+ Assignments), records in modals; styles.css
   src/data/sample-portfolio.json  GENERATED from data/seed.json — do not hand-edit
@@ -122,5 +125,6 @@ DESIGN.md / PRODUCT.md     product and design-system definition (.impeccable/des
 - `node --test`, zero dependencies in tests. Domain rules live in pure modules; the Dataverse adapter is
   Node-tested with a fake SDK client.
 - `scripts/check.mjs` is the single gate: code-app tests, type-check, Vite build, schema generation matches
-  `model.json`, and `sample-portfolio.json` in sync with the seed.
+  `model.json`, `sample-portfolio.json` in sync with the seed, and the Playwright smoke (CI runs it even when
+  no local browser is installed).
 - Keep commits focused; put verification (commands run + results) in the commit message when non-obvious.

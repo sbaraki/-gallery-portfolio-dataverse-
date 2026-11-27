@@ -1,0 +1,23 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install code-app dependencies
+        working-directory: code-app
+        run: npm install
+      - name: Install Playwright browsers
+        working-directory: code-app
+        run: npx playwright install --with-deps chromium
+      - name: Full repo check (tests, type-check, build, schema, sample sync, smoke)
+        run: npm run check

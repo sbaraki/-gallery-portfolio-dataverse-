@@ -4,7 +4,7 @@
  * - opened directly (vite dev / preview): the seeded sample (src/data/sample-portfolio.json) with edits kept in this browser.
  * Override with ?source=dataverse or ?source=sample.
  */
-import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.js";
+import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.ts";
 import { dataSourcesInfo as connectorSourcesInfo } from "../../.power/schemas/appschemas/dataSourcesInfo";
 import type { Me, Role } from "../domain/access.ts";
 import samplePortfolio from "./sample-portfolio.json";

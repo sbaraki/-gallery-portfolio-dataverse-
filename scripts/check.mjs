@@ -4,7 +4,8 @@
  *   node scripts/check.mjs --quick   tests only
  *
  * Steps (full): code-app tests, type-check, Vite build, schema generation matches model.json,
- * and code-app sample data in sync with data/seed.json. Prints PASS/FAIL per step; exit code = number of failures. */
+ * code-app sample data in sync with data/seed.json, and a Playwright smoke of the built app
+ * (skipped with a notice when no local browser is installed). Prints PASS/FAIL per step; exit code = number of failures. */
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
@@ -67,6 +68,13 @@ if (!quick) {
     const expected = model.choices.length + 2 * options + model.tables.length + columns + model.relationships.length + retired + 1; // insert + relabel per option, + retire, + publish
     assert(ops.length === expected, "expected " + expected + " operations, got " + ops.length);
     return ops.length + " operations";
+  });
+
+  await step("smoke: the built app loads and its core screens render (needs the Playwright browser)", async () => {
+    const r = run(process.execPath, [join("code-app", "scripts", "smoke.mjs")], root);
+    if (r.out.includes("SMOKE SKIPPED")) return "skipped (no local browser; CI runs it)";
+    assert(r.code === 0, r.out.split("\n").filter((l) => l.startsWith("FAIL")).join(" | ") || r.out.trim().split("\n").slice(-2).join(" | "));
+    return "ALL SMOKE CHECKS PASS";
   });
 
   await step("code-app sample data in sync with data/seed.json", async () => {

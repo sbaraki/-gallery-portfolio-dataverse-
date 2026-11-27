@@ -1,0 +1,80 @@
+/* Smoke test of the BUILT app (vite preview, sample data, loopback only): the screens that must work after any
+ * release. Run: node scripts/smoke.mjs   (from code-app/, after `npm run build`; scripts/check.mjs runs it in full mode).
+ * CI installs the browser (`.github/workflows/check.yml`); locally run `npx playwright install chromium` once.
+ * No network beyond 127.0.0.1; closes itself. Each check names the thing it protects. */
+
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright";
+
+const PORT = 3900 + (process.pid % 100);
+const BASE = `http://127.0.0.1:${PORT}`;
+
+const failures = [];
+const check = (ok, what) => {
+  console.log((ok ? "PASS  " : "FAIL  ") + what);
+  if (!ok) failures.push(what);
+};
+
+async function main() {
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch (e) {
+    console.log(`SMOKE SKIPPED — no local browser (${String(e && e.message ? e.message.split("\n")[0] : e)}). Run \`npx playwright install chromium\` to run it here; CI runs it either way.`);
+    process.exit(0);
+  }
+  const vite = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
+  try {
+    let up = false;
+    for (let i = 0; i < 100 && !up; i++) {
+      try { up = (await fetch(BASE + "/")).ok; } catch { await delay(150); }
+    }
+    if (!up) throw new Error(`vite preview did not start on ${BASE}`);
+
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+
+    // 1. The roadmap loads with the sample portfolio: the grid and its gallery lanes.
+    await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 20000 });
+    const rows = await page.locator("[role=row]").count();
+    check(rows > 10, `roadmap grid renders (${rows} rows)`);
+    check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
+
+    // 2. A project opens from a deep link: the record modal over the roadmap, with its tabs.
+    await page.goto(`${BASE}/?project=prj-408`, { waitUntil: "networkidle" });
+    const project = page.getByRole("dialog").first();
+    await project.waitFor({ timeout: 20000 });
+    for (const tab of ["Plan", "RAID", "Spending", "Team"]) {
+      check(await page.getByRole("tab", { name: new RegExp(tab) }).first().isVisible(), `project modal: ${tab} tab`);
+    }
+
+    // 3. A gate opens from a deep link: requirements, the decision trail, its actions.
+    await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
+    const gate = page.getByRole("dialog").first();
+    await gate.waitFor({ timeout: 20000 });
+    const gateText = await gate.innerText();
+    check(/Requirements/.test(gateText), "gate modal shows its requirements");
+    check(/Decisions/.test(gateText), "gate modal shows the decision trail");
+    check(/Edit gate/.test(gateText), "gate modal offers its actions");
+
+    // 4. The portfolio tab: rollups render over the same data.
+    await page.goto(`${BASE}/#/?`, { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: "Portfolio" }).click();
+    await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
+    await page.waitForLoadState("networkidle");
+    check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
+
+    // 5. Nothing threw while the app ran.
+    check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));
+  } finally {
+    vite.kill("SIGKILL");
+    await browser.close().catch(() => {});
+  }
+  console.log(failures.length ? `\n${failures.length} SMOKE CHECK(S) FAILED` : "\nALL SMOKE CHECKS PASS");
+  process.exit(failures.length ? 1 : 0);
+}
+
+main().catch((e) => { console.error("SMOKE ERROR " + (e && e.message ? e.message : e)); process.exit(1); });

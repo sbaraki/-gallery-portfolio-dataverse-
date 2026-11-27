@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { remapForeignKeys } from "../src/data/store.ts";
-import { toDataverse } from "../src/dataverse.js";
+import { toDataverse } from "../src/dataverse.ts";
 
 test("children created after their parent point at the id Dataverse issued", () => {
   const aliases = new Map([["prj-t1", "aaaa-1111"], ["ph-t2", "bbbb-2222"]]);

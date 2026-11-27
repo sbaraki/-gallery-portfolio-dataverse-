@@ -245,7 +245,7 @@ approval, and it can be added or changed at any stage, approved included (`setSo
 The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, saved on the request,
 and emailed from the approver to the shared mailbox (`code-app/src/ui/approval.ts`). Anyone who can see the request can
 download it. The app reads every approval column as optional: an environment whose schema
-predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.js`).
+predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.ts`).
 
 **Emailed route** (when an EO address is set; [app strategy](app-strategy.md#spending-approval-pm-vets-eo-approves-by-email-decided-2026-11-21)):
 the PM sends the request to the EO by email, the EO replies in Outlook, and the PM records the approval from that

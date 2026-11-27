@@ -2,7 +2,7 @@
  *  Loaded only when someone downloads a record, so pdf-lib stays out of the main bundle. */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { recordMoment, type ApprovalRecord } from "../domain/approvalRecord.ts";
-import { storedFileName } from "../dataverse.js";
+import { storedFileName } from "../dataverse.ts";
 import { BRAND } from "../domain/brand.ts";
 
 const PAGE = { w: 612, h: 792, margin: 56 }; // US Letter, 0.78" margins

@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { planRoles } from "../../scripts/security-plan.mjs";
-import { ADMIN_PROBE, TABLES } from "../src/dataverse.js";
+import { ADMIN_PROBE, TABLES } from "../src/dataverse.ts";
 
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));
 const model = read("../../schema/model.json");

@@ -8,7 +8,7 @@
  * silently overwrites a colleague. The data also refreshes when the tab comes back into view, and every few minutes.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { WRITE_MAP, type DataAdapter, type Versions } from "../dataverse.js";
+import { WRITE_MAP, type DataAdapter, type Versions } from "../dataverse.ts";
 import { normalizePortfolio, type Collection, type Portfolio } from "../domain/types.ts";
 import type { Changes, Patch, Removal } from "../domain/stageGate.ts";
 

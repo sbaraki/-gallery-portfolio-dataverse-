@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, storedFileName, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.js";
+import { DATA_SOURCES_INFO, QUERIES, WRITE_MAP, createDataverseAdapter, describeError, loadPortfolio, storedFileName, toDataverse, toPortfolio, withTimeout } from "../src/dataverse.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
 const read = (rel) => JSON.parse(readFileSync(new URL(rel, import.meta.url), "utf8"));

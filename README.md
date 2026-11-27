@@ -12,7 +12,7 @@ is released to PROD as a managed solution by `scripts/release.ps1` (see [app str
 AGENTS.md                  Agent entry point: invariants, commands, layout, conventions
 code-app/                  THE APP: React/TS/Fluent code app (see code-app/README.md)
   src/domain/              pure, tested rules: stage gates, setup, requirements, approvals, assignments...
-  src/dataverse.js         Dataverse adapter (the muse_ tables)
+  src/dataverse.ts         Dataverse adapter (the muse_ tables)
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
   src/ui/                  App shell + hash routes; Roadmap, Portfolio, records in modals
   src/data/sample-portfolio.json  GENERATED from data/seed.json — do not hand-edit
@@ -25,6 +25,7 @@ scripts/ensure-solution.ps1  Publisher muse + solution dataverse-pmo + component
 scripts/seed-data.ps1        Demo data for DEV
 scripts/verify-env.ps1       Step-by-step environment verification
 scripts/release.ps1          DEV app push → version bump → managed export → PROD import → ledger
+.github/workflows/check.yml   CI: the full repo check (tests, build, schema, sample sync, browser smoke)
 scripts/reset-schema.ps1     Tears everything down (DEV only)
 scripts/api.ps1              Web API transport: browser bridge (GP_BRIDGE_TOKEN) or Dataverse CLI
 tools/browser-bridge/        Loopback bridge: reach Dataverse via a signed-in browser tab
