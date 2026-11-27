@@ -96,6 +96,16 @@ vite.stderr.on("data", (d) => { viteLog += d; });
       await add.click({ timeout: 20000 });
     } catch (e) {
       await shot(page, "expense-grid-click-failed");
+      const geom = await add.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const at = document.elementFromPoint(cx, cy);
+        return { rect: { x: r.x, y: r.y, w: r.width, h: r.height }, scrollY: el.closest(".gp-modal-body")?.scrollTop,
+          atPoint: at ? at.className + " / " + at.tagName : null,
+          pointerEvents: getComputedStyle(el).pointerEvents,
+          parentChain: (() => { let n = el, out = []; while (n && n.className && out.length < 6) { out.push(String(n.className).slice(0, 40) + ":" + getComputedStyle(n).overflow + "/" + getComputedStyle(n).transform.slice(0, 30)); n = n.parentElement; } return out; })() };
+      });
+      console.log("CLICK GEOMETRY " + JSON.stringify(geom, null, 1));
       throw e;
     }
     await grid.getByLabel("Description").waitFor({ timeout: 5000 });
