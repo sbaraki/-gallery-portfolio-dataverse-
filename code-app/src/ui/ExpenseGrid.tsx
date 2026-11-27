@@ -78,8 +78,8 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
   useEffect(() => { if (lines.length === 0) rowRefs.current = []; }, [lines.length]);
 
   return (
-    <div className="gp-grid">
-      <Table size="small" className="gp-grid-table" aria-label={`Expenses for ${expense.name}`}>
+    <div className="gp-explog">
+      <Table size="small" className="gp-explog-table" aria-label={`Expenses for ${expense.name}`}>
         <TableHeader>
           <TableRow>{HEAD.map((h) => <TableHeaderCell key={h}>{h}</TableHeaderCell>)}</TableRow>
         </TableHeader>
@@ -99,7 +99,7 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
                       onChange={(_, d) => setEdit({ ...edit, amount: d.value })}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") close(); }} />
                   </TableCell>
-                  <TableCell className="gp-grid-actions">
+                  <TableCell className="gp-explog-actions">
                     <Button size="small" appearance="subtle" icon={<Checkmark16Regular />} aria-label="Save" disabled={!out?.ok} onClick={save} />
                     <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Cancel" onClick={close} />
                   </TableCell>
@@ -108,10 +108,10 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
                 <>
                   <TableCell>{l.date ? fmtDay(l.date, true) : "—"}</TableCell>
                   <TableCell>{l.name}</TableCell>
-                  <TableCell className="gp-grid-muted">{l.vendor}</TableCell>
-                  <TableCell className="gp-grid-muted">{l.reference}</TableCell>
+                  <TableCell className="gp-explog-muted">{l.vendor}</TableCell>
+                  <TableCell className="gp-explog-muted">{l.reference}</TableCell>
                   <TableCell className="gp-num">{money(l.amount ?? 0)}</TableCell>
-                  <TableCell className="gp-grid-actions">
+                  <TableCell className="gp-explog-actions">
                     <Tooltip relationship="label" content="Open in form">
                       <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name} in form`}
                         onClick={(e) => { e.stopPropagation(); onFormEdit(l); }} />
@@ -126,7 +126,7 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
             </TableRow>
           ))}
           {edit?.fresh && (
-            <TableRow className="gp-grid-new">
+            <TableRow className="gp-explog-new">
               <TableCell><Input type="date" size="small" ref={firstField} value={edit.date} aria-label="Date" onChange={(_, d) => setEdit({ ...edit, date: d.value })} /></TableCell>
               <TableCell><Input size="small" value={edit.name} aria-label="Description" placeholder="New expense" onChange={(_, d) => setEdit({ ...edit, name: d.value })} /></TableCell>
               <TableCell><Input size="small" value={edit.vendor} aria-label="Vendor" onChange={(_, d) => setEdit({ ...edit, vendor: d.value })} /></TableCell>
@@ -136,7 +136,7 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
                   onChange={(_, d) => setEdit({ ...edit, amount: d.value })}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") close(); }} />
               </TableCell>
-              <TableCell className="gp-grid-actions">
+              <TableCell className="gp-explog-actions">
                 <Button size="small" appearance="subtle" icon={<Checkmark16Regular />} aria-label="Add expense" disabled={!out?.ok} onClick={save} />
                 <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Cancel row" onClick={close} />
               </TableCell>
@@ -144,7 +144,7 @@ export function ExpenseGrid({ ctx, expense, lines, canLog, isAdmin, onFormEdit, 
           )}
         </TableBody>
       </Table>
-      {reason && <p className="gp-grid-error" role="alert">{reason}</p>}
+      {reason && <p className="gp-explog-error" role="alert">{reason}</p>}
       {canLog && !edit && <Button size="small" icon={<Add20Regular />} onClick={() => open()}>Add expense</Button>}
     </div>
   );
