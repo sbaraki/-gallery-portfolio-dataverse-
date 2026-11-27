@@ -795,6 +795,14 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-request-line { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--gp-text); cursor: pointer; }
 .gp-request-line:hover:not(:disabled) { background: var(--gp-hover); }
 .gp-request-line:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+
+/* The expense log grid: a request's lines, editable in place (ui/ExpenseGrid.tsx). */
+.gp-grid { margin: 6px 0; }
+.gp-grid-table { width: 100%; }
+.gp-grid-table .gp-grid-actions { text-align: right; white-space: nowrap; width: 1%; }
+.gp-grid-table .gp-grid-muted { color: var(--gp-muted); }
+.gp-grid-new { background: var(--gp-hover); }
+.gp-grid-error { color: var(--colorPaletteRedForeground1); font-size: 12px; margin: 4px 0 0; }
 .gp-request-line:disabled { cursor: default; }
 .gp-request-line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gp-cell-main { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--gp-text); font-weight: 500; }

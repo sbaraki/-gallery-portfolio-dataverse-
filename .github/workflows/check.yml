@@ -19,5 +19,14 @@ jobs:
       - name: Install Playwright browsers
         working-directory: code-app
         run: npx playwright install --with-deps chromium
-      - name: Full repo check (tests, type-check, build, schema, sample sync, smoke)
+      - name: Full repo check (tests, type-check, build, schema, sample sync, smoke + screenshots)
+        env:
+          GP_SMOKE_SHOTS: shots
         run: npm run check
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+          retention-days: 30

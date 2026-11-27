@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, lineYear, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type ApprovalAction, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { APPROVALS_INBOX, hasRecord, nextRecordStep, recordMoment } from "../domain/approvalRecord.ts";
@@ -20,6 +20,7 @@ import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import { approvalLog, approve, downloadEml, downloadRecord, emailedApproval, eoNameOf, keepsRecords, routeFor, runRecord } from "./approval.ts";
 import { useEmailRoute } from "./EmailRoute.tsx";
 import { RequestMenu } from "./RequestMenu.tsx";
+import { ExpenseGrid } from "./ExpenseGrid.tsx";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -230,7 +231,7 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const fact = (label: string, value?: string) => value ? <div><dt>{label}</dt><dd>{value}</dd></div> : null;
   return (
-    <RecordModal size="medium" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose}>
+    <RecordModal size="large" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose}>
       <div className="gp-details gp-request">
         <div className="gp-request-head">
           <span className="gp-request-amount">{money(e.amount ?? 0)}</span>
@@ -327,30 +328,8 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
                 {money(lines.spent)} spent of {money(e.amount ?? 0)} · {lines.over ? `${money(-lines.left)} over` : `${money(lines.left)} left`}
               </span>
             </div>
-            {lines.lines.length > 0 ? (
-              <ul className="gp-request-lines">
-                {lines.lines.map((l) => (
-                  <li key={l.id}>
-                    <button type="button" className="gp-request-line" onClick={() => onLog(l)} disabled={!logging}
-                      aria-label={`${l.name}, ${money(l.amount ?? 0)}${logging ? ", edit" : ""}`}>
-                      <span className="gp-request-line-main">
-                        <span>{l.name}</span>
-                        <span className="gp-cell-sub">
-                          {[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference, l.assignee,
-                            lineYear(l, ctx.today) !== requestYear(e, ctx.today) ? `counts in ${fiscalLabel(lineYear(l, ctx.today))}` : undefined].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                      <span className="gp-num">{money(l.amount ?? 0)}</span>
-                    </button>
-                    {isAdmin && (
-                      <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`}
-                        onClick={(ev) => { ev.stopPropagation(); setRemovingLine(l); }} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="gp-muted gp-small">No expenses yet.</p>}
-            {logging && <Button icon={<Add20Regular />} onClick={() => onLog()}>Add expense</Button>}
+            <ExpenseGrid ctx={ctx} expense={e} lines={lines.lines} canLog={logging} isAdmin={isAdmin}
+              onFormEdit={(l) => onLog(l)} onRemove={(l) => setRemovingLine(l)} />
           </>
         )}
       </div>

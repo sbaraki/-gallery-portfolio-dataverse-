@@ -4,6 +4,7 @@
  * No network beyond 127.0.0.1; closes itself. Each check names the thing it protects. */
 
 import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,10 @@ const here = dirname(fileURLToPath(import.meta.url)); // code-app/scripts — wo
 
 const PORT = 3900 + (process.pid % 100);
 const BASE = `http://127.0.0.1:${PORT}`;
+// Set GP_SMOKE_SHOTS=<dir> to save screenshots there (CI uploads them as artifacts).
+const shots = process.env.GP_SMOKE_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }); };
 
 const failures = [];
 const check = (ok, what) => {
@@ -74,7 +79,28 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.waitForLoadState("networkidle");
     check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
 
-    // 5. Nothing threw while the app ran.
+    // 5. The expense log grid: an approved request's lines, editable in place (sample data: ex-408m-case).
+    await page.goto(`${BASE}/?project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
+    const request = page.getByRole("dialog").first();
+    await request.waitFor({ timeout: 20000 });
+    const grid = request.getByRole("table");
+    await grid.waitFor({ timeout: 10000 });
+    let gridRows = await grid.getByRole("row").count();
+    check(gridRows >= 3, `expense grid renders its header and seeded lines (${gridRows} rows)`);
+    await shot(page, "expense-grid");
+    // Add expense: the new row opens in the grid, Enter saves it, and the next row opens for the following one.
+    await request.getByRole("button", { name: "Add expense" }).click();
+    await grid.getByLabel("Description").waitFor({ timeout: 5000 });
+    await shot(page, "expense-grid-new-row");
+    await grid.getByLabel("Description").fill("Smoke test line");
+    await grid.getByLabel("Amount").fill("25");
+    await grid.getByLabel("Amount").press("Enter");
+    await page.waitForTimeout(500);
+    gridRows = await grid.getByRole("row").count();
+    check(gridRows >= 4, `the new row saved into the grid (${gridRows} rows)`);
+    check(await request.getByText("Smoke test line").first().isVisible(), "the logged expense shows in the grid");
+    await shot(page, "expense-grid-saved");
+    // 6. Nothing threw while the app ran.
     check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));
   } finally {
     vite.kill("SIGKILL");
