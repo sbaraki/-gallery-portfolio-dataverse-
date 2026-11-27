@@ -783,36 +783,38 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-request-amount { font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gp-request-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .gp-request-h { margin: 14px 0 0; font-size: 14px; font-weight: 600; align-self: stretch; padding-top: 12px; border-top: 1px solid var(--gp-line-soft); }
-.gp-request-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
-.gp-request-facts > div { display: contents; }
-.gp-request-facts dt { color: var(--gp-muted); }
-.gp-request-facts dd { margin: 0; color: var(--gp-text); }
+/* A record's essence: its facts distilled to one quiet line (label muted, value plain, mid-dots between) so the
+   modal leads with the work instead of a wall of read-once fields. Chips wrap whole; the dot never starts a line. */
+.gp-essence { margin: 0; font-size: 13px; line-height: 24px; color: var(--gp-muted); }
+.gp-essence-chip { display: inline-block; }
+.gp-essence-v { color: var(--gp-text); }
+.gp-essence-sep { margin: 0 8px; }
 .gp-request-why { margin: 0; font-size: 13px; color: var(--gp-text2); white-space: pre-wrap; }
 .gp-request-warn { margin: 0; font-size: 13px; display: flex; align-items: center; gap: 6px; }
-.gp-request-spent { display: flex; flex-direction: column; gap: 4px; align-self: stretch; }
-.gp-request-lines { list-style: none; margin: 0; padding: 0; align-self: stretch; border: 1px solid var(--gp-line-soft); border-radius: 6px; }
-.gp-request-lines li + li { border-top: 1px solid var(--gp-line-soft); }
-.gp-request-line { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--gp-text); cursor: pointer; }
-.gp-request-line:hover:not(:disabled) { background: var(--gp-hover); }
-.gp-request-line:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+/* The paper trail: what the request was and how it was decided — kept readably below the work (ui/SpendingTab.tsx). */
+.gp-request-trail { align-self: stretch; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--gp-line-soft); }
+.gp-request-trail .gp-request-h:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.gp-request-eo { align-self: stretch; display: flex; flex-direction: column; gap: 10px; }
+.gp-request-eo .gp-request-h { margin-bottom: -4px; }
 
 /* The expense log grid: a request's lines, editable in place (ui/ExpenseGrid.tsx). Named gp-explog:
    .gp-grid is the Timeline's chart overlay (absolute, pointer-events: none) — never reuse it. */
-.gp-explog { margin: 2px 0; overflow-x: auto; }
-/* One strip says the whole story: how much of the request is spent, what is left, and the way to add. */
-.gp-explog-strip { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
-.gp-explog-strip .gp-meter { flex: 1; min-width: 80px; }
-.gp-explog-total { font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
-.gp-explog-total.is-over { color: var(--gp-bad); }
-.gp-explog-strip .gp-add-inline { flex: none; }
+.gp-explog { margin: 4px 0 0; overflow-x: auto; }
+/* The zone's head says the money story in one line — the meter and the figures, said twice (DESIGN rules) — before
+   the ledger it belongs to. */
+.gp-expzone { align-self: stretch; display: flex; flex-direction: column; }
+.gp-expzone-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--gp-line-soft); }
+.gp-expzone-title { margin: 0; font-size: 14px; font-weight: 600; }
+.gp-expzone-head .gp-meter { flex: 1; min-width: 120px; }
+.gp-expzone-total { font-size: 12px; line-height: 16px; color: var(--gp-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gp-expzone-total.is-over { color: var(--gp-bad); }
+.gp-expzone-empty { margin: 6px 0 0; font-size: 13px; color: var(--gp-muted); }
 /* The log's meter says what the request row's meter-line says: spent against its commitment (green ok, red over). */
-.gp-explog-strip .gp-meter .gp-meter-committed { background: var(--gp-done); }
-.gp-explog-strip .gp-meter.is-ok .gp-meter-committed { background: var(--gp-ok); opacity: .8; }
+.gp-expzone-head .gp-meter .gp-meter-committed { background: var(--gp-done); }
+.gp-expzone-head .gp-meter.is-ok .gp-meter-committed { background: var(--gp-ok); opacity: .8; }
 .gp-explog-table { width: 100%; table-layout: fixed; }
-.gp-explog-table .gp-explog-c-date { width: 118px; }
-.gp-explog-table .gp-explog-c-amount { width: 108px; }
-.gp-explog-table th:nth-child(3) { width: 22%; }
-.gp-explog-table th:nth-child(4) { width: 17%; }
+.gp-explog-table .gp-explog-c-date { width: 128px; }
+.gp-explog-table .gp-explog-c-amount { width: 116px; }
 .gp-explog-table .gp-explog-c-amount input { text-align: right; }
 .gp-explog-table .gp-explog-c-amount .fui-Input__contentBefore { align-self: center; }
 .gp-explog-table .fui-TableCell, .gp-explog-table .fui-TableHeaderCell { padding-block: 3px; padding-inline: 8px; }
@@ -823,7 +825,6 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 @media (pointer: coarse) { .gp-explog-row .gp-explog-actions .fui-Button { opacity: 1; } }
 .gp-explog-table .gp-explog-actions .fui-Button { padding: 2px; }
 .gp-explog-table .fui-TableCell input { width: 100%; }
-.gp-explog-table .gp-explog-muted { color: var(--gp-muted); overflow-wrap: anywhere; }
 .gp-explog-table .gp-num { text-align: right; }
 /* A row you can open: hover and the pointer say so (the old list's affordance, kept). */
 .gp-explog-row.is-editable { cursor: pointer; }
@@ -836,8 +837,9 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 @media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved { animation: none; } }
 /* The validation/failure note belongs to the row it names, not the whole table. */
 .gp-explog-noterow .gp-explog-note { color: var(--gp-bad); font-size: 12px; padding-top: 2px; padding-bottom: 8px; }
-.gp-request-line:disabled { cursor: default; }
-.gp-request-line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* The next entry, one click away where the eye lands after the last row: the spreadsheet's next row. */
+.gp-explog-addrow > .fui-TableCell { padding-block: 4px; }
+.gp-explog-add.fui-Button { margin-left: -6px; }
 .gp-cell-main { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--gp-text); font-weight: 500; }
 .gp-cell-sub { display: block; font-size: 12px; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
 .gp-cell-sub.is-overdue, .gp-cell-sub.is-hold, .gp-cell-bad { color: var(--gp-bad); }

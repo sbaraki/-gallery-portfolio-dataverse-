@@ -1,8 +1,11 @@
-/** The expense log per approved request: a spreadsheet-style grid, editable in place. Tab through the
- *  fields, Enter saves the row and (on a new row) opens the next one; Escape cancels; a row registers its
- *  typing with the drafts registry so closing the modal asks first, exactly like InlineText. Rules and
- *  writes are the form's (domain/project.ts saveLine through ctx.apply); the form stays reachable per
- *  row ("open in form") for notes, the assignee and the fiscal year. */
+/** The expense log per approved request: the modal's working zone, not its footnote. The head says the money story —
+ *  the meter and "spent of the commitment · left", said twice as the DESIGN rules ask — and the ledger under it is
+ *  distilled to Date · Description · Amount (vendor and invoice ride along as the description's quiet second line;
+ *  notes, who recorded it and the fiscal year stay one click away in the form). The next entry is one click away too,
+ *  on the add row that always ends the table, like a spreadsheet's next row. Tab through the fields, Enter saves the
+ *  row and (on a new row) opens the next one; Escape cancels; a row registers its typing with the drafts registry so
+ *  closing the modal asks first, exactly like InlineText. Rules and writes are the form's (domain/project.ts
+ *  saveLine through ctx.apply). */
 import {
   Button, Input, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
@@ -16,12 +19,7 @@ import type { Ctx } from "./ctx.ts";
 import { useInPlaceDraft } from "./InlineEdit.tsx";
 import { tempId } from "../data/store.ts";
 
-type Draft = { line?: ExpenseLine; fresh: boolean; name: string; amount: string; date: string; vendor: string; reference: string };
-
-const HEAD: { t: string; c?: string }[] = [
-  { t: "Date", c: "gp-explog-c-date" }, { t: "Description" }, { t: "Vendor" }, { t: "Invoice" },
-  { t: "Amount", c: "gp-explog-c-amount gp-num" }, { t: "", c: "gp-explog-actions" },
-];
+type Draft = { line?: ExpenseLine; fresh: boolean; name: string; amount: string; date: string };
 
 export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, onRemove }: {
   ctx: Ctx; expense: Expense; log: { lines: ExpenseLine[]; spent: number; left: number; over: boolean }; canLog: boolean; isAdmin: boolean;
@@ -42,7 +40,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
   const draftOf = (line?: ExpenseLine): Draft => ({
     line, fresh: !line,
     name: line?.name ?? "", amount: line?.amount !== undefined ? String(line.amount) : "",
-    date: line?.date ?? ctx.today, vendor: line?.vendor ?? expense.vendor ?? "", reference: line?.reference ?? ""
+    date: line?.date ?? ctx.today
   });
 
   const open = (line?: ExpenseLine) => { setFailed(false); setTried(false); setEdit(draftOf(line)); requestAnimationFrame(() => firstField.current?.focus()); };
@@ -55,10 +53,14 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
 
   const close = (focus?: () => void) => { setEdit(undefined); setFailed(false); setTried(false); if (focus) requestAnimationFrame(focus); };
 
+  // The form's contract, kept: a new line inherits the request's vendor; an existing one keeps its own vendor and
+  // recorded fiscal year (only the date-editable fields come from the row), so an inline edit can't silently re-code it.
   const input = (d: Draft): ExpenseLineInput => ({
     name: d.name, amount: Number(d.amount.replace(/[$,\s]/g, "")), date: d.date as ISODay,
-    vendor: d.vendor || undefined, reference: d.reference || undefined,
-    assignee: d.line?.assignee ?? ctx.user ?? "", fiscalYear: fiscalYearOf(d.date || ctx.today)
+    vendor: d.line ? d.line.vendor : expense.vendor,
+    reference: d.line?.reference,
+    assignee: d.line?.assignee ?? ctx.user ?? "",
+    fiscalYear: d.fresh ? fiscalYearOf(d.date || ctx.today) : undefined
   });
   const out = useMemo(() => (edit ? saveLine(expense, input(edit), () => tempId("line"), edit.line) : undefined), [edit, expense]);
 
@@ -99,90 +101,91 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
   const noteRef = useRef<HTMLTableCellElement>(null);
   useEffect(() => { if (reason) noteRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [reason]);
 
-  const editCells = (d: Draft) => (
+  const editCells = (d: Draft, cancelFocus: () => void) => (
     <>
       <TableCell className="gp-explog-c-date"><Input type="date" size="small" value={d.date} aria-label="Date" onChange={(_, x) => setEdit({ ...d, date: x.value })} /></TableCell>
       <TableCell><Input size="small" value={d.name} aria-label="Description" placeholder="New expense" onChange={(_, x) => setEdit({ ...d, name: x.value })} /></TableCell>
-      <TableCell><Input size="small" value={d.vendor} aria-label="Vendor" onChange={(_, x) => setEdit({ ...d, vendor: x.value })} /></TableCell>
-      <TableCell><Input size="small" value={d.reference} aria-label="Invoice / PO" onChange={(_, x) => setEdit({ ...d, reference: x.value })} /></TableCell>
       <TableCell className="gp-explog-c-amount"><Input size="small" contentBefore="$" inputMode="numeric" value={d.amount} aria-label="Amount" onChange={(_, x) => setEdit({ ...d, amount: x.value })} /></TableCell>
       <TableCell className="gp-explog-actions">
         <Button size="small" appearance="subtle" icon={<Checkmark16Regular />} aria-label="Save" disabled={!out?.ok} onClick={save} />
-        <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Cancel"
-          onClick={() => close(() => (d.fresh ? addBtn.current : rowRefs.current[lines.findIndex((l) => l.id === d.line?.id)])?.focus())} />
+        <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Cancel" onClick={() => close(cancelFocus)} />
       </TableCell>
     </>
   );
 
   return (
-    <div className="gp-explog">
-      <div className="gp-explog-strip">
+    <section className="gp-expzone" aria-label={`Expenses for ${expense.name}`}>
+      <div className="gp-expzone-head">
+        <h3 className="gp-expzone-title">Expenses{lines.length ? ` (${lines.length})` : ""}</h3>
         <BudgetMeter pctCommitted={Math.min(100, (log.spent / Math.max(1, expense.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={log.over ? "off" : "ok"} />
-        <span className={log.over ? "gp-explog-total is-over" : "gp-explog-total"}>
+        <span className={log.over ? "gp-expzone-total is-over" : "gp-expzone-total"}>
           {money(log.spent)} of {money(expense.amount ?? 0)} · {log.over ? `${money(-log.left)} over` : `${money(log.left)} left`}
         </span>
-        {canLog && !edit && (
-          <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} ref={addBtn}
-            onClick={() => open()}>Expense</Button>
-        )}
       </div>
-      <Table size="small" className="gp-explog-table" aria-label={`Expenses for ${expense.name}`}>
-        <TableHeader>
-          <TableRow>{HEAD.map((h) => <TableHeaderCell key={h.t} className={h.c}>{h.t}</TableHeaderCell>)}</TableRow>
-        </TableHeader>
-        <TableBody>
-          {lines.map((l, i) => (
-            <TableRow key={l.id} ref={(r) => { rowRefs.current[i] = r; }} tabIndex={i === anchor && !edit ? 0 : -1}
-              className={"gp-explog-row" + (saved === l.id ? " is-saved" : "") + (canLog ? " is-editable" : "")}
-              aria-label={`${l.name}, ${money(l.amount ?? 0)}`}
-              onClick={() => { if (canLog && !edit) open(l); }}
-              onKeyDown={(e) => onRowKey(e, i, l)} onFocus={() => setAnchor(i)}>
-              {edit?.line?.id === l.id ? (
-                <>
-                  <TableCell className="gp-explog-c-date"><Input type="date" size="small" value={edit.date} aria-label="Date" onChange={(_, x) => setEdit({ ...edit, date: x.value })} /></TableCell>
-                  <TableCell><Input size="small" value={edit.name} aria-label="Description" onChange={(_, x) => setEdit({ ...edit, name: x.value })} /></TableCell>
-                  <TableCell><Input size="small" value={edit.vendor} aria-label="Vendor" onChange={(_, x) => setEdit({ ...edit, vendor: x.value })} /></TableCell>
-                  <TableCell><Input size="small" value={edit.reference} aria-label="Invoice / PO" onChange={(_, x) => setEdit({ ...edit, reference: x.value })} /></TableCell>
-                  <TableCell className="gp-explog-c-amount"><Input size="small" contentBefore="$" inputMode="numeric" value={edit.amount} aria-label="Amount" onChange={(_, x) => setEdit({ ...edit, amount: x.value })} /></TableCell>
-                  <TableCell className="gp-explog-actions">
-                    <Button size="small" appearance="subtle" icon={<Checkmark16Regular />} aria-label="Save" disabled={!out?.ok} onClick={save} />
-                    <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Cancel"
-                      onClick={() => close(() => focusRow(i))} />
-                  </TableCell>
-                </>
-              ) : (
-                <>
-                  <TableCell>{l.date ? fmtDay(l.date, true) : "—"}</TableCell>
-                  <TableCell>{l.name}</TableCell>
-                  <TableCell className="gp-explog-muted">{l.vendor}</TableCell>
-                  <TableCell className="gp-explog-muted">{l.reference}</TableCell>
-                  <TableCell className="gp-num">{money(l.amount ?? 0)}</TableCell>
-                  <TableCell className="gp-explog-actions">
-                    <Tooltip relationship="label" content="Open in form">
-                      <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name} in form`}
-                        onClick={(e) => { e.stopPropagation(); onFormEdit(l); }} />
-                    </Tooltip>
-                    {isAdmin && (
-                      <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`}
-                        onClick={(e) => { e.stopPropagation(); onRemove(l); }} />
-                    )}
-                  </TableCell>
-                </>
+      {lines.length > 0 || canLog ? (
+        <div className="gp-explog">
+          <Table size="small" className="gp-explog-table" aria-label={`Expenses for ${expense.name}`}>
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell className="gp-explog-c-date">Date</TableHeaderCell>
+                <TableHeaderCell>Description</TableHeaderCell>
+                <TableHeaderCell className="gp-explog-c-amount gp-num">Amount</TableHeaderCell>
+                <TableHeaderCell className="gp-explog-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lines.map((l, i) => (
+                <TableRow key={l.id} ref={(r) => { rowRefs.current[i] = r; }} tabIndex={i === anchor && !edit ? 0 : -1}
+                  className={"gp-explog-row" + (saved === l.id ? " is-saved" : "") + (canLog ? " is-editable" : "")}
+                  aria-label={`${l.name}, ${money(l.amount ?? 0)}`}
+                  onClick={() => { if (canLog && !edit) open(l); }}
+                  onKeyDown={(e) => onRowKey(e, i, l)} onFocus={() => setAnchor(i)}>
+                  {edit?.line?.id === l.id ? editCells(edit, () => focusRow(i)) : (
+                    <>
+                      <TableCell className="gp-explog-c-date">{l.date ? fmtDay(l.date, true) : "—"}</TableCell>
+                      <TableCell className="gp-explog-desc">
+                        <span className="gp-cell-main">{l.name}</span>
+                        {(l.vendor || l.reference) && (
+                          <span className="gp-cell-sub">{[l.vendor, l.reference].filter(Boolean).join(" · ")}</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="gp-num">{money(l.amount ?? 0)}</TableCell>
+                      <TableCell className="gp-explog-actions">
+                        <Tooltip relationship="label" content="Open in form">
+                          <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name} in form`}
+                            onClick={(e) => { e.stopPropagation(); onFormEdit(l); }} />
+                        </Tooltip>
+                        {isAdmin && (
+                          <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`}
+                            onClick={(e) => { e.stopPropagation(); onRemove(l); }} />
+                        )}
+                      </TableCell>
+                    </>
+                  )}
+                </TableRow>
+              ))}
+              {edit?.fresh && (
+                <TableRow className="gp-explog-row is-editing" onKeyDown={onEditKey}>{editCells(edit, () => addBtn.current?.focus())}</TableRow>
               )}
-            </TableRow>
-          ))}
-          {edit?.fresh && (
-            <TableRow className="gp-explog-row is-editing" onKeyDown={onEditKey}>
-              {editCells(edit)}
-            </TableRow>
-          )}
-          {edit && reason && (
-            <TableRow className="gp-explog-noterow">
-              <TableCell className="gp-explog-note" colSpan={6} ref={noteRef}>{reason}</TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
+              {edit && reason && (
+                <TableRow className="gp-explog-noterow">
+                  <TableCell className="gp-explog-note" colSpan={4} ref={noteRef}>{reason}</TableCell>
+                </TableRow>
+              )}
+              {canLog && !edit && (
+                <TableRow className="gp-explog-addrow">
+                  <TableCell colSpan={4}>
+                    <Button size="small" appearance="subtle" className="gp-explog-add" icon={<Add16Regular />} ref={addBtn}
+                      onClick={() => open()}>Add expense</Button>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      ) : (
+        <p className="gp-expzone-empty">No expenses logged yet.</p>
+      )}
+    </section>
   );
 }

@@ -7,7 +7,7 @@ import {
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
@@ -210,7 +210,27 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
   );
 }
 
-/** One request in full: what was asked, the decision and its record, and the expenses logged against it. */
+/** A request's facts distilled to one quiet line — label muted, value plain, mid-dots between — so the modal can
+ *  lead with the work (the decision, or the expense log) instead of a wall of read-once fields. Absent facts
+ *  are skipped, never shown as placeholders. */
+function EssenceLine({ items }: { items: { label: string; value?: ReactNode }[] }) {
+  const chips = items.filter((i) => i.value !== undefined && i.value !== null && i.value !== "");
+  return (
+    <p className="gp-essence">
+      {chips.map((c, i) => (
+        <span className="gp-essence-chip" key={c.label}>
+          <span className="gp-essence-k">{c.label}</span>{" "}<span className="gp-essence-v">{c.value}</span>
+          {i < chips.length - 1 && <span className="gp-essence-sep" aria-hidden="true">·</span>}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** One request in full: what was asked, in one quiet line, and then its work. A waiting request is a proposal —
+ *  its facts and why are what an approver reads, then decides. An approved request is a commitment — the expense
+ *  log it exists to feed comes first, and the paper trail (the why, the decision, the record) follows quietly
+ *  below it. */
 function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }: {
   ctx: Ctx; view: ProjectView; e: Expense; route: "email" | "direct";
   onClose(): void; onDecide(a: ApprovalAction): void; onEdit(): void; onLog(line?: ExpenseLine): void;
@@ -225,14 +245,14 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
   const [funds, setFunds] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
-  const logging = canLogExpenses(e) && ctx.can("member", view.project.id);
+  const logging = canLogExpenses(e) && member;
   const lines = requestLines(e, ctx.data.expenseLines);
   const trouble = isAdmin ? recordTrouble(e) : undefined;
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
-  const fact = (label: string, value?: string) => value ? <div><dt>{label}</dt><dd>{value}</dd></div> : null;
+  const decided = st === "approved" || st === "returned";
   return (
     <RecordModal size="medium" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose}>
-      <div className="gp-details gp-request">
+      <div className="gp-request">
         <div className="gp-request-head">
           <span className="gp-request-amount">{money(e.amount ?? 0)}</span>
           <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
@@ -247,33 +267,28 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
           </div>
         )}
 
-        <h3 className="gp-request-h">Request</h3>
-        <dl className="gp-request-facts">
-          {fact("Reference", requestRef(e))}
-          {fact("Owner", e.assignee)}
-          {fact("Category", category(e))}
-          {fact("Vendor", e.vendor)}
-          {fact("Payment", PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1])}
-          {member && (
-            <div><dt>Source of funds</dt><dd>
-              {fundsLabel(e.sourceOfFunds) ?? <span className="gp-muted">Not known yet</span>}{" "}
-              <Button appearance="transparent" size="small" onClick={() => setFunds(true)}>{e.sourceOfFunds ? "Change" : "Add"}</Button>
-            </dd></div>
-          )}
-          {!member && fact("Source of funds", fundsLabel(e.sourceOfFunds))}
-          {fact("Fiscal year", fiscalLabel(requestYear(e, ctx.today)))}
-          {fact("Raised", e.submittedOn ? fmtDay(e.submittedOn, true) : undefined)}
-        </dl>
-        {e.justification && <p className="gp-request-why">{e.justification}</p>}
+        <EssenceLine items={[
+          { label: "Reference", value: requestRef(e) },
+          { label: "Owner", value: e.assignee },
+          { label: "Category", value: category(e) },
+          { label: "Vendor", value: e.vendor },
+          { label: "Payment", value: PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1] },
+          ...(member ? [{ label: "Source of funds", value: <>{fundsLabel(e.sourceOfFunds) ?? <span className="gp-muted">Not known yet</span>}{" "}
+            <Button appearance="transparent" size="small" onClick={() => setFunds(true)}>{e.sourceOfFunds ? "Change" : "Add"}</Button></> }] : [{ label: "Source of funds", value: fundsLabel(e.sourceOfFunds) }]),
+          { label: "Fiscal year", value: fiscalLabel(requestYear(e, ctx.today)) },
+          { label: "Raised", value: e.submittedOn ? fmtDay(e.submittedOn, true) : undefined }
+        ]} />
+
+        {st !== "approved" && e.justification && <p className="gp-request-why">{e.justification}</p>}
 
         {st === "witheo" && (
-          <>
+          <section className="gp-request-eo">
             <h3 className="gp-request-h">Sent to EO</h3>
-            <dl className="gp-request-facts">
-              {fact("Sent to", route === "email" ? eoNameOf(ctx) : undefined)}
-              {fact("Sent", e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined)}
-              {fact("Waiting", days !== undefined ? `${days} day${days === 1 ? "" : "s"}` : undefined)}
-            </dl>
+            <EssenceLine items={[
+              { label: "Sent to", value: route === "email" ? eoNameOf(ctx) : undefined },
+              { label: "Sent", value: e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined },
+              { label: "Waiting", value: days !== undefined ? `${days} day${days === 1 ? "" : "s"}` : undefined }
+            ]} />
             {route === "email" && (
               <div className="gp-reply-status">
                 {reply
@@ -284,20 +299,26 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
                 )}
               </div>
             )}
-          </>
+          </section>
         )}
 
-        {st !== "submitted" && st !== "witheo" && (
-          <>
+        {(st === "approved" || lines.lines.length > 0) && (
+          <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={logging} isAdmin={isAdmin}
+            onFormEdit={(l) => onLog(l)} onRemove={(l) => setRemovingLine(l)} />
+        )}
+
+        {decided && (
+          <div className="gp-request-trail">
+            {st === "approved" && e.justification && <p className="gp-request-why">{e.justification}</p>}
             <h3 className="gp-request-h">{st === "approved" ? "Approval" : "Decision"}</h3>
-            <dl className="gp-request-facts">
-              {fact(st === "approved" ? "Approved by" : "Returned by", e.decisionBy)}
-              {fact("On", e.decisionDate ? fmtDay(e.decisionDate, true) : undefined)}
-              {fact("Recorded by", e.recordedBy)}
-              {fact("Budget reference", e.budgetReference)}
-              {fact("Cc", cc.join(", "))}
-              {fact("Record emailed", e.recordSentAt ? fmtDay(e.recordSentAt.slice(0, 10), true) : undefined)}
-            </dl>
+            <EssenceLine items={[
+              { label: st === "approved" ? "Approved by" : "Returned by", value: e.decisionBy },
+              { label: "On", value: e.decisionDate ? fmtDay(e.decisionDate, true) : undefined },
+              { label: "Recorded by", value: e.recordedBy },
+              { label: "Budget reference", value: e.budgetReference },
+              { label: "Cc", value: cc.length ? cc.join(", ") : undefined },
+              { label: "Record emailed", value: e.recordSentAt ? fmtDay(e.recordSentAt.slice(0, 10), true) : undefined }
+            ]} />
             {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
             {trouble && (
               <p className="gp-record-warn gp-request-warn">
@@ -316,15 +337,7 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
                 )}
               </div>
             )}
-          </>
-        )}
-
-        {(st === "approved" || lines.lines.length > 0) && (
-          <>
-            <h3 className="gp-request-h">Expenses</h3>
-            <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={logging} isAdmin={isAdmin}
-              onFormEdit={(l) => onLog(l)} onRemove={(l) => setRemovingLine(l)} />
-          </>
+          </div>
         )}
       </div>
       {funds && <FundsDialog expense={e} onCancel={() => setFunds(false)}

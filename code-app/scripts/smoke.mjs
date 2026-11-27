@@ -88,8 +88,8 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     let gridRows = await grid.getByRole("row").count();
     check(gridRows >= 3, `expense grid renders its header and seeded lines (${gridRows} rows)`);
     await shot(page, "expense-grid");
-    // Add an expense: the inline "+ Expense" button opens a row in the grid.
-    const add = request.getByRole("button", { name: "Expense" });
+    // Add an expense: the add row that always ends the grid opens a row in place.
+    const add = request.getByRole("button", { name: "Add expense" });
     await add.waitFor({ state: "visible", timeout: 10000 });
     await add.click({ timeout: 20000 });
     await grid.getByLabel("Description").waitFor({ timeout: 5000 });
