@@ -1,11 +1,11 @@
 /** Settings: tabbed administration workspace — Sites & Galleries, Key Dates, Plan Templates, Approvals & Email, Data Health. */
 import { Button, Dropdown, Input, Option, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
-import { Add20Regular, Delete16Regular, Edit16Regular, ShieldCheckmark16Regular, Warning16Regular } from "@fluentui/react-icons";
+import { Add20Regular, Delete16Regular, Edit16Regular, Open16Regular, ShieldCheckmark16Regular, Warning16Regular } from "@fluentui/react-icons";
 import { useCallback, useMemo, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { assessDataHealth, collectionLabel } from "../domain/dataHealth.ts";
 import { fmtDay } from "../domain/dates.ts";
-import { removeGallery, removeKeyDate, removeLocation, saveKeyDate, subPhaseOf } from "../domain/setup.ts";
+import { removeGallery, removeKeyDate, removeLocation, saveGallery, saveKeyDate, subPhaseOf } from "../domain/setup.ts";
 import { tempId } from "../data/store.ts";
 import { indexPortfolio, planProject, type Programme } from "../domain/stageGate.ts";
 import type { Collection, Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
@@ -49,29 +49,31 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
   };
 
   return (
-    <div className="gp-page gp-page-wide">
-      <header className="gp-page-head">
-        <div>
-          <h1 className="gp-page-title">Settings</h1>
+    <div className="gp-shell-page">
+      <div className="gp-pageheader gp-pageheader-tabs">
+        <div className="gp-pageheader-inner">
+          <header className="gp-page-head">
+            <h1 className="gp-page-title">Settings</h1>
+            {tab === "places" && admin && (
+              <div className="gp-page-pills">
+                <Button icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
+                <Button icon={<Add20Regular />} disabled={!data.locations.length} onClick={() => setGal({})}>New gallery</Button>
+                <Button appearance="primary" icon={<Add20Regular />} disabled={!data.galleries.length} onClick={() => ctx.newProject()}>New project</Button>
+              </div>
+            )}
+          </header>
+          <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
+            onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
+            <Tab value="places">Sites &amp; galleries <span className="gp-tabcount">{data.galleries.length}</span></Tab>
+            <Tab value="keydates">Key dates <span className="gp-tabcount">{upcomingKeyDates.length}</span></Tab>
+            <Tab value="templates">Plan templates <span className="gp-tabcount">{templates.length}</span></Tab>
+            <Tab value="email">Approvals &amp; email</Tab>
+            {admin && <Tab value="health">Data health {health.hasIssues && <span className="gp-tabcount is-due">{health.warningCount + health.dropped + health.skippedTables.length + Object.keys(health.missingFields).length}</span>}</Tab>}
+          </TabList>
         </div>
-        {tab === "places" && admin && (
-          <div className="gp-page-pills">
-            <Button icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
-            <Button icon={<Add20Regular />} disabled={!data.locations.length} onClick={() => setGal({})}>New gallery</Button>
-            <Button appearance="primary" icon={<Add20Regular />} disabled={!data.galleries.length} onClick={() => ctx.newProject()}>New project</Button>
-          </div>
-        )}
-      </header>
+      </div>
 
-      <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
-        onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
-        <Tab value="places">Sites &amp; galleries <span className="gp-tabcount">{data.galleries.length}</span></Tab>
-        <Tab value="keydates">Key dates <span className="gp-tabcount">{upcomingKeyDates.length}</span></Tab>
-        <Tab value="templates">Plan templates <span className="gp-tabcount">{templates.length}</span></Tab>
-        <Tab value="email">Approvals &amp; email</Tab>
-        {admin && <Tab value="health">Data health {health.hasIssues && <span className="gp-tabcount is-due">{health.warningCount + health.dropped + health.skippedTables.length + Object.keys(health.missingFields).length}</span>}</Tab>}
-      </TabList>
-
+      <div className="gp-page gp-page-wide">
       <SaveErrorBar ctx={ctx} />
 
       {tab === "places" && (
@@ -80,65 +82,13 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
             <section className="gp-panel"><p className="gp-muted">No sites yet.</p>
               {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setLoc("new")}>Add site</Button>}</section>
           )}
-          {data.locations.map((l) => {
-            const galleries = data.galleries.filter((g) => g.locationId === l.id);
-            return (
-              <section key={l.id} className="gp-panel gp-panel-flush gp-site">
-                <div className="gp-tabletools">
-                  <span className="gp-swatch" style={{ background: l.color ?? "var(--gp-line)" }} aria-hidden="true" />
-                  <h2>{l.name}</h2>
-                  {l.code && <span className="gp-pill is-neutral">{l.code}</span>}
-                  <span className="gp-spacer" />
-                  {admin && <>
-                    <Button size="small" icon={<Add20Regular />} onClick={() => setGal({ locationId: l.id })}>Gallery</Button>
-                    <Button size="small" icon={<Edit16Regular />} onClick={() => setLoc(l)}>Edit</Button>
-                    <Tooltip content={`Delete ${l.name}`} relationship="label">
-                      <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => askRemove(`Delete ${l.name}?`, removeLocation(l, data), `Deleted ${l.name}`)} />
-                    </Tooltip>
-                  </>}
-                </div>
-                {galleries.length ? (
-                  <Table size="small" className="gp-table gp-setup-table" aria-label={`Galleries at ${l.name}`}>
-                    <TableHeader><TableRow>
-                      <TableHeaderCell>Gallery</TableHeaderCell>
-                      <TableHeaderCell className="gp-col-m">Active projects</TableHeaderCell>
-                      <TableHeaderCell className="gp-col-m">Finished</TableHeaderCell>
-                      <TableHeaderCell className="gp-col-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
-                    </TableRow></TableHeader>
-                    <TableBody>
-                      {galleries.map((g) => {
-                        const all = data.projects.filter((p) => p.galleryId === g.id);
-                        const fin = all.filter(isFinished).length;
-                        const active = all.length - fin;
-                        return (
-                          <TableRow key={g.id}>
-                            <TableCell>
-                              <button type="button" className="gp-link-btn gp-cell-main" onClick={() => ctx.open({ type: "gallery", id: g.id })}>{g.name}</button>
-                            </TableCell>
-                            <TableCell className="gp-num">{active}</TableCell>
-                            <TableCell className="gp-num gp-muted">{fin}</TableCell>
-                            <TableCell>
-                              {admin && (
-                                <div className="gp-actions-cell">
-                                  <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
-                                  <Tooltip content={`Edit ${g.name}`} relationship="label">
-                                    <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setGal({ gallery: g })} />
-                                  </Tooltip>
-                                  <Tooltip content={`Delete ${g.name}`} relationship="label">
-                                    <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => askRemove(`Delete ${g.name}?`, removeGallery(g, data), `Deleted ${g.name}`)} />
-                                  </Tooltip>
-                                </div>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                ) : <p className="gp-empty">No galleries yet.</p>}
-              </section>
-            );
-          })}
+          {data.locations.map((l) => (
+            <SiteGalleriesCard key={l.id} ctx={ctx} location={l} admin={admin}
+              onEditSite={() => setLoc(l)}
+              onDeleteSite={() => askRemove(`Delete ${l.name}?`, removeLocation(l, data), `Deleted ${l.name}`)}
+              onEditGallery={(g) => setGal({ gallery: g })}
+              onDeleteGallery={(g) => askRemove(`Delete ${g.name}?`, removeGallery(g, data), `Deleted ${g.name}`)} />
+          ))}
         </div>
       )}
 
@@ -214,7 +164,126 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
       {renaming && <RenameTemplateDialog ctx={ctx} template={renaming} onCancel={() => setRenaming(undefined)} />}
       {kd && <KeyDateForm ctx={ctx} keyDate={kd === "new" ? undefined : kd} onCancel={() => setKd(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
+      </div>
     </div>
+  );
+}
+
+/** Live-grid Site & Galleries card: inline rename/quick-add galleries plus quick navigation to the Gallery inspector. */
+function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, onEditGallery, onDeleteGallery }: {
+  ctx: Ctx; location: Location; admin: boolean;
+  onEditSite(): void; onDeleteSite(): void; onEditGallery(g: Gallery): void; onDeleteGallery(g: Gallery): void;
+}) {
+  const { data } = ctx;
+  const galleries = useMemo(() => data.galleries.filter((g) => g.locationId === l.id), [data.galleries, l.id]);
+  const makeDraft = useCallback((g?: Gallery) => ({ name: g?.name ?? "" }), []);
+  const validate = useCallback((d: { name: string }, g?: Gallery) =>
+    saveGallery(g, { name: d.name, locationId: l.id }, data, tempId), [l.id, data]);
+  const grid = useLiveGrid<Gallery, { name: string }>({
+    ctx, rows: galleries, canEdit: admin, need: "admin", makeDraft, validate,
+    label: (d, g) => (g ? `${d.name.trim()} saved` : `${d.name.trim()} added`),
+    onRemove: admin ? onDeleteGallery : undefined
+  });
+
+  return (
+    <section className="gp-panel gp-panel-flush gp-site">
+      <div className="gp-tabletools">
+        <span className="gp-swatch" style={{ background: l.color ?? "var(--gp-line)" }} aria-hidden="true" />
+        <h2>{l.name}</h2>
+        {l.code && <span className="gp-pill is-neutral">{l.code}</span>}
+        <span className="gp-spacer" />
+        {admin && (
+          <>
+            <Button size="small" icon={<Add20Regular />} onClick={() => grid.open()}>Gallery</Button>
+            <Button size="small" icon={<Edit16Regular />} onClick={onEditSite}>Edit</Button>
+            <Tooltip content={`Delete ${l.name}`} relationship="label">
+              <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={onDeleteSite} />
+            </Tooltip>
+          </>
+        )}
+      </div>
+      <div className="gp-lg-wrap">
+        <Table size="small" className="gp-table gp-setup-table gp-lg-table" aria-label={`Galleries at ${l.name}`}>
+          <TableHeader><TableRow>
+            <TableHeaderCell>Gallery</TableHeaderCell>
+            <TableHeaderCell className="gp-col-s gp-num">Active</TableHeaderCell>
+            <TableHeaderCell className="gp-col-s gp-num">Finished</TableHeaderCell>
+            <TableHeaderCell className="gp-col-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
+          </TableRow></TableHeader>
+          <TableBody>
+            {galleries.map((g, i) => {
+              const all = data.projects.filter((p) => p.galleryId === g.id);
+              const fin = all.filter(isFinished).length;
+              const active = all.length - fin;
+              const editing = grid.edit?.row?.id === g.id;
+              return (
+                <TableRow key={g.id} ref={(el) => { grid.rowRefs.current[i] = el; }}
+                  tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
+                  className={"gp-explog-row" + (admin ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === g.id ? " is-saved" : "")}
+                  onClick={() => { if (admin && !grid.edit) grid.open(g); }}
+                  onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : grid.onRowKey(e, i, g))}
+                  onFocus={() => grid.setAnchor(i)}>
+                  {editing ? (
+                    <>
+                      <TableCell>
+                        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Gallery name" placeholder="Gallery name…"
+                          value={grid.edit!.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
+                      </TableCell>
+                      <TableCell className="gp-num gp-muted">{active}</TableCell>
+                      <TableCell className="gp-num gp-muted">{fin}</TableCell>
+                      <LiveEditActions valid={!!grid.out?.ok} onSave={grid.save} onCancel={() => grid.close(() => grid.focusRow(i))} />
+                    </>
+                  ) : (
+                    <>
+                      <TableCell>
+                        <span className="gp-cell-main">{g.name}</span>
+                      </TableCell>
+                      <TableCell className="gp-num">{active}</TableCell>
+                      <TableCell className="gp-num gp-muted">{fin}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className="gp-actions-cell">
+                          <Tooltip content={`Open ${g.name} details`} relationship="label">
+                            <Button size="small" appearance="subtle" icon={<Open16Regular />} aria-label={`Open ${g.name}`}
+                              onClick={() => ctx.open({ type: "gallery", id: g.id })} />
+                          </Tooltip>
+                          {admin && (
+                            <>
+                              <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
+                              <Tooltip content={`Edit ${g.name} in form`} relationship="label">
+                                <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGallery(g)} />
+                              </Tooltip>
+                              <Tooltip content={`Delete ${g.name}`} relationship="label">
+                                <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => onDeleteGallery(g)} />
+                              </Tooltip>
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </>
+                  )}
+                </TableRow>
+              );
+            })}
+            {grid.edit?.fresh && (
+              <TableRow className="gp-explog-row is-editing" onKeyDown={(e) => grid.onEditKey(e, () => grid.addBtnRef.current?.focus())}>
+                <TableCell>
+                  <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Gallery name" placeholder="New gallery name…"
+                    value={grid.edit.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
+                </TableCell>
+                <TableCell className="gp-num gp-muted">0</TableCell>
+                <TableCell className="gp-num gp-muted">0</TableCell>
+                <LiveEditActions valid={!!grid.out?.ok} onSave={grid.save} onCancel={() => grid.close(() => grid.addBtnRef.current?.focus())} />
+              </TableRow>
+            )}
+            <LiveNoteRow reason={grid.reason} colSpan={4} noteRef={grid.noteRef} />
+            {admin && !grid.edit && (
+              <LiveAddRow label="Add gallery" colSpan={4} btnRef={grid.addBtnRef} onAdd={() => grid.open()} />
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      {!galleries.length && !grid.edit && <p className="gp-empty">No galleries yet.</p>}
+    </section>
   );
 }
 

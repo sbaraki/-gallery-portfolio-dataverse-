@@ -95,30 +95,62 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
     return next;
   });
 
-  // Quick-add request row directly inside the Spending table (live-grid entry).
+  // Quick-add and inline-edit request row directly inside the Spending table (Submitted / Returned rows).
   type ReqDraft = { name: string; vendor: string; budgetLine: number; amount: string };
-  const makeDraft = useCallback((): ReqDraft => ({
-    name: "", vendor: "", budgetLine: BUDGET_LINE_ORDER[0], amount: ""
+  const makeDraft = useCallback((e?: Expense): ReqDraft => ({
+    name: e?.name ?? "",
+    vendor: e?.vendor ?? "",
+    budgetLine: e?.budgetLine ?? BUDGET_LINE_ORDER[0],
+    amount: e?.amount !== undefined ? String(e.amount) : ""
   }), []);
-  const validateReq = useCallback((d: ReqDraft) => {
-    const fy = year ?? fiscalYearOf(ctx.today);
-    return saveExpense(undefined, view.project.id, {
+  const validateReq = useCallback((d: ReqDraft, existing?: Expense) => {
+    const fy = existing ? (existing.fiscalYear ?? requestYear(existing, ctx.today)) : (year ?? fiscalYearOf(ctx.today));
+    return saveExpense(existing, view.project.id, {
       name: d.name,
       amount: Number(d.amount.replace(/[$,\s]/g, "")),
-      paymentMethod: PaymentMethod.PO,
+      paymentMethod: existing?.paymentMethod ?? PaymentMethod.PO,
+      sourceOfFunds: existing?.sourceOfFunds,
+      justification: existing?.justification,
       vendor: d.vendor,
       budgetLine: d.budgetLine,
-      assignee: ctx.user ?? "",
-      ownerId: ctx.me.id,
-      requestedById: ctx.me.id,
+      assignee: existing?.assignee ?? ctx.user ?? "",
+      ownerId: existing?.ownerId ?? ctx.me.id,
+      requestedById: existing ? undefined : ctx.me.id,
+      date: existing?.date,
       fiscalYear: fy,
-      reference: nextReference(view.project, fy, ctx.data.expenses)
+      reference: existing ? undefined : nextReference(view.project, fy, ctx.data.expenses)
     }, () => tempId("exp"));
   }, [view.project, ctx.today, ctx.user, ctx.me.id, ctx.data.expenses, year]);
   const reqGrid = useLiveGrid<Expense, ReqDraft>({
     ctx, rows: shown, canEdit: isMember, need: "member", makeDraft, validate: validateReq,
-    label: () => "Request added"
+    label: (_, e) => (e ? "Request updated" : "Request added")
   });
+
+  const renderReqEditCells = (d: ReqDraft, stLabel: string, stClass: string, cancelFocus: () => void) => (
+    <>
+      <TableCell>
+        <div className="gp-lg-pair">
+          <Input ref={reqGrid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Request title" placeholder="Request title…"
+            value={d.name} onChange={(_, x) => reqGrid.patch({ name: x.value })} />
+          <Input size="small" className="gp-lg-input" aria-label="Vendor" placeholder="Vendor (optional)"
+            value={d.vendor} onChange={(_, x) => reqGrid.patch({ vendor: x.value })} />
+        </div>
+      </TableCell>
+      <TableCell className="gp-col-cat">
+        <Dropdown size="small" className="gp-lg-select" aria-label="Category" value={BUDGET_LINE_LABEL[d.budgetLine] ?? ""}
+          selectedOptions={[String(d.budgetLine)]}
+          onOptionSelect={(_, x) => x.optionValue && reqGrid.patch({ budgetLine: Number(x.optionValue) })}>
+          {BUDGET_LINE_ORDER.map((v) => <Option key={v} value={String(v)}>{BUDGET_LINE_LABEL[v]}</Option>)}
+        </Dropdown>
+      </TableCell>
+      <TableCell className="gp-col-amt gp-num">
+        <Input size="small" className="gp-lg-input gp-num" contentBefore="$" inputMode="numeric" aria-label="Amount" placeholder="0"
+          value={d.amount} onChange={(_, x) => reqGrid.patch({ amount: x.value })} />
+      </TableCell>
+      <TableCell className="gp-col-dec"><span className={"gp-stage " + stClass}>{stLabel}</span></TableCell>
+      <LiveEditActions valid={!!reqGrid.out?.ok} onSave={reqGrid.save} onCancel={() => reqGrid.close(cancelFocus)} />
+    </>
+  );
 
   const start = (e: Expense, kind: "draft" | "approve" | "return") => setDeciding({ expense: e, kind });
 
@@ -171,7 +203,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
             <TableHeaderCell className="gp-col-act"><span className="gp-sr-only">Actions</span></TableHeaderCell>
           </TableRow></TableHeader>
           <TableBody>
-            {shown.map((e) => {
+            {shown.map((e, i) => {
               const st = stageOf(e);
               const { spent, over } = spentOf(e, ctx.data.expenseLines);
               // The row's one button: Draft EO email (new intake), or Approve (the EO's approval is in hand).
@@ -180,11 +212,27 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
               const lines = requestLines(e, ctx.data.expenseLines);
               const n = lines.lines.length;
               const canExpand = st === "approved" || n > 0;
+              const editable = (st === "submitted" || st === "returned") && isMember;
+              const editing = reqGrid.edit?.row?.id === e.id;
               const isExp = canExpand && expanded.has(e.id);
-              const onRowClick = () => (canExpand ? toggleExpand(e.id) : setOpenId(e.id));
+              const onRowClick = () => {
+                if (reqGrid.edit) return;
+                if (canExpand) toggleExpand(e.id);
+                else if (editable) reqGrid.open(e);
+                else setOpenId(e.id);
+              };
+              if (editing) {
+                return (
+                  <TableRow key={e.id} className="gp-explog-row is-editing"
+                    onKeyDown={(ev) => reqGrid.onEditKey(ev, () => reqGrid.focusRow(i))}>
+                    {renderReqEditCells(reqGrid.edit!.draft, STAGE_LABEL[st], "is-" + st, () => reqGrid.focusRow(i))}
+                  </TableRow>
+                );
+              }
               return (
                 <Fragment key={e.id}>
-                <TableRow className={"gp-row-link is-" + st + (e.id === openId || isExp ? " is-selected" : "")} tabIndex={0}
+                <TableRow ref={(el) => { reqGrid.rowRefs.current[i] = el; }}
+                  className={"gp-row-link is-" + st + (e.id === openId || isExp ? " is-selected" : "")} tabIndex={0}
                   onClick={onRowClick} onKeyDown={rowActivate(onRowClick)}
                   aria-expanded={canExpand ? isExp : undefined}
                   aria-label={[`${e.name}`, money(e.amount ?? 0), STAGE_LABEL[st],
@@ -192,15 +240,13 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                     stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}>
                   <TableCell>
                     <span className="gp-cell-main">
-                      {canExpand && (
-                        <span className="gp-expand-chevron" aria-hidden="true">
-                          {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                        </span>
-                      )}
+                      <span className="gp-expand-slot" aria-hidden="true">
+                        {canExpand ? (isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />) : null}
+                      </span>
                       <span className="gp-spend-name">{e.name}</span>
                       {e.assignee && <span className="gp-assignee">{e.assignee}</span>}
                     </span>
-                    <span className="gp-cell-sub">{[e.vendor, n ? plural(n, "expense") : undefined].filter(Boolean).join(" \u00b7 ") || "\u00a0"}</span>
+                    <span className="gp-cell-sub gp-spend-sub">{[e.vendor, n ? plural(n, "expense") : undefined].filter(Boolean).join(" \u00b7 ") || "\u00a0"}</span>
                   </TableCell>
                   <TableCell>{category(e) || "\u2014"}</TableCell>
                   <TableCell className="gp-num">
@@ -233,6 +279,11 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                     <TableCell colSpan={5} className="gp-spend-expanded-cell">
                       <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={canLogExpenses(e) && isMember} isAdmin={isAdmin}
                         onFormEdit={(l) => onLog({ expense: e, line: l })} onRemove={(l) => setRemovingLine(l)} />
+                      <div className="gp-spend-expanded-foot">
+                        <Button size="small" appearance="subtle" icon={<Info16Regular />} onClick={() => setOpenId(e.id)}>
+                          Request details &amp; EO approval
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 )}
@@ -241,27 +292,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
             })}
             {reqGrid.edit?.fresh && (
               <TableRow className="gp-explog-row is-editing" onKeyDown={(e) => reqGrid.onEditKey(e, () => reqGrid.addBtnRef.current?.focus())}>
-                <TableCell>
-                  <div className="gp-lg-pair">
-                    <Input ref={reqGrid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Request title" placeholder="Request title…"
-                      value={reqGrid.edit.draft.name} onChange={(_, x) => reqGrid.patch({ name: x.value })} />
-                    <Input size="small" className="gp-lg-input" aria-label="Vendor" placeholder="Vendor (optional)"
-                      value={reqGrid.edit.draft.vendor} onChange={(_, x) => reqGrid.patch({ vendor: x.value })} />
-                  </div>
-                </TableCell>
-                <TableCell className="gp-col-cat">
-                  <Dropdown size="small" className="gp-lg-select" aria-label="Category" value={BUDGET_LINE_LABEL[reqGrid.edit.draft.budgetLine] ?? ""}
-                    selectedOptions={[String(reqGrid.edit.draft.budgetLine)]}
-                    onOptionSelect={(_, x) => x.optionValue && reqGrid.patch({ budgetLine: Number(x.optionValue) })}>
-                    {BUDGET_LINE_ORDER.map((v) => <Option key={v} value={String(v)}>{BUDGET_LINE_LABEL[v]}</Option>)}
-                  </Dropdown>
-                </TableCell>
-                <TableCell className="gp-col-amt gp-num">
-                  <Input size="small" className="gp-lg-input gp-num" contentBefore="$" inputMode="numeric" aria-label="Amount" placeholder="0"
-                    value={reqGrid.edit.draft.amount} onChange={(_, x) => reqGrid.patch({ amount: x.value })} />
-                </TableCell>
-                <TableCell className="gp-col-dec"><span className="gp-stage is-submitted">Submitted</span></TableCell>
-                <LiveEditActions valid={!!reqGrid.out?.ok} onSave={reqGrid.save} onCancel={() => reqGrid.close(() => reqGrid.addBtnRef.current?.focus())} />
+                {renderReqEditCells(reqGrid.edit.draft, "Submitted", "is-submitted", () => reqGrid.addBtnRef.current?.focus())}
               </TableRow>
             )}
             <LiveNoteRow reason={reqGrid.reason} colSpan={5} noteRef={reqGrid.noteRef} />

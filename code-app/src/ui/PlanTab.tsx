@@ -5,11 +5,11 @@ import {
   Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, CheckmarkCircle16Filled, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
+  Add16Regular, Add20Regular, CheckmarkCircle16Filled, ChevronDown16Regular, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
-import { useCallback, useMemo, useState } from "react";
-import { RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
+import { Fragment, useCallback, useMemo, useState } from "react";
+import { ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { fmtDay, fmtRange, workdaysBetween } from "../domain/dates.ts";
 import {
   addGate, subPhaseOf, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
   removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline
@@ -22,7 +22,7 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, combine, ConfirmDialog, EditPhaseForm, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { escapeCloses } from "./InlineEdit.tsx";
-import { LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
+import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
@@ -105,9 +105,16 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
           <span className="gp-spacer" />
           {admin && (
             <>
-              <Button size="small" onClick={() => setSavingTemplate(true)} disabled={!phases.length}>Save as template</Button>
-              <Button size="small" onClick={baseline} disabled={!phases.length}>Set baseline</Button>
-              {based && <Button size="small" onClick={unbaseline}>Remove baseline</Button>}
+              <Menu positioning="below-end">
+                <MenuTrigger disableButtonEnhancement>
+                  <Button size="small" icon={<ChevronDown16Regular />} iconPosition="after" disabled={!phases.length}>Plan actions</Button>
+                </MenuTrigger>
+                <MenuPopover><MenuList>
+                  <MenuItem onClick={() => setSavingTemplate(true)}>Save as template</MenuItem>
+                  <MenuItem onClick={baseline}>Set baseline</MenuItem>
+                  {based && <MenuItem onClick={unbaseline}>Remove baseline</MenuItem>}
+                </MenuList></MenuPopover>
+              </Menu>
               <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>
             </>
           )}
@@ -126,6 +133,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         {phases.length > 0 && (mode === "grid" ? (
           <ScheduleGrid ctx={ctx} programme={programme} admin={admin}
             onEditForm={(pl) => setEditPhase(pl)} onRemove={askRemovePhase}
+            onAddPhase={() => setAdding(true)}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
         ) : (
           <ol className="gp-plan-list">
@@ -137,7 +145,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
             ))}
           </ol>
         ))}
-        {project.opening && (
+        {mode === "detail" && project.opening && (
           <p className="gp-plan-run">
             <b>{project.closing ? "Run" : "Opens"}</b> {project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)}
           </p>
@@ -157,9 +165,9 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
 type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
-function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddGate }: {
+function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase, onAddGate }: {
   ctx: Ctx; programme: Programme; admin: boolean;
-  onEditForm(pl: PhasePlan): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void;
+  onEditForm(pl: PhasePlan): void; onRemove(pl: PhasePlan): void; onAddPhase(): void; onAddGate(pl: PhasePlan): void;
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -203,95 +211,134 @@ function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddGate }
           <TableHeaderCell>Phase</TableHeaderCell>
           <TableHeaderCell className="gp-col-date">Start</TableHeaderCell>
           <TableHeaderCell className="gp-col-date">End</TableHeaderCell>
+          <TableHeaderCell className="gp-col-xs gp-num">Duration</TableHeaderCell>
           <TableHeaderCell className="gp-col-s">Status</TableHeaderCell>
           <TableHeaderCell className="gp-col-gate">Gate</TableHeaderCell>
-          <TableHeaderCell className="gp-col-s">Milestones</TableHeaderCell>
+          <TableHeaderCell className="gp-col-xs gp-num">Milestones</TableHeaderCell>
           <TableHeaderCell className="gp-lg-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
         </TableRow></TableHeader>
         <TableBody>
-          {rows.map((pl, i) => {
-            const ph = pl.phase;
-            const g = pl.gate;
-            const a = pl.assessment;
-            const editing = grid.edit?.row?.id === pl.id;
-            const ms = pl.milestones;
-            const msDone = ms.filter((m) => m.done).length;
+          {(() => {
+            const pr = programme.project;
+            const permanent = pr.type === ProjectType.Permanent;
+            const after = (pl: PhaseRow) => !!pr.opening && !!pl.forecastStart && pl.forecastStart >= pr.opening;
+            const beforeRows = rows.filter((r) => !after(r));
+            const afterRows = rows.filter(after);
+            const daysText = (s?: string, e?: string) => (s && e && e >= s ? `${workdaysBetween(s as ISODay, e as ISODay)}d` : "—");
+            const renderRow = (pl: PhaseRow, i: number) => {
+              const ph = pl.phase;
+              const g = pl.gate;
+              const a = pl.assessment;
+              const editing = grid.edit?.row?.id === pl.id;
+              const ms = pl.milestones;
+              const msDone = ms.filter((m) => m.done).length;
+              return (
+                <TableRow key={pl.id} ref={(el) => { grid.rowRefs.current[i] = el; }}
+                  tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
+                  className={"gp-explog-row" + (admin ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === pl.id ? " is-saved" : "")}
+                  onClick={() => { if (admin && !grid.edit) grid.open(pl); }}
+                  onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : grid.onRowKey(e, i, pl))}
+                  onFocus={() => grid.setAnchor(i)}>
+                  {editing ? (
+                    <>
+                      <TableCell>
+                        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Phase name"
+                          value={grid.edit!.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
+                      </TableCell>
+                      <TableCell className="gp-col-date">
+                        <Input size="small" type="date" className="gp-lg-input" aria-label="Start date"
+                          value={grid.edit!.draft.start} onChange={(_, x) => grid.patch({ start: x.value })} />
+                      </TableCell>
+                      <TableCell className="gp-col-date">
+                        <Input size="small" type="date" className="gp-lg-input" aria-label="End date"
+                          value={grid.edit!.draft.end} onChange={(_, x) => grid.patch({ end: x.value })} />
+                      </TableCell>
+                      <TableCell className="gp-col-xs gp-num gp-muted">{daysText(grid.edit!.draft.start, grid.edit!.draft.end)}</TableCell>
+                      <TableCell className="gp-col-s">
+                        <Dropdown size="small" className="gp-lg-select" aria-label="Status"
+                          value={RECORD_STATUS_LABEL[grid.edit!.draft.status] ?? ""}
+                          selectedOptions={[String(grid.edit!.draft.status)]}
+                          onOptionSelect={(_, x) => x.optionValue && grid.patch({ status: Number(x.optionValue) })}>
+                          {Object.entries(RECORD_STATUS_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
+                        </Dropdown>
+                      </TableCell>
+                      <TableCell className="gp-col-gate">
+                        {g ? (
+                          <Input size="small" type="date" className="gp-lg-input" aria-label="Gate date"
+                            value={grid.edit!.draft.gateDue} onChange={(_, x) => grid.patch({ gateDue: x.value })} />
+                        ) : <span className="gp-muted">No gate</span>}
+                      </TableCell>
+                      <TableCell className="gp-col-xs gp-num gp-muted">{ms.length ? `${msDone}/${ms.length}` : "—"}</TableCell>
+                      <LiveEditActions valid={!!grid.out?.ok} onSave={grid.save} onCancel={() => grid.close(() => grid.focusRow(i))} />
+                    </>
+                  ) : (
+                    <>
+                      <TableCell>
+                        <span className="gp-cell-main">
+                          {ph.name}
+                          {pl.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}
+                        </span>
+                        {pl.slip > 0 && <span className="gp-cell-sub is-overdue">Forecast {fmtRange(pl.forecastStart, pl.forecastEnd)} (+{pl.slip}d)</span>}
+                      </TableCell>
+                      <TableCell className="gp-nowrap">{ph.start ? fmtDay(ph.start, true) : <span className="gp-muted">—</span>}</TableCell>
+                      <TableCell className="gp-nowrap">{ph.end ? fmtDay(ph.end, true) : <span className="gp-muted">—</span>}</TableCell>
+                      <TableCell className="gp-num gp-muted">{daysText(ph.start, ph.end)}</TableCell>
+                      <TableCell>
+                        <span className={"gp-pill " + (ph.status === RecordStatus.AtRisk ? "is-warn" : ph.status === RecordStatus.Complete ? "is-ok" : "is-neutral")}>
+                          {RECORD_STATUS_LABEL[ph.status ?? 0] ?? "Not started"}
+                        </span>
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        {g && a ? (
+                          <div className="gp-grid-gatecell">
+                            <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => ctx.open({ type: "gate", id: g.id })}>
+                              <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
+                              <span className="gp-nowrap">{gateName(g)}</span>
+                            </button>
+                            <span className="gp-cell-sub">
+                              {g.due ? fmtDay(g.due, true) : "Undated"}{a.total ? ` · ${a.met + a.waived}/${a.total} complete` : ""}
+                            </span>
+                          </div>
+                        ) : (
+                          admin && isGated(ph.type) ? (
+                            <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onAddGate(pl)}>Add gate</Button>
+                          ) : <span className="gp-muted">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="gp-num">{ms.length ? `${msDone}/${ms.length}` : <span className="gp-muted">—</span>}</TableCell>
+                      <LiveRowActions onFormEdit={admin ? () => onEditForm(pl) : undefined} formLabel={`Edit ${ph.name} in form`}
+                        onRemove={admin ? () => onRemove(pl) : undefined} removeLabel={`Remove ${ph.name}`} />
+                    </>
+                  )}
+                </TableRow>
+              );
+            };
             return (
-              <TableRow key={pl.id} ref={(el) => { grid.rowRefs.current[i] = el; }}
-                tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
-                className={"gp-explog-row" + (admin ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === pl.id ? " is-saved" : "")}
-                onClick={() => { if (admin && !grid.edit) grid.open(pl); }}
-                onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : grid.onRowKey(e, i, pl))}
-                onFocus={() => grid.setAnchor(i)}>
-                {editing ? (
-                  <>
+              <Fragment>
+                {beforeRows.map((pl) => renderRow(pl, rows.indexOf(pl)))}
+                {pr.opening && (
+                  <TableRow className="gp-plan-runrow">
                     <TableCell>
-                      <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Phase name"
-                        value={grid.edit!.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
-                    </TableCell>
-                    <TableCell className="gp-col-date">
-                      <Input size="small" type="date" className="gp-lg-input" aria-label="Start date"
-                        value={grid.edit!.draft.start} onChange={(_, x) => grid.patch({ start: x.value })} />
-                    </TableCell>
-                    <TableCell className="gp-col-date">
-                      <Input size="small" type="date" className="gp-lg-input" aria-label="End date"
-                        value={grid.edit!.draft.end} onChange={(_, x) => grid.patch({ end: x.value })} />
-                    </TableCell>
-                    <TableCell className="gp-col-s">
-                      <Dropdown size="small" className="gp-lg-select" aria-label="Status"
-                        value={RECORD_STATUS_LABEL[grid.edit!.draft.status] ?? ""}
-                        selectedOptions={[String(grid.edit!.draft.status)]}
-                        onOptionSelect={(_, x) => x.optionValue && grid.patch({ status: Number(x.optionValue) })}>
-                        {Object.entries(RECORD_STATUS_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
-                      </Dropdown>
-                    </TableCell>
-                    <TableCell className="gp-col-gate">
-                      {g ? (
-                        <Input size="small" type="date" className="gp-lg-input" aria-label="Gate date"
-                          value={grid.edit!.draft.gateDue} onChange={(_, x) => grid.patch({ gateDue: x.value })} />
-                      ) : <span className="gp-muted">No gate</span>}
-                    </TableCell>
-                    <TableCell className="gp-col-s gp-muted">{ms.length ? `${msDone}/${ms.length}` : "—"}</TableCell>
-                    <LiveEditActions valid={!!grid.out?.ok} onSave={grid.save} onCancel={() => grid.close(() => grid.focusRow(i))} />
-                  </>
-                ) : (
-                  <>
-                    <TableCell>
-                      <span className="gp-cell-main">
-                        {ph.name}
-                        {pl.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}
-                      </span>
-                      {pl.slip > 0 && <span className="gp-cell-sub is-overdue">Forecast {fmtRange(pl.forecastStart, pl.forecastEnd)} (+{pl.slip}d)</span>}
-                    </TableCell>
-                    <TableCell className="gp-nowrap">{ph.start ? fmtDay(ph.start, true) : <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell className="gp-nowrap">{ph.end ? fmtDay(ph.end, true) : <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell>
-                      <span className={"gp-pill " + (ph.status === RecordStatus.AtRisk ? "is-warn" : ph.status === RecordStatus.Complete ? "is-ok" : "is-neutral")}>
-                        {RECORD_STATUS_LABEL[ph.status ?? 0] ?? "Not started"}
+                      <span className="gp-cell-main gp-plan-runlabel">
+                        <span className="gp-run-swatch" aria-hidden="true" />
+                        {permanent ? "Opens to public" : "Open to public"}
                       </span>
                     </TableCell>
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      {g && a ? (
-                        <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => ctx.open({ type: "gate", id: g.id })}>
-                          <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
-                          <span>{gateName(g)}</span>
-                          <span className="gp-muted gp-small">· {g.due ? fmtDay(g.due, true) : "Undated"}{a.total ? ` · ${a.met + a.waived}/${a.total}` : ""}</span>
-                        </button>
-                      ) : (
-                        admin && isGated(ph.type) ? (
-                          <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onAddGate(pl)}>Add gate</Button>
-                        ) : <span className="gp-muted">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="gp-num">{ms.length ? `${msDone}/${ms.length}` : <span className="gp-muted">—</span>}</TableCell>
-                    <LiveRowActions onFormEdit={admin ? () => onEditForm(pl) : undefined} formLabel={`Edit ${ph.name} in form`}
-                      onRemove={admin ? () => onRemove(pl) : undefined} removeLabel={`Remove ${ph.name}`} />
-                  </>
+                    <TableCell className="gp-nowrap">{fmtDay(pr.opening, true)}</TableCell>
+                    <TableCell className="gp-nowrap">{!permanent && pr.closing ? fmtDay(pr.closing, true) : <span className="gp-muted">—</span>}</TableCell>
+                    <TableCell className="gp-num gp-muted">{!permanent && pr.closing ? daysText(pr.opening, pr.closing) : "—"}</TableCell>
+                    <TableCell><span className="gp-pill is-run">{permanent ? "Permanent" : "Public run"}</span></TableCell>
+                    <TableCell colSpan={3} />
+                  </TableRow>
                 )}
-              </TableRow>
+                {afterRows.map((pl) => renderRow(pl, rows.indexOf(pl)))}
+              </Fragment>
             );
-          })}
-          <LiveNoteRow reason={grid.reason} colSpan={7} noteRef={grid.noteRef} />
+          })()}
+          <LiveNoteRow reason={grid.reason} colSpan={8} noteRef={grid.noteRef} />
+          {admin && !grid.edit && (
+            <LiveAddRow label="Add phase" colSpan={8} btnRef={grid.addBtnRef} onAdd={onAddPhase} />
+          )}
         </TableBody>
       </Table>
     </div>

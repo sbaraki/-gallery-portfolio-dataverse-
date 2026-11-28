@@ -5,7 +5,7 @@
 import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
+import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { Fact, gateTitle } from "./bits.tsx";
@@ -31,7 +31,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const run = runner(ctx);
   const milestones = plan.milestones;
   const msDone = milestones.filter((m) => m.done).length;
-  const showMilestones = milestones.length > 0 || canEdit;
+  const showMilestones = milestones.length > 0 || (canEdit && plan.phase.status !== RecordStatus.Complete);
   // Why it's held, sent back or conditional: said once, in the summary (the trail's latest entry then omits it).
   // Once a conditional pass has nothing open, "Conditions met" leads instead, and the conditions stay on the trail.
   const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
@@ -42,18 +42,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
       <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined}
         reason={reason} />
 
-      <div className="gp-gate-grid">
-      <div className="gp-gate-col gp-gate-main">
-      <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
-        <h3 id="gp-sec-req">Requirements</h3>
-        {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} />
-      </section>
-
-      </div>
-
-      <div className="gp-gate-col gp-gate-aside">
-      <dl className="gp-facts gp-gate-facts">
+      <dl className="gp-facts-strip">
         <Fact label={t.dateLabel}>
           {t.date ? fmtDay(t.date) : "Undated"}
           {t.note && <span className="gp-muted"> ({t.note})</span>}
@@ -69,7 +58,12 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         </Fact>
       </dl>
 
-      <div className="gp-gate-side">
+      <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
+        <h3 id="gp-sec-req">Requirements</h3>
+        {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
+        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} />
+      </section>
+
       {showMilestones && (
         <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-ms">
           <h3 id="gp-sec-ms">Milestones {milestones.length > 0 && <span className="gp-count">{msDone} of {milestones.length} done</span>}</h3>
@@ -79,8 +73,8 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       {/* The trail appears once there is one: an empty "Decisions" heading says nothing the Close Gate button doesn't. */}
       {trail.length > 0 && (
-      <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-dec">
-        <h3 id="gp-sec-dec">Decisions</h3>
+        <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-dec">
+          <h3 id="gp-sec-dec">Decisions</h3>
           <ol className="gp-trail gp-trail-pills">
             {trail.map((d, i) => (
               <li key={d.id}>
@@ -92,11 +86,8 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
               </li>
             ))}
           </ol>
-      </section>
+        </section>
       )}
-      </div>
-      </div>
-      </div>
 
       {canEdit && (
         <div className="gp-panel-foot">

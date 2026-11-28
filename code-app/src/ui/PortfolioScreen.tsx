@@ -89,15 +89,20 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
 
   return (
-    <div className="gp-page gp-page-wide">
-      <header className="gp-page-head">
-        <h1 className="gp-page-title">{tab === "assignments" ? "Assignments" : "Portfolio"}</h1>
-        {tab === "overview" && isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
-      </header>
-      <div className="gp-page-filters">
-        <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
-        {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
+    <div className="gp-shell-page">
+      <div className="gp-pageheader">
+        <div className="gp-pageheader-inner">
+          <header className="gp-page-head">
+            <h1 className="gp-page-title">{tab === "assignments" ? "Assignments" : "Portfolio"}</h1>
+            {tab === "overview" && isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
+          </header>
+          <div className="gp-page-filters gp-commandbar">
+            <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
+            {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
+          </div>
+        </div>
       </div>
+      <div className="gp-page gp-page-wide">
       <SaveErrorBar ctx={ctx} />
       {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} mine={mine} /> : <>
 
@@ -338,6 +343,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             budget={budgetOf(deciding.project.project.budget, deciding.project.expenses)} onClose={() => setDeciding(undefined)} />
         )}
       </footer>
+      </div>
     </div>
   );
 }

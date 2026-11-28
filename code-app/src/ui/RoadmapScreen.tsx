@@ -247,10 +247,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   );
 
   return (
-    <div className="gp-main" hidden={!active}>
+    <div className="gp-main gp-roadmap-shell" hidden={!active}>
+      <h1 className="gp-sr-only">Roadmap</h1>
+      <div className="gp-pageheader gp-pageheader-slim">
+        <div className="gp-pageheader-inner gp-pageheader-fluid">
+          {tools}
+        </div>
+      </div>
       <div className="gp-work">
-        <h1 className="gp-sr-only">Roadmap</h1>
-        {tools}
         <SaveErrorBar ctx={ctx} />
         <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
         {model.shown === 0 && (

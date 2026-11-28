@@ -817,8 +817,11 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 /* The log's meter says what the request row's meter-line says: spent against its commitment (green ok, red over). */
 .gp-expzone-head .gp-meter .gp-meter-committed { background: var(--gp-done); }
 .gp-expzone-head .gp-meter.is-ok .gp-meter-committed { background: var(--gp-ok); opacity: .8; }
+.gp-expzone-head .gp-meter.is-risk .gp-meter-committed { background: var(--gp-warn); }
+.gp-expzone-head .gp-meter.is-off .gp-meter-committed { background: var(--gp-bad); opacity: .9; }
 .gp-explog-table { width: 100%; table-layout: fixed; }
 .gp-explog-table .gp-explog-c-date { width: 128px; }
+.gp-explog-table .gp-explog-c-ref { width: 136px; }
 .gp-explog-table .gp-explog-c-amount { width: 116px; }
 .gp-explog-table .gp-explog-c-amount input { text-align: right; }
 .gp-explog-table .gp-explog-c-amount .fui-Input__contentBefore { align-self: center; }
@@ -835,8 +838,10 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-explog-row.is-editable { cursor: pointer; }
 .gp-explog-row.is-editable:hover { background: var(--gp-hover); }
 .gp-explog-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
-/* The row being edited sits a tone up; the row that just landed settles back with a brief wash. */
-.gp-explog-row.is-editing { background: var(--gp-hover); }
+/* The row being edited gets an unmistakable Fluent brand anchor and subtle wash; landed rows flash briefly. */
+.gp-explog-row { min-height: 38px; }
+.gp-explog-row.is-editing > td { background: var(--gp-brand-soft); }
+.gp-explog-row.is-editing > td:first-child { box-shadow: inset 3px 0 0 var(--gp-brand); }
 .gp-explog-row.is-saved { animation: gp-row-saved 1.6s ease-out; }
 @keyframes gp-row-saved { from { background: var(--gp-brand-soft, #ebf3fc); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved { animation: none; } }
@@ -844,6 +849,7 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-explog-noterow .gp-explog-note { color: var(--gp-bad); font-size: 12px; padding-top: 2px; padding-bottom: 8px; }
 /* The next entry, one click away where the eye lands after the last row: the spreadsheet's next row. */
 .gp-explog-addrow > .fui-TableCell { padding-block: 4px; }
+.gp-explog-addwrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gp-explog-add.fui-Button { margin-left: -6px; }
 .gp-cell-main { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--gp-text); font-weight: 500; }
 .gp-cell-sub { display: block; font-size: 12px; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 520px; }
@@ -1564,31 +1570,79 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-file-input { font: inherit; width: 100%; max-width: 320px; }
 
 /* ------------------------------------------- cohesive workspace redesign */
-/* Dedicated Roadmap command bar: calm, single-surface bar separating filters from view/edit controls. */
-.gp-commandbar {
-  background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px;
-  padding: 8px 12px; min-height: 44px; box-sizing: border-box;
+/* Unified full-bleed white page header band across all screens (Roadmap, Portfolio, Assignments, Project, Settings). */
+.gp-shell-page { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; background: var(--gp-page); }
+.gp-shell-page > .gp-page { overflow: visible; flex: none; padding-top: 16px; }
+.gp-pageheader { flex: none; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
+.gp-pageheader-inner {
+  width: 100%; max-width: 1320px; margin: 0 auto; box-sizing: border-box;
+  padding: 14px 24px 12px; display: flex; flex-direction: column; gap: 10px;
 }
+.gp-pageheader-inner.gp-pageheader-fluid { max-width: none; padding: 6px 16px; }
+.gp-pageheader-tabs .gp-pageheader-inner { padding-bottom: 0; }
+.gp-pageheader-tabs .gp-page-tabs { margin: 2px -8px -1px; }
+.gp-pageheader .gp-page-filters { margin: 0; }
 
-/* Full-page Project workspace (replaces Project modal). */
-.gp-project-page { gap: 12px; }
+/* Roadmap: full-bleed white command bar directly under the global header, tighter gate cards for more chart height. */
+.gp-roadmap-shell { flex-direction: column; }
+.gp-roadmap-shell .gp-commandbar {
+  background: transparent; border: 0; border-radius: 0; padding: 0; min-height: 32px;
+}
+.gp-roadmap-shell .gp-work { padding: 10px 16px 12px; gap: 8px; }
+.gp-roadmap-shell .gp-card { padding: 10px 12px; gap: 5px; }
+
+/* Full-page Project workspace unified header card (Breadcrumb + Title + Countdown + Health + Tabs). */
+.gp-project-page { gap: 14px; }
+.gp-project-header-card {
+  background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 10px;
+  padding: 12px 20px 0; display: flex; flex-direction: column; gap: 10px;
+}
 .gp-project-topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding-bottom: 4px; border-bottom: 1px solid var(--gp-line-soft);
+  padding-bottom: 8px; border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-project-crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .gp-project-topactions { display: flex; align-items: center; gap: 6px; flex: none; }
-.gp-project-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.gp-project-titleblock { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.gp-project-type { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
+.gp-project-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+.gp-project-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 320px; }
+.gp-project-titleline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gp-project-statusgroup { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.gp-project-statusgroup .gp-countdown { padding-right: 14px; }
+.gp-project-header-card .gp-page-tabs { margin: 2px -8px -1px; }
+.gp-col-xs { width: 76px; }
+.gp-gate-cell-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.gp-expand-slot { display: inline-flex; align-items: center; justify-content: center; width: 18px; flex: none; color: var(--gp-muted); }
+.gp-spend-sub { padding-left: 22px; }
+.gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child { position: relative; }
+.gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child::before {
+  content: ""; position: absolute; left: 16px; top: 0; bottom: 0; width: 1px; background: var(--gp-line);
+}
+.gp-card { transition: border-color 140ms, box-shadow 140ms, transform 140ms; }
+.gp-card:hover { border-color: var(--colorNeutralStroke1Hover); box-shadow: var(--shadow4); transform: translateY(-1px); }
+.gp-tl-corner { padding-right: 12px; box-shadow: 2px 0 4px rgba(0, 0, 0, 0.03); }
 
 /* Right-side Inspector drawer (Gates, Phases, Galleries, Spending Request paper trail). */
 .gp-inspector.fui-OverlayDrawer { --gp-modal-x: 20px; max-width: 100vw; }
-.gp-inspector.is-large { width: min(760px, 100vw); }
-.gp-inspector.is-medium { width: min(560px, 100vw); }
+.gp-inspector.is-large { width: min(680px, 100vw); }
+.gp-inspector.is-medium { width: min(540px, 100vw); }
 .gp-inspector-head { border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); padding: 14px 20px 12px; gap: 4px; }
 .gp-inspector-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
-.gp-inspector-body { padding: 16px 20px 24px; background: var(--gp-surface); }
+.gp-inspector-body { display: flex; flex-direction: column; padding: 16px 20px 0; background: var(--gp-surface); }
+.gp-inspector .gp-details { flex: 1; display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
+.gp-inspector .gp-panel-foot {
+  margin-top: auto; margin-inline: -20px; padding: 12px 20px;
+  background: var(--gp-surface); border-top: 1px solid var(--gp-line);
+}
+/* Inside the docked Inspector, Gate details flow cleanly in one generous column instead of squeezing Requirements. */
+.gp-inspector .gp-gate-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.gp-inspector .gp-gate-col { display: contents; }
+.gp-facts-strip {
+  margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px;
+  padding: 12px 14px; background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); border-radius: 8px;
+}
+.gp-facts-strip .gp-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gp-facts-strip .gp-fact dt { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
+.gp-facts-strip .gp-fact dd { margin: 0; font-size: 13px; color: var(--gp-text); }
 .gp-inspector-foot {
   border-top: 1px solid var(--gp-line); background: var(--gp-canvas);
   padding: 8px 20px; font-size: 12px; color: var(--gp-muted); gap: 12px;
@@ -1598,8 +1652,19 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-settings-stack { display: flex; flex-direction: column; gap: 16px; }
 .gp-settings-stack .gp-settings-section:first-child { margin-top: 0; }
 
-/* Fluent 2 sort icon alignment. */
+/* Fluent 2 sort icon alignment + razor-sharp numeric header alignment across every table. */
 .gp-sortcaret { display: inline-flex; align-items: center; font-size: 14px; color: transparent; transition: color 120ms; }
+.gp-table .fui-TableHeaderCell.gp-num,
+.gp-table .fui-TableHeaderCell.gp-num .fui-TableHeaderCell__button,
+.gp-explog-table .fui-TableHeaderCell.gp-num .fui-TableHeaderCell__button {
+  justify-content: flex-end; text-align: right;
+}
+.gp-table .fui-TableHeaderCell.gp-num .gp-sortbtn { margin-left: 0; margin-right: -4px; }
+/* Flush-left assignee chips when they sit in their own Owner / Assigned to column. */
+.fui-TableCell > .gp-assignee:first-child { margin-left: 0; }
+/* Align Portfolio queue Status header cleanly with its pills. */
+.gp-table-queue .gp-q-status { padding-left: 12px; }
+.gp-stage + .gp-cell-sub { margin-top: 2px; }
 
 /* Shared LiveGrid spreadsheet styles (RAID, Key Dates, Schedule Grid, Spending quick-add). */
 .gp-lg-wrap { overflow-x: auto; }
@@ -1608,6 +1673,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-lg-input.fui-Input { width: 100%; min-width: 0; }
 .gp-lg-select.fui-Dropdown { width: 100%; min-width: 96px; }
 .gp-lg-pair { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6px; }
+.gp-lg-hint { font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
 .gp-col-date { width: 136px; }
 .gp-lg-actions { width: 76px; text-align: right; white-space: nowrap; }
 .gp-lg-actgroup { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
@@ -1617,14 +1683,26 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-explog-row:focus-visible .gp-lg-actgroup.is-hover .fui-Button { opacity: 1; }
 @media (pointer: coarse) { .gp-lg-actgroup.is-hover .fui-Button { opacity: 1; } }
 
+/* Plan Schedule Grid: clean 2-line gate cell & integrated violet Public Run row. */
+.gp-grid-gatecell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gp-plan-runrow > td { background: color-mix(in srgb, var(--gp-run) 6%, var(--gp-surface)); }
+.gp-plan-runlabel { gap: 8px; color: var(--gp-run-strong); }
+.gp-pill.is-run { background: var(--gp-run-soft); color: var(--gp-run-strong); }
+
 /* Inline-expandable ExpenseGrid inside SpendingTab (replaces 3-layer modal stacking). */
 .gp-expand-chevron { display: inline-flex; align-items: center; color: var(--gp-muted); margin-right: 4px; flex: none; }
 .gp-spend-expanded-row { background: var(--gp-canvas); }
 .gp-spend-expanded-row:hover > td { background: var(--gp-canvas) !important; }
 .gp-spend-expanded-cell {
-  padding: 4px 16px 14px 32px !important;
+  padding: 4px 16px 12px 32px !important;
   border-left: 3px solid var(--gp-brand);
   background: var(--gp-canvas);
 }
 .gp-spend-expanded-cell .gp-expzone-head { border-top: 0; padding-top: 6px; margin-top: 0; }
 .gp-spend-expanded-cell .gp-explog { background: var(--gp-surface); border: 1px solid var(--gp-line-soft); border-radius: 6px; padding: 2px 4px; }
+.gp-spend-expanded-foot { display: flex; justify-content: flex-end; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--gp-line-soft); }
+
+@media (max-width: 640px) {
+  .gp-pageheader-inner { padding: 10px 12px 10px; }
+  .gp-pageheader-tabs .gp-pageheader-inner { padding-bottom: 0; }
+}

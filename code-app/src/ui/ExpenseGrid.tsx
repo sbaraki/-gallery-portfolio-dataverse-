@@ -19,7 +19,7 @@ import type { Ctx } from "./ctx.ts";
 import { useInPlaceDraft } from "./InlineEdit.tsx";
 import { tempId } from "../data/store.ts";
 
-type Draft = { line?: ExpenseLine; fresh: boolean; name: string; amount: string; date: string };
+type Draft = { line?: ExpenseLine; fresh: boolean; name: string; reference: string; amount: string; date: string };
 
 export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, onRemove }: {
   ctx: Ctx; expense: Expense; log: { lines: ExpenseLine[]; spent: number; left: number; over: boolean }; canLog: boolean; isAdmin: boolean;
@@ -39,7 +39,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
 
   const draftOf = (line?: ExpenseLine): Draft => ({
     line, fresh: !line,
-    name: line?.name ?? "", amount: line?.amount !== undefined ? String(line.amount) : "",
+    name: line?.name ?? "", reference: line?.reference ?? "", amount: line?.amount !== undefined ? String(line.amount) : "",
     date: line?.date ?? ctx.today
   });
 
@@ -58,7 +58,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
   const input = (d: Draft): ExpenseLineInput => ({
     name: d.name, amount: Number(d.amount.replace(/[$,\s]/g, "")), date: d.date as ISODay,
     vendor: d.line ? d.line.vendor : expense.vendor,
-    reference: d.line?.reference,
+    reference: d.reference,
     assignee: d.line?.assignee ?? ctx.user ?? "",
     fiscalYear: d.fresh ? fiscalYearOf(d.date || ctx.today) : undefined
   });
@@ -104,7 +104,8 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
   const editCells = (d: Draft, cancelFocus: () => void) => (
     <>
       <TableCell className="gp-explog-c-date"><Input type="date" size="small" value={d.date} aria-label="Date" onChange={(_, x) => setEdit({ ...d, date: x.value })} /></TableCell>
-      <TableCell><Input size="small" value={d.name} aria-label="Description" placeholder="New expense" onChange={(_, x) => setEdit({ ...d, name: x.value })} /></TableCell>
+      <TableCell><Input ref={firstField} size="small" value={d.name} aria-label="Description" placeholder="New expense" onChange={(_, x) => setEdit({ ...d, name: x.value })} /></TableCell>
+      <TableCell className="gp-explog-c-ref"><Input size="small" value={d.reference} aria-label="Reference" placeholder="PO / invoice #" onChange={(_, x) => setEdit({ ...d, reference: x.value })} /></TableCell>
       <TableCell className="gp-explog-c-amount"><Input size="small" contentBefore="$" inputMode="numeric" value={d.amount} aria-label="Amount" onChange={(_, x) => setEdit({ ...d, amount: x.value })} /></TableCell>
       <TableCell className="gp-explog-actions">
         <Button size="small" appearance="subtle" icon={<Checkmark16Regular />} aria-label="Save" disabled={!out?.ok} onClick={save} />
@@ -129,6 +130,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
               <TableRow>
                 <TableHeaderCell className="gp-explog-c-date">Date</TableHeaderCell>
                 <TableHeaderCell>Description</TableHeaderCell>
+                <TableHeaderCell className="gp-explog-c-ref">Ref / PO</TableHeaderCell>
                 <TableHeaderCell className="gp-explog-c-amount gp-num">Amount</TableHeaderCell>
                 <TableHeaderCell className="gp-explog-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
               </TableRow>
@@ -145,10 +147,9 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
                       <TableCell className="gp-explog-c-date">{l.date ? fmtDay(l.date, true) : "—"}</TableCell>
                       <TableCell className="gp-explog-desc">
                         <span className="gp-cell-main">{l.name}</span>
-                        {(l.vendor || l.reference) && (
-                          <span className="gp-cell-sub">{[l.vendor, l.reference].filter(Boolean).join(" · ")}</span>
-                        )}
+                        {l.vendor && <span className="gp-cell-sub">{l.vendor}</span>}
                       </TableCell>
+                      <TableCell className="gp-explog-c-ref">{l.reference || <span className="gp-muted">—</span>}</TableCell>
                       <TableCell className="gp-num">{money(l.amount ?? 0)}</TableCell>
                       <TableCell className="gp-explog-actions">
                         <Tooltip relationship="label" content="Open in form">
@@ -169,14 +170,17 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
               )}
               {edit && reason && (
                 <TableRow className="gp-explog-noterow">
-                  <TableCell className="gp-explog-note" colSpan={4} ref={noteRef}>{reason}</TableCell>
+                  <TableCell className="gp-explog-note" colSpan={5} ref={noteRef}>{reason}</TableCell>
                 </TableRow>
               )}
               {canLog && !edit && (
                 <TableRow className="gp-explog-addrow">
-                  <TableCell colSpan={4}>
-                    <Button size="small" appearance="subtle" className="gp-explog-add" icon={<Add16Regular />} ref={addBtn}
-                      onClick={() => open()}>Add expense</Button>
+                  <TableCell colSpan={5}>
+                    <div className="gp-explog-addwrap">
+                      <Button size="small" appearance="subtle" className="gp-explog-add" icon={<Add16Regular />} ref={addBtn}
+                        onClick={() => open()}>Add expense</Button>
+                      <span className="gp-lg-hint">Click any row to edit · Enter saves · Esc cancels</span>
+                    </div>
                   </TableCell>
                 </TableRow>
               )}

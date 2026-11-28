@@ -34,164 +34,128 @@ import { ProjectDetailsForm } from "./setupForms.tsx";
 
 
 
-/** Full-page Project workspace: Breadcrumb navigation, Opening Countdown, Next Gate bar, and full-width tabs. */
+/** Full-page Project workspace: unified white PageHeader band (Breadcrumb, Title, Countdown, Health, Actions, Tabs)
+ *  above the working canvas. */
 export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
   ctx: Ctx; id: string; tab: ProjectTab; item?: string; from: "roadmap" | "portfolio" | "assignments"; onBack(): void;
 }) {
-  const { data } = ctx;
-  const project = data.projects.find((p) => p.id === id);
-  const gallery = project && data.galleries.find((g) => g.id === project.galleryId);
-  const site = gallery && data.locations.find((l) => l.id === gallery.locationId);
-  const backLabel = from === "assignments" ? "Assignments" : from === "portfolio" ? "Portfolio" : "Roadmap";
-  return (
-    <div className="gp-page gp-page-wide gp-project-page">
-      <div className="gp-project-topbar">
-        <div className="gp-project-crumbs">
-          <Tooltip content={`Back to ${backLabel}`} relationship="label">
-            <Button appearance="subtle" size="small" icon={<ArrowLeft20Regular />} onClick={onBack} />
-          </Tooltip>
-          <Breadcrumb aria-label="Breadcrumb" size="small">
-            <BreadcrumbItem>
-              <BreadcrumbButton onClick={onBack}>{backLabel}</BreadcrumbButton>
-            </BreadcrumbItem>
-            {site && (
-              <>
-                <BreadcrumbDivider />
-                <BreadcrumbItem>
-                  <BreadcrumbButton onClick={() => ctx.go({ view: "roadmap", filter: { site: site.id } })}>{site.name}</BreadcrumbButton>
-                </BreadcrumbItem>
-              </>
-            )}
-            {gallery && (
-              <>
-                <BreadcrumbDivider />
-                <BreadcrumbItem>
-                  <BreadcrumbButton onClick={() => ctx.open({ type: "gallery", id: gallery.id })}>{gallery.name}</BreadcrumbButton>
-                </BreadcrumbItem>
-              </>
-            )}
-            <BreadcrumbDivider />
-            <BreadcrumbItem>
-              <BreadcrumbButton current>{project?.name ?? "Project"}</BreadcrumbButton>
-            </BreadcrumbItem>
-          </Breadcrumb>
-        </div>
-        {project && (
-          <div className="gp-project-topactions">
-            <Button appearance="subtle" size="small" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })}>
-              Show on roadmap
-            </Button>
-          </div>
-        )}
-      </div>
-      {project && (
-        <header className="gp-project-hero">
-          <div className="gp-project-titleblock">
-            <span className="gp-project-type">{PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"}</span>
-            <h1 className="gp-page-title">{project.name}</h1>
-          </div>
-        </header>
-      )}
-      <ProjectBody ctx={ctx} id={id} tab={tab} item={item} />
-      <footer className="gp-page-foot">
-        <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
-        <UndoLink ctx={ctx} />
-      </footer>
-    </div>
-  );
-}
-
-/** A project's content: where it stands, then its tabs. */
-export function ProjectBody({ ctx, id, tab, item }: { ctx: Ctx; id: string; tab: ProjectTab; item?: string }) {
   const { data, today } = ctx;
   const project = data.projects.find((p) => p.id === id);
   const view = useMemo(() => project && projectView(data, project, today), [data, project, today]);
   const gallery = project && data.galleries.find((g) => g.id === project.galleryId);
+  const site = gallery && data.locations.find((l) => l.id === gallery.locationId);
   const programme = useMemo(() => project && planProject(project, indexPortfolio(data), today), [data, project, today]);
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [detailsOpen, setDetailsOpen] = useState(false);
-  // A link to one RAID item opens it over its tab (a linked spending request is opened by the Spending tab).
+
   useEffect(() => {
     if (!item) return;
     if (tab === "raid") { const r = data.raidItems.find((x) => x.id === item); if (r) setRaidEdit(r); }
-  }, [item, tab]);
+  }, [item, tab, data.raidItems]);
+
+  const backLabel = from === "assignments" ? "Assignments" : from === "portfolio" ? "Portfolio" : "Roadmap";
 
   if (!project || !view || !gallery || !programme) {
-    return <MessageBar intent="warning"><MessageBarBody>This project isn't in the portfolio any more.</MessageBarBody></MessageBar>;
+    return (
+      <div className="gp-page gp-page-wide">
+        <MessageBar intent="warning"><MessageBarBody>This project isn't in the portfolio any more.</MessageBarBody></MessageBar>
+      </div>
+    );
   }
+
   const setTab = (t: ProjectTab) => ctx.open({ type: "project", id, tab: t });
-  const cg = programme.currentGate;
   const awaiting = view.expenses.filter(isAwaiting).length;
 
   return (
-    <div className="gp-project">
-      <div className="gp-project-head">
-        <OpeningCountdown programme={programme} today={today} />
-        <p className="gp-page-meta">
-          {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
-          {project.opening && !countsDown(programme.project, today) && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
-            : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
-          {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
-        </p>
-        <div className="gp-page-pills">
-          <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
-          <HealthPill health={view.budget.health} label="Budget" />
-          {project.libraryUrl && (
-            <Button as="a" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />}>Files</Button>
-          )}
-          {ctx.can("admin") && <Button icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit project</Button>}
+    <div className="gp-shell-page">
+      <div className="gp-page gp-page-wide gp-project-page">
+        <div className="gp-project-header-card">
+          <div className="gp-project-topbar">
+            <div className="gp-project-crumbs">
+              <Tooltip content={`Back to ${backLabel}`} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ArrowLeft20Regular />} onClick={onBack} />
+              </Tooltip>
+              <Breadcrumb aria-label="Breadcrumb" size="small">
+                <BreadcrumbItem>
+                  <BreadcrumbButton onClick={onBack}>{backLabel}</BreadcrumbButton>
+                </BreadcrumbItem>
+                {site && (
+                  <>
+                    <BreadcrumbDivider />
+                    <BreadcrumbItem>
+                      <BreadcrumbButton onClick={() => ctx.go({ view: "roadmap", filter: { site: site.id } })}>{site.name}</BreadcrumbButton>
+                    </BreadcrumbItem>
+                  </>
+                )}
+                <BreadcrumbDivider />
+                <BreadcrumbItem>
+                  <BreadcrumbButton onClick={() => ctx.open({ type: "gallery", id: gallery.id })}>{gallery.name}</BreadcrumbButton>
+                </BreadcrumbItem>
+                <BreadcrumbDivider />
+                <BreadcrumbItem>
+                  <BreadcrumbButton current>{project.name}</BreadcrumbButton>
+                </BreadcrumbItem>
+              </Breadcrumb>
+            </div>
+            <div className="gp-project-topactions">
+              <Button appearance="subtle" size="small" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })}>
+                Show on roadmap
+              </Button>
+              {project.libraryUrl && (
+                <Button as="a" size="small" appearance="subtle" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />}>Files</Button>
+              )}
+              {ctx.can("admin") && <Button size="small" icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit project</Button>}
+            </div>
+          </div>
+
+          <div className="gp-project-hero">
+            <div className="gp-project-titleblock">
+              <div className="gp-project-titleline">
+                <h1 className="gp-page-title">{project.name}</h1>
+                <span className="gp-pill is-neutral">{PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"}</span>
+              </div>
+              <p className="gp-page-meta">
+                {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
+                {project.opening && !countsDown(programme.project, today) && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
+                  : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
+                {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
+              </p>
+            </div>
+            <div className="gp-project-statusgroup">
+              <OpeningCountdown programme={programme} today={today} />
+              <div className="gp-page-pills">
+                <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
+                <HealthPill health={view.budget.health} label="Budget" />
+              </div>
+            </div>
+          </div>
+
+          <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
+            <Tab value="overview">Overview</Tab>
+            <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
+            <Tab value="raid">RAID <span className="gp-tabcount">{view.counts.open}</span></Tab>
+            <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
+            <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
+          </TabList>
         </div>
-      </div>
 
-      {cg?.gate && cg.assessment && (
-        (() => {
-          const a = cg.assessment!;
-          const t = gateTiming(cg, today, programme)!;
-          const name = gateName(cg.gate!);
-          // "Design development gate" already names its phase; only a differently named gate needs the phase beside it.
-          const sub = [
-            name.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? "" : cg.phase.name,
-            t.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date, true)}` : "",
-          ].filter(Boolean).join(" · ");
-          return (
-            <button className={"gp-stagebar is-" + a.state} onClick={() => ctx.open({ type: "gate", id: cg.gate!.id })}>
-              <GateMark state={a.state} readiness={a.readiness} size={22} />
-              <span className="gp-stagebar-main">
-                <span className="gp-stagebar-gate">Next: <b>{name}</b> <span className={"gp-rel is-" + a.state}>{t.phrase}</span></span>
-                {sub && <span className="gp-stagebar-sub">{sub}</span>}
-              </span>
-              <span className="gp-stagebar-progress">
-                {a.total ? <>
-                  <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
-                  <span>{a.met + a.waived} of {a.total} complete</span>
-                </> : <span>{GATE_STATE_LABEL[a.state]}</span>}
-              </span>
-              <span className="gp-stagebar-link"><span className="gp-sr-only">Open gate</span><ChevronRight20Regular aria-hidden="true" /></span>
-            </button>
-          );
-        })()
-      )}
+        <SaveErrorBar ctx={ctx} />
 
-      <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
-        <Tab value="overview">Overview</Tab>
-        <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
-        <Tab value="raid">RAID <span className="gp-tabcount">{view.counts.open}</span></Tab>
-        <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
-        <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
-      </TabList>
+        <div className="gp-project-tab">
+          {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} />}
+          {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
+          {(tab === "raid" || tab === "spending" || tab === "team") && <h3 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h3>}
+          {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
+          {tab === "team" && <TeamTab ctx={ctx} project={project} />}
+          {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
+        </div>
 
-      <SaveErrorBar ctx={ctx} />
-
-      <div className="gp-project-tab">
-        {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} />}
-        {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
-        {/* The table tabs have no visible heading; this one lets heading navigation land on them. */}
-        {(tab === "raid" || tab === "spending" || tab === "team") && <h3 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h3>}
-        {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
-        {tab === "team" && <TeamTab ctx={ctx} project={project} />}
-        {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
+        <footer className="gp-page-foot">
+          <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
+          <UndoLink ctx={ctx} />
+        </footer>
       </div>
 
       {detailsOpen && (
@@ -226,10 +190,36 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
 }) {
   const { today } = ctx;
   const b = view.budget;
+  const cg = programme.currentGate;
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
   return (
     <div className="gp-cards gp-cards-ov">
+      {cg?.gate && cg.assessment && (() => {
+        const a = cg.assessment!;
+        const t = gateTiming(cg, today, programme)!;
+        const name = gateName(cg.gate!);
+        const sub = [
+          name.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? "" : cg.phase.name,
+          t.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date, true)}` : "",
+        ].filter(Boolean).join(" · ");
+        return (
+          <button className={"gp-stagebar gp-panel-wide is-" + a.state} onClick={() => ctx.open({ type: "gate", id: cg.gate!.id })}>
+            <GateMark state={a.state} readiness={a.readiness} size={22} />
+            <span className="gp-stagebar-main">
+              <span className="gp-stagebar-gate">Next: <b>{name}</b> <span className={"gp-rel is-" + a.state}>{t.phrase}</span></span>
+              {sub && <span className="gp-stagebar-sub">{sub}</span>}
+            </span>
+            <span className="gp-stagebar-progress">
+              {a.total ? <>
+                <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
+                <span>{a.met + a.waived} of {a.total} complete</span>
+              </> : <span>{GATE_STATE_LABEL[a.state]}</span>}
+            </span>
+            <span className="gp-stagebar-link"><span className="gp-sr-only">Open gate</span><ChevronRight20Regular aria-hidden="true" /></span>
+          </button>
+        );
+      })()}
       <section className="gp-panel gp-panel-wide">
         <header><PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle></header>
         <StageSteps ctx={ctx} programme={programme} />

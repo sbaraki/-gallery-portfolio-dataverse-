@@ -190,15 +190,18 @@ export function LiveNoteRow({ reason, colSpan, noteRef }: { reason?: string; col
 }
 
 /** Persistent "+ Add ..." spreadsheet footer row at the bottom of a live grid. */
-export function LiveAddRow({ label, colSpan, btnRef, onAdd }: {
-  label: string; colSpan: number; btnRef: React.RefObject<HTMLButtonElement | null>; onAdd(): void;
+export function LiveAddRow({ label, colSpan, btnRef, onAdd, hint = "Click any row to edit · Enter saves · Esc cancels" }: {
+  label: string; colSpan: number; btnRef: React.RefObject<HTMLButtonElement | null>; onAdd(): void; hint?: string;
 }) {
   return (
     <TableRow className="gp-explog-addrow">
       <TableCell colSpan={colSpan}>
-        <Button size="small" appearance="subtle" className="gp-explog-add" icon={<Add16Regular />} ref={btnRef} onClick={onAdd}>
-          {label}
-        </Button>
+        <div className="gp-explog-addwrap">
+          <Button size="small" appearance="subtle" className="gp-explog-add" icon={<Add16Regular />} ref={btnRef} onClick={onAdd}>
+            {label}
+          </Button>
+          {hint && <span className="gp-lg-hint">{hint}</span>}
+        </div>
       </TableCell>
     </TableRow>
   );
