@@ -662,10 +662,17 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 @media (max-width: 560px) {
   .gp-theme { --gp-outline: 190px; }
   .gp-work { padding: 8px; }
-  .gp-header { gap: 4px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+  .gp-header { gap: 2px; padding: 0 6px; overflow-x: auto; scrollbar-width: none; }
   .gp-header::-webkit-scrollbar { display: none; }
+  .gp-logo { height: 18px; }
   .gp-nav { margin-left: 0; }
-  .gp-nav .fui-Tab { padding-inline: 8px; }
+  .gp-nav .fui-Tab { padding-inline: 5px; font-size: 12px; }
+  .gp-nav .gp-tabcount { display: none; }
+  .gp-header-end { gap: 0; }
+  .gp-header-end .fui-Button { min-width: 28px; padding-inline: 4px; }
+  .gp-cmd-trigger { height: 28px; padding: 0 6px; }
+  .gp-header-end .fui-Badge, .gp-header-end .fui-ToggleButton { display: none; }
+  .gp-toolgroup { flex-wrap: wrap; gap: 4px; }
   .gp-strip-list li { flex-basis: 236px; }
 }
 
@@ -1720,3 +1727,103 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   .gp-pageheader-inner { padding: 10px 12px 10px; }
   .gp-pageheader-tabs .gp-pageheader-inner { padding-bottom: 0; }
 }
+
+/* ----------------------------------------------------- Command Palette (⌘K) */
+.gp-cmd-trigger {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--gp-line);
+  background: var(--gp-canvas); color: var(--gp-muted); font-size: 12px; transition: border-color 120ms, background 120ms, color 120ms;
+}
+.gp-cmd-trigger:hover { background: var(--gp-surface); border-color: var(--colorNeutralStroke1Hover); color: var(--gp-text); }
+.gp-cmd-trigger:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-cmd-placeholder { padding-right: 10px; }
+.gp-kbd {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 5px;
+  border-radius: 4px; border: 1px solid var(--gp-line); background: var(--gp-surface); color: var(--gp-muted);
+  font-family: inherit; font-size: 10px; font-weight: 600; line-height: 1;
+}
+.gp-palette.fui-DialogSurface {
+  padding: 0; width: min(600px, calc(100vw - 32px)); max-width: none; overflow: hidden;
+  border: 1px solid var(--gp-line); border-radius: 10px; box-shadow: var(--shadow28, var(--shadow16));
+  display: flex; flex-direction: column;
+}
+.gp-palette-head {
+  display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+  border-bottom: 1px solid var(--gp-line); background: var(--gp-surface);
+}
+.gp-palette-search-icon { flex: none; color: var(--gp-muted); }
+.gp-palette-input {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+  font-family: inherit; font-size: 14px; line-height: 22px; color: var(--gp-text);
+}
+.gp-palette-input::placeholder { color: var(--gp-muted); }
+.gp-palette-clear {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 4px; color: var(--gp-muted);
+}
+.gp-palette-clear:hover { background: var(--gp-hover); color: var(--gp-text); }
+.gp-palette-list { max-height: min(420px, 60dvh); overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 10px; background: var(--gp-surface); }
+.gp-palette-group { display: flex; flex-direction: column; gap: 2px; }
+.gp-palette-glabel { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gp-muted); padding: 4px 10px; }
+.gp-palette-item {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 6px; color: var(--gp-text); transition: background 80ms;
+}
+.gp-palette-item.is-active { background: var(--gp-selected); }
+.gp-palette-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; color: var(--gp-muted); }
+.gp-palette-item.is-active .gp-palette-icon { color: var(--gp-brand); }
+.gp-palette-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gp-palette-label { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-palette-sub { font-size: 11px; color: var(--gp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-palette-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--gp-muted); }
+.gp-palette-foot {
+  display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-top: 1px solid var(--gp-line);
+  background: var(--gp-canvas); font-size: 11px; color: var(--gp-muted);
+}
+.gp-palette-foot span { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 720px) { .gp-cmd-placeholder, .gp-cmd-trigger .gp-kbd { display: none; } .gp-cmd-trigger { padding: 0 7px; } }
+
+/* ----------------------------------------------------- Roadmap Triage Lens */
+.gp-triage-seg {
+  display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 6px;
+  background: var(--gp-page); border: 1px solid var(--gp-line-soft);
+}
+.gp-triage-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px; border-radius: 4px; font-size: 12px; font-weight: 400; color: var(--gp-text2);
+  transition: background 120ms, color 120ms, box-shadow 120ms; white-space: nowrap;
+}
+.gp-triage-btn:hover { color: var(--gp-text); }
+.gp-triage-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-triage-btn.is-active { background: var(--gp-surface); color: var(--gp-text); font-weight: 600; box-shadow: var(--shadow2); }
+.gp-triage-count {
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 5px; border-radius: 999px;
+  background: var(--gp-subtle); color: var(--gp-muted); line-height: 16px;
+}
+.gp-triage-btn.is-bad .gp-triage-count { background: var(--gp-bad-bg); color: var(--gp-bad); }
+.gp-triage-btn.is-warn .gp-triage-count { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
+
+/* --------------------------------------- Gate Queue Stepper & Verdict Hold */
+.gp-queue-step {
+  display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 8px; margin-right: 4px;
+  border-radius: 6px; border: 1px solid var(--gp-line); background: var(--gp-canvas);
+}
+.gp-queue-pos { font-size: 11px; font-weight: 600; color: var(--gp-muted); font-variant-numeric: tabular-nums; padding-right: 4px; }
+.gp-verdictband-unlock {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  margin: 4px 0 0; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--gp-text);
+  width: fit-content; align-self: flex-start;
+  padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--gp-surface) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gp-line) 90%, transparent);
+  transition: border-color 120ms, background 120ms;
+}
+.gp-verdictband-unlock:hover { background: var(--gp-surface); border-color: var(--gp-brand); color: var(--gp-brand); }
+.gp-verdictband-unlock:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-verdictband-unlock-text {
+  margin: 4px 0 0; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--gp-text);
+}
+.gp-verdictband-unlock-k { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
+
+/* ------------------------------------------- Roadmap Row Hierarchy Contrast */
+.gp-row-phase > .gp-cell { background: color-mix(in srgb, var(--gp-canvas) 75%, var(--gp-surface)); }
+.gp-row-project > .gp-cell { background: var(--gp-surface); }

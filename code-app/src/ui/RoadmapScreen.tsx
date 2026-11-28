@@ -26,6 +26,7 @@ import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
   const { data, today } = ctx;
   const [zoom, setZoom] = useState<Zoom>("quarter");
+  const [triage, setTriage] = useState<"all" | "attention" | "due-soon">("all");
   // The filter is the shell's (shared with the portfolio, kept in the link and per browser).
   const { filter, setFilter } = ctx;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -79,10 +80,31 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return () => ro.disconnect();
   }, [outline, active]);
 
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
-    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth, canEdit]);
-  const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   const ix = useMemo(() => indexPortfolio(data), [data]);
+  const baseModel = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
+    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth, canEdit]);
+  const triageStats = useMemo(() => {
+    const shownIds = isFiltered(filter)
+      ? new Set(filter.project ? [filter.project] : filterOptions(data, filter).projects.map((p) => p.id))
+      : undefined;
+    const activeProgs = shownIds ? baseModel.programmes.filter((p) => shownIds.has(p.project.id)) : baseModel.programmes;
+    const attentionIds = new Set<string>();
+    const dueSoonIds = new Set<string>();
+    for (const p of activeProgs) {
+      const st = p.currentGate?.assessment?.state;
+      if (st === "hold" || st === "overdue" || st === "failed") { attentionIds.add(p.project.id); dueSoonIds.add(p.project.id); }
+      else if (st === "due-soon") dueSoonIds.add(p.project.id);
+    }
+    return { total: activeProgs.length, attentionIds, dueSoonIds };
+  }, [baseModel.programmes, data, filter]);
+  const triagedData = useMemo(() => {
+    if (triage === "all") return data;
+    const keep = triage === "attention" ? triageStats.attentionIds : triageStats.dueSoonIds;
+    return { ...data, projects: data.projects.filter((p) => keep.has(p.id)) };
+  }, [data, triage, triageStats]);
+  const model = useMemo(() => triage === "all" ? baseModel : buildModel(triagedData, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
+    [triage, baseModel, triagedData, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth]);
+  const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
   // re-renders only when what it draws changes: not on every route change or toast.
   const latest = useRef({ ctx, ix });
@@ -180,10 +202,21 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
 
-  /* Dedicated Roadmap command bar: Filters on the left, view & edit controls on the right. */
+  /* Dedicated Roadmap command bar: Filters + Triage Lens on the left, view & edit controls on the right. */
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
           <Filters data={data} filter={filter} onChange={setFilter} />
+          <div className="gp-triage-seg" role="group" aria-label="Gate triage filter">
+            <button type="button" className={"gp-triage-btn" + (triage === "all" ? " is-active" : "")} aria-pressed={triage === "all"} onClick={() => setTriage("all")}>
+              All <span className="gp-triage-count">{triageStats.total}</span>
+            </button>
+            <button type="button" className={"gp-triage-btn is-bad" + (triage === "attention" ? " is-active" : "")} aria-pressed={triage === "attention"} onClick={() => setTriage("attention")}>
+              Held / Late <span className="gp-triage-count">{triageStats.attentionIds.size}</span>
+            </button>
+            <button type="button" className={"gp-triage-btn is-warn" + (triage === "due-soon" ? " is-active" : "")} aria-pressed={triage === "due-soon"} onClick={() => setTriage("due-soon")}>
+              Due soon <span className="gp-triage-count">{triageStats.dueSoonIds.size}</span>
+            </button>
+          </div>
           <span className="gp-spacer" />
           {!canEdit && (
             <span className="gp-readonly-group">
@@ -259,7 +292,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
         {model.shown === 0 && (
           <div className="gp-empty-state" role="status">
-            <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
+            <p>{triage !== "all" ? "No exhibitions match this triage view." : isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
+            {triage !== "all" && <Button size="small" onClick={() => setTriage("all")}>Show all</Button>}
             {isFiltered(filter) && <Button size="small" onClick={() => setFilter({})}>Clear filters</Button>}
             {canEdit && <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
           </div>

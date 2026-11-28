@@ -3,11 +3,11 @@
  *  shows instead of closing one window and opening another. Rules for each record live in its own view:
  *  ProjectScreen.tsx (the project and its tabs), GatePanel.tsx, Details.tsx (phase, gallery). */
 import { Button, Tooltip } from "@fluentui/react-components";
-import { GanttChart20Regular } from "@fluentui/react-icons";
+import { ChevronLeft16Regular, ChevronRight16Regular, GanttChart20Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { PROJECT_TYPE_LABEL, ProjectType } from "../domain/choices.ts";
-import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { decisionsDue, gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
@@ -30,6 +30,8 @@ export function useRecordTrail(open: Open | undefined): Open[] {
     prev.current = open;
     if (!open) { setTrail([]); return; }
     if (!was || sameRecord(was, open)) return;
+    // Stepping from one gate to another in the triage queue replaces the current gate rather than polluting the back stack.
+    if (was.type === "gate" && open.type === "gate") return;
     setTrail((t) => (sameRecord(t[t.length - 1], open) ? t.slice(0, -1) : [...t, was]));
   }, [open]);
   return trail;
@@ -39,10 +41,26 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const { data, today } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today)), [data, ix, today]);
+  const agenda = useMemo(() => decisionsDue(programmes), [programmes]);
+  const agendaIdx = open.type === "gate" ? agenda.findIndex((x) => x.plan.gate?.id === open.id) : -1;
+  const prevGate = agendaIdx > 0 ? agenda[agendaIdx - 1] : undefined;
+  const nextGate = agendaIdx >= 0 && agendaIdx < agenda.length - 1 ? agenda[agendaIdx + 1] : undefined;
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const [savingTemplate, setSavingTemplate] = useState<string>();
   // A dialog belongs to the record it was opened on: Back (or a link) to another record closes it.
   useEffect(() => { setDeciding(undefined); setSavingTemplate(undefined); }, [open.type, open.id]);
+  // Keyboard triage stepping ([ / ]) through upcoming gates while inspecting a gate drawer.
+  useEffect(() => {
+    if (agendaIdx < 0 || agenda.length < 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      if (e.key === "[" && prevGate?.plan.gate) { e.preventDefault(); ctx.open({ type: "gate", id: prevGate.plan.gate.id }); }
+      else if (e.key === "]" && nextGate?.plan.gate) { e.preventDefault(); ctx.open({ type: "gate", id: nextGate.plan.gate.id }); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [agendaIdx, agenda.length, prevGate, nextGate, ctx]);
   const canEdit = ctx.can("admin");
   const back = trail[trail.length - 1];
   const close = () => ctx.open(undefined);
@@ -74,11 +92,26 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
     <InspectorDrawer size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
       onBack={back ? () => ctx.open(back) : undefined}
       actions={(
-        <Tooltip content="Show on roadmap" relationship="label">
-          <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })}>
-            <span className="gp-hide-narrow">Show on roadmap</span>
-          </Button>
-        </Tooltip>
+        <>
+          {agendaIdx >= 0 && agenda.length > 1 && (
+            <div className="gp-queue-step" role="group" aria-label="Gate triage queue">
+              <span className="gp-queue-pos">{agendaIdx + 1}/{agenda.length}</span>
+              <Tooltip content={prevGate ? `Previous gate ([): ${prevGate.project.name}` : "First gate in queue"} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevGate}
+                  onClick={() => prevGate?.plan.gate && ctx.open({ type: "gate", id: prevGate.plan.gate.id })} />
+              </Tooltip>
+              <Tooltip content={nextGate ? `Next gate (]): ${nextGate.project.name}` : "Last gate in queue"} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextGate}
+                  onClick={() => nextGate?.plan.gate && ctx.open({ type: "gate", id: nextGate.plan.gate.id })} />
+              </Tooltip>
+            </div>
+          )}
+          <Tooltip content="Show on roadmap" relationship="label">
+            <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })}>
+              <span className="gp-hide-narrow">Show on roadmap</span>
+            </Button>
+          </Tooltip>
+        </>
       )}
       foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}>
       <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={{ type: open.type, id: open.id }} today={today} canEdit={canEdit}

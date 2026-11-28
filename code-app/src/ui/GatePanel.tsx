@@ -3,7 +3,7 @@
  *  approver, the phase it closes, what it unlocks), the phase's milestones, and decisions. Close Gate stays at the foot.
  *  Rules: domain/stageGate.ts (state, timing), domain/requirements.ts (requirements). */
 import { Button } from "@fluentui/react-components";
-import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { ArrowRight12Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
@@ -37,10 +37,13 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
   const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet ? trail[0]?.rationale?.trim() || undefined : undefined;
 
+  const unlockLabel = unlock?.kind === "phase" ? unlock.plan.phase.name : unlock ? `Opening ${fmtDay(unlock.date, true)}` : undefined;
+  const onOpenUnlock = unlock?.kind === "phase" ? () => onSelect({ type: "phase", id: unlock.plan.phase.id }) : undefined;
+
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
       <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined}
-        reason={reason} />
+        reason={reason} unlocks={!a.open ? unlockLabel : undefined} onOpenUnlock={!a.open ? onOpenUnlock : undefined} />
 
       <dl className="gp-facts-strip">
         <Fact label={t.dateLabel}>
@@ -117,7 +120,7 @@ const decisionPill = (d?: number) => d === GateDecisionValue.Approved ? "is-ok" 
  *  matters — why it is held, sent back or conditional (the latest decision's reason), or the verdict when it adds
  *  something the requirements below don't. Its readiness figure sits on the right, the requirements bar along the foot.
  *  A tone step in the state's colour (no shadow) makes it the peak of the modal. */
-function GateSummary({ a, when, locked, reason }: { a: GateAssessment; when: string; locked?: string; reason?: string }) {
+function GateSummary({ a, when, locked, reason, unlocks, onOpenUnlock }: { a: GateAssessment; when: string; locked?: string; reason?: string; unlocks?: string; onOpenUnlock?(): void }) {
   const say = a.open || a.state === "failed" || (a.total > 0 && !a.blockers.length);
   const line = reason?.trim() || (say ? a.detail : undefined);
   const done = a.met + a.waived;
@@ -128,6 +131,19 @@ function GateSummary({ a, when, locked, reason }: { a: GateAssessment; when: str
         <div className="gp-verdictband-main">
           <p className="gp-verdictband-state">{GATE_STATE_LABEL[a.state]} <span className="gp-verdictband-when">{when}</span></p>
           {line && <p className="gp-verdictband-why">{line}</p>}
+          {unlocks && (onOpenUnlock ? (
+            <button type="button" className="gp-verdictband-unlock is-link" onClick={onOpenUnlock}>
+              <span className="gp-verdictband-unlock-k">Holds</span>
+              <ArrowRight12Regular aria-hidden="true" />
+              <b>{unlocks}</b>
+            </button>
+          ) : (
+            <p className="gp-verdictband-unlock-text">
+              <span className="gp-verdictband-unlock-k">Holds</span>
+              <ArrowRight12Regular aria-hidden="true" />
+              <b>{unlocks}</b>
+            </p>
+          ))}
           {locked && <p className="gp-summary-lock"><LockClosed16Regular aria-hidden="true" /> Waits on {locked}</p>}
         </div>
         {a.total > 0 && (
