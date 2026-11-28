@@ -30,7 +30,7 @@ scripts/reset-schema.ps1     Tears everything down (DEV only)
 scripts/api.ps1              Web API transport: browser bridge (GP_BRIDGE_TOKEN) or Dataverse CLI
 tools/browser-bridge/        Loopback bridge: reach Dataverse via a signed-in browser tab
 data/seed.json               Ordered, tagged seed records (source for DEV demo data + the sample portfolio)
-flows/eo-reply-logger.json   The EO reply logger cloud flow (clientdata) in the dataversepmo solution
+flows/spending-intake-notice.json   The spending intake notice cloud flow (clientdata) in the dataversepmo solution
 docs/                        App strategy, schema, security, deployment, flows, roadmap
 DESIGN.md / PRODUCT.md       Product and design-system definition
 ```
@@ -69,7 +69,7 @@ stage-and-upgrade, readback, ledger commit).
 | `muse_gatecriterion` | A gate requirement: a deliverable with a checklist and evidence | status, assignee, document, submitted/reviewed |
 | `muse_milestone` | Dated milestone in a phase | date, status, assignee |
 | `muse_raiditem` | RAID log entry on a project (Risk / Action / Issue / Decision) | type, priority, status, due |
-| `muse_expense` | Spend request against a project's budget | vendor, budget line, amount, status, approval route |
+| `muse_expense` | Spend request against a project's budget | vendor, budget line, amount, status, EO approval (attached) |
 | `muse_expenseline` | Line item of an expense | line amount |
 | `muse_projectmember` | A project's team (who may work it) | user |
 | `muse_keydate` | Portfolio-wide key date (fiscal year, holidays) | type, start/end |
@@ -87,7 +87,7 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 - [Security, access and assignment (roles, Entra groups, PROD setup)](docs/security.md)
 - [Deployment guide](docs/deployment-guide.md)
 - [Code app quickstart (pac code, dataverse-pmo solution)](docs/code-app-quickstart.md)
-- [Power Automate flow specs (the EO reply logger; the planned assignee digest)](docs/flows-spec.md)
+- [Power Automate flow specs (the planned spending intake notice and assignee digest)](docs/flows-spec.md)
 - [Reporting over the Dataverse tables](docs/reporting.md)
 - [Roadmap](docs/roadmap.md)
 

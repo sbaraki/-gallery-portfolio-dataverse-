@@ -9,8 +9,8 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 |---|---|
 | `src/domain/stageGate.ts` | The stage-gate rules: gate assessment (criteria → readiness, blockers, verdict), programme plan (locks, forecasts, push-forward slips, opening risk), and the edits (reschedule with cascade, phase status, record decision, criterion status) — each returns patches with undo data or a refusal with a reason. Pure; `tests/stageGate.test.ts`. |
 | `src/domain/setup.ts` | Setup rules: draft a phase plan (back from opening, fitted to a start, or forward), check it, create a project with its phases, gates (G1–G4 by phase type, on the phase's last day) and starting criteria; edit project details; add / rename / remove phases; gate details; add / reword / reorder / remove criteria; set the baseline; sites and galleries. Deletes only records with no history (no decision, approved spending or started work). Pure; `tests/setup.test.ts`. |
-| `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the emailed EO approval route; approved requests locked, schedule and budget health. Pure; `tests/project.test.ts`. |
-| `src/domain/emailApproval.ts` | The emailed approval route: the PM sends the request to the EO from the shared mailbox, the EO reply flow (`flows/eo-reply-logger.json`) logs the reply on the request with the email itself, and the PM approves or returns it. Pure; `tests/emailApproval.test.ts`, `tests/emailRun.test.ts`. |
+| `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the spending decision actions (draft / approve / return); approved requests locked, schedule and budget health. Pure; `tests/project.test.ts`. |
+| `src/domain/emailApproval.ts` | The emailed approval route: the PM vets the request and drafts the "FOR APPROVAL" email (the app downloads the .eml; the PM sends it from Outlook), then records the EO's answer by attaching it, and the requester is emailed the decision. Pure; `tests/emailApproval.test.ts`, `tests/emailRun.test.ts`. |
 | `src/domain/portfolio.ts` | Rollups per gallery and across the portfolio: totals, decisions due, openings, the approvals queue, RAID alerts. Pure. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
 | `src/domain/{types,choices,dates}.ts` | Payload types, choice values (the 100000000+ contract), working-day arithmetic. |
@@ -81,8 +81,9 @@ bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide 
   (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what
   the slip pushes, add missing phases, remove phases with no history, edit gate details, add / reword / reorder /
   remove requirements, set their status and assign a team member to each, set or remove the baseline), **RAID log** (filter by
-  open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the approval route
-  with counts, requests with lines; approve / return / resubmit; new and edit requests). The Overview also lists every
+  open / alerts / closed; add and edit; closing needs a resolution), **Spending** (budget strip, the triage
+  list with counts; draft the EO email / approve with the EO's approval attached / return with a note; the expense grid
+  per approved request; new and edit requests). The Overview also lists every
   phase beside the gate that closes it, each one click from its own modal.
 - **Portfolio** (`#/portfolio`): **Overview** — the rollups (money, health, approvals, RAID alerts, projects and sites
   tables) — and **Assignments** (`#/portfolio/assignments`): everyone's work across current projects in one list (gate

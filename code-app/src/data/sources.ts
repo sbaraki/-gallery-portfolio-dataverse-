@@ -23,17 +23,15 @@ export interface Source {
   /** Who is signed in and what Dataverse lets them do. Live: the security role decides (a failed check means
    *  the safer Member view); sample: ?role=member previews a member, ?user=<name> picks who. */
   access(): Promise<{ role: Role; me: Me }>;
-  /** Approval records go out by email as the signed-in user (live only). `dev` is true in the DEV environment,
-   *  whose emails say [DEV] so test approvals stand apart in the shared mailbox. */
+  /** Decision emails go out as the signed-in user (live only). `dev` is true in the DEV environment, whose emails
+   *  say [DEV] so test approvals stand apart in the mailbox. */
   mail?: Mailbox;
 }
 
-/** Sending mail (live: Outlook; sample: data/sampleMail.ts). The EO's replies are logged by the EO reply flow. */
+/** Sending mail (live: Outlook; sample: data/sampleMail.ts). */
 export interface Mailbox {
   send(m: import("./mail.ts").OutgoingMail): Promise<void>;
   dev(): Promise<boolean>;
-  /** Sample only: the reply the flow would log for this FOR APPROVAL email (the sample EO answers at once). */
-  sampleReply?(m: import("./mail.ts").OutgoingMail): Pick<import("../domain/types.ts").Expense, "eoReplyId" | "eoReplyAt" | "eoReplyFrom" | "eoReplyText">;
 }
 
 /** The DEV environment (power.config.json environmentId): the same build runs in DEV and PROD. */
@@ -131,10 +129,11 @@ export const SAMPLE_TEAM: User[] = [
   { id: "u-rowan", name: "Rowan Ellis", title: "Executive Director" }
 ].map((u) => ({ ...u, email: u.name.toLowerCase().replace(/\s+/g, ".") + "@example.org" }));
 
-/** The sample starts with the EO set, so the emailed route is what you try first (clear it in Settings for direct),
- *  and with the app's address, so the assignment email's button is there to click (it points at the dev server). */
+/** The sample starts with the EO set, so the approval route drafts to them first, and with the app's address, so
+ *  the assignment email's button is there to click (it points at the dev server). */
 const SAMPLE_SETTINGS = [
   { id: "set-eo", name: SETTING.eoEmail, value: "rowan.ellis@example.org" },
+  { id: "set-pm", name: SETTING.pmEmail, value: "sana.iqbal@example.org" },
   { id: "set-app", name: SETTING.appUrl, value: "http://127.0.0.1:3000/" }
 ];
 

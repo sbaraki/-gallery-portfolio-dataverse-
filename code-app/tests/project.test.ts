@@ -54,9 +54,9 @@ test("budget: committed, in approval, remaining and health", () => {
 test("approval route: one admin decision per request, and approving logs it", () => {
   const small: Expense = { id: "s", name: "Small", projectId: "p", amount: 3150, status: ExpenseStatus.Submitted, step: 1 };
   const big: Expense = { id: "b", name: "Big", projectId: "p", amount: 7400, status: ExpenseStatus.InReview, step: 2 };
-  assert.deepEqual(approvalActions(small).map((a) => a.label), ["Approve", "Return"], "no amount threshold: every request needs one admin decision");
+  assert.deepEqual(approvalActions(small).map((a) => a.label), ["Draft EO email", "Approve", "Return"], "new intake drafts the EO email first, and can be approved on the spot");
   assert.deepEqual(approvalActions(big).map((a) => a.label), ["Approve", "Return"], "a request left In review from an earlier flow is still just awaiting a decision");
-  assert.equal(stageOf(big), "witheo", "In review is With EO now; with no EO address it can still be approved directly");
+  assert.equal(stageOf(big), "witheo", "In review is With EO");
   assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Returned, step: 0 }).map((a) => a.key), ["resubmit"]);
   assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Approved, step: 2 }), []);
   const out = applyApproval(big, approvalActions(big)[0], budgetOf(10000, []), { today: TODAY, by: "N. Kapoor" });

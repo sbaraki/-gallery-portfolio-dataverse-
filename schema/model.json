@@ -882,7 +882,21 @@
           "schemaName": "muse_senttoeoat",
           "displayName": "Sent to EO",
           "type": "datetime",
-          "description": "When the PM emailed the request to the EO for approval (Epic 4)."
+          "description": "When the PM drafted the approval email for the EO and sent it (the app drafts; the PM sends)."
+        },
+        {
+          "schemaName": "muse_eoapproval",
+          "displayName": "EO approval",
+          "type": "file",
+          "maxSizeKB": 10240,
+          "description": "The EO's emailed approval (PDF or the email itself) the PM attaches when recording the decision: this attachment is the approval record."
+        },
+        {
+          "schemaName": "muse_eoapprovalname",
+          "displayName": "EO approval file",
+          "type": "string",
+          "maxLength": 300,
+          "description": "The file name of the attached EO approval, so lists can offer it without reading the file."
         },
         {
           "schemaName": "muse_eoreplyid",

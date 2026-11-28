@@ -230,28 +230,27 @@ approval, and it can be added or changed at any stage, approved included (`setSo
 | muse_budgetreference | String (200) | Approval: the EO's budget coding, optional |
 | muse_decisionnote | Memo | Approval: the EO's note, optional |
 | muse_approvalcc | String (1000) | Approval: who else was told, "; "-separated |
-| muse_approvalrecord | File (10 MB) | Approval record: the PDF as approved, saved by the app as the approver |
-| muse_approvalrecordstatus | Choice | Approval record: Pending (decision saved) · Saved (PDF on the request) · Emailed · Failed (PDF saved, email not sent; Try again sends the email only) |
-| muse_recordsentat | Date and time | Approval record: when its email went |
-| muse_fiscalyear | Whole number | The fiscal year the request is budgeted in, by the calendar year it starts: 2026 = FY 2026-27 (April–March). Defaults from the needed-by date; required on new requests; on the approval record as FISCAL YEAR |
-| muse_senttoeoat | Date and time | Emailed route: when the PM emailed the request to the EO |
-| muse_eoreplyid | String (400) | Emailed route: the Outlook message id (in the shared mailbox) of the EO's reply. Logged by the EO reply flow |
-| muse_eoreplyat | Date and time | Emailed route: when the EO's reply reached the shared mailbox. Logged by the EO reply flow; the approval is dated from it |
-| muse_eoreplyfrom | String (200) | Emailed route: the address the EO's reply came from. Logged by the EO reply flow |
-| muse_eoreplytext | Multiline (2000) | Emailed route: the first lines of the EO's reply, shown on the request. Logged by the EO reply flow |
-| muse_recordedby | String (100) | Emailed route: the PM who recorded the EO's emailed approval |
-| muse_approvalemail | File (10 MB) | Emailed route: the EO's reply exported from the shared mailbox (.eml) by the EO reply flow, the earlier emails quoted below it. The record of an emailed approval (approvals recorded before 2026-11-21 also kept a PDF of it in `muse_approvalrecord`) |
+| muse_approvalrecord | File (10 MB) | Legacy: the approval record PDF the app once generated and emailed. Kept for requests approved before 2026-11-27; no longer written |
+| muse_approvalrecordstatus | Choice | Legacy: the generated record's progress (Pending · Saved · Emailed · Failed). No longer written |
+| muse_recordsentat | Date and time | Legacy: when the generated record's email went. No longer written |
+| muse_fiscalyear | Whole number | The fiscal year the request is budgeted in, by the calendar year it starts: 2026 = FY 2026-27 (April–March). Required on new requests; on the draft email as FISCAL YEAR |
+| muse_senttoeoat | Date and time | The emailed route: when the PM drafted the approval email and sent it to the EO |
+| muse_eoapproval | File (10 MB) | The EO's emailed approval (PDF or the email itself) the PM attaches when recording the decision: this attachment is the approval record |
+| muse_eoapprovalname | String (300) | The file name of the attached EO approval, so lists can offer it without reading the file |
+| muse_recordedby | String (100) | The PM who recorded the EO's approval |
+| muse_eoreplyid | String (400) | Legacy: the EO's reply message id, logged by the EO reply flow (retired 2026-11-27) |
+| muse_eoreplyat | Date and time | Legacy: when the EO's reply reached the shared mailbox (flow-logged) |
+| muse_eoreplyfrom | String (200) | Legacy: the address the EO's reply came from (flow-logged) |
+| muse_eoreplytext | Multiline (2000) | Legacy: the first lines of the EO's reply (flow-logged) |
+| muse_approvalemail | File (10 MB) | Legacy: the EO's reply as .eml, exported by the EO reply flow (retired 2026-11-27); kept for approvals recorded before it |
 
-The approval record (PDF) is drawn from these columns by `code-app/src/domain/approvalRecord.ts`, saved on the request,
-and emailed from the approver to the shared mailbox (`code-app/src/ui/approval.ts`). Anyone who can see the request can
-download it. The app reads every approval column as optional: an environment whose schema
+**The approval route** ([app strategy](app-strategy.md#spending-approval-pm-drafts-the-email-eo-approves-by-email)):
+the PM vets a request against its project's budget and drafts the standard "FOR APPROVAL" email (`code-app/src/domain/emailApproval.ts`
+composes it; the PM sends it from Outlook), the EO replies in email, and the PM records the decision: `muse_decisionby` /
+`muse_approvedby` / `muse_approvedon` name the EO, `muse_recordedby` the PM, and `muse_eoapproval` keeps the EO's
+approval itself — the record is the attachment, openable from the request. The requester is emailed the decision
+(approve or return) as the signed-in PM. The app reads every approval column as optional: an environment whose schema
 predates them still loads, and writes leave them out (`TABLES.expenses.optional` in `code-app/src/dataverse.ts`).
-
-**Emailed route** (when an EO address is set; [app strategy](app-strategy.md#spending-approval-pm-vets-eo-approves-by-email-decided-2026-11-21)):
-the PM sends the request to the EO by email, the EO replies in Outlook, and the PM records the approval from that
-reply. Then `muse_decisionby` / `muse_approvedby` / `muse_approvedon` name the EO and the reply's arrival, and the
-record is the reply itself: `muse_approvalemail` (.eml) and a PDF of it in `muse_approvalrecord`, sent to the owner
-for their SAP Concur claim. Rules: `code-app/src/domain/emailApproval.ts`.
 
 ### muse_expenseline — an expense logged against an approved request
 | Column | Type | Notes |

@@ -1,15 +1,14 @@
 /** A spending request's ⋯ menu, the same in its project's Spending tab and the Portfolio queue. The row keeps the one
- *  next step as a button (Send to EO, Approve); everything else is here, offered only when it applies. */
+ *  next step as a button (Draft EO email, Approve); everything else is here, offered only when it applies. */
 import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowReply16Regular, ArrowUndo16Regular, Delete16Regular, DocumentPdf16Regular, Edit16Regular, Mail16Regular, MoneyHand16Regular,
+  Add16Regular, ArrowUndo16Regular, Delete16Regular, DocumentPdf16Regular, Edit16Regular, MoneyHand16Regular,
   MoreHorizontal16Regular, Open16Regular
 } from "@fluentui/react-icons";
 import { useState, type SyntheticEvent } from "react";
-import { hasRecord, nextRecordStep } from "../domain/approvalRecord.ts";
-import { applyApproval, approvalActions, canLogExpenses, nextReference, removeExpense, spentOf, stageOf, type ProjectView } from "../domain/project.ts";
+import { approvalActions, canLogExpenses, nextReference, removeExpense, spentOf, stageOf, type ProjectView } from "../domain/project.ts";
 import type { Expense } from "../domain/types.ts";
-import { approvalLog, downloadEml, downloadRecord, emailedApproval, routeFor } from "./approval.ts";
+import { quickAction, viewApproval } from "./approval.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, FundsDialog } from "./forms.tsx";
 import { ConfirmDialog } from "./setupForms.tsx";
@@ -24,9 +23,8 @@ export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectV
   const st = stageOf(e);
   const member = ctx.can("member", view.project.id);
   const isAdmin = ctx.can("admin");
-  const actions = ctx.can("admin") ? approvalActions(e, routeFor(ctx)).filter((a) => a.key === "return" || a.key === "resubmit") : [];
+  const actions = ctx.can("admin") ? approvalActions(e).filter((a) => a.key === "resubmit") : [];
   const editable = member && (st === "submitted" || st === "returned");
-  const pdf = hasRecord(e) && (!emailedApproval(e) || (e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save"));
   const save = (label: string, c: Parameters<Ctx["apply"]>[1]) => { ctx.apply(label, c, "member"); close(); };
   return (
     <span className="gp-reqmenu" onClick={keep} onKeyDown={keep}>
@@ -40,12 +38,15 @@ export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectV
             {editable && <MenuItem icon={<Edit16Regular />} onClick={() => setDialog("edit")}>Edit</MenuItem>}
             {member && <MenuItem icon={<MoneyHand16Regular />} onClick={() => setDialog("funds")}>Source of funds</MenuItem>}
             {member && canLogExpenses(e) && <MenuItem icon={<Add16Regular />} onClick={() => setDialog("line")}>Add expense</MenuItem>}
-            {pdf && <MenuItem icon={<DocumentPdf16Regular />} onClick={() => downloadRecord(ctx, e)}>Approval record (PDF)</MenuItem>}
-            {e.eoReplyId && <MenuItem icon={<Mail16Regular />} onClick={() => downloadEml(ctx, e)}>EO's email (.eml)</MenuItem>}
+            {e.approvalFileName && (
+              <MenuItem icon={<DocumentPdf16Regular />} onClick={() => void viewApproval(ctx, e)}>
+                EO's approval ({e.approvalFileName.toLowerCase().endsWith(".eml") ? ".eml" : "PDF"})
+              </MenuItem>
+            )}
             {actions.length > 0 && <MenuDivider />}
             {actions.map((a) => (
-              <MenuItem key={a.key} icon={a.key === "return" ? <ArrowReply16Regular /> : <ArrowUndo16Regular />}
-                onClick={() => ctx.apply(`${e.name}: ${a.label}`, applyApproval(e, a, view.budget, approvalLog(ctx)), "admin")}>{a.label}</MenuItem>
+              <MenuItem key={a.key} icon={<ArrowUndo16Regular />}
+                onClick={() => { quickAction(ctx, e, a, view.budget); }}>{a.label}</MenuItem>
             ))}
             {isAdmin && <MenuDivider />}
             {isAdmin && (

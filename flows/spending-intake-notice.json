@@ -1,0 +1,170 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "muse_dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "muse_office365outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Approval mail tag (muse_ApprovalMailTag)": {
+          "defaultValue": "PROD",
+          "type": "String",
+          "metadata": {
+            "schemaName": "muse_ApprovalMailTag",
+            "description": "DEV in the DEV environment, PROD elsewhere. DEV notice subjects say [DEV]; PROD's don't."
+          }
+        }
+      },
+      "triggers": {
+        "When_a_request_is_raised": {
+          "type": "OpenApiConnectionWebhook",
+          "description": "A new spending request (muse_expense) with status Submitted (100000000). The moment a team member submits, the PM hears of it.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "CreateTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscription/request/entityName": "muse_expenses",
+              "subscription/request/message": "Create",
+              "subscription/request/scope": "Organization",
+              "subscription/request/filter": "muse_expensestatus eq 100000000",
+              "subscription/request/filteringAttributes": "muse_expensestatus"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Get_the_PM_address": {
+          "type": "OpenApiConnection",
+          "description": "Settings > Spending approvals in the app (muse_setting spending.pmEmail): where intake notices go.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "muse_settings",
+              "$select": "muse_value",
+              "$filter": "muse_name eq 'spending.pmEmail'",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {}
+        },
+        "Get_the_app_address": {
+          "type": "OpenApiConnection",
+          "description": "The app's own address (muse_setting notifications.appUrl), for the email's button.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "muse_settings",
+              "$select": "muse_value",
+              "$filter": "muse_name eq 'notifications.appUrl'",
+              "$top": 1
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Get_the_PM_address": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Get_the_project": {
+          "type": "OpenApiConnection",
+          "description": "The request's project, for its name.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "GetRecord",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "muse_projects",
+              "recordId": "@triggerOutputs()?['body/_muse_projectid_value']",
+              "$select": "muse_name"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Get_the_app_address": [
+              "Succeeded"
+            ]
+          }
+        },
+        "PM_address_set": {
+          "type": "If",
+          "description": "No PM address: nothing to send, stop quietly (the request is in the queue either way).",
+          "expression": {
+            "greater": [
+              "@length(outputs('Get_the_PM_address')?['body/value'])",
+              0
+            ]
+          },
+          "actions": {
+            "Send_the_notice": {
+              "type": "OpenApiConnection",
+              "description": "One email per new request, as the flow's connection owner: what was asked, for how much, and the button that opens it.",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "to": "@first(outputs('Get_the_PM_address')?['body/value'])?['muse_value']",
+                  "subject": "@{if(equals(toUpper(parameters('Approval mail tag (muse_ApprovalMailTag)')), 'DEV'), '[DEV] ', '')}New spending request - @{outputs('Get_the_project')?['body/muse_name']} - @{triggerOutputs()?['body/muse_name']}",
+                  "body": "<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:11pt;color:#201F1E\">\n<p>A new spending request is waiting for you.</p>\n<p><b>@{triggerOutputs()?['body/muse_name']}</b> — @{triggerOutputs()?['body/muse_amount']} for @{outputs('Get_the_project')?['body/muse_name']}@{if(triggerOutputs()?['body/muse_assignee'], concat(' · owner ', triggerOutputs()?['body/muse_assignee']), '')}.</p>\n@{if(first(outputs('Get_the_app_address')?['body/value'])?['muse_value'], concat('<p><a href=\"', first(outputs('Get_the_app_address')?['body/value'])?['muse_value'], '#/portfolio\">Open the Portfolio approvals queue</a></p>'), '')}\n<p>Vet it against the budget, draft the EO email, and send it from Outlook.</p>\n</div>",
+                  "importance": "Normal"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            }
+          },
+          "runAfter": {
+            "Get_the_project": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

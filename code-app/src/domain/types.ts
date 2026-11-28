@@ -118,15 +118,14 @@ export interface Expense {
   /** Its reference, e.g. HOCKEY-FY26-27-004: given once, when it's raised (domain/project.ts nextReference).
    *  Requests raised before it was kept have none and use the older EXP-… reference. */
   reference?: string;
-  /** The approval record's progress (ApprovalRecordStatus) and when its email went. */
-  recordStatus?: number; recordSentAt?: string;
   /** The fiscal year the request is budgeted in, by the calendar year it starts (2026 = FY 2026-27). */
   fiscalYear?: number;
-  /** The emailed route (domain/emailApproval.ts): when the PM sent it to the EO, and the PM who recorded the approval. */
+  /** The emailed route (domain/emailApproval.ts): when the PM drafted and sent the approval email, and the PM who
+   *  recorded the EO's approval. */
   sentToEoAt?: string; recordedBy?: string;
-  /** The EO's reply as the EO reply flow logged it: its Outlook message id (in the shared mailbox), when it arrived,
-   *  the address it came from, and its first lines. The email itself is saved as muse_approvalemail (.eml). */
-  eoReplyId?: string; eoReplyAt?: string; eoReplyFrom?: string; eoReplyText?: string;
+  /** The EO's approval the PM attached when recording the decision: its file name (the file itself sits in
+   *  muse_eoapproval). That attachment is the approval record. */
+  approvalFileName?: string;
 }
 
 export interface ExpenseLine {

@@ -1,7 +1,7 @@
-/** Approval emails through the Office 365 Outlook connector (power.config.json connectionReferences): sent as the
- *  signed-in user, or from the shared mailbox when `from` names it (they need Send As on it). The EO's replies are
- *  read by the EO reply flow (docs/flows-spec.md), not here. Loaded only when mail is used, so the connector client
- *  stays out of the first load. */
+/** Decision emails through the Office 365 Outlook connector (power.config.json connectionReferences), sent as the
+ *  signed-in PM: a spending request's requester is told the moment it's approved or returned. The EO's reply never
+ *  touches the app — it lands in the PM's mailbox (docs/app-strategy.md, "Spending approval"). Loaded only when mail
+ *  is used, so the connector client stays out of the first load. */
 import { Office365OutlookService } from "../generated/services/Office365OutlookService";
 
 export interface OutgoingMail {
