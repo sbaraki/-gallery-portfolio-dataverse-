@@ -42,8 +42,9 @@ Two things together, neither enough alone:
   the two you were on, so you never lose your place. Settings holds sites, galleries and key dates.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
-- Spending: one admin decision per request (curator; Director from $5,000), then the team logs expenses against the
-  commitment. Overspend warns but is never blocked.
+- Spending: the member's ask, then the PM's triage — draft the EO approval email at a button, send it from Outlook,
+  and record the EO's answer by attaching it. The team logs expenses against the approved commitment, and roll-ups keep
+  budget utilization accurate across every level. Overspend warns but is never blocked.
 - Assignees are people from the M365 directory.
 
 ## Capabilities and Constraints

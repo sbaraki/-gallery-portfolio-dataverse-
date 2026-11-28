@@ -1,18 +1,17 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
-  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
   Option, Spinner, Textarea
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
-import { recordMoment, resolveCc } from "../domain/approvalRecord.ts";
-import { budgetRefIn, type LoggedReply } from "../domain/emailApproval.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
+import type { EoApprovalExtras } from "./approval.ts";
 import { DiscardDialog, FormModal, useFormDraft } from "./Modal.tsx";
 
 /** Who is on the hook. Options come from the environment's user directory (M365); the
@@ -206,66 +205,13 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
   );
 }
 
-/** What the approver adds when approving: all optional. */
-export interface ApprovalExtras { budgetReference?: string; note?: string; cc: string[] }
+/* --------------------------------- the emailed route: draft the email, record the decision */
 
-/** Approve one request. The amount and its effect on the budget are the decision; a budget reference, a note and
- *  extra people to tell are optional, and go on the approval record. */
-export function ApproveDialog({ expense, project, impact, over, users, emailsTo, onCancel, onApprove }: {
-  expense: Expense; project: string; impact: string; over: boolean; users: User[];
-  /** Where the record is emailed, when this environment sends it. */
-  emailsTo?: string;
-  onCancel(): void; onApprove(x: ApprovalExtras): void;
-}) {
-  const [ref, setRef] = useState("");
-  const [note, setNote] = useState("");
-  const [cc, setCc] = useState("");
-  const [tried, setTried] = useState(false);
-  useReturnFocus();
-  const list = cc.split(/[;,]/).map((s) => s.trim()).filter(Boolean);
-  // Every name must reach someone: an email can't go to a name the directory doesn't know.
-  const unknown = emailsTo ? resolveCc(list, users).unknown : [];
-  return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!unknown.length) onApprove({ budgetReference: ref, note, cc: list }); }}>
-          <DialogBody>
-            <DialogTitle>Approve {expense.name}?</DialogTitle>
-            <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">
-                {money(expense.amount ?? 0)} for {project}
-                {expense.assignee ? ` · owner ${expense.assignee}` : ""}
-                <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
-              </p>
-              <Field label="Budget reference">
-                <Input value={ref} onChange={(_, d) => setRef(d.value)} />
-              </Field>
-              <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <Field label="Cc"
-                validationState={unknown.length && tried ? "error" : undefined}
-                validationMessage={unknown.length && tried ? `Not in the directory: ${unknown.join(", ")}. Use an email address.` : undefined}>
-                <Input value={cc} onChange={(_, d) => setCc(d.value)} list="gp-approve-people" />
-                <datalist id="gp-approve-people">{users.map((u) => <option key={u.id} value={u.name} />)}</datalist>
-              </Field>
-              {emailsTo && <p className="gp-dialog-note">Emails the PDF to {emailsTo}. Can't be undone.</p>}
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit">Approve {money(expense.amount ?? 0)}</Button>
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
-  );
-}
-
-/* ------------------------------------------------- the emailed route: send to the EO, record the reply */
-
-/** Step 2: the PM has vetted the request and emails it to the EO, from the shared mailbox. */
-export function SendToEoDialog({ expense, from, eo, cc, subject, impact, over, onCancel, onSend }: {
-  expense: Expense; from: string; eo: string; cc: string[]; subject: string; impact: string; over: boolean;
-  onCancel(): void; onSend(note: string): Promise<boolean>;
+/** The EO approval email draft: one button composes it and hands it over (it opens in Outlook, ready to send),
+ *  and the PM adds their note to the EO when they have one. The app never sends: the PM does, from Outlook. */
+export function DraftEoDialog({ expense, eo, from, subject, impact, over, onCancel, onDraft }: {
+  expense: Expense; eo: string; from: string; subject: string; impact: string; over: boolean;
+  onCancel(): void; onDraft(note: string): Promise<boolean>;
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -273,27 +219,27 @@ export function SendToEoDialog({ expense, from, eo, cc, subject, impact, over, o
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onSend(note))) setBusy(false); }}>
+        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onDraft(note))) setBusy(false); }}>
           <DialogBody>
-            <DialogTitle>Send {expense.name} to the EO?</DialogTitle>
+            <DialogTitle>Draft the EO email for {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">
-                {money(expense.amount ?? 0)}{expense.assignee ? ` · owner ${expense.assignee}` : ""}
+                {money(expense.amount ?? 0)}{expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
               <dl className="gp-mailhead">
                 <div><dt>From</dt><dd>{from}</dd></div>
                 <div><dt>To</dt><dd>{eo}</dd></div>
-                {cc.length > 0 && <div><dt>Cc</dt><dd>{cc.join("; ")}</dd></div>}
                 <div><dt>Subject</dt><dd>{subject}</dd></div>
               </dl>
               <Field label="Note to the EO">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
+              <p className="gp-dialog-note">Downloads the draft — it opens in Outlook. Check it and send it; the request then shows as With EO.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel} disabled={busy}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Sending…" : "Send to EO"}</Button>
+              <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Drafting\u2026" : "Draft email"}</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -302,46 +248,80 @@ export function SendToEoDialog({ expense, from, eo, cc, subject, impact, over, o
   );
 }
 
-/** The PM approves from the EO's reply, as the EO reply flow logged it. With no logged reply (the EO approved in
- *  person, or in a new email), the PM can still record it, saying so: the approval is then dated now. */
-export function RecordApprovalDialog({ expense, eoName, reply, onCancel, onRecord }: {
-  expense: Expense; eoName: string; reply?: LoggedReply;
-  onCancel(): void; onRecord(x: { budgetReference?: string; note?: string }): void;
+/** Approve one request, recording the EO's emailed approval. The amount and its effect on the budget are the
+ *  decision; the EO's approval is attached and kept on the request. */
+export function ApproveEoDialog({ expense, project, eoName, impact, over, onCancel, onApprove }: {
+  expense: Expense; project: string; eoName: string; impact: string; over: boolean;
+  onCancel(): void; onApprove(x: EoApprovalExtras): void;
 }) {
-  const [ref, setRef] = useState(() => budgetRefIn(reply?.gist ?? ""));
+  const [file, setFile] = useState<File>();
+  const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
-  const [outside, setOutside] = useState(false);
   useReturnFocus();
-  const ready = !!reply || outside;
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); if (ready) onRecord({ budgetReference: ref, note }); }}>
+        <form onSubmit={(e) => { e.preventDefault(); if (file) onApprove({ file, budgetReference: ref, note }); }}>
           <DialogBody>
-            <DialogTitle>Record {eoName}'s approval?</DialogTitle>
+            <DialogTitle>Approve {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
-              <p className="gp-dialog-sub">{expense.name} · {money(expense.amount ?? 0)}</p>
-              {reply ? (
-                <div className="gp-reply">
-                  <span className="gp-reply-head">
-                    {eoName} replied {recordMoment(reply.at)}
-                    {reply.hint && <span className={"gp-pill " + (reply.hint === "approved" ? "is-ok" : "is-bad")}>{reply.hint === "approved" ? "Reads as approved" : "Reads as declined"}</span>}
-                  </span>
-                  <span className="gp-reply-gist">{reply.gist || "(no text)"}</span>
-                </div>
-              ) : (
-                <Checkbox checked={outside} onChange={(_, d) => setOutside(!!d.checked)}
-                  label={`${eoName} approved outside email`} />
-              )}
+              <p className="gp-dialog-sub">
+                {money(expense.amount ?? 0)} for {project}
+                {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
+                <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
+              </p>
+              <Field label={`${eoName}'s approval email (PDF)`} required
+                validationState={!file ? "warning" : undefined}
+                validationMessage={!file ? "Attach the EO's emailed approval \u2014 it is kept as the record." : file.name}>
+                <input type="file" className="gp-file-input" accept=".pdf,.eml,application/pdf,message/rfc822"
+                  onChange={(e) => setFile(e.target.files?.[0])} />
+              </Field>
               <Field label="Budget reference">
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <p className="gp-dialog-note">Can't be undone.</p>
+              <p className="gp-dialog-note">The requester is emailed the decision. Can't be undone.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={!ready}>Record approval</Button>
+              <Button appearance="primary" type="submit" disabled={!file}>Approve {money(expense.amount ?? 0)}</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+/** Return a request to its requester, saying why. The requester is emailed the decision with the note. */
+export function ReturnDialog({ expense, project, requester, onCancel, onReturn }: {
+  expense: Expense; project: string; requester?: string;
+  onCancel(): void; onReturn(note: string): Promise<boolean>;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  useReturnFocus();
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onReturn(note))) setBusy(false); }}>
+          <DialogBody>
+            <DialogTitle>Return {expense.name}?</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <p className="gp-dialog-sub">
+                {money(expense.amount ?? 0)} for {project}
+                {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
+              </p>
+              <Field label={requester ? `Note to ${requester}` : "Note"}
+                validationState={note.trim() ? "success" : "warning"}
+                validationMessage={note.trim() ? undefined : "Say what to change \u2014 the requester gets this note."}>
+                <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" autoFocus />
+              </Field>
+              <p className="gp-dialog-note">{requester ?? "The requester"} is emailed and can edit and resubmit the request.</p>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={busy || !note.trim()} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Returning\u2026" : "Return request"}</Button>
             </DialogActions>
           </DialogBody>
         </form>

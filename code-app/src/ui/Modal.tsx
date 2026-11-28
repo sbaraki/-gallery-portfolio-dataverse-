@@ -5,7 +5,7 @@
  *    the record's place (site · gallery › project) sits above its name, and Back returns to the record you came from.
  *  - FormModal: entering or changing a record — New project, Edit details, a phase, a gate, a RAID item, a request,
  *    an expense, a site, a gallery, a key date. Medium; fields scroll, Save and Cancel stay pinned at the foot.
- *  - Small centred dialogs (ConfirmDialog, DecisionDialog, ApproveDialog) stay for one answer: a decision that commits
+ *  - Small centred dialogs (ConfirmDialog, DecisionDialog, the spending decision dialogs) stay for one answer: a decision that commits
  *    something, a confirmation, or a one-field change.
  *  A form opened from a record stacks on top of it; one Escape closes one layer. */
 import { Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle, MessageBar, MessageBarBody, Tooltip } from "@fluentui/react-components";

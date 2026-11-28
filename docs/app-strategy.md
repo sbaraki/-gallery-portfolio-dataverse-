@@ -83,9 +83,8 @@ an item without an assignee refuses to save; new records default to the signed-i
 
 ## Spending: commitment vs spend
 
-The approval route is described in [Spending approval: PM vets, EO approves by email](#spending-approval-pm-vets-eo-approves-by-email)
-(decided 2026-11-21). Without an EO address in Settings it falls back to one admin decision per request.
-Then the team records expenses against the commitment in a modal (what, amount, date, paid to,
+The approval route is described in [Spending approval: PM drafts the email, EO approves by email](#spending-approval-pm-drafts-the-email-eo-approves-by-email)
+(rearchitected 2026-11-27). Then the team records expenses against the commitment in a modal (what, amount, date, paid to,
 reference, recorded by, notes). Roll-ups measure spent of committed at every level: request
 (spent of its amount), project strip (spent + earmarked), gallery cell and portfolio totals.
 Spending past a commitment warns — recorded honestly, never blocked.
@@ -108,50 +107,48 @@ If Allow is disabled again, the fallback is the backlog's later design: a soluti
 **ALM.** The Outlook connection is per environment. DEV has one. PROD needs its own connection, mapped to the app's
 connection reference when the managed solution is imported (backlog 0.3).
 
-## Spending approval: PM vets, EO approves by email (decided 2026-11-21, simplified the same day)
+## Spending approval: PM drafts the email, EO approves by email (rearchitected 2026-11-27)
 
 **How spending really works.** Every request goes through the project manager (PM) first. The PM checks it against the
-budget, then sends a pre-formatted "FOR APPROVAL" email to the EO. The EO answers by email, CC admin staff, and that
-email is the official record. The email approval is how the workplace works; the app doesn't replace it.
+budget, then emails the EO the standard "FOR APPROVAL" request. The EO answers by email, and that email is the official
+record. The email approval is how the workplace works; the app doesn't replace it — and it never sends on anyone's
+behalf.
 
-**The rule: the EO's side doesn't change, and nobody uploads anything.** The EO keeps working in Outlook and never
-opens the app. The app sends the email and logs the answer; a cloud flow does the listening.
+**The rule: the EO's side stays in email, and the PM stays in control.** The app is the team's ask and the PM's triage
+zone: it composes the email, and the PM reviews it and sends it themselves from Outlook.
 
 | Step | Who | What happens | Status |
 |---|---|---|---|
-| 1. Submit | Team member | Raises the request in the app. | Open |
-| 2. Vet and send | PM (admin) | Checks it against the budget, then **Send to EO**. The app sends the "FOR APPROVAL" email **from the shared mailbox** `ExhibitionsRoadmap@gov.ab.ca` (Send As), to the EO, **CC the PM**, the note signed with the PM's name. The subject ends with the reference in brackets, e.g. `[HOCKEY-FY26-27-004]`; sending stores it on the request. | Submitted |
-| 3. Approve | EO | Replies in Outlook, as today, CC'ing whoever they like. Because the email came from the shared mailbox, **Reply and Reply All both land there**. | Submitted |
-| 4. Log the reply | **EO reply flow** | A solution cloud flow watches the shared mailbox's Inbox. Mail from the EO's address whose subject carries the reference of a request that is Submitted is logged on that request: when, from whom, its first lines, and the email itself (`.eml`). See `docs/flows-spec.md`. | Submitted · EO replied |
-| 5. Decide | PM | Reads the reply on the request, then **Approve** (or **Return**, if the EO declined). One click: replies can carry conditions ("approved, cap at $500"), so a person decides, never the flow. | Approved |
+| 1. Submit | Team member | Raises the request in the app (the new-intake form: title, total cost, payment method, source of funds, rationale, owner, category, vendor, fiscal year). The intake-notice flow emails the PM the moment it lands. | Submitted |
+| 2. Vet and draft | PM (admin) | Checks the request against the project's budget, then **Draft EO email**. The app downloads the "FOR APPROVAL" draft — an `.eml` that opens in Outlook, addressed to the EO, the request in the template's words, the PM's note signed with their name, the reference in the subject `[HOCKEY-FY26-27-004]` — and the PM reviews it and sends it. | With EO |
+| 3. Approve | EO | Replies in Outlook, as today. The reply lands in the PM's mailbox; the app listens to nothing. | With EO |
+| 4. Record | PM | When the approval arrives, **Approve**: the PM attaches the EO's emailed approval (PDF or the email itself) and it is kept on the request as the record. Budget reference and note optional. The requester is emailed the decision. | Approved |
+| Return | PM | Any waiting request can be **Returned** with a note; the requester is emailed and can edit and resubmit. | Returned |
 
-**What is recorded.** Approver = the EO (name and title from the directory), approved on = when the EO's reply arrived,
-recorded by = the PM, the budget reference (started from the reply when it gives one, like VE27-03). The EO's email is
-saved on the request (`muse_approvalemail`) and opens in Outlook; the shared mailbox keeps the whole thread. If the EO
-approved some other way (in person, a new email the flow can't match), the PM ticks that box and approves; it is dated
-then, and the email stays in the shared mailbox.
+**What is recorded.** Approver = the EO (name from the directory), approved on = when the PM recorded it, recorded by =
+the PM, the budget reference, the note, and the attached EO approval (`muse_eoapproval`, its name in
+`muse_eoapprovalname`) — the attachment *is* the record, openable from the request. The expense grid follows: the team
+logs expenses against the approved commitment, and the roll-ups (request, project, gallery, portfolio) keep budget
+utilization accurate across all of them.
 
-**Why this shape (2026-11-21).** The first version had the app search the PM's mailbox from the browser, export the
-reply, parse it and draw a PDF of the chain, then email the PDF to the spender: six dependent steps, each run only
-when the PM opened the app and clicked. In PROD it was less reliable than the manual procedure. Sending from the shared
-mailbox removes the dependence on Reply All; a flow listening there removes the searching; keeping the email as the
-record removes the parsing and the PDF.
+**Why this shape (2026-11-27).** The previous route had the app send from the shared mailbox and a cloud flow parse the
+EO's reply. That machinery was replaced: drafting keeps the PM's own words and mailbox in the loop (the reply comes
+straight back to them), no flow watches email, no reply is parsed, and the record is the EO's own approval, attached
+by the person who read it. The app asks nothing of the EO.
 
-**DEV and PROD share the mailbox.** DEV subjects start with `[DEV]`. The environment variable `muse_ApprovalMailTag`
-is `DEV` in DEV (a value kept out of the solution) and `PROD` by default, so each environment's flow logs only its own
-replies.
+**Intake notices.** The spending-intake-notice flow ([flows-spec.md](flows-spec.md)) emails the PM the moment a request
+is raised, so the triage zone never waits on someone opening the app. Decision emails (approve, return) are sent by the
+app itself, as the signed-in PM, through the Outlook connection — no flow involved.
 
-**Settings.** An admin picks the EO from the user list in **Settings → Spending approvals**; the address is stored in
-`muse_setting` (`spending.eoEmail`), which the flow reads too. With no EO set, the app keeps the one-click admin
-approval (with its PDF record emailed to the shared mailbox).
+**Settings.** An admin picks the EO from the user list in **Settings → Spending approvals** (`muse_setting`
+`spending.eoEmail`, which pre-addresses the draft) and the intake notice's recipient (`spending.pmEmail`).
 
-**Connections.** The app sends through the Outlook connection reference `muse_office365outlook`; the signed-in PM
-needs **Send As** on the shared mailbox (Full Access alone can't send). The flow uses `muse_office365outlook` (it needs
-Full Access to read the shared mailbox) and `muse_dataverse`. Both run as the connection owner until a service
-account exists.
+**Connections.** The app's decision emails go through the Outlook connection reference `muse_office365outlook`, sent
+as the signed-in PM. The intake-notice flow uses `muse_dataverse` and `muse_office365outlook`; both run as the
+connection owner until a service account exists.
 
 **Limits, accepted:**
-- The flow runs as the owner's connections. If a connection expires, replies stop being logged until it is
-  re-authenticated; nothing is lost, because the mail is still in the shared mailbox.
-- A reply shows in the app within a few minutes (the flow checks every 3 minutes).
-- Approvals recorded before this change keep their PDF of the chain; new ones keep the email instead.
+- The flow runs as the owner's connections. If a connection expires, intake notices stop until it is re-authenticated;
+  nothing is lost — the requests are in the queue.
+- Approvals recorded by the previous route keep the `.eml` reply the flow saved (`muse_approvalemail`); new approvals
+  keep the EO's approval the PM attaches.

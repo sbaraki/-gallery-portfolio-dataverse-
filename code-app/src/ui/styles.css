@@ -1551,3 +1551,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-health-list li:first-child { border-top: 0; padding-top: 0; }
 .gp-health-warns { margin: 0; padding-left: 18px; color: var(--gp-text2); font-size: 12px; }
 
+/* Two spending settings (EO, intake notices) stacked with their rows. */
+.gp-settings-lines { display: grid; gap: 12px; }
+.gp-settings-lines .gp-settings-row { margin: 0; }
+
+/* The EO approval's file picker, in the dialogs' width. */
+.gp-file-input { font: inherit; width: 100%; max-width: 320px; }

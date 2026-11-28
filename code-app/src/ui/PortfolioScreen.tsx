@@ -12,15 +12,10 @@ import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } fro
 import { filterPortfolio } from "../domain/roadmap.ts";
 import { Filters, useHeaderFilters } from "./Filters.tsx";
 import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import { applyApproval, approvalActions, budgetOf, isOverdueRaid, type ApprovalAction, type Budget } from "../domain/project.ts";
+import { approvalActions, budgetOf, isOverdueRaid, type ProjectView } from "../domain/project.ts";
 import type { Expense, ISODay } from "../domain/types.ts";
-import { approvalLog, approve, keepsRecords, routeFor } from "./approval.ts";
-import { useEmailRoute } from "./EmailRoute.tsx";
-import { loggedReply } from "../domain/emailApproval.ts";
-import { APPROVALS_INBOX } from "../domain/approvalRecord.ts";
-import { ApproveDialog, type ApprovalExtras } from "./forms.tsx";
 import {
-  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, UndoLink, formatSyncTime, worstHealth as worst, approveImpact, money, rowActivate, useShowAll
+  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, UndoLink, formatSyncTime, worstHealth as worst, money, rowActivate, useShowAll
 } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
@@ -31,7 +26,7 @@ import { scrollBehavior } from "./keys.ts";
 import type { PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
 import { RequestMenu } from "./RequestMenu.tsx";
-import { category, StageCell } from "./SpendingTab.tsx";
+import { category, DecisionDialogs, StageCell } from "./SpendingTab.tsx";
 
 /** Every column of both tables sorts. */
 type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
@@ -52,7 +47,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const [view, setView] = useState<"projects" | "sites">("projects");
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
-  const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction; budget: Budget; project: string }>();
+  const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return"; project: ProjectView }>();
   const [raidAll, setRaidAll] = useState(false);
   const [queue, setQueue] = useState<"approvals" | "raid">("approvals");
   const [search, setSearch] = useState("");
@@ -64,8 +59,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
   const headerFilters = useHeaderFilters();
-  const route = routeFor(ctx);
-  const emailRoute = useEmailRoute(ctx);
   const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
   const nextOpening = w.openings[0];
   const sortBy = (c: Sort) => () => {
@@ -95,10 +88,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const [raidListAll, onRaidListAll] = useShowAll(raidAll, ctx.filter);
   const raidPage = pageOf(raid, raidListAll, QUEUE_PAGE);
   const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
-  const decide = (e: Expense, a: ApprovalAction, b: Budget, extras?: ApprovalExtras) => {
-    const out = applyApproval(e, a, b, approvalLog(ctx, extras));
-    if (out.ok) ctx.apply(`${e.name}: ${a.label}`, out, "admin");
-  };
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
 
   return (
@@ -283,8 +272,8 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             </TableRow></TableHeader>
             <TableBody>
               {approvalPage.shown.map(({ expense: e, project }) => {
-                // Emailed route: Approve shows once the EO reply flow has logged a reply.
-                const acts = isAdmin ? approvalActions(e, route).filter((a) => a.key !== "return" && (a.key !== "record" || !!loggedReply(e))) : [];
+                // The queue's one button per request: draft the EO email (new intake), or approve (the approval is in hand).
+                const acts = isAdmin ? approvalActions(e).filter((a) => a.key === "draft" || a.key === "approve") : [];
                 const pb = budgetOf(project.project.budget, project.expenses);
                 const over = (e.amount ?? 0) > pb.remaining;
                 const lines = data.expenseLines.filter((l) => l.expenseId === e.id).length;
@@ -298,13 +287,12 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
                     <TableCell className="gp-q-owner">{e.assignee || <span className="gp-muted">—</span>}</TableCell>
                     <TableCell className="gp-q-kind">{category(e) || "—"}</TableCell>
                     <TableCell className={"gp-q-val gp-num" + (over ? " gp-cell-bad" : "")}>{money(e.amount ?? 0)}</TableCell>
-                    <TableCell className="gp-q-status"><StageCell e={e} today={today} admin={isAdmin} /></TableCell>
+                    <TableCell className="gp-q-status"><StageCell e={e} today={today} /></TableCell>
                     <TableCell className="gp-q-end">
                       <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
                         {acts.map((a) => (
                           <Button key={a.key} size="small" appearance="primary"
-                            onClick={() => a.key === "approve" ? setApproving({ expense: e, action: a, budget: pb, project: project.project.name })
-                              : emailRoute.start(e, a, pb) ? undefined : decide(e, a, pb)}>{a.key === "record" ? "Approve" : a.label}</Button>
+                            onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve", project })}>{a.label}</Button>
                         ))}
                         <RequestMenu ctx={ctx} view={project} e={e} onOpen={open} />
                       </span>
@@ -355,15 +343,10 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
       <footer className="gp-page-foot">
         <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
         <UndoLink ctx={ctx} />
-        {approving && (
-          <ApproveDialog expense={approving.expense} project={approving.project} users={ctx.users}
-            impact={approveImpact(approving.expense.amount ?? 0, approving.budget.remaining, approving.budget.budget)}
-            over={(approving.expense.amount ?? 0) > approving.budget.remaining}
-            onCancel={() => setApproving(undefined)}
-            emailsTo={keepsRecords(ctx) ? APPROVALS_INBOX : undefined}
-            onApprove={(x) => { approve(ctx, approving.expense, approving.action, approving.budget, x); setApproving(undefined); }} />
+        {deciding && (
+          <DecisionDialogs ctx={ctx} view={deciding.project} d={{ expense: deciding.expense, kind: deciding.kind }}
+            budget={budgetOf(deciding.project.project.budget, deciding.project.expenses)} onClose={() => setDeciding(undefined)} />
         )}
-        {emailRoute.dialogs}
       </footer>
     </div>
   );

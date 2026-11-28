@@ -1,187 +1,153 @@
-/** Approving a request, its approval record, and downloading it. Shared by the Portfolio queue and a project's
- *  Spending tab.
+/** The spending approval route, shared by the Portfolio queue and a project's Spending tab
+ *  (docs/app-strategy.md, "Spending approval: PM drafts the email, EO approves by email"):
  *
- *  Direct route (no EO set): an approval is final and runs three steps:
- *  1. the decision is saved, with the record status Pending;
- *  2. the PDF is rendered and saved on the request (Saved);
- *  3. it is emailed as the approver to the shared mailbox, with the CCs, the PDF attached (Emailed).
- *  A step that fails leaves the status where it got to, and Try again resumes there (domain nextRecordStep).
- *
- *  Emailed route (an EO is set): Send to EO emails the EO from the shared mailbox; the EO reply flow logs the reply on
- *  the request with the email itself (.eml); the PM approves or returns it. The saved email is the record. */
-import { APPROVALS_INBOX, buildApprovalRecord, emailHtml, emailSubject, nextRecordStep, resolveCc, type ApprovalRecord } from "../domain/approvalRecord.ts";
-import { ApprovalRecordStatus } from "../domain/choices.ts";
-import { emlName, eoUser, forApprovalEmail, markSent, recordEoApproval, routeOf, SETTING, settingOf } from "../domain/emailApproval.ts";
-import { applyApproval, type ApprovalAction, type ApprovalRoute, type Budget, type DecisionLog } from "../domain/project.ts";
+ *  1. A member submits a request (Submitted — new intake).
+ *  2. The PM vets it against the project budget, then drafts the standard "FOR APPROVAL" email at the push of a
+ *     button: the app downloads it as an .eml that opens in Outlook, addressed to the EO, and the PM sends it
+ *     themselves. The request is With EO from that moment.
+ *  3. The EO's reply arrives in the PM's mailbox; nothing is parsed. When the approval arrives, the PM approves the
+ *     request in the app, attaching the EO's email (PDF): that attachment is the record, kept on the request.
+ *  4. Either way — approve or return — the requester is emailed the decision as the signed-in PM. */
+import { SETTING, decisionNotice, draftName, emlOf, forApprovalEmail, eoUser, markDrafted, recordEoApproval, returnRequest, settingOf } from "../domain/emailApproval.ts";
+import { applyApproval, type ApprovalAction, type Budget, type DecisionLog } from "../domain/project.ts";
 import type { Expense } from "../domain/types.ts";
+import { downloadBytes, showBytes } from "./files.ts";
 import type { Ctx } from "./ctx.ts";
-import type { ApprovalExtras } from "./forms.tsx";
 
-const FILE_COLUMN = "muse_approvalrecord";
-/** The EO's reply as the flow saved it from the shared mailbox (.eml): the emailed route's record. */
-const EML_COLUMN = "muse_approvalemail";
+/** The EO's emailed approval the PM attaches: the file column on muse_expense. */
+const APPROVAL_FILE_COLUMN = "muse_eoapproval";
 
 /** The signed-in admin's decision, stamped now. */
-export const approvalLog = (ctx: Ctx, extras?: ApprovalExtras): DecisionLog => ({
+export const approvalLog = (ctx: Ctx, extras?: DecisionLog): DecisionLog => ({
   today: ctx.today, by: ctx.user ?? "Admin", byId: ctx.me.id, at: new Date().toISOString(), ...extras
 });
 
-/** Does this environment keep and email approval records? Live, with the record columns deployed. */
-export const keepsRecords = (ctx: Ctx) =>
-  !!ctx.source.mail && !!ctx.source.adapter.saveFile && ctx.source.adapter.hasField?.("expenses", "recordStatus") === true;
-
-const record = (ctx: Ctx, e: Expense): ApprovalRecord =>
-  buildApprovalRecord({ expense: e, project: ctx.data.projects.find((p) => p.id === e.projectId)?.name ?? "Project", users: ctx.users, submittedOn: e.submittedOn });
-
-const render = async (r: ApprovalRecord) => (await import("./approvalPdf.ts")).approvalPdf(r, new Date().toISOString());
-
-/** Save bookkeeping on the request: no toast, no undo. Resolves when it reached the server. */
-const stamp = (ctx: Ctx, e: Expense, set: Partial<Expense>) => new Promise<boolean>((resolve) => {
-  const prev = Object.fromEntries(Object.keys(set).map((k) => [k, (e as unknown as Record<string, unknown>)[k]]));
-  ctx.apply("Approval record", { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [] }, "admin", { final: true, quiet: true, unchecked: true, onDone: resolve });
-});
-
-/** Approve with the extras from the dialog. Live: final, then the record steps run. */
-export function approve(ctx: Ctx, e: Expense, action: ApprovalAction, budget: Budget, extras?: ApprovalExtras) {
-  const out = applyApproval(e, action, budget, approvalLog(ctx, extras));
-  if (!out.ok) return;
-  const live = keepsRecords(ctx);
-  if (live) Object.assign(out.patches[0].set, { recordStatus: ApprovalRecordStatus.Pending });
-  const approved = { ...e, ...(out.patches[0].set as Partial<Expense>) };
-  ctx.apply(`${e.name}: ${action.label}`, out, "admin", {
-    final: live,
-    onDone: (ok) => { if (ok && live) void runRecord(ctx, approved); }
-  });
-}
-
-/* ------------------------------------------------------------- the emailed route (domain/emailApproval.ts) */
-
-/** Emailed when an EO address is set and this environment can send mail and has the reply columns the flow fills. */
-export const routeFor = (ctx: Ctx): ApprovalRoute =>
-  routeOf(ctx.data.settings ?? [], keepsRecords(ctx) && ctx.source.adapter.hasField?.("expenses", "eoReplyAt") === true);
 export const eoEmailOf = (ctx: Ctx) => settingOf(ctx.data.settings ?? [], SETTING.eoEmail);
 export const eoNameOf = (ctx: Ctx) => { const a = eoEmailOf(ctx); return eoUser(ctx.users, a)?.name ?? a; };
 const projectName = (ctx: Ctx, e: Expense) => ctx.data.projects.find((p) => p.id === e.projectId)?.name ?? "Project";
 
-/** The FOR APPROVAL email this request would send: from the shared mailbox, to the EO, CC the signed-in PM. */
-export async function forApproval(ctx: Ctx, e: Expense, note?: string) {
+/* ------------------------------------------------------- step 2: draft the EO email */
+
+/** The "FOR APPROVAL" draft this request would open: from the signed-in PM, to the EO. */
+export async function forApprovalDraft(ctx: Ctx, e: Expense, note?: string) {
   const eo = eoEmailOf(ctx);
-  if (!eo || !ctx.source.mail) throw new Error("Set the EO's email address in Settings first.");
-  const pm = { name: ctx.user, email: ctx.users.find((u) => u.id === ctx.me.id)?.email };
-  return forApprovalEmail({ expense: e, project: projectName(ctx, e), users: ctx.users, submittedOn: e.submittedOn, eoEmail: eo, note, pm, dev: await ctx.source.mail.dev() });
+  if (!eo) throw new Error("Set the EO's email address in Settings first.");
+  const pm = ctx.users.find((u) => u.id === ctx.me.id);
+  return forApprovalEmail({
+    expense: e, project: projectName(ctx, e), users: ctx.users, submittedOn: e.submittedOn,
+    eoEmail: eo, note, dev: await ctx.source.mail?.dev().catch(() => false) ?? false,
+    pm: { name: ctx.user ?? pm?.name, email: pm?.email }
+  });
 }
 
-/** Mark the request Submitted, then email the EO from the shared mailbox; if the email doesn't go, the mark is taken
- *  back. In this order a failed save never leaves an email out with the request still Open (which invites a second
- *  email to the EO): the worst case is a request marked Submitted whose email failed and whose roll-back failed too,
- *  which its "waiting N days" flag brings to light. */
-export async function sendToEo(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
-  let m: Awaited<ReturnType<typeof forApproval>>;
+/** Draft the EO email: download the .eml (it opens in Outlook, ready to send), then mark the request With EO.
+ *  The download can't half-fail; if the mark doesn't save, the draft is in hand and the button can be pressed again. */
+export async function draftEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
+  let m: Awaited<ReturnType<typeof forApprovalDraft>>;
   try {
-    m = await forApproval(ctx, e, note);
+    m = await forApprovalDraft(ctx, e, note);
   } catch (err) {
-    ctx.toast(`${e.name} wasn't sent to the EO. ${(err as Error).message}`, "error");
+    ctx.toast(`${e.name} wasn't drafted. ${(err as Error).message}`, "error");
     return false;
   }
-  const out = markSent(e, new Date().toISOString());
-  const write = (c: typeof out) => new Promise<boolean>((resolve) =>
-    ctx.apply(`${e.name}: sent to ${eoNameOf(ctx)}`, c, "admin", { final: true, quiet: true, unchecked: true, onDone: resolve }));
-  if (!(await write(out))) {
-    ctx.toast(`${e.name} wasn't sent to the EO: it couldn't be saved.`, "error");
-    return false;
-  }
+  downloadBytes(emlOf(m), draftName(e, projectName(ctx, e)), "message/rfc822");
+  const out = markDrafted(e, new Date().toISOString());
+  if (!out.patches.length) return true; // already With EO: the draft is in hand
+  const done = new Promise<boolean>((resolve) =>
+    ctx.apply(`${e.name}: EO approval email drafted`, out, "admin", { onDone: resolve }));
+  const ok = await done;
+  if (ok) ctx.toast(`Draft downloaded — send it to ${eoNameOf(ctx)} from Outlook.`, "success");
+  else ctx.toast(`${e.name} wasn't marked With EO: it couldn't be saved. Draft again once it saves.`, "error");
+  return ok;
+}
+
+/* ------------------------------------------- step 4: the PM records the EO's decision */
+
+/** What the PM adds when approving: the EO's approval email attached (required — it is the record), and its
+ *  budget coding and a note when the EO gave them. */
+export interface EoApprovalExtras { budgetReference?: string; note?: string; file?: File }
+
+/** Approve, recording the EO's emailed approval: the attachment is saved on the request first, then the decision
+ *  (approved, by the EO, recorded by the PM), then the requester is emailed. The email failing never unravels the
+ *  decision — it is said out loud instead. */
+export async function approveEo(ctx: Ctx, e: Expense, budget: Budget, extras: EoApprovalExtras): Promise<boolean> {
+  const name = extras.file?.name;
+  if (!extras.file || !name) { ctx.toast("Attach the EO's approval email (PDF) first.", "warning"); return false; }
+  const bytes = new Uint8Array(await extras.file.arrayBuffer());
+  const files = ctx.source.adapter.saveFile;
+  if (!files) { ctx.toast("This app can't keep files: the EO's approval can't be attached.", "error"); return false; }
   try {
-    await ctx.source.mail!.send({ from: m.from, to: m.to, cc: m.cc, subject: m.subject, html: m.html, label: "Protected A" });
+    await files("expenses", e.id, APPROVAL_FILE_COLUMN, name, bytes);
   } catch (err) {
-    const p = out.patches[0];
-    if (p) await write({ ok: true, creates: [], summary: [], patches: [{ ...p, set: p.prev, prev: p.set }] });
-    ctx.toast(`${e.name} wasn't sent to the EO. ${(err as Error).message}`, "error");
+    ctx.toast(`${e.name}: the EO's approval wasn't attached. ${(err as Error).message}`, "error");
     return false;
   }
-  // Sample mode has no flow: its EO answers at once, logged the way the flow would log it.
-  const reply = ctx.source.mail!.sampleReply?.(m);
-  if (reply && out.patches[0]) {
-    const sent = { ...e, ...(out.patches[0].set as Partial<Expense>) };
-    const prev = Object.fromEntries(Object.keys(reply).map((k) => [k, (sent as unknown as Record<string, unknown>)[k]]));
-    await write({ ok: true, creates: [], summary: [], patches: [{ collection: "expenses", id: e.id, set: reply, prev }] });
-  }
-  ctx.toast(`${e.name} sent to ${eoNameOf(ctx)}.`, "success");
+  const out = recordEoApproval(e, budget, {
+    eo: eoUser(ctx.users, eoEmailOf(ctx)), recordedBy: ctx.user ?? "PM", now: new Date().toISOString(),
+    approvalFileName: name, budgetReference: extras.budgetReference, note: extras.note
+  });
+  if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
+  const approved = { ...e, ...(out.patches[0].set as Partial<Expense>) };
+  ctx.apply(`${e.name}: approved by ${approved.decisionBy}`, out, "admin", { final: true });
+  await notifyRequester(ctx, approved, { approved: true, budgetReference: extras.budgetReference, note: extras.note });
   return true;
 }
 
-/** The PM records the EO's approval, from the logged reply (or, without one, as given some other way). Final. */
-export function recordApproval(ctx: Ctx, e: Expense, budget: Budget, extras?: { budgetReference?: string; note?: string }) {
-  const out = recordEoApproval(e, budget, { eo: eoUser(ctx.users, eoEmailOf(ctx)), recordedBy: ctx.user ?? "PM", now: new Date().toISOString(), ...extras });
-  if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-  const approved = { ...e, ...(out.patches[0].set as Partial<Expense>) };
-  ctx.apply(`${e.name}: approved by ${approved.decisionBy}`, out, "admin", { final: true });
+/** Return a request to its requester, with the reason why; the requester is emailed the decision. */
+export async function returnOf(ctx: Ctx, e: Expense, budget: Budget, note?: string): Promise<boolean> {
+  const out = returnRequest(e, budget, { by: ctx.user ?? "PM", at: new Date().toISOString(), note });
+  if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
+  const returned = { ...e, ...(out.patches[0].set as Partial<Expense>) };
+  ctx.apply(`${e.name}: returned`, out, "admin");
+  await notifyRequester(ctx, returned, { approved: false, note });
+  return true;
 }
 
-/** The EO's email as the flow saved it, as a download (it opens in Outlook as the original message). */
-export async function downloadEml(ctx: Ctx, e: Expense): Promise<void> {
-  try {
-    const eml = await ctx.source.adapter.readFile?.("expenses", e.id, EML_COLUMN);
-    if (!eml?.length) throw new Error("The EO's email isn't saved on this request.");
-    const { downloadPdf } = await import("./approvalPdf.ts");
-    downloadPdf(eml, emlName(e, projectName(ctx, e)), "message/rfc822");
-  } catch (err) {
-    ctx.toast(`Couldn't open the EO's email: ${err instanceof Error ? err.message : String(err)}`, "error");
-  }
-}
-
-/** Run what's left of a direct approval's record: save the PDF, then email it. Safe to call again after a failure.
- *  An emailed approval has nothing to run: its record is the EO's email, saved by the flow. */
-export async function runRecord(ctx: Ctx, e: Expense): Promise<void> {
-  const mail = ctx.source.mail, files = ctx.source.adapter;
-  if (!mail || !files.saveFile || e.eoReplyId || e.recordedBy) return;
-  let step = nextRecordStep(e.recordStatus);
-  if (!step) return;
-  const r = record(ctx, e);
-  let bytes: Uint8Array | undefined;
-  let current = e;
-  if (step === "save") {
-    try {
-      bytes = await render(r);
-      await files.saveFile("expenses", e.id, FILE_COLUMN, r.fileName, bytes);
-    } catch (err) {
-      ctx.toast(`${e.name}: the approval record wasn't saved. ${(err as Error).message} Use Try again on the request.`, "error");
-      return;
-    }
-    await stamp(ctx, current, { recordStatus: ApprovalRecordStatus.Saved });
-    current = { ...current, recordStatus: ApprovalRecordStatus.Saved };
-    step = "email";
-  }
-  // On a retry, attach the PDF that was saved, so the email carries the same document as the request.
-  if (!bytes) bytes = await files.readFile?.("expenses", e.id, FILE_COLUMN).catch(() => undefined) ?? await render(r);
-  try {
-    const cc = resolveCc((e.approvalCc ?? "").split(";"), ctx.users).emails;
-    await mail.send({ to: APPROVALS_INBOX, cc, subject: emailSubject(r, await mail.dev()), html: emailHtml(r), attachment: { name: r.fileName, bytes }, label: "Protected A" });
-  } catch (err) {
-    await stamp(ctx, current, { recordStatus: ApprovalRecordStatus.Failed });
-    ctx.toast(`${e.name}: approved, but the approval email wasn't sent. ${(err as Error).message} Use Try again on the request.`, "error");
-    return;
-  }
-  await stamp(ctx, current, { recordStatus: ApprovalRecordStatus.Emailed, recordSentAt: new Date().toISOString() });
-  ctx.toast(`Approval record for ${e.name} emailed to ${APPROVALS_INBOX}.`, "success");
-}
-
-/** Is this an emailed approval (recorded by the PM from the EO's email), whose record is the email itself? */
-export const emailedApproval = (e: Expense) => !!(e.recordedBy || e.eoReplyId);
-
-/** A direct approval's record in a new tab: the saved PDF when the request has one, otherwise drawn from the approval
- *  as recorded. An emailed approval made before the flow (2026-11-21) also kept a PDF of the chain: that shows too. */
-export async function downloadRecord(ctx: Ctx, e: Expense): Promise<void> {
-  // Open the tab now, while the click still counts, then fill it once the PDF is read.
+/** The EO's approval the PM attached, as the request's record: shown in a tab, or handed over if the tab was blocked. */
+export async function viewApproval(ctx: Ctx, e: Expense): Promise<void> {
+  const name = e.approvalFileName ?? `EO approval - ${e.name}.pdf`;
   const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
   try {
-    const saved = e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save"
-      ? await ctx.source.adapter.readFile?.("expenses", e.id, FILE_COLUMN).catch(() => undefined) : undefined;
-    const { showPdf } = await import("./approvalPdf.ts");
-    if (!saved?.length && emailedApproval(e)) throw new Error("This approval's record is the EO's email: use EO's email (.eml).");
-    const r = record(ctx, e);
-    showPdf(win, saved?.length ? saved : await render(r), r.fileName);
+    const bytes = await ctx.source.adapter.readFile?.("expenses", e.id, APPROVAL_FILE_COLUMN);
+    if (!bytes?.length) throw new Error("The EO's approval isn't saved on this request.");
+    showBytes(win, bytes, name, name.toLowerCase().endsWith(".eml") ? "message/rfc822" : "application/pdf");
   } catch (err) {
     win?.close();
-    ctx.toast(`Couldn't open the approval record: ${err instanceof Error ? err.message : String(err)}`, "error");
+    ctx.toast(`Couldn't open the EO's approval: ${err instanceof Error ? err.message : String(err)}`, "error");
   }
+}
+
+/* --------------------------------------------------------- the requester's decision email */
+
+/** Who to tell about a decision: the member who submitted the request, or its owner. */
+const requesterOf = (ctx: Ctx, e: Expense) =>
+  ctx.users.find((u) => u.id === e.requestedById) ?? ctx.users.find((u) => u.name === e.assignee);
+
+/** Email the requester their request's decision, as the signed-in PM. Best-effort: the decision stands even when
+ *  the email can't go (sample mode has no requester to reach, or Outlook was busy); that is said out loud. */
+async function notifyRequester(ctx: Ctx, e: Expense, d: { approved: boolean; budgetReference?: string; note?: string }): Promise<void> {
+  const m = decisionNotice(e, projectName(ctx, e), requesterOf(ctx, e), {
+    approved: d.approved, by: ctx.user ?? "PM", note: d.note, budgetReference: d.budgetReference,
+    appUrl: settingOf(ctx.data.settings ?? [], SETTING.appUrl)
+  });
+  // No notice: the requester can't be reached by email — they see the decision in the app.
+  if (!m) return;
+  if (!ctx.source.mail) return; // sample mode: nothing leaves the browser
+  try {
+    await ctx.source.mail.send({ to: m.to, subject: m.subject, html: m.html, label: "Protected A" });
+  } catch (err) {
+    ctx.toast(`${e.name}'s requester wasn't emailed. ${(err as Error).message}`, "warning");
+  }
+}
+
+/* ------------------------------------------------------------ one-click decisions from menus */
+
+/** Apply an approval action that needs no dialog (Reopen; Return without a note) — the dialogs own Draft and
+ *  Approve, which have their own inputs. */
+export function quickAction(ctx: Ctx, e: Expense, a: ApprovalAction, budget: Budget, note?: string) {
+  if (a.key === "approve" || a.key === "draft") return false; // dialogs own these
+  if (a.key === "return") { void returnOf(ctx, e, budget, note); return true; }
+  const out = applyApproval(e, a, budget, approvalLog(ctx));
+  if (out.ok) ctx.apply(`${e.name}: ${a.label}`, out, "admin");
+  return true;
 }

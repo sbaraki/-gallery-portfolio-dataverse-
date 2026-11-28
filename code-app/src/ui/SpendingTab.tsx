@@ -1,30 +1,30 @@
-/** A project's Spending tab: the budget strip, then one quiet line per request, sorted for work (awaiting approval
- *  first). Everything else about a request — its details, the approval and record, its expenses — opens in a side
- *  panel, so dozens of requests and expenses stay readable. List rules: domain/project.ts spendRows. */
+/** A project's Spending tab: the budget strip, then one quiet line per request, sorted for work (new intake first).
+ *  Everything else about a request — its details, the EO email, the approval and its record, its expenses — opens in
+ *  a side panel, so dozens of requests and expenses stay readable. List rules: domain/project.ts spendRows. */
 import { RecordModal } from "./Modal.tsx";
 import {
   Button, Dropdown, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, Delete16Regular, DocumentPdf20Regular, Mail20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add20Regular, Delete16Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
   applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
-  type ApprovalAction, type ProjectView, type SpendFilter
+  type ProjectView, type SpendFilter
 } from "../domain/project.ts";
-import { APPROVALS_INBOX, hasRecord, nextRecordStep, recordMoment } from "../domain/approvalRecord.ts";
-import { isStale, loggedReply, requestRef, waitingDays } from "../domain/emailApproval.ts";
+import { recordMoment } from "../domain/approvalRecord.ts";
+import { isStale, requestRef, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
-import { approvalLog, approve, downloadEml, downloadRecord, emailedApproval, eoNameOf, keepsRecords, routeFor, runRecord } from "./approval.ts";
-import { useEmailRoute } from "./EmailRoute.tsx";
+import { eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
+import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { ExpenseGrid } from "./ExpenseGrid.tsx";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { ApproveDialog, FundsDialog, type ApprovalExtras } from "./forms.tsx";
+import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./forms.tsx";
 import { ConfirmDialog } from "./setupForms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
@@ -32,29 +32,20 @@ export type LineEdit = { expense: Expense; line?: ExpenseLine };
 
 export const category = (e: Expense) => BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "";
 const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-/** An admin should act: a direct approval's record didn't finish. (An emailed approval's record is the EO's email.) */
-const recordTrouble = (e: Expense) => stageOf(e) === "approved" && e.recordStatus !== undefined && !emailedApproval(e) ? nextRecordStep(e.recordStatus) : undefined;
 
 /** A request's status, the same in its project and in the Portfolio queue: the stage, any warning, and its date.
  *  Warnings are never hover-only: the flag is focusable and labelled, and the sub line says what it says. */
-export function StageCell({ e, today, admin }: { e: Expense; today: ISODay; admin: boolean }) {
+export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
   const st = stageOf(e);
-  const trouble = admin ? recordTrouble(e) : undefined;
   const stale = st === "witheo" && isStale(e, today);
-  const troubleLabel = trouble === "save" ? "Record not saved" : trouble ? "Email not sent" : undefined;
   const base = st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
-    : st === "witheo" ? (loggedReply(e) ? "EO replied" : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
+    : st === "witheo" ? (e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
     : e.decisionDate ? fmtDay(e.decisionDate, true) : " ";
-  const note = [base.trim() ? base : undefined, trouble ? troubleLabel?.toLowerCase() : undefined,
-    stale ? `waiting ${waitingDays(e, today)} days` : undefined].filter(Boolean).join(" · ");
+  const note = [base.trim() ? base : undefined,
+    stale ? `waiting ${waitingDays(e, today)} days` : undefined].filter(Boolean).join(" \u00b7 ");
   return (
     <>
       <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
-      {trouble && (
-        <Tooltip relationship="description" content={troubleLabel!}>
-          <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={troubleLabel} />
-        </Tooltip>
-      )}
       {stale && (
         <Tooltip relationship="description" content={`Waiting ${waitingDays(e, today)} days`}>
           <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={`Waiting ${waitingDays(e, today)} days`} />
@@ -78,21 +69,15 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string>();
   useEffect(() => { if (item) setOpenId(item); }, [item]);
-  const [approving, setApproving] = useState<{ expense: Expense; action: ApprovalAction }>();
+  const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const isAdmin = ctx.can("admin");
-  const route = routeFor(ctx);
-  const emailRoute = useEmailRoute(ctx);
   const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
   const [showAll, onShowAll] = useShowAll(filter, search, year);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const opened = view.expenses.find((e) => e.id === openId);
   useEffect(() => { if (openId && !opened) setOpenId(undefined); }, [openId, opened]);
 
-  const startApproval = (e: Expense, a: ApprovalAction) => {
-    if (a.key === "approve") return setApproving({ expense: e, action: a });
-    if (emailRoute.start(e, a, b)) return;
-    ctx.apply(`${e.name}: ${a.label}`, applyApproval(e, a, b, approvalLog(ctx)), "admin");
-  };
+  const start = (e: Expense, kind: "draft" | "approve" | "return") => setDeciding({ expense: e, kind });
 
   return (
     <>
@@ -145,28 +130,24 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
             {shown.map((e) => {
               const st = stageOf(e);
               const { spent, over } = spentOf(e, ctx.data.expenseLines);
-              const reply = loggedReply(e);
-              // What the status cell flags: said in the row's own label too, so triage order reaches keyboard and screen readers.
-              const trouble = isAdmin ? recordTrouble(e) : undefined;
+              // The row's one button: Draft EO email (new intake), or Approve (the EO's approval is in hand).
+              const act = isAdmin ? approvalActions(e).find((a) => a.key === "draft" || a.key === "approve") : undefined;
               const stale = st === "witheo" && isStale(e, ctx.today);
-              // The row's one button: Approve (direct), Send to EO, or Approve once the EO's reply is logged.
-              const approveAction = isAdmin ? approvalActions(e, route).find((a) => a.key === "approve" || a.key === "send" || (a.key === "record" && !!reply)) : undefined;
               const n = ctx.data.expenseLines.filter((l) => l.expenseId === e.id).length;
               return (
                 <TableRow key={e.id} className={"gp-row-link is-" + st + (e.id === openId ? " is-selected" : "")} tabIndex={0}
                   onClick={() => setOpenId(e.id)} onKeyDown={rowActivate(() => setOpenId(e.id))}
                   aria-label={[`${e.name}`, money(e.amount ?? 0), STAGE_LABEL[st],
                     st === "approved" ? `${money(spent)} of ${money(e.amount ?? 0)} spent` : undefined,
-                    trouble ? (trouble === "save" ? "record not saved" : "email not sent") : undefined,
                     stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}>
                   <TableCell>
                     <span className="gp-cell-main">
                       <span className="gp-spend-name">{e.name}</span>
                       {e.assignee && <span className="gp-assignee">{e.assignee}</span>}
                     </span>
-                    <span className="gp-cell-sub">{[e.vendor, n ? plural(n, "expense") : undefined].filter(Boolean).join(" · ") || " "}</span>
+                    <span className="gp-cell-sub">{[e.vendor, n ? plural(n, "expense") : undefined].filter(Boolean).join(" \u00b7 ") || "\u00a0"}</span>
                   </TableCell>
-                  <TableCell>{category(e) || "—"}</TableCell>
+                  <TableCell>{category(e) || "\u2014"}</TableCell>
                   <TableCell className="gp-num">
                     {money(e.amount ?? 0)}
                     {st === "approved" && (
@@ -176,12 +157,12 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                     )}
                   </TableCell>
                   <TableCell>
-                    <StageCell e={e} today={ctx.today} admin={isAdmin} />
+                    <StageCell e={e} today={ctx.today} />
                   </TableCell>
                   <TableCell className="gp-actions-cell-wrap">
                     <span className="gp-queue-acts">
-                      {approveAction && (
-                        <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); startApproval(e, approveAction); }}>{approveAction.key === "record" ? "Approve" : approveAction.label}</Button>
+                      {act && (
+                        <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); start(e, act.key as "draft" | "approve"); }}>{act.label}</Button>
                       )}
                       <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => setOpenId(e.id)} />
                     </span>
@@ -196,18 +177,47 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
       {opened && (
-        <RequestPanel ctx={ctx} view={view} e={opened} onClose={() => setOpenId(undefined)} route={route}
-          onDecide={(a) => startApproval(opened, a)} onEdit={() => onEdit(opened)} onLog={(line) => onLog({ expense: opened, line })} />
+        <RequestPanel ctx={ctx} view={view} e={opened} onClose={() => setOpenId(undefined)}
+          onDecide={(kind) => start(opened, kind)} onEdit={() => onEdit(opened)} onLog={(line) => onLog({ expense: opened, line })} />
       )}
-      {approving && (
-        <ApproveDialog expense={approving.expense} project={view.project.name} users={ctx.users}
-          impact={approveImpact(approving.expense.amount ?? 0, b.remaining, b.budget)} over={(approving.expense.amount ?? 0) > b.remaining}
-          onCancel={() => setApproving(undefined)}
-          emailsTo={keepsRecords(ctx) ? APPROVALS_INBOX : undefined}
-          onApprove={(x: ApprovalExtras) => { approve(ctx, approving.expense, approving.action, b, x); setApproving(undefined); }} />
-      )}
-      {emailRoute.dialogs}
+      {deciding && <DecisionDialogs ctx={ctx} view={view} d={deciding} budget={b} onClose={() => setDeciding(undefined)} />}
     </>
+  );
+}
+
+/** The three decisions' dialogs, shared by the list's buttons, the request panel and the Portfolio queue. */
+export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
+  ctx: Ctx; view: ProjectView; d: { expense: Expense; kind: "draft" | "approve" | "return" }; budget: typeof view.budget; onClose(): void;
+}) {
+  const e = d.expense;
+  const over = (e.amount ?? 0) > budget.remaining;
+  const impact = approveImpact(e.amount ?? 0, budget.remaining, budget.budget);
+  // The draft preview needs the environment's DEV flag (the subject says [DEV] there), so it arrives a beat later.
+  const [preview, setPreview] = useState<ForApprovalEmail>();
+  useEffect(() => {
+    if (d.kind !== "draft") return;
+    let live = true;
+    void forApprovalDraft(ctx, e).then((m) => { if (live) setPreview(m); }, () => { if (live) setPreview(undefined); });
+    return () => { live = false; };
+  }, [d.kind, e.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (d.kind === "draft") {
+    const from = preview ? `${preview.from.name}${preview.from.email ? ` <${preview.from.email}>` : ""}` : ctx.user ?? "You";
+    return (
+      <DraftEoDialog expense={e} eo={eoEmailOf(ctx) ? `${eoNameOf(ctx)} <${eoEmailOf(ctx)}>` : "Set the EO's address in Settings first"}
+        from={from} subject={preview?.subject ?? ""} impact={impact} over={over}
+        onCancel={onClose} onDraft={(note) => draftEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />
+    );
+  }
+  if (d.kind === "approve") {
+    return (
+      <ApproveEoDialog expense={e} project={view.project.name} eoName={eoNameOf(ctx) ?? "the EO"} impact={impact} over={over}
+        onCancel={onClose}
+        onApprove={(x: EoApprovalExtras) => { void approveEo(ctx, e, budget, x).then((ok) => { if (ok) onClose(); }); }} />
+    );
+  }
+  return (
+    <ReturnDialog expense={e} project={view.project.name} requester={e.assignee} onCancel={onClose}
+      onReturn={(note) => returnOf(ctx, e, budget, note).then((ok) => { if (ok) onClose(); return ok; })} />
   );
 }
 
@@ -229,18 +239,19 @@ function EssenceLine({ items }: { items: { label: string; value?: ReactNode }[] 
 }
 
 /** One request in full: what was asked, in one quiet line, and then its work. A waiting request is a proposal —
- *  its facts and why are what an approver reads, then decides. An approved request is a commitment — the expense
- *  log it exists to feed comes first, and the paper trail (the why, the decision, the record) follows quietly
- *  below it. */
-function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }: {
-  ctx: Ctx; view: ProjectView; e: Expense; route: "email" | "direct";
-  onClose(): void; onDecide(a: ApprovalAction): void; onEdit(): void; onLog(line?: ExpenseLine): void;
+ *  its facts and why are what the PM reads, then drafts the EO email or returns it. An approved request is a
+ *  commitment — the expense log it exists to feed comes first, and the paper trail (the why, the decision, the
+ *  EO's approval) follows quietly below it. */
+function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
+  ctx: Ctx; view: ProjectView; e: Expense;
+  onClose(): void; onDecide(kind: "draft" | "approve" | "return"): void; onEdit(): void; onLog(line?: ExpenseLine): void;
 }) {
   const st = stageOf(e);
   const isAdmin = ctx.can("admin");
-  const actions = isAdmin ? approvalActions(e, route) : [];
+  // A returned request's Reopen is the one action with no dialog; every decision has its own.
+  const [reopening, setReopening] = useState<Expense>();
+  const actions = isAdmin ? approvalActions(e) : [];
   const days = waitingDays(e, ctx.today);
-  const reply = loggedReply(e);
   const member = ctx.can("member", view.project.id);
   const editable = (st === "submitted" || st === "returned") && member;
   const [funds, setFunds] = useState(false);
@@ -248,7 +259,6 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const logging = canLogExpenses(e) && member;
   const lines = requestLines(e, ctx.data.expenseLines);
-  const trouble = isAdmin ? recordTrouble(e) : undefined;
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const decided = st === "approved" || st === "returned";
   return (
@@ -260,9 +270,13 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
         </div>
         {(actions.length > 0 || editable || isAdmin) && (
           <div className="gp-request-actions">
-            {actions.map((a) => (
-              <Button key={a.key} appearance={a.key !== "return" ? "primary" : "secondary"} onClick={() => onDecide(a)}>{a.label}</Button>
-            ))}
+            {actions.map((a) => {
+              if (a.key === "resubmit")
+                return <Button key={a.key} appearance="secondary" onClick={() => setReopening(e)}>{a.label}</Button>;
+              const kind: "draft" | "approve" | "return" = a.key;
+              return <Button key={a.key} appearance={kind !== "return" ? "primary" : "secondary"}
+                onClick={() => onDecide(kind)}>{a.label}</Button>;
+            })}
             {editable && <Button appearance="subtle" onClick={onEdit}>Edit request</Button>}
             {isAdmin && <Button appearance="subtle" icon={<Delete16Regular />} onClick={() => setConfirm(true)}>Delete request</Button>}
           </div>
@@ -284,22 +298,13 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
 
         {st === "witheo" && (
           <section className="gp-request-eo">
-            <h3 className="gp-request-h">Sent to EO</h3>
+            <h3 className="gp-request-h">With the EO</h3>
             <EssenceLine items={[
-              { label: "Sent to", value: route === "email" ? eoNameOf(ctx) : undefined },
+              { label: "Sent to", value: eoNameOf(ctx) },
               { label: "Sent", value: e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined },
               { label: "Waiting", value: days !== undefined ? `${days} day${days === 1 ? "" : "s"}` : undefined }
             ]} />
-            {route === "email" && (
-              <div className="gp-reply-status">
-                {reply
-                  ? <p className="gp-request-why"><b>The EO replied {recordMoment(reply.at)}:</b> {reply.gist || "(no text)"}</p>
-                  : <span className="gp-muted gp-small">No reply yet.</span>}
-                {reply && e.eoReplyId && (
-                  <Button size="small" appearance="subtle" icon={<Mail20Regular />} onClick={() => downloadEml(ctx, e)}>EO's email (.eml)</Button>
-                )}
-              </div>
-            )}
+            <p className="gp-muted gp-small">Approve when their emailed approval arrives; attach it — it is kept as the record.</p>
           </section>
         )}
 
@@ -317,24 +322,13 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
               { label: "On", value: e.decisionDate ? fmtDay(e.decisionDate, true) : undefined },
               { label: "Recorded by", value: e.recordedBy },
               { label: "Budget reference", value: e.budgetReference },
-              { label: "Cc", value: cc.length ? cc.join(", ") : undefined },
-              { label: "Record emailed", value: e.recordSentAt ? fmtDay(e.recordSentAt.slice(0, 10), true) : undefined }
+              { label: "Cc", value: cc.length ? cc.join(", ") : undefined }
             ]} />
             {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
-            {trouble && (
-              <p className="gp-record-warn gp-request-warn">
-                <Warning16Filled /> {trouble === "save" ? "The approval record wasn't saved." : "The approval email wasn't sent."}{" "}
-                <Button size="small" appearance="transparent" className="gp-inline-btn" onClick={() => void runRecord(ctx, e)}>Try again</Button>
-              </p>
-            )}
-            {hasRecord(e) && (
+            {st === "approved" && (
               <div className="gp-request-actions">
-                {/* A direct approval's record is a PDF; an emailed one's is the EO's email (older ones also kept a PDF). */}
-                {(!emailedApproval(e) || (e.recordStatus !== undefined && nextRecordStep(e.recordStatus) !== "save")) && (
-                  <Button icon={<DocumentPdf20Regular />} onClick={() => downloadRecord(ctx, e)}>Approval record (PDF)</Button>
-                )}
-                {e.eoReplyId && (
-                  <Button icon={<Mail20Regular />} onClick={() => downloadEml(ctx, e)}>EO's email (.eml)</Button>
+                {e.approvalFileName && (
+                  <Button icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>EO's approval ({e.approvalFileName.endsWith(".eml") ? ".eml" : "PDF"})</Button>
                 )}
               </div>
             )}
@@ -345,12 +339,22 @@ function RequestPanel({ ctx, view, e, route, onClose, onDecide, onEdit, onLog }:
         onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setFunds(false); } })} />}
       {confirm && (
         <ConfirmDialog title={`Delete ${e.name}?`} action="Delete request"
-          body="The request, its approval record and its logged expenses go too. Can't be undone."
+          body="The request, its EO approval and its logged expenses go too. Can't be undone."
           onCancel={() => setConfirm(false)}
           onConfirm={() => {
             setConfirm(false); onClose();
             const out = removeExpense(e, ctx.data.expenseLines);
             if (out.ok) ctx.apply(`${e.name} deleted`, out, "admin");
+          }} />
+      )}
+      {reopening && (
+        <ConfirmDialog title={`Reopen ${e.name}?`} action="Reopen request"
+          body="It goes back to Submitted and waits on the EO again."
+          onCancel={() => setReopening(undefined)}
+          onConfirm={() => {
+            setReopening(undefined);
+            const out = applyApproval(reopening, approvalActions(reopening)[0], view.budget);
+            if (out.ok) ctx.apply(`${reopening.name}: Reopen`, out, "admin");
           }} />
       )}
       {removingLine && (

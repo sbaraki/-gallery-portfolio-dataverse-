@@ -1,27 +1,37 @@
-/* The emailed route end to end, with a fake store and Dataverse and the sample mailbox (whose EO "replies" at once, the
- * way the EO reply flow would log it): send from the shared mailbox → the reply is on the request → approve → the
- * saved email is the record, and nothing else is rendered or sent. */
+/* The emailed approval route end to end, with a fake store, Dataverse and mailbox: draft the .eml (it downloads and
+ * the request goes With EO) → the EO answers by email → the PM approves, attaching the EO's approval (kept on the
+ * request) and the requester is emailed → a return emails the requester with the note. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
-import { loggedReply, SETTING } from "../src/domain/emailApproval.ts";
+import { SETTING } from "../src/domain/emailApproval.ts";
 import { budgetOf } from "../src/domain/project.ts";
 import type { Expense } from "../src/domain/types.ts";
-import { sampleMailbox } from "../src/data/sampleMail.ts";
-import { recordApproval, routeFor, runRecord, sendToEo } from "../src/ui/approval.ts";
+import { approveEo, draftEoEmail, returnOf, type EoApprovalExtras } from "../src/ui/approval.ts";
 import type { ApplyOptions, Ctx } from "../src/ui/ctx.ts";
 
 const waiting: Expense = {
   id: "3f2a9c1b-0000-4000-8000-000000000001", name: "Smudging Honorarium", projectId: "p1", amount: 600, status: ExpenseStatus.Submitted, step: 1,
-  paymentMethod: PaymentMethod.PO, sourceOfFunds: "1009093", assignee: "Krystal Newcombe", ownerId: "u-kn", budgetLine: 100000011,
-  reference: "HOCKEY-FY26-27-004"
+  paymentMethod: PaymentMethod.PO, sourceOfFunds: "1009093", assignee: "Krystal Newcombe", ownerId: "u-kn", requestedById: "u-kn", budgetLine: 100000011
 };
 
-function fakeCtx({ eo = "michael.thome@gov.ab.ca", replyField = true, saves = true } = {}) {
+/** The browser bits the draft download needs, stubbed: a download is a click on a made-up anchor. */
+const downloads: { name: string; type: string }[] = [];
+let lastBlobType = "";
+// Stubs for the browser's DOM and URL, just enough of them for a download.
+globalThis.document = {
+  body: { appendChild: (node: unknown) => node },
+  createElement: () => {
+    const el = { href: "", download: "", click() { downloads.push({ name: el.download, type: lastBlobType }); }, remove() {} };
+    return el;
+  }
+} as unknown as typeof document;
+globalThis.URL = { createObjectURL: (b: Blob) => { lastBlobType = b.type; return "blob:x"; }, revokeObjectURL() {} } as unknown as typeof URL;
+
+function fakeCtx({ eo = "michael.thome@gov.ab.ca", saves = true, mailWorks = true } = {}) {
   const applied: { label: string; set: Record<string, unknown>; opts?: ApplyOptions }[] = [];
   const files = new Map<string, Uint8Array>();
-  const mailbox = sampleMailbox();
-  const sent: Parameters<typeof mailbox.send>[0][] = [];
+  const sent: { to: string; subject: string; html: string }[] = [];
   const ctx = {
     today: "2026-11-21", user: "Sana Iqbal", me: { id: "u-si", name: "Sana Iqbal" },
     users: [
@@ -38,69 +48,97 @@ function fakeCtx({ eo = "michael.thome@gov.ab.ca", replyField = true, saves = tr
     },
     source: {
       adapter: {
-        hasField: (_c: string, f: string) => f !== "eoReplyAt" || replyField,
-        async saveFile(_c: string, id: string, col: string, _name: string, data: Uint8Array) { files.set(`${id}/${col}`, data); },
-        async readFile(_c: string, id: string, col: string) { return files.get(`${id}/${col}`); }
+        async saveFile(_c: string, id: string, col: string, name: string, data: Uint8Array) { files.set(`${id}/${col}/${name}`, data); },
+        async readFile(_c: string, id: string, col: string) { return [...files.keys()].filter((k) => k.startsWith(`${id}/${col}`)).map((k) => files.get(k)!)[0]; }
       },
-      mail: { ...mailbox, async send(m: Parameters<typeof mailbox.send>[0]) { sent.push(m); return mailbox.send(m); } }
+      mail: {
+        async send(m: { to: string; subject: string; html: string }) { if (!mailWorks) throw new Error("Outlook said no"); sent.push(m); },
+        async dev() { return false; }
+      }
     }
   };
-  return { ctx: ctx as unknown as Ctx & { toasts: string[] }, applied, files, sent };
+  return { ctx: ctx as unknown as Ctx & { toasts: string[] }, applied, files, sent, toasts: (ctx as unknown as { toasts: string[] }).toasts };
 }
 
-test("route: emailed with an EO address, mail and the reply columns; direct otherwise", () => {
-  assert.equal(routeFor(fakeCtx().ctx), "email");
-  assert.equal(routeFor(fakeCtx({ eo: "" }).ctx), "direct");
-  assert.equal(routeFor(fakeCtx({ replyField: false }).ctx), "direct", "the reply columns aren't deployed: direct");
+/** The EO's approval the PM attaches: a PDF file as the browser hands it over. */
+const eoApproval = (name = "EO approval.pdf") => ({ name, arrayBuffer: async () => new TextEncoder().encode("%PDF-1.4 approved").buffer });
+
+test("draft: the .eml downloads, and the request goes With EO stamped with the moment and its reference", async () => {
+  const { ctx, applied, toasts } = fakeCtx();
+  downloads.length = 0;
+  assert.equal(await draftEoEmail(ctx, waiting, "Vetted: fits the fabrication line."), true);
+  assert.equal(downloads.length, 1);
+  assert.equal(downloads[0].type, "message/rfc822");
+  assert.match(downloads[0].name, /^FOR APPROVAL - Hockey - Smudging Honorarium \[EXP-3F2A9C1B\]\.eml$/);
+  const set = applied[0].set;
+  assert.equal(set.status, ExpenseStatus.InReview);
+  assert.equal(set.reference, "EXP-3F2A9C1B", "the reference the email carried is stored");
+  assert.ok(typeof set.sentToEoAt === "string" && set.sentToEoAt);
+  assert.ok(toasts.some((t) => t.includes("send it to Michael Thome")), "the toast says the PM sends it");
 });
 
-test("the whole route: send from the shared mailbox, the reply is logged, approve; no PDF, no second email", async () => {
+test("draft with no EO address: said out loud, nothing downloaded, nothing changed", async () => {
+  const { ctx, applied, toasts } = fakeCtx({ eo: "" });
+  downloads.length = 0;
+  assert.equal(await draftEoEmail(ctx, waiting), false);
+  assert.equal(downloads.length, 0);
+  assert.equal(applied.length, 0);
+  assert.ok(toasts.some((t) => t.includes("Set the EO's email address in Settings")));
+});
+
+test("approve: the EO's approval is attached and kept, the decision is final, and the requester is emailed", async () => {
   const { ctx, applied, files, sent } = fakeCtx();
+  const withEo: Expense = { ...waiting, status: ExpenseStatus.InReview, sentToEoAt: "2026-11-18T16:00:00Z" };
+  const extras: EoApprovalExtras = { file: eoApproval() as unknown as File, budgetReference: "VE27-03" };
+  assert.equal(await approveEo(ctx, withEo, budgetOf(10000, [withEo]), extras), true);
+  assert.equal(files.size, 1, "the EO's approval is saved on the request");
+  assert.ok([...files.keys()][0].includes("muse_eoapproval"), "in the approval file column");
+  const set = applied[0].set;
+  assert.equal(set.status, ExpenseStatus.Approved);
+  assert.equal(set.decisionBy, "Michael Thome", "the EO approved it");
+  assert.equal(set.recordedBy, "Sana Iqbal", "the PM recorded it");
+  assert.equal(set.approvalFileName, "EO approval.pdf", "the record is named");
+  assert.equal(applied[0].opts?.final, true, "an approval can't be undone");
+  assert.equal(sent.length, 1, "the requester is emailed");
+  assert.equal(sent[0].to, "krystal.newcombe@gov.ab.ca");
+  assert.match(sent[0].subject, /^Approved: Hockey · Smudging Honorarium$/);
+  assert.ok(sent[0].html.includes("Budget reference: VE27-03"));
+});
 
-  assert.equal(await sendToEo(ctx, waiting, "Vetted against the fabrication line."), true);
+test("approve without the EO's approval attached: refused, nothing changes", async () => {
+  const { ctx, applied, files, sent, toasts } = fakeCtx();
+  assert.equal(await approveEo(ctx, { ...waiting, status: ExpenseStatus.InReview }, budgetOf(10000, []), { budgetReference: "VE27-03" }), false);
+  assert.equal(files.size, 0);
+  assert.equal(applied.length, 0);
+  assert.equal(sent.length, 0);
+  assert.ok(toasts.some((t) => t.includes("Attach the EO's approval")));
+});
+
+test("approve when the attachment won't save: the decision never happens half-way", async () => {
+  const { ctx, applied, sent, toasts } = fakeCtx();
+  const ctx2 = { ...ctx, source: { ...ctx.source, adapter: { ...ctx.source.adapter, saveFile: async () => { throw new Error("Dataverse said no"); } } } } as unknown as Ctx;
+  assert.equal(await approveEo(ctx2, { ...waiting, status: ExpenseStatus.InReview }, budgetOf(10000, []), { file: eoApproval() as unknown as File }), false);
+  assert.equal(applied.length, 0);
+  assert.equal(sent.length, 0);
+  assert.ok(toasts.some((t) => t.includes("wasn't attached")));
+});
+
+test("approve when the requester's email fails: the decision stands, the failure is said", async () => {
+  const { ctx, applied, sent, toasts } = fakeCtx({ mailWorks: false });
+  assert.equal(await approveEo(ctx, { ...waiting, status: ExpenseStatus.InReview }, budgetOf(10000, []), { file: eoApproval() as unknown as File }), true);
+  assert.equal(applied.length, 1, "the approval landed");
+  assert.equal(sent.length, 0);
+  assert.ok(toasts.some((t) => t.includes("wasn't emailed")));
+});
+
+test("return: the requester is emailed the note, and the request is theirs again", async () => {
+  const { ctx, applied, sent } = fakeCtx();
+  assert.equal(await returnOf(ctx, { ...waiting, status: ExpenseStatus.InReview }, budgetOf(10000, []), "Needs a second quote."), true);
+  const set = applied[0].set;
+  assert.equal(set.status, ExpenseStatus.Returned);
+  assert.equal(set.decisionNote, "Needs a second quote.");
+  assert.equal(applied[0].opts?.final, undefined, "a return is ordinary: it can be undone");
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].from, "ExhibitionsRoadmap@gov.ab.ca");
-  assert.equal(sent[0].to, "michael.thome@gov.ab.ca");
-  assert.deepEqual(sent[0].cc, ["sana.iqbal@gov.ab.ca"]);
-  assert.equal(sent[0].subject, "FOR APPROVAL - Hockey - Smudging Honorarium [HOCKEY-FY26-27-004]");
-  assert.equal(applied[0].set.status, ExpenseStatus.InReview);
-  assert.equal(applied[0].opts?.final, true, "an emailed request can't be un-sent");
-  // Saved first, then sent; the sample EO's reply is logged after (as the flow would, minutes later).
-  const withEo: Expense = { ...waiting, ...(applied[0].set as Partial<Expense>), ...(applied[1].set as Partial<Expense>) };
-
-  const reply = loggedReply(withEo);
-  assert.ok(reply, "the sample EO's reply is logged as the flow would");
-  assert.equal(reply!.hint, "approved");
-
-  recordApproval(ctx, withEo, budgetOf(10000, []), { budgetReference: "VE27-03" });
-  const rec = applied[2];
-  assert.equal(rec.opts?.final, true);
-  assert.equal(rec.set.status, ExpenseStatus.Approved);
-  assert.equal(rec.set.decisionBy, "Michael Thome");
-  assert.equal(rec.set.approvedById, "u-eo");
-  assert.equal(rec.set.recordedBy, "Sana Iqbal");
-  assert.equal(rec.set.approvedOn, withEo.eoReplyAt);
-  assert.equal(rec.set.recordStatus, undefined, "an emailed approval has no PDF steps");
-  assert.equal(applied.length, 3);
-
-  await runRecord(ctx, { ...withEo, ...(rec.set as Partial<Expense>) });
-  assert.equal(files.size, 0, "nothing is rendered or saved by the app");
-  assert.equal(sent.length, 1, "no second email");
-});
-
-test("an email that fails to send leaves the request Open: the Submitted mark is taken back", async () => {
-  const { ctx, applied } = fakeCtx();
-  ctx.source.mail!.send = async () => { throw new Error("You don't have permission to send as this sender"); };
-  assert.equal(await sendToEo(ctx, waiting), false);
-  assert.equal(applied.length, 2, "marked, then the mark rolled back");
-  assert.equal(applied[0].set.status, ExpenseStatus.InReview);
-  assert.equal(applied[1].set.status, ExpenseStatus.Submitted, "back to Open");
-  assert.ok(ctx.toasts.some((t) => /wasn't sent to the EO\. You don't have permission/.test(t)));
-});
-
-test("a request that can't be marked Submitted is never emailed", async () => {
-  const { ctx, sent } = fakeCtx({ saves: false });
-  assert.equal(await sendToEo(ctx, waiting), false);
-  assert.equal(sent.length, 0, "no email goes out while the request still reads Open");
-  assert.ok(ctx.toasts.some((t) => /couldn't be saved/.test(t)));
+  assert.match(sent[0].subject, /^Returned: Hockey · Smudging Honorarium$/);
+  assert.ok(sent[0].html.includes("Needs a second quote."));
 });

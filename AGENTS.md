@@ -88,8 +88,8 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/list.ts       long lists: search, "Show all" pages, finished projects (pure, tested)
   src/domain/scope.ts      Portfolio scope: current projects, a fiscal year (Apr-Mar), or all (pure, tested)
   src/domain/templates.ts  plan templates: save from a project, read tolerantly, apply to a new project (pure, tested)
-  src/domain/approvalRecord.ts  the spending approval record (PDF/email content) in the template's words (pure, tested)
-  src/domain/emailApproval.ts   the emailed approval route: sent from the shared mailbox, the EO reply flow logs the answer (pure, tested)
+  src/domain/approvalRecord.ts  the spending request as the approval email template lays it out (draft HTML/text) (pure, tested)
+  src/domain/emailApproval.ts   the emailed approval route: the PM drafts the EO email, records the EO's answer with its attachment (pure, tested)
   src/domain/assignments.ts      everyone's assignments across projects (portfolio → Assignments) (pure, tested)
   src/domain/assignmentMail.ts   the "you've been assigned" email when work lands on someone (pure, tested; daily digest: docs/flows-spec.md Flow 4)
   src/dataverse.ts         Dataverse adapter (the muse_ tables), Node-tested with a fake SDK client
@@ -98,7 +98,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/data/sample-portfolio.json  GENERATED from data/seed.json — do not hand-edit
   scripts/from-seed.mjs    regenerates the sample data
   tests/                   node --test (.ts runs via type stripping)
-flows/eo-reply-logger.json the EO reply logger cloud flow (clientdata) in the dataversepmo solution: docs/flows-spec.md
+flows/spending-intake-notice.json  the spending intake notice cloud flow (clientdata) in the dataversepmo solution: docs/flows-spec.md
 schema/model.json          single source of truth for the Dataverse schema (15 choices, 16 tables, 19 rels)
 schema/security.json       the two security roles' privileges (resolved and checked by scripts/security-plan.mjs)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md

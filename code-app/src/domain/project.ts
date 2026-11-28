@@ -87,11 +87,11 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
 
 export const isAwaiting = (e: Expense) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview;
 
-/** Shown as Open (raised, not yet sent), Submitted (emailed to the EO), Approved, Returned. The keys keep their names:
- *  submitted = Open; witheo = Submitted (In review);
- *  then approved or returned. Both waiting stages count as "in approval". */
+/** Shown as Submitted (new intake, awaiting the PM's triage), With EO (the PM drafted and sent the approval
+ *  email), Approved, Returned. The keys keep their names: submitted = Submitted; witheo = With EO (In review).
+ *  Both waiting stages count as "in approval". */
 export type ApprovalStage = "submitted" | "witheo" | "approved" | "returned";
-export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "Open", witheo: "Submitted", approved: "Approved", returned: "Returned" };
+export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "Submitted", witheo: "With EO", approved: "Approved", returned: "Returned" };
 
 /** The stage an approval is at. */
 export function stageOf(e: Expense): ApprovalStage {
@@ -100,10 +100,6 @@ export function stageOf(e: Expense): ApprovalStage {
   if (e.status === ExpenseStatus.InReview) return "witheo";
   return "submitted";
 }
-
-/** How a request gets approved here. "email": the PM vets it and emails the EO, who approves by email, and the PM
- *  records the reply (domain/emailApproval.ts). "direct": one admin decision in the app (no EO address set). */
-export type ApprovalRoute = "email" | "direct";
 
 export interface Budget {
   budget: number;
@@ -155,23 +151,25 @@ export function spentOf(e: Expense, lines: ExpenseLine[]): { spent: number; over
   return { spent, over: spent > (e.amount ?? 0) };
 }
 
-export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "send" | "record"; label: string; set: Partial<Expense> }
+export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "draft"; label: string; set: Partial<Expense> }
 
 const RETURN: ApprovalAction = { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } };
 
-/** What an approver can do with a request, and the change each makes. Every decision is an admin's.
- *  Emailed route: Open → Send to EO; Submitted → Approve (from the EO's logged reply). Direct: Approve. Either way a
- *  waiting request can be returned. A request left Submitted when the route is direct can still be approved. */
-export function approvalActions(e: Expense, route: ApprovalRoute = "direct"): ApprovalAction[] {
+/** What an approver can do with a request, and the change each makes. Every decision is an admin's (the PM).
+ *  Submitted (new intake) → Draft EO email, which downloads the standard "FOR APPROVAL" draft for the PM to send
+ *  (domain/emailApproval.ts). With EO → Approve, once the EO's emailed approval arrives; the PM attaches it.
+ *  Either way a waiting request can be returned to its requester. A returned request can be reopened (it goes back
+ *  to Submitted). A request still Submitted can also be approved, for an EO who approved on the spot. */
+export function approvalActions(e: Expense): ApprovalAction[] {
   const stage = stageOf(e);
-  if (route === "email" && stage === "submitted") return [
-    { key: "send", label: "Send to EO", set: { status: ExpenseStatus.InReview, step: 1 } }, RETURN
+  if (stage === "submitted") return [
+    { key: "draft", label: "Draft EO email", set: { status: ExpenseStatus.InReview, step: 1 } },
+    { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } },
+    RETURN
   ];
-  if (route === "email" && stage === "witheo") return [
-    { key: "record", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN
-  ];
-  if (stage === "submitted" || stage === "witheo") return [
-    { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } }, RETURN
+  if (stage === "witheo") return [
+    { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } },
+    RETURN
   ];
   if (stage === "returned") return [{ key: "resubmit", label: "Reopen", set: { status: ExpenseStatus.Submitted, step: 1 } }];
   return [];
@@ -217,7 +215,8 @@ export function applyApproval(e: Expense, action: ApprovalAction, budget: Budget
 }
 
 const patchExpense = (e: Expense, set: Partial<Expense>): Patch => ({
-  collection: "expenses", id: e.id, set, prev: Object.fromEntries(Object.keys(set).map((k) => [k, (e as unknown as Record<string, unknown>)[k]]))
+  // The set is copied: a caller may add to its patch, and the action it came from is shared.
+  collection: "expenses", id: e.id, set: { ...set }, prev: Object.fromEntries(Object.keys(set).map((k) => [k, (e as unknown as Record<string, unknown>)[k]]))
 });
 
 /** A spending request, in the approval template's terms: Title (name), Total cost (amount), Payment method,
