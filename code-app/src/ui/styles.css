@@ -126,13 +126,13 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-modal.is-medium { --gp-modal-w: 800px; }
 .gp-modal.is-large { --gp-modal-w: 1040px; }
 .gp-modal.is-full { --gp-modal-w: 1240px; height: calc(100dvh - 48px); }
-.gp-modal-head { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 16px 16px 14px var(--gp-modal-x); border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); }
+.gp-modal-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 18px 20px 14px var(--gp-modal-x); border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); }
 .gp-modal-back.fui-Button { margin: 2px -2px 0 -10px; }
-.gp-modal-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gp-modal-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .gp-modal-kicker { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; line-height: 16px; color: var(--gp-muted); }
 .gp-modal-kicker .gp-link-btn { font-size: 12px; }
 .gp-crumb-sep { color: var(--gp-muted); margin-right: 6px; }
-.gp-modal-title.fui-DialogTitle { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; overflow-wrap: anywhere; }
+.gp-modal-title.fui-DialogTitle { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .gp-modal-title.fui-DialogTitle:focus { outline: none; }
 .gp-modal-tools { flex: none; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .gp-modal-body { flex: 1; min-height: 0; overflow: auto; padding: 16px var(--gp-modal-x) 24px; }
@@ -231,9 +231,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-card-head { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; min-width: 0; }
 .gp-card-gate { flex: 1; min-width: 0; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-card-gate b { color: var(--gp-text); font-weight: 600; }
-.gp-card-when { flex: none; margin-left: auto; font-size: 13px; font-weight: 600; color: var(--gp-text); white-space: nowrap; }
-.gp-card-when.is-overdue, .gp-card-when.is-hold { color: var(--gp-bad); font-weight: 600; }
-.gp-card-when.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
+.gp-card-when { flex: none; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--gp-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gp-card-when.is-overdue, .gp-card-when.is-hold { color: var(--gp-bad); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--gp-bad) 10%, var(--gp-surface)); }
+.gp-card-when.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--gp-warn) 14%, var(--gp-surface)); }
 /* The exhibition: up to two lines, with room for descenders before the criteria bar. */
 .gp-card-name {
   font-weight: 600; font-size: 15px; line-height: 20px; min-height: 20px; overflow: hidden; text-wrap: balance;
@@ -335,8 +335,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-axis-row.is-r2 > span { color: var(--gp-text); }
 .gp-axis-row.is-last > span { color: var(--gp-muted); font-weight: 400; }
 .gp-today-flag {
-  position: absolute; z-index: 3; transform: translateX(-50%); font-size: 12px; font-weight: 600; line-height: 16px;
-  padding: 0 6px; border-radius: 8px; background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand);
+  position: absolute; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 16px;
+  padding: 1px 8px; border-radius: 999px; background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand);
+  box-shadow: 0 0 0 2px var(--gp-head); letter-spacing: 0.01em;
 }
 
 .gp-tl-body { position: relative; }
@@ -406,6 +407,15 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* The project's waiting line takes its gate's colour when the gate holds it: scan the outline for red. */
 .gp-gal-sub.is-hold, .gp-gal-sub.is-failed, .gp-gal-sub.is-overdue { color: var(--gp-bad); font-weight: 600; }
 .gp-gal-sub.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
+.gp-gal-readiness {
+  flex: none; margin-left: auto; font-size: 11px; font-weight: 600; line-height: 15px; padding: 0 6px; border-radius: 999px;
+  font-variant-numeric: tabular-nums; background: var(--gp-subtle); color: var(--gp-text2);
+}
+.gp-gal-readiness.is-hold, .gp-gal-readiness.is-failed, .gp-gal-readiness.is-overdue {
+  background: var(--gp-bad-bg); color: var(--gp-bad);
+}
+.gp-gal-readiness.is-due-soon { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
+.gp-gal-readiness.is-passed { background: var(--gp-ok-bg); color: var(--gp-ok); }
 
 .gp-indent { padding-left: 30px; }
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -652,7 +662,10 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 @media (max-width: 560px) {
   .gp-theme { --gp-outline: 190px; }
   .gp-work { padding: 8px; }
-  .gp-header { gap: 8px; padding: 0 8px; }
+  .gp-header { gap: 4px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
+  .gp-header::-webkit-scrollbar { display: none; }
+  .gp-nav { margin-left: 0; }
+  .gp-nav .fui-Tab { padding-inline: 8px; }
   .gp-strip-list li { flex-basis: 236px; }
 }
 
@@ -840,8 +853,8 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-explog-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
 /* The row being edited gets an unmistakable Fluent brand anchor and subtle wash; landed rows flash briefly. */
 .gp-explog-row { min-height: 38px; }
-.gp-explog-row.is-editing > td { background: var(--gp-brand-soft); }
-.gp-explog-row.is-editing > td:first-child { box-shadow: inset 3px 0 0 var(--gp-brand); }
+.gp-explog-row.is-editing > td { background: var(--gp-brand-soft); border-top: 1px solid var(--gp-brand); border-bottom: 1px solid var(--gp-brand); }
+.gp-explog-row.is-editing > td:first-child { font-weight: 600; }
 .gp-explog-row.is-saved { animation: gp-row-saved 1.6s ease-out; }
 @keyframes gp-row-saved { from { background: var(--gp-brand-soft, #ebf3fc); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved { animation: none; } }
@@ -1622,30 +1635,31 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-tl-corner { padding-right: 12px; box-shadow: 2px 0 4px rgba(0, 0, 0, 0.03); }
 
 /* Right-side Inspector drawer (Gates, Phases, Galleries, Spending Request paper trail). */
-.gp-inspector.fui-OverlayDrawer { --gp-modal-x: 20px; max-width: 100vw; }
+.gp-inspector.fui-OverlayDrawer { --gp-modal-x: 24px; max-width: 100vw; background: var(--gp-surface); }
 .gp-inspector.is-large { width: min(680px, 100vw); }
 .gp-inspector.is-medium { width: min(540px, 100vw); }
-.gp-inspector-head { border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); padding: 14px 20px 12px; gap: 4px; }
+.gp-inspector-head { border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); padding: 18px 24px 14px; gap: 4px; }
 .gp-inspector-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
-.gp-inspector-body { display: flex; flex-direction: column; padding: 16px 20px 0; background: var(--gp-surface); }
-.gp-inspector .gp-details { flex: 1; display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
+.gp-inspector-body { display: flex; flex-direction: column; padding: 18px 24px 0; background: var(--gp-surface); }
+.gp-inspector .gp-details { flex: 1; display: flex; flex-direction: column; gap: 18px; min-height: 100%; }
 .gp-inspector .gp-panel-foot {
-  margin-top: auto; margin-inline: -20px; padding: 12px 20px;
+  margin-top: auto; margin-inline: -24px; padding: 14px 24px;
   background: var(--gp-surface); border-top: 1px solid var(--gp-line);
 }
 /* Inside the docked Inspector, Gate details flow cleanly in one generous column instead of squeezing Requirements. */
-.gp-inspector .gp-gate-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.gp-inspector .gp-gate-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .gp-inspector .gp-gate-col { display: contents; }
 .gp-facts-strip {
-  margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px;
-  padding: 12px 14px; background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); border-radius: 8px;
+  margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px;
+  padding: 14px 16px; background: var(--gp-canvas); border: 1px solid var(--gp-line); border-radius: 8px;
+  font-variant-numeric: tabular-nums;
 }
-.gp-facts-strip .gp-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gp-facts-strip .gp-fact { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .gp-facts-strip .gp-fact dt { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
 .gp-facts-strip .gp-fact dd { margin: 0; font-size: 13px; color: var(--gp-text); }
 .gp-inspector-foot {
   border-top: 1px solid var(--gp-line); background: var(--gp-canvas);
-  padding: 8px 20px; font-size: 12px; color: var(--gp-muted); gap: 12px;
+  padding: 10px 24px; font-size: 12px; color: var(--gp-muted); gap: 12px;
 }
 
 /* Tabbed Settings stack. */

@@ -60,6 +60,7 @@ Two things together, neither enough alone:
 ## Brand Commitments
 
 - **Fluent 2, M365-native.** Stays on Fluent UI 9 and should feel at home in Microsoft 365.
+- **Category-standard craft bar.** Executed at the craft level of Asana / Productboard Timeline (multi-lane roadmap clarity, crisp phase bars) and Notion / Coda (structured modals, calm hierarchy, clean inline editing).
 - **Desktop first.** Primary use is a desktop/laptop browser; phone is secondary.
 - **Light only for now.** Dark mode stays off until deliberately added.
 - Descriptive UI copy is minimal on purpose and added back deliberately.

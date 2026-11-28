@@ -59,7 +59,14 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
       </dl>
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
-        <h3 id="gp-sec-req">Requirements</h3>
+        <h3 id="gp-sec-req">
+          Requirements
+          {a.total > 0 && (
+            <span className="gp-count">
+              {a.met + a.waived} of {a.total} complete{a.notMet ? ` · ${a.notMet} not met` : ""}
+            </span>
+          )}
+        </h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
         <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} />
       </section>
