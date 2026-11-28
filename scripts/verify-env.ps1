@@ -161,9 +161,14 @@ Check "Solution has the Dataverse connection reference (ram2_dataverse)" {
   $r = ApiGet "$API/solutioncomponents?`$filter=_solutionid_value eq $solId and componenttype eq 10169&`$select=objectid"
   $v = ($r | ConvertFrom-Json).value
   if (-not $v -or $v.Count -eq 0) { throw "no connection reference in solution — add it in the maker portal (Solutions > $($script:SOLUTION_UNIQUENAME) > New > Connection reference > Microsoft Dataverse)" }
-  $cr = ApiGet "$API/connectionreferences($($v[0].objectid))?`$select=connectionreferencelogicalname,connectionreferencedisplayname,connectorid"
-  $c = $cr | ConvertFrom-Json
-  if ($c.connectionreferencelogicalname -ne 'ram2_dataverse') { throw "unexpected connection reference logical name '$($c.connectionreferencelogicalname)'" }
+  # the app's CR must be found among all of the solution's CRs — flows add their own (Outlook, Dataverse…)
+  $c = $null
+  foreach ($obj in $v) {
+    $cr = ApiGet "$API/connectionreferences($($obj.objectid))?`$select=connectionreferencelogicalname,connectionreferencedisplayname,connectorid"
+    $candidate = $cr | ConvertFrom-Json
+    if ($candidate.connectionreferencelogicalname -eq 'ram2_dataverse') { $c = $candidate; break }
+  }
+  if (-not $c) { throw "connection reference 'ram2_dataverse' not in the solution (found: $($v.Count) CR(s))" }
   if ($c.connectorid -notmatch 'shared_commondataservice$') { throw "unexpected connector '$($c.connectorid)' (want shared_commondataservice)" }
   return "$($c.connectionreferencedisplayname) ($($c.connectionreferencelogicalname))"
 }
