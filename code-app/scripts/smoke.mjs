@@ -105,11 +105,13 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(gridRows >= 4, `the new row saved into the grid (${gridRows} rows)`);
     check(await request.getByText("Smoke test line").first().isVisible(), "the logged expense shows in the grid");
     await shot(page, "expense-grid-saved");
-    // Clicking a row opens it for editing; Escape cancels and keeps focus on the row.
+    // Clicking a row opens it for editing; Escape cancels and keeps focus on the row — the contract holds on
+    // every row, not just the add row (critique P1: Enter/Escape were dead on existing-row edits).
     await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().click();
     check(await grid.getByLabel("Description").isVisible(), "clicking a row opens it for editing");
     await grid.getByLabel("Description").press("Escape");
     check(await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().isVisible(), "Escape closes the row");
+    check(!(await grid.getByLabel("Description").isVisible().catch(() => false)), "Escape leaves no open row behind");
     // A phone-width shot: the grid scrolls horizontally inside the modal.
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "expense-grid-390");

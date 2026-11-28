@@ -156,6 +156,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                 <TableRow key={e.id} className={"gp-row-link is-" + st + (e.id === openId ? " is-selected" : "")} tabIndex={0}
                   onClick={() => setOpenId(e.id)} onKeyDown={rowActivate(() => setOpenId(e.id))}
                   aria-label={[`${e.name}`, money(e.amount ?? 0), STAGE_LABEL[st],
+                    st === "approved" ? `${money(spent)} of ${money(e.amount ?? 0)} spent` : undefined,
                     trouble ? (trouble === "save" ? "record not saved" : "email not sent") : undefined,
                     stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}>
                   <TableCell>
@@ -170,7 +171,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                     {money(e.amount ?? 0)}
                     {st === "approved" && (
                       <Tooltip relationship="description" content={`${money(spent)} spent`}>
-                        <span><BudgetMeter className="gp-meter-line" pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
+                        <span><BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent)} of ${money(e.amount ?? 0)} spent`} pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
                       </Tooltip>
                     )}
                   </TableCell>

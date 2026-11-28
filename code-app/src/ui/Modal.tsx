@@ -38,7 +38,8 @@ function useFocusOn(get: () => HTMLElement | null | undefined, key: unknown) {
 
 export type ModalSize = "small" | "medium" | "large" | "full";
 
-/** "Discard what you typed?" — the one question any leaving-with-typing asks, whatever shell carries the typing. */
+/** "Discard what you typed?" — the one question any leaving-with-typing asks, whatever shell carries the typing.
+ *  Discard throws the typing away: it wears the danger red, not the brand blue that marks the way forward. */
 export function DiscardDialog({ onDiscard, onKeep }: { onDiscard(): void; onKeep(): void }) {
   return (
     <Dialog open modalType="alert" onOpenChange={(_, d) => { if (!d.open) onKeep(); }}>
@@ -46,7 +47,7 @@ export function DiscardDialog({ onDiscard, onKeep }: { onDiscard(): void; onKeep
         <DialogBody>
           <DialogTitle>Discard what you typed?</DialogTitle>
           <DialogActions>
-            <Button appearance="primary" onClick={onDiscard}>Discard</Button>
+            <Button className="gp-btn-danger" onClick={onDiscard}>Discard</Button>
             <Button onClick={onKeep}>Keep typing</Button>
           </DialogActions>
         </DialogBody>

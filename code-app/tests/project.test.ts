@@ -62,8 +62,13 @@ test("approval route: one admin decision per request, and approving logs it", ()
   const out = applyApproval(big, approvalActions(big)[0], budgetOf(10000, []), { today: TODAY, by: "N. Kapoor" });
   assert.ok(out.ok);
   assert.deepEqual(out.patches[0].set, { status: ExpenseStatus.Approved, step: 2, decisionDate: TODAY, decisionBy: "N. Kapoor" }, "the decision is logged with who and when");
-  const returned = applyApproval(big, approvalActions(big)[1], budgetOf(10000, []));
+  const returned = applyApproval(big, approvalActions(big)[1], budgetOf(10000, []), { today: TODAY, by: "N. Kapoor" });
   assert.match(returned.summary[0], /returned/);
+  assert.deepEqual(returned.patches[0].set, { status: ExpenseStatus.Returned, step: 0, decisionDate: TODAY, decisionBy: "N. Kapoor" },
+    "a return is a decision too: the trail says who and when, so the member's Decision section is never empty");
+  const reopened = applyApproval({ ...big, status: ExpenseStatus.Returned, step: 0 }, approvalActions({ ...big, status: ExpenseStatus.Returned, step: 0 })[0], budgetOf(10000, []), { today: TODAY, by: "N. Kapoor" });
+  assert.deepEqual(reopened.patches[0].set, { status: ExpenseStatus.Submitted, step: 1 },
+    "reopening stamps nothing: it would write over the return's trail");
 });
 
 test("expense requests: the approval template's fields, approved requests locked, returned ones resubmit on edit", () => {

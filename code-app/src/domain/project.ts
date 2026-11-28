@@ -199,7 +199,9 @@ export function approvalStamp(log: DecisionLog): Partial<Expense> {
   return out;
 }
 
-/** Apply a decision. Approving stamps the request: who, when, and anything the approver added. */
+/** Apply a decision. Approving stamps the request: who, when, and anything the approver added. A return is a
+ *  decision too: it stamps who and when (no note — the approver isn't asked), so the member's Decision section is
+ *  never an empty heading. Reopening doesn't stamp: it would write over the return's trail. */
 export function applyApproval(e: Expense, action: ApprovalAction, budget: Budget, log?: DecisionLog): Changes {
   if (action.key === "approve") {
     const set = { ...action.set, ...(log ? approvalStamp(log) : {}) };
@@ -210,7 +212,8 @@ export function applyApproval(e: Expense, action: ApprovalAction, budget: Budget
     return { ok: true, patches: [patchExpense(e, set)], creates: [], summary: [`${e.name} approved.`] };
   }
   const verb = action.key === "return" ? "returned" : "resubmitted";
-  return { ok: true, patches: [patchExpense(e, action.set)], creates: [], summary: [`${e.name} ${verb}.`] };
+  const set = action.key === "return" && log ? { ...action.set, decisionDate: log.today, decisionBy: log.by } : action.set;
+  return { ok: true, patches: [patchExpense(e, set)], creates: [], summary: [`${e.name} ${verb}.`] };
 }
 
 const patchExpense = (e: Expense, set: Partial<Expense>): Patch => ({

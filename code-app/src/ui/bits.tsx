@@ -63,13 +63,16 @@ export function HealthPill({ health, label }: { health: string; label?: string }
 }
 
 /** Budget meter: spent (dark, inside commitments), committed (solid), in approval (hatched). */
-export function BudgetMeter({ pctCommitted, pctInApproval, pctSpent = 0, health, className }: {
+export function BudgetMeter({ pctCommitted, pctInApproval, pctSpent = 0, health, className, ariaLabel }: {
   pctCommitted: number; pctInApproval: number; pctSpent?: number; health: string; className?: string;
+  /** What this meter means, in words. The default names the project-budget meaning (committed / in approval / spent);
+   *  a per-request meter carries spent-of-commitment instead and must say so, not announce "committed". */
+  ariaLabel?: string;
 }) {
   return (
     <div className={"gp-meter is-" + health + (className ? " " + className : "")}
       role="img"
-      aria-label={`${Math.round(pctCommitted)}% committed, ${Math.round(pctInApproval)}% in approval, ${Math.round(pctSpent)}% spent`}>
+      aria-label={ariaLabel ?? `${Math.round(pctCommitted)}% committed, ${Math.round(pctInApproval)}% in approval, ${Math.round(pctSpent)}% spent`}>
       <span className="gp-meter-committed" style={{ width: `${pctCommitted}%` }} />
       <span className="gp-meter-pending" style={{ width: `${pctInApproval}%` }} />
       {pctSpent > 0 && <span className="gp-meter-spent" style={{ width: `${Math.min(pctCommitted, pctSpent)}%` }} />}

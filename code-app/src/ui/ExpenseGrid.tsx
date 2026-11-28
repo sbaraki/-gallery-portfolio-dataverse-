@@ -117,7 +117,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
     <section className="gp-expzone" aria-label={`Expenses for ${expense.name}`}>
       <div className="gp-expzone-head">
         <h3 className="gp-expzone-title">Expenses{lines.length ? ` (${lines.length})` : ""}</h3>
-        <BudgetMeter pctCommitted={Math.min(100, (log.spent / Math.max(1, expense.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={log.over ? "off" : "ok"} />
+        <BudgetMeter ariaLabel={`${money(log.spent)} of ${money(expense.amount ?? 0)} spent`} pctCommitted={Math.min(100, (log.spent / Math.max(1, expense.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={log.over ? "off" : "ok"} />
         <span className={log.over ? "gp-expzone-total is-over" : "gp-expzone-total"}>
           {money(log.spent)} of {money(expense.amount ?? 0)} · {log.over ? `${money(-log.left)} over` : `${money(log.left)} left`}
         </span>
@@ -136,10 +136,10 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
             <TableBody>
               {lines.map((l, i) => (
                 <TableRow key={l.id} ref={(r) => { rowRefs.current[i] = r; }} tabIndex={i === anchor && !edit ? 0 : -1}
-                  className={"gp-explog-row" + (saved === l.id ? " is-saved" : "") + (canLog ? " is-editable" : "")}
+                  className={"gp-explog-row" + (saved === l.id ? " is-saved" : "") + (canLog ? " is-editable" : "") + (edit?.line?.id === l.id ? " is-editing" : "")}
                   aria-label={`${l.name}, ${money(l.amount ?? 0)}`}
                   onClick={() => { if (canLog && !edit) open(l); }}
-                  onKeyDown={(e) => onRowKey(e, i, l)} onFocus={() => setAnchor(i)}>
+                  onKeyDown={(e) => (edit?.line?.id === l.id ? onEditKey(e) : onRowKey(e, i, l))} onFocus={() => setAnchor(i)}>
                   {edit?.line?.id === l.id ? editCells(edit, () => focusRow(i)) : (
                     <>
                       <TableCell className="gp-explog-c-date">{l.date ? fmtDay(l.date, true) : "—"}</TableCell>

@@ -40,13 +40,14 @@ const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: 
 
 export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTab; mine?: boolean }) {
   const { today } = ctx;
-  // The same Site / Gallery / Project filter as the roadmap: totals, tables and queues all narrow with it.
+  // The same Site / Gallery / Project filter as the roadmap: totals and tables narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter), [ctx.data, ctx.filter]);
   const [scope, setScope] = useScope();
   const scoped = useMemo(() => scopePortfolio(data, scope), [data, scope]);
-  // r: what the scope counts (money, tables). w: all the work still to do (queues, gates, openings).
+  // r: what the scope and filter count (money, tables). w: all the work still to do — queues, gates, openings —
+  // reads the whole portfolio: a filter inherited from the roadmap must not quietly hide pending work.
   const r = useMemo(() => rollup(scoped, today), [scoped, today]);
-  const w = useMemo(() => (scope.kind === "all" ? r : rollup(data, today)), [scope.kind, r, data, today]);
+  const w = useMemo(() => rollup(ctx.data, today), [ctx.data, today]);
   // One table, two views: the projects (default), or the sites with their galleries. Detail lives a click away.
   const [view, setView] = useState<"projects" | "sites">("projects");
   const [sort, setSort] = useState<Sort>("health");
