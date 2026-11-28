@@ -1,19 +1,19 @@
-/** A project's Spending tab: the budget strip, then one quiet line per request, sorted for work (new intake first).
- *  Everything else about a request — its details, the EO email, the approval and its record, its expenses — opens in
- *  a side panel, so dozens of requests and expenses stay readable. List rules: domain/project.ts spendRows. */
-import { RecordModal } from "./Modal.tsx";
+/** A project's Spending tab: the budget strip, live-grid request intake, inline-expandable ExpenseGrid ledgers
+ *  for approved commitments, and a right-side InspectorDrawer for full EO approval paper trails. */
+import { InspectorDrawer } from "./Modal.tsx";
 import {
-  Button, Dropdown, Option, Tab, TabList,
+  Button, Dropdown, Input, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, Delete16Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
-import { fmtDay } from "../domain/dates.ts";
+import { Add20Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Info16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PaymentMethod } from "../domain/choices.ts";
+import { fiscalYearOf, fmtDay } from "../domain/dates.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, nextReference, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, saveExpense, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
+import { tempId } from "../data/store.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, requestRef, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
@@ -22,6 +22,7 @@ import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { ExpenseGrid } from "./ExpenseGrid.tsx";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
+import { LiveAddRow, LiveEditActions, LiveNoteRow, useLiveGrid } from "./LiveGrid.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./forms.tsx";
@@ -68,14 +69,56 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
   const [filter, setFilter] = useState<SpendFilter>("all");
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState<string>();
-  useEffect(() => { if (item) setOpenId(item); }, [item]);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [removingLine, setRemovingLine] = useState<ExpenseLine>();
+  useEffect(() => {
+    if (!item) return;
+    const found = view.expenses.find((e) => e.id === item);
+    if (found && stageOf(found) === "approved") {
+      setExpanded((prev) => (prev.has(item) ? prev : new Set([...prev, item])));
+    } else {
+      setOpenId(item);
+    }
+  }, [item, view.expenses]);
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const isAdmin = ctx.can("admin");
+  const isMember = ctx.can("member", view.project.id);
   const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
   const [showAll, onShowAll] = useShowAll(filter, search, year);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const opened = view.expenses.find((e) => e.id === openId);
   useEffect(() => { if (openId && !opened) setOpenId(undefined); }, [openId, opened]);
+
+  const toggleExpand = (id: string) => setExpanded((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  // Quick-add request row directly inside the Spending table (live-grid entry).
+  type ReqDraft = { name: string; vendor: string; budgetLine: number; amount: string };
+  const makeDraft = useCallback((): ReqDraft => ({
+    name: "", vendor: "", budgetLine: BUDGET_LINE_ORDER[0], amount: ""
+  }), []);
+  const validateReq = useCallback((d: ReqDraft) => {
+    const fy = year ?? fiscalYearOf(ctx.today);
+    return saveExpense(undefined, view.project.id, {
+      name: d.name,
+      amount: Number(d.amount.replace(/[$,\s]/g, "")),
+      paymentMethod: PaymentMethod.PO,
+      vendor: d.vendor,
+      budgetLine: d.budgetLine,
+      assignee: ctx.user ?? "",
+      ownerId: ctx.me.id,
+      requestedById: ctx.me.id,
+      fiscalYear: fy,
+      reference: nextReference(view.project, fy, ctx.data.expenses)
+    }, () => tempId("exp"));
+  }, [view.project, ctx.today, ctx.user, ctx.me.id, ctx.data.expenses, year]);
+  const reqGrid = useLiveGrid<Expense, ReqDraft>({
+    ctx, rows: shown, canEdit: isMember, need: "member", makeDraft, validate: validateReq,
+    label: () => "Request added"
+  });
 
   const start = (e: Expense, kind: "draft" | "approve" | "return") => setDeciding({ expense: e, kind });
 
@@ -116,8 +159,9 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
           {view.expenses.length > SEARCH_FROM && (
             <FindBox label="Find a request" value={search} onChange={setSearch} />
           )}
-          <Button appearance="primary" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!ctx.can("member", view.project.id)}>New request</Button>
+          <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!isMember}>New request</Button>
         </div>
+        <div className="gp-lg-wrap">
         <Table size="small" aria-label="Spending requests" className="gp-table gp-table-spend">
           <TableHeader><TableRow>
             <TableHeaderCell>Request</TableHeaderCell>
@@ -133,15 +177,26 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
               // The row's one button: Draft EO email (new intake), or Approve (the EO's approval is in hand).
               const act = isAdmin ? approvalActions(e).find((a) => a.key === "draft" || a.key === "approve") : undefined;
               const stale = st === "witheo" && isStale(e, ctx.today);
-              const n = ctx.data.expenseLines.filter((l) => l.expenseId === e.id).length;
+              const lines = requestLines(e, ctx.data.expenseLines);
+              const n = lines.lines.length;
+              const canExpand = st === "approved" || n > 0;
+              const isExp = canExpand && expanded.has(e.id);
+              const onRowClick = () => (canExpand ? toggleExpand(e.id) : setOpenId(e.id));
               return (
-                <TableRow key={e.id} className={"gp-row-link is-" + st + (e.id === openId ? " is-selected" : "")} tabIndex={0}
-                  onClick={() => setOpenId(e.id)} onKeyDown={rowActivate(() => setOpenId(e.id))}
+                <Fragment key={e.id}>
+                <TableRow className={"gp-row-link is-" + st + (e.id === openId || isExp ? " is-selected" : "")} tabIndex={0}
+                  onClick={onRowClick} onKeyDown={rowActivate(onRowClick)}
+                  aria-expanded={canExpand ? isExp : undefined}
                   aria-label={[`${e.name}`, money(e.amount ?? 0), STAGE_LABEL[st],
                     st === "approved" ? `${money(spent)} of ${money(e.amount ?? 0)} spent` : undefined,
                     stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}>
                   <TableCell>
                     <span className="gp-cell-main">
+                      {canExpand && (
+                        <span className="gp-expand-chevron" aria-hidden="true">
+                          {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+                        </span>
+                      )}
                       <span className="gp-spend-name">{e.name}</span>
                       {e.assignee && <span className="gp-assignee">{e.assignee}</span>}
                     </span>
@@ -160,20 +215,64 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                     <StageCell e={e} today={ctx.today} />
                   </TableCell>
                   <TableCell className="gp-actions-cell-wrap">
-                    <span className="gp-queue-acts">
+                    <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()}>
                       {act && (
-                        <Button size="small" appearance="primary" onClick={(ev) => { ev.stopPropagation(); start(e, act.key as "draft" | "approve"); }}>{act.label}</Button>
+                        <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
+                      )}
+                      {canExpand && (
+                        <Tooltip content="Request details & EO approval" relationship="label">
+                          <Button size="small" appearance="subtle" icon={<Info16Regular />} aria-label={`Details for ${e.name}`} onClick={() => setOpenId(e.id)} />
+                        </Tooltip>
                       )}
                       <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => setOpenId(e.id)} />
                     </span>
                   </TableCell>
                 </TableRow>
+                {isExp && (
+                  <TableRow className="gp-spend-expanded-row">
+                    <TableCell colSpan={5} className="gp-spend-expanded-cell">
+                      <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={canLogExpenses(e) && isMember} isAdmin={isAdmin}
+                        onFormEdit={(l) => onLog({ expense: e, line: l })} onRemove={(l) => setRemovingLine(l)} />
+                    </TableCell>
+                  </TableRow>
+                )}
+                </Fragment>
               );
             })}
+            {reqGrid.edit?.fresh && (
+              <TableRow className="gp-explog-row is-editing" onKeyDown={(e) => reqGrid.onEditKey(e, () => reqGrid.addBtnRef.current?.focus())}>
+                <TableCell>
+                  <div className="gp-lg-pair">
+                    <Input ref={reqGrid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Request title" placeholder="Request title…"
+                      value={reqGrid.edit.draft.name} onChange={(_, x) => reqGrid.patch({ name: x.value })} />
+                    <Input size="small" className="gp-lg-input" aria-label="Vendor" placeholder="Vendor (optional)"
+                      value={reqGrid.edit.draft.vendor} onChange={(_, x) => reqGrid.patch({ vendor: x.value })} />
+                  </div>
+                </TableCell>
+                <TableCell className="gp-col-cat">
+                  <Dropdown size="small" className="gp-lg-select" aria-label="Category" value={BUDGET_LINE_LABEL[reqGrid.edit.draft.budgetLine] ?? ""}
+                    selectedOptions={[String(reqGrid.edit.draft.budgetLine)]}
+                    onOptionSelect={(_, x) => x.optionValue && reqGrid.patch({ budgetLine: Number(x.optionValue) })}>
+                    {BUDGET_LINE_ORDER.map((v) => <Option key={v} value={String(v)}>{BUDGET_LINE_LABEL[v]}</Option>)}
+                  </Dropdown>
+                </TableCell>
+                <TableCell className="gp-col-amt gp-num">
+                  <Input size="small" className="gp-lg-input gp-num" contentBefore="$" inputMode="numeric" aria-label="Amount" placeholder="0"
+                    value={reqGrid.edit.draft.amount} onChange={(_, x) => reqGrid.patch({ amount: x.value })} />
+                </TableCell>
+                <TableCell className="gp-col-dec"><span className="gp-stage is-submitted">Submitted</span></TableCell>
+                <LiveEditActions valid={!!reqGrid.out?.ok} onSave={reqGrid.save} onCancel={() => reqGrid.close(() => reqGrid.addBtnRef.current?.focus())} />
+              </TableRow>
+            )}
+            <LiveNoteRow reason={reqGrid.reason} colSpan={5} noteRef={reqGrid.noteRef} />
+            {isMember && !reqGrid.edit && (
+              <LiveAddRow label="Quick-add spending request" colSpan={5} btnRef={reqGrid.addBtnRef} onAdd={() => reqGrid.open()} />
+            )}
           </TableBody>
         </Table>
-        {!view.expenses.length && <p className="gp-empty">No requests yet.</p>}
-        {view.expenses.length > 0 && !rows.length && <p className="gp-empty">{search ? "No request matches." : "Nothing here."}</p>}
+        </div>
+        {!view.expenses.length && !reqGrid.edit && <p className="gp-empty">No requests yet.</p>}
+        {view.expenses.length > 0 && !rows.length && !reqGrid.edit && <p className="gp-empty">{search ? "No request matches." : "Nothing here."}</p>}
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
       {opened && (
@@ -181,6 +280,15 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
           onDecide={(kind) => start(opened, kind)} onEdit={() => onEdit(opened)} onLog={(line) => onLog({ expense: opened, line })} />
       )}
       {deciding && <DecisionDialogs ctx={ctx} view={view} d={deciding} budget={b} onClose={() => setDeciding(undefined)} />}
+      {removingLine && (
+        <ConfirmDialog title={`Delete ${removingLine.name}?`} action="Delete expense" body="Can't be undone."
+          onCancel={() => setRemovingLine(undefined)}
+          onConfirm={() => {
+            const l = removingLine; setRemovingLine(undefined);
+            const out = removeExpenseLine(l);
+            if (out.ok) ctx.apply(`${l.name} deleted`, out, "admin");
+          }} />
+      )}
     </>
   );
 }
@@ -262,7 +370,7 @@ function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const decided = st === "approved" || st === "returned";
   return (
-    <RecordModal size="medium" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose}>
+    <InspectorDrawer size="large" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose} recordKey={`req:${e.id}`}>
       <div className="gp-request">
         <div className="gp-request-head">
           <span className="gp-request-amount">{money(e.amount ?? 0)}</span>
@@ -366,6 +474,6 @@ function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
             if (out.ok) ctx.apply(`${l.name} deleted`, out, "admin");
           }} />
       )}
-    </RecordModal>
+    </InspectorDrawer>
   );
 }

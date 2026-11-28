@@ -4,13 +4,13 @@
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count; the work queues
  *  (approvals, RAID, gates, openings) always show everything that still needs doing. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
-import { Add20Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
 import { filterPortfolio } from "../domain/roadmap.ts";
-import { Filters, useHeaderFilters } from "./Filters.tsx";
+import { Filters } from "./Filters.tsx";
 import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { approvalActions, budgetOf, isOverdueRaid, type ProjectView } from "../domain/project.ts";
 import type { Expense, ISODay } from "../domain/types.ts";
@@ -53,12 +53,10 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const [search, setSearch] = useState("");
   const t = r.totals;
   const work = useAssignments(ctx, data);
-  const todo = work.filter((x) => x.state !== "done").length;
   // A fiscal year counts each cost by the year it's recorded in, across every project (budgets aren't split by year).
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
-  const headerFilters = useHeaderFilters();
   const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
   const nextOpening = w.openings[0];
   const sortBy = (c: Sort) => () => {
@@ -93,21 +91,13 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   return (
     <div className="gp-page gp-page-wide">
       <header className="gp-page-head">
-        {/* No "N need attention" line: it named no project and led nowhere. The Health column says which, and why. */}
-        <h1 className="gp-page-title">Portfolio</h1>
-        {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
+        <h1 className="gp-page-title">{tab === "assignments" ? "Assignments" : "Portfolio"}</h1>
+        {tab === "overview" && isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
       </header>
-      <TabList className="gp-page-tabs gp-portfolio-tabs" selectedValue={tab} aria-label="Portfolio"
-        onTabSelect={(_, d) => ctx.go({ view: "portfolio", tab: d.value as PortfolioTab })}>
-        <Tab value="overview">Overview</Tab>
-        <Tab value="assignments">Assignments {todo > 0 && <span className="gp-tabcount">{todo}</span>}</Tab>
-      </TabList>
-      {(!headerFilters || tab === "overview") && (
-        <div className="gp-page-filters">
-          {!headerFilters && <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />}
-          {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
-        </div>
-      )}
+      <div className="gp-page-filters">
+        <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
+        {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
+      </div>
       <SaveErrorBar ctx={ctx} />
       {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} mine={mine} /> : <>
 
@@ -431,14 +421,16 @@ function GateCell({ plan, programme, today }: { plan?: PhasePlan; programme?: Pr
   );
 }
 
-/** A column heading that sorts the table it heads; state shows through the caret and aria-sort. */
+/** A column heading that sorts the table it heads; state shows through a Fluent 2 sort icon and aria-sort. */
 function SortHead({ col, sort, dir, onSort, children, className }: { col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode; className?: string }) {
   const active = sort === col;
   return (
     <TableHeaderCell className={className} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
       <button type="button" className="gp-sortbtn" onClick={onSort} aria-label={active ? `Sorted by ${children}, ${dir === "asc" ? "ascending" : "descending"}. Select to reverse.` : `Sort by ${children}`}>
         {children}
-        <i className={"gp-sortcaret" + (active ? " is-active" : "")} aria-hidden="true">{active ? (dir === "asc" ? "▴" : "▾") : "▴"}</i>
+        <span className={"gp-sortcaret" + (active ? " is-active" : "")} aria-hidden="true">
+          {active && dir === "desc" ? <ArrowSortDown16Regular /> : <ArrowSortUp16Regular />}
+        </span>
       </button>
     </TableHeaderCell>
   );

@@ -55,41 +55,49 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(rows > 10, `roadmap grid renders (${rows} rows)`);
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
 
-    // 2. A project opens from a deep link: the record modal over the roadmap, with its tabs.
+    // 2. A project opens from a deep link: full-page workspace with breadcrumb and tabs (no modal-ception).
     await page.goto(`${BASE}/?project=prj-408`, { waitUntil: "networkidle" });
-    const project = page.getByRole("dialog").first();
-    await project.waitFor({ timeout: 20000 });
+    await page.getByRole("navigation", { name: "Breadcrumb" }).waitFor({ timeout: 20000 });
     for (const tab of ["Plan", "RAID", "Spending", "Team"]) {
-      check(await page.getByRole("tab", { name: new RegExp(tab) }).first().isVisible(), `project modal: ${tab} tab`);
+      check(await page.getByRole("tab", { name: new RegExp(tab) }).first().isVisible(), `project workspace: ${tab} tab`);
     }
+    // 2b. RAID live grid: quick-add row opens inline without a modal.
+    await page.getByRole("tab", { name: /RAID/ }).first().click();
+    const addRaid = page.getByRole("button", { name: "Add RAID item" });
+    await addRaid.waitFor({ state: "visible", timeout: 10000 });
+    await addRaid.click();
+    check(await page.getByLabel("Item title").isVisible(), "RAID live grid opens inline add row");
+    await page.getByLabel("Item title").press("Escape");
 
-    // 3. A gate opens from a deep link: requirements, the decision trail, its actions.
+    // 3. A gate opens from a deep link: right-side Inspector drawer with requirements, decision trail, and actions.
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
     const gate = page.getByRole("dialog").first();
     await gate.waitFor({ timeout: 20000 });
     const gateText = await gate.innerText();
-    check(/Requirements/.test(gateText), "gate modal shows its requirements");
-    check(/Decisions/.test(gateText), "gate modal shows the decision trail");
-    check(/Edit gate/.test(gateText), "gate modal offers its actions");
+    check(/Requirements/.test(gateText), "gate inspector shows its requirements");
+    check(/Decisions/.test(gateText), "gate inspector shows the decision trail");
+    check(/Edit gate/.test(gateText), "gate inspector offers its actions");
 
-    // 4. The portfolio tab: rollups render over the same data.
+    // 4. Portfolio and Assignments top-level tabs render over the same data.
     await page.goto(`${BASE}/#/?`, { waitUntil: "networkidle" });
     await page.getByRole("tab", { name: "Portfolio" }).click();
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
     await page.waitForLoadState("networkidle");
     check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
+    await page.getByRole("tab", { name: /Assignments/ }).click();
+    await page.waitForURL(/#\/portfolio\/assignments/, { timeout: 10000 });
+    await page.getByRole("table", { name: "Assignments" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("table", { name: "Assignments" }).isVisible(), "assignments screen renders from top nav");
 
-    // 5. The expense log grid: an approved request's lines, editable in place (sample data: ex-408m-case).
+    // 5. The expense log grid: an approved request auto-expands inline in Spending (sample data: ex-408m-case).
     await page.goto(`${BASE}/?project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
-    const request = page.getByRole("dialog").first();
-    await request.waitFor({ timeout: 20000 });
-    const grid = request.getByRole("table");
-    await grid.waitFor({ timeout: 10000 });
+    const grid = page.getByRole("table", { name: /Expenses for/ }).first();
+    await grid.waitFor({ timeout: 20000 });
     let gridRows = await grid.getByRole("row").count();
-    check(gridRows >= 3, `expense grid renders its header and seeded lines (${gridRows} rows)`);
+    check(gridRows >= 3, `expense grid renders inline with header and seeded lines (${gridRows} rows)`);
     await shot(page, "expense-grid");
     // Add an expense: the add row that always ends the grid opens a row in place.
-    const add = request.getByRole("button", { name: "Add expense" });
+    const add = grid.getByRole("button", { name: "Add expense" });
     await add.waitFor({ state: "visible", timeout: 10000 });
     await add.click({ timeout: 20000 });
     await grid.getByLabel("Description").waitFor({ timeout: 5000 });
@@ -97,22 +105,21 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     // Enter in any field saves (InlineText's contract): Enter in Description with no amount shows the reason by the row.
     await grid.getByLabel("Description").fill("Smoke test line");
     await grid.getByLabel("Description").press("Enter");
-    check(await request.getByText("Enter an amount above zero.").isVisible(), "an invalid row names what it needs, beside the row");
+    check(await grid.getByText("Enter an amount above zero.").isVisible(), "an invalid row names what it needs, beside the row");
     await grid.getByLabel("Amount").fill("25");
     await grid.getByLabel("Amount").press("Enter");
     await page.waitForTimeout(500);
     gridRows = await grid.getByRole("row").count();
     check(gridRows >= 4, `the new row saved into the grid (${gridRows} rows)`);
-    check(await request.getByText("Smoke test line").first().isVisible(), "the logged expense shows in the grid");
+    check(await grid.getByText("Smoke test line").first().isVisible(), "the logged expense shows in the grid");
     await shot(page, "expense-grid-saved");
-    // Clicking a row opens it for editing; Escape cancels and keeps focus on the row — the contract holds on
-    // every row, not just the add row (critique P1: Enter/Escape were dead on existing-row edits).
+    // Clicking a row opens it for editing; Escape cancels and keeps focus on the row.
     await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().click();
     check(await grid.getByLabel("Description").isVisible(), "clicking a row opens it for editing");
     await grid.getByLabel("Description").press("Escape");
     check(await grid.getByRole("row").filter({ hasText: "Museum-grade glass" }).first().isVisible(), "Escape closes the row");
     check(!(await grid.getByLabel("Description").isVisible().catch(() => false)), "Escape leaves no open row behind");
-    // A phone-width shot: the grid scrolls horizontally inside the modal.
+    // A phone-width shot: the grid scrolls horizontally inside the page.
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "expense-grid-390");
     // 6. Nothing threw while the app ran.

@@ -8,7 +8,11 @@
  *  - Small centred dialogs (ConfirmDialog, DecisionDialog, the spending decision dialogs) stay for one answer: a decision that commits
  *    something, a confirmation, or a one-field change.
  *  A form opened from a record stacks on top of it; one Escape closes one layer. */
-import { Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle, MessageBar, MessageBarBody, Tooltip } from "@fluentui/react-components";
+import {
+  Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle,
+  DrawerBody, DrawerFooter, DrawerHeader, DrawerHeaderNavigation, DrawerHeaderTitle,
+  MessageBar, MessageBarBody, OverlayDrawer, Tooltip
+} from "@fluentui/react-components";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
@@ -47,8 +51,8 @@ export function DiscardDialog({ onDiscard, onKeep }: { onDiscard(): void; onKeep
         <DialogBody>
           <DialogTitle>Discard what you typed?</DialogTitle>
           <DialogActions>
-            <Button className="gp-btn-danger" onClick={onDiscard}>Discard</Button>
             <Button onClick={onKeep}>Keep typing</Button>
+            <Button className="gp-btn-danger" onClick={onDiscard}>Discard</Button>
           </DialogActions>
         </DialogBody>
       </DialogSurface>
@@ -175,13 +179,71 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
           </header>
           <div className="gp-modal-body gp-dialog-body" ref={bodyRef}>{children}</div>
           <footer className="gp-modal-foot gp-modal-actions">
-            {actions}
             <Button onClick={close} disabled={busy}>Cancel</Button>
+            {actions}
           </footer>
         </form>
       </DialogSurface>
     </Dialog>
     {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
+    </>
+  );
+}
+
+/** Right-side inspector drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery).
+ *  Keeps the underlying timeline/portfolio visible while inspecting or editing requirements and milestones. */
+export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack, actions, foot, children, className, recordKey }: {
+  title: ReactNode;
+  recordKey?: string;
+  kicker?: ReactNode;
+  size?: "medium" | "large";
+  onClose(): void;
+  onBack?(): void;
+  actions?: ReactNode;
+  foot?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useFocusOn(() => titleRef.current, recordKey);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey]);
+  const [leaving, setLeaving] = useState<() => void>();
+  const guard = (go: () => void) => () => { if (hasDrafts()) setLeaving(() => go); else go(); };
+  const close = guard(onClose);
+  const back = onBack && guard(onBack);
+  return (
+    <>
+      <OverlayDrawer open position="end" size={size} className={`gp-inspector is-${size}${className ? " " + className : ""}`}
+        onOpenChange={(_, d) => { if (!d.open) close(); }}>
+        <DrawerHeader className="gp-inspector-head">
+          {(onBack || kicker) && (
+            <DrawerHeaderNavigation className="gp-inspector-nav">
+              {onBack && (
+                <Tooltip content="Back" relationship="label">
+                  <Button appearance="subtle" size="small" icon={<ArrowLeft20Regular />} onClick={back} className="gp-modal-back" />
+                </Tooltip>
+              )}
+              {kicker && <div className="gp-modal-kicker">{kicker}</div>}
+            </DrawerHeaderNavigation>
+          )}
+          <DrawerHeaderTitle
+            heading={{ as: "h2", className: "gp-modal-title", ref: titleRef, tabIndex: -1 }}
+            action={(
+              <div className="gp-modal-tools">
+                {actions}
+                <Tooltip content="Close" relationship="label">
+                  <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={close} />
+                </Tooltip>
+              </div>
+            )}>
+            {title}
+          </DrawerHeaderTitle>
+        </DrawerHeader>
+        <DrawerBody className="gp-inspector-body" ref={bodyRef}>{children}</DrawerBody>
+        {foot && <DrawerFooter className="gp-inspector-foot">{foot}</DrawerFooter>}
+      </OverlayDrawer>
+      {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />}
     </>
   );
 }

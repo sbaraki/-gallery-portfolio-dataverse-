@@ -19,7 +19,7 @@ import { myName } from "./Requirements.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
-import { Filters, useHeaderFilters, useWide } from "./Filters.tsx";
+import { Filters, useWide } from "./Filters.tsx";
 import { Legend } from "./Legend.tsx";
 import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
@@ -48,7 +48,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const wide = useWide();
   // Under 900px (a tablet held upright, a phone) New project is its icon, so the toolbar keeps to one line.
   const compact = !useWide(900);
-  const headerFilters = useHeaderFilters();
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
@@ -181,11 +180,10 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
 
-  /* The roadmap's tools. On a laptop the filters are in the app header, so these share the Upcoming gates line and
-     the chart gains a row; narrower, they keep their own toolbar row with the filters. */
+  /* Dedicated Roadmap command bar: Filters on the left, view & edit controls on the right. */
   const tools = (
-        <div className="gp-toolbar gp-roadmap-tools" role="toolbar" aria-label="Roadmap tools">
-          {!headerFilters && <Filters data={data} filter={filter} onChange={setFilter} />}
+        <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
+          <Filters data={data} filter={filter} onChange={setFilter} />
           <span className="gp-spacer" />
           {!canEdit && (
             <span className="gp-readonly-group">
@@ -252,10 +250,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     <div className="gp-main" hidden={!active}>
       <div className="gp-work">
         <h1 className="gp-sr-only">Roadmap</h1>
-        {!headerFilters && tools}
+        {tools}
         <SaveErrorBar ctx={ctx} />
-        <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select}
-          tools={headerFilters ? tools : undefined} />
+        <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
         {model.shown === 0 && (
           <div className="gp-empty-state" role="status">
             <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>

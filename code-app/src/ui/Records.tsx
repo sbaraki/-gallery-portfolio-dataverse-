@@ -12,12 +12,11 @@ import { UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
-import { RecordModal, type ModalSize } from "./Modal.tsx";
-import { ProjectBody } from "./ProjectScreen.tsx";
+import { InspectorDrawer } from "./Modal.tsx";
 import type { Open } from "./route.ts";
 import { SaveTemplateDialog } from "./setupForms.tsx";
 
-const SIZE: Record<Open["type"], ModalSize> = { project: "full", gate: "large", phase: "medium", gallery: "medium" };
+const SIZE: Record<Exclude<Open["type"], "project">, "medium" | "large"> = { gate: "large", phase: "medium", gallery: "medium" };
 
 export const sameRecord = (a?: Open, b?: Open) => !!a && !!b && a.type === b.type && a.id === b.id;
 
@@ -48,18 +47,20 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const back = trail[trail.length - 1];
   const close = () => ctx.open(undefined);
 
+  if (open.type === "project") return null;
+
   // A link to something that has since been deleted (or never existed) says so plainly.
-  const exists = open.type === "project" ? data.projects.some((x) => x.id === open.id) : open.type === "gate" ? data.gates.some((x) => x.id === open.id)
+  const exists = open.type === "gate" ? data.gates.some((x) => x.id === open.id)
     : open.type === "phase" ? data.phases.some((x) => x.id === open.id) : data.galleries.some((x) => x.id === open.id);
   if (!exists) {
-    return <RecordModal size="medium" title="Not found" onClose={close} recordKey={`${open.type}:${open.id}`}>{null}</RecordModal>;
+    return <InspectorDrawer size="medium" title="Not found" onClose={close} recordKey={`${open.type}:${open.id}`}>{null}</InspectorDrawer>;
   }
   const place = recordPlace(ctx, open, programmes);
   const project = place.project;
   const kicker = (
     <>
       {place.label && <span>{place.label}</span>}
-      {open.type !== "project" && project && (
+      {project && (
         <span className="gp-nowrap">
           <span aria-hidden="true" className="gp-crumb-sep">›</span>
           <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: project.id })}>{project.name}</button>
@@ -67,11 +68,10 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
       )}
     </>
   );
-  const title = open.type === "project" ? (project?.name ?? "Project") : detailsTitle(open, data, programmes).title;
+  const title = detailsTitle(open, data, programmes).title;
 
   return (
-    <RecordModal size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
-      viewKey={open.type === "project" ? open.tab ?? "overview" : undefined}
+    <InspectorDrawer size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
       onBack={back ? () => ctx.open(back) : undefined}
       actions={(
         <Tooltip content="Show on roadmap" relationship="label">
@@ -81,15 +81,11 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
         </Tooltip>
       )}
       foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}>
-      {open.type === "project" ? (
-        <ProjectBody key={open.id} ctx={ctx} id={open.id} tab={open.tab ?? "overview"} item={open.item} />
-      ) : (
-        <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={{ type: open.type, id: open.id }} today={today} canEdit={canEdit}
-          onSelect={(s) => ctx.open(s)} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
-          onDecide={(plan, programme) => setDeciding({ plan, programme })}
-          onOpenProject={(id) => ctx.open({ type: "project", id })}
-          onSaveTemplate={(id) => setSavingTemplate(id)} />
-      )}
+      <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={{ type: open.type, id: open.id }} today={today} canEdit={canEdit}
+        onSelect={(s) => ctx.open(s)} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
+        onDecide={(plan, programme) => setDeciding({ plan, programme })}
+        onOpenProject={(id) => ctx.open({ type: "project", id })}
+        onSaveTemplate={(id) => setSavingTemplate(id)} />
       {savingTemplate && data.projects.some((p) => p.id === savingTemplate) && (
         <SaveTemplateDialog ctx={ctx} project={data.projects.find((p) => p.id === savingTemplate)!} onCancel={() => setSavingTemplate(undefined)} />
       )}
@@ -103,7 +99,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
             setDeciding(undefined);
           }} />
       )}
-    </RecordModal>
+    </InspectorDrawer>
   );
 }
 

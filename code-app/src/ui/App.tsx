@@ -16,6 +16,7 @@ import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
+import { ProjectWorkspace } from "./ProjectScreen.tsx";
 import { OpenRecord, useRecordTrail } from "./Records.tsx";
 import { hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
@@ -24,7 +25,8 @@ import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { isFiltered } from "../domain/roadmap.ts";
-import { Filters, useHeaderFilters, useSharedFilter } from "./Filters.tsx";
+import { assignments } from "../domain/assignments.ts";
+import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
 
 export type { Role } from "./ctx.ts";
@@ -36,7 +38,6 @@ export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
   const [route, go] = useRoute();
   const [filter, setFilter] = useSharedFilter(store.data, route);
-  const headerFilters = useHeaderFilters();
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
   // security roles; it is never the boundary itself.
   const [role, setRole] = useState<Role>("member");
@@ -212,30 +213,37 @@ export function App({ source }: { source: Source }) {
     if (real !== opened.id) go(withOpen(route, { ...opened, id: real }));
   }, [opened, route, store.data, store.resolveId, go]);
 
+  const todoCount = useMemo(() => {
+    if (!store.data) return 0;
+    const ix = indexPortfolio(store.data);
+    const progs = store.data.projects.map((p) => planProject(p, ix, today));
+    return assignments(store.data, progs, today).filter((x) => x.state !== "done").length;
+  }, [store.data, today]);
+
   // Settings is not a section: it sits behind the gear, so no tab is selected while it is open.
-  const section = route.view === "settings" ? null : route.view;
-  /* The purple Power Apps bar sits above this one and already names the app and the signed-in person, so this bar
-     carries only what is ours: the museum mark, the sections, DEV, the admin role and Settings. */
+  const section = route.view === "settings" ? null : route.view === "portfolio" && route.tab === "assignments" ? "assignments" : route.view;
+  const projectOpen = opened?.type === "project" ? opened : undefined;
+  const inspectorOpen = opened && opened.type !== "project" ? opened : undefined;
+  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Assignments), utilities. */
   const header = (
     <header className="gp-header">
-      <div className="gp-brand" role="img" aria-label="Exhibitions Roadmap">
+      <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home" onClick={() => go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
         <Logo className="gp-logo" />
-      </div>
+      </button>
       {isDev && (
         <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
       )}
       <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
-        onTabSelect={(_, d) => go(d.value === "portfolio" ? { view: "portfolio" } : { view: "roadmap" })}>
+        onTabSelect={(_, d) => {
+          const f = isFiltered(filter) ? filter : undefined;
+          if (d.value === "portfolio") go({ view: "portfolio", filter: f });
+          else if (d.value === "assignments") go({ view: "portfolio", tab: "assignments", filter: f });
+          else go({ view: "roadmap", filter: f });
+        }}>
         <Tab value="roadmap">Roadmap</Tab>
         <Tab value="portfolio">Portfolio</Tab>
+        <Tab value="assignments">Assignments{todoCount > 0 && <span className="gp-tabcount">{todoCount}</span>}</Tab>
       </TabList>
-      {/* The Site → Gallery → Project filter belongs to both sections, so on a laptop it rides up here and the
-          screens below keep their height. Narrower, each screen shows it itself. */}
-      {headerFilters && store.data && (route.view === "roadmap" || route.view === "portfolio") && (
-        <div className="gp-header-filters">
-          <Filters data={store.data} filter={filter} onChange={setFilter} />
-        </div>
-      )}
       <div className="gp-header-end">
         {source.kind === "sample" ? (
           <>
@@ -282,14 +290,21 @@ export function App({ source }: { source: Source }) {
       {/* The roadmap stays mounted so its scroll, zoom and expansion survive a trip to a project. */}
       {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
       <main className="gp-body">
-        <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap"} />
-        {route.view === "portfolio" && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} mine={route.mine} />}
-        {route.view === "settings" && <SetupScreen ctx={ctx} />}
+        <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap" && !projectOpen} />
+        {route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} mine={route.mine} />}
+        {route.view === "settings" && !projectOpen && <SetupScreen ctx={ctx} />}
+        {projectOpen && (
+          <ErrorBoundary scope="app" resetKey={`project:${projectOpen.id}`} recoverLabel="Back to roadmap" onRecover={() => open(undefined)}>
+            <ProjectWorkspace key={projectOpen.id} ctx={ctx} id={projectOpen.id} tab={projectOpen.tab ?? "overview"} item={projectOpen.item}
+              from={route.view === "portfolio" ? (route.tab === "assignments" ? "assignments" : "portfolio") : "roadmap"}
+              onBack={() => open(undefined)} />
+          </ErrorBoundary>
+        )}
       </main>
-      {/* Records open over whichever screen you were on: a project, gate, phase or gallery. */}
-      {opened && (
-        <ErrorBoundary scope="modal" resetKey={`${opened.type}:${opened.id}`} recoverLabel="Close record" onRecover={() => open(undefined)}>
-          <OpenRecord ctx={ctx} open={opened} trail={trail} />
+      {/* Gates, phases, and galleries open in a right-side Inspector drawer over the active screen. */}
+      {inspectorOpen && (
+        <ErrorBoundary scope="modal" resetKey={`${inspectorOpen.type}:${inspectorOpen.id}`} recoverLabel="Close inspector" onRecover={() => open(undefined)}>
+          <OpenRecord ctx={ctx} open={inspectorOpen} trail={trail} />
         </ErrorBoundary>
       )}
       {creating && (

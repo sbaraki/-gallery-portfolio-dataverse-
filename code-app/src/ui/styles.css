@@ -73,10 +73,15 @@ body { background: #faf9f8; }
 /* Under the purple Power Apps bar: a slim white section bar. The bar above names the app and the person, so this one
    is the mark, the sections (tabs sit on the bottom edge, their underline meeting the hairline), DEV and Settings. */
 .gp-header {
-  display: flex; align-items: stretch; gap: 12px; height: 44px; padding: 0 12px 0 16px; flex: none;
+  display: flex; align-items: stretch; gap: 12px; height: 48px; padding: 0 16px; flex: none;
   background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
 }
-.gp-brand { display: flex; align-items: center; flex: none; }
+.gp-brand {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; flex: none;
+  padding: 4px 6px; margin-left: -6px; border-radius: 6px;
+}
+.gp-brand:hover { background: var(--gp-hover); }
+.gp-brand:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-logo { height: 22px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-text); }
 .gp-nav { align-self: flex-end; margin-left: 4px; }
 .gp-nav .fui-Tab { padding-bottom: 10px; }
@@ -136,8 +141,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-modal-foot { flex: none; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 var(--gp-modal-x); font-size: 12px;
   color: var(--gp-muted); border-top: 1px solid var(--gp-line); background: var(--gp-canvas); }
 .gp-modal-foot:empty { display: none; }
-/* A form's foot: the primary action then Cancel, on white, always in reach. */
-.gp-modal-foot.gp-modal-actions { padding: 14px var(--gp-modal-x); gap: 8px; font-size: inherit; color: inherit; background: var(--gp-surface); }
+/* A form's foot: Fluent 2 standard — Cancel on the left, primary action on the right, right-aligned. */
+.gp-modal-foot.gp-modal-actions { justify-content: flex-end; padding: 14px var(--gp-modal-x); gap: 8px; font-size: inherit; color: inherit; background: var(--gp-surface); }
 .gp-modal-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .gp-modal-form > .gp-modal-body { padding-top: 20px; }
 /* A chosen value stays on one line in a form, however long: a wrapped dropdown knocked its row out of line. */
@@ -1557,3 +1562,69 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 /* The EO approval's file picker, in the dialogs' width. */
 .gp-file-input { font: inherit; width: 100%; max-width: 320px; }
+
+/* ------------------------------------------- cohesive workspace redesign */
+/* Dedicated Roadmap command bar: calm, single-surface bar separating filters from view/edit controls. */
+.gp-commandbar {
+  background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 8px;
+  padding: 8px 12px; min-height: 44px; box-sizing: border-box;
+}
+
+/* Full-page Project workspace (replaces Project modal). */
+.gp-project-page { gap: 12px; }
+.gp-project-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 4px; border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-project-crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gp-project-topactions { display: flex; align-items: center; gap: 6px; flex: none; }
+.gp-project-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.gp-project-titleblock { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gp-project-type { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
+
+/* Right-side Inspector drawer (Gates, Phases, Galleries, Spending Request paper trail). */
+.gp-inspector.fui-OverlayDrawer { --gp-modal-x: 20px; max-width: 100vw; }
+.gp-inspector.is-large { width: min(760px, 100vw); }
+.gp-inspector.is-medium { width: min(560px, 100vw); }
+.gp-inspector-head { border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); padding: 14px 20px 12px; gap: 4px; }
+.gp-inspector-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
+.gp-inspector-body { padding: 16px 20px 24px; background: var(--gp-surface); }
+.gp-inspector-foot {
+  border-top: 1px solid var(--gp-line); background: var(--gp-canvas);
+  padding: 8px 20px; font-size: 12px; color: var(--gp-muted); gap: 12px;
+}
+
+/* Tabbed Settings stack. */
+.gp-settings-stack { display: flex; flex-direction: column; gap: 16px; }
+.gp-settings-stack .gp-settings-section:first-child { margin-top: 0; }
+
+/* Fluent 2 sort icon alignment. */
+.gp-sortcaret { display: inline-flex; align-items: center; font-size: 14px; color: transparent; transition: color 120ms; }
+
+/* Shared LiveGrid spreadsheet styles (RAID, Key Dates, Schedule Grid, Spending quick-add). */
+.gp-lg-wrap { overflow-x: auto; }
+.gp-lg-table { width: 100%; }
+.gp-lg-table .fui-TableCell { vertical-align: middle; }
+.gp-lg-input.fui-Input { width: 100%; min-width: 0; }
+.gp-lg-select.fui-Dropdown { width: 100%; min-width: 96px; }
+.gp-lg-pair { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 6px; }
+.gp-col-date { width: 136px; }
+.gp-lg-actions { width: 76px; text-align: right; white-space: nowrap; }
+.gp-lg-actgroup { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.gp-lg-actgroup.is-hover .fui-Button { opacity: 0; transition: opacity 120ms; }
+.gp-explog-row:hover .gp-lg-actgroup.is-hover .fui-Button,
+.gp-explog-row:focus-within .gp-lg-actgroup.is-hover .fui-Button,
+.gp-explog-row:focus-visible .gp-lg-actgroup.is-hover .fui-Button { opacity: 1; }
+@media (pointer: coarse) { .gp-lg-actgroup.is-hover .fui-Button { opacity: 1; } }
+
+/* Inline-expandable ExpenseGrid inside SpendingTab (replaces 3-layer modal stacking). */
+.gp-expand-chevron { display: inline-flex; align-items: center; color: var(--gp-muted); margin-right: 4px; flex: none; }
+.gp-spend-expanded-row { background: var(--gp-canvas); }
+.gp-spend-expanded-row:hover > td { background: var(--gp-canvas) !important; }
+.gp-spend-expanded-cell {
+  padding: 4px 16px 14px 32px !important;
+  border-left: 3px solid var(--gp-brand);
+  background: var(--gp-canvas);
+}
+.gp-spend-expanded-cell .gp-expzone-head { border-top: 0; padding-top: 6px; margin-top: 0; }
+.gp-spend-expanded-cell .gp-explog { background: var(--gp-surface); border: 1px solid var(--gp-line-soft); border-radius: 6px; padding: 2px 4px; }
