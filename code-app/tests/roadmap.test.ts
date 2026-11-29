@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, projectRowSignals, PX_PER_DAY, runEnd, splitGalleryName, summarizeProjects, type Zoom } from "../src/domain/roadmap.ts";
+import { stepWorkdayRange, timelineKeyStep } from "../src/domain/dates.ts";
 import { ExpenseStatus, PhaseType, Priority, ProjectType, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
@@ -380,4 +381,17 @@ test("filterPortfolio and buildModel: mine and attention triage filters", () => 
   const attnModel = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { attention: true } });
   assert.ok(attnPf.projects.length > 0 && attnPf.projects.length < pf.projects.length, "attention narrows to at-risk or awaiting-approval projects");
   assert.deepEqual(attnPf.projects.map((p) => p.id).sort(), attnModel.rows.filter((r) => r.kind === "project").map((r) => r.programme.project.id).sort());
+});
+
+test("timelineKeyStep & stepWorkdayRange: keyboard nudge and resize math", () => {
+  assert.equal(timelineKeyStep({ key: "ArrowRight", altKey: false }), undefined, "plain arrows stay roving navigation");
+  assert.deepEqual(timelineKeyStep({ key: "ArrowRight", altKey: true }), { mode: "move", workdays: 1 });
+  assert.deepEqual(timelineKeyStep({ key: "ArrowLeft", altKey: true, shiftKey: true }), { mode: "move", workdays: -5 });
+  assert.deepEqual(timelineKeyStep({ key: "]", altKey: true }), { mode: "end", workdays: 1 });
+  assert.deepEqual(timelineKeyStep({ key: "[", altKey: true, shiftKey: true }), { mode: "end", workdays: -5 });
+  assert.deepEqual(timelineKeyStep({ key: "ArrowRight", altKey: true, ctrlKey: true }), { mode: "end", workdays: 1 });
+  // 2026-11-20 is Friday; +1 workday lands on Monday 2026-11-23.
+  assert.deepEqual(stepWorkdayRange("2026-11-16", "2026-11-20", { mode: "move", workdays: 1 }), { start: "2026-11-17", end: "2026-11-23" });
+  assert.deepEqual(stepWorkdayRange("2026-11-16", "2026-11-20", { mode: "end", workdays: 1 }), { start: "2026-11-16", end: "2026-11-23" });
+  assert.deepEqual(stepWorkdayRange("2026-11-16", "2026-11-16", { mode: "end", workdays: -5 }), { start: "2026-11-16", end: "2026-11-16" }, "end never precedes start");
 });

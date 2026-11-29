@@ -92,3 +92,33 @@ export const fiscalLabel = (fy: number, short = false): string => {
 };
 /** A fiscal year as recorded on a cost (the calendar year it starts), checked: a whole year this century. */
 export const isFiscalYear = (fy: unknown): fy is number => Number.isInteger(fy) && (fy as number) >= 2000 && (fy as number) <= 2100;
+
+/* ----------------------------------------------------- keyboard date steps */
+
+export interface KeyboardStep {
+  mode: "move" | "end";
+  workdays: number;
+}
+
+/** Interpret a keyboard shortcut on a focused timeline mark:
+ *  - Alt + ArrowLeft/ArrowRight: move by -1 / +1 workday
+ *  - Shift + Alt + ArrowLeft/ArrowRight: move by -5 / +5 workdays (1 week)
+ *  - Alt + [ / ] or Ctrl + Alt + ArrowLeft/ArrowRight: resize end date by ±1 workday (±5 with Shift) */
+export function timelineKeyStep(e: { key: string; altKey: boolean; shiftKey?: boolean; ctrlKey?: boolean }): KeyboardStep | undefined {
+  if (!e.altKey) return undefined;
+  const mag = e.shiftKey ? 5 : 1;
+  if (e.key === "[" || e.key === "{") return { mode: "end", workdays: -mag };
+  if (e.key === "]" || e.key === "}") return { mode: "end", workdays: mag };
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    const dir = e.key === "ArrowRight" ? 1 : -1;
+    return { mode: e.ctrlKey ? "end" : "move", workdays: dir * mag };
+  }
+  return undefined;
+}
+
+/** Shift a date range by workdays (moving both start & end, or resizing end without inverting). */
+export function stepWorkdayRange(start: ISODay, end: ISODay, step: KeyboardStep): { start: ISODay; end: ISODay } {
+  if (step.mode === "move") return { start: addWorkdays(start, step.workdays), end: addWorkdays(end, step.workdays) };
+  const nextEnd = addWorkdays(end, step.workdays);
+  return { start, end: nextEnd < start ? start : nextEnd };
+}

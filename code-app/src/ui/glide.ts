@@ -72,7 +72,8 @@ export function useGlide(rootRef: React.RefObject<HTMLElement | null>, key: stri
     const next = take(root, keyRef.current);
     last.current = next;
     if (!prev || prev.key !== next.key || typeof root.animate !== "function") return;
-    const calm = reduced();
+    if (reduced()) return;
+    const calm = false;
 
     // Rows first: their order sets the cascade's beat.
     const rowEls = Array.from(root.querySelectorAll<HTMLElement>("[data-glide-row]"));
