@@ -1,6 +1,6 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, Popover, PopoverSurface, PopoverTrigger, Switch, Tooltip
+  Button, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, Options20Regular, Person16Regular, QuestionCircle20Regular, ZoomIn20Regular, ZoomOut20Regular
@@ -17,6 +17,7 @@ import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PhaseType } from "../domain/choices.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
+import { saveText } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
 import { myName } from "./Requirements.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
@@ -252,6 +253,23 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: scrollBehavior() }); };
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
+  // The save status, for sighted viewers only (the header's sr-only live region announces it to assistive tech,
+  // so the chip is aria-hidden and never double-speaks). "Saved" shows for a beat after a save lands, then steps
+  // back out; a failure stays until it clears.
+  const [savedShown, setSavedShown] = useState(false);
+  const lastSave = useRef(ctx.save);
+  useEffect(() => {
+    const was = lastSave.current;
+    lastSave.current = ctx.save;
+    if (ctx.save.kind === "saved" && was.kind !== "saved") {
+      setSavedShown(true);
+      const t = setTimeout(() => setSavedShown(false), 2000);
+      return () => clearTimeout(t);
+    }
+    setSavedShown(false);
+  }, [ctx.save]);
+  const showSaveChip = ctx.save.kind === "saving" || ctx.save.kind === "error" || savedShown;
+
 
   /* Dedicated Roadmap command bar: Filters on the left, time/view & edit controls on the right. */
   const tools = (
@@ -352,8 +370,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               </PopoverSurface>
             </Popover>
           </div>
-          {/* Edit: changes to the plan. Undo appears only when there is something to undo. */}
+          {/* Edit: changes to the plan. The save status sits beside them as quiet furniture; Undo appears only when there is something to undo. */}
           <div className="gp-toolgroup" role="group" aria-label="Edit">
+            {showSaveChip && (
+              <span className={"gp-savechip" + (ctx.save.kind === "error" ? " is-bad" : "")} aria-hidden="true">
+                {ctx.save.kind === "saving" && <Spinner size="tiny" />}
+                {saveText(ctx.save)}
+              </span>
+            )}
             {ctx.canUndo && (
               <Tooltip content={`Undo ${ctx.undoLabel ?? ""} · Ctrl/⌘ Z`} relationship="label">
                 <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} onClick={ctx.undo} />

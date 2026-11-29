@@ -349,7 +349,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                   <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
                   <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
                   <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
-                  <div><dt>Left</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
+                  <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
                 </dl>
               </section>
             </>
@@ -428,7 +428,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                   <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
                   <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
                   <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
-                  <div><dt>Left</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
+                  <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
                 </dl>
               </div>
               <div className="gp-peek-bar">

@@ -185,7 +185,7 @@ export function useReturnFocus() {
 /** The budget sentence shown at the moment of approval. */
 export function approveImpact(amount: number, remaining: number, budget: number): string {
   if (budget <= 0) return "No budget set";
-  if (amount > remaining) return `Only ${money(remaining)} left`;
+  if (amount > remaining) return `Only ${money(remaining)} remaining`;
   const committed = budget - remaining + amount;
   return `${money(committed)} of ${money(budget)} after this`;
 }

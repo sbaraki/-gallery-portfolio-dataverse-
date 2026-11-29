@@ -127,7 +127,7 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
             <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
             <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
               pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-            <span className="gp-kpi-sub">{money(t.remaining)} left{t.unbudgetedCommitted > 0 ? ` · ${money(t.unbudgetedCommitted)} unbudgeted` : ""} · {scopeLabel(scope)}</span>
+            <span className="gp-kpi-sub">{money(t.remaining)} remaining{t.unbudgetedCommitted > 0 ? ` · ${money(t.unbudgetedCommitted)} unbudgeted` : ""} · {scopeLabel(scope)}</span>
           </div>
         )}
         {isAdmin ? (
@@ -192,7 +192,7 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
               {head("budget", "Budget", "gp-col-s gp-num")}
               {head("committed", "Committed", "gp-col-s gp-num")}
               {head("spent", "Spent", "gp-col-s gp-num")}
-              {head("remaining", "Left", "gp-col-s gp-num")}
+              {head("remaining", "Remaining", "gp-col-s gp-num")}
               {head("health", "Health", "gp-col-s")}
             </TableRow></TableHeader>
             <TableBody>
@@ -229,7 +229,7 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
               {head("opening", "Opens", "gp-col-m")}
               {head("budget", "Budget", "gp-col-s gp-num")}
               {head("committed", "Committed", "gp-col-s gp-num")}
-              {head("remaining", "Left", "gp-col-s gp-num")}
+              {head("remaining", "Remaining", "gp-col-s gp-num")}
               {head("health", "Health", "gp-col-s")}
             </TableRow></TableHeader>
             <TableBody>

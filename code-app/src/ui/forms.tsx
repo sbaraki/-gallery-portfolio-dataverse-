@@ -145,7 +145,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Total cost" required
-          validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(remaining)} left` : undefined}>
+          validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(remaining)} remaining` : undefined}>
           <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
         </Field>
         <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
@@ -279,7 +279,7 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
-              <Field label={`${eoName}'s approval email (PDF)`} required
+              <Field label={`${eoName}'s approval (PDF or email)`} required
                 validationState={!file ? "warning" : undefined}
                 validationMessage={!file ? "Attach the emailed approval from the executive officer (EO) \u2014 it is kept as the record." : file.name}>
                 {(fieldProps) => (
@@ -398,7 +398,7 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
       <div className="gp-three">
         <Field label="Amount" required
           validationState={(over || pastCommitment) && !saving ? "warning" : undefined}
-          validationMessage={saving ? undefined : over && remaining > 0 ? `Only ${money(remaining, true)} left` : pastCommitment ? "Over the approved amount" : undefined}>
+          validationMessage={saving ? undefined : over && remaining > 0 ? `Only ${money(remaining, true)} unspent` : pastCommitment ? "Over the approved amount" : undefined}>
           <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
         </Field>
         <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>

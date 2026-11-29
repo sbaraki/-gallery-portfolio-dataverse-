@@ -1,5 +1,5 @@
 /** The expense log per approved request: the modal's working zone, not its footnote. The head says the money story —
- *  the meter and "spent of the commitment · left", said twice as the DESIGN rules ask — and the ledger under it is
+ *  the meter and "spent of the commitment · unspent", said twice as the DESIGN rules ask — and the ledger under it is
  *  distilled to Date · Description · Amount (vendor and invoice ride along as the description's quiet second line;
  *  notes, who recorded it and the fiscal year stay one click away in the form). The next entry is one click away too,
  *  on the add row that always ends the table, like a spreadsheet's next row. Tab through the fields, Enter saves the
@@ -126,7 +126,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
         <h3 className="gp-expzone-title">Expenses{lines.length ? ` (${lines.length})` : ""}</h3>
         <BudgetMeter ariaLabel={`${money(log.spent, true)} of ${money(expense.amount ?? 0, true)} spent`} pctCommitted={Math.min(100, (log.spent / Math.max(1, expense.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={log.over ? "off" : "ok"} />
         <span className={log.over ? "gp-expzone-total is-over" : "gp-expzone-total"}>
-          {money(log.spent, true)} of {money(expense.amount ?? 0, true)} · {log.over ? `${money(-log.left, true)} over` : `${money(log.left, true)} left`}
+          {money(log.spent, true)} of {money(expense.amount ?? 0, true)} · {log.over ? `${money(-log.left, true)} over` : `${money(log.left, true)} unspent`}
         </span>
       </div>
       {lines.length > 0 || canLog ? (

@@ -1,4 +1,4 @@
-/** Roadmap Triage Drawer: lets admins clear pending spending approvals and RAID alerts across the
+/** Roadmap Queue Drawer: lets admins clear pending spending approvals and RAID alerts across the
  *  filtered Roadmap projects right over the timeline, without navigating away to Portfolio. */
 import { Button, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import { Open16Regular, Warning16Filled } from "@fluentui/react-icons";
@@ -78,7 +78,7 @@ export function RoadmapTriageDrawer({ ctx, projectIds, mode, onMode, onClose }: 
     <>
       <InspectorDrawer
         size="large"
-        title="Roadmap triage"
+        title="Roadmap queue"
         onClose={onClose}
         recordKey={`roadmap-triage:${mode}`}
         actions={(

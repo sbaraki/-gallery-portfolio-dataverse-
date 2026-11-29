@@ -18,10 +18,10 @@ import { matchesSearch, pageOf, TABLE_PAGE } from "../domain/list.ts";
 import { approvalActions, budgetOf, nextReference, projectView, spentOf, type ProjectView } from "../domain/project.ts";
 import { isFiltered } from "../domain/roadmap.ts";
 import { indexPortfolio, planProject, type GateState } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, Portfolio, RaidItem } from "../domain/types.ts";
+import type { Expense, ExpenseLine, Portfolio } from "../domain/types.ts";
 import { FindBox, ShowAll, money, rowActivate, useShowAll } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
+import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
 import { GateMark } from "./GateMark.tsx";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { myName } from "./Requirements.tsx";
@@ -89,21 +89,27 @@ export function AssignmentsTab({
 
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return"; project: ProjectView }>();
   const [openReq, setOpenReq] = useState<{ expenseId: string; projectId: string }>();
-  const [openRaid, setOpenRaid] = useState<{ item: RaidItem; projectId: string; projectName: string }>();
   const [expEdit, setExpEdit] = useState<{ expense: Expense; projectId: string }>();
   const [lineEdit, setLineEdit] = useState<{ expense: Expense; line?: ExpenseLine }>();
 
   const tabListRef = useRef<HTMLDivElement>(null);
+  const adminChipsRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!assignView && !mine) return;
     const raf = requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (!active || active === document.body || !tabListRef.current?.contains(active)) {
-        tabListRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+      const home = tabListRef.current?.contains(active) || adminChipsRef.current?.contains(active);
+      if (!active || active === document.body || !home) {
+        // An admin view lands on its chip (the tabs stay the four status views); a member landing on their tab.
+        const el = isAdmin && assignView
+          ? (adminChipsRef.current?.querySelector<HTMLElement>("button[aria-pressed=\"true\"]")
+            ?? adminChipsRef.current?.querySelector<HTMLElement>("button"))
+          : tabListRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+        el?.focus();
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [assignView, mine]);
+  }, [assignView, mine, isAdmin]);
 
   const owner: OwnerFilter = who === "all" ? { kind: "all" } : who === "none" ? { kind: "none" } : { kind: "person", name: who === "me" ? me ?? "" : who };
   const kinds = !isAdminView && KINDS.includes(kind as AssignmentKind) ? [kind as AssignmentKind] : undefined;
@@ -172,10 +178,11 @@ export function AssignmentsTab({
 
   return (
     <>
-      {isFiltered(ctx.filter) && isAdminView && (
+      {isAdminView && (isFiltered(ctx.filter) || who !== "all") && (
         <div className="gp-scope-banner" role="note">
-          <span><b>All-portfolio {VIEW_LABEL[activeView].toLowerCase()} (unfiltered)</b> — showing work across every site so your filter never hides waiting items.</span>
-          <Button size="small" appearance="subtle" onClick={() => ctx.setFilter({})}>Clear filter</Button>
+          {/* The admin views read the unfiltered portfolio; the Who filter is the one that still narrows them. */}
+          <span><b>All-portfolio {VIEW_LABEL[activeView].toLowerCase()}</b> — showing work across every site so your filter never hides waiting items{who !== "all" && "; your Who filter still applies"}.</span>
+          {isFiltered(ctx.filter) && <Button size="small" appearance="subtle" onClick={() => ctx.setFilter({})}>Clear filter</Button>}
         </div>
       )}
       <section className="gp-panel gp-panel-flush gp-assignments" aria-label="Assignments">
@@ -187,18 +194,23 @@ export function AssignmentsTab({
                 {VIEW_LABEL[t as StatusTab]} <span className="gp-tabcount" aria-hidden="true">{counts[t as keyof typeof counts]}</span>
               </Tab>
             ))}
-            {isAdmin && <span className="gp-tab-sep" aria-hidden="true" />}
-            {isAdmin && (
-              <Tab value="needs-approval" aria-label={`Needs approval, ${needsApprovalAll.length}`}>
-                Needs approval <span className={"gp-tabcount" + (needsApprovalAll.length ? " is-due" : "")} aria-hidden="true">{needsApprovalAll.length}</span>
-              </Tab>
-            )}
-            {isAdmin && (
-              <Tab value="raid-alerts" aria-label={`RAID alerts, ${raidAlertsAll.length}`}>
-                RAID alerts <span className={"gp-tabcount" + (raidAlertsAll.length ? " is-bad" : "")} aria-hidden="true">{raidAlertsAll.length}</span>
-              </Tab>
-            )}
           </TabList>
+          <span className="gp-spacer" />
+          {/* The admin views are apart from the tabs on purpose: quiet count chips (the roadmap strip's pattern),
+              not a fifth and sixth tab — their scope differs (they read the unfiltered portfolio). */}
+          {isAdmin && (
+            <span className="gp-assign-adminviews" ref={adminChipsRef} role="group" aria-label="Admin saved views">
+              {(["needs-approval", "raid-alerts"] as const).map((v) => {
+                const n = v === "needs-approval" ? needsApprovalAll.length : raidAlertsAll.length;
+                return (
+                  <button key={v} type="button" className={"gp-strip-navchip" + (activeView === v ? " is-selected" : "")}
+                    aria-pressed={activeView === v} aria-label={`${VIEW_LABEL[v]}, ${n}`} onClick={() => onSelectView(v)}>
+                    {VIEW_LABEL[v]} <span className={"gp-tabcount" + (n ? (v === "needs-approval" ? " is-due" : " is-bad") : "")} aria-hidden="true">{n}</span>
+                  </button>
+                );
+              })}
+            </span>
+          )}
           <span className="gp-spacer" />
           <Popover open={filterOpen} onOpenChange={(_, d) => setFilterOpen(d.open)} positioning="below-end">
             <PopoverTrigger disableButtonEnhancement>
@@ -281,7 +293,6 @@ export function AssignmentsTab({
               const pv = projectViews.get(x.projectId);
               const openRow = () => {
                 if (exp) { setOpenReq({ expenseId: exp.id, projectId: x.projectId }); return; }
-                if (raidItem) { setOpenRaid({ item: raidItem, projectId: x.projectId, projectName: x.project }); return; }
                 ctx.open(x.target);
               };
               const late = x.overdue && x.state !== "done";
@@ -394,12 +405,6 @@ export function AssignmentsTab({
             onOpenProject={() => { setOpenReq(undefined); ctx.open({ type: "project", id: reqProj.id, tab: "spending", item: reqExp.id }); }} />
         );
       })()}
-      {openRaid && (
-        <RaidForm item={openRaid.item} projectId={openRaid.projectId} projectName={openRaid.projectName} today={ctx.today} users={ctx.users} me={ctx.user}
-          onCancel={() => setOpenRaid(undefined)}
-          onOpenProject={() => { const r = openRaid; setOpenRaid(undefined); ctx.open({ type: "project", id: r.projectId, tab: "raid", item: r.item.id }); }}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setOpenRaid(undefined); } })} />
-      )}
       {(() => {
         const editProj = expEdit && ctx.data.projects.find((p) => p.id === expEdit.projectId);
         const editView = editProj && projectViews.get(editProj.id);

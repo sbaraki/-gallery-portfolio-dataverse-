@@ -200,6 +200,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* Toolbar groups: view controls, then edits; a hairline keeps them apart. */
 .gp-toolgroup { display: flex; align-items: center; gap: 4px; }
 .gp-toolgroup + .gp-toolgroup { padding-left: 8px; border-left: 1px solid var(--gp-line); }
+/* The save status on the roadmap toolbar: quiet furniture beside the edit tools, never a banner. Sighted-only —
+   the shell's sr-only live region announces save state to assistive tech, so the chip carries aria-hidden. */
+.gp-savechip {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; color: var(--gp-muted); white-space: nowrap;
+}
+.gp-savechip .fui-Spinner { flex: none; }
+.gp-savechip.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); }
 /* Time navigation: Today and the zoom stepper framed as one control, the current level named between − and +.
    The word has a fixed width so the buttons don't shift as the level changes. */
 .gp-timenav { display: inline-flex; align-items: center; height: 28px; padding: 0 1px; border: 1px solid var(--gp-line);
@@ -856,8 +864,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   box-shadow: inset 3px 0 0 var(--gp-brand); font-weight: 500;
 }
 .gp-explog-row.is-saved { animation: gp-row-saved 1.6s ease-out; }
+/* A link from elsewhere lands on its row: the same flash, with focus and scroll handled by the tab. */
+.gp-explog-row.is-spot { animation: gp-row-saved 1.6s ease-out; }
 @keyframes gp-row-saved { from { background: var(--gp-brand-soft, #ebf3fc); } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved, .gp-explog-row.is-spot { animation: none; } }
 /* The validation/failure note belongs to the row it names, not the whole table. */
 .gp-explog-noterow .gp-explog-note { color: var(--gp-bad); font-size: 12px; padding-top: 2px; padding-bottom: 8px; }
 /* The next entry, one click away where the eye lands after the last row: the spreadsheet's next row. */
@@ -1530,8 +1540,12 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
 .gp-project-crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.gp-project-topactions { display: flex; align-items: center; gap: 6px; flex: none; }
 .gp-project-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
+/* The tabs and the page's quiet utilities share one row: the stepper and icon-only tools sit right of the tabs
+   (tooltips carry their labels); on narrow screens the group wraps under the tabs instead of pushing the page wide. */
+.gp-project-tabrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-project-tabrow .gp-page-tabs { flex: 1 1 auto; min-width: 0; }
+.gp-project-tabtools { display: flex; align-items: center; gap: 2px; flex: none; }
 .gp-project-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 320px; }
 .gp-project-statusgroup { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gp-project-statusgroup .gp-countdown { padding-right: 14px; }
@@ -1539,7 +1553,6 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-gate-cell-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .gp-expand-slot { display: inline-flex; align-items: center; justify-content: center; width: 18px; flex: none; color: var(--gp-muted); }
 .gp-spend-sub { padding-left: 22px; }
-.gp-tab-sep { width: 1px; height: 16px; align-self: center; background: var(--gp-line); margin: 0 4px; flex: none; }
 .gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child { position: relative; }
 .gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child::before {
   content: ""; position: absolute; left: 16px; top: 0; bottom: 0; width: 1px; background: var(--gp-line-soft);
@@ -1977,6 +1990,12 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-strip-navchip .gp-tabcount { margin-left: 0; }
 .gp-strip-navchip:hover { background: var(--gp-surface); border-color: var(--gp-line); color: var(--gp-text); }
 .gp-strip-navchip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+/* The Assignments admin views: the same chip, worn as saved views apart from the status tabs. */
+.gp-assign-adminviews { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.gp-strip-navchip.is-selected {
+  background: var(--gp-brand-soft); color: var(--gp-brand);
+  border-color: color-mix(in srgb, var(--gp-brand) 30%, transparent); font-weight: 600;
+}
 .gp-triage-toggle.fui-ToggleButton { font-weight: 500; border-radius: 6px; white-space: nowrap; }
 .gp-triage-toggle.fui-ToggleButton[aria-pressed="true"] {
   background: var(--gp-brand-soft); color: var(--gp-brand); border-color: color-mix(in srgb, var(--gp-brand) 30%, transparent);

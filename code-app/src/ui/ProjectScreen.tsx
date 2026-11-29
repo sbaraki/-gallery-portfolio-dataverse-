@@ -19,6 +19,7 @@ import { tempId } from "../data/store.ts";
 import { gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance } from "../domain/stageGate.ts";
 import { filterPortfolio } from "../domain/roadmap.ts";
 import { hasDrafts } from "./InlineEdit.tsx";
+import { scrollBehavior } from "./keys.ts";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import type { Expense, ISODay, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
@@ -72,10 +73,8 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
     ctx.open({ type: "project", id: targetId, tab });
   };
 
-  useEffect(() => {
-    if (!item) return;
-    if (tab === "raid") { const r = data.raidItems.find((x) => x.id === item); if (r) setRaidEdit(r); }
-  }, [item, tab, data.raidItems]);
+  // A deep link or a row click elsewhere (Assignments, an emailed link) lands on tab + item: the RAID tab opens
+  // with the item highlighted, not in edit mode — editing stays a deliberate click on the row (RaidTab spot).
 
   const backLabel = from === "assignments" ? "Assignments" : from === "portfolio" ? "Portfolio" : "Roadmap";
 
@@ -123,28 +122,6 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
                 </BreadcrumbItem>
               </Breadcrumb>
             </div>
-            <div className="gp-project-topactions">
-              {orderedProjects.length > 1 && projIdx >= 0 && (
-                <div className="gp-queue-step" role="group" aria-label="Switch project">
-                  <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
-                  <Tooltip content={prevProject ? `Previous project: ${prevProject.name}` : "First project"} relationship="label">
-                    <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
-                      onClick={() => prevProject && switchProject(prevProject.id)} />
-                  </Tooltip>
-                  <Tooltip content={nextProject ? `Next project: ${nextProject.name}` : "Last project"} relationship="label">
-                    <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
-                      onClick={() => nextProject && switchProject(nextProject.id)} />
-                  </Tooltip>
-                </div>
-              )}
-              <Button appearance="subtle" size="small" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })}>
-                Show on roadmap
-              </Button>
-              {project.libraryUrl && (
-                <Button as="a" size="small" appearance="subtle" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />}>Files</Button>
-              )}
-              {ctx.can("admin") && <Button appearance="subtle" size="small" icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit project</Button>}
-            </div>
           </div>
 
           <div className="gp-project-hero">
@@ -166,13 +143,45 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
             </div>
           </div>
 
-          <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
-            <Tab value="overview">Overview</Tab>
-            <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
-            <Tab value="raid">RAID <span className="gp-tabcount">{view.counts.open}</span></Tab>
-            <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
-            <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
-          </TabList>
+          <div className="gp-project-tabrow">
+            <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
+              <Tab value="overview">Overview</Tab>
+              <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
+              <Tab value="raid">RAID <span className="gp-tabcount">{view.counts.open}</span></Tab>
+              <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
+              <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
+            </TabList>
+            <span className="gp-spacer" />
+            {/* The utilities, quiet on the tab row's right: the project stepper, then icon-only tools (tooltips carry the labels). */}
+            <div className="gp-project-tabtools">
+              {orderedProjects.length > 1 && projIdx >= 0 && (
+                <div className="gp-queue-step" role="group" aria-label="Switch project">
+                  <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
+                  <Tooltip content={prevProject ? `Previous project: ${prevProject.name}` : "First project"} relationship="label">
+                    <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
+                      onClick={() => prevProject && switchProject(prevProject.id)} />
+                  </Tooltip>
+                  <Tooltip content={nextProject ? `Next project: ${nextProject.name}` : "Last project"} relationship="label">
+                    <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
+                      onClick={() => nextProject && switchProject(nextProject.id)} />
+                  </Tooltip>
+                </div>
+              )}
+              <Tooltip content="Show on roadmap" relationship="label">
+                <Button appearance="subtle" size="small" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })} />
+              </Tooltip>
+              {project.libraryUrl && (
+                <Tooltip content="Open project files" relationship="label">
+                  <Button as="a" size="small" appearance="subtle" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />} />
+                </Tooltip>
+              )}
+              {ctx.can("admin") && (
+                <Tooltip content="Edit project" relationship="label">
+                  <Button appearance="subtle" size="small" icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)} />
+                </Tooltip>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -183,7 +192,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
           {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} />}
           {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
           {(tab === "raid" || tab === "spending" || tab === "team") && <h2 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h2>}
-          {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
+          {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} spot={item} />}
           {tab === "team" && <TeamTab ctx={ctx} project={project} />}
           {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
         </div>
@@ -493,7 +502,7 @@ function gateStatus(pl: PhasePlan, today: string, programme: Programme): string 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
 type RaidDraft = { type: number; name: string; assignee: string; priority: number; status: number; due: string; details: string };
 
-function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r: RaidItem | "new"): void }) {
+function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onEdit(r: RaidItem | "new"): void; /** A RAID item to land on (a link from elsewhere): highlighted, not edited. */ spot?: string }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
   const [filter, setFilter] = useState<RaidFilter>("open");
@@ -526,6 +535,32 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
     ctx, rows: shown, canEdit, need: "member", makeDraft, validate,
     label: (_, r) => (r ? "RAID item updated" : "RAID item added")
   });
+
+  // The spot lands as the saved-row flash: the row scrolls into view, flashes and takes focus (the roadmap spot
+  // treatment). Editing stays a deliberate click on the row. Once per spot — later data changes don't re-flash.
+  const [spotted, setSpotted] = useState<string>();
+  const spottedOnce = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!spot || spottedOnce.current === spot) return;
+    if (shown.some((r) => r.id === spot)) {
+      spottedOnce.current = spot;
+      setSpotted(spot);
+      const t = setTimeout(() => setSpotted(undefined), 1800);
+      return () => clearTimeout(t);
+    }
+    // The item exists but this view holds it back: widen filter and paging until the row lands on screen.
+    if (rows.some((r) => r.id === spot)) onShowAll();
+    else if (view.raid.some((r) => r.id === spot)) setFilter("all");
+  }, [spot, shown, rows, view.raid]);
+  useEffect(() => {
+    if (!spotted) return;
+    const i = shown.findIndex((r) => r.id === spotted);
+    const el = i >= 0 ? grid.rowRefs.current[i] : undefined;
+    if (!el) return;
+    grid.setAnchor(i);
+    el.scrollIntoView?.({ block: "center", inline: "nearest", behavior: scrollBehavior() });
+    el.focus({ preventScroll: true });
+  }, [spotted, shown]);
 
   const renderEditCells = (d: RaidDraft, cancelFocus?: () => void) => (
     <>
@@ -602,7 +637,8 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
                 <TableRow key={r.id} ref={(el) => { grid.rowRefs.current[i] = el; }}
                   tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
                   className={"gp-explog-row" + (alert ? " is-alert" : "") + (isOpenRaid(r) ? "" : " is-closed")
-                    + (canEdit ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === r.id ? " is-saved" : "")}
+                    + (canEdit ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === r.id ? " is-saved" : "")
+                    + (spotted === r.id ? " is-spot" : "")}
                   onClick={() => { if (canEdit && !grid.edit) grid.open(r); }}
                   onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : grid.onRowKey(e, i, r))}
                   onFocus={() => grid.setAnchor(i)}

@@ -156,11 +156,11 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await needsTable.waitFor({ state: "visible", timeout: 10000 });
     check((await needsTable.locator("tbody tr").count()) > 0, "Needs approval saved view renders pending request rows");
     check((await needsTable.getByRole("button", { name: /^(Draft EO email|Approve)$/ }).count()) > 0, "Needs approval rows expose inline quick actions");
-    check(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.getAttribute("role") === "tab"),
-      "cross-screen KPI navigation moves focus to the selected saved-view tab");
+    check(await page.evaluate(() => document.activeElement?.getAttribute("aria-pressed") === "true" && /^Needs approval/.test(document.activeElement?.getAttribute("aria-label") ?? "")),
+      "cross-screen KPI navigation moves focus to the selected admin saved-view chip");
 
     // 4d. Switch to RAID alerts and To do saved views, plus Filter popover and removable chips.
-    await page.getByRole("tab", { name: /RAID alerts/ }).click();
+    await page.getByRole("button", { name: /^RAID alerts/ }).click();
     await page.waitForURL(/#\/portfolio\/assignments\?view=raid-alerts/, { timeout: 10000 });
     const raidTable = page.getByRole("table", { name: "Assignments — RAID alerts" });
     await raidTable.waitFor({ state: "visible", timeout: 10000 });
@@ -184,17 +184,17 @@ vite.stderr.on("data", (d) => { viteLog += d; });
       "Assignments view tabs fit 390px viewport without horizontal page overflow");
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 4f. Roadmap triage chip opens the Roadmap triage drawer over the Roadmap (keeping admins on Roadmap).
+    // 4f. Roadmap queue chip opens the Roadmap queue drawer over the Roadmap (keeping admins on Roadmap).
     await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     await page.locator(".gp-strip-navchip", { hasText: "Approvals" }).click();
-    const triageDrawer = page.getByRole("dialog", { name: "Roadmap triage" });
+    const triageDrawer = page.getByRole("dialog", { name: "Roadmap queue" });
     await triageDrawer.waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap grid stays visible behind Roadmap triage drawer");
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap grid stays visible behind Roadmap queue drawer");
     const bodyPadTop = await triageDrawer.locator(".gp-inspector-body").evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
     check(bodyPadTop >= 16, `InspectorDrawer body has top breathing room (${bodyPadTop}px)`);
     await triageDrawer.getByRole("tab", { name: /RAID alerts/ }).click();
-    check(await triageDrawer.getByRole("tab", { name: /RAID alerts/, selected: true }).isVisible(), "Roadmap triage drawer switches to RAID alerts tab");
+    check(await triageDrawer.getByRole("tab", { name: /RAID alerts/, selected: true }).isVisible(), "Roadmap queue drawer switches to RAID alerts tab");
     await triageDrawer.getByRole("button", { name: "Close", exact: true }).click();
     await triageDrawer.waitFor({ state: "hidden", timeout: 5000 });
 
@@ -269,10 +269,11 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "roadmap-390");
     await page.setViewportSize({ width: 1440, height: 900 });
-    // Member role hides admin-only saved views in Assignments.
+    // Member role hides admin-only saved views in Assignments (neither tabs nor chips may render).
     await page.goto(`${BASE}/?role=member#/portfolio/assignments`, { waitUntil: "networkidle" });
     await page.getByRole("table", { name: /Assignments — / }).waitFor({ timeout: 15000 });
-    check((await page.getByRole("tab", { name: /Needs approval|RAID alerts/ }).count()) === 0, "member view hides admin saved views in Assignments");
+    check((await page.getByRole("tab", { name: /Needs approval|RAID alerts/ }).count()) === 0
+      && (await page.getByRole("button", { name: /^Needs approval|^RAID alerts/ }).count()) === 0, "member view hides admin saved-view controls in Assignments");
     // A member's portfolio offers their own to-do, not the admin approvals queue.
     await page.getByRole("tab", { name: "Overview" }).click();
     await page.getByRole("button", { name: /My to do/ }).waitFor({ state: "visible", timeout: 10000 });
