@@ -2153,7 +2153,7 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-cap-swatch.is-raid, .gp-cap-seg.is-raid { background: #ea580c; }
 .gp-cap-swatch.is-reqst, .gp-cap-seg.is-reqst { background: var(--gp-ok); }
 .gp-cap-cols {
-  display: grid; grid-template-columns: minmax(190px, 250px) minmax(120px, 1fr) 72px 72px 72px;
+  display: grid; grid-template-columns: minmax(190px, 250px) minmax(120px, 1fr) 72px 72px;
   align-items: center; gap: 12px; padding: 4px 10px 6px;
   font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted);
   border-bottom: 1px solid var(--gp-line-soft);
@@ -2163,7 +2163,7 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-cap-item.is-expanded { background: var(--gp-canvas); }
 .gp-cap-row {
   all: unset; box-sizing: border-box; width: 100%; cursor: pointer;
-  display: grid; grid-template-columns: minmax(190px, 250px) minmax(120px, 1fr) 72px 72px 72px;
+  display: grid; grid-template-columns: minmax(190px, 250px) minmax(120px, 1fr) 72px 72px;
   align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px;
   transition: background-color 120ms;
 }
@@ -2207,7 +2207,7 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-cap-open.fui-Button { flex: none; }
 @media (max-width: 640px) {
   .gp-cap-cols { display: none; }
-  .gp-cap-row { grid-template-columns: 1fr auto auto auto; gap: 6px 10px; }
+  .gp-cap-row { grid-template-columns: 1fr auto auto; gap: 6px 10px; }
   .gp-cap-track { grid-column: 1 / -1; order: 5; }
 }
 

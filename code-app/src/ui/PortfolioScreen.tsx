@@ -398,7 +398,6 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
             <span>Person</span>
             <span>Workload</span>
             <span className="gp-num">Next 14d</span>
-            <span className="gp-num">Overdue</span>
             <span className="gp-num">Total</span>
           </div>
           <ul className="gp-cap-list">
@@ -436,9 +435,6 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
                     </span>
                     <span className={"gp-cap-stat gp-num" + (r.soon > 0 ? " is-soon" : "")}>
                       {r.soon > 0 ? r.soon : "—"}
-                    </span>
-                    <span className="gp-cap-stat gp-num">
-                      {r.overdue > 0 ? <span className="gp-pill is-bad">{r.overdue}</span> : <span className="gp-muted">—</span>}
                     </span>
                     <span className={"gp-cap-total gp-num" + (r.total === 0 ? " is-idle" : "")}>
                       {r.total === 0 ? "Available" : r.total}
