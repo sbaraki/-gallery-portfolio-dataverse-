@@ -205,7 +205,8 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                       {act && (
                         <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
                       )}
-                      <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => setOpenId(e.id)} />
+                      <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => setOpenId(e.id)}
+                        onReturn={approvalActions(e).some((a) => a.key === "return") ? () => start(e, "return") : undefined} />
                     </span>
                   </TableCell>
                 </TableRow>

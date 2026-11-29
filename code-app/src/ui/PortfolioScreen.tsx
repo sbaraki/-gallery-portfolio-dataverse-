@@ -23,7 +23,6 @@ import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, sco
 import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { scrollBehavior } from "./keys.ts";
 import type { AssignmentsView, PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
 import { downloadBytes } from "./files.ts";
@@ -36,7 +35,7 @@ type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" |
 type Dir = "asc" | "desc";
 const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
-export function PortfolioScreen({ ctx, tab, assignView: _assignView, mine }: { ctx: Ctx; tab: PortfolioTab; assignView?: AssignmentsView; mine?: boolean }) {
+export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab: PortfolioTab; assignView?: AssignmentsView; mine?: boolean }) {
   const { today } = ctx;
   // The same Site / Gallery / Project filter as the roadmap: totals and tables narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
@@ -60,6 +59,9 @@ export function PortfolioScreen({ ctx, tab, assignView: _assignView, mine }: { c
   const [search, setSearch] = useState("");
   const t = r.totals;
   const work = useAssignments(ctx, data);
+  const allWork = useAssignments(ctx, ctx.data);
+  const needsApprovalRows = useMemo(() => allWork.filter((x) => x.kind === "request" && x.state === "review"), [allWork]);
+  const needsApprovalAmount = useMemo(() => needsApprovalRows.reduce((s, x) => s + (x.amount ?? 0), 0), [needsApprovalRows]);
   // A fiscal year counts each cost by the year it's recorded in, across every project (budgets aren't split by year).
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
@@ -122,7 +124,7 @@ export function PortfolioScreen({ ctx, tab, assignView: _assignView, mine }: { c
       </div>
       <div className="gp-page gp-page-wide">
       <SaveErrorBar ctx={ctx} />
-      {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} mine={mine} /> : <>
+      {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} unfiltered={allWork} assignView={assignView} mine={mine} /> : <>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
         {fyMoney ? (
@@ -140,11 +142,19 @@ export function PortfolioScreen({ ctx, tab, assignView: _assignView, mine }: { c
             <span className="gp-kpi-sub">{money(t.remaining)} left{t.unbudgetedCommitted > 0 ? ` · ${money(t.unbudgetedCommitted)} unbudgeted` : ""} · {scopeLabel(scope)}</span>
           </div>
         )}
-        <button className="gp-kpi" onClick={() => { setQueue("approvals"); document.getElementById("gp-queues")?.scrollIntoView({ behavior: scrollBehavior() }); }}>
-          <span className="gp-kpi-label">To approve{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
-          <span className="gp-kpi-value">{w.totals.awaiting}</span>
-          <span className="gp-kpi-sub">{money(w.totals.awaitingAmount)}</span>
-        </button>
+        {isAdmin ? (
+          <button className="gp-kpi" onClick={() => ctx.go({ view: "portfolio", tab: "assignments", assignView: "needs-approval", filter: isFiltered(ctx.filter) ? ctx.filter : undefined })}>
+            <span className="gp-kpi-label">To approve{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
+            <span className="gp-kpi-value">{needsApprovalRows.length}</span>
+            <span className="gp-kpi-sub">{money(needsApprovalAmount)}</span>
+          </button>
+        ) : (
+          <div className="gp-kpi">
+            <span className="gp-kpi-label">To approve{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
+            <span className="gp-kpi-value">{needsApprovalRows.length}</span>
+            <span className="gp-kpi-sub">{money(needsApprovalAmount)}</span>
+          </div>
+        )}
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
           <span className="gp-kpi-label">Gates in 30 days{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
           <span className={"gp-kpi-value" + (w.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{w.decisionsSoon}</span>

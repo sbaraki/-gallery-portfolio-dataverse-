@@ -16,14 +16,16 @@ import { ConfirmDialog } from "./setupForms.tsx";
 /** Clicks and keys inside the menu (and its dialogs, which bubble through React) must not open the row behind. */
 const keep = (e: SyntheticEvent) => e.stopPropagation();
 
-export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectView; e: Expense; onOpen(): void }) {
+export function RequestMenu({ ctx, view, e, onOpen, onReturn }: { ctx: Ctx; view: ProjectView; e: Expense; onOpen(): void; onReturn?(): void }) {
   const [dialog, setDialog] = useState<"edit" | "funds" | "line">();
   const [confirm, setConfirm] = useState(false);
   const close = () => setDialog(undefined);
   const st = stageOf(e);
   const member = ctx.can("member", view.project.id);
   const isAdmin = ctx.can("admin");
-  const actions = ctx.can("admin") ? approvalActions(e).filter((a) => a.key === "resubmit") : [];
+  const allActions = isAdmin ? approvalActions(e) : [];
+  const actions = allActions.filter((a) => a.key === "resubmit");
+  const canReturn = !!onReturn && allActions.some((a) => a.key === "return");
   const editable = member && (st === "submitted" || st === "returned");
   const save = (label: string, c: Parameters<Ctx["apply"]>[1]) => { ctx.apply(label, c, "member"); close(); };
   return (
@@ -43,7 +45,10 @@ export function RequestMenu({ ctx, view, e, onOpen }: { ctx: Ctx; view: ProjectV
                 EO's approval ({e.approvalFileName.toLowerCase().endsWith(".eml") ? ".eml" : "PDF"})
               </MenuItem>
             )}
-            {actions.length > 0 && <MenuDivider />}
+            {(canReturn || actions.length > 0) && <MenuDivider />}
+            {canReturn && (
+              <MenuItem icon={<ArrowUndo16Regular />} onClick={onReturn}>Return</MenuItem>
+            )}
             {actions.map((a) => (
               <MenuItem key={a.key} icon={<ArrowUndo16Regular />}
                 onClick={() => { quickAction(ctx, e, a, view.budget); }}>{a.label}</MenuItem>

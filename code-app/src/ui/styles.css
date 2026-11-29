@@ -703,8 +703,13 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-countdown-risk { color: var(--gp-bad); font-weight: 600; }
 @media (max-width: 640px) { .gp-countdown { flex-basis: 100%; padding-right: 0; border-right: 0; } }
 .gp-project .gp-page-tabs { margin: 0 -8px; }
-/* On a phone the five tabs scroll as one row instead of pushing the whole modal sideways. */
-@media (max-width: 640px) { .gp-project .gp-page-tabs { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; } .gp-project .gp-page-tabs .fui-Tab { flex: none; } }
+/* On a phone the page and view tabs scroll as one row instead of clipping or pushing the page sideways. */
+@media (max-width: 640px) {
+  .gp-project .gp-page-tabs, .gp-pageheader-tabs .gp-page-tabs, .gp-assignments .gp-tabletools .fui-TabList {
+    overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; max-width: 100%;
+  }
+  .gp-project .gp-page-tabs .fui-Tab, .gp-pageheader-tabs .gp-page-tabs .fui-Tab, .gp-assignments .gp-tabletools .fui-TabList .fui-Tab { flex: none; }
+}
 .gp-project-tab { display: flex; flex-direction: column; gap: 14px; }
 /* The Overview's stage gates: each phase beside the gate that closes it. */
 /* The phase column is sized to a phase line, so each gate sits close to the phase it closes, not across the panel. */
@@ -1526,7 +1531,18 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-ms-form .gp-ms-when { flex: none; width: 170px; }
 .gp-assignments .gp-table-flat .gp-col-l { width: 190px; }
 .gp-assignments .gp-table-flat .gp-col-m { width: 120px; }
-.gp-assignments .gp-table-flat .gp-col-s { width: 120px; }
+.gp-assignments .gp-table-flat .gp-col-s { width: 140px; }
+.gp-assignments .gp-table-flat .gp-col-act { width: 180px; text-align: right; }
+.gp-assignments .gp-queue-acts { justify-content: flex-end; }
+.gp-filter-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--gp-line-soft); background: var(--gp-canvas); }
+.gp-filter-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 6px 0 9px; border-radius: 999px; background: var(--gp-subtle); border: 1px solid var(--gp-line-soft); font-size: 12px; color: var(--gp-text); }
+.gp-filter-chip-k { color: var(--gp-muted); }
+.gp-filter-chip-x {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%; color: var(--gp-muted);
+}
+.gp-filter-chip-x:hover { background: var(--gp-hover); color: var(--gp-text); }
+.gp-filter-chip-x:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 /* Work under a gate: indented beneath the gate's row, no rule between them, so a held gate reads as one block. */
 .gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child { padding-left: 32px; }
 .gp-assignments .gp-row-link.is-child > .fui-TableCell { border-top-color: transparent; }
