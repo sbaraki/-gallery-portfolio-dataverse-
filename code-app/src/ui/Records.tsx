@@ -118,7 +118,11 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
         onSelect={(s) => ctx.open(s)} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
         onDecide={(plan, programme) => setDeciding({ plan, programme })}
         onOpenProject={(id) => ctx.open({ type: "project", id })}
-        onSaveTemplate={(id) => setSavingTemplate(id)} />
+        onSaveTemplate={(id) => setSavingTemplate(id)}
+        nextDueGate={open.type === "gate" ? (() => {
+          const next = nextGate ?? agenda.find((x) => x.plan.gate && x.plan.gate.id !== open.id);
+          return next?.plan.gate ? { id: next.plan.gate.id, label: next.project.name } : undefined;
+        })() : undefined} />
       {savingTemplate && data.projects.some((p) => p.id === savingTemplate) && (
         <SaveTemplateDialog ctx={ctx} project={data.projects.find((p) => p.id === savingTemplate)!} onCancel={() => setSavingTemplate(undefined)} />
       )}

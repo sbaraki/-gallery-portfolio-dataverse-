@@ -1,15 +1,20 @@
 /** The Site → Gallery → Project filter, shared by the roadmap and the portfolio. The shell owns it: it rides in the
- *  link (route.ts), is remembered per browser, and is cleaned against the data (stale ids drop out). */
-import { Button, Dropdown, Option, ToggleButton } from "@fluentui/react-components";
+ *  link (route.ts), is remembered per browser, and is cleaned against the data (stale ids drop out).
+ *  In `compact` mode (used on the Roadmap), all filter controls live inside a quiet Filter popover with removable
+ *  active chips so the timeline owns the viewport. */
+import { Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, ToggleButton } from "@fluentui/react-components";
+import { Dismiss12Regular, Filter16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cleanFilter, filterOptions, isFiltered, type FilterOption, type RoadmapFilter } from "../domain/roadmap.ts";
 import type { Portfolio } from "../domain/types.ts";
 import { formatRoute, type Route } from "./route.ts";
 
-export function Filters({ data, filter, onChange, triage }: {
+export function Filters({ data, filter, onChange, triage, compact }: {
   data: Portfolio; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void;
   /** When set, shows "My projects" and "At risk" triage toggles alongside the hierarchy dropdowns. */
   triage?: { mineCount?: number };
+  /** Collapse filters into a single Filter popover + removable active chips. */
+  compact?: boolean;
 }) {
   const opts = useMemo(() => filterOptions(data, filter), [data, filter]);
   const pick = (label: string, all: string, list: FilterOption[], value: string | undefined, set: (v?: string) => void) => {
@@ -28,6 +33,82 @@ export function Filters({ data, filter, onChange, triage }: {
       </Dropdown>
     );
   };
+
+  if (compact) {
+    const chips: { key: string; label: string; clear: () => void }[] = [];
+    if (filter.site) {
+      const name = opts.sites.find((o) => o.id === filter.site)?.name ?? "Site";
+      chips.push({ key: "site", label: `Site: ${name}`, clear: () => onChange({ ...filter, site: undefined }) });
+    }
+    if (filter.gallery) {
+      const name = opts.galleries.find((o) => o.id === filter.gallery)?.name ?? "Gallery";
+      chips.push({ key: "gallery", label: `Gallery: ${name}`, clear: () => onChange({ ...filter, gallery: undefined }) });
+    }
+    if (filter.project) {
+      const name = opts.projects.find((o) => o.id === filter.project)?.name ?? "Project";
+      chips.push({ key: "project", label: `Project: ${name}`, clear: () => onChange({ ...filter, project: undefined }) });
+    }
+    if (filter.mine) chips.push({ key: "mine", label: "My projects", clear: () => onChange({ ...filter, mine: undefined }) });
+    if (filter.attention) chips.push({ key: "attention", label: "At risk", clear: () => onChange({ ...filter, attention: undefined }) });
+
+    return (
+      <div className="gp-toolgroup gp-filters gp-filters-compact" role="group" aria-label="Filter">
+        <Popover positioning="below-start">
+          <PopoverTrigger disableButtonEnhancement>
+            <Button appearance="subtle" size="small" icon={<Filter16Regular />}
+              className={"gp-view-trigger" + (chips.length ? " has-custom" : "")}>
+              Filter{chips.length > 0 && <span className="gp-tabcount">{chips.length}</span>}
+            </Button>
+          </PopoverTrigger>
+          <PopoverSurface className="gp-filterpop" aria-label="Filter roadmap">
+            <div className="gp-filterpop-grid">
+              <div className="gp-filterpop-field">
+                <span className="gp-viewpop-label">Site</span>
+                {pick("Site", "All sites", opts.sites, filter.site, (site) => onChange({ ...filter, site }))}
+              </div>
+              <div className="gp-filterpop-field">
+                <span className="gp-viewpop-label">Gallery</span>
+                {pick("Gallery", "All galleries", opts.galleries, filter.gallery, (gallery) => onChange({ ...filter, gallery }))}
+              </div>
+              <div className="gp-filterpop-field">
+                <span className="gp-viewpop-label">Project</span>
+                {pick("Project", "All projects", opts.projects, filter.project, (project) => onChange({ ...filter, project }))}
+              </div>
+            </div>
+            {triage && (
+              <div className="gp-filterpop-toggles">
+                <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle"
+                  checked={!!filter.mine}
+                  onClick={() => onChange({ ...filter, mine: filter.mine ? undefined : true })}>
+                  My projects{triage.mineCount ? ` (${triage.mineCount})` : ""}
+                </ToggleButton>
+                <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle"
+                  checked={!!filter.attention}
+                  onClick={() => onChange({ ...filter, attention: filter.attention ? undefined : true })}>
+                  At risk
+                </ToggleButton>
+              </div>
+            )}
+            {chips.length > 0 && (
+              <div className="gp-filterpop-foot">
+                <Button appearance="transparent" size="small" onClick={() => onChange({})}>Clear all filters</Button>
+              </div>
+            )}
+          </PopoverSurface>
+        </Popover>
+        {chips.map((c) => (
+          <button key={c.key} type="button" className="gp-filterchip" onClick={c.clear} aria-label={`Remove filter: ${c.label}`}>
+            <span>{c.label}</span>
+            <Dismiss12Regular aria-hidden="true" />
+          </button>
+        ))}
+        {chips.length > 1 && (
+          <Button appearance="transparent" size="small" className="gp-filter-clear" onClick={() => onChange({})}>Clear</Button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="gp-toolgroup gp-filters" role="group" aria-label="Filter">
       {pick("Site", "All sites", opts.sites, filter.site, (site) => onChange({ ...filter, site }))}

@@ -173,23 +173,34 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     scrolled.current = true;
     scrollRef.current.scrollLeft = Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35));
   }, [model, today, active]);
-  // PageDown / PageUp scrolls the roadmap vertically even when focus is on the toolbar rather than inside the grid.
+  // PageDown / PageUp scrolls the roadmap vertically; T jumps to Today, +/- zooms in and out.
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "PageDown" && e.key !== "PageUp") return;
-      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
-      const el = scrollRef.current;
-      if (!el || el.scrollHeight <= el.clientHeight) return;
-      e.preventDefault();
-      const step = Math.max(120, Math.round(el.clientHeight * 0.8));
-      el.scrollBy({ top: e.key === "PageDown" ? step : -step, behavior: scrollBehavior() });
+      if (e.key === "PageDown" || e.key === "PageUp") {
+        if (e.shiftKey) return;
+        const el = scrollRef.current;
+        if (!el || el.scrollHeight <= el.clientHeight) return;
+        e.preventDefault();
+        const step = Math.max(120, Math.round(el.clientHeight * 0.8));
+        el.scrollBy({ top: e.key === "PageDown" ? step : -step, behavior: scrollBehavior() });
+      } else if ((e.key === "t" || e.key === "T") && !e.shiftKey) {
+        e.preventDefault();
+        if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: scrollBehavior() });
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        changeZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)]);
+      } else if (e.key === "-" && !e.shiftKey) {
+        e.preventDefault();
+        changeZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)]);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active]);
+  }, [active, model.scale, today, zoom, changeZoom]);
   // A new zoom (or a scale that starts elsewhere) keeps the day in the middle of the chart in the middle, instead of
   // leaving the scroll offset pointing at a different date.
   const prevScale = useRef(model.scale);
@@ -245,7 +256,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   /* Dedicated Roadmap command bar: Filters on the left, time/view & edit controls on the right. */
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
-          <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} />
+          <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} compact />
           <span className="gp-spacer" />
           {!canEdit && (
             <span className="gp-readonly-group">
@@ -315,6 +326,15 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                 <div className="gp-viewpop-sec gp-viewpop-legend">
                   <div className="gp-viewpop-label">Legend</div>
                   <LegendContent />
+                </div>
+                <div className="gp-viewpop-sec">
+                  <div className="gp-viewpop-label">Shortcuts</div>
+                  <dl className="gp-keys">
+                    <div><dt><kbd>T</kbd></dt><dd>Jump to today</dd></div>
+                    <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom timeline</dd></div>
+                    <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Prev / next gate or project</dd></div>
+                    <div><dt><kbd>Ctrl/⌘ Z</kbd></dt><dd>Undo last change</dd></div>
+                  </dl>
                 </div>
               </PopoverSurface>
             </Popover>

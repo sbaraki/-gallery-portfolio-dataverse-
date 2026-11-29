@@ -230,7 +230,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
     const el = scrollRef.current;
     if (!el) return;
     let current: HTMLElement | null = null;
-    const buttons = () => Array.from(el.querySelectorAll<HTMLElement>("button"));
+    const buttons = () => Array.from(el.querySelectorAll<HTMLElement>("button, [role=button]"));
     const sync = () => {
       const list = buttons();
       const anchor = current && el.contains(current) ? current : list[0];
@@ -239,13 +239,13 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
       for (const b of list) b.tabIndex = b === anchor ? 0 : -1;
     };
     const onFocusIn = (e: FocusEvent) => {
-      const t = (e.target as HTMLElement)?.closest?.("button");
+      const t = (e.target as HTMLElement)?.closest?.("button, [role=button]");
       if (t && el.contains(t)) { current = t as HTMLElement; sync(); }
     };
     const move = (e: KeyboardEvent) => {
       if (e.altKey) return;
       if (!e.key.startsWith("Arrow") && e.key !== "Home" && e.key !== "End") return;
-      const from = (e.target as HTMLElement)?.closest?.("button");
+      const from = (e.target as HTMLElement)?.closest?.("button, [role=button]");
       if (!from || !el.contains(from)) return;
       const list = buttons().filter((b) => b.offsetParent !== null);
       const i = list.indexOf(from as HTMLElement);

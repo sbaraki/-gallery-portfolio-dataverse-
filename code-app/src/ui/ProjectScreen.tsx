@@ -182,7 +182,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
         <div className="gp-project-tab">
           {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} />}
           {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
-          {(tab === "raid" || tab === "spending" || tab === "team") && <h3 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h3>}
+          {(tab === "raid" || tab === "spending" || tab === "team") && <h2 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h2>}
           {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} />}
           {tab === "team" && <TeamTab ctx={ctx} project={project} />}
           {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
@@ -260,9 +260,9 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
           </button>
         );
       })()}
-      <section className="gp-panel gp-panel-wide">
+      <section className="gp-panel-bare gp-panel-wide">
         <header className="gp-ov-phaseshead">
-          <PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle>
+          <PanelTitle level={2} onClick={() => setTab("plan")}>Phases</PanelTitle>
           <span className="gp-spacer" />
           {(() => {
             const sv = scheduleVariance(programme);
@@ -276,7 +276,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
               : "On baseline";
             return (
               <EssenceLine className="gp-ov-variance" items={[
-                { label: "Opening float", value: floatText },
+                { label: "Opening buffer", value: floatText },
                 { label: "Baseline", value: baseText },
                 { label: "Slipped phases", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
               ]} />
@@ -288,7 +288,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
 
       {/* What to act on comes straight after where the project stands. */}
       <section className="gp-panel gp-panel-wide">
-        <header><h3>Needs attention</h3><span className="gp-count">{attnTotal}</span></header>
+        <header><h2>Needs attention</h2><span className="gp-count">{attnTotal}</span></header>
         {attnTotal === 0 && <p className="gp-muted">All clear.</p>}
         <ul className="gp-attn">
           {view.late && <li><span className="gp-pill is-bad">Late</span><span>Past its end date ({fmtDay(view.project.end)})</span></li>}
@@ -320,7 +320,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
 
       {/* The header's Schedule and Budget pills carry health; each card's title opens its tab. */}
       <section className="gp-panel">
-        <header><PanelTitle level={3} onClick={() => setTab("spending")}>Budget</PanelTitle></header>
+        <header><PanelTitle level={2} onClick={() => setTab("spending")}>Budget</PanelTitle></header>
         {b.budget > 0 ? (
           <>
             <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
@@ -336,7 +336,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
       </section>
 
       <section className="gp-panel">
-        <header><PanelTitle level={3} onClick={() => setTab("raid")}>RAID</PanelTitle></header>
+        <header><PanelTitle level={2} onClick={() => setTab("raid")}>RAID</PanelTitle></header>
         <dl className="gp-figs">
           <div><dt>Open</dt><dd>{view.counts.open}</dd></div>
           <div><dt>Alerts</dt><dd className={view.counts.alerts ? "is-bad" : undefined}>{view.counts.alerts}</dd></div>

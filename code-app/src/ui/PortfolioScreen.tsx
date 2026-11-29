@@ -53,6 +53,7 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
+  const filtered = isFiltered(ctx.filter);
   const nextOpening = w.openings[0];
   const sortBy = (c: Sort) => () => {
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
@@ -126,13 +127,13 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
           <button className="gp-kpi" onClick={() => ctx.go({ view: "portfolio", tab: "assignments", assignView: "needs-approval", filter: isFiltered(ctx.filter) ? ctx.filter : undefined })}>
             <span className="gp-kpi-label">To approve <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value">{needsApprovalRows.length}</span>
-            <span className="gp-kpi-sub">{money(needsApprovalAmount)}</span>
+            <span className="gp-kpi-sub">{money(needsApprovalAmount)}{filtered ? " · All sites" : ""}</span>
           </button>
         ) : (
           <div className="gp-kpi">
             <span className="gp-kpi-label">To approve</span>
             <span className="gp-kpi-value">{needsApprovalRows.length}</span>
-            <span className="gp-kpi-sub">{money(needsApprovalAmount)}</span>
+            <span className="gp-kpi-sub">{money(needsApprovalAmount)}{filtered ? " · All sites" : ""}</span>
           </div>
         )}
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
@@ -141,20 +142,20 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
           {/* What makes it red, when something does; otherwise how many gates are still to come. */}
           <span className="gp-kpi-sub">{[
             w.decisions.filter((d) => d.plan.assessment!.state === "hold").length, w.decisions.filter((d) => d.plan.assessment!.state === "overdue").length
-          ].map((n, i) => (n ? `${n} ${i ? "overdue" : "on hold"}` : "")).filter(Boolean).join(" · ") || `of ${w.decisions.length} to decide`}</span>
+          ].map((n, i) => (n ? `${n} ${i ? "overdue" : "on hold"}` : "")).filter(Boolean).join(" · ") || `of ${w.decisions.length} to decide`}{filtered ? " · All sites" : ""}</span>
         </button>
         {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
         {nextOpening ? (
           <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
             <span className="gp-kpi-label">Next opening <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
-            <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
+            <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}{filtered ? " · All sites" : ""}</span>
           </button>
         ) : (
           <div className="gp-kpi">
             <span className="gp-kpi-label">Next opening</span>
             <span className="gp-kpi-value gp-kpi-text">—</span>
-            <span className="gp-kpi-sub">None scheduled</span>
+            <span className="gp-kpi-sub">None scheduled{filtered ? " · All sites" : ""}</span>
           </div>
         )}
       </section>

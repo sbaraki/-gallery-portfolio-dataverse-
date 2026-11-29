@@ -32,6 +32,8 @@ export interface DetailsProps {
   onOpenProject(id: string): void;
   /** Admins: save this project's plan as a template. */
   onSaveTemplate?(id: string): void;
+  /** Next undecided gate in the triage queue (for post-decision momentum in GatePanel). */
+  nextDueGate?: { id: string; label: string };
 }
 
 export function findPlan(programmes: Programme[], pred: (pl: PhasePlan) => boolean): { plan: PhasePlan; programme: Programme } | undefined {

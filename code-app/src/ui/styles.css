@@ -1772,7 +1772,7 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-flow-lock { color: var(--gp-muted); margin-left: 4px; vertical-align: -1px; }
 .gp-flow-node.is-run .gp-flow-step { color: var(--gp-run-strong); }
 .gp-flow-tag {
-  font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 999px; line-height: 15px;
+  font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; line-height: 15px;
   background: var(--gp-subtle); color: var(--gp-text2);
 }
 .gp-flow-tag.is-now { background: var(--gp-brand-soft); color: var(--gp-brand); }
@@ -1798,7 +1798,7 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 }
 .gp-flow-gate:hover { background: var(--gp-hover); transform: scale(1.08); }
 .gp-flow-gate:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-flow-gatelbl { font-size: 10px; font-weight: 600; color: var(--gp-muted); line-height: 1; font-variant-numeric: tabular-nums; }
+.gp-flow-gatelbl { font-size: 11px; font-weight: 600; color: var(--gp-muted); line-height: 1; font-variant-numeric: tabular-nums; }
 .gp-flow-gate.is-hold .gp-flow-gatelbl, .gp-flow-gate.is-overdue .gp-flow-gatelbl, .gp-flow-gate.is-failed .gp-flow-gatelbl { color: var(--gp-bad); }
 .gp-flow-gate.is-passed .gp-flow-gatelbl { color: var(--gp-ok); }
 @media (max-width: 720px) {
@@ -1973,3 +1973,28 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 }
 .gp-gate-essence { margin: 0 0 10px; }
 .gp-kpi-value, .gp-kpi-sub, .gp-num, .gp-figs dd { font-variant-numeric: tabular-nums; }
+
+/* Borderless section wrapper (e.g. Project Overview Phases) so flow cards sit directly on the canvas without nested-card borders. */
+.gp-panel-bare { display: flex; flex-direction: column; gap: 8px; }
+.gp-panel-bare > header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gp-panel > header h2, .gp-panel-bare > header h2 { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; }
+
+/* Compact Roadmap filter popover & keyboard shortcuts reference. */
+.gp-filters-compact { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gp-filterpop { width: min(300px, calc(100vw - 24px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.gp-filterpop-grid { display: flex; flex-direction: column; gap: 10px; }
+.gp-filterpop-field { display: flex; flex-direction: column; gap: 4px; }
+.gp-filterpop-field .gp-filter { width: 100%; max-width: none; }
+.gp-filterpop-toggles { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid var(--gp-line-soft); }
+.gp-filterpop-foot { display: flex; justify-content: flex-end; padding-top: 4px; border-top: 1px solid var(--gp-line-soft); }
+
+.gp-keys { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--gp-text2); }
+.gp-keys > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gp-keys dt { display: inline-flex; align-items: center; gap: 4px; }
+.gp-keys dd { margin: 0; color: var(--gp-muted); }
+.gp-keys kbd {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: 11px; font-weight: 600; line-height: 16px; padding: 1px 5px; border-radius: 4px;
+  background: var(--gp-canvas); border: 1px solid var(--gp-line); color: var(--gp-text);
+}
+.gp-peek-ro { margin: 0; padding: 6px 10px; border-radius: 6px; background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); }

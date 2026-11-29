@@ -3,7 +3,7 @@
  *  approver, the phase it closes, what it unlocks), the phase's milestones, and decisions. Close Gate stays at the foot.
  *  Rules: domain/stageGate.ts (state, timing), domain/requirements.ts (requirements). */
 import { Button } from "@fluentui/react-components";
-import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { ArrowRight16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
@@ -16,7 +16,7 @@ import { Milestones, runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { GateForm } from "./setupForms.tsx";
 
-export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
+export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide, nextDueGate }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
   if (!found) return <p className="gp-muted">Gate not found.</p>;
@@ -104,10 +104,19 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       {canEdit && (
         <div className="gp-panel-foot">
-          <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
+          <Button appearance={a.open && nextDueGate ? "secondary" : "primary"} disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
             {a.open ? "Change decision" : "Close gate"}
           </Button>
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
+          {a.open && nextDueGate && (
+            <>
+              <span className="gp-spacer" />
+              <Button appearance="primary" icon={<ArrowRight16Regular />} iconPosition="after"
+                onClick={() => onSelect({ type: "gate", id: nextDueGate.id })}>
+                Next due gate
+              </Button>
+            </>
+          )}
         </div>
       )}
       {editing && <GateForm ctx={ctx} gate={g} onCancel={() => setEditing(false)} />}

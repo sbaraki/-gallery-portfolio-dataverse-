@@ -1,6 +1,6 @@
-/** Roadmap triage strip: upcoming gates stay expandable in place; Approvals and RAID alerts become chips that
- *  jump to the matching saved view in Portfolio → Assignments, carrying the current filter context. */
-import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
+/** Roadmap triage strip: upcoming gates stay expandable in place; Approvals and RAID alerts open
+ *  the Roadmap Triage Drawer over the timeline, carrying the current filter context. */
+import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular, PanelRight16Regular } from "@fluentui/react-icons";
 import { useId } from "react";
 import { fmtDay } from "../domain/dates.ts";
 import { splitGalleryName } from "../domain/roadmap.ts";
@@ -46,14 +46,14 @@ export function DecisionsStrip({
     <div className="gp-strip-navchips" role="group" aria-label="Open triage queues">
       {hasApprovals && (
         <button type="button" className="gp-strip-navchip" onClick={onOpenApprovals}>
+          <PanelRight16Regular aria-hidden="true" />
           Approvals <span className="gp-tabcount is-due">{approvalCount}</span>
-          <ArrowRight12Regular aria-hidden="true" />
         </button>
       )}
       {hasRaids && (
         <button type="button" className="gp-strip-navchip" onClick={onOpenRaid}>
+          <PanelRight16Regular aria-hidden="true" />
           RAID alerts <span className="gp-tabcount is-bad">{raidCount}</span>
-          <ArrowRight12Regular aria-hidden="true" />
         </button>
       )}
     </div>

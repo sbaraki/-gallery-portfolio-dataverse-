@@ -40,7 +40,7 @@ import { AddPhaseForm, ConfirmDialog, ProjectDetailsForm, SaveTemplateDialog } f
 import { DecisionDialogs, RequestPanel, category, type LineEdit } from "./SpendingTab.tsx";
 import { phaseHue } from "./Timeline.tsx";
 
-type PeekTab = "summary" | "plan" | "raid" | "spending" | "team";
+type PeekTab = "overview" | "plan" | "raid" | "spending" | "team";
 type RaidFilter = "open" | "alerts" | "closed" | "all";
 type Confirm = { title: string; body?: string; action: string; run(): void };
 
@@ -57,7 +57,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const gallery = project && data.galleries.find((g) => g.id === project.galleryId);
   const site = gallery && data.locations.find((l) => l.id === gallery.locationId);
 
-  const [tab, setTab] = useState<PeekTab>(() => (focus === "spending" ? "spending" : focus === "raid" ? "raid" : "summary"));
+  const [tab, setTab] = useState<PeekTab>(() => (focus === "spending" ? "spending" : focus === "raid" ? "raid" : "overview"));
   const [raidFilter, setRaidFilter] = useState<RaidFilter>("open");
   const [spendFilter, setSpendFilter] = useState<SpendFilter>("all");
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -104,6 +104,19 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
     else if (focus === "raid") setTab("raid");
   }, [focus, id]);
 
+  // Keyboard stepping ([ / ]) across projects while inspecting a project drawer.
+  useEffect(() => {
+    if (orderedProjects.length < 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
+      if (e.key === "[" && prevProject) { e.preventDefault(); ctx.open({ type: "project-peek", id: prevProject.id }); }
+      else if (e.key === "]" && nextProject) { e.preventDefault(); ctx.open({ type: "project-peek", id: nextProject.id }); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [orderedProjects.length, prevProject, nextProject, ctx]);
+
   if (!project || !programme || !view) {
     return (
       <InspectorDrawer size="medium" title="Not found" onClose={onClose} recordKey={`project-peek:${id}`}>
@@ -148,7 +161,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const sCounts = spendCounts(view.expenses);
   const sRows = spendRows(view.expenses, spendFilter, "", category);
 
-  const fullTab = tab === "summary" ? "overview" : tab;
+  const fullTab = tab;
 
   return (
     <>
@@ -164,11 +177,11 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
             {orderedProjects.length > 1 && projIdx >= 0 && (
               <div className="gp-queue-step" role="group" aria-label="Switch project">
                 <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
-                <Tooltip content={prevProject ? `Previous project: ${prevProject.name}` : "First project"} relationship="label">
+                <Tooltip content={prevProject ? `Previous project ([): ${prevProject.name}` : "First project"} relationship="label">
                   <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
                     onClick={() => prevProject && ctx.open({ type: "project-peek", id: prevProject.id })} />
                 </Tooltip>
-                <Tooltip content={nextProject ? `Next project: ${nextProject.name}` : "Last project"} relationship="label">
+                <Tooltip content={nextProject ? `Next project (]): ${nextProject.name}` : "Last project"} relationship="label">
                   <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
                     onClick={() => nextProject && ctx.open({ type: "project-peek", id: nextProject.id })} />
                 </Tooltip>
@@ -199,7 +212,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
         )}
         subHeader={(
           <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as PeekTab)} aria-label="Project sections">
-            <Tab value="summary">Summary</Tab>
+            <Tab value="overview">Overview</Tab>
             <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
             <Tab value="raid">RAID {view.counts.open > 0 && <span className={"gp-tabcount" + (view.counts.alerts > 0 ? " is-bad" : "")}>{view.counts.open}</span>}</Tab>
             <Tab value="spending">Spending {waiting.length > 0 && <span className="gp-tabcount is-due">{waiting.length}</span>}</Tab>
@@ -209,7 +222,10 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
         foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}>
 
         <div className="gp-peek">
-          {tab === "summary" && (
+          {!isAdmin && !isMember && (
+            <p className="gp-muted gp-small gp-peek-ro">View only — you aren't on this project's team.</p>
+          )}
+          {tab === "overview" && (
             <>
               {/* 1. Compact status strip: OpeningCountdown + Schedule & Budget health */}
               <div className="gp-peek-status">
@@ -522,7 +538,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                       {isAdmin && (
                         removingMember === m.id ? (
                           <span className="gp-inline-confirm">
-                            <Button size="small" appearance="primary" onClick={() => { setRemovingMember(undefined); ctx.apply(`${m.name} removed`, unassign(m)); }}>Remove</Button>
+                            <Button size="small" className="gp-btn-danger" onClick={() => { setRemovingMember(undefined); ctx.apply(`${m.name} removed`, unassign(m)); }}>Remove</Button>
                             <Button size="small" appearance="subtle" onClick={() => setRemovingMember(undefined)}>Keep</Button>
                           </span>
                         ) : (
@@ -644,7 +660,7 @@ function PeekPlanTab({ ctx, programme, isAdmin, based, onAddPhase, onBaseline, o
     <div className="gp-peek-tab">
       <div className="gp-peek-bar">
         <EssenceLine items={[
-          { label: "Opening float", value: floatText },
+          { label: "Opening buffer", value: floatText },
           { label: "Baseline", value: baseText },
           { label: "Slipped", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
         ]} />
