@@ -2,25 +2,24 @@
  *  everyone's assignments across projects (Assignments.tsx). Detail is a click away: a row opens its project (or its
  *  gallery) in the record modal, over this page.
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count. Rules: domain/scope.ts. */
-import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+import { Button, Dropdown, Option, OptionGroup, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { dueText, filterAssignments, KIND_LABEL, type Assignment, type AssignmentKind } from "../domain/assignments.ts";
+import { dueText, KIND_LABEL, type Assignment, type AssignmentKind } from "../domain/assignments.ts";
 import { addDays, daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
-import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
+import { rollup, type PortfolioRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
-import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { ISODay } from "../domain/types.ts";
+import { gateName, gateTiming } from "../domain/stageGate.ts";
 import {
-  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, SyncFooter, worstHealth as worst, money, rowActivate, useShowAll
+  BudgetMeter, FindBox, HEALTH_RANK, ProjectHealthPill, SaveErrorBar, ShowAll, SyncFooter, worstHealth as worst, money, rowActivate, useShowAll
 } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
 import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
-import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { GateMark } from "./GateMark.tsx";
 import type { AssignmentsView, PortfolioTab } from "./route.ts";
 import { useAssignments } from "./Assignments.tsx";
 import { myName } from "./Requirements.tsx";
@@ -41,8 +40,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   // reads the whole portfolio: a filter inherited from the roadmap must not quietly hide pending work.
   const r = useMemo(() => rollup(scoped, today), [scoped, today]);
   const w = useMemo(() => rollup(ctx.data, today), [ctx.data, today]);
-  // One table, two views: the projects (default), or the sites with their galleries. Detail lives a click away.
-  const [view, setView] = useState<"projects" | "sites">("projects");
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
   const [search, setSearch] = useState("");
@@ -54,8 +51,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   // The member's tile reads their own open work from the whole portfolio — the same number the Portfolio badge
   // carries, so a roadmap filter never hides it.
   const me = myName(ctx);
-  const myTodoRows = useMemo(() => (me ? filterAssignments(allWork, { status: "todo", owner: { kind: "person", name: me } }) : []), [allWork, me]);
-  const myOverdue = myTodoRows.filter((x) => x.overdue).length;
   // A fiscal year counts each cost by the year it's recorded in, across every project (budgets aren't split by year).
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
@@ -66,22 +61,29 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
     else { setSort(c); setDir(DEFAULT_DIR[c]); }
   };
-  const switchView = (v: "projects" | "sites") => { setView(v); setSort("health"); setDir("asc"); };
   const galleryOf = (id: string) => data.galleries.find((g) => g.id === id)?.name ?? "";
-  const siteOf = (galleryId: string) => data.locations.find((l) => l.id === data.galleries.find((g) => g.id === galleryId)?.locationId)?.name;
+  const siteObjOf = (galleryId: string) => data.locations.find((l) => l.id === data.galleries.find((g) => g.id === galleryId)?.locationId);
+  const siteOf = (galleryId: string) => siteObjOf(galleryId)?.name;
   const projects = r.projects
     .filter((v) => matchesSearch(search, [v.project.name, galleryOf(v.project.galleryId), siteOf(v.project.galleryId)]))
     .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId))));
-  // A site found by name shows all its galleries; otherwise only the galleries that match.
-  const sites = r.sites.map((x) => matchesSearch(search, [x.site.name]) ? x
-    : { ...x, galleries: x.galleries.filter((g) => matchesSearch(search, [g.gallery.name])) })
-    .filter((x) => x.galleries.length)
-    .map((x) => ({ ...x, galleries: [...x.galleries].sort(sorter<GalleryRollup>(sort, dir, (g) => g.gallery.name)) }))
-    .sort(sorter<SiteRollup>(sort, dir, (x) => x.site.name));
-  const searchable = (view === "projects" ? r.projects.length : r.galleries.length) > SEARCH_FROM;
-  const [tableAll, onTableAll] = useShowAll(view, search, scopeParam(scope), sort, dir, ctx.filter);
+  const searchable = r.projects.length > SEARCH_FROM;
+  const [tableAll, onTableAll] = useShowAll(search, scopeParam(scope), sort, dir, ctx.filter);
   const projectPage = pageOf(projects, tableAll, TABLE_PAGE);
-  const sitePage = pageOf(sites, tableAll, TABLE_PAGE);
+  const siteGroups = useMemo(() => {
+    const groups = new Map<string, { key: string; name: string; rows: ProjectRow[]; budget: number; committed: number }>();
+    for (const v of projectPage.shown) {
+      const s = siteObjOf(v.project.galleryId);
+      const key = s?.id ?? "_none";
+      const name = s?.name ?? "Other";
+      const g = groups.get(key) ?? { key, name, rows: [], budget: 0, committed: 0 };
+      g.rows.push(v);
+      g.budget += v.budget.budget;
+      g.committed += v.budget.committed;
+      groups.set(key, g);
+    }
+    return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [projectPage.shown, data.galleries, data.locations]);
   const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
   const pageRef = useRef<HTMLDivElement>(null);
@@ -89,10 +91,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
 
   const [focusOwner, setFocusOwner] = useState<string | undefined>(() => (mine && me ? me : undefined));
   useEffect(() => { if (mine && me) setFocusOwner(me); }, [mine, me]);
-  const jumpToMyCapacity = () => {
-    if (me) setFocusOwner(me);
-    document.getElementById("gp-capacity")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
 
   return (
     <div className="gp-shell-page" ref={pageRef}>
@@ -120,58 +118,76 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
           </div>
         ) : (
           <div className="gp-kpi gp-kpi-money">
-            <span className="gp-kpi-label">Committed of budget</span>
+            <span className="gp-kpi-label">Portfolio budget</span>
             <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
             <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
               pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-            <span className="gp-kpi-sub">{money(t.remaining)} remaining{t.unbudgetedCommitted > 0 ? ` · ${money(t.unbudgetedCommitted)} unbudgeted` : ""} · {scopeLabel(scope)}</span>
+            <span className="gp-kpi-sub">
+              {money(t.spent)} spent · {t.inApproval > 0 ? `${money(t.inApproval)} pending · ` : ""}{money(t.remaining)} left
+            </span>
           </div>
         )}
-        {isAdmin ? (
-          <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap", filter: isFiltered(ctx.filter) ? ctx.filter : undefined })}>
-            <span className="gp-kpi-label">To approve <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
+        {(() => {
+          const onTrack = r.projects.filter((v) => worst(v.schedule, v.budget.health) === "ok").length;
+          const atRisk = r.projects.filter((v) => { const h = worst(v.schedule, v.budget.health); return h === "risk" || h === "off"; }).length;
+          const done = r.projects.filter((v) => worst(v.schedule, v.budget.health) === "done").length;
+          const totalP = Math.max(1, r.projects.length);
+          const raidAlerts = r.projects.reduce((s, v) => s + v.counts.alerts, 0);
+          return (
+            <div className="gp-kpi">
+              <span className="gp-kpi-label">Portfolio health</span>
+              <div className="gp-kpi-healthrow">
+                <span className={"gp-kpi-value" + (atRisk > 0 ? " is-bad" : "")}>{atRisk > 0 ? `${atRisk} at risk` : `${onTrack} on track`}</span>
+                {raidAlerts > 0 && <span className="gp-pill is-bad">{raidAlerts} RAID</span>}
+              </div>
+              <div className="gp-kpi-hbar" aria-hidden="true">
+                {onTrack > 0 && <span className="gp-kpi-hseg is-ok" style={{ width: `${(onTrack / totalP) * 100}%` }} title={`${onTrack} On track`} />}
+                {atRisk > 0 && <span className="gp-kpi-hseg is-bad" style={{ width: `${(atRisk / totalP) * 100}%` }} title={`${atRisk} At risk`} />}
+                {done > 0 && <span className="gp-kpi-hseg is-done" style={{ width: `${(done / totalP) * 100}%` }} title={`${done} Done`} />}
+              </div>
+              <span className="gp-kpi-sub">
+                {[onTrack && `${onTrack} on track`, atRisk && `${atRisk} at risk`, done && `${done} done`].filter(Boolean).join(" · ") || "No projects"}
+              </span>
+            </div>
+          );
+        })()}
+        {needsApprovalRows.length > 0 ? (
+          <button className="gp-kpi" onClick={() => {
+            const first = needsApprovalRows[0];
+            if (first.target.type === "project") ctx.open({ type: "project", id: first.target.id, tab: "spending", item: first.target.item });
+          }}>
+            <span className="gp-kpi-label">Spending approvals <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value">{needsApprovalRows.length}</span>
-            <span className="gp-kpi-sub">{money(needsApprovalAmount)}{filtered ? " · All sites" : ""}</span>
+            <span className="gp-kpi-sub">{money(needsApprovalAmount)} pending · open first</span>
           </button>
         ) : (
-          <button className="gp-kpi" onClick={jumpToMyCapacity}>
-            {/* A member cannot approve: their tile counts their own work and jumps to their capacity row. */}
-            <span className="gp-kpi-label">My to do <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
-            <span className="gp-kpi-value">{myTodoRows.length}</span>
-            <span className="gp-kpi-sub">{myOverdue ? `${myOverdue} overdue` : "Nothing overdue"}{filtered ? " · All sites" : ""}</span>
-          </button>
+          <div className="gp-kpi">
+            <span className="gp-kpi-label">Spending approvals</span>
+            <span className="gp-kpi-value gp-kpi-text">All clear</span>
+            <span className="gp-kpi-sub">No requests pending</span>
+          </div>
         )}
-        <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
-          <span className="gp-kpi-label">Gates in 30 days <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
-          <span className={"gp-kpi-value" + (w.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{w.decisionsSoon}</span>
-          {/* What makes it red, when something does; otherwise how many gates are still to come. */}
-          <span className="gp-kpi-sub">{[
-            w.decisions.filter((d) => d.plan.assessment!.state === "hold").length, w.decisions.filter((d) => d.plan.assessment!.state === "overdue").length
-          ].map((n, i) => (n ? `${n} ${i ? "overdue" : "on hold"}` : "")).filter(Boolean).join(" · ") || `of ${w.decisions.length} to decide`}{filtered ? " · All sites" : ""}</span>
-        </button>
         {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
         {nextOpening ? (
           <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
             <span className="gp-kpi-label">Next opening <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
-            <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}{filtered ? " · All sites" : ""}</span>
+            <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
           </button>
         ) : (
           <div className="gp-kpi">
             <span className="gp-kpi-label">Next opening</span>
             <span className="gp-kpi-value gp-kpi-text">—</span>
-            <span className="gp-kpi-sub">None scheduled{filtered ? " · All sites" : ""}</span>
+            <span className="gp-kpi-sub">None scheduled</span>
           </div>
         )}
       </section>
 
-      <section className="gp-panel gp-panel-flush" aria-label={view === "projects" ? "Projects" : "Sites"}>
+      <section className="gp-panel gp-panel-flush" aria-label="Projects">
         <div className="gp-tabletools">
-          <TabList size="small" selectedValue={view} onTabSelect={(_, d) => switchView(d.value as "projects" | "sites")} aria-label="Show">
-            <Tab value="projects">Projects ({projects.length})</Tab>
-            <Tab value="sites">Sites ({sites.length})</Tab>
-          </TabList>
-          {view === "projects" && projects.length > 0 && (() => {
+          <h2>Projects</h2>
+          <span className="gp-count">{projects.length}</span>
+          {projects.length > 0 && (() => {
             const onTrack = projects.filter((v) => worst(v.schedule, v.budget.health) === "ok").length;
             const atRisk = projects.filter((v) => { const h = worst(v.schedule, v.budget.health); return h === "risk" || h === "off"; }).length;
             const done = projects.filter((v) => worst(v.schedule, v.budget.health) === "done").length;
@@ -184,141 +200,128 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             );
           })()}
           <span className="gp-spacer" />
-          {(searchable || search) && <FindBox label={view === "projects" ? "Find a project" : "Find a site or gallery"} value={search} onChange={setSearch} />}
-          {view === "projects" && projects.length > 0 && (
+          {(searchable || search) && <FindBox label="Find a project, site or gallery" value={search} onChange={setSearch} />}
+          {projects.length > 0 && (
             <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
               const csv = portfolioProjectsCsv(projects, { galleryOf, siteOf: (id) => siteOf(id) ?? "" }, today);
               downloadBytes(new TextEncoder().encode(csv), `exhibitions-portfolio-${scopeParam(scope) ?? "current"}-${today}.csv`, "text/csv;charset=utf-8");
             }}>Export CSV</Button>
           )}
         </div>
-        {view === "projects" ? (
-          <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
-            <TableHeader><TableRow>
-              {head("name", "Project")}
-              {head("gate", "Stage & gate", "gp-col-gate")}
-              {head("budget", "Budget & spending", "gp-col-spend")}
-              {head("health", "Health & attention", "gp-col-health")}
-            </TableRow></TableHeader>
-            <TableBody>
-              {projectPage.shown.map((v) => {
-                const pr = v.project;
-                const b = v.budget;
-                const h = worst(v.schedule, b.health);
-                const commPct = b.budget > 0 ? Math.min(100, (b.committed / b.budget) * 100) : 0;
-                const inAppPct = b.budget > 0 ? Math.min(100 - commPct, (b.inApproval / b.budget) * 100) : 0;
-                const spentPct = b.budget > 0 ? Math.min(100, (b.spent / b.budget) * 100) : 0;
-                const site = siteOf(pr.galleryId);
-                const gal = shortName(galleryOf(pr.galleryId));
-                const place = [site, gal].filter(Boolean).join(" · ") || "—";
-                const drivers = [
-                  v.schedule === "off" || v.schedule === "risk" ? "Schedule behind" : undefined,
-                  b.health === "off" || b.health === "risk" ? "Over budget" : undefined,
-                  v.counts.alerts > 0 ? `${v.counts.alerts} RAID ${v.counts.alerts === 1 ? "alert" : "alerts"}` : undefined,
-                  b.inApproval > 0 ? `${money(b.inApproval)} pending` : undefined,
-                ].filter(Boolean).join(" · ");
-                const cg = v.programme.currentGate;
-                const cga = cg?.assessment;
-                const cgt = cg?.gate && cga ? gateTiming(cg, ctx.today, v.programme) : undefined;
-                const gName = cg?.gate ? gateName(cg.gate) : undefined;
-                const gateSub = cg?.gate && cga
-                  ? [
-                      cgt ? (cga.state === "hold" ? `On hold ${cgt.short}` : cgt.short) : undefined,
-                      cg.phase.name && gName && !gName.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? cg.phase.name : undefined,
-                      cga.total ? `${cga.met + cga.waived}/${cga.total} deliverables` : undefined,
-                    ].filter(Boolean).join(" · ")
-                  : "Ready for opening";
-                return (
-                  <TableRow key={pr.id} className={`gp-row-link gp-proj-row is-health-${h}`} tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
-                    <TableCell>
-                      <span className="gp-cell-main">{pr.name}</span>
-                      <span className="gp-cell-sub">{place}</span>
-                    </TableCell>
-                    <TableCell>
-                      {cg?.gate && cga ? (
-                        <div className="gp-proj-stage">
-                          <span className="gp-gatecell">
-                            <GateMark state={cga.state} readiness={cga.readiness} size={14} />
-                            <span className="gp-gatecell-name">{gName}</span>
-                          </span>
-                          <span className={"gp-cell-sub" + (cga.state === "hold" || cga.state === "overdue" ? " is-overdue" : "")}>{gateSub}</span>
-                        </div>
-                      ) : (
-                        <>
-                          <span className="gp-muted">All passed</span>
-                          <span className="gp-cell-sub">{gateSub}</span>
-                        </>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {b.budget > 0 ? (
-                        <div className="gp-proj-spend">
-                          <div className="gp-proj-spendtop">
-                            <span><b>{money(b.committed)}</b> <span className="gp-muted">of {money(b.budget)}</span></span>
-                            <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
-                              {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
-                            </span>
-                          </div>
-                          <BudgetMeter ariaLabel={`${money(b.committed)} committed of ${money(b.budget)}, ${money(b.spent)} spent`}
-                            pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
-                          <div className="gp-proj-spendsub">
-                            <span>{money(b.spent)} spent</span>
-                            {b.inApproval > 0 && <span> · {money(b.inApproval)} pending</span>}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="gp-muted">{b.committed > 0 ? `${money(b.committed)} committed (no budget)` : "No budget set"}</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="gp-proj-health">
-                        <ProjectHealthPill view={v} />
-                        {drivers && <span className="gp-proj-why">{drivers}</span>}
+        <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
+          <TableHeader><TableRow>
+            {head("name", "Project")}
+            {head("gate", "Stage & gate", "gp-col-gate")}
+            {head("budget", "Budget & spending", "gp-col-spend")}
+            {head("health", "Health & attention", "gp-col-health")}
+          </TableRow></TableHeader>
+          <TableBody>
+            {siteGroups.map((grp) => (
+              <Fragment key={grp.key}>
+                {siteGroups.length > 1 && (
+                  <TableRow className="gp-proj-sitehead">
+                    <TableCell colSpan={4}>
+                      <div className="gp-proj-sitebar">
+                        <span className="gp-proj-sitename">{grp.name}</span>
+                        <span className="gp-proj-sitemeta">
+                          {grp.rows.length} {grp.rows.length === 1 ? "project" : "projects"}
+                          {grp.budget > 0 && ` · ${money(grp.committed)} of ${money(grp.budget)}`}
+                        </span>
                       </div>
                     </TableCell>
                   </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        ) : (
-          <Table size="small" aria-label="Sites and their galleries" className="gp-table gp-table-flat">
-            <TableHeader><TableRow>
-              {head("name", "Site / gallery")}
-              {head("gate", "Upcoming gate", "gp-col-gate gp-wide-only")}
-              {head("opening", "Opens", "gp-col-m")}
-              {head("budget", "Budget", "gp-col-s gp-num")}
-              {head("committed", "Committed", "gp-col-s gp-num")}
-              {head("remaining", "Remaining", "gp-col-s gp-num")}
-              {head("health", "Health", "gp-col-s")}
-            </TableRow></TableHeader>
-            <TableBody>
-              {sitePage.shown.map((x) => (
-                <Fragment key={x.site.id}>
-                  <GroupRow g={x} ctx={ctx} name={x.site.name} site
-                    onGo={() => ctx.go({ view: "roadmap", filter: { site: x.site.id } })} />
-                  {x.galleries.map((g) => (
-                    <GroupRow key={g.gallery.id} g={g} ctx={ctx} name={shortName(g.gallery.name)}
-                      onGo={() => ctx.open({ type: "gallery", id: g.gallery.id })} />
-                  ))}
-                </Fragment>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+                )}
+                {grp.rows.map((v) => {
+                  const pr = v.project;
+                  const b = v.budget;
+                  const h = worst(v.schedule, b.health);
+                  const commPct = b.budget > 0 ? Math.min(100, (b.committed / b.budget) * 100) : 0;
+                  const inAppPct = b.budget > 0 ? Math.min(100 - commPct, (b.inApproval / b.budget) * 100) : 0;
+                  const spentPct = b.budget > 0 ? Math.min(100, (b.spent / b.budget) * 100) : 0;
+                  const gal = shortName(galleryOf(pr.galleryId)) || "—";
+                  const drivers = [
+                    v.schedule === "off" || v.schedule === "risk" ? "Schedule behind" : undefined,
+                    b.health === "off" || b.health === "risk" ? "Over budget" : undefined,
+                    v.counts.alerts > 0 ? `${v.counts.alerts} RAID ${v.counts.alerts === 1 ? "alert" : "alerts"}` : undefined,
+                    b.inApproval > 0 ? `${money(b.inApproval)} pending` : undefined,
+                  ].filter(Boolean).join(" · ");
+                  const cg = v.programme.currentGate;
+                  const cga = cg?.assessment;
+                  const cgt = cg?.gate && cga ? gateTiming(cg, ctx.today, v.programme) : undefined;
+                  const gName = cg?.gate ? gateName(cg.gate) : undefined;
+                  const gateSub = cg?.gate && cga
+                    ? [
+                        cgt ? (cga.state === "hold" ? `On hold ${cgt.short}` : cgt.short) : undefined,
+                        cg.phase.name && gName && !gName.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? cg.phase.name : undefined,
+                        cga.total ? `${cga.met + cga.waived}/${cga.total} deliverables` : undefined,
+                      ].filter(Boolean).join(" · ")
+                    : "Ready for opening";
+                  return (
+                    <TableRow key={pr.id} className={`gp-row-link gp-proj-row is-health-${h}`} tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
+                      <TableCell>
+                        <span className="gp-cell-main">{pr.name}</span>
+                        <span className="gp-cell-sub">{gal}</span>
+                      </TableCell>
+                      <TableCell>
+                        {cg?.gate && cga ? (
+                          <div className="gp-proj-stage">
+                            <span className="gp-gatecell">
+                              <GateMark state={cga.state} readiness={cga.readiness} size={14} />
+                              <span className="gp-gatecell-name">{gName}</span>
+                            </span>
+                            <span className={"gp-cell-sub" + (cga.state === "hold" || cga.state === "overdue" ? " is-overdue" : "")}>{gateSub}</span>
+                          </div>
+                        ) : (
+                          <>
+                            <span className="gp-muted">All passed</span>
+                            <span className="gp-cell-sub">{gateSub}</span>
+                          </>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {b.budget > 0 ? (
+                          <div className="gp-proj-spend">
+                            <div className="gp-proj-spendtop">
+                              <span><b>{money(b.committed)}</b> <span className="gp-muted">of {money(b.budget)}</span></span>
+                              <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
+                                {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
+                              </span>
+                            </div>
+                            <BudgetMeter ariaLabel={`${money(b.committed)} committed of ${money(b.budget)}, ${money(b.spent)} spent`}
+                              pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
+                            <div className="gp-proj-spendsub">
+                              <span>{money(b.spent)} spent</span>
+                              {b.inApproval > 0 && <span> · {money(b.inApproval)} pending</span>}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="gp-muted">{b.committed > 0 ? `${money(b.committed)} committed (no budget)` : "No budget set"}</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="gp-proj-health">
+                          <ProjectHealthPill view={v} />
+                          {drivers && <span className="gp-proj-why">{drivers}</span>}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </Fragment>
+            ))}
+          </TableBody>
+        </Table>
         {/* Each empty names its own state and the way out: the search, the scope, or the filter. */}
-        {(view === "projects" ? projects : sites).length === 0 && (
+        {projects.length === 0 && (
           <p className="gp-empty">
-            {search ? `No ${view === "projects" ? "projects" : "sites or galleries"} match this search.`
+            {search ? "No projects match this search."
               : scope.kind === "fy" ? `No projects run in ${scopeLabel(scope)}.`
               : scope.kind === "current" && data.projects.some(isFinished) ? "Every current project is finished — switch the scope to All projects."
-              : filtered ? `No ${view === "projects" ? "projects" : "sites or galleries"} match these filters.`
-              : view === "projects" ? "No projects yet." : "No sites or galleries yet."}
+              : filtered ? "No projects match these filters."
+              : "No projects yet."}
           </p>
         )}
-        {view === "projects"
-          ? <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
-          : <ShowAll more={sitePage.more} total={sites.length} onShow={onTableAll} />}
+        <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
       </section>
 
       <TeamWorkload ctx={ctx} list={work} expandedOwner={focusOwner} onToggleOwner={(name) => setFocusOwner((cur) => (cur === name ? undefined : name))} />
@@ -553,49 +556,6 @@ function ScopePicker({ scope, onChange, years }: { scope: PortfolioScope; onChan
   );
 }
 
-/** A site, or a gallery under it: either aggregates its projects. */
-function GroupRow({ g, ctx, name, site, onGo }: { g: Omit<GalleryRollup, "gallery">; ctx: Ctx; name: string; site?: boolean; onGo(): void }) {
-  // The group aggregates its projects: the next gate due and the earliest opening are what a committee reads.
-  const gates = g.projects.map((p) => ({ plan: p.programme.currentGate, project: p }))
-    .filter((x) => x.plan?.gate && x.plan.assessment);
-  gates.sort((a, b) => (a.plan!.gate!.due ?? "9999").localeCompare(b.plan!.gate!.due ?? "9999"));
-  const next = gates[0]?.plan;
-  const opens = g.projects.filter((p) => p.programme.opening)
-    .sort((x, y) => x.programme.opening!.date.localeCompare(y.programme.opening!.date));
-  const o = opens[0]?.programme.opening;
-  const left = g.budget.budget - g.budget.committed;
-  return (
-    <TableRow className={"gp-row-link" + (site ? " gp-site-row" : " gp-gallery-row")} tabIndex={0} onClick={onGo} onKeyDown={rowActivate(onGo)}>
-      <TableCell>
-        <span className="gp-cell-main gp-nowrap">{name}</span>
-        <span className="gp-cell-sub gp-narrow-only"><GateCell plan={next} programme={gates[0]?.project.programme} today={ctx.today} /></span>
-      </TableCell>
-      <TableCell className="gp-nowrap gp-wide-only">
-        <GateCell plan={next} programme={gates[0]?.project.programme} today={ctx.today} />
-      </TableCell>
-      <TableCell className="gp-nowrap">{o ? fmtDay(o.date, true) : <span className="gp-muted">—</span>}</TableCell>
-      <TableCell className="gp-num">{money(g.budget.budget)}</TableCell>
-      <TableCell className="gp-num">{money(g.budget.committed)}</TableCell>
-      <TableCell className={"gp-num" + (left < 0 ? " gp-cell-bad" : "")}>{money(left)}</TableCell>
-      <TableCell><HealthPill health={g.health} /></TableCell>
-    </TableRow>
-  );
-}
-
-/** The gate a project (or group) waits on: its mark, its name and when, in its state's colour when it holds the work. */
-function GateCell({ plan, programme, today }: { plan?: PhasePlan; programme?: Programme; today: ISODay }) {
-  const a = plan?.assessment;
-  if (!plan?.gate || !a || !programme) return <span className="gp-muted">All passed</span>;
-  const t = gateTiming(plan, today, programme)!;
-  return (
-    <span className={"gp-gatecell is-" + a.state} title={`${GATE_STATE_LABEL[a.state]} · ${t.short}`}>
-      <GateMark state={a.state} readiness={a.readiness} size={14} />
-      <span className="gp-gatecell-name">{gateName(plan.gate)}</span>
-      <span className="gp-gatecell-when">{t.short}</span>
-    </span>
-  );
-}
-
 /** A column heading that sorts the table it heads; state shows through a Fluent 2 sort icon and aria-sort. */
 function SortHead({ col, sort, dir, onSort, children, className }: { col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode; className?: string }) {
   const active = sort === col;
@@ -629,27 +589,6 @@ function projectSorter(s: Sort, dir: Dir, galleryName: (v: ProjectRow) => string
     if (s === "remaining") return flip(a.budget.remaining - b.budget.remaining) || a.project.name.localeCompare(b.project.name);
     if (s === "raid") return flip(a.counts.alerts - b.counts.alerts || a.counts.open - b.counts.open) || a.project.name.localeCompare(b.project.name);
     return flip(health(a) - health(b)) || opening(a).localeCompare(opening(b)) || a.project.name.localeCompare(b.project.name);
-  };
-}
-
-function sorter<T extends Omit<GalleryRollup, "gallery">>(s: Sort, dir: Dir, nameOf: (g: T) => string) {
-  const flip = (v: number) => (dir === "asc" ? v : -v);
-  const nextDue = (g: T) => {
-    const dues = g.projects.map((p) => p.programme.currentGate?.gate?.due).filter((d): d is string => !!d);
-    return dues.sort()[0] ?? "9999";
-  };
-  const opening = (g: T) => g.projects.map((p) => p.project.opening).filter((d): d is string => !!d).sort()[0] ?? "9999";
-  return (a: T, b: T) => {
-    if (s === "name") return flip(nameOf(a).localeCompare(nameOf(b))) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
-    if (s === "opening") return flip(opening(a).localeCompare(opening(b))) || HEALTH_RANK[a.health] - HEALTH_RANK[b.health];
-    if (s === "budget") return flip(a.budget.budget - b.budget.budget) || nameOf(a).localeCompare(nameOf(b));
-    if (s === "committed") return flip(a.budget.committed - b.budget.committed) || nameOf(a).localeCompare(nameOf(b));
-    if (s === "remaining") return flip((a.budget.budget - a.budget.committed) - (b.budget.budget - b.budget.committed)) || nameOf(a).localeCompare(nameOf(b));
-    if (s === "gate") return flip(nextDue(a).localeCompare(nextDue(b))) || nameOf(a).localeCompare(nameOf(b));
-    if (s === "raid") return flip(a.raidAlerts - b.raidAlerts || a.openRaid - b.openRaid) || nameOf(a).localeCompare(nameOf(b));
-    // Health: attention first ascending; a due gate then name settle ties in both directions.
-    const rank = flip(HEALTH_RANK[a.health] - HEALTH_RANK[b.health]);
-    return rank || nextDue(a).localeCompare(nextDue(b)) || nameOf(a).localeCompare(nameOf(b));
   };
 }
 

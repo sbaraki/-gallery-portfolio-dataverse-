@@ -1182,6 +1182,22 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-proj-health { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .gp-proj-why { font-size: 11px; line-height: 14px; color: var(--gp-text2); }
 .gp-proj-pulse { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-kpi-healthrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gp-kpi-hbar {
+  display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px;
+  background: var(--gp-band); margin: 4px 0 2px;
+}
+.gp-kpi-hseg { height: 100%; border-radius: 999px; }
+.gp-kpi-hseg.is-ok { background: var(--gp-ok); }
+.gp-kpi-hseg.is-bad { background: var(--gp-bad); }
+.gp-kpi-hseg.is-done { background: var(--gp-done); }
+.gp-proj-sitehead > td {
+  background: var(--gp-canvas); padding-block: 6px !important;
+  border-top: 1px solid var(--gp-line-soft); border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-proj-sitebar { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.gp-proj-sitename { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gp-text2); }
+.gp-proj-sitemeta { font-size: 11px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
 .gp-table-flat .fui-TableCell { overflow: hidden; text-overflow: ellipsis; }
 .gp-table-flat .gp-cell-main { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* Narrower, the project column goes first (its name is on the record a row opens); on a phone, the assignee too. Header
