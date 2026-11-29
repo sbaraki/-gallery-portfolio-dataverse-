@@ -2022,6 +2022,10 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 }
 .gp-row-signal:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-tl.is-compact .gp-row-signals { display: none; }
+@media (max-width: 720px) {
+  .gp-row-signals { display: none; }
+  .gp-strip-head { flex-wrap: wrap; }
+}
 
 /* Distilled Project Inspector Drawer */
 .gp-peek { display: flex; flex-direction: column; gap: 14px; }
@@ -2034,6 +2038,7 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-peek-spendrow { align-items: center; }
 .gp-peek-rowacts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 .gp-peek-quickacts { display: inline-flex; align-items: center; gap: 4px; }
+.gp-peek-meter { display: flex; flex-direction: column; gap: 6px; }
 .gp-figs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 560px) { .gp-figs-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 

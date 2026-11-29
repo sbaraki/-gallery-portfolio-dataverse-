@@ -4,7 +4,7 @@
  * No network beyond 127.0.0.1; closes itself. Each check names the thing it protects. */
 
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -54,6 +54,34 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     const rows = await page.locator("[role=row]").count();
     check(rows > 10, `roadmap grid renders (${rows} rows)`);
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
+    await shot(page, "roadmap-1440");
+
+    // 1b. Project Inspector on Roadmap: clicking a project row opens InspectorDrawer over the visible Roadmap, then escalates.
+    await page.locator(".gp-row-project .gp-namebtn").first().click();
+    const peekDialog = page.getByRole("dialog").first();
+    await peekDialog.waitFor({ state: "visible", timeout: 10000 });
+    await page.waitForTimeout(350);
+    check(await page.locator(".gp-tl[role=grid]").isVisible(), "roadmap grid remains visible behind ProjectInspector");
+    check(await peekDialog.getByRole("button", { name: "Open full workspace" }).isVisible(), "ProjectInspector offers Open full workspace");
+    await shot(page, "project-inspector-1440");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "project-inspector-390");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await peekDialog.getByRole("button", { name: "Open full workspace" }).click();
+    await page.getByRole("navigation", { name: "Breadcrumb" }).waitFor({ timeout: 15000 });
+    check(await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible(), "Open full workspace escalates to ProjectWorkspace");
+
+    // 1c. Command Palette (Ctrl/Meta+K): search and navigate.
+    await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    await page.keyboard.press("Control+k");
+    const palInput = page.getByLabel("Search projects, gates, galleries, or actions");
+    await palInput.waitFor({ state: "visible", timeout: 10000 });
+    await palInput.fill("Gallery 408");
+    await palInput.press("Enter");
+    await page.waitForTimeout(300);
+    check(await page.getByRole("dialog").first().isVisible().catch(() => false) || await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible().catch(() => false),
+      "Command Palette navigates to the selected record");
 
     // 2. A project opens from a deep link: full-page workspace with breadcrumb and tabs (no modal-ception).
     await page.goto(`${BASE}/?project=prj-408`, { waitUntil: "networkidle" });
@@ -84,6 +112,15 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
     await page.waitForLoadState("networkidle");
     check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
+    // 4b. CSV export on Portfolio produces a non-empty download.
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 10000 }),
+      page.getByRole("button", { name: "Export CSV" }).click()
+    ]);
+    const csvPath = await download.path();
+    const csvText = csvPath ? readFileSync(csvPath, "utf8") : "";
+    check(download.suggestedFilename().endsWith(".csv") && csvText.includes("Project,Site,Gallery"),
+      `portfolio CSV export downloads non-empty CSV (${download.suggestedFilename()})`);
     await page.getByRole("tab", { name: /Assignments/ }).click();
     await page.waitForURL(/#\/portfolio\/assignments/, { timeout: 10000 });
     await page.getByRole("table", { name: "Assignments" }).waitFor({ state: "visible", timeout: 10000 });
@@ -122,6 +159,25 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     // A phone-width shot: the grid scrolls horizontally inside the page.
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "expense-grid-390");
+
+    // 5b. Member role boundaries (?role=member): scope indicator, New project hidden, assigned vs unassigned RAID editing.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check(await page.getByText(/Member · \d+ project/).isVisible(), "member view renders accurate assigned project scope indicator");
+    check((await page.getByRole("button", { name: "New project" }).count()) === 0, "member view hides New project button");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "roadmap-390");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    // Assigned project (prj-408 for Sana Iqbal): RAID editing is available.
+    await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
+    await page.getByRole("table", { name: "RAID log" }).waitFor({ timeout: 15000 });
+    check(await page.getByRole("button", { name: "Add RAID item" }).isVisible(), "member can edit RAID on an assigned project");
+    // Unassigned project (prj-sga for Sana Iqbal): RAID editing is blocked.
+    await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
+    await page.getByRole("table", { name: "RAID log" }).waitFor({ timeout: 15000 });
+    check((await page.getByRole("button", { name: "Add RAID item" }).count()) === 0, "member cannot edit RAID on an unassigned project");
+
     // 6. Nothing threw while the app ran.
     check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));
   } finally {

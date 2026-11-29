@@ -210,7 +210,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                 </div>
               )}
             </header>
-            <div className="gp-budgetstrip-meter">
+            <div className="gp-peek-meter">
               <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
               {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}
             </div>
