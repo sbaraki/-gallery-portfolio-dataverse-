@@ -441,7 +441,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-lane .gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
-.gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; display: flex; align-items: center;
+.gp-seg-run { top: 16px; height: 20px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center;
   background: var(--gp-run); color: var(--gp-on-solid); box-shadow: 0 1px 2px color-mix(in srgb, var(--gp-run) 45%, transparent); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
@@ -533,7 +533,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* The public run: taller than a phase bar, a solid violet pill with the name in white and a soft lift, so it is the
    unmistakable end point of the plan (phases are flat 16px bars with square-ish ends). */
 .gp-run {
-  position: absolute; top: 12px; height: 22px; border-radius: 11px; background: var(--gp-run); box-sizing: border-box;
+  position: absolute; top: 8px; height: 20px; border-radius: 10px; background: var(--gp-run); box-sizing: border-box;
   color: var(--gp-on-solid); font-size: 12px; font-weight: 600; letter-spacing: .01em; display: flex; align-items: center; padding: 0 10px; overflow: hidden;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 50%, transparent);
 }
@@ -541,11 +541,11 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* The run is keyboard-reachable (its dates are some projects' only closing record), so it needs its focus ring. */
 .gp-run:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 /* Opening before the work is ready: the run's first days struck in red hatching (the locked bar's stripes, in the
-   danger colour) up to the forecast ready date, the date above. */
-.gp-run-gap { position: absolute; top: 12px; height: 22px; border-radius: 11px 0 0 11px; z-index: 1; pointer-events: none;
+   danger colour) up to the forecast ready date, the label tucked cleanly below the bar inside the row. */
+.gp-run-gap { position: absolute; top: 8px; height: 20px; border-radius: 10px 0 0 10px; z-index: 1; pointer-events: none;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-bad) 55%, transparent) 0 2px, transparent 2px 6px), var(--gp-surface);
   box-shadow: inset 0 0 0 1.5px var(--gp-bad); }
-.gp-run-gap-label { position: absolute; bottom: 100%; left: 0; margin-bottom: 1px; font-size: 12px; line-height: 14px; font-weight: 600;
+.gp-run-gap-label { position: absolute; top: calc(100% + 2px); left: 2px; font-size: 11px; line-height: 12px; font-weight: 600;
   color: var(--gp-bad); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
 /* The viewer's empty work list: an orientation (their projects, what shows up here), not a dead end. */
@@ -1070,14 +1070,15 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 /* Milestones inside a phase: the name as a checkbox label, assignee, date. */
 .gp-plan-ms { margin-left: 34px; display: flex; flex-direction: column; gap: 2px; }
 .gp-plan-ms ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
-.gp-plan-ms li { display: flex; align-items: center; gap: 6px; min-height: 28px; max-width: 760px; }
+.gp-plan-ms li { display: flex; align-items: center; gap: 8px; min-height: 30px; width: 100%; }
 .gp-plan-ms li:hover .gp-crit-tools, .gp-plan-ms li:focus-within .gp-crit-tools { opacity: 1; }
 /* The assignee sits on the milestone's line, centred like the check, date and tools (it rode high at flex-start). */
 .gp-plan-ms li > .gp-assign.fui-Button, .gp-plan-ms li > .gp-assign.is-ro { align-self: center; }
 
 .gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
-.gp-ms-check { flex: 1; min-width: 0; }
-.gp-ms-date { flex: none; min-width: 56px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gp-ms-check { flex: 1 1 0%; min-width: 0; }
+.gp-ms-check.fui-Checkbox { width: 100%; }
+.gp-ms-date { flex: none; min-width: 64px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-ms-date.is-late { color: var(--gp-bad); font-weight: 600; }
 .gp-ms-ro { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; font-size: 14px; color: var(--gp-text); }
 .gp-ms-ro > svg { flex: none; color: var(--gp-muted); }
@@ -1132,9 +1133,9 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 }
 .gp-draw-band span { position: absolute; left: calc(100% + 6px); font-size: 12px; font-weight: 600; color: var(--gp-text); white-space: nowrap; }
 .gp-drawing, .gp-drawing * { cursor: crosshair !important; user-select: none; }
-/* The run on a collapsed project carries the project's name. */
-.gp-seg-run { overflow: hidden; display: flex; align-items: center; }
-.gp-seg-name { padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The run on a collapsed project carries the project's name, sticky at the left viewport edge when bar starts off-screen. */
+.gp-seg-run { overflow: clip; display: flex; align-items: center; }
+.gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 12px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
 
 /* Settings: a template's phases open on demand. */
@@ -1157,9 +1158,21 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
   .gp-table-flat th:first-child { width: 170px; }
 }
 .gp-table-flat .gp-col-l { width: 170px; }
-.gp-table-flat .gp-col-m { width: 72px; }
-.gp-table-flat .gp-col-s { width: 84px; }
-.gp-table-flat .gp-col-gate { width: 320px; } /* room for the gate's name and when, unclipped */
+.gp-table-flat .gp-col-m { width: 76px; }
+.gp-table-flat .gp-col-s { width: 88px; }
+.gp-table-flat .gp-col-gate { width: 230px; } /* room for the gate's name and when, unclipped */
+.gp-table-flat.gp-table-proj { table-layout: auto; }
+.gp-table-flat.gp-table-proj th:first-child { min-width: 210px; }
+.gp-table-flat.gp-table-proj .fui-TableCell { height: auto; padding-block: 9px; }
+.gp-proj-row.is-health-off > td:first-child { box-shadow: inset 3px 0 0 var(--gp-bad); }
+.gp-proj-row.is-health-risk > td:first-child { box-shadow: inset 3px 0 0 var(--gp-warn-strong); }
+.gp-proj-row.is-health-ok > td:first-child { box-shadow: inset 3px 0 0 var(--gp-ok); }
+.gp-proj-row.is-health-done > td:first-child { box-shadow: inset 3px 0 0 var(--gp-done); }
+.gp-proj-meter { margin-top: 4px; width: 76px; margin-left: auto; }
+.gp-proj-meter .gp-meter { height: 4px; }
+.gp-proj-health { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.gp-proj-why { font-size: 11px; line-height: 14px; color: var(--gp-muted); }
+.gp-proj-pulse { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gp-table-flat .fui-TableCell { overflow: hidden; text-overflow: ellipsis; }
 .gp-table-flat .gp-cell-main { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* Narrower, the project column goes first (its name is on the record a row opens); on a phone, the assignee too. Header

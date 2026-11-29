@@ -133,10 +133,10 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
-    const capacityPanel = page.getByRole("region", { name: "Team capacity" });
+    const capacityPanel = page.getByRole("region", { name: "Assignments" });
     await capacityPanel.waitFor({ state: "visible", timeout: 10000 });
     check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
-    check(await capacityPanel.isVisible(), "Portfolio overview renders Team capacity chart");
+    check(await capacityPanel.isVisible(), "Portfolio overview renders Assignments chart");
 
     // 4b. CSV export on Portfolio produces a non-empty download.
     const [download] = await Promise.all([

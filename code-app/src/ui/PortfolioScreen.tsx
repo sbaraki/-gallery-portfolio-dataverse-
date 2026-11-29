@@ -171,6 +171,18 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             <Tab value="projects">Projects ({projects.length})</Tab>
             <Tab value="sites">Sites ({sites.length})</Tab>
           </TabList>
+          {view === "projects" && projects.length > 0 && (() => {
+            const onTrack = projects.filter((v) => worst(v.schedule, v.budget.health) === "ok").length;
+            const atRisk = projects.filter((v) => { const h = worst(v.schedule, v.budget.health); return h === "risk" || h === "off"; }).length;
+            const done = projects.filter((v) => worst(v.schedule, v.budget.health) === "done").length;
+            return (
+              <div className="gp-proj-pulse" aria-label="Portfolio health summary">
+                {onTrack > 0 && <span className="gp-pill is-ok">{onTrack} On track</span>}
+                {atRisk > 0 && <span className="gp-pill is-bad">{atRisk} At risk</span>}
+                {done > 0 && <span className="gp-pill is-neutral">{done} Done</span>}
+              </div>
+            );
+          })()}
           <span className="gp-spacer" />
           {(searchable || search) && <FindBox label={view === "projects" ? "Find a project" : "Find a site or gallery"} value={search} onChange={setSearch} />}
           {view === "projects" && projects.length > 0 && (
@@ -181,7 +193,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
           )}
         </div>
         {view === "projects" ? (
-          <Table size="small" aria-label="Projects" className="gp-table gp-table-flat">
+          <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
             <TableHeader><TableRow>
               {head("name", "Project")}
               {head("gate", "Upcoming gate", "gp-col-gate gp-wide-only")}
@@ -196,10 +208,19 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
               {projectPage.shown.map((v) => {
                 const pr = v.project;
                 const b = v.budget;
+                const h = worst(v.schedule, b.health);
+                const commPct = b.budget > 0 ? Math.min(100, (b.committed / b.budget) * 100) : 0;
+                const inAppPct = b.budget > 0 ? Math.min(100 - commPct, (b.inApproval / b.budget) * 100) : 0;
+                const spentPct = b.budget > 0 ? Math.min(100, (b.spent / b.budget) * 100) : 0;
+                const why = [
+                  v.schedule === "off" || v.schedule === "risk" ? "Schedule" : undefined,
+                  b.health === "off" || b.health === "risk" ? "Budget" : undefined,
+                  v.counts.alerts > 0 ? `${v.counts.alerts} RAID` : undefined,
+                ].filter(Boolean).join(" · ");
                 return (
-                  <TableRow key={pr.id} className="gp-row-link" tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
+                  <TableRow key={pr.id} className={`gp-row-link gp-proj-row is-health-${h}`} tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
                     <TableCell>
-                      <span className="gp-cell-main gp-nowrap">{pr.name}</span>
+                      <span className="gp-cell-main">{pr.name}</span>
                       {/* Narrower, the gate column folds in here, in place of the gallery. */}
                       <span className="gp-cell-sub gp-wide-only">{shortName(galleryOf(pr.galleryId)) || "—"}</span>
                       <span className="gp-cell-sub gp-narrow-only"><GateCell plan={v.programme.currentGate} programme={v.programme} today={ctx.today} /></span>
@@ -207,11 +228,21 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
                     <TableCell className="gp-nowrap gp-wide-only"><GateCell plan={v.programme.currentGate} programme={v.programme} today={ctx.today} /></TableCell>
                     <TableCell className="gp-nowrap">{pr.opening ? fmtDay(pr.opening, true) : <span className="gp-muted">—</span>}</TableCell>
                     <TableCell className="gp-num">{b.budget ? money(b.budget) : <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell className="gp-num">{money(b.committed)}</TableCell>
+                    <TableCell className="gp-num">
+                      <span>{money(b.committed)}</span>
+                      {b.budget > 0 && (
+                        <div className="gp-proj-meter" aria-hidden="true">
+                          <BudgetMeter ariaLabel="" pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell className="gp-num">{money(b.spent)}</TableCell>
                     <TableCell className={"gp-num" + (b.remaining < 0 ? " gp-cell-bad" : "")}>{b.budget ? money(b.remaining) : <span className="gp-muted">—</span>}</TableCell>
                     <TableCell>
-                      <ProjectHealthPill view={v} />
+                      <div className="gp-proj-health">
+                        <ProjectHealthPill view={v} />
+                        {(h === "risk" || h === "off") && why && <span className="gp-proj-why">{why}</span>}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -329,9 +360,9 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
   };
 
   return (
-    <section id="gp-capacity" className="gp-panel gp-capacity" aria-label="Team capacity">
+    <section id="gp-capacity" className="gp-panel gp-capacity" aria-label="Assignments">
       <header className="gp-capacity-head">
-        <h2>Team capacity</h2>
+        <h2>Assignments</h2>
         <span className="gp-count">{activeCount} of {rows.length} active</span>
         <span className="gp-spacer" />
         <div className="gp-capacity-legend" aria-hidden="true">
