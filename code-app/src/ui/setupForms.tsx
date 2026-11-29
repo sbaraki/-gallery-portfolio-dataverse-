@@ -5,7 +5,7 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
   MessageBarBody, Option, OptionGroup, Textarea
 } from "@fluentui/react-components";
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { DEFAULT_SITE_COLOUR, SITE_COLOURS } from "../domain/brand.ts";
 import { tempId } from "../data/store.ts";
 import {
@@ -358,7 +358,8 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       {/* One click sets both days: the start is the day picked or the first free one after the previous gate. */}
-      <Field label="Duration" hint={start && end ? fmtRange(start, end) : "Sets the start and end above; the days can still be picked by hand."}>
+      <div className="gp-field-group">
+        <span className="gp-field-label">Duration</span>
         <div className="gp-chiprow" role="group" aria-label="Phase duration">
           {DURATION_PRESETS.map((p) => {
             const on = !!start && !!end && end === durationEnd(start, p);
@@ -372,7 +373,8 @@ export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Pr
             );
           })}
         </div>
-      </Field>
+        <span className="gp-field-hint">{start && end ? fmtRange(start, end) : "Sets the start and end above; the days can still be picked by hand."}</span>
+      </div>
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
@@ -416,6 +418,9 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
         <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       </div>
+      {((plan.forecastStart && plan.forecastStart !== ph.start) || (plan.forecastEnd && plan.forecastEnd !== ph.end)) && !datesChanged && (
+        <p className="gp-small gp-muted">Currently forecast {fmtRange(plan.forecastStart, plan.forecastEnd)} (planned dates are shown above).</p>
+      )}
       {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((s) => <div key={s}>{s}</div>)}</MessageBarBody></MessageBar>}
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || datesChanged || status !== ph.status} />
       {save.failed && <SaveRefusedNote />}
@@ -482,6 +487,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
   useReturnFocus();
   const out = saveLocation(location, { name, code, color }, ctx.data, tempId);
   const save = useFormSave(onCancel);
+  const colorId = useId();
   const dirty = name !== (location?.name ?? "") || code !== (location?.code ?? "") || color !== (location?.color ?? DEFAULT_SITE_COLOUR);
   return (
     <FormModal title={location ? "Edit site" : "New site"} onCancel={onCancel} dirty={dirty} busy={save.saving}
@@ -495,11 +501,11 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two is-code-first">
         <Field label="Site code"><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
-        <Field label="Colour">
+        <Field label={{ children: "Colour", htmlFor: colorId }}>
           <div className="gp-colorstack">
             <div className="gp-colorfield">
-              <input type="color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_SITE_COLOUR} onChange={(e) => setColor(e.target.value)} aria-label="Pick a colour" />
-              <Input value={color} onChange={(_, d) => setColor(d.value)} aria-label="Colour hex" />
+              <input type="color" name="site-color" value={/^#[0-9a-f]{6}$/i.test(color) ? color : DEFAULT_SITE_COLOUR} onChange={(e) => setColor(e.target.value)} aria-label="Pick a colour" />
+              <Input id={colorId} name="site-color-hex" value={color} onChange={(_, d) => setColor(d.value)} aria-label="Colour hex" />
             </div>
             {/* The museum's palette, one click each; the picker still takes any colour. */}
             <div className="gp-swatches" role="group" aria-label="Museum colours">

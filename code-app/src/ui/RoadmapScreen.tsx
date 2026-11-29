@@ -181,6 +181,23 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     scrolled.current = true;
     scrollRef.current.scrollLeft = Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35));
   }, [model, today, active]);
+  // PageDown / PageUp scrolls the roadmap vertically even when focus is on the toolbar rather than inside the grid.
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "PageDown" && e.key !== "PageUp") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
+      const el = scrollRef.current;
+      if (!el || el.scrollHeight <= el.clientHeight) return;
+      e.preventDefault();
+      const step = Math.max(120, Math.round(el.clientHeight * 0.8));
+      el.scrollBy({ top: e.key === "PageDown" ? step : -step, behavior: scrollBehavior() });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active]);
   // A new zoom (or a scale that starts elsewhere) keeps the day in the middle of the chart in the middle, instead of
   // leaving the scroll offset pointing at a different date.
   const prevScale = useRef(model.scale);

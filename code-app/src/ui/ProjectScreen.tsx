@@ -6,7 +6,7 @@ import {
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular } from "@fluentui/react-icons";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
@@ -89,9 +89,11 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
 
   const setTab = (t: ProjectTab) => ctx.open({ type: "project", id, tab: t });
   const awaiting = view.expenses.filter(isAwaiting).length;
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [id, tab]);
 
   return (
-    <div className="gp-shell-page">
+    <div className="gp-shell-page" ref={pageRef}>
       <div className="gp-page gp-page-wide gp-project-page">
         <div className="gp-project-header-card">
           <div className="gp-project-topbar">

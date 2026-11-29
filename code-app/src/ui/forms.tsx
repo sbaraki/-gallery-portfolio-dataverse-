@@ -275,8 +275,10 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
               <Field label={`${eoName}'s approval email (PDF)`} required
                 validationState={!file ? "warning" : undefined}
                 validationMessage={!file ? "Attach the EO's emailed approval \u2014 it is kept as the record." : file.name}>
-                <input type="file" className="gp-file-input" accept=".pdf,.eml,application/pdf,message/rfc822"
-                  onChange={(e) => setFile(e.target.files?.[0])} />
+                {(fieldProps) => (
+                  <input {...fieldProps} type="file" name="approval-email" className="gp-file-input" accept=".pdf,.eml,application/pdf,message/rfc822"
+                    onChange={(e) => setFile(e.target.files?.[0])} />
+                )}
               </Field>
               <Field label="Budget reference">
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />

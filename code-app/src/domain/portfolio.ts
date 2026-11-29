@@ -29,7 +29,7 @@ export interface PortfolioRollup {
   sites: SiteRollup[];
   /** Each project with its plan, so a table can say which gate holds it. */
   projects: (ProjectView & { programme: Programme })[];
-  totals: { budget: number; committed: number; inApproval: number; remaining: number; spent: number; raidAlerts: number; openRaid: number; awaiting: number; awaitingAmount: number };
+  totals: { budget: number; committed: number; unbudgetedCommitted: number; inApproval: number; remaining: number; spent: number; raidAlerts: number; openRaid: number; awaiting: number; awaitingAmount: number };
   decisions: GateAgendaItem[];
   /** Gates due within 30 days, or overdue / on hold. */
   decisionsSoon: number;
@@ -96,6 +96,8 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   const sum = (pred: (e: Expense) => boolean) => allExp.filter(pred).reduce((s, e) => s + (e.amount ?? 0), 0);
   const budget = all.reduce((s, v) => s + (v.project.budget ?? 0), 0);
   const committed = sum((e) => e.status === ExpenseStatus.Approved);
+  const unbudgetedCommitted = all.filter((v) => !v.project.budget).reduce((s, v) => s + v.budget.committed, 0);
+  const budgetedCommitted = committed - unbudgetedCommitted;
   const decisions = decisionsDue(all.map((v) => v.programme));
   const soon = addDays(today, 30);
   const approvals = all.flatMap((v) => v.expenses.filter(isAwaiting).map((expense) => ({ expense, project: v, gallery: galleryName.get(v.project.galleryId) ?? "" })))
@@ -107,7 +109,7 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     sites,
     projects: all,
     totals: {
-      budget, committed, inApproval: sum(isAwaiting), remaining: budget - committed,
+      budget, committed, unbudgetedCommitted, inApproval: sum(isAwaiting), remaining: budget - budgetedCommitted,
       spent: all.reduce((s, v) => s + v.budget.spent, 0),
       raidAlerts: all.reduce((s, v) => s + v.counts.alerts, 0), openRaid: all.reduce((s, v) => s + v.counts.open, 0),
       awaiting: approvals.length, awaitingAmount: approvals.reduce((s, a) => s + (a.expense.amount ?? 0), 0)

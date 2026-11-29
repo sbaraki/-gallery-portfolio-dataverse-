@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -13,7 +13,6 @@ import { indexPortfolio, planProject, type Changes } from "../domain/stageGate.t
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
 import { saveText, type ApplyOptions, type Ctx, type Need, type Role } from "./ctx.ts";
 import { formatSyncTime } from "./bits.tsx";
-import { CommandPalette } from "./CommandPalette.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
@@ -55,7 +54,6 @@ export function App({ source }: { source: Source }) {
   }, [source]);
   const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
   const [creating, setCreating] = useState<{ galleryId?: string }>();
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const [spot, setSpot] = useState<Ctx["spot"]>();
   const opened = route.view === "settings" ? undefined : route.select;
   const trail = useRecordTrail(opened);
@@ -157,7 +155,6 @@ export function App({ source }: { source: Source }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || (e.target instanceof HTMLElement && e.target.isContentEditable);
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen((o) => !o); return; }
       if ((e.metaKey || e.ctrlKey) && e.key === "z" && !typing && store.canUndo) { e.preventDefault(); undo(); }
     };
     window.addEventListener("keydown", onKey);
@@ -250,11 +247,6 @@ export function App({ source }: { source: Source }) {
         <Tab value="assignments">Assignments{todoCount > 0 && <span className="gp-tabcount">{todoCount}</span>}</Tab>
       </TabList>
       <div className="gp-header-end">
-        {store.data && (
-          <Tooltip content="Quick jump (⌘K)" relationship="label">
-            <Button appearance="subtle" icon={<Search20Regular />} onClick={() => setPaletteOpen(true)} />
-          </Tooltip>
-        )}
         {source.kind === "sample" ? (
           <>
             <Badge appearance="tint" color="informative" title={source.badge.title}>{source.badge.label}</Badge>
@@ -324,7 +316,6 @@ export function App({ source }: { source: Source }) {
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />
       )}
-      <CommandPalette ctx={ctx} open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

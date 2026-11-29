@@ -1,7 +1,7 @@
 /** Settings: tabbed administration workspace — Sites & Galleries, Key Dates, Plan Templates, Approvals & Email, Data Health. */
 import { Button, Dropdown, Input, Option, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular, Open16Regular, ShieldCheckmark16Regular, Warning16Regular } from "@fluentui/react-icons";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { assessDataHealth, collectionLabel } from "../domain/dataHealth.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -48,8 +48,11 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
     setConfirm({ title, action: "Delete", body: "Can't be undone.", run: () => ctx.apply(label, out, "admin") });
   };
 
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [tab]);
+
   return (
-    <div className="gp-shell-page">
+    <div className="gp-shell-page" ref={pageRef}>
       <div className="gp-pageheader gp-pageheader-tabs">
         <div className="gp-pageheader-inner">
           <header className="gp-page-head">

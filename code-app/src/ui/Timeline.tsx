@@ -369,11 +369,10 @@ const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedS
 
 /** Drag (or arrow keys) to widen or narrow the project column; double-click puts it back to the default. */
 function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObject<HTMLDivElement | null>; outline?: number; onOutline(px: number | undefined): void }) {
-  const clamp = (px: number) => {
-    const max = Math.max(OUTLINE_MIN, Math.min(760, (frameRef.current?.clientWidth ?? 1200) - 160));
-    return Math.round(Math.min(max, Math.max(OUTLINE_MIN, px)));
-  };
+  const maxWidth = () => Math.max(OUTLINE_MIN, Math.min(760, (frameRef.current?.clientWidth ?? 1200) - 160));
+  const clamp = (px: number) => Math.round(Math.min(maxWidth(), Math.max(OUTLINE_MIN, px)));
   const now = outline ?? currentOutline(frameRef.current);
+  const max = maxWidth();
   const down = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -390,7 +389,7 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
   };
   return (
     <div className="gp-outline-grip" role="separator" aria-orientation="vertical" aria-label="Resize the project column"
-      aria-valuenow={Math.round(now)} aria-valuemin={OUTLINE_MIN} tabIndex={0}
+      aria-valuenow={Math.round(now)} aria-valuemin={OUTLINE_MIN} aria-valuemax={Math.round(max)} tabIndex={0}
       onPointerDown={down} onDoubleClick={() => onOutline(undefined)}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); onOutline(clamp(now + (e.key === "ArrowRight" ? OUTLINE_STEP : -OUTLINE_STEP))); }

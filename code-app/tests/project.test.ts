@@ -264,6 +264,16 @@ test("gallery rollup keeps a project's Off track schedule (3+ RAID alerts) even 
   assert.equal(g.health, "off", "and so does its gallery row");
 });
 
+test("portfolio totals exclude unbudgeted project commitments from budgeted remaining", () => {
+  const unbudgeted = { ...data.projects[0], id: "prj-unbudgeted", name: "Unbudgeted", budget: undefined };
+  const spend: Expense = { id: "exp-unbudgeted", name: "Prints", projectId: unbudgeted.id, amount: 1292, status: ExpenseStatus.Approved };
+  const before = rollup(data, TODAY).totals;
+  const after = rollup({ ...data, projects: [...data.projects, unbudgeted], expenses: [...data.expenses, spend] }, TODAY).totals;
+  assert.equal(after.committed, before.committed + 1292);
+  assert.equal(after.unbudgetedCommitted, before.unbudgetedCommitted + 1292);
+  assert.equal(after.remaining, before.remaining, "unbudgeted spend does not shrink budgeted projects' Left");
+});
+
 test("fiscal year on costs: as recorded, else from the date; forms offer a few years either side", async () => {
   const { requestYear, lineYear, fiscalYearChoices } = await import("../src/domain/project.ts");
   const req = { id: "r", name: "r", projectId: "p" } as Expense;

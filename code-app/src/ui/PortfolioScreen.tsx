@@ -5,7 +5,7 @@
  *  (approvals, RAID, gates, openings) always show everything that still needs doing. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
@@ -94,9 +94,11 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const raidPage = pageOf(raid, raidListAll, QUEUE_PAGE);
   const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [tab]);
 
   return (
-    <div className="gp-shell-page">
+    <div className="gp-shell-page" ref={pageRef}>
       <div className="gp-pageheader">
         <div className="gp-pageheader-inner">
           <header className="gp-page-head">
@@ -126,7 +128,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
             <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
               pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-            <span className="gp-kpi-sub">{money(t.remaining)} left · {scopeLabel(scope)}</span>
+            <span className="gp-kpi-sub">{money(t.remaining)} left{t.unbudgetedCommitted > 0 ? ` · ${money(t.unbudgetedCommitted)} unbudgeted` : ""} · {scopeLabel(scope)}</span>
           </div>
         )}
         <button className="gp-kpi" onClick={() => { setQueue("approvals"); document.getElementById("gp-queues")?.scrollIntoView({ behavior: scrollBehavior() }); }}>

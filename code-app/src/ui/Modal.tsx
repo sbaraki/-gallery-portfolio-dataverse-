@@ -112,6 +112,11 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
               {kicker && <div className="gp-modal-kicker">{kicker}</div>}
               <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
             </div>
+            <div className="gp-modal-tools">
+              <Tooltip content="Close" relationship="label">
+                <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={close} disabled={busy} />
+              </Tooltip>
+            </div>
           </header>
           <div className="gp-modal-body gp-dialog-body" ref={bodyRef}>{children}</div>
           <footer className="gp-modal-foot gp-modal-actions">
