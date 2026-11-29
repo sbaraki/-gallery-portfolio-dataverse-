@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CheckStatus, CriterionStatus, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "../src/domain/choices.ts";
-import { assignmentCounts, assignments, dueText, filterAssignments, owners } from "../src/domain/assignments.ts";
+import { assignmentCounts, assignments, capacityTimeline, dueText, filterAssignments, owners } from "../src/domain/assignments.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
@@ -173,4 +173,24 @@ test("assignments: spending requests carry amount, over-budget flag, waiting day
   assert.deepEqual(expKeys, ["exp:e-done", "exp:e-old", "exp:e-fresh", "exp:e-new"]);
   const firstExpIdx = list.findIndex((x) => x.kind === "request");
   assert.ok(list.slice(0, firstExpIdx).every((x) => !!x.due), "all dated assignments precede undated requests");
+});
+
+test("capacityTimeline: groups person-owned assignments across -3..+6 months", () => {
+  const d = small();
+  d.milestones[0].date = "2026-09-15";
+  d.milestones[0].assignee = "Ana Ruiz";
+  d.raidItems = [
+    { id: "r1", projectId: "p", type: RaidType.Action, name: "Future task", priority: Priority.Medium, status: RaidStatus.Open, due: "2027-02-10", assignee: "Ben Ode" },
+    { id: "r2", projectId: "p", type: RaidType.Action, name: "Too far", priority: Priority.Low, status: RaidStatus.Open, due: "2027-08-01", assignee: "Ben Ode" },
+  ];
+  const tl = capacityTimeline(all(d), "2026-11-25");
+  assert.equal(tl.months.length, 10);
+  assert.equal(tl.months[0].month, "2026-08");
+  assert.equal(tl.months[3].month, "2026-11");
+  assert.equal(tl.months[3].isCurrent, true);
+  assert.equal(tl.months[9].month, "2027-05");
+  assert.equal(tl.months.find((m) => m.month === "2026-09")?.counts.milestone, 1);
+  assert.equal(tl.months.find((m) => m.month === "2027-02")?.counts.raid, 1);
+  assert.equal(tl.months.find((m) => m.month === "2027-02")?.owners[0]?.name, "Ben Ode");
+  assert.ok(tl.totalInWindow >= 2, "only in-window assignments counted");
 });

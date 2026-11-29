@@ -2148,10 +2148,64 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-capacity-legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--gp-text2); }
 .gp-cap-legitem { display: inline-flex; align-items: center; gap: 5px; }
 .gp-cap-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
-.gp-cap-swatch.is-req, .gp-cap-seg.is-req { background: var(--gp-brand); }
-.gp-cap-swatch.is-ms, .gp-cap-seg.is-ms { background: #0f766e; }
-.gp-cap-swatch.is-raid, .gp-cap-seg.is-raid { background: #ea580c; }
-.gp-cap-swatch.is-reqst, .gp-cap-seg.is-reqst { background: var(--gp-ok); }
+.gp-cap-swatch.is-raid, .gp-cap-seg.is-raid, .gp-cap-mseg.is-raid { background: #ea580c; }
+.gp-cap-swatch.is-reqst, .gp-cap-seg.is-reqst, .gp-cap-mseg.is-reqst { background: var(--gp-ok); }
+.gp-cap-swatch.is-req, .gp-cap-seg.is-req, .gp-cap-mseg.is-req { background: var(--gp-brand); }
+.gp-cap-swatch.is-ms, .gp-cap-seg.is-ms, .gp-cap-mseg.is-ms { background: #0f766e; }
+.gp-cap-timeline {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; margin-top: 4px;
+  border-radius: 8px; background: var(--gp-canvas); border: 1px solid var(--gp-line-soft);
+}
+.gp-cap-tl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.gp-cap-tl-title { font-size: 12px; font-weight: 600; color: var(--gp-text); }
+.gp-cap-tl-meta { font-size: 11px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
+.gp-cap-area-wrap { position: relative; display: flex; flex-direction: column; }
+.gp-cap-area-svg { position: absolute; top: 0; left: 0; width: 100%; height: 124px; pointer-events: none; }
+.gp-cap-gridline { stroke: var(--gp-line-soft); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 3; }
+.gp-cap-baseline { stroke: var(--gp-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gp-cap-pastwash { fill: color-mix(in srgb, var(--gp-band) 45%, transparent); }
+.gp-cap-nowline { stroke: var(--gp-brand); stroke-width: 1.5; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.gp-cap-areaband { fill-opacity: 0.72; }
+.gp-cap-areaband.is-req { fill: var(--gp-brand); }
+.gp-cap-areaband.is-ms { fill: #0f766e; }
+.gp-cap-areaband.is-raid { fill: #ea580c; }
+.gp-cap-areaband.is-reqst { fill: var(--gp-ok); }
+.gp-cap-totalline { fill: none; stroke: var(--gp-text2); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 0.55; }
+.gp-cap-area-cols { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.gp-cap-acol {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 6px; outline: none; cursor: default;
+}
+.gp-cap-acol:hover, .gp-cap-acol:focus-visible { background: color-mix(in srgb, var(--gp-hover) 60%, transparent); }
+.gp-cap-acol:focus-visible { box-shadow: inset 0 0 0 2px var(--colorStrokeFocus2); }
+.gp-cap-aplot { position: relative; width: 100%; height: 124px; }
+.gp-cap-apoint {
+  position: absolute; left: 50%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; pointer-events: none;
+}
+.gp-cap-apcount {
+  position: absolute; bottom: 7px; font-size: 11px; font-weight: 600; line-height: 12px;
+  color: var(--gp-text); font-variant-numeric: tabular-nums;
+}
+.gp-cap-acol.is-past .gp-cap-apcount { color: var(--gp-muted); }
+.gp-cap-adot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--gp-surface);
+  border: 2px solid var(--gp-text2); box-sizing: border-box;
+}
+.gp-cap-acol.is-current .gp-cap-adot { border-color: var(--gp-brand); width: 8px; height: 8px; }
+.gp-cap-acol:hover .gp-cap-adot, .gp-cap-acol:focus-visible .gp-cap-adot { border-color: var(--gp-brand); transform: scale(1.25); }
+.gp-cap-mlabel {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 16px; color: var(--gp-muted);
+  white-space: nowrap; padding-bottom: 2px;
+}
+.gp-cap-acol.is-current .gp-cap-mlabel { color: var(--gp-brand); font-weight: 600; }
+.gp-cap-now {
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 0 4px; border-radius: 999px; background: var(--gp-brand); color: var(--colorNeutralForegroundOnBrand);
+}
+@media (max-width: 640px) {
+  .gp-cap-mlabel { font-size: 10px; }
+  .gp-cap-now { display: none; }
+}
 .gp-cap-cols {
   display: grid; grid-template-columns: minmax(190px, 250px) minmax(120px, 1fr) 72px 72px;
   align-items: center; gap: 12px; padding: 4px 10px 6px;

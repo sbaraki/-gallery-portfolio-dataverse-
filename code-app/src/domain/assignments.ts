@@ -3,7 +3,7 @@
  *  leads to a gate carries the gate's id, so the list can show it under the gate it blocks. The portfolio's
  *  Assignments tab reads it; a row opens the record where the work is done. Pure: no React, no Fluent. */
 import { CriterionStatus, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, CRITERION_LABEL } from "./choices.ts";
-import { daysBetween } from "./dates.ts";
+import { addMonths, daysBetween } from "./dates.ts";
 import { isStale, waitingDays } from "./emailApproval.ts";
 import { isFinished } from "./list.ts";
 import { budgetOf, isRaidAlert, stageOf, STAGE_LABEL } from "./project.ts";
@@ -248,4 +248,82 @@ export function dueText(due: ISODay | undefined, today: ISODay): string {
   if (!due) return "";
   const d = daysBetween(today, due);
   return d === 0 ? "today" : d > 0 ? `in ${d} day${d === 1 ? "" : "s"}` : `${-d} day${d === -1 ? "" : "s"} late`;
+}
+
+export interface CapacityMonth {
+  /** Calendar month key: YYYY-MM. */
+  month: string;
+  /** Short month label ("Nov", or "Jan '27" at year boundaries / ends). */
+  label: string;
+  isCurrent: boolean;
+  isPast: boolean;
+  total: number;
+  open: number;
+  done: number;
+  counts: Record<AssignmentKind, number>;
+  owners: { name: string; count: number }[];
+}
+
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Monthly capacity load looking back `lookbackMonths` and forward `forwardMonths` from `today`. */
+export function capacityTimeline(
+  list: Assignment[],
+  today: ISODay,
+  lookbackMonths = 3,
+  forwardMonths = 6
+): { months: CapacityMonth[]; peak: number; totalInWindow: number } {
+  const curMonth = today.slice(0, 7);
+  const anchor = (curMonth + "-01") as ISODay;
+  const buckets = new Map<string, CapacityMonth & { ownerMap: Map<string, number> }>();
+  const months: CapacityMonth[] = [];
+
+  for (let offset = -lookbackMonths; offset <= forwardMonths; offset++) {
+    const iso = addMonths(anchor, offset);
+    const ym = iso.slice(0, 7);
+    const mIdx = Number(ym.slice(5, 7)) - 1;
+    const yr = ym.slice(2, 4);
+    const label = mIdx === 0 || offset === -lookbackMonths ? `${MONTH_SHORT[mIdx]} '${yr}` : MONTH_SHORT[mIdx];
+    const b: CapacityMonth & { ownerMap: Map<string, number> } = {
+      month: ym,
+      label,
+      isCurrent: ym === curMonth,
+      isPast: ym < curMonth,
+      total: 0,
+      open: 0,
+      done: 0,
+      counts: { gate: 0, requirement: 0, milestone: 0, raid: 0, request: 0 },
+      owners: [],
+      ownerMap: new Map(),
+    };
+    buckets.set(ym, b);
+    months.push(b);
+  }
+
+  for (const a of list) {
+    if (a.approver) continue;
+    const owner = a.owner?.trim();
+    const day = a.due ?? a.submittedOn;
+    if (!owner || !day) continue;
+    const b = buckets.get(day.slice(0, 7));
+    if (!b) continue;
+    b.total++;
+    b.counts[a.kind] = (b.counts[a.kind] ?? 0) + 1;
+    if (a.state === "done") b.done++;
+    else b.open++;
+    b.ownerMap.set(owner, (b.ownerMap.get(owner) ?? 0) + 1);
+  }
+
+  let peak = 1;
+  let totalInWindow = 0;
+  for (const b of buckets.values()) {
+    if (b.total > peak) peak = b.total;
+    totalInWindow += b.total;
+    b.owners = [...b.ownerMap.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((x, y) => y.count - x.count || x.name.localeCompare(y.name));
+    delete (b as Partial<typeof b>).ownerMap;
+  }
+
+  return { months, peak, totalInWindow };
 }

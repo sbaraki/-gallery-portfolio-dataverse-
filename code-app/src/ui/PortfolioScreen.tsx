@@ -2,10 +2,10 @@
  *  everyone's assignments across projects (Assignments.tsx). Detail is a click away: a row opens its project (or its
  *  gallery) in the record modal, over this page.
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count. Rules: domain/scope.ts. */
-import { Button, Dropdown, Option, OptionGroup, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+import { Button, Dropdown, Option, OptionGroup, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { dueText, KIND_LABEL, type Assignment, type AssignmentKind } from "../domain/assignments.ts";
+import { capacityTimeline, dueText, KIND_LABEL, type Assignment, type AssignmentKind } from "../domain/assignments.ts";
 import { addDays, daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
 import { rollup, type PortfolioRollup } from "../domain/portfolio.ts";
@@ -368,6 +368,8 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
 
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
   const activeCount = rows.filter((r) => r.total > 0).length;
+  const timeline = useMemo(() => capacityTimeline(list, today, 3, 6), [list, today]);
+  const peakMonth = timeline.months.reduce((best, m) => (m.total > best.total ? m : best), timeline.months[0]);
 
   const openTarget = (a: Assignment) => {
     const t = a.target;
@@ -493,7 +495,106 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
           </ul>
         </>
       )}
+      <CapacityAreaChart timeline={timeline} peakMonth={peakMonth} />
     </section>
+  );
+}
+
+/** Smooth stacked area chart of team assignment load (-3..+6 months) at the foot of Assignments. */
+function CapacityAreaChart({ timeline, peakMonth }: {
+  timeline: ReturnType<typeof capacityTimeline>;
+  peakMonth?: ReturnType<typeof capacityTimeline>["months"][number];
+}) {
+  const { months, peak, totalInWindow } = timeline;
+  const n = months.length;
+  const W = 900, H = 124, PAD_TOP = 20, BASE_Y = 116, PLOT_H = BASE_Y - PAD_TOP;
+  const xs = months.map((_, i) => ((i + 0.5) / n) * W);
+  const smooth = (pts: [number, number][]) => {
+    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const cx = ((pts[i - 1][0] + pts[i][0]) / 2).toFixed(1);
+      d += ` C${cx},${pts[i - 1][1].toFixed(1)} ${cx},${pts[i][1].toFixed(1)} ${pts[i][0].toFixed(1)},${pts[i][1].toFixed(1)}`;
+    }
+    return d;
+  };
+  const stackedBand = (y0: number[], y1: number[]) => {
+    const topPts = xs.map((x, i): [number, number] => [x, y1[i]]);
+    const botPts = xs.map((x, i): [number, number] => [x, y0[i]]).reverse();
+    const back = botPts.slice(1).map((p, i) => {
+      const prev = botPts[i];
+      const cx = ((prev[0] + p[0]) / 2).toFixed(1);
+      return `C${cx},${prev[1].toFixed(1)} ${cx},${p[1].toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+    }).join(" ");
+    return `${smooth(topPts)} L${botPts[0][0].toFixed(1)},${botPts[0][1].toFixed(1)} ${back} Z`;
+  };
+
+  let cum = new Array<number>(n).fill(0);
+  const layers = WORKLOAD_KINDS.map((k) => {
+    const prev = [...cum];
+    const next = months.map((m, i) => prev[i] + (m.counts[k.key] ?? 0));
+    cum = next;
+    const y0 = prev.map((v) => BASE_Y - (v / peak) * PLOT_H);
+    const y1 = next.map((v) => BASE_Y - (v / peak) * PLOT_H);
+    return { kind: k, path: stackedBand(y0, y1) };
+  });
+  const totalLine = smooth(xs.map((x, i) => [x, BASE_Y - (months[i].total / peak) * PLOT_H]));
+  const curIdx = months.findIndex((m) => m.isCurrent);
+
+  return (
+    <div className="gp-cap-timeline" aria-label="Capacity load over time: 3 months back to 6 months ahead">
+      <div className="gp-cap-tl-head">
+        <span className="gp-cap-tl-title">Capacity load · 3 months back – 6 months ahead</span>
+        <span className="gp-cap-tl-meta">
+          {totalInWindow} scheduled{peakMonth && peakMonth.total > 0 ? ` · peak ${peakMonth.total} in ${peakMonth.label}` : ""}
+        </span>
+      </div>
+      <div className="gp-cap-area-wrap">
+        <svg className="gp-cap-area-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          {/* Subtle horizontal reference lines at 50% and 100% */}
+          <line x1={0} y1={PAD_TOP} x2={W} y2={PAD_TOP} className="gp-cap-gridline" />
+          <line x1={0} y1={PAD_TOP + PLOT_H / 2} x2={W} y2={PAD_TOP + PLOT_H / 2} className="gp-cap-gridline" />
+          <line x1={0} y1={BASE_Y} x2={W} y2={BASE_Y} className="gp-cap-baseline" />
+          {curIdx >= 0 && (
+            <>
+              <rect x={0} y={0} width={(curIdx / n) * W} height={BASE_Y} className="gp-cap-pastwash" />
+              <line x1={xs[curIdx]} y1={4} x2={xs[curIdx]} y2={BASE_Y} className="gp-cap-nowline" />
+            </>
+          )}
+          {layers.map((l) => (
+            <path key={l.kind.key} d={l.path} className={"gp-cap-areaband " + l.kind.cls} />
+          ))}
+          <path d={totalLine} className="gp-cap-totalline" />
+        </svg>
+        <div className="gp-cap-area-cols">
+          {months.map((m) => {
+            const topPct = Math.round(((BASE_Y - (m.total / peak) * PLOT_H) / H) * 100);
+            const kindSummary = WORKLOAD_KINDS.filter((k) => m.counts[k.key] > 0).map((k) => `${m.counts[k.key]} ${k.label.toLowerCase()}`);
+            const ownerSummary = m.owners.slice(0, 4).map((o) => `${o.name} (${o.count})`).join(", ");
+            const tip = m.total > 0
+              ? `${m.month}: ${m.total} assignment${m.total === 1 ? "" : "s"} (${m.open} open, ${m.done} done) · ${kindSummary.join(", ")}${ownerSummary ? ` · ${ownerSummary}` : ""}`
+              : `${m.month}: No scheduled assignments`;
+            return (
+              <Tooltip key={m.month} content={tip} relationship="label">
+                <div className={"gp-cap-acol" + (m.isCurrent ? " is-current" : m.isPast ? " is-past" : "")} tabIndex={0} aria-label={tip}>
+                  <div className="gp-cap-aplot">
+                    {m.total > 0 && (
+                      <span className="gp-cap-apoint" style={{ top: `${topPct}%` }}>
+                        <span className="gp-cap-apcount">{m.total}</span>
+                        <span className="gp-cap-adot" aria-hidden="true" />
+                      </span>
+                    )}
+                  </div>
+                  <span className="gp-cap-mlabel">
+                    {m.label}
+                    {m.isCurrent && <span className="gp-cap-now">Now</span>}
+                  </span>
+                </div>
+              </Tooltip>
+            );
+          })}
+        </div>
+      </div>
+    </div>
   );
 }
 
