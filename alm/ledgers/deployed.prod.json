@@ -609,6 +609,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.42.0 True",
       "notes": "WS 1-8 UI/UX redesign (ProjectInspector, Command Palette, triage strip, inline grids, member scope, CSV export, keyboard a11y), spending EO attachment approvals + intake notice flow, and rollup/calculated reporting columns (DEV pushed via pac code push; pa session expired)"
+    },
+    {
+      "date": "2026-11-29",
+      "solution": "dataversepmo",
+      "version": "1.0.43.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "88242e5",
+      "package": "alm/out/dataversepmo_1_0_43_0_managed.zip",
+      "sha256": "811eacbf9be1157059547bca7bc60435832d33dc1c7d8b8e9bf23a82c101849e",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.43.0 True",
+      "notes": ""
     }
   ]
 }
