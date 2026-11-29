@@ -67,7 +67,7 @@ undated last — remembered per browser (`code-app/src/domain/roadmap.ts`).
 
 Planners build the structure in the app, not in Dataverse forms: **New project** drafts the phase plan from the
 opening (or start) and creates the project, phases, gates and starting exit criteria in one change; the project's
-**Plan** tab edits phases, gates and criteria in place; **Settings → Sites & galleries** (behind the header gear, not a top-level section) keeps the places. The rules live in
+**Plan** tab edits phases, gates and criteria in place; **Settings → Sites & galleries** keeps the places. The rules live in
 `code-app/src/domain/setup.ts`: a phase can be split into sub-phases (design development as Concept, Refinement and Final,
 each gated; it varies by project); phases keep the canonical order, sub-phases go by start date, and inserting one
 renumbers the sequence without touching any gate's name; a decided gate's criteria are

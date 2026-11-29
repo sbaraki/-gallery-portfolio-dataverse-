@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -25,7 +25,7 @@ import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { isFiltered } from "../domain/roadmap.ts";
-import { assignments } from "../domain/assignments.ts";
+import { assignments, filterAssignments } from "../domain/assignments.ts";
 import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
 
@@ -198,10 +198,12 @@ export function App({ source }: { source: Source }) {
     return store.data.projects.map((p) => planProject(p, ix, today));
   }, [store.data, today]);
 
-  const dataHealthIssues = useMemo(
-    () => (role === "admin" && store.data ? assessDataHealth(programmes, store.diagnostics).hasIssues : false),
-    [role, store.data, programmes, store.diagnostics]
-  );
+  const dataHealthCount = useMemo(() => {
+    if (role !== "admin" || !store.data) return 0;
+    const h = assessDataHealth(programmes, store.diagnostics);
+    const missingCols = Object.values(h.missingFields).filter((fs) => fs && fs.length > 0).length;
+    return h.hasIssues ? h.warningCount + h.dropped + h.skippedTables.length + missingCols : 0;
+  }, [role, store.data, programmes, store.diagnostics]);
 
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, me, user, users, source, save: store.save, refreshing: store.refreshing,
@@ -217,16 +219,22 @@ export function App({ source }: { source: Source }) {
     if (real !== opened.id) go(withOpen(route, { ...opened, id: real }));
   }, [opened, route, store.data, store.resolveId, go]);
 
-  const todoCount = useMemo(
-    () => (store.data ? assignments(store.data, programmes, today).filter((x) => x.state !== "done").length : 0),
-    [store.data, programmes, today]
-  );
+  const meName = user ?? me.name ?? undefined;
+  const myTodoCount = useMemo(() => {
+    if (!store.data || !meName) return 0;
+    const list = assignments(store.data, programmes, today);
+    return filterAssignments(list, { status: "todo", owner: { kind: "person", name: meName } }).length;
+  }, [store.data, programmes, today, meName]);
 
-  // Settings is not a section: it sits behind the gear, so no tab is selected while it is open.
-  const section = route.view === "settings" ? null : route.view === "portfolio" && route.tab === "assignments" ? "assignments" : route.view;
+  const section = route.view;
   const projectOpen = opened?.type === "project" ? opened : undefined;
   const inspectorOpen = opened && opened.type !== "project" ? opened : undefined;
-  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Assignments), utilities. */
+  const syncTip = store.refreshing
+    ? "Refreshing…"
+    : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
+        .filter(Boolean)
+        .join(" · ");
+  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Settings), utilities. */
   const header = (
     <header className="gp-header">
       <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home" onClick={() => go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
@@ -239,12 +247,12 @@ export function App({ source }: { source: Source }) {
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
           if (d.value === "portfolio") go({ view: "portfolio", filter: f });
-          else if (d.value === "assignments") go({ view: "portfolio", tab: "assignments", filter: f });
+          else if (d.value === "settings") go({ view: "settings" });
           else go({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
-        <Tab value="portfolio">Portfolio</Tab>
-        <Tab value="assignments">Assignments{todoCount > 0 && <span className="gp-tabcount">{todoCount}</span>}</Tab>
+        <Tab value="portfolio">Portfolio{myTodoCount > 0 && <span className="gp-tabcount">{myTodoCount}</span>}</Tab>
+        <Tab value="settings">Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>
       </TabList>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
@@ -255,21 +263,17 @@ export function App({ source }: { source: Source }) {
             </ToggleButton>
           </>
         ) : role === "admin" ? <Badge appearance="tint" color="brand" title={user}>Admin</Badge> : null}
-        {store.data && (store.save.kind === "saving" || store.save.kind === "saved") && (
-          <span className="gp-save-status gp-small" role="status" aria-live="polite">{saveText(store.save)}</span>
+        {store.data && (
+          <span className="gp-sr-only" role="status" aria-live="polite">
+            {store.save.kind === "saving" || store.save.kind === "saved" ? saveText(store.save) : ""}
+          </span>
         )}
         {store.data && (
-          <Tooltip content={store.refreshing ? "Refreshing…" : formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)} · Refresh` : "Refresh data"} relationship="label">
+          <Tooltip content={syncTip} relationship="label">
             <Button appearance="subtle" icon={<ArrowSync20Regular className={store.refreshing ? "gp-spin" : undefined} />}
               disabled={store.refreshing || store.save.kind === "saving"} onClick={() => void refresh()} />
           </Tooltip>
         )}
-        <Tooltip content={dataHealthIssues ? "Settings · Data health checks need attention" : "Settings"} relationship="label">
-          <Button appearance={route.view === "settings" ? "secondary" : "subtle"}
-            className={dataHealthIssues ? "gp-settings-alert" : undefined}
-            icon={<Settings20Regular />}
-            aria-current={route.view === "settings" ? "page" : undefined} onClick={() => go({ view: "settings" })} />
-        </Tooltip>
       </div>
     </header>
   );
@@ -296,7 +300,7 @@ export function App({ source }: { source: Source }) {
       {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
       <main className="gp-body">
         <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap" && !projectOpen} />
-        {route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} mine={route.mine} />}
+        {route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} assignView={route.assignView} mine={route.mine} />}
         {route.view === "settings" && !projectOpen && <SetupScreen ctx={ctx} />}
         {projectOpen && (
           <ErrorBoundary scope="app" resetKey={`project:${projectOpen.id}`} recoverLabel="Back to roadmap" onRecover={() => open(undefined)}>

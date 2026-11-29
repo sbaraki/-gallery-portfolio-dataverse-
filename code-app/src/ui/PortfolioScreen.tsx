@@ -24,7 +24,7 @@ import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { scrollBehavior } from "./keys.ts";
-import type { PortfolioTab } from "./route.ts";
+import type { AssignmentsView, PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
 import { downloadBytes } from "./files.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
@@ -36,7 +36,7 @@ type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" |
 type Dir = "asc" | "desc";
 const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
-export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTab; mine?: boolean }) {
+export function PortfolioScreen({ ctx, tab, assignView: _assignView, mine }: { ctx: Ctx; tab: PortfolioTab; assignView?: AssignmentsView; mine?: boolean }) {
   const { today } = ctx;
   // The same Site / Gallery / Project filter as the roadmap: totals and tables narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
@@ -99,16 +99,25 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
 
   return (
     <div className="gp-shell-page" ref={pageRef}>
-      <div className="gp-pageheader">
+      <div className="gp-pageheader gp-pageheader-tabs">
         <div className="gp-pageheader-inner">
           <header className="gp-page-head">
-            <h1 className="gp-page-title">{tab === "assignments" ? "Assignments" : "Portfolio"}</h1>
+            <h1 className="gp-page-title">Portfolio</h1>
             {tab === "overview" && isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
           </header>
           <div className="gp-page-filters gp-commandbar">
             <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
             {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
           </div>
+          <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Portfolio sections"
+            onTabSelect={(_, d) => ctx.go({
+              view: "portfolio",
+              tab: d.value === "assignments" ? "assignments" : undefined,
+              filter: isFiltered(ctx.filter) ? ctx.filter : undefined
+            })}>
+            <Tab value="overview">Overview</Tab>
+            <Tab value="assignments">Assignments</Tab>
+          </TabList>
         </div>
       </div>
       <div className="gp-page gp-page-wide">
