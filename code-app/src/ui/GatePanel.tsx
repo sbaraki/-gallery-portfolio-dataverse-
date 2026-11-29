@@ -114,7 +114,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
               <span className="gp-spacer" />
               <Button appearance="secondary" icon={<ArrowRight16Regular />} iconPosition="after"
                 onClick={() => onSelect({ type: "gate", id: nextDueGate.id })}>
-                Next due gate · {nextDueGate.label}
+                Next gate: {nextDueGate.label}
               </Button>
             </>
           )}

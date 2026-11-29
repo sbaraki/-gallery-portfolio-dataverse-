@@ -131,10 +131,22 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
   );
 }
 
-/** Right-side inspector drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery).
+export type DrawerKind = "gate" | "phase" | "gallery" | "project" | "spending" | "triage";
+
+const DRAWER_KIND_LABEL: Record<DrawerKind, string> = {
+  gate: "Gate",
+  phase: "Phase",
+  gallery: "Gallery",
+  project: "Project",
+  spending: "Spending request",
+  triage: "Queue",
+};
+
+/** Right-side inspector drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery, Project, Spending, Queue).
  *  Keeps the underlying timeline/portfolio visible while inspecting or editing requirements and milestones. */
-export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack, actions, subHeader, foot, children, className, recordKey }: {
+export function InspectorDrawer({ title, kind, kicker, size = "large", onClose, onBack, actions, subHeader, foot, children, className, recordKey }: {
   title: ReactNode;
+  kind?: DrawerKind;
   recordKey?: string;
   kicker?: ReactNode;
   size?: "medium" | "large";
@@ -154,18 +166,20 @@ export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack
   const guard = (go: () => void) => () => { if (hasDrafts()) setLeaving(() => go); else go(); };
   const close = guard(onClose);
   const back = onBack && guard(onBack);
+  const kindClass = kind ? ` is-kind-${kind}` : "";
   return (
     <>
-      <OverlayDrawer open position="end" size={size} className={`gp-inspector is-${size}${className ? " " + className : ""}`}
+      <OverlayDrawer open position="end" size={size} className={`gp-inspector is-${size}${kindClass}${className ? " " + className : ""}`}
         onOpenChange={(_, d) => { if (!d.open) close(); }}>
         <DrawerHeader className={"gp-inspector-head" + (subHeader ? " has-sub" : "")}>
-          {(onBack || kicker) && (
+          {(onBack || kind || kicker) && (
             <DrawerHeaderNavigation className="gp-inspector-nav">
               {onBack && (
                 <Tooltip content="Back" relationship="label">
                   <Button appearance="subtle" size="small" icon={<ArrowLeft20Regular />} onClick={back} className="gp-modal-back" />
                 </Tooltip>
               )}
+              {kind && <span className={"gp-drawer-kind is-" + kind}>{DRAWER_KIND_LABEL[kind]}</span>}
               {kicker && <div className="gp-modal-kicker">{kicker}</div>}
             </DrawerHeaderNavigation>
           )}

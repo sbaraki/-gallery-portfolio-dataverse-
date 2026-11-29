@@ -8,7 +8,7 @@ import {
 import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType
+  PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
@@ -275,17 +275,12 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
           <span className="gp-spacer" />
           {(() => {
             const sv = scheduleVariance(programme);
-            const floatText = sv.floatDays === undefined ? undefined
-              : sv.floatDays < 0 ? <span className="gp-rel is-overdue">{-sv.floatDays}d behind opening</span>
-              : sv.floatDays === 0 ? "0d buffer"
-              : `${sv.floatDays}d buffer`;
             const baseText = sv.maxBaselineSlip === undefined ? undefined
               : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind baseline</span>
               : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead of baseline`
               : "On baseline";
             return (
               <EssenceLine className="gp-ov-variance" items={[
-                { label: "Opening buffer", value: floatText },
                 { label: "Baseline", value: baseText },
                 { label: "Slipped phases", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
               ]} />
@@ -395,8 +390,8 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
   );
 }
 
-/** Museum-crafted horizontal Stage-Gate Process Flow Diagram: each phase is a semantic stage card linked by
- *  interactive gate diamond checkpoints, with the Gallery Amethyst public run positioned in date order. */
+/** Distilled Stage-Gate Process Flow: responsive cards that wrap cleanly without squishing,
+ *  grouping consecutive sub-phases of the same macro phase so large projects stay scannable. */
 function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
   const pr = programme.project;
   const permanent = pr.type === ProjectType.Permanent;
@@ -406,60 +401,89 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
   const beforePhases = programme.phases.filter((pl) => !after(pl));
   const afterPhases = programme.phases.filter(after);
 
-  const renderPhaseNode = (pl: PhasePlan, idx: number, showConnectorAfter: boolean) => {
+  type StageGroup = { type?: number; items: { pl: PhasePlan; idx: number }[] };
+  const groupPhases = (list: PhasePlan[], offset: number): StageGroup[] => {
+    const groups: StageGroup[] = [];
+    list.forEach((pl, i) => {
+      const t = pl.phase.type;
+      const prev = groups[groups.length - 1];
+      if (prev && t !== undefined && prev.type === t) prev.items.push({ pl, idx: offset + i });
+      else groups.push({ type: t, items: [{ pl, idx: offset + i }] });
+    });
+    return groups;
+  };
+
+  const renderCard = (pl: PhasePlan, idx: number, subIndex?: number) => {
     const g = pl.gate, a = pl.assessment;
     const isNow = pl === programme.currentGate;
     const done = !!a?.open;
     const hue = phaseHue(pl);
-    const shortGate = g?.label || (g ? `G${idx + 1}` : undefined);
     const statusText = g && a ? gateStatus(pl, ctx.today, programme) : "No gate";
+    const stepLabel = subIndex !== undefined ? `Sub-phase ${subIndex + 1}` : `Phase ${idx + 1}`;
     return (
-      <li key={pl.phase.id} className="gp-flow-item">
-        <button type="button"
-          className={"gp-flow-node " + hue + (isNow ? " is-now" : done ? " is-done" : pl.locked ? " is-locked" : "") + (a ? " is-" + a.state : "")}
-          onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
-          <span className="gp-flow-accent" aria-hidden="true" />
+      <div key={pl.phase.id}
+        className={"gp-flow-card " + hue + (isNow ? " is-now" : done ? " is-done" : pl.locked ? " is-locked" : "") + (a ? " is-" + a.state : "")}>
+        <span className="gp-flow-accent" aria-hidden="true" />
+        <button type="button" className="gp-flow-node" onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
           <span className="gp-flow-top">
             <span className="gp-flow-step">
-              Phase {idx + 1}
+              {stepLabel}
               {pl.locked && <LockClosed12Regular className="gp-flow-lock" aria-label="Locked" />}
             </span>
             {!pl.locked && isNow && <span className="gp-flow-tag is-now">Current</span>}
+            {pl.slip > 0 && !a?.open && !( !pl.locked && isNow ) && <span className="gp-flow-tag is-risk">+{pl.slip}d</span>}
           </span>
           <span className="gp-flow-name">{pl.phase.name}</span>
-          <span className="gp-flow-dates">
-            {fmtRange(pl.forecastStart, pl.forecastEnd)}
-            {pl.slip > 0 && !a?.open && <span className="gp-phaserow-late gp-nowrap"> · +{pl.slip}d</span>}
-          </span>
-          <span className="gp-flow-meta">{statusText}</span>
+          <span className="gp-flow-dates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
         </button>
-        {showConnectorAfter && (
-          <div className={"gp-flow-conn" + (done ? " is-open" : pl.locked ? " is-locked" : "")}>
-            <span className="gp-flow-line" aria-hidden="true" />
-            {g && a ? (
-              <Tooltip content={`${gateName(g)} · ${statusText}`} relationship="label">
-                <button type="button" className={"gp-flow-gate is-" + a.state}
-                  aria-label={`${gateName(g)}: ${statusText}`}
-                  onClick={() => ctx.open({ type: "gate", id: g.id })}>
-                  <GateMark state={a.state} readiness={a.readiness} size={18} locked={pl.locked} />
-                  {shortGate && <span className="gp-flow-gatelbl">{shortGate}</span>}
-                </button>
-              </Tooltip>
-            ) : <span className="gp-flow-dot" aria-hidden="true" />}
-            <span className="gp-flow-line" aria-hidden="true" />
+        {g && a ? (
+          <Tooltip content={`${gateName(g)} · ${statusText}`} relationship="label">
+            <button type="button" className={"gp-flow-gatebar is-" + a.state}
+              aria-label={`${gateName(g)}: ${statusText}`}
+              onClick={() => ctx.open({ type: "gate", id: g.id })}>
+              <GateMark state={a.state} readiness={a.readiness} size={15} locked={pl.locked} />
+              <span className="gp-flow-gatemain">
+                <span className="gp-flow-gatename">{gateName(g)}</span>
+                <span className="gp-flow-meta">{statusText}</span>
+              </span>
+            </button>
+          </Tooltip>
+        ) : (
+          <div className="gp-flow-gatebar is-empty">
+            <span className="gp-flow-meta">No gate</span>
           </div>
         )}
-      </li>
+      </div>
     );
   };
 
+  const renderGroups = (list: PhasePlan[], offset: number) =>
+    groupPhases(list, offset).map((grp) => {
+      if (grp.items.length === 1) {
+        const { pl, idx } = grp.items[0];
+        return renderCard(pl, idx);
+      }
+      const groupTitle = (grp.type !== undefined ? PHASE_TYPE_LABEL[grp.type] : undefined) || "Phase group";
+      return (
+        <div key={`grp:${grp.items[0].pl.phase.id}`} className="gp-flow-group">
+          <div className="gp-flow-grouphead">
+            <span className="gp-flow-grouptitle">{groupTitle}</span>
+            <span className="gp-flow-groupcount">{grp.items.length} sub-phases</span>
+          </div>
+          <div className="gp-flow-groupsub">
+            {grp.items.map(({ pl, idx }, subIdx) => renderCard(pl, idx, subIdx))}
+          </div>
+        </div>
+      );
+    });
+
   return (
-    <ol className="gp-flow" aria-label="Stage-gate process flow">
-      {beforePhases.map((pl, i) => renderPhaseNode(pl, i, !!pr.opening || i < beforePhases.length - 1 || afterPhases.length > 0))}
+    <div className="gp-flow" role="region" aria-label="Stage-gate process flow">
+      {renderGroups(beforePhases, 0)}
       {pr.opening && (
-        <li className="gp-flow-item">
-          <div className={"gp-flow-node is-run" + (risk > 0 ? " is-risk" : "")}>
-            <span className="gp-flow-accent" aria-hidden="true" />
+        <div className={"gp-flow-card is-run" + (risk > 0 ? " is-risk" : "")}>
+          <span className="gp-flow-accent" aria-hidden="true" />
+          <div className="gp-flow-node">
             <span className="gp-flow-top">
               <span className="gp-flow-step">{permanent ? "Opening" : "Public run"}</span>
               {risk > 0 && <span className="gp-flow-tag is-risk">{risk}d late</span>}
@@ -468,21 +492,16 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
             <span className="gp-flow-dates">
               {permanent ? fmtDay(pr.opening, true) : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – TBC`}
             </span>
+          </div>
+          <div className="gp-flow-gatebar is-runfoot">
             <span className="gp-flow-meta">
               {risk > 0 ? `Forecast ready ${fmtDay(ready!, true)}` : permanent ? "Permanent gallery" : "Exhibition run"}
             </span>
           </div>
-          {afterPhases.length > 0 && (
-            <div className="gp-flow-conn is-run-conn" aria-hidden="true">
-              <span className="gp-flow-line" />
-              <span className="gp-flow-dot" />
-              <span className="gp-flow-line" />
-            </div>
-          )}
-        </li>
+        </div>
       )}
-      {afterPhases.map((pl, i) => renderPhaseNode(pl, beforePhases.length + i, i < afterPhases.length - 1))}
-    </ol>
+      {renderGroups(afterPhases, beforePhases.length)}
+    </div>
   );
 }
 

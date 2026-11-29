@@ -7,7 +7,6 @@ import { Button, Tooltip } from "@fluentui/react-components";
 import { ChevronLeft16Regular, ChevronRight16Regular, GanttChart20Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
-import { PROJECT_TYPE_LABEL, ProjectType } from "../domain/choices.ts";
 import { decisionsDue, gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
@@ -84,21 +83,21 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   }
   const place = recordPlace(ctx, open, programmes);
   const project = place.project;
-  const kicker = (
+  const kicker = (place.where || project) ? (
     <>
-      {place.label && <span>{place.label}</span>}
+      {place.where && <span>{place.where}</span>}
       {project && (
         <span className="gp-nowrap">
-          <span aria-hidden="true" className="gp-crumb-sep">›</span>
+          {place.where && <span aria-hidden="true" className="gp-crumb-sep">›</span>}
           <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: project.id })}>{project.name}</button>
         </span>
       )}
     </>
-  );
+  ) : undefined;
   const title = detailsTitle(open, data, programmes).title;
 
   return (
-    <InspectorDrawer size={SIZE[open.type]} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
+    <InspectorDrawer size={SIZE[open.type]} kind={open.type} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
       onBack={back ? () => ctx.open(back) : undefined}
       actions={(
         <>
@@ -115,9 +114,11 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
               </Tooltip>
             </div>
           )}
-          <Tooltip content="Show on roadmap" relationship="label">
-            <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })} />
-          </Tooltip>
+          {ctx.route.view !== "roadmap" && (
+            <Tooltip content="Show on roadmap" relationship="label">
+              <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })} />
+            </Tooltip>
+          )}
         </>
       )}
       foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}>
@@ -160,9 +161,5 @@ function recordPlace(ctx: Ctx, open: Open, programmes: Programme[]) {
   const gallery = data.galleries.find((g) => g.id === galleryId);
   const site = data.locations.find((l) => l.id === gallery?.locationId);
   const where = [site?.name, open.type === "gallery" ? undefined : gallery?.name].filter(Boolean).join(" · ");
-  const label = open.type === "project" ? [PROJECT_TYPE_LABEL[project?.type ?? ProjectType.Traveller] ?? "Project", where].filter(Boolean).join(" · ")
-    : open.type === "gallery" ? ["Gallery", where].filter(Boolean).join(" · ")
-      : open.type === "phase" ? ["Phase", where].filter(Boolean).join(" · ")
-        : ["Gate", where].filter(Boolean).join(" · ");
-  return { project, label };
+  return { project, where };
 }

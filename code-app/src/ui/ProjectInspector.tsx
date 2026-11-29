@@ -130,7 +130,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const waiting = view.expenses.filter(isAwaiting);
   const openConditions = openGateConditions(programme);
   const attentionCount = alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
-  const kicker = [site?.name, gallery?.name].filter(Boolean).join(" · ") || "Project";
+  const kicker = [site?.name, gallery?.name].filter(Boolean).join(" · ") || undefined;
   const openReq = openReqId ? view.expenses.find((e) => e.id === openReqId) : undefined;
   const team = teamOf(data, project.id);
   const run = runner(ctx);
@@ -162,6 +162,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
     <>
       <InspectorDrawer
         size="large"
+        kind="project"
         kicker={kicker}
         title={project.name}
         onClose={onClose}
@@ -571,10 +572,6 @@ function PeekPlanTab({ ctx, programme, isAdmin, based, onAddPhase, onBaseline, o
   const permanent = pr.type === ProjectType.Permanent;
   const sv = scheduleVariance(programme);
   const { ready, days: risk } = openingGap(programme);
-  const floatText = sv.floatDays === undefined ? undefined
-    : sv.floatDays < 0 ? <span className="gp-rel is-overdue">{-sv.floatDays}d behind opening</span>
-      : sv.floatDays === 0 ? "0d buffer"
-        : `${sv.floatDays}d buffer`;
   const baseText = sv.maxBaselineSlip === undefined ? undefined
     : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind baseline</span>
       : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead of baseline`
@@ -623,7 +620,6 @@ function PeekPlanTab({ ctx, programme, isAdmin, based, onAddPhase, onBaseline, o
     <div className="gp-peek-tab">
       <div className="gp-peek-bar">
         <EssenceLine items={[
-          { label: "Opening buffer", value: floatText },
           { label: "Baseline", value: baseText },
           { label: "Slipped", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
         ]} />

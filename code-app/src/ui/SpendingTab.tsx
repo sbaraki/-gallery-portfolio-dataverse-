@@ -312,7 +312,7 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const decided = st === "approved" || st === "returned";
   return (
-    <InspectorDrawer size="large" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose} recordKey={`req:${e.id}`}
+    <InspectorDrawer size="large" kind="spending" kicker={view.project.name} title={e.name} onClose={onClose} recordKey={`req:${e.id}`}
       actions={onOpenProject ? <Button appearance="subtle" size="small" onClick={onOpenProject}>Open project</Button> : undefined}>
       <div className="gp-request">
         <div className="gp-request-head">

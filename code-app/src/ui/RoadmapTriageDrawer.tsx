@@ -78,6 +78,7 @@ export function RoadmapTriageDrawer({ ctx, projectIds, mode, onMode, onClose }: 
     <>
       <InspectorDrawer
         size="large"
+        kind="triage"
         title="Roadmap queue"
         onClose={onClose}
         recordKey={`roadmap-triage:${mode}`}
