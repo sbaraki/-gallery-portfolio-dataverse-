@@ -219,9 +219,12 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
                 ].filter(Boolean).join(" · ");
                 const cg = v.programme.currentGate;
                 const cga = cg?.assessment;
+                const cgt = cg?.gate && cga ? gateTiming(cg, ctx.today, v.programme) : undefined;
+                const gName = cg?.gate ? gateName(cg.gate) : undefined;
                 const gateSub = cg?.gate && cga
                   ? [
-                      cg.phase.name,
+                      cgt ? (cga.state === "hold" ? `On hold ${cgt.short}` : cgt.short) : undefined,
+                      cg.phase.name && gName && !gName.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? cg.phase.name : undefined,
                       cga.total ? `${cga.met + cga.waived}/${cga.total} deliverables` : undefined,
                     ].filter(Boolean).join(" · ")
                   : "Ready for opening";
@@ -232,8 +235,20 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
                       <span className="gp-cell-sub">{place}</span>
                     </TableCell>
                     <TableCell>
-                      <GateCell plan={cg} programme={v.programme} today={ctx.today} />
-                      <span className="gp-cell-sub">{gateSub}</span>
+                      {cg?.gate && cga ? (
+                        <div className="gp-proj-stage">
+                          <span className="gp-gatecell">
+                            <GateMark state={cga.state} readiness={cga.readiness} size={14} />
+                            <span className="gp-gatecell-name">{gName}</span>
+                          </span>
+                          <span className={"gp-cell-sub" + (cga.state === "hold" || cga.state === "overdue" ? " is-overdue" : "")}>{gateSub}</span>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="gp-muted">All passed</span>
+                          <span className="gp-cell-sub">{gateSub}</span>
+                        </>
+                      )}
                     </TableCell>
                     <TableCell>
                       {b.budget > 0 ? (

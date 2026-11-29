@@ -1163,7 +1163,9 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-table-flat .gp-col-gate { width: 230px; } /* room for the gate's name and when, unclipped */
 .gp-table-flat.gp-table-proj { table-layout: auto; }
 .gp-table-flat.gp-table-proj th:first-child { min-width: 210px; }
-.gp-table-flat.gp-table-proj .gp-col-gate { width: 250px; }
+.gp-table-flat.gp-table-proj .gp-col-gate { min-width: 230px; }
+.gp-proj-stage { display: flex; flex-direction: column; gap: 2px; }
+.gp-proj-stage .gp-gatecell-name { font-weight: 500; color: var(--gp-text); white-space: nowrap; }
 .gp-table-flat.gp-table-proj .gp-col-spend { min-width: 220px; width: 250px; }
 .gp-table-flat.gp-table-proj .gp-col-health { min-width: 165px; }
 .gp-table-flat.gp-table-proj .fui-TableCell { height: auto; padding-block: 10px; white-space: normal; }
