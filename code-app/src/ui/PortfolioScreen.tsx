@@ -266,21 +266,13 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   );
 }
 
-/** Team capacity & workload matrix across the portfolio: switchable between Timing (Overdue / Next 14d / 15–30d / Later)
- *  and Type (Deliverables / Milestones / RAID / Spending), with structured numeric columns and per-project drill-down. */
+/** Team capacity & workload matrix across the portfolio: consolidated by type (Deliverables / Milestones / RAID / Spending)
+ *  with Next 14d, Overdue, and Total columns, plus an actionable per-project drill-down for each person. */
 const WORKLOAD_KINDS: { key: AssignmentKind; label: string; cls: string }[] = [
   { key: "requirement", label: "Deliverables", cls: "is-req" },
   { key: "milestone", label: "Milestones", cls: "is-ms" },
   { key: "raid", label: "RAID", cls: "is-raid" },
   { key: "request", label: "Spending", cls: "is-reqst" },
-];
-
-type TimingBucket = "overdue" | "soon" | "month" | "later";
-const TIMING_BUCKETS: { key: TimingBucket; label: string; cls: string }[] = [
-  { key: "overdue", label: "Overdue", cls: "is-overdue" },
-  { key: "soon", label: "Next 14d", cls: "is-soon" },
-  { key: "month", label: "15–30d", cls: "is-month" },
-  { key: "later", label: "Later", cls: "is-later" },
 ];
 
 const initials = (name: string) =>
@@ -290,9 +282,7 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
   ctx: Ctx; list: Assignment[]; expandedOwner?: string; onToggleOwner(name: string): void;
 }) {
   const { today } = ctx;
-  const [mode, setMode] = useState<"timing" | "type">("timing");
   const d14 = addDays(today, 14);
-  const d30 = addDays(today, 30);
 
   const rows = useMemo(() => {
     const open = list.filter((a) => !a.approver && (a.state === "todo" || a.state === "returned") && a.owner?.trim());
@@ -307,33 +297,30 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
     return [...byPerson.entries()]
       .map(([name, items]) => {
         const counts: Record<AssignmentKind, number> = { gate: 0, requirement: 0, milestone: 0, raid: 0, request: 0 };
-        const timing: Record<TimingBucket, number> = { overdue: 0, soon: 0, month: 0, later: 0 };
-        const byProject = new Map<string, { project: string; items: Assignment[] }>();
+        const byProject = new Map<string, { projectId: string; project: string; items: Assignment[] }>();
+        let overdue = 0;
+        let soon = 0;
         for (const it of items) {
           counts[it.kind] = (counts[it.kind] ?? 0) + 1;
-          const b: TimingBucket = it.overdue ? "overdue"
-            : it.due && it.due <= d14 ? "soon"
-            : it.due && it.due <= d30 ? "month"
-            : "later";
-          timing[b]++;
-          const grp = byProject.get(it.projectId) ?? { project: it.project, items: [] };
+          if (it.overdue) overdue++;
+          else if (it.due && it.due <= d14) soon++;
+          const grp = byProject.get(it.projectId) ?? { projectId: it.projectId, project: it.project, items: [] };
           grp.items.push(it);
           byProject.set(it.projectId, grp);
         }
         return {
-          name, items, counts, timing,
+          name, items, counts,
           total: items.length,
-          overdue: timing.overdue,
-          soon: timing.soon,
+          overdue,
+          soon,
           projects: [...byProject.values()],
         };
       })
       .sort((a, b) => b.overdue - a.overdue || b.soon - a.soon || b.total - a.total || a.name.localeCompare(b.name));
-  }, [list, ctx.users, d14, d30]);
+  }, [list, ctx.users, d14]);
 
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
   const activeCount = rows.filter((r) => r.total > 0).length;
-  const legend = mode === "timing" ? TIMING_BUCKETS : WORKLOAD_KINDS;
 
   const openTarget = (a: Assignment) => {
     const t = a.target;
@@ -348,18 +335,12 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
         <span className="gp-count">{activeCount} of {rows.length} active</span>
         <span className="gp-spacer" />
         <div className="gp-capacity-legend" aria-hidden="true">
-          {legend.map((k) => (
+          {WORKLOAD_KINDS.map((k) => (
             <span key={k.key} className="gp-cap-legitem">
               <span className={"gp-cap-swatch " + k.cls} />
               {k.label}
             </span>
           ))}
-        </div>
-        <div className="gp-seg" role="group" aria-label="Capacity breakdown">
-          <button type="button" className={"gp-seg-btn" + (mode === "timing" ? " is-on" : "")} aria-pressed={mode === "timing"}
-            onClick={() => setMode("timing")}>By timing</button>
-          <button type="button" className={"gp-seg-btn" + (mode === "type" ? " is-on" : "")} aria-pressed={mode === "type"}
-            onClick={() => setMode("type")}>By type</button>
         </div>
       </header>
       {rows.length === 0 ? (
@@ -377,9 +358,9 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
             {rows.map((r) => {
               const isExp = expandedOwner === r.name;
               const barWidth = r.total > 0 ? Math.max(5, (r.total / maxTotal) * 100) : 0;
-              const segs = mode === "timing"
-                ? TIMING_BUCKETS.map((k) => ({ ...k, n: r.timing[k.key] }))
-                : WORKLOAD_KINDS.map((k) => ({ ...k, n: r.counts[k.key] }));
+              const summaryParts = WORKLOAD_KINDS
+                .filter((k) => r.counts[k.key] > 0)
+                .map((k) => `${r.counts[k.key]} ${k.label.toLowerCase()}`);
               return (
                 <li key={r.name} className={"gp-cap-item" + (isExp ? " is-expanded" : "")}>
                   <button type="button" className="gp-cap-row" aria-expanded={isExp} onClick={() => onToggleOwner(r.name)}>
@@ -398,9 +379,11 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
                     <span className="gp-cap-track" aria-hidden="true">
                       {r.total > 0 && (
                         <span className="gp-cap-bar" style={{ width: `${barWidth}%` }}>
-                          {segs.map((s) => s.n ? (
-                            <span key={s.key} className={"gp-cap-seg " + s.cls} style={{ flexGrow: s.n }} title={`${s.label}: ${s.n}`} />
-                          ) : null)}
+                          {WORKLOAD_KINDS.map((k) => {
+                            const n = r.counts[k.key];
+                            if (!n) return null;
+                            return <span key={k.key} className={"gp-cap-seg " + k.cls} style={{ flexGrow: n }} title={`${k.label}: ${n}`} />;
+                          })}
                         </span>
                       )}
                     </span>
@@ -420,18 +403,37 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
                         <p className="gp-muted gp-small">No open assignments — available for new work.</p>
                       ) : (
                         <div className="gp-cap-groups">
+                          <div className="gp-cap-summary">
+                            <span>{summaryParts.join(" · ")}</span>
+                            {r.overdue > 0 && <span className="gp-cap-sumwarn">{r.overdue} overdue</span>}
+                          </div>
                           {r.projects.map((grp) => (
-                            <div key={grp.project} className="gp-cap-projgrp">
-                              <div className="gp-cap-projname">{grp.project}</div>
+                            <div key={grp.projectId} className="gp-cap-projgrp">
+                              <div className="gp-cap-projhead">
+                                <button type="button" className="gp-link-btn gp-cap-projlink" onClick={() => ctx.open({ type: "project", id: grp.projectId })}>
+                                  {grp.project}
+                                </button>
+                                <span className="gp-cap-projcount">{grp.items.length} {grp.items.length === 1 ? "item" : "items"}</span>
+                              </div>
                               <ul className="gp-cap-items">
                                 {grp.items.map((it) => {
                                   const due = dueText(it.due, today);
+                                  const meta = [
+                                    it.partOf,
+                                    it.progress,
+                                    it.amount !== undefined ? money(it.amount, true) : undefined,
+                                    it.status && it.status !== "Open" ? it.status : undefined,
+                                  ].filter(Boolean).join(" · ");
                                   return (
                                     <li key={it.key} className="gp-cap-work">
-                                      <span className="gp-pill is-neutral">{KIND_LABEL[it.kind]}</span>
-                                      <button type="button" className="gp-link-btn gp-cap-workname" onClick={() => openTarget(it)}>{it.name}</button>
-                                      {it.partOf && <span className="gp-cap-workproj">{it.partOf}</span>}
+                                      <span className={"gp-pill " + (it.overdue ? "is-bad" : it.state === "returned" ? "is-warn" : "is-neutral")}>{KIND_LABEL[it.kind]}</span>
+                                      <span className="gp-cap-workmain">
+                                        <button type="button" className="gp-link-btn gp-cap-workname" onClick={() => openTarget(it)}>{it.name}</button>
+                                        {meta && <span className="gp-cap-workmeta">{meta}</span>}
+                                      </span>
                                       {due && <span className={"gp-cap-workdue" + (it.overdue ? " is-overdue" : "")}>{due}</span>}
+                                      <Button size="small" appearance="subtle" className="gp-cap-open" icon={<ChevronRight12Regular />} iconPosition="after"
+                                        onClick={() => openTarget(it)}>Open</Button>
                                     </li>
                                   );
                                 })}

@@ -2088,12 +2088,8 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-cap-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .gp-cap-swatch.is-req, .gp-cap-seg.is-req { background: var(--gp-brand); }
 .gp-cap-swatch.is-ms, .gp-cap-seg.is-ms { background: #0f766e; }
-.gp-cap-swatch.is-raid, .gp-cap-seg.is-raid { background: var(--gp-warn-strong); }
+.gp-cap-swatch.is-raid, .gp-cap-seg.is-raid { background: #ea580c; }
 .gp-cap-swatch.is-reqst, .gp-cap-seg.is-reqst { background: var(--gp-ok); }
-.gp-cap-swatch.is-overdue, .gp-cap-seg.is-overdue { background: var(--gp-bad); }
-.gp-cap-swatch.is-soon, .gp-cap-seg.is-soon { background: var(--gp-warn-strong); }
-.gp-cap-swatch.is-month, .gp-cap-seg.is-month { background: var(--gp-brand); }
-.gp-cap-swatch.is-later, .gp-cap-seg.is-later { background: var(--gp-done); }
 .gp-cap-cols {
   display: grid; grid-template-columns: minmax(190px, 250px) minmax(120px, 1fr) 72px 72px 72px;
   align-items: center; gap: 12px; padding: 4px 10px 6px;
@@ -2131,16 +2127,22 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-cap-stat.is-soon { color: var(--gp-warn-strong); }
 .gp-cap-total { font-size: 13px; font-weight: 700; color: var(--gp-text); font-variant-numeric: tabular-nums; }
 .gp-cap-total.is-idle { font-size: 12px; font-weight: 500; color: var(--gp-ok); }
-.gp-cap-detail { padding: 6px 14px 14px 48px; }
-.gp-cap-groups { display: flex; flex-direction: column; gap: 10px; }
-.gp-cap-projgrp { display: flex; flex-direction: column; gap: 4px; }
-.gp-cap-projname { font-size: 12px; font-weight: 600; color: var(--gp-text2); }
-.gp-cap-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
-.gp-cap-work { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+.gp-cap-detail { padding: 8px 14px 14px 48px; border-top: 1px solid var(--gp-line-soft); }
+.gp-cap-groups { display: flex; flex-direction: column; gap: 12px; }
+.gp-cap-summary { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--gp-text2); }
+.gp-cap-sumwarn { color: var(--gp-bad); font-weight: 600; }
+.gp-cap-projgrp { display: flex; flex-direction: column; gap: 6px; }
+.gp-cap-projhead { display: flex; align-items: baseline; gap: 8px; }
+.gp-cap-projlink { font-size: 12px; font-weight: 600; }
+.gp-cap-projcount { font-size: 11px; color: var(--gp-muted); }
+.gp-cap-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.gp-cap-work { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: var(--gp-surface); border: 1px solid var(--gp-line-soft); }
+.gp-cap-workmain { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 180px; }
 .gp-cap-workname { font-size: 13px; font-weight: 500; text-align: left; }
-.gp-cap-workproj { color: var(--gp-muted); }
-.gp-cap-workdue { margin-left: auto; font-size: 12px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
+.gp-cap-workmeta { font-size: 11px; color: var(--gp-muted); }
+.gp-cap-workdue { font-size: 12px; color: var(--gp-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gp-cap-workdue.is-overdue { color: var(--gp-bad); font-weight: 600; }
+.gp-cap-open.fui-Button { flex: none; }
 @media (max-width: 640px) {
   .gp-cap-cols { display: none; }
   .gp-cap-row { grid-template-columns: 1fr auto auto auto; gap: 6px 10px; }

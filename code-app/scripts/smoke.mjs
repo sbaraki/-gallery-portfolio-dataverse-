@@ -148,12 +148,11 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(download.suggestedFilename().endsWith(".csv") && csvText.includes("Project,Site,Gallery"),
       `portfolio CSV export downloads non-empty CSV (${download.suggestedFilename()})`);
 
-    // 4c. Team capacity row expands to show a person's open assignments, and By timing / By type toggle works.
+    // 4c. Team capacity row expands to show a person's actionable open assignments.
     const firstCapRow = capacityPanel.locator(".gp-cap-row").first();
     await firstCapRow.click();
     check((await capacityPanel.locator(".gp-cap-detail").count()) === 1, "clicking a Team capacity row expands that person's workload");
-    await capacityPanel.getByRole("button", { name: "By type" }).click();
-    check(await capacityPanel.getByRole("button", { name: "By type", pressed: true }).isVisible(), "Team capacity toggles between By timing and By type");
+    check((await capacityPanel.locator(".gp-cap-open").count()) > 0, "expanded Team capacity row shows actionable Open buttons");
 
     // 4e. Mobile 390px: Portfolio & Team capacity stay inside viewport without page-level horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -201,36 +200,28 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "expense-grid-390");
 
-    // 5b. Member role boundaries (?role=member): landing, scope pill, brand button, New project hidden, assigned vs unassigned RAID editing.
+    // 5b. Member role boundaries (?role=member): stays on Roadmap, hides Portfolio & Settings, scope pill, New project hidden, assigned vs unassigned RAID editing.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
-    const memberCapacity = page.getByRole("region", { name: "Team capacity" });
-    await memberCapacity.waitFor({ state: "visible", timeout: 15000 });
-    check(await memberCapacity.isVisible(), "member opening on a bare URL lands on Portfolio with Team capacity");
-    // The member scope pill on the roadmap is a link to their projects, not a read-only label.
-    await page.locator("header .gp-nav [role=tab]", { hasText: "Roadmap" }).click();
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "member view shows only Roadmap tab (hides Portfolio and Settings)");
     check(await page.getByText(/Member · \d+ project/).isVisible(), "member view renders accurate assigned project scope indicator");
     const memberPill = page.getByRole("button", { name: "Show my projects on the roadmap" });
     await memberPill.click();
     const mineChip = page.getByRole("button", { name: "Remove filter: My projects" });
     await mineChip.waitFor({ state: "visible", timeout: 10000 });
     check(page.url().includes("f.mine=1"), "member pill shows the roadmap filtered to their projects");
-    // The brand button is a member's way back to Portfolio (the live roadmap filter rides along in the link).
-    await page.getByRole("button", { name: "Exhibitions Roadmap Home" }).click();
-    await memberCapacity.waitFor({ state: "visible", timeout: 10000 });
-    check(page.url().includes("#/portfolio") && page.url().includes("mine=1"), "brand button returns a member to Portfolio");
-    // Roadmap checks for a member: no New project, and the narrow-viewport shot.
-    await page.locator("header .gp-nav [role=tab]", { hasText: "Roadmap" }).click();
-    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.getByRole("button", { name: "New project" }).count()) === 0, "member view hides New project button");
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "roadmap-390");
     await page.setViewportSize({ width: 1440, height: 900 });
-    // A member's portfolio offers their own to-do, not the admin approvals queue.
+    // Navigating directly to #/portfolio or #/settings as a member redirects back to Roadmap.
     await page.goto(`${BASE}/?role=member#/portfolio`, { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /My to do/ }).waitFor({ state: "visible", timeout: 10000 });
-    check((await page.getByRole("button", { name: /To approve/ }).count()) === 0 && (await page.getByRole("button", { name: /My to do/ }).count()) === 1, "member portfolio offers My to do, not To approve");
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check(!page.url().includes("#/portfolio"), "member visiting #/portfolio is redirected to Roadmap");
+    await page.goto(`${BASE}/?role=member#/settings`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check(!page.url().includes("#/settings"), "member visiting #/settings is redirected to Roadmap");
     // Assigned project (prj-408 for Sana Iqbal): RAID editing is available.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
     await page.getByRole("table", { name: "RAID log" }).waitFor({ timeout: 15000 });

@@ -87,23 +87,20 @@ export function App({ source }: { source: Source }) {
   // Each undoable toast gets its own id, so its Undo can dismiss exactly that toast.
   const toastSeq = useRef(0);
 
-  // A member's first minute is their own work, not the whole portfolio: opening on no route of its own routes them
-  // once to their assignments. A deep link always wins (useRoute folds the query's into the first route, so a bare
-  // first route means there was none), anything routed first means the way in was already chosen, and the sample-mode
-  // role toggle only changes state — it never lands again.
-  const openedBare = useRef(route.view === "roadmap" && !route.select && !route.filter);
-  const memberLanded = useRef(false);
   useEffect(() => {
     source.user().then(setUser).catch(() => undefined);
     source.users().then(setUsers).catch(() => undefined);
     source.access().then((a) => {
       setRole(a.role); setMe(a.me);
-      if (a.role === "member" && openedBare.current && !routed.current && !memberLanded.current) {
-        memberLanded.current = true;
-        go({ view: "portfolio", mine: true });
-      }
     }).catch(() => undefined);
-  }, [source, go]);
+  }, [source]);
+
+  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings).
+  useEffect(() => {
+    if (role !== "member") return;
+    if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
+    else if (route.view === "settings") go({ view: "roadmap" });
+  }, [role, route, go]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
     dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);
@@ -242,7 +239,7 @@ export function App({ source }: { source: Source }) {
     return filterAssignments(list, { status: "todo", owner: { kind: "person", name: meName } }).length;
   }, [store.data, programmes, today, meName]);
 
-  const section = route.view;
+  const section = role === "admin" ? route.view : "roadmap";
   const projectOpen = opened?.type === "project" ? opened : undefined;
   const inspectorOpen = opened && opened.type !== "project" ? opened : undefined;
   const syncTip = store.refreshing
@@ -253,11 +250,9 @@ export function App({ source }: { source: Source }) {
   /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Settings), utilities. */
   const header = (
     <header className="gp-header">
-      {/* The brand is home: a member's home is their work list; an admin's is the roadmap. */}
+      {/* The brand is home: the roadmap. */}
       <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home"
-        onClick={() => role === "member"
-          ? go({ view: "portfolio", mine: true })
-          : go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
+        onClick={() => go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
         <Logo className="gp-logo" />
       </button>
       {isDev && (
@@ -266,13 +261,13 @@ export function App({ source }: { source: Source }) {
       <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
-          if (d.value === "portfolio") go({ view: "portfolio", filter: f });
-          else if (d.value === "settings") go({ view: "settings" });
+          if (d.value === "portfolio" && role === "admin") go({ view: "portfolio", filter: f });
+          else if (d.value === "settings" && role === "admin") go({ view: "settings" });
           else go({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
-        <Tab value="portfolio">Portfolio{myTodoCount > 0 && <span className="gp-tabcount">{myTodoCount}</span>}</Tab>
-        <Tab value="settings">Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>
+        {role === "admin" && <Tab value="portfolio">Portfolio{myTodoCount > 0 && <span className="gp-tabcount">{myTodoCount}</span>}</Tab>}
+        {role === "admin" && <Tab value="settings">Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>}
       </TabList>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
@@ -319,13 +314,13 @@ export function App({ source }: { source: Source }) {
       {/* The roadmap stays mounted so its scroll, zoom and expansion survive a trip to a project. */}
       {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
       <main className="gp-body">
-        <RoadmapScreen ctx={ctx} route={route} active={route.view === "roadmap" && !projectOpen} />
-        {route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} assignView={route.assignView} mine={route.mine} />}
-        {route.view === "settings" && !projectOpen && <SetupScreen ctx={ctx} />}
+        <RoadmapScreen ctx={ctx} route={route} active={(role !== "admin" || route.view === "roadmap") && !projectOpen} />
+        {role === "admin" && route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} assignView={route.assignView} mine={route.mine} />}
+        {role === "admin" && route.view === "settings" && !projectOpen && <SetupScreen ctx={ctx} />}
         {projectOpen && (
           <ErrorBoundary scope="app" resetKey={`project:${projectOpen.id}`} recoverLabel="Back to roadmap" onRecover={() => open(undefined)}>
             <ProjectWorkspace key={projectOpen.id} ctx={ctx} id={projectOpen.id} tab={projectOpen.tab ?? "overview"} item={projectOpen.item}
-              from={route.view === "portfolio" ? (route.tab === "assignments" ? "assignments" : "portfolio") : "roadmap"}
+              from={role === "admin" && route.view === "portfolio" ? "portfolio" : "roadmap"}
               onBack={() => open(undefined)} />
           </ErrorBoundary>
         )}
