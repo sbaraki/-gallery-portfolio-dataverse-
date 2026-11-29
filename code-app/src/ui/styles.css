@@ -2047,3 +2047,6 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-triage-toggle.fui-ToggleButton[aria-pressed="true"] {
   background: var(--gp-brand-soft); color: var(--gp-brand); border-color: color-mix(in srgb, var(--gp-brand) 30%, transparent);
 }
+.gp-gate-essence { margin: 0 0 10px; }
+.gp-ov-variance { margin: 0 0 8px; }
+.gp-kpi-value, .gp-kpi-sub, .gp-num, .gp-figs dd { font-variant-numeric: tabular-nums; }

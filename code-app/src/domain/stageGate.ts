@@ -609,6 +609,28 @@ export function decisionsDue(programmes: Programme[]): GateAgendaItem[] {
 export const openGateConditions = (p: Programme): PhasePlan[] =>
   p.phases.filter((pl) => !!pl.gate && pl.assessment?.state === "conditional" && pl.assessment.blockers.length > 0);
 
+/** Concise schedule variance summary for Project Overview: opening float and max baseline slip across phases. */
+export interface ScheduleVariance {
+  floatDays?: number;
+  maxBaselineSlip?: number;
+  slippedPhases: number;
+}
+export function scheduleVariance(p: Programme): ScheduleVariance {
+  let maxBaselineSlip: number | undefined;
+  let slippedPhases = 0;
+  for (const pl of p.phases) {
+    if (pl.slip > 0) slippedPhases++;
+    if (pl.baselineSlip !== undefined) {
+      if (maxBaselineSlip === undefined || pl.baselineSlip > maxBaselineSlip) maxBaselineSlip = pl.baselineSlip;
+    } else if (pl.phase.baselineEnd && pl.phase.end) {
+      if (maxBaselineSlip === undefined || 0 > maxBaselineSlip) maxBaselineSlip = 0;
+    }
+  }
+  const gap = openingGap(p).days;
+  const floatDays = gap > 0 ? -gap : p.opening?.floatDays;
+  return { floatDays, maxBaselineSlip, slippedPhases };
+}
+
 export const programmeHealth = (p: Programme): "done" | "risk" | "watch" | "ok" => {
   if (p.opening?.atRisk || p.phases.some((x) => x.startedEarly || x.assessment?.state === "overdue" || x.assessment?.state === "hold" || x.assessment?.state === "failed")) return "risk";
   // A gate coming up is the plan working, not a risk: only a slip (work pushed later than planned) is worth watching.

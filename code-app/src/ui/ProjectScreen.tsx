@@ -16,16 +16,16 @@ import {
   type ProjectView
 } from "../domain/project.ts";
 import { tempId } from "../data/store.ts";
-import { gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject } from "../domain/stageGate.ts";
+import { gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance } from "../domain/stageGate.ts";
 import { filterPortfolio } from "../domain/roadmap.ts";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import type { Expense, ISODay, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, FindBox, HealthPill, MeterKey, PanelTitle, SaveErrorBar, ShowAll, UndoLink, formatSyncTime, money, useShowAll } from "./bits.tsx";
+import { BudgetMeter, EssenceLine, FindBox, HealthPill, MeterKey, PanelTitle, SaveErrorBar, ShowAll, SyncFooter, money, useShowAll } from "./bits.tsx";
 import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
-import { saveText, type Ctx } from "./ctx.ts";
+import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
@@ -187,10 +187,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
           {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
         </div>
 
-        <footer className="gp-page-foot">
-          <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
-          <UndoLink ctx={ctx} />
-        </footer>
+        <SyncFooter ctx={ctx} />
       </div>
 
       {detailsOpen && (
@@ -264,6 +261,24 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
       })()}
       <section className="gp-panel gp-panel-wide">
         <header><PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle></header>
+        {(() => {
+          const sv = scheduleVariance(programme);
+          const floatText = sv.floatDays === undefined ? undefined
+            : sv.floatDays < 0 ? <span className="gp-rel is-overdue">{-sv.floatDays}d behind opening</span>
+            : sv.floatDays === 0 ? "0d buffer"
+            : `${sv.floatDays}d buffer`;
+          const baseText = sv.maxBaselineSlip === undefined ? undefined
+            : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind baseline</span>
+            : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead of baseline`
+            : "On baseline";
+          return (
+            <EssenceLine className="gp-ov-variance" items={[
+              { label: "Opening float", value: floatText },
+              { label: "Baseline", value: baseText },
+              { label: "Slipped phases", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
+            ]} />
+          );
+        })()}
         <StageSteps ctx={ctx} programme={programme} />
       </section>
 

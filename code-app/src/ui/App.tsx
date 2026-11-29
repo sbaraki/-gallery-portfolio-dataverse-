@@ -11,7 +11,7 @@ import { todayISO } from "../domain/dates.ts";
 import { assessDataHealth } from "../domain/dataHealth.ts";
 import { indexPortfolio, planProject, type Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
-import type { ApplyOptions, Ctx, Need, Role } from "./ctx.ts";
+import { saveText, type ApplyOptions, type Ctx, type Need, type Role } from "./ctx.ts";
 import { formatSyncTime } from "./bits.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
@@ -263,6 +263,9 @@ export function App({ source }: { source: Source }) {
             </ToggleButton>
           </>
         ) : role === "admin" ? <Badge appearance="tint" color="brand" title={user}>Admin</Badge> : null}
+        {store.data && (store.save.kind === "saving" || store.save.kind === "saved") && (
+          <span className="gp-save-status gp-small" role="status" aria-live="polite">{saveText(store.save)}</span>
+        )}
         {store.data && (
           <Tooltip content={store.refreshing ? "Refreshing…" : formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)} · Refresh` : "Refresh data"} relationship="label">
             <Button appearance="subtle" icon={<ArrowSync20Regular className={store.refreshing ? "gp-spin" : undefined} />}

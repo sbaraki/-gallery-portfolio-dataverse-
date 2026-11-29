@@ -8,7 +8,7 @@ import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
-import { Fact, gateTitle } from "./bits.tsx";
+import { EssenceLine, gateTitle } from "./bits.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
 import { findPlan } from "./Details.tsx";
@@ -41,21 +41,28 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
       <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} reason={reason} />
 
-      <dl className="gp-facts-strip">
-        <Fact label={t.dateLabel}>
-          {t.date ? fmtDay(t.date) : "Undated"}
-          {t.note && <span className="gp-muted"> ({t.note})</span>}
-        </Fact>
-        {g.forum && <Fact label="Approver">{g.forum}</Fact>}
-        <Fact label="Closes">
-          <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: plan.phase.id })}>{plan.phase.name}</button>
-          <span className="gp-muted"> · {fmtRange(plan.forecastStart, gateMarkDay(plan) !== plan.gateForecast ? plan.workEnd ?? plan.forecastEnd : plan.forecastEnd)}</span>
-        </Fact>
-        <Fact label="Unlocks">
-          {unlock?.kind === "phase" ? <button className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
-            : unlock ? <>Opening {fmtDay(unlock.date)}</> : "—"}
-        </Fact>
-      </dl>
+      <EssenceLine className="gp-gate-essence" items={[
+        {
+          label: t.dateLabel,
+          value: <>{t.date ? fmtDay(t.date) : "Undated"}{t.note && <span className="gp-muted"> ({t.note})</span>}</>
+        },
+        { label: "Approver", value: g.forum },
+        {
+          label: "Closes",
+          value: (
+            <>
+              <button type="button" className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: plan.phase.id })}>{plan.phase.name}</button>
+              <span className="gp-muted"> ({fmtRange(plan.forecastStart, gateMarkDay(plan) !== plan.gateForecast ? plan.workEnd ?? plan.forecastEnd : plan.forecastEnd)})</span>
+            </>
+          )
+        },
+        {
+          label: "Unlocks",
+          value: unlock?.kind === "phase"
+            ? <button type="button" className="gp-link-btn" onClick={() => onSelect({ type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
+            : unlock ? <>Opening {fmtDay(unlock.date)}</> : undefined
+        }
+      ]} />
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">

@@ -16,7 +16,7 @@ import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, t
 import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PhaseType } from "../domain/choices.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem } from "../domain/types.ts";
-import { saveText, type Ctx } from "./ctx.ts";
+import type { Ctx } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
 import { myName } from "./Requirements.tsx";
 import { DecisionsStrip, type ApprovalAgendaItem, type RaidAgendaItem } from "./DecisionsStrip.tsx";
@@ -312,9 +312,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           </div>
           {/* Edit: changes to the plan. Undo appears only when there is something to undo. */}
           <div className="gp-toolgroup" role="group" aria-label="Edit">
-            {(ctx.save.kind === "saving" || ctx.save.kind === "saved") && (
-              <span className="gp-save-status gp-small" role="status" aria-live="polite">{saveText(ctx.save)}</span>
-            )}
             {ctx.canUndo && (
               <Tooltip content={`Undo ${ctx.undoLabel ?? ""} · Ctrl/⌘ Z`} relationship="label">
                 <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} onClick={ctx.undo} />

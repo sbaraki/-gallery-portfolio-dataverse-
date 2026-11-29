@@ -6,7 +6,7 @@ import {
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectSpendingCsv } from "../domain/exportCsv.ts";
@@ -21,7 +21,7 @@ import { eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, approveEo, returnO
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { ExpenseGrid } from "./ExpenseGrid.tsx";
-import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, EssenceLine, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./forms.tsx";
@@ -278,23 +278,6 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
   return (
     <ReturnDialog expense={e} project={view.project.name} requester={e.assignee} onCancel={onClose}
       onReturn={(note) => returnOf(ctx, e, budget, note).then((ok) => { if (ok) onClose(); return ok; })} />
-  );
-}
-
-/** A request's facts distilled to one quiet line — label muted, value plain, mid-dots between — so the modal can
- *  lead with the work (the decision, or the expense log) instead of a wall of read-once fields. Absent facts
- *  are skipped, never shown as placeholders. */
-function EssenceLine({ items }: { items: { label: string; value?: ReactNode }[] }) {
-  const chips = items.filter((i) => i.value !== undefined && i.value !== null && i.value !== "");
-  return (
-    <p className="gp-essence">
-      {chips.map((c, i) => (
-        <span className="gp-essence-chip" key={c.label}>
-          <span className="gp-essence-k">{c.label}</span>{" "}<span className="gp-essence-v">{c.value}</span>
-          {i < chips.length - 1 && <span className="gp-essence-sep" aria-hidden="true">·</span>}
-        </span>
-      ))}
-    </p>
   );
 }
 

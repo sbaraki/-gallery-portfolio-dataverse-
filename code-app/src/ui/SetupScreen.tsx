@@ -9,10 +9,10 @@ import { removeGallery, removeKeyDate, removeLocation, saveGallery, saveKeyDate,
 import { tempId } from "../data/store.ts";
 import { indexPortfolio, planProject, type Programme } from "../domain/stageGate.ts";
 import type { Collection, Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
-import { SaveErrorBar, UndoLink, formatSyncTime, keyDateClass } from "./bits.tsx";
+import { SaveErrorBar, SyncFooter, keyDateClass } from "./bits.tsx";
 import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 import { isFinished } from "../domain/list.ts";
-import { saveText, type Ctx } from "./ctx.ts";
+import type { Ctx } from "./ctx.ts";
 import { ConfirmDialog, GalleryForm, KeyDateForm, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
 import { SpendingSettings } from "./SpendingSettings.tsx";
@@ -149,11 +149,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 
       {tab === "health" && admin && <DataHealthSection ctx={ctx} programmes={programmes} />}
 
-      <footer className="gp-page-foot">
-        <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
-        <UndoLink ctx={ctx} />
-        {!admin && <span className="gp-readonly">Read-only</span>}
-      </footer>
+      <SyncFooter ctx={ctx} extra={!admin ? <span className="gp-readonly">Read-only</span> : undefined} />
 
       {loc && <LocationForm ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}
       {gal && <GalleryForm ctx={ctx} gallery={gal.gallery} locationId={gal.locationId} onCancel={() => setGal(undefined)} />}

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { gateName, type GateAssessment } from "../domain/stageGate.ts";
 import type { ProjectView } from "../domain/project.ts";
-import { formatSaveError, type Ctx } from "./ctx.ts";
+import { formatSaveError, saveText, type Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 
 /** The colour class a key date wears in Settings and on the timeline. */
@@ -34,6 +34,34 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
+  );
+}
+
+/** Distilled single-line metadata strip — muted label, plain value, mid-dots between. Absent facts are omitted. */
+export function EssenceLine({ items, className }: { items: { label: string; value?: ReactNode }[]; className?: string }) {
+  const chips = items.filter((i) => i.value !== undefined && i.value !== null && i.value !== "");
+  if (!chips.length) return null;
+  return (
+    <p className={"gp-essence" + (className ? " " + className : "")}>
+      {chips.map((c, i) => (
+        <span className="gp-essence-chip" key={c.label}>
+          <span className="gp-essence-k">{c.label}</span>{" "}<span className="gp-essence-v">{c.value}</span>
+          {i < chips.length - 1 && <span className="gp-essence-sep" aria-hidden="true">·</span>}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** Unified save / sync status and Undo footer shared across screens. */
+export function SyncFooter({ ctx, extra }: { ctx: Ctx; extra?: ReactNode }) {
+  const text = saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "");
+  return (
+    <footer className="gp-page-foot">
+      <span role="status" aria-live="polite">{text}</span>
+      <UndoLink ctx={ctx} />
+      {extra}
+    </footer>
   );
 }
 

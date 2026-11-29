@@ -16,11 +16,11 @@ import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/
 import { approvalActions, budgetOf, isOverdueRaid, nextReference, projectView, spentOf, type ProjectView } from "../domain/project.ts";
 import type { Expense, ExpenseLine, ISODay, RaidItem } from "../domain/types.ts";
 import {
-  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, UndoLink, formatSyncTime, worstHealth as worst, money, rowActivate, useShowAll
+  BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, SyncFooter, worstHealth as worst, money, rowActivate, useShowAll
 } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
-import { saveText, type Ctx } from "./ctx.ts";
+import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { scrollBehavior } from "./keys.ts";
@@ -355,10 +355,8 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
         </>}
       </section>
       </>}
-      <footer className="gp-page-foot">
-        <span>{saveText(ctx.save) || (formatSyncTime(ctx.lastLoadedAt) ? `Updated ${formatSyncTime(ctx.lastLoadedAt)}` : "")}</span>
-        <UndoLink ctx={ctx} />
-        {deciding && (
+      <SyncFooter ctx={ctx} />
+      {deciding && (
           <DecisionDialogs ctx={ctx} view={deciding.project} d={{ expense: deciding.expense, kind: deciding.kind }}
             budget={budgetOf(deciding.project.project.budget, deciding.project.expenses)} onClose={() => setDeciding(undefined)} />
         )}
@@ -398,7 +396,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             onCancel={() => setLineEdit(undefined)}
             onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
         )}
-      </footer>
       </div>
     </div>
   );

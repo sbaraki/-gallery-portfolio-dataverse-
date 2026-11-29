@@ -8,7 +8,7 @@ import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType,
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type ISODay, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
+  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, scheduleVariance, setCriterion, setGateDate,
   setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
@@ -112,6 +112,14 @@ test("openGateConditions surfaces conditional gates with unsettled requirements 
   };
   const pSettled = planProject(settled.projects.find((x) => x.id === "prj-408")!, indexPortfolio(settled), TODAY);
   assert.deepEqual(openGateConditions(pSettled), []);
+});
+
+test("scheduleVariance summarizes opening float, baseline slip, and slipped phases", () => {
+  const held = scheduleVariance(plan("prj-sga"));
+  assert.ok(held.floatDays !== undefined && held.floatDays < 0, "held project has negative opening float");
+  assert.ok(held.slippedPhases > 0, "counts slipped phases");
+  const ok = scheduleVariance(plan("prj-408"));
+  assert.equal(typeof ok.slippedPhases, "number");
 });
 
 test("hold: the overdue gate is forecast today, the next phase is locked and pushed, opening at risk", () => {
