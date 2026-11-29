@@ -8,7 +8,7 @@ import {
 import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType
+  PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
@@ -128,7 +128,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
             <div className="gp-project-titleblock">
               <h1 className="gp-page-title">{project.name}</h1>
               <p className="gp-page-meta">
-                {PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"} · {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
+                {PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"} · {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"}
                 {project.opening && !countsDown(programme.project, today) && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
                   : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
                 {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}

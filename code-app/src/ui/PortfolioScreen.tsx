@@ -3,9 +3,9 @@
  *  gallery) in the record modal, over this page.
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
-import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronRight12Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { filterAssignments } from "../domain/assignments.ts";
+import { dueText, filterAssignments, KIND_LABEL, type Assignment, type AssignmentKind } from "../domain/assignments.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
@@ -22,7 +22,7 @@ import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { AssignmentsView, PortfolioTab } from "./route.ts";
-import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
+import { useAssignments } from "./Assignments.tsx";
 import { myName } from "./Requirements.tsx";
 import { downloadBytes } from "./files.ts";
 
@@ -31,7 +31,7 @@ type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" |
 type Dir = "asc" | "desc";
 const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
-export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab: PortfolioTab; assignView?: AssignmentsView; mine?: boolean }) {
+export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTab; assignView?: AssignmentsView; mine?: boolean }) {
   const { today } = ctx;
   // The same Site / Gallery / Project filter as the roadmap: totals and tables narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
@@ -87,32 +87,29 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
   const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [tab]);
 
+  const [focusOwner, setFocusOwner] = useState<string | undefined>(() => (mine && me ? me : undefined));
+  useEffect(() => { if (mine && me) setFocusOwner(me); }, [mine, me]);
+  const jumpToMyCapacity = () => {
+    if (me) setFocusOwner(me);
+    document.getElementById("gp-capacity")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <div className="gp-shell-page" ref={pageRef}>
-      <div className="gp-pageheader gp-pageheader-tabs">
+      <div className="gp-pageheader">
         <div className="gp-pageheader-inner">
           <header className="gp-page-head">
             <h1 className="gp-page-title">Portfolio</h1>
-            {tab === "overview" && isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
+            {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
           </header>
           <div className="gp-page-filters gp-commandbar">
             <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
-            {tab === "overview" && <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />}
+            <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
           </div>
-          <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Portfolio sections"
-            onTabSelect={(_, d) => ctx.go({
-              view: "portfolio",
-              tab: d.value === "assignments" ? "assignments" : undefined,
-              filter: isFiltered(ctx.filter) ? ctx.filter : undefined
-            })}>
-            <Tab value="overview">Overview</Tab>
-            <Tab value="assignments">Assignments</Tab>
-          </TabList>
         </div>
       </div>
       <div className="gp-page gp-page-wide">
       <SaveErrorBar ctx={ctx} />
-      {tab === "assignments" ? <AssignmentsTab ctx={ctx} list={work} unfiltered={allWork} assignView={assignView} mine={mine} /> : <>
 
       <section className="gp-kpis" aria-label="Portfolio totals">
         {fyMoney ? (
@@ -131,14 +128,14 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
           </div>
         )}
         {isAdmin ? (
-          <button className="gp-kpi" onClick={() => ctx.go({ view: "portfolio", tab: "assignments", assignView: "needs-approval", filter: isFiltered(ctx.filter) ? ctx.filter : undefined })}>
+          <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap", filter: isFiltered(ctx.filter) ? ctx.filter : undefined })}>
             <span className="gp-kpi-label">To approve <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value">{needsApprovalRows.length}</span>
             <span className="gp-kpi-sub">{money(needsApprovalAmount)}{filtered ? " · All sites" : ""}</span>
           </button>
         ) : (
-          <button className="gp-kpi" onClick={() => ctx.go({ view: "portfolio", tab: "assignments", mine: true })}>
-            {/* A member cannot approve: their tile counts their own work and opens their list. */}
+          <button className="gp-kpi" onClick={jumpToMyCapacity}>
+            {/* A member cannot approve: their tile counts their own work and jumps to their capacity row. */}
             <span className="gp-kpi-label">My to do <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value">{myTodoRows.length}</span>
             <span className="gp-kpi-sub">{myOverdue ? `${myOverdue} overdue` : "Nothing overdue"}{filtered ? " · All sites" : ""}</span>
@@ -260,10 +257,141 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
           ? <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
           : <ShowAll more={sitePage.more} total={sites.length} onShow={onTableAll} />}
       </section>
-      </>}
+
+      <TeamWorkload ctx={ctx} list={work} expandedOwner={focusOwner} onToggleOwner={(name) => setFocusOwner((cur) => (cur === name ? undefined : name))} />
+
       <SyncFooter ctx={ctx} />
       </div>
     </div>
+  );
+}
+
+/** Team capacity & workload chart across the portfolio: every person's open work by category,
+ *  scaled against the busiest person, with click-to-expand individual assignments. */
+const WORKLOAD_KINDS: { kind: AssignmentKind; label: string; cls: string }[] = [
+  { kind: "requirement", label: "Requirements", cls: "is-req" },
+  { kind: "milestone", label: "Milestones", cls: "is-ms" },
+  { kind: "raid", label: "RAID", cls: "is-raid" },
+  { kind: "request", label: "Spending", cls: "is-reqst" },
+];
+
+function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
+  ctx: Ctx; list: Assignment[]; expandedOwner?: string; onToggleOwner(name: string): void;
+}) {
+  const { today } = ctx;
+  const rows = useMemo(() => {
+    const open = list.filter((a) => !a.approver && (a.state === "todo" || a.state === "returned") && a.owner?.trim());
+    const byPerson = new Map<string, Assignment[]>();
+    for (const u of ctx.users) byPerson.set(u.name, []);
+    for (const a of open) {
+      const name = a.owner!.trim();
+      const arr = byPerson.get(name) ?? [];
+      arr.push(a);
+      byPerson.set(name, arr);
+    }
+    return [...byPerson.entries()]
+      .map(([name, items]) => {
+        const counts: Record<AssignmentKind, number> = { gate: 0, requirement: 0, milestone: 0, raid: 0, request: 0 };
+        const projects = new Set<string>();
+        let overdue = 0;
+        for (const it of items) {
+          counts[it.kind] = (counts[it.kind] ?? 0) + 1;
+          projects.add(it.projectId);
+          if (it.overdue) overdue++;
+        }
+        return { name, items, counts, total: items.length, overdue, projectCount: projects.size };
+      })
+      .sort((a, b) => b.total - a.total || b.overdue - a.overdue || a.name.localeCompare(b.name));
+  }, [list, ctx.users]);
+
+  const maxTotal = Math.max(1, ...rows.map((r) => r.total));
+  const activeCount = rows.filter((r) => r.total > 0).length;
+
+  const openTarget = (a: Assignment) => {
+    const t = a.target;
+    if (t.type === "project") ctx.open({ type: "project", id: t.id, tab: t.tab, item: t.item });
+    else ctx.open({ type: t.type, id: t.id });
+  };
+
+  return (
+    <section id="gp-capacity" className="gp-panel gp-capacity" aria-label="Team capacity">
+      <header className="gp-capacity-head">
+        <h2>Team capacity</h2>
+        <span className="gp-count">{activeCount} of {rows.length} active</span>
+        <span className="gp-spacer" />
+        <div className="gp-capacity-legend" aria-hidden="true">
+          {WORKLOAD_KINDS.map((k) => (
+            <span key={k.kind} className="gp-cap-legitem">
+              <span className={"gp-cap-swatch " + k.cls} />
+              {k.label}
+            </span>
+          ))}
+        </div>
+      </header>
+      {rows.length === 0 ? (
+        <p className="gp-muted">No team members found.</p>
+      ) : (
+        <ul className="gp-cap-list">
+          {rows.map((r) => {
+            const isExp = expandedOwner === r.name;
+            const barWidth = r.total > 0 ? Math.max(4, (r.total / maxTotal) * 100) : 0;
+            return (
+              <li key={r.name} className={"gp-cap-item" + (isExp ? " is-expanded" : "")}>
+                <button type="button" className="gp-cap-row" aria-expanded={isExp} onClick={() => onToggleOwner(r.name)}>
+                  <span className="gp-cap-who">
+                    <span className="gp-expand-chevron" aria-hidden="true">
+                      {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+                    </span>
+                    <span className="gp-cap-name">{r.name}</span>
+                    {r.projectCount > 0 && (
+                      <span className="gp-cap-proj">{r.projectCount} {r.projectCount === 1 ? "project" : "projects"}</span>
+                    )}
+                  </span>
+                  <span className="gp-cap-track" aria-hidden="true">
+                    {r.total > 0 && (
+                      <span className="gp-cap-bar" style={{ width: `${barWidth}%` }}>
+                        {WORKLOAD_KINDS.map((k) => {
+                          const n = r.counts[k.kind];
+                          if (!n) return null;
+                          return <span key={k.kind} className={"gp-cap-seg " + k.cls} style={{ flexGrow: n }} title={`${k.label}: ${n}`} />;
+                        })}
+                      </span>
+                    )}
+                  </span>
+                  <span className="gp-cap-nums">
+                    {r.overdue > 0 && <span className="gp-pill is-bad">{r.overdue} overdue</span>}
+                    <span className={"gp-cap-total" + (r.total === 0 ? " is-idle" : "")}>
+                      {r.total === 0 ? "Available" : `${r.total} open`}
+                    </span>
+                  </span>
+                </button>
+                {isExp && (
+                  <div className="gp-cap-detail">
+                    {r.items.length === 0 ? (
+                      <p className="gp-muted gp-small">No open assignments.</p>
+                    ) : (
+                      <ul className="gp-cap-items">
+                        {r.items.map((it) => {
+                          const due = dueText(it.due, today);
+                          return (
+                            <li key={it.key} className="gp-cap-work">
+                              <span className="gp-pill is-neutral">{KIND_LABEL[it.kind]}</span>
+                              <button type="button" className="gp-link-btn gp-cap-workname" onClick={() => openTarget(it)}>{it.name}</button>
+                              <span className="gp-cap-workproj">{it.project}{it.partOf ? ` · ${it.partOf}` : ""}</span>
+                              {due && <span className={"gp-cap-workdue" + (it.overdue ? " is-overdue" : "")}>{due}</span>}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

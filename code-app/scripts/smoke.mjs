@@ -133,11 +133,10 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
-    const portfolioTabs = page.getByRole("tablist", { name: "Portfolio sections" });
-    await portfolioTabs.waitFor({ state: "visible", timeout: 10000 });
+    const capacityPanel = page.getByRole("region", { name: "Team capacity" });
+    await capacityPanel.waitFor({ state: "visible", timeout: 10000 });
     check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
-    check((await portfolioTabs.getByRole("tab", { name: "Overview" }).isVisible()) && (await portfolioTabs.getByRole("tab", { name: "Assignments" }).isVisible()),
-      "Portfolio page header shows Overview and Assignments tabs");
+    check(await capacityPanel.isVisible(), "Portfolio overview renders Team capacity chart");
 
     // 4b. CSV export on Portfolio produces a non-empty download.
     const [download] = await Promise.all([
@@ -149,39 +148,16 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(download.suggestedFilename().endsWith(".csv") && csvText.includes("Project,Site,Gallery"),
       `portfolio CSV export downloads non-empty CSV (${download.suggestedFilename()})`);
 
-    // 4c. KPI tile "To approve" navigates to Needs approval saved view with focus managed and quick actions present.
-    await page.getByRole("button", { name: /To approve/ }).click();
-    await page.waitForURL(/#\/portfolio\/assignments\?view=needs-approval/, { timeout: 10000 });
-    const needsTable = page.getByRole("table", { name: "Assignments — Needs approval" });
-    await needsTable.waitFor({ state: "visible", timeout: 10000 });
-    check((await needsTable.locator("tbody tr").count()) > 0, "Needs approval saved view renders pending request rows");
-    check((await needsTable.getByRole("button", { name: /^(Draft EO email|Approve)$/ }).count()) > 0, "Needs approval rows expose inline quick actions");
-    check(await page.evaluate(() => document.activeElement?.getAttribute("aria-pressed") === "true" && /^Needs approval/.test(document.activeElement?.getAttribute("aria-label") ?? "")),
-      "cross-screen KPI navigation moves focus to the selected admin saved-view chip");
+    // 4c. Team capacity row expands to show a person's open assignments.
+    const firstCapRow = capacityPanel.locator(".gp-cap-row").first();
+    await firstCapRow.click();
+    check((await capacityPanel.locator(".gp-cap-detail").count()) === 1, "clicking a Team capacity row expands that person's workload");
 
-    // 4d. Switch to RAID alerts and To do saved views, plus Filter popover and removable chips.
-    await page.getByRole("button", { name: /^RAID alerts/ }).click();
-    await page.waitForURL(/#\/portfolio\/assignments\?view=raid-alerts/, { timeout: 10000 });
-    const raidTable = page.getByRole("table", { name: "Assignments — RAID alerts" });
-    await raidTable.waitFor({ state: "visible", timeout: 10000 });
-    check((await raidTable.locator("tbody tr").count()) > 0, "RAID alerts saved view renders alert rows");
-
-    await page.getByRole("tab", { name: /To do/ }).click();
-    await page.getByRole("table", { name: "Assignments — To do" }).waitFor({ state: "visible", timeout: 10000 });
-    await page.getByRole("button", { name: /^Filter/ }).click();
-    await page.getByLabel("Who").click();
-    await page.getByRole("option", { name: "Avery Chen" }).click();
-    await page.keyboard.press("Escape");
-    const removeWhoChip = page.getByRole("button", { name: "Remove filter: Who = Avery Chen" });
-    check(await removeWhoChip.isVisible(), "Filter popover produces a removable labelled Who chip");
-    await removeWhoChip.click();
-    check((await removeWhoChip.count()) === 0, "clicking the filter chip removes the Who filter");
-
-    // 4e. Mobile 390px: Portfolio Assignments saved-view tabs stay inside viewport without page-level horizontal overflow.
+    // 4e. Mobile 390px: Portfolio & Team capacity stay inside viewport without page-level horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });
-    await shot(page, "assignments-390");
+    await shot(page, "portfolio-390");
     check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      "Assignments view tabs fit 390px viewport without horizontal page overflow");
+      "Portfolio overview fits 390px viewport without horizontal page overflow");
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 4f. Roadmap queue chip opens the Roadmap queue drawer over the Roadmap (keeping admins on Roadmap).
@@ -197,14 +173,6 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(await triageDrawer.getByRole("tab", { name: /RAID alerts/, selected: true }).isVisible(), "Roadmap queue drawer switches to RAID alerts tab");
     await triageDrawer.getByRole("button", { name: "Close", exact: true }).click();
     await triageDrawer.waitFor({ state: "hidden", timeout: 5000 });
-
-    // 4g. Deep links (?view=assignments and #/portfolio/assignments?mine=1) still land cleanly.
-    await page.goto(`${BASE}/?view=assignments`, { waitUntil: "networkidle" });
-    await page.getByRole("table", { name: /Assignments — / }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("table", { name: /Assignments — / }).isVisible(), "?view=assignments deep link lands on Assignments");
-    await page.goto(`${BASE}/#/portfolio/assignments?mine=1`, { waitUntil: "networkidle" });
-    check(await page.getByRole("button", { name: /Remove filter: Who = Me/ }).isVisible(),
-      "#/portfolio/assignments?mine=1 deep link activates the Me filter chip");
 
     // 5. The expense log grid: an approved request auto-expands inline in Spending (sample data: ex-408m-case).
     await page.goto(`${BASE}/?project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
@@ -243,12 +211,9 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     // 5b. Member role boundaries (?role=member): landing, scope pill, brand button, New project hidden, assigned vs unassigned RAID editing.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
-    const memberWork = page.getByRole("table", { name: /Assignments — / });
-    await memberWork.waitFor({ state: "visible", timeout: 15000 });
-    check(await memberWork.isVisible(), "member opening on a bare URL lands on their work list (Assignments)");
-    const meChip = page.getByRole("button", { name: /Remove filter: Who = Me/ });
-    await meChip.waitFor({ state: "visible", timeout: 10000 });
-    check(await meChip.isVisible(), "member landing scopes the list to the viewer (Me filter chip)");
+    const memberCapacity = page.getByRole("region", { name: "Team capacity" });
+    await memberCapacity.waitFor({ state: "visible", timeout: 15000 });
+    check(await memberCapacity.isVisible(), "member opening on a bare URL lands on Portfolio with Team capacity");
     // The member scope pill on the roadmap is a link to their projects, not a read-only label.
     await page.locator("header .gp-nav [role=tab]", { hasText: "Roadmap" }).click();
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
@@ -258,10 +223,10 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     const mineChip = page.getByRole("button", { name: "Remove filter: My projects" });
     await mineChip.waitFor({ state: "visible", timeout: 10000 });
     check(page.url().includes("f.mine=1"), "member pill shows the roadmap filtered to their projects");
-    // The brand button is a member's way back to their work list (the live roadmap filter rides along in the link).
+    // The brand button is a member's way back to Portfolio (the live roadmap filter rides along in the link).
     await page.getByRole("button", { name: "Exhibitions Roadmap Home" }).click();
-    await memberWork.waitFor({ state: "visible", timeout: 10000 });
-    check(page.url().includes("#/portfolio/assignments") && page.url().includes("mine=1"), "brand button returns a member to their work list");
+    await memberCapacity.waitFor({ state: "visible", timeout: 10000 });
+    check(page.url().includes("#/portfolio") && page.url().includes("mine=1"), "brand button returns a member to Portfolio");
     // Roadmap checks for a member: no New project, and the narrow-viewport shot.
     await page.locator("header .gp-nav [role=tab]", { hasText: "Roadmap" }).click();
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
@@ -269,13 +234,8 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "roadmap-390");
     await page.setViewportSize({ width: 1440, height: 900 });
-    // Member role hides admin-only saved views in Assignments (neither tabs nor chips may render).
-    await page.goto(`${BASE}/?role=member#/portfolio/assignments`, { waitUntil: "networkidle" });
-    await page.getByRole("table", { name: /Assignments — / }).waitFor({ timeout: 15000 });
-    check((await page.getByRole("tab", { name: /Needs approval|RAID alerts/ }).count()) === 0
-      && (await page.getByRole("button", { name: /^Needs approval|^RAID alerts/ }).count()) === 0, "member view hides admin saved-view controls in Assignments");
     // A member's portfolio offers their own to-do, not the admin approvals queue.
-    await page.getByRole("tab", { name: "Overview" }).click();
+    await page.goto(`${BASE}/?role=member#/portfolio`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: /My to do/ }).waitFor({ state: "visible", timeout: 10000 });
     check((await page.getByRole("button", { name: /To approve/ }).count()) === 0 && (await page.getByRole("button", { name: /My to do/ }).count()) === 1, "member portfolio offers My to do, not To approve");
     // Assigned project (prj-408 for Sana Iqbal): RAID editing is available.

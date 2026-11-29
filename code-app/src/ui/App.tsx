@@ -100,7 +100,7 @@ export function App({ source }: { source: Source }) {
       setRole(a.role); setMe(a.me);
       if (a.role === "member" && openedBare.current && !routed.current && !memberLanded.current) {
         memberLanded.current = true;
-        go({ view: "portfolio", tab: "assignments", mine: true });
+        go({ view: "portfolio", mine: true });
       }
     }).catch(() => undefined);
   }, [source, go]);
@@ -256,7 +256,7 @@ export function App({ source }: { source: Source }) {
       {/* The brand is home: a member's home is their work list; an admin's is the roadmap. */}
       <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home"
         onClick={() => role === "member"
-          ? go({ view: "portfolio", tab: "assignments", mine: true })
+          ? go({ view: "portfolio", mine: true })
           : go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
         <Logo className="gp-logo" />
       </button>

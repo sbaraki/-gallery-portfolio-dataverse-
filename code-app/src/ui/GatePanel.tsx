@@ -4,7 +4,7 @@
  *  Rules: domain/stageGate.ts (state, timing), domain/requirements.ts (requirements). */
 import { Button } from "@fluentui/react-components";
 import { ArrowRight16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
@@ -16,13 +16,48 @@ import { Milestones, runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { GateForm } from "./setupForms.tsx";
 
+/** Gentle two-note chime when the final requirement on a gate is completed. */
+function playGateReadyChime() {
+  try {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const now = ctx.currentTime;
+    const notes = [523.25, 783.99]; // C5 -> G5
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.055, now + i * 0.09 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.36);
+    });
+    setTimeout(() => { ctx.close().catch(() => {}); }, 600);
+  } catch { /* audio blocked or unsupported */ }
+}
+
 export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide, nextDueGate }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
-  if (!found) return <p className="gp-muted">Gate not found.</p>;
+  const g = found?.plan.gate;
+  const a = found?.plan.assessment;
+  const allComplete = !!a && a.total > 0 && a.met + a.waived === a.total && !a.open;
+  const prevRef = useRef<{ id?: string; complete: boolean }>({ id: g?.id, complete: allComplete });
+  useEffect(() => {
+    if (prevRef.current.id !== g?.id) {
+      prevRef.current = { id: g?.id, complete: allComplete };
+      return;
+    }
+    if (!prevRef.current.complete && allComplete) playGateReadyChime();
+    prevRef.current.complete = allComplete;
+  }, [g?.id, allComplete]);
+  if (!found || !g || !a) return <p className="gp-muted">Gate not found.</p>;
   const { plan, programme } = found;
-  const g = plan.gate!;
-  const a = plan.assessment!;
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
@@ -137,8 +172,9 @@ function GateSummary({ a, when, locked, reason }: { a: GateAssessment; when: str
   const say = a.open || a.state === "failed" || (a.total > 0 && !a.blockers.length);
   const line = reason?.trim() || (say ? a.detail : undefined);
   const done = a.met + a.waived;
+  const joy = a.total > 0 && done === a.total && !a.open;
   return (
-    <div className={"gp-verdictband is-" + a.state}>
+    <div className={"gp-verdictband is-" + a.state + (joy ? " is-joy" : "")}>
       <div className="gp-verdictband-row">
         <GateMark state={a.state} readiness={a.readiness} size={40} />
         <div className="gp-verdictband-main">
