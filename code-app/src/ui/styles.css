@@ -1272,7 +1272,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 /* The verdict band: the gate modal's headline. The mark and state at screen-title size, the reason under them, the
    readiness figure on the right in the KPI face, the requirements bar along the foot. A tone step in the state's
    colour carries it; a hairline in the same family edges it. No shadow. */
-.gp-verdictband { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 16px 16px; border-radius: 8px;
+.gp-verdictband { flex: none; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px 16px 16px; border-radius: 8px;
   background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); }
 .gp-verdictband.is-hold, .gp-verdictband.is-failed, .gp-verdictband.is-overdue {
   background: var(--gp-bad-bg); border-color: var(--colorStatusDangerBorder1); }
