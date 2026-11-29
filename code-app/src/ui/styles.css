@@ -941,8 +941,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-kpi-money .gp-kpi-value { font-size: 40px; line-height: 48px; }
 .gp-kpi-money .gp-meter { height: 10px; border-radius: 5px; margin: 6px 0 2px; }
 
-/* Approvals and RAID share one row: label, title and context | the figure that matters (amount, due date) | actions. */
-.gp-queue-head { min-height: 52px; box-sizing: border-box; }
 .gp-raid-filter.fui-Dropdown { min-width: 150px; }
 .gp-nowrap { white-space: nowrap; }
 .gp-impact { font-weight: 600; color: var(--gp-text2); }
@@ -1206,53 +1204,14 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-table-flat .fui-TableCell { height: 32px; white-space: nowrap; }
 .gp-table-flat .gp-num { font-variant-numeric: tabular-nums; }
 .gp-cell-quiet { color: var(--gp-text2); }
-/* The Portfolio's Approvals and RAID tables share one column grid, so switching tabs moves nothing: the record (name
-   over its project and detail) takes the room; owner, kind, value, status and actions or due keep fixed widths. */
-.gp-table-queue .fui-TableCell { height: 52px; }
-.gp-table-queue .gp-cell-main, .gp-table-queue .gp-cell-sub { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-table-queue .gp-q-owner { width: 160px; }
-.gp-table-queue .gp-q-kind { width: 140px; }
-.gp-table-queue .gp-q-val { width: 110px; text-align: right; }
-.gp-table-queue .gp-q-val .fui-TableHeaderCell__button { justify-content: flex-end; }
-.gp-table-queue .gp-q-status { width: 140px; padding-left: 32px; }
-.gp-table-queue .gp-q-end { width: 180px; text-align: right; }
-.gp-table-queue .gp-q-end .fui-TableHeaderCell__button { justify-content: flex-end; }
-.gp-table-queue .gp-queue-acts { justify-content: flex-end; }
-@media (max-width: 1000px) {
-  .gp-table-queue .gp-q-kind { display: none; }
-  .gp-table-queue .gp-q-val { width: 90px; }
-  .gp-table-queue .gp-q-status { width: 120px; padding-left: 20px; }
-  .gp-table-queue .gp-q-end { width: 90px; }
-  .gp-table-queue[aria-label="Approvals"] .gp-q-end { width: 170px; }
-}
-.gp-q-who { display: none; }
-/* Tablet widths: the owner moves under the name, so the name keeps its room. */
-@media (min-width: 641px) and (max-width: 1000px) {
-  .gp-table-queue .gp-q-owner { display: none; }
-  .gp-q-who { display: inline; }
-}
-/* Phones: each row stacks (the record, then its facts, then the actions or due date) instead of scrolling sideways. */
-@media (max-width: 640px) {
-  .gp-table-flat.gp-table-queue { min-width: 0; display: block; }
-  .gp-table-queue thead { display: none; }
-  .gp-table-queue tbody { display: block; }
-  .gp-table-queue tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; }
-  .gp-table-queue tr > .fui-TableCell { display: block; flex: none; width: auto; height: auto; min-height: 0; padding: 0; text-align: left; }
-  .gp-table-queue tr > .gp-q-name { flex-basis: 100%; min-width: 0; }
-  .gp-table-queue tr > .gp-q-kind { display: none; }
-  .gp-table-queue tr > .gp-q-end { margin-left: auto; width: auto; }
-  .gp-table-queue[aria-label="Approvals"] tr > .gp-q-end { width: auto; }
-  .gp-table-queue .gp-q-status .gp-cell-sub { display: none; }
-}
 @media (max-width: 1000px) {
   .gp-kpis { grid-template-columns: repeat(2, 1fr); }
   .gp-kpis > .gp-kpi:last-child:nth-child(even) { grid-column: 1 / -1; } /* no orphan tile */
 }
-/* Phones: the project keeps a readable name column (the table scrolls sideways behind it), and a queue line takes
-   its own row with the amount and actions under it. */
+/* Phones: the project keeps a readable name column (the table scrolls sideways behind it). */
 @media (max-width: 640px) {
   .gp-table-flat { min-width: 700px; }
-  .gp-table-flat:not(.gp-table-queue) th:first-child { width: 170px; }
+  .gp-table-flat th:first-child { width: 170px; }
 }
 .gp-table-flat .gp-col-l { width: 170px; }
 .gp-table-flat .gp-col-m { width: 72px; }
@@ -1580,12 +1539,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-spin { animation: gp-spin 0.9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .gp-spin { animation: none; } }
 
-.gp-settings-alert { position: relative; }
-.gp-settings-alert::after {
-  content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%;
-  background: var(--gp-warn); border: 1.5px solid var(--gp-surface);
-}
-.gp-save-status { color: var(--gp-muted); white-space: nowrap; }
 .gp-readonly-group { display: inline-flex; align-items: center; gap: 4px; }
 
 .gp-error-modal { padding: 24px; display: flex; justify-content: center; }
@@ -1710,8 +1663,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-table .fui-TableHeaderCell.gp-num .gp-sortbtn { margin-left: 0; margin-right: -4px; }
 /* Flush-left assignee chips when they sit in their own Owner / Assigned to column. */
 .fui-TableCell > .gp-assignee:first-child { margin-left: 0; }
-/* Align Portfolio queue Status header cleanly with its pills. */
-.gp-table-queue .gp-q-status { padding-left: 12px; }
 .gp-stage + .gp-cell-sub { margin-top: 2px; }
 
 /* Shared LiveGrid spreadsheet styles (RAID, Key Dates, Schedule Grid, Spending quick-add). */
@@ -1947,11 +1898,6 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 
 /* Explicit Portfolio scope indicators, standardized expand chevrons, and unified PlanTab expandable rows. */
 .gp-kpi-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.gp-kpi-tag {
-  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
-  padding: 1px 6px; border-radius: 999px; background: var(--gp-subtle); color: var(--gp-muted); white-space: nowrap;
-}
-.gp-kpi-tag.is-filtered { background: var(--gp-brand-soft); color: var(--gp-brand); }
 .gp-scope-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 8px 14px; border-radius: 8px; background: var(--gp-band); border: 1px solid var(--gp-line-soft);
@@ -2022,12 +1968,17 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-figs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 560px) { .gp-figs-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Unified Triage Strip */
+/* Roadmap triage strip: gates stay expandable; Approvals and RAID link to Portfolio saved views. */
 .gp-strip-head-collapsed { display: inline-flex; align-items: center; gap: 8px; flex: none; }
-.gp-strip-seg { flex: none; }
-.gp-strip-empty { font-size: 12px; color: var(--gp-muted); padding: 8px 4px; list-style: none; }
-.gp-card-sub { font-size: 12px; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-card-triage { height: auto; min-height: 118px; }
+.gp-strip-navchips { display: inline-flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; }
+.gp-strip-navchip {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 8px; border-radius: 999px; background: var(--gp-surface); border: 1px solid var(--gp-line);
+  font-size: 12px; font-weight: 500; color: var(--gp-text2); transition: background 120ms, border-color 120ms, color 120ms;
+}
+.gp-strip-navchip .gp-tabcount { margin-left: 0; }
+.gp-strip-navchip:hover { background: var(--gp-hover); border-color: var(--colorNeutralStroke1Hover); color: var(--gp-text); }
+.gp-strip-navchip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-triage-toggle.fui-ToggleButton { font-weight: 500; border-radius: 6px; white-space: nowrap; }
 .gp-triage-toggle.fui-ToggleButton[aria-pressed="true"] {
   background: var(--gp-brand-soft); color: var(--gp-brand); border-color: color-mix(in srgb, var(--gp-brand) 30%, transparent);

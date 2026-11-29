@@ -11,21 +11,19 @@ import { myProjectIds } from "../domain/access.ts";
 import { assignments, filterAssignments } from "../domain/assignments.ts";
 import { addDays, daysBetween, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
-import { isAwaiting, isRaidAlert, nextReference, projectView, sortRaid, spendRows, spentOf } from "../domain/project.ts";
+import { isAwaiting, isRaidAlert } from "../domain/project.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PhaseType } from "../domain/choices.ts";
-import type { Expense, ExpenseLine, ISODay, RaidItem } from "../domain/types.ts";
+import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
 import { myName } from "./Requirements.tsx";
-import { DecisionsStrip, type ApprovalAgendaItem, type RaidAgendaItem } from "./DecisionsStrip.tsx";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
+import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
-import { DecisionDialogs, RequestPanel } from "./SpendingTab.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
@@ -153,21 +151,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     return model.programmes.filter((p) => shown.has(p.project.id));
   }, [model, filter, data, ctx.me, today]);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
-  const approvalAgenda = useMemo<ApprovalAgendaItem[]>(() => {
-    const byId = new Map(shownProgrammes.map((p) => [p.project.id, p.project]));
-    const awaiting = data.expenses.filter((e) => isAwaiting(e) && byId.has(e.projectId));
-    return spendRows(awaiting, "awaiting").map((expense) => ({ expense, project: byId.get(expense.projectId)! }));
+  const approvalCount = useMemo(() => {
+    const shownIds = new Set(shownProgrammes.map((p) => p.project.id));
+    return data.expenses.filter((e) => isAwaiting(e) && shownIds.has(e.projectId)).length;
   }, [shownProgrammes, data.expenses]);
-  const raidAgenda = useMemo<RaidAgendaItem[]>(() => {
-    const byId = new Map(shownProgrammes.map((p) => [p.project.id, p.project]));
-    const alerts = sortRaid(data.raidItems.filter((r) => isRaidAlert(r, today) && byId.has(r.projectId)), today);
-    return alerts.map((item) => ({ item, project: byId.get(item.projectId)! }));
+  const raidCount = useMemo(() => {
+    const shownIds = new Set(shownProgrammes.map((p) => p.project.id));
+    return data.raidItems.filter((r) => isRaidAlert(r, today) && shownIds.has(r.projectId)).length;
   }, [shownProgrammes, data.raidItems, today]);
-  const [triageReq, setTriageReq] = useState<{ expenseId: string; projectId: string }>();
-  const [triageRaid, setTriageRaid] = useState<{ item: RaidItem; projectId: string }>();
-  const [triageDeciding, setTriageDeciding] = useState<{ expense: Expense; projectId: string; kind: "draft" | "approve" | "return" }>();
-  const [triageExpEdit, setTriageExpEdit] = useState<{ expense: Expense; projectId: string }>();
-  const [triageLineEdit, setTriageLineEdit] = useState<{ expense: Expense; projectId: string; line?: ExpenseLine }>();
   const me = myName(ctx);
   const myTodo = useMemo(() => {
     if (canEdit || !me) return 0;
@@ -351,10 +342,10 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       </div>
       <div className="gp-work">
         <SaveErrorBar ctx={ctx} />
-        <DecisionsStrip items={agenda} approvals={approvalAgenda} raids={raidAgenda} selection={selection} today={today}
+        <DecisionsStrip items={agenda} approvalCount={approvalCount} raidCount={raidCount} selection={selection} today={today}
           collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select}
-          onSelectApproval={({ expense, project }) => setTriageReq({ expenseId: expense.id, projectId: project.id })}
-          onSelectRaid={({ item, project }) => setTriageRaid({ item, projectId: project.id })} />
+          onOpenApprovals={canEdit ? () => ctx.go({ view: "portfolio", tab: "assignments", assignView: "needs-approval", filter: isFiltered(filter) ? filter : undefined }) : undefined}
+          onOpenRaid={canEdit ? () => ctx.go({ view: "portfolio", tab: "assignments", assignView: "raid-alerts", filter: isFiltered(filter) ? filter : undefined }) : undefined} />
         {model.shown === 0 && (
           <div className="gp-empty-state" role="status">
             <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
@@ -366,50 +357,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline} compact={dense}
           onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
       </div>
-      {(() => {
-        const reqProj = triageReq && data.projects.find((p) => p.id === triageReq.projectId);
-        const reqExp = triageReq && data.expenses.find((e) => e.id === triageReq.expenseId);
-        const reqView = reqProj && projectView(data, reqProj, today);
-        if (!reqProj || !reqExp || !reqView) return null;
-        return (
-          <RequestPanel ctx={ctx} view={reqView} e={reqExp} onClose={() => setTriageReq(undefined)}
-            onDecide={(kind) => setTriageDeciding({ expense: reqExp, projectId: reqProj.id, kind })}
-            onEdit={() => { setTriageReq(undefined); setTriageExpEdit({ expense: reqExp, projectId: reqProj.id }); }}
-            onLog={(line) => setTriageLineEdit({ expense: reqExp, projectId: reqProj.id, line })}
-            onOpenProject={() => { setTriageReq(undefined); ctx.open({ type: "project", id: reqProj.id, tab: "spending", item: reqExp.id }); }} />
-        );
-      })()}
-      {(() => {
-        const decProj = triageDeciding && data.projects.find((p) => p.id === triageDeciding.projectId);
-        const decView = decProj && projectView(data, decProj, today);
-        if (!triageDeciding || !decView) return null;
-        return (
-          <DecisionDialogs ctx={ctx} view={decView} d={{ expense: triageDeciding.expense, kind: triageDeciding.kind }}
-            budget={decView.budget} onClose={() => setTriageDeciding(undefined)} />
-        );
-      })()}
-      {triageRaid && (
-        <RaidForm item={triageRaid.item} projectId={triageRaid.projectId} today={today} users={ctx.users} me={ctx.user}
-          onCancel={() => setTriageRaid(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setTriageRaid(undefined); } })} />
-      )}
-      {(() => {
-        const editProj = triageExpEdit && data.projects.find((p) => p.id === triageExpEdit.projectId);
-        const editView = editProj && projectView(data, editProj, today);
-        if (!triageExpEdit || !editProj || !editView) return null;
-        return (
-          <ExpenseForm expense={triageExpEdit.expense} projectId={editProj.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
-            remaining={editView.budget.remaining - editView.budget.inApproval} refFor={(fy) => nextReference(editProj, fy, data.expenses)}
-            onCancel={() => setTriageExpEdit(undefined)}
-            onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setTriageExpEdit(undefined); } })} />
-        );
-      })()}
-      {triageLineEdit && (
-        <ExpenseLineForm expense={triageLineEdit.expense} line={triageLineEdit.line} today={today} users={ctx.users} me={ctx.user}
-          committed={triageLineEdit.expense.amount ?? 0} spent={spentOf(triageLineEdit.expense, data.expenseLines).spent}
-          onCancel={() => setTriageLineEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setTriageLineEdit(undefined); } })} />
-      )}
     </div>
   );
 }

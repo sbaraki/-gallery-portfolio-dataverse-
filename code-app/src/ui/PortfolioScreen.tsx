@@ -1,24 +1,21 @@
-/** Portfolio: the rollups — money, health, approvals and RAID alerts, one line per row — and, on its second tab,
+/** Portfolio: the rollups — money, health, projects and sites — and, on its second tab,
  *  everyone's assignments across projects (Assignments.tsx). Detail is a click away: a row opens its project (or its
  *  gallery) in the record modal, over this page.
- *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count; the work queues
- *  (approvals, RAID, gates, openings) always show everything that still needs doing. Rules: domain/scope.ts. */
+ *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import { approvalActions, budgetOf, isOverdueRaid, nextReference, projectView, spentOf, type ProjectView } from "../domain/project.ts";
-import type { Expense, ExpenseLine, ISODay, RaidItem } from "../domain/types.ts";
+import type { ISODay } from "../domain/types.ts";
 import {
   BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, SyncFooter, worstHealth as worst, money, rowActivate, useShowAll
 } from "./bits.tsx";
-import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
+import { SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
 import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
@@ -26,9 +23,6 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { AssignmentsView, PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
 import { downloadBytes } from "./files.ts";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
-import { RequestMenu } from "./RequestMenu.tsx";
-import { category, DecisionDialogs, RequestPanel, StageCell } from "./SpendingTab.tsx";
 
 /** Every column of both tables sorts. */
 type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
@@ -49,13 +43,6 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
   const [view, setView] = useState<"projects" | "sites">("projects");
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
-  const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return"; project: ProjectView }>();
-  const [openReq, setOpenReq] = useState<{ expenseId: string; projectId: string }>();
-  const [openRaid, setOpenRaid] = useState<{ item: RaidItem; projectId: string; projectName: string }>();
-  const [expEdit, setExpEdit] = useState<{ expense: Expense; projectId: string }>();
-  const [lineEdit, setLineEdit] = useState<{ expense: Expense; line?: ExpenseLine }>();
-  const [raidAll, setRaidAll] = useState(false);
-  const [queue, setQueue] = useState<"approvals" | "raid">("approvals");
   const [search, setSearch] = useState("");
   const t = r.totals;
   const work = useAssignments(ctx, data);
@@ -66,7 +53,6 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
-  const raid = raidAll ? w.raid : w.raid.filter((x) => x.alert);
   const nextOpening = w.openings[0];
   const sortBy = (c: Sort) => () => {
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
@@ -88,12 +74,6 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
   const [tableAll, onTableAll] = useShowAll(view, search, scopeParam(scope), sort, dir, ctx.filter);
   const projectPage = pageOf(projects, tableAll, TABLE_PAGE);
   const sitePage = pageOf(sites, tableAll, TABLE_PAGE);
-  // Queues: the oldest request first, so nothing waits forever; both show a few, then "Show all".
-  const approvals = [...w.approvals].sort((a, b) => (a.expense.submittedOn ?? a.expense.date ?? "").localeCompare(b.expense.submittedOn ?? b.expense.date ?? ""));
-  const [approvalsAll, onApprovalsAll] = useShowAll(ctx.filter);
-  const approvalPage = pageOf(approvals, approvalsAll, QUEUE_PAGE);
-  const [raidListAll, onRaidListAll] = useShowAll(raidAll, ctx.filter);
-  const raidPage = pageOf(raid, raidListAll, QUEUE_PAGE);
   const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
   const pageRef = useRef<HTMLDivElement>(null);
@@ -129,13 +109,13 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
       <section className="gp-kpis" aria-label="Portfolio totals">
         {fyMoney ? (
           <div className="gp-kpi gp-kpi-money">
-            <span className="gp-kpi-label">Committed in {scopeLabel(scope)}{isFiltered(ctx.filter) && <span className="gp-kpi-tag is-filtered">Filtered</span>}</span>
+            <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
             <span className="gp-kpi-value">{money(fyMoney.committed)}</span>
             <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} in approval</span>
           </div>
         ) : (
           <div className="gp-kpi gp-kpi-money">
-            <span className="gp-kpi-label">Committed of budget{isFiltered(ctx.filter) && <span className="gp-kpi-tag is-filtered">Filtered</span>}</span>
+            <span className="gp-kpi-label">Committed of budget</span>
             <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
             <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
               pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
@@ -144,19 +124,19 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
         )}
         {isAdmin ? (
           <button className="gp-kpi" onClick={() => ctx.go({ view: "portfolio", tab: "assignments", assignView: "needs-approval", filter: isFiltered(ctx.filter) ? ctx.filter : undefined })}>
-            <span className="gp-kpi-label">To approve{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
+            <span className="gp-kpi-label">To approve</span>
             <span className="gp-kpi-value">{needsApprovalRows.length}</span>
             <span className="gp-kpi-sub">{money(needsApprovalAmount)}</span>
           </button>
         ) : (
           <div className="gp-kpi">
-            <span className="gp-kpi-label">To approve{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
+            <span className="gp-kpi-label">To approve</span>
             <span className="gp-kpi-value">{needsApprovalRows.length}</span>
             <span className="gp-kpi-sub">{money(needsApprovalAmount)}</span>
           </div>
         )}
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
-          <span className="gp-kpi-label">Gates in 30 days{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
+          <span className="gp-kpi-label">Gates in 30 days</span>
           <span className={"gp-kpi-value" + (w.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{w.decisionsSoon}</span>
           {/* What makes it red, when something does; otherwise how many gates are still to come. */}
           <span className="gp-kpi-sub">{[
@@ -166,13 +146,13 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
         {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
         {nextOpening ? (
           <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
-            <span className="gp-kpi-label">Next opening{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
+            <span className="gp-kpi-label">Next opening</span>
             <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
             <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
           </button>
         ) : (
           <div className="gp-kpi">
-            <span className="gp-kpi-label">Next opening{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
+            <span className="gp-kpi-label">Next opening</span>
             <span className="gp-kpi-value gp-kpi-text">—</span>
             <span className="gp-kpi-sub">None scheduled</span>
           </div>
@@ -269,154 +249,8 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
           ? <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
           : <ShowAll more={sitePage.more} total={sites.length} onShow={onTableAll} />}
       </section>
-
-      {/* Explicit scope boundary when a Site/Gallery/Project filter is active so unfiltered queues are unmistakable. */}
-      {isFiltered(ctx.filter) && (
-        <div className="gp-scope-banner" role="note">
-          <span><b>All-portfolio action queues (unfiltered)</b> — showing pending approvals and RAID alerts across every site so your filter never hides waiting work.</span>
-          <Button size="small" appearance="subtle" onClick={() => ctx.setFilter({})}>Clear filter</Button>
-        </div>
-      )}
-      {/* The two work queues share one full-width panel, a tab each. */}
-      <section className="gp-panel gp-panel-flush" id="gp-queues" aria-label={queue === "approvals" ? "Approvals" : "RAID"}>
-        <div className="gp-tabletools gp-queue-head">
-          <TabList size="small" selectedValue={queue} onTabSelect={(_, d) => setQueue(d.value as "approvals" | "raid")} aria-label="Work queues">
-            <Tab value="approvals">Approvals ({approvals.length})</Tab>
-            <Tab value="raid">RAID ({raid.length})</Tab>
-          </TabList>
-          <span className="gp-spacer" />
-          {queue === "raid" && (
-            <Dropdown size="small" className="gp-raid-filter" aria-label="RAID filter"
-              value={raidAll ? `All open (${w.totals.openRaid})` : `Alerts (${w.totals.raidAlerts})`}
-              selectedOptions={[raidAll ? "all" : "alerts"]} onOptionSelect={(_, d) => setRaidAll(d.optionValue === "all")}>
-              <Option value="alerts" text={`Alerts (${w.totals.raidAlerts})`}>Alerts ({w.totals.raidAlerts})</Option>
-              <Option value="all" text={`All open (${w.totals.openRaid})`}>All open ({w.totals.openRaid})</Option>
-            </Dropdown>
-          )}
-        </div>
-        {queue === "approvals" ? <>
-          {!approvals.length && <p className="gp-empty">Nothing to approve.</p>}
-          {approvals.length > 0 && (
-          <Table size="small" aria-label="Approvals" className="gp-table gp-table-flat gp-table-queue">
-            <TableHeader><TableRow>
-              <TableHeaderCell>Request</TableHeaderCell>
-              <TableHeaderCell className="gp-q-owner">Owner</TableHeaderCell>
-              <TableHeaderCell className="gp-q-kind">Category</TableHeaderCell>
-              <TableHeaderCell className="gp-q-val">Commitment</TableHeaderCell>
-              <TableHeaderCell className="gp-q-status">Status</TableHeaderCell>
-              <TableHeaderCell className="gp-q-end"><span className="gp-sr-only">Actions</span></TableHeaderCell>
-            </TableRow></TableHeader>
-            <TableBody>
-              {approvalPage.shown.map(({ expense: e, project }) => {
-                // The queue's one button per request: draft the EO email (new intake), or approve (the approval is in hand).
-                const acts = isAdmin ? approvalActions(e).filter((a) => a.key === "draft" || a.key === "approve") : [];
-                const pb = budgetOf(project.project.budget, project.expenses);
-                const over = (e.amount ?? 0) > pb.remaining;
-                const lines = data.expenseLines.filter((l) => l.expenseId === e.id).length;
-                const open = () => setOpenReq({ expenseId: e.id, projectId: project.project.id });
-                return (
-                  <TableRow key={e.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
-                    <TableCell className="gp-q-name">
-                      <span className="gp-cell-main">{e.name}</span>
-                      <span className="gp-cell-sub">{e.assignee && <span className="gp-q-who">{e.assignee} · </span>}{[project.project.name, e.vendor, lines ? `${lines} expense${lines === 1 ? "" : "s"}` : undefined, e.justification].filter(Boolean).join(" · ")}</span>
-                    </TableCell>
-                    <TableCell className="gp-q-owner">{e.assignee || <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell className="gp-q-kind">{category(e) || "—"}</TableCell>
-                    <TableCell className={"gp-q-val gp-num" + (over ? " gp-cell-bad" : "")}>{money(e.amount ?? 0)}</TableCell>
-                    <TableCell className="gp-q-status"><StageCell e={e} today={today} /></TableCell>
-                    <TableCell className="gp-q-end">
-                      <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
-                        {acts.map((a) => (
-                          <Button key={a.key} size="small" appearance="primary"
-                            onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve", project })}>{a.label}</Button>
-                        ))}
-                        <RequestMenu ctx={ctx} view={project} e={e} onOpen={open} />
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          )}
-          <ShowAll more={approvalPage.more} total={approvals.length} onShow={onApprovalsAll} />
-        </> : <>
-          {!raid.length && <p className="gp-empty">{raidAll ? "Nothing open." : "No alerts."}</p>}
-          {raid.length > 0 && (
-          <Table size="small" aria-label="RAID" className="gp-table gp-table-flat gp-table-queue">
-            <TableHeader><TableRow>
-              <TableHeaderCell>Item</TableHeaderCell>
-              <TableHeaderCell className="gp-q-owner">Owner</TableHeaderCell>
-              <TableHeaderCell className="gp-q-kind">Type</TableHeaderCell>
-              <TableHeaderCell className="gp-q-val">Priority</TableHeaderCell>
-              <TableHeaderCell className="gp-q-status">Status</TableHeaderCell>
-              <TableHeaderCell className="gp-q-end">Due</TableHeaderCell>
-            </TableRow></TableHeader>
-            <TableBody>
-              {raidPage.shown.map(({ item, project }) => {
-                const open = () => setOpenRaid({ item, projectId: project.project.id, projectName: project.project.name });
-                return (
-                  <TableRow key={item.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
-                    <TableCell className="gp-q-name">
-                      <span className="gp-cell-main">{item.name}</span>
-                      <span className="gp-cell-sub">{item.assignee && <span className="gp-q-who">{item.assignee} · </span>}{[project.project.name, item.details].filter(Boolean).join(" · ")}</span>
-                    </TableCell>
-                    <TableCell className="gp-q-owner">{item.assignee || <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell className="gp-q-kind">{RAID_TYPE_LABEL[item.type ?? 100000000]}</TableCell>
-                    <TableCell className="gp-q-val"><span className={"gp-pill " + (item.priority === Priority.High ? "is-bad" : item.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[item.priority ?? 0] ?? "—"}</span></TableCell>
-                    <TableCell className="gp-q-status">{RAID_STATUS_LABEL[item.status ?? RaidStatus.Open]}</TableCell>
-                    <TableCell className={"gp-q-end gp-num" + (isOverdueRaid(item, today) ? " gp-cell-bad" : "")}>{item.due ? fmtDay(item.due, true) : <span className="gp-muted">No date</span>}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-          )}
-          <ShowAll more={raidPage.more} total={raid.length} onShow={onRaidListAll} />
-        </>}
-      </section>
       </>}
       <SyncFooter ctx={ctx} />
-      {deciding && (
-          <DecisionDialogs ctx={ctx} view={deciding.project} d={{ expense: deciding.expense, kind: deciding.kind }}
-            budget={budgetOf(deciding.project.project.budget, deciding.project.expenses)} onClose={() => setDeciding(undefined)} />
-        )}
-        {(() => {
-          const reqProj = openReq && ctx.data.projects.find((p) => p.id === openReq.projectId);
-          const reqExp = openReq && ctx.data.expenses.find((e) => e.id === openReq.expenseId);
-          const reqView = reqProj && projectView(ctx.data, reqProj, today);
-          if (!reqProj || !reqExp || !reqView) return null;
-          return (
-            <RequestPanel ctx={ctx} view={reqView} e={reqExp} onClose={() => setOpenReq(undefined)}
-              onDecide={(kind) => setDeciding({ expense: reqExp, kind, project: reqView })}
-              onEdit={() => { setOpenReq(undefined); setExpEdit({ expense: reqExp, projectId: reqProj.id }); }}
-              onLog={(line) => setLineEdit({ expense: reqExp, line })}
-              onOpenProject={() => { setOpenReq(undefined); ctx.open({ type: "project", id: reqProj.id, tab: "spending", item: reqExp.id }); }} />
-          );
-        })()}
-        {openRaid && (
-          <RaidForm item={openRaid.item} projectId={openRaid.projectId} projectName={openRaid.projectName} today={today} users={ctx.users} me={ctx.user}
-            onCancel={() => setOpenRaid(undefined)}
-            onOpenProject={() => { const r = openRaid; setOpenRaid(undefined); ctx.open({ type: "project", id: r.projectId, tab: "raid", item: r.item.id }); }}
-            onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setOpenRaid(undefined); } })} />
-        )}
-        {(() => {
-          const editProj = expEdit && ctx.data.projects.find((p) => p.id === expEdit.projectId);
-          const editView = editProj && projectView(ctx.data, editProj, today);
-          if (!expEdit || !editProj || !editView) return null;
-          return (
-            <ExpenseForm expense={expEdit.expense} projectId={editProj.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
-              remaining={editView.budget.remaining - editView.budget.inApproval} refFor={(fy) => nextReference(editProj, fy, ctx.data.expenses)}
-              onCancel={() => setExpEdit(undefined)}
-              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })} />
-          );
-        })()}
-        {lineEdit && (
-          <ExpenseLineForm expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
-            committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, ctx.data.expenseLines).spent}
-            onCancel={() => setLineEdit(undefined)}
-            onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
-        )}
       </div>
     </div>
   );
