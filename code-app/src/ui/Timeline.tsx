@@ -195,7 +195,7 @@ interface Props {
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
 /** Consolidated high-density row heights that still preserve milestone labels and gate details (keep in step with styles.css). */
-const ROW_H: Record<Row["kind"], number> = { location: 28, phase: 38, run: 32, milestone: 28, project: 44 };
+const ROW_H: Record<Row["kind"], number> = { location: 28, phase: 38, run: 32, milestone: 28, project: 40 };
 const rowHeight = (r: Row) => ROW_H[r.kind];
 
 export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
@@ -560,20 +560,13 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
             <div className="gp-project-cell-body">
-              {/* Name, with its gallery quiet at the right; the line under it says what the project waits on. */}
+              {/* Name, with its gallery quiet at the right. */}
               <button className="gp-namebtn" onClick={() => onSelect({ type: "project-peek", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
                 <span className="gp-gal-line">
                   <span className="gp-gal-name">{pr.name}</span>
                   <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
                 </span>
               </button>
-              <div className="gp-project-subrow">
-                <button type="button" className={"gp-gal-sub-btn gp-gal-sub" + (p.currentGate?.assessment ? " is-" + p.currentGate.assessment.state : "")}
-                  onClick={() => onSelect({ type: "project-peek", id: pr.id })}>
-                  {p.currentGate?.assessment && <GateMark state={p.currentGate.assessment.state} readiness={p.currentGate.assessment.readiness} size={12} />}
-                  <span className="gp-gal-subtext">{waitingText(p, today)}</span>
-                </button>
-              </div>
             </div>
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
@@ -596,19 +589,6 @@ function clearOfToday(c: { x: number; width: number; label?: string }, todayX: n
   if (c.x + w <= flagL || c.x >= flagR) return 0;
   const after = flagR - 4 - c.x; // the label's own 6px padding keeps it clear of the flag
   return after + w <= c.width ? after : -1;
-}
-
-function waitingText(p: Programme, today: ISODay): string {
-  const cg = p.currentGate;
-  if (cg?.gate) {
-    const a = cg.assessment!;
-    const name = gateTitle(cg.gate).replace(/\s+gate$/i, "");
-    return `${a.state === "hold" ? "On hold · " : ""}${name} · ${gateTiming(cg, today, p)!.short}`;
-  }
-  const pr = p.project;
-  if (pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today)) return "Open to public";
-  if (pr.opening && pr.opening > today) return `Opens ${fmtDay(pr.opening, true)}`;
-  return p.phases.length ? "All gates passed" : "No phases";
 }
 
 /** Project summary: phase segments, gate marks, the public run (exhibitions) or opening milestone. */
