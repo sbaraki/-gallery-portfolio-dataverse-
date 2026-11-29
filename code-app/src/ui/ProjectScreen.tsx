@@ -478,29 +478,34 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
     });
 
   return (
-    <div className="gp-flow" role="region" aria-label="Stage-gate process flow">
-      {renderGroups(beforePhases, 0)}
+    <div className="gp-flow-wrap" role="region" aria-label="Stage-gate process flow">
+      {beforePhases.length > 0 && (
+        <div className="gp-flow">
+          {renderGroups(beforePhases, 0)}
+        </div>
+      )}
       {pr.opening && (
-        <div className={"gp-flow-card is-run" + (risk > 0 ? " is-risk" : "")}>
-          <span className="gp-flow-accent" aria-hidden="true" />
-          <div className="gp-flow-node">
-            <span className="gp-flow-top">
-              <span className="gp-flow-step">{permanent ? "Opening" : "Public run"}</span>
-              {risk > 0 && <span className="gp-flow-tag is-risk">{risk}d late</span>}
-            </span>
-            <span className="gp-flow-name">{permanent ? "Opens to public" : "Open to public"}</span>
-            <span className="gp-flow-dates">
+        <div className={"gp-flow-runbanner" + (risk > 0 ? " is-risk" : "")}>
+          <span className="gp-flow-runmark" aria-hidden="true" />
+          <div className="gp-flow-runmain">
+            <span className="gp-flow-runtitle">{permanent ? "Opens to public" : "Open to public"}</span>
+            <span className="gp-flow-rundates">
               {permanent ? fmtDay(pr.opening, true) : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – TBC`}
             </span>
           </div>
-          <div className="gp-flow-gatebar is-runfoot">
-            <span className="gp-flow-meta">
-              {risk > 0 ? `Forecast ready ${fmtDay(ready!, true)}` : permanent ? "Permanent gallery" : "Exhibition run"}
-            </span>
-          </div>
+          <span className="gp-spacer" />
+          {risk > 0 ? (
+            <span className="gp-flow-tag is-risk">{risk}d late · Forecast ready {fmtDay(ready!, true)}</span>
+          ) : (
+            <span className="gp-flow-runsub">{permanent ? "Permanent gallery" : "Exhibition run"}</span>
+          )}
         </div>
       )}
-      {renderGroups(afterPhases, beforePhases.length)}
+      {afterPhases.length > 0 && (
+        <div className="gp-flow">
+          {renderGroups(afterPhases, beforePhases.length)}
+        </div>
+      )}
     </div>
   );
 }
