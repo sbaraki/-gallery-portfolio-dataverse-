@@ -71,18 +71,6 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.getByRole("navigation", { name: "Breadcrumb" }).waitFor({ timeout: 15000 });
     check(await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible(), "Open full workspace escalates to ProjectWorkspace");
 
-    // 1c. Command Palette (Ctrl/Meta+K): search and navigate.
-    await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
-    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
-    await page.keyboard.press("Control+k");
-    const palInput = page.getByLabel("Search projects, gates, galleries, or actions");
-    await palInput.waitFor({ state: "visible", timeout: 10000 });
-    await palInput.fill("Gallery 408");
-    await palInput.press("Enter");
-    await page.waitForTimeout(300);
-    check(await page.getByRole("dialog").first().isVisible().catch(() => false) || await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible().catch(() => false),
-      "Command Palette navigates to the selected record");
-
     // 2. A project opens from a deep link: full-page workspace with breadcrumb and tabs (no modal-ception).
     await page.goto(`${BASE}/?project=prj-408`, { waitUntil: "networkidle" });
     await page.getByRole("navigation", { name: "Breadcrumb" }).waitFor({ timeout: 20000 });

@@ -4,12 +4,13 @@
  *  Assignments tab reads it; a row opens the record where the work is done. Pure: no React, no Fluent. */
 import { CriterionStatus, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, CRITERION_LABEL } from "./choices.ts";
 import { daysBetween } from "./dates.ts";
+import { isStale, waitingDays } from "./emailApproval.ts";
 import { isFinished } from "./list.ts";
-import { stageOf, STAGE_LABEL } from "./project.ts";
+import { budgetOf, isRaidAlert, stageOf, STAGE_LABEL } from "./project.ts";
 import { checksOf, isSettled, requirementProgress } from "./requirements.ts";
 import { isMilestoneDone } from "./setup.ts";
 import { gateName, gateTiming, type GateState, type Programme } from "./stageGate.ts";
-import type { ISODay, Portfolio } from "./types.ts";
+import type { Expense, ISODay, Portfolio } from "./types.ts";
 
 /** Checklist items are not listed on their own: only an admin can tick them, and the requirement row carries their
  *  progress ("Checklist 2 of 5"). */
@@ -55,6 +56,14 @@ export interface Assignment {
   progress?: string;
   /** The owner is an approver (a committee), not a person from the directory. */
   approver?: boolean;
+  /** For a RAID item: whether it is an active alert (High-priority risk/issue, or overdue action/decision). */
+  alert?: boolean;
+  /** For a spending request: commitment amount, whether it exceeds remaining project budget, days with EO, staleness, and raised date. */
+  amount?: number;
+  overBudget?: boolean;
+  waitingDays?: number;
+  stale?: boolean;
+  submittedOn?: ISODay;
   target: AssignmentTarget;
 }
 
@@ -123,18 +132,37 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     out.push({
       key: "raid:" + r.id, kind: "raid", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
       partOf: RAID_TYPE_LABEL[r.type ?? 100000000], due: r.due, state, status: RAID_STATUS_LABEL[s] ?? "Open",
-      overdue: late(r.due, state), target: { type: "project", id: pr.id, tab: "raid", item: r.id }
+      overdue: late(r.due, state), alert: isRaidAlert(r, today), target: { type: "project", id: pr.id, tab: "raid", item: r.id }
     });
   }
+
+  const expByProject = new Map<string, Expense[]>();
+  for (const e of data.expenses) {
+    if (!live.has(e.projectId)) continue;
+    const list = expByProject.get(e.projectId);
+    if (list) list.push(e);
+    else expByProject.set(e.projectId, [e]);
+  }
+  const budgetByProject = new Map(
+    [...live.values()].map((pr) => [pr.id, budgetOf(pr.budget, expByProject.get(pr.id) ?? [])])
+  );
 
   for (const e of data.expenses) {
     const pr = live.get(e.projectId);
     if (!pr) continue;
     const st = stageOf(e);
     const state: AssignmentState = st === "approved" ? "done" : st === "returned" ? "returned" : "review";
+    const pb = budgetByProject.get(pr.id)!;
+    const amount = e.amount ?? 0;
     out.push({
       key: "exp:" + e.id, kind: "request", name: e.name, owner: e.assignee, projectId: pr.id, project: pr.name,
-      partOf: e.reference, due: undefined, state, status: STAGE_LABEL[st], overdue: false, target: { type: "project", id: pr.id, tab: "spending", item: e.id }
+      partOf: e.reference, due: undefined, state, status: STAGE_LABEL[st], overdue: false,
+      amount,
+      overBudget: pb.budget > 0 && st !== "approved" && amount > pb.remaining,
+      waitingDays: waitingDays(e, today),
+      stale: isStale(e, today),
+      submittedOn: e.submittedOn ?? e.date,
+      target: { type: "project", id: pr.id, tab: "spending", item: e.id }
     });
   }
 
@@ -146,9 +174,12 @@ const GATE_STATUS: Record<GateState, string> = {
   passed: "Passed", conditional: "Passed", hold: "On hold", failed: "Sent back", overdue: "Overdue", "due-soon": "Upcoming", "in-review": "Upcoming", upcoming: "Upcoming"
 };
 
-/** Soonest due first; undated last; then by project and name. */
+/** Soonest due first; undated items last (sorted oldest submittedOn first); then by project and name. */
 export function byDue(a: Assignment, b: Assignment): number {
-  return (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.project.localeCompare(b.project) || a.name.localeCompare(b.name);
+  return (a.due ?? "9999").localeCompare(b.due ?? "9999")
+    || (a.submittedOn ?? "9999").localeCompare(b.submittedOn ?? "9999")
+    || a.project.localeCompare(b.project)
+    || a.name.localeCompare(b.name);
 }
 
 export type StatusFilter = "todo" | "overdue" | "review" | "done" | "all";

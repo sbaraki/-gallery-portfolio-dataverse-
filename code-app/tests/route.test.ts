@@ -63,3 +63,20 @@ test("route: triage filter flags f.mine and f.attention round-trip", () => {
   assert.equal(formatRoute(r), "#/?f.site=s1&f.mine=1&f.attention=1");
   assert.deepEqual(parseRoute(formatRoute(r)), r);
 });
+
+test("route: assignments saved views round-trip and preserve open records and filters", () => {
+  const needs = { view: "portfolio" as const, tab: "assignments" as const, assignView: "needs-approval" as const };
+  assert.equal(formatRoute(needs), "#/portfolio/assignments?view=needs-approval");
+  assert.deepEqual(parseRoute(formatRoute(needs)), needs);
+
+  const raid = { view: "portfolio" as const, tab: "assignments" as const, assignView: "raid-alerts" as const, filter: { site: "s1" } };
+  assert.equal(formatRoute(raid), "#/portfolio/assignments?f.site=s1&view=raid-alerts");
+  assert.deepEqual(parseRoute(formatRoute(raid)), raid);
+
+  assert.deepEqual(parseRoute("#/portfolio/assignments?view=unknown"), { view: "portfolio", tab: "assignments" });
+  assert.deepEqual(withOpen(needs, { type: "project", id: "p1", tab: "spending" }), { ...needs, select: { type: "project", id: "p1", tab: "spending" } });
+
+  assert.deepEqual(routeFromQuery("?view=needs-approval"), { view: "portfolio", tab: "assignments", assignView: "needs-approval" });
+  assert.deepEqual(routeFromQuery("?view=raid-alerts"), { view: "portfolio", tab: "assignments", assignView: "raid-alerts" });
+  assert.deepEqual(routeFromQuery("?view=assignments"), { view: "portfolio", tab: "assignments" });
+});

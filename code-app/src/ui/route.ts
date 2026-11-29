@@ -16,6 +16,8 @@ export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
 const TABS: ProjectTab[] = ["plan", "raid", "spending", "team"];
 export type PeekFocus = "spending" | "raid";
 export type PortfolioTab = "overview" | "assignments";
+export type AssignmentsView = "needs-approval" | "raid-alerts";
+const ASSIGNMENTS_VIEWS: AssignmentsView[] = ["needs-approval", "raid-alerts"];
 
 /** A record open in the modal. A project remembers which of its tabs is showing. */
 export type Open =
@@ -25,7 +27,7 @@ export type Open =
 
 export type Route =
   | { view: "roadmap"; select?: Open; filter?: RouteFilter }
-  | { view: "portfolio"; tab?: PortfolioTab; mine?: boolean; select?: Open; filter?: RouteFilter }
+  | { view: "portfolio"; tab?: PortfolioTab; assignView?: AssignmentsView; mine?: boolean; select?: Open; filter?: RouteFilter }
   | { view: "settings" };
 
 export function parseRoute(hash: string): Route {
@@ -44,7 +46,10 @@ export function parseRoute(hash: string): Route {
     const r: Route = { view: "portfolio" };
     if (parts[1] === "assignments") {
       r.tab = "assignments";
-      if (new URLSearchParams(query).get("mine") === "1") r.mine = true;
+      const q = new URLSearchParams(query);
+      const view = q.get("view");
+      if (ASSIGNMENTS_VIEWS.includes(view as AssignmentsView)) r.assignView = view as AssignmentsView;
+      if (q.get("mine") === "1") r.mine = true;
     }
     if (filter) r.filter = filter;
     if (select) r.select = select;
@@ -59,7 +64,10 @@ export function parseRoute(hash: string): Route {
 export function formatRoute(r: Route): string {
   if (r.view === "settings") return "#/settings";
   const q = filterQuery(r.filter);
-  if (r.view === "portfolio" && r.tab === "assignments" && r.mine) q.set("mine", "1");
+  if (r.view === "portfolio" && r.tab === "assignments") {
+    if (r.assignView) q.set("view", r.assignView);
+    if (r.mine) q.set("mine", "1");
+  }
   if (r.select) {
     if (r.select.type === "project-peek") {
       q.set("peek", r.select.id);
@@ -132,6 +140,7 @@ export function routeFromQuery(query: string): Route | undefined {
   if (select) return { view: "roadmap", select };
   const view = new URLSearchParams(clean).get("view");
   if (view === "assignments") return { view: "portfolio", tab: "assignments" };
+  if (ASSIGNMENTS_VIEWS.includes(view as AssignmentsView)) return { view: "portfolio", tab: "assignments", assignView: view as AssignmentsView };
   if (view === "portfolio") return { view: "portfolio" };
   return undefined;
 }

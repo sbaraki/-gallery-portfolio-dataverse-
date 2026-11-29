@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CheckStatus, CriterionStatus, ExpenseStatus, RaidStatus, RecordStatus } from "../src/domain/choices.ts";
+import { CheckStatus, CriterionStatus, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "../src/domain/choices.ts";
 import { assignmentCounts, assignments, dueText, filterAssignments, owners } from "../src/domain/assignments.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
@@ -110,4 +110,49 @@ test("dueText: today, ahead, late", () => {
   assert.equal(dueText("2026-11-26", TODAY), "in 1 day");
   assert.equal(dueText("2026-11-20", TODAY), "5 days late");
   assert.equal(dueText(undefined, TODAY), "");
+});
+
+test("assignments: RAID alert flag catches high-priority risks/issues and overdue actions/decisions", () => {
+  const d = small();
+  d.raidItems = [
+    { id: "r1", name: "High risk ahead", projectId: "p", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, due: "2026-12-10", assignee: "Ana Ruiz" },
+    { id: "r2", name: "Low risk ahead", projectId: "p", type: RaidType.Risk, priority: Priority.Low, status: RaidStatus.Open, due: "2026-12-10", assignee: "Ana Ruiz" },
+    { id: "r3", name: "Overdue action", projectId: "p", type: RaidType.Action, priority: Priority.Low, status: RaidStatus.Open, due: "2026-11-20", assignee: "Ana Ruiz" },
+    { id: "r4", name: "Closed high risk", projectId: "p", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Closed, due: "2026-11-20", assignee: "Ana Ruiz" }
+  ];
+  const by = (k: string) => all(d).find((x) => x.key === k)!;
+  assert.equal(by("raid:r1").alert, true);
+  assert.equal(by("raid:r1").overdue, false);
+  assert.equal(by("raid:r2").alert, false);
+  assert.equal(by("raid:r3").alert, true);
+  assert.equal(by("raid:r3").overdue, true);
+  assert.equal(by("raid:r4").alert, false);
+});
+
+test("assignments: spending requests carry amount, over-budget flag, waiting days, staleness, and sort by submittedOn", () => {
+  const d = small();
+  d.projects[0].budget = 1000;
+  d.expenses = [
+    { id: "e-new", name: "Later intake", projectId: "p", amount: 500, status: ExpenseStatus.Submitted, submittedOn: "2026-11-22", assignee: "Ana Ruiz" },
+    { id: "e-old", name: "Earlier intake", projectId: "p", amount: 1500, status: ExpenseStatus.InReview, submittedOn: "2026-11-10", sentToEoAt: "2026-11-15T18:00:00Z", assignee: "Ben Ode" },
+    { id: "e-fresh", name: "Fresh with EO", projectId: "p", amount: 200, status: ExpenseStatus.InReview, submittedOn: "2026-11-20", sentToEoAt: "2026-11-23T18:00:00Z", assignee: "Ben Ode" },
+    { id: "e-done", name: "Already approved", projectId: "p", amount: 400, status: ExpenseStatus.Approved, submittedOn: "2026-11-01", assignee: "Ben Ode" }
+  ];
+  const list = all(d);
+  const by = (k: string) => list.find((x) => x.key === k)!;
+  assert.equal(by("exp:e-old").amount, 1500);
+  assert.equal(by("exp:e-old").overBudget, true, "remaining budget is 600, so 1500 is over budget");
+  assert.equal(by("exp:e-old").waitingDays, 10);
+  assert.equal(by("exp:e-old").stale, true);
+  assert.equal(by("exp:e-fresh").waitingDays, 2);
+  assert.equal(by("exp:e-fresh").stale, false);
+  assert.equal(by("exp:e-new").overBudget, false, "500 <= remaining 600");
+  assert.equal(by("exp:e-new").waitingDays, undefined);
+  assert.equal(by("exp:e-new").stale, false);
+  assert.equal(by("exp:e-done").overBudget, false);
+  // Dated items still sort before undated requests; undated requests sort oldest submittedOn first.
+  const expKeys = list.filter((x) => x.kind === "request").map((x) => x.key);
+  assert.deepEqual(expKeys, ["exp:e-done", "exp:e-old", "exp:e-fresh", "exp:e-new"]);
+  const firstExpIdx = list.findIndex((x) => x.kind === "request");
+  assert.ok(list.slice(0, firstExpIdx).every((x) => !!x.due), "all dated assignments precede undated requests");
 });
