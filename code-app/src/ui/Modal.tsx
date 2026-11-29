@@ -133,7 +133,7 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
 
 /** Right-side inspector drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery).
  *  Keeps the underlying timeline/portfolio visible while inspecting or editing requirements and milestones. */
-export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack, actions, foot, children, className, recordKey }: {
+export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack, actions, subHeader, foot, children, className, recordKey }: {
   title: ReactNode;
   recordKey?: string;
   kicker?: ReactNode;
@@ -141,6 +141,7 @@ export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack
   onClose(): void;
   onBack?(): void;
   actions?: ReactNode;
+  subHeader?: ReactNode;
   foot?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -157,7 +158,7 @@ export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack
     <>
       <OverlayDrawer open position="end" size={size} className={`gp-inspector is-${size}${className ? " " + className : ""}`}
         onOpenChange={(_, d) => { if (!d.open) close(); }}>
-        <DrawerHeader className="gp-inspector-head">
+        <DrawerHeader className={"gp-inspector-head" + (subHeader ? " has-sub" : "")}>
           {(onBack || kicker) && (
             <DrawerHeaderNavigation className="gp-inspector-nav">
               {onBack && (
@@ -180,6 +181,7 @@ export function InspectorDrawer({ title, kicker, size = "large", onClose, onBack
             )}>
             {title}
           </DrawerHeaderTitle>
+          {subHeader && <div className="gp-inspector-sub">{subHeader}</div>}
         </DrawerHeader>
         <DrawerBody className="gp-inspector-body" ref={bodyRef}>{children}</DrawerBody>
         {foot && <DrawerFooter className="gp-inspector-foot">{foot}</DrawerFooter>}

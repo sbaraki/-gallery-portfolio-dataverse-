@@ -43,7 +43,7 @@ export function DecisionsStrip({
   );
 
   const navChips = (hasApprovals || hasRaids) && (
-    <div className="gp-strip-navchips" role="group" aria-label="Jump to portfolio work queues">
+    <div className="gp-strip-navchips" role="group" aria-label="Open triage queues">
       {hasApprovals && (
         <button type="button" className="gp-strip-navchip" onClick={onOpenApprovals}>
           Approvals <span className="gp-tabcount is-due">{approvalCount}</span>

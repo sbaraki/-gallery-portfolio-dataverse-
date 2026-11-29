@@ -31,8 +31,8 @@ export function useRecordTrail(open: Open | undefined): Open[] {
     prev.current = open;
     if (!open) { setTrail([]); return; }
     if (!was || sameRecord(was, open)) return;
-    // Stepping from one gate to another in the triage queue replaces the current gate rather than polluting the back stack.
-    if (was.type === "gate" && open.type === "gate") return;
+    // Stepping from one gate or project-peek to another replaces the current item rather than polluting the back stack.
+    if ((was.type === "gate" && open.type === "gate") || (was.type === "project-peek" && open.type === "project-peek")) return;
     setTrail((t) => (sameRecord(t[t.length - 1], open) ? t.slice(0, -1) : [...t, was]));
   }, [open]);
   return trail;

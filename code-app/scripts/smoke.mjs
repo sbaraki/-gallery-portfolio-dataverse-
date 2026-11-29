@@ -167,14 +167,19 @@ vite.stderr.on("data", (d) => { viteLog += d; });
       "Assignments view tabs fit 390px viewport without horizontal page overflow");
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 4f. Roadmap triage chip navigates to Needs approval and manages focus.
+    // 4f. Roadmap triage chip opens the Roadmap triage drawer over the Roadmap (keeping admins on Roadmap).
     await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     await page.locator(".gp-strip-navchip", { hasText: "Approvals" }).click();
-    await page.waitForURL(/#\/portfolio\/assignments\?view=needs-approval/, { timeout: 10000 });
-    await page.getByRole("table", { name: "Assignments — Needs approval" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.getAttribute("role") === "tab"),
-      "Roadmap Approvals chip navigates and moves focus to the saved-view tab");
+    const triageDrawer = page.getByRole("dialog", { name: "Roadmap triage" });
+    await triageDrawer.waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap grid stays visible behind Roadmap triage drawer");
+    const bodyPadTop = await triageDrawer.locator(".gp-inspector-body").evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
+    check(bodyPadTop >= 16, `InspectorDrawer body has top breathing room (${bodyPadTop}px)`);
+    await triageDrawer.getByRole("tab", { name: /RAID alerts/ }).click();
+    check(await triageDrawer.getByRole("tab", { name: /RAID alerts/, selected: true }).isVisible(), "Roadmap triage drawer switches to RAID alerts tab");
+    await triageDrawer.getByRole("button", { name: "Close", exact: true }).click();
+    await triageDrawer.waitFor({ state: "hidden", timeout: 5000 });
 
     // 4g. Deep links (?view=assignments and #/portfolio/assignments?mine=1) still land cleanly.
     await page.goto(`${BASE}/?view=assignments`, { waitUntil: "networkidle" });

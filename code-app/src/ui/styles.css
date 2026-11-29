@@ -1541,14 +1541,22 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 }
 .gp-tl-corner { padding-right: 12px; }
 
-/* Right-side Inspector drawer (Gates, Phases, Galleries, Spending Request paper trail). */
+/* Right-side Inspector drawer (Gates, Phases, Galleries, Spending Request paper trail, Project Peek, Triage). */
 .gp-inspector.fui-OverlayDrawer { --gp-modal-x: 24px; max-width: 100vw; background: var(--gp-surface); }
 .gp-inspector.is-large { width: min(680px, 100vw); }
 .gp-inspector.is-medium { width: min(540px, 100vw); }
-.gp-inspector-head { border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); padding: 18px 24px 14px; gap: 4px; }
+.gp-inspector .gp-inspector-head.fui-DrawerHeader {
+  border-bottom: 1px solid var(--gp-line); background: var(--gp-surface);
+  padding: 16px 24px 14px; gap: 4px;
+}
+.gp-inspector .gp-inspector-head.has-sub.fui-DrawerHeader { padding-bottom: 0; }
+.gp-inspector-sub { margin: 6px -8px 0; }
 .gp-inspector-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
 .gp-inspector-nav .gp-modal-back.fui-Button { margin: 0 2px 0 -8px; }
-.gp-inspector-body { display: flex; flex-direction: column; padding: 18px 24px 0; background: var(--gp-surface); }
+.gp-inspector .gp-inspector-body.fui-DrawerBody {
+  display: flex; flex-direction: column; padding: 18px 24px 24px; background: var(--gp-surface);
+}
+.gp-inspector .gp-inspector-body.fui-DrawerBody:has(.gp-panel-foot) { padding-bottom: 0; }
 .gp-inspector .gp-details { flex: 1; display: flex; flex-direction: column; gap: 18px; min-height: 100%; }
 .gp-inspector .gp-panel-foot {
   margin-top: auto; margin-inline: -24px; padding: 14px 24px;
@@ -1557,7 +1565,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-inspector .gp-stagebar { flex-wrap: wrap; gap: 10px 12px; }
 .gp-inspector .gp-stagebar-gate { white-space: normal; }
 .gp-inspector .gp-stagebar-progress .gp-critbar { width: 64px; }
-.gp-inspector-foot {
+.gp-inspector .gp-inspector-foot.fui-DrawerFooter {
   border-top: 1px solid var(--gp-line); background: var(--gp-canvas);
   padding: 10px 24px; font-size: 12px; color: var(--gp-muted); gap: 12px;
 }
@@ -1860,20 +1868,93 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
   .gp-strip-head { flex-wrap: wrap; }
 }
 
-/* Distilled Project Inspector Drawer */
+/* Tabbed Project Inspector Drawer & Roadmap Triage Drawer */
 .gp-peek { display: flex; flex-direction: column; gap: 16px; }
 .gp-peek-status {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
 .gp-peek-head { display: flex; align-items: center; gap: 8px; }
 .gp-peek-head h3 { margin: 0; }
-.gp-peek-sec.is-focused { box-shadow: inset 3px 0 0 var(--gp-brand); padding-left: 10px; margin-left: -13px; }
 .gp-peek-attn li { flex-wrap: wrap; }
 .gp-peek-spendrow { align-items: center; }
-.gp-peek-rowacts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
-.gp-peek-meter { display: flex; flex-direction: column; gap: 6px; }
+.gp-peek-rowacts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex: none; }
+.gp-peek-meter { display: flex; flex-direction: column; gap: 8px; }
 .gp-figs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 560px) { .gp-figs-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.gp-peek-tab { display: flex; flex-direction: column; gap: 14px; }
+.gp-peek-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-peek-list, .gp-peek-phases {
+  list-style: none; margin: 0; padding: 0;
+  border-top: 1px solid var(--gp-line-soft);
+}
+.gp-peek-item { border-bottom: 1px solid var(--gp-line-soft); }
+.gp-peek-item.is-closed { opacity: 0.68; }
+.gp-peek-itemrow { display: flex; align-items: center; gap: 10px; padding: 8px 4px; flex-wrap: wrap; }
+.gp-peek-itembody { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 2px; }
+.gp-peek-itembtn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+  width: 100%; min-width: 0; padding: 9px 6px; border-radius: 6px; transition: background 120ms;
+}
+.gp-peek-itemrow > .gp-peek-itembtn, .gp-peek-itembody > .gp-peek-itembtn { flex: 1; padding: 2px 4px; }
+.gp-peek-itembody > .gp-peek-itemsub { padding: 0 4px; }
+.gp-peek-itembtn:hover { background: var(--gp-hover); }
+.gp-peek-itembtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+.gp-peek-itemtop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gp-peek-itemname {
+  font-size: 13px; font-weight: 600; color: var(--gp-text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0;
+}
+.gp-peek-itemmeta { font-size: 12px; color: var(--gp-text2); white-space: nowrap; font-variant-numeric: tabular-nums; flex: none; }
+.gp-peek-itemmeta.is-bad { color: var(--gp-bad); font-weight: 600; }
+.gp-peek-itemsub {
+  font-size: 12px; color: var(--gp-muted); line-height: 17px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.gp-peek-teamrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 4px; }
+
+.gp-peek-phase {
+  display: flex; align-items: center; gap: 8px; padding: 6px 4px;
+  border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-peek-phase.is-done { opacity: 0.72; }
+.gp-peek-phase.is-locked { opacity: 0.82; }
+.gp-peek-phase.is-run { background: color-mix(in srgb, var(--gp-run) 6%, var(--gp-surface)); border-radius: 6px; margin: 4px 0; border-bottom-color: transparent; }
+.gp-peek-phase.is-run.is-risk { background: var(--gp-bad-bg); }
+.gp-peek-phasebtn {
+  all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  padding: 5px 6px; border-radius: 6px; transition: background 120ms;
+}
+button.gp-peek-phasebtn { cursor: pointer; }
+button.gp-peek-phasebtn:hover { background: var(--gp-hover); }
+button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+.gp-peek-phasebar {
+  width: 9px; height: 9px; border-radius: 2px; flex: none;
+  background: var(--ph, var(--gp-done));
+}
+.gp-peek-phasebar.is-run { background: var(--gp-run); border-radius: 999px; }
+.gp-peek-phase.is-run.is-risk .gp-peek-phasebar.is-run { background: var(--gp-bad); }
+.gp-peek-phasemain { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.gp-peek-phasename { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--gp-text); }
+.gp-peek-gatebtn {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 9px; border-radius: 6px;
+  font-size: 12px; font-weight: 500; color: var(--gp-text2);
+  background: var(--gp-canvas); border: 1px solid var(--gp-line-soft);
+  transition: background 120ms, border-color 120ms, color 120ms;
+}
+.gp-peek-gatebtn:hover { background: var(--gp-hover); border-color: var(--gp-line); color: var(--gp-text); }
+.gp-peek-gatebtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-peek-gatebtn.is-overdue, .gp-peek-gatebtn.is-hold, .gp-peek-gatebtn.is-failed {
+  background: var(--gp-bad-bg); border-color: var(--colorStatusDangerBorder1); color: var(--gp-bad);
+}
+.gp-peek-gatebtn.is-due-soon, .gp-peek-gatebtn.is-conditional {
+  background: var(--gp-warn-bg); border-color: var(--colorStatusWarningBorder1); color: var(--gp-warn-strong);
+}
+.gp-peek-gatebtn.is-passed {
+  background: var(--gp-ok-bg); border-color: var(--colorStatusSuccessBorder1); color: var(--gp-ok);
+}
 
 /* Roadmap triage strip: gates stay expandable; Approvals and RAID link to Portfolio saved views. */
 .gp-strip-head-collapsed { display: inline-flex; align-items: center; gap: 8px; flex: none; }

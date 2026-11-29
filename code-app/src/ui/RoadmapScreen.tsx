@@ -24,6 +24,7 @@ import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
+import { RoadmapTriageDrawer, type TriageMode } from "./RoadmapTriageDrawer.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
@@ -150,15 +151,15 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     const shown = new Set(filterPortfolio(data, filter, { me: ctx.me, today }).projects.map((p) => p.id));
     return model.programmes.filter((p) => shown.has(p.project.id));
   }, [model, filter, data, ctx.me, today]);
+  const [triage, setTriage] = useState<TriageMode>();
+  const shownProjectIds = useMemo(() => new Set(shownProgrammes.map((p) => p.project.id)), [shownProgrammes]);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
-  const approvalCount = useMemo(() => {
-    const shownIds = new Set(shownProgrammes.map((p) => p.project.id));
-    return data.expenses.filter((e) => isAwaiting(e) && shownIds.has(e.projectId)).length;
-  }, [shownProgrammes, data.expenses]);
-  const raidCount = useMemo(() => {
-    const shownIds = new Set(shownProgrammes.map((p) => p.project.id));
-    return data.raidItems.filter((r) => isRaidAlert(r, today) && shownIds.has(r.projectId)).length;
-  }, [shownProgrammes, data.raidItems, today]);
+  const approvalCount = useMemo(() =>
+    data.expenses.filter((e) => isAwaiting(e) && shownProjectIds.has(e.projectId)).length,
+  [shownProjectIds, data.expenses]);
+  const raidCount = useMemo(() =>
+    data.raidItems.filter((r) => isRaidAlert(r, today) && shownProjectIds.has(r.projectId)).length,
+  [shownProjectIds, data.raidItems, today]);
   const me = myName(ctx);
   const myTodo = useMemo(() => {
     if (canEdit || !me) return 0;
@@ -344,8 +345,11 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <SaveErrorBar ctx={ctx} />
         <DecisionsStrip items={agenda} approvalCount={approvalCount} raidCount={raidCount} selection={selection} today={today}
           collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select}
-          onOpenApprovals={canEdit ? () => ctx.go({ view: "portfolio", tab: "assignments", assignView: "needs-approval", filter: isFiltered(filter) ? filter : undefined }) : undefined}
-          onOpenRaid={canEdit ? () => ctx.go({ view: "portfolio", tab: "assignments", assignView: "raid-alerts", filter: isFiltered(filter) ? filter : undefined }) : undefined} />
+          onOpenApprovals={canEdit ? () => setTriage("approvals") : undefined}
+          onOpenRaid={canEdit ? () => setTriage("raid") : undefined} />
+        {triage && (
+          <RoadmapTriageDrawer ctx={ctx} projectIds={shownProjectIds} mode={triage} onMode={setTriage} onClose={() => setTriage(undefined)} />
+        )}
         {model.shown === 0 && (
           <div className="gp-empty-state" role="status">
             <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
