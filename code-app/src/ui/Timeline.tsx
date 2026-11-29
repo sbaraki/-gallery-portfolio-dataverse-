@@ -5,7 +5,7 @@ import { createContext, Fragment, memo, useCallback, useContext, useEffect, useM
 import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
-import { buildAxis, CHAR_PX, milestoneLabels, projectRowSignals, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -556,16 +556,16 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const p = row.programme;
       const pr = p.project;
       const sel = (selection?.type === "project" || selection?.type === "project-peek") && selection.id === pr.id;
-      const signals = projectRowSignals(row.summary);
+      const galCls = row.sharedGallery ? ` is-gal-group-${row.sharedGallery}` : "";
       return (
-        <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "")} style={style} {...aria}>
+        <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + galCls} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}
               onClick={() => onToggleProject(pr.id)}>
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
             <div className="gp-project-cell-body">
-              {/* Name, with its gallery quiet at the right; the line under it says what the project waits on beside quiet signals. */}
+              {/* Name, with its gallery quiet at the right; the line under it says what the project waits on. */}
               <button className="gp-namebtn" onClick={() => onSelect({ type: "project-peek", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
                 <span className="gp-gal-line">
                   <span className="gp-gal-name">{pr.name}</span>
@@ -578,19 +578,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                   {p.currentGate?.assessment && <GateMark state={p.currentGate.assessment.state} readiness={p.currentGate.assessment.readiness} size={12} />}
                   <span className="gp-gal-subtext">{waitingText(p, today)}</span>
                 </button>
-                {signals.length > 0 && (
-                  <span className="gp-row-signals">
-                    {signals.map((sig) => (
-                      <button key={sig.kind} type="button"
-                        className={"gp-row-signal is-" + sig.tone}
-                        aria-label={sig.ariaLabel}
-                        title={sig.ariaLabel}
-                        onClick={() => onSelect({ type: "project-peek", id: pr.id, focus: sig.focus })}>
-                        {sig.label}
-                      </button>
-                    ))}
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -653,7 +640,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
       {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
         <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless
-          date={fmtDay(gateMarkDay(pl)!, true)} />
+          date={fmtDay(gateMarkDay(pl)!, true)} extra={gateAssignees(pl)} />
       ))}
       {pr.opening && (
         <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project-peek", id: pr.id })}
@@ -806,10 +793,14 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
           <Fragment key={m.id}>
           {msLabels[i].name && (
             <span className={"gp-mslabel is-" + msLabels[i].align + (done ? " is-done" : "")} data-glide={"msl:" + m.id} style={{ left: x }} aria-hidden="true">
-              <span className="gp-mslabel-text"><b>{msLabels[i].name}</b>{msLabels[i].date && <> · {msLabels[i].date}</>}</span>
+              <span className="gp-mslabel-text">
+                <b>{msLabels[i].name}</b>
+                {m.assignee && <span className="gp-mslabel-who"> · {m.assignee}</span>}
+                {msLabels[i].date && <> · {msLabels[i].date}</>}
+              </span>
             </span>
           )}
-          <Tooltip key={m.id} content={`${m.name} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
+          <Tooltip key={m.id} content={`${m.name}${m.assignee ? ` · ${m.assignee}` : ""} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
             <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} data-glide={msId} style={{ left: x }}
               onClick={() => onSelect({ type: "phase", id: pl.phase.id })}
               onKeyDown={can ? (e) => {
@@ -835,7 +826,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
       {isHeld(pl) && <Overrun pl={pl} scale={scale} on="bar" />}
       {pl.gate && gateMarkDay(pl) && (
         <GateButton pl={pl} today={today} x={scale.x(gateMarkDay(pl)!) + gateShift} size={18} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel date={gateDate}
+          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel date={gateDate} extra={gateAssignees(pl)}
           onKeyDown={api && (pl.gate.due ?? ph.end) ? (e) => {
             const step = timelineKeyStep(e);
             if (!step || step.mode !== "move") return;
@@ -859,6 +850,13 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
       )}
     </>
   );
+}
+
+/** Open deliverable assignees for a gate, shown inline on the Gantt chart. */
+function gateAssignees(pl: PhasePlan): string | undefined {
+  const names = [...new Set((pl.assessment?.blockers ?? []).map((b) => b.assignee).filter((x): x is string => !!x))];
+  if (!names.length) return undefined;
+  return names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
 }
 
 /** A held or overdue gate: drawn on the day it was due, with the phase held open to today. */

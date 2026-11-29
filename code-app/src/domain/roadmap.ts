@@ -255,7 +255,7 @@ export function projectRowSignals(s: ProjectSummary): RowSignal[] {
 
 export type Row =
   | { kind: "location"; key: string; location: Location; projects: number }
-  | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean }
+  | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean; sharedGallery?: "start" | "cont" }
   | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
   /** A phase the project doesn't have yet: an empty row an admin draws it on. */
   | { kind: "run"; key: string; programme: Programme }
@@ -437,12 +437,14 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
     if (!f.site && opts.collapsed.has(site.id)) { shown += galleries.reduce((s, g) => s + g.projects.length, 0); continue; }
     for (const entry of galleries) {
       const g = entry.gallery;
-      // No row of its own: projects stay grouped by gallery, and each names its gallery beside its title.
-      for (const programme of entry.projects) {
+      // No row of its own: projects stay grouped by gallery, and shared-gallery projects carry a group marker.
+      for (let pi = 0; pi < entry.projects.length; pi++) {
+        const programme = entry.projects[pi];
         shown++;
         const project = programme.project;
         const expanded = opts.expanded.has(project.id);
-        rows.push({ kind: "project", key: "prj:" + project.id, summary: summaries.get(project.id)!, programme, gallery: g, expanded });
+        const sharedGallery = entry.projects.length > 1 ? (pi === 0 ? "start" : "cont") : undefined;
+        rows.push({ kind: "project", key: "prj:" + project.id, summary: summaries.get(project.id)!, programme, gallery: g, expanded, sharedGallery });
         for (const d of [project.start, project.end]) if (d) dates.push(d);
         if (!expanded) continue;
         const permanent = project.type === ProjectType.Permanent;
