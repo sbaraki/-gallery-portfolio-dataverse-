@@ -136,10 +136,12 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
             </div>
             <div className="gp-project-statusgroup">
               <OpeningCountdown programme={programme} today={today} />
-              <div className="gp-page-pills">
-                <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
-                <HealthPill health={view.budget.health} label="Budget" />
-              </div>
+              {ctx.can("admin") && (
+                <div className="gp-page-pills">
+                  <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
+                  <HealthPill health={view.budget.health} label="Budget" />
+                </div>
+              )}
             </div>
           </div>
 
@@ -476,8 +478,24 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
         </div>
       )}
       {afterPhases.length > 0 && (
-        <div className="gp-flow">
-          {renderGroups(afterPhases, beforePhases.length)}
+        <div className="gp-flow-after">
+          {afterPhases.map((pl, i) => (
+            <button key={pl.phase.id} type="button" className={"gp-flow-afterchip" + (pl.locked ? " is-locked" : "")}
+              onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
+              <span className="gp-flow-step">
+                Phase {beforePhases.length + i + 1}
+                {pl.locked && <LockClosed12Regular className="gp-flow-lock" aria-label="Locked" />}
+              </span>
+              <span className="gp-flow-aftertitle">{pl.phase.name}</span>
+              <span className="gp-flow-afterdates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
+              {pl.gate && pl.assessment && (
+                <span className="gp-flow-aftergate" onClick={(ev) => { ev.stopPropagation(); ctx.open({ type: "gate", id: pl.gate!.id }); }}>
+                  <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={13} locked={pl.locked} />
+                  <span>{gateName(pl.gate)}</span>
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       )}
     </div>

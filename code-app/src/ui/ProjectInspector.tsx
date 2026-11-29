@@ -223,13 +223,15 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
           )}
           {tab === "overview" && (
             <>
-              {/* 1. Compact status strip: OpeningCountdown + Schedule & Budget health */}
+              {/* 1. Compact status strip: OpeningCountdown + admin-only Schedule & Budget health */}
               <div className="gp-peek-status">
                 <OpeningCountdown programme={programme} today={today} />
-                <div className="gp-page-pills">
-                  <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
-                  <HealthPill health={b.health} label="Budget" />
-                </div>
+                {isAdmin && (
+                  <div className="gp-page-pills">
+                    <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
+                    <HealthPill health={b.health} label="Budget" />
+                  </div>
+                )}
               </div>
 
               {/* 2. Next Gate card */}
