@@ -595,6 +595,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.41.0 True",
       "notes": "Roadmap polish: collapsed lane phase segments carry a hover title"
+    },
+    {
+      "date": "2026-11-29",
+      "solution": "dataversepmo",
+      "version": "1.0.42.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "1163187",
+      "package": "alm/out/dataversepmo_1_0_42_0_managed.zip",
+      "sha256": "0b866a8f31fd4a6ae836e2b124f107058a391aae6ce0e646e519818a2658790a",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.42.0 True",
+      "notes": "WS 1-8 UI/UX redesign (ProjectInspector, Command Palette, triage strip, inline grids, member scope, CSV export, keyboard a11y), spending EO attachment approvals + intake notice flow, and rollup/calculated reporting columns (DEV pushed via pac code push; pa session expired)"
     }
   ]
 }
