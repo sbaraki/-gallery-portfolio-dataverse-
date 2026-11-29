@@ -4,10 +4,11 @@
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count; the work queues
  *  (approvals, RAID, gates, openings) always show everything that still needs doing. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
-import { Add20Regular, ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
+import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
@@ -25,6 +26,7 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
+import { downloadBytes } from "./files.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { category, DecisionDialogs, RequestPanel, StageCell } from "./SpendingTab.tsx";
@@ -164,6 +166,12 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
           </TabList>
           <span className="gp-spacer" />
           {(searchable || search) && <FindBox label={view === "projects" ? "Find a project" : "Find a site or gallery"} value={search} onChange={setSearch} />}
+          {view === "projects" && projects.length > 0 && (
+            <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
+              const csv = portfolioProjectsCsv(projects, { galleryOf, siteOf: (id) => siteOf(id) ?? "" }, today);
+              downloadBytes(new TextEncoder().encode(csv), `exhibitions-portfolio-${scopeParam(scope) ?? "current"}-${today}.csv`, "text/csv;charset=utf-8");
+            }}>Export CSV</Button>
+          )}
         </div>
         {view === "projects" ? (
           <Table size="small" aria-label="Projects" className="gp-table gp-table-flat">

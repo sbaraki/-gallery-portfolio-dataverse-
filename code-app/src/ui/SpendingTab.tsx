@@ -5,12 +5,13 @@ import {
   Button, Dropdown, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add20Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
+import { projectSpendingCsv } from "../domain/exportCsv.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, projectCode, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
@@ -24,6 +25,7 @@ import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActiv
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./forms.tsx";
+import { downloadBytes } from "./files.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
@@ -131,6 +133,12 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
           )}
           {view.expenses.length > SEARCH_FROM && (
             <FindBox label="Find a request" value={search} onChange={setSearch} />
+          )}
+          {rows.length > 0 && (
+            <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
+              const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
+              downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
+            }}>Export CSV</Button>
           )}
           <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!isMember}>New request</Button>
         </div>
