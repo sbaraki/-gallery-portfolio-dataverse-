@@ -53,9 +53,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const canEdit = ctx.can("admin");
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
-  // Compact rows fit more of the portfolio on one screen: the viewer's choice, remembered per browser.
-  const [dense, setDense] = useState(initialDense);
-  const toggleDense = () => setDense((d) => { rememberDense(!d); return !d; });
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
   const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
   const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
@@ -294,7 +291,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             {/* View popover: display preferences and expansion in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (dense || !showKeyDates || sortOrder !== "timeline" ? " has-custom" : "")} icon={<Options20Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "timeline" ? " has-custom" : "")} icon={<Options20Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -307,10 +304,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                   </div>
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
-                  <label className="gp-viewpop-row">
-                    <span>Compact rows</span>
-                    <Switch checked={dense} onChange={toggleDense} aria-label="Compact rows" />
-                  </label>
                   <label className="gp-viewpop-row">
                     <span>Key dates</span>
                     <Switch checked={showKeyDates} onChange={toggleKeyDates} aria-label="Show key dates" />
@@ -387,7 +380,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           </div>
         )}
         <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-          collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline} compact={dense}
+          collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
           onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
       </div>
     </div>
@@ -458,15 +451,6 @@ function initialKeyDates(): boolean {
 }
 function rememberKeyDates(show: boolean) {
   try { if (show) localStorage.removeItem(KEY_DATES_KEY); else localStorage.setItem(KEY_DATES_KEY, "hidden"); } catch { /* not remembered */ }
-}
-
-/* Compact rows, remembered per browser once the viewer turns them on or off. */
-const DENSE_KEY = "gp.roadmapRows";
-function initialDense(): boolean {
-  try { return localStorage.getItem(DENSE_KEY) === "compact"; } catch { return false; }
-}
-function rememberDense(compact: boolean) {
-  try { if (compact) localStorage.setItem(DENSE_KEY, "compact"); else localStorage.removeItem(DENSE_KEY); } catch { /* not remembered */ }
 }
 
 /* The projects' order inside their galleries, remembered per browser once the viewer chooses; Timeline is the default. */

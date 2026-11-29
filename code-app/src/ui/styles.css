@@ -402,20 +402,20 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 .gp-row-location { background: var(--gp-band); border-bottom-color: var(--gp-line); }
 .gp-row-location .gp-cell { background: var(--gp-band); }
-.gp-loc-name { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text); }
-/* Site (overline) → project (14px, the row you work in; its gallery a quiet label at the right) → phase (13px).
+.gp-loc-name { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--gp-text); }
+/* Site (overline) → project (13px, the row you work in; its gallery a quiet label at the right) → phase (12.5px).
    Lines between projects only: a project's own rows read as one block. */
 .gp-row-project { border-top: 1px solid var(--gp-line); border-bottom: 0; }
 .gp-row-location + .gp-row-project { border-top: 0; }
 .gp-row-phase, .gp-row-run { border-bottom: 0; }
-.gp-row-project .gp-namebtn { flex: none; height: auto; width: 100%; padding-right: 4px; }
+.gp-row-project .gp-namebtn { flex: none; height: auto; width: 100%; padding-right: 4px; gap: 1px; }
 .gp-project-subrow { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
 .gp-gal-sub-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; border-radius: 4px; }
 .gp-gal-sub-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-gal-line { display: flex; align-items: baseline; width: 100%; min-width: 0; }
-.gp-gal-where { overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; }
-.gp-gal-name { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-gal-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
+.gp-gal-where { overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; font-size: 11.5px; }
+.gp-gal-name { font-weight: 600; font-size: 13px; line-height: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-gal-sub { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 15px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
 .gp-gal-sub > .gp-gatemark { flex: none; }
 /* The line keeps to the outline column (the name button aligns its lines to the start, so cap it) and ends in an ellipsis. */
 .gp-row-project .gp-gal-sub { max-width: 100%; }
@@ -424,8 +424,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gal-sub.is-hold, .gp-gal-sub.is-failed, .gp-gal-sub.is-overdue { color: var(--gp-bad); font-weight: 600; }
 .gp-gal-sub.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
 
-.gp-indent { padding-left: 30px; }
-.gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-indent { padding-left: 28px; }
+.gp-phase-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-row-phase.is-locked .gp-phase-name { color: var(--gp-text2); }
 /* Sub-phases (Concept, Final…) sit level with the phases: their parent phase has no row of its own, so an indent made
    them read as part of whichever phase came before. The parent is in the tooltip and the accessible name. */
@@ -433,15 +433,15 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-lock { color: var(--gp-muted); flex: none; }
 .gp-warnicon { color: var(--gp-bad); flex: none; }
 
-.gp-run-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--gp-run-strong); width: 100%; }
+.gp-run-label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--gp-run-strong); width: 100%; }
 .gp-run-label .gp-meta { font-weight: 400; }
 .gp-run-swatch { width: 14px; height: 10px; border-radius: 5px; background: var(--gp-run); flex: none; display: inline-block; }
 /* lane (gallery summary) */
 .gp-lane { position: absolute; inset: 0; }
-.gp-lane .gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
+.gp-lane .gp-seg { position: absolute; top: 23px; height: 7px; border-radius: 3.5px; }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
-.gp-seg-run { top: 14px; height: 22px; border-radius: 11px; box-sizing: border-box; display: flex; align-items: center;
+.gp-seg-run { top: 16px; height: 20px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center;
   background: var(--gp-run); color: var(--gp-on-solid); box-shadow: 0 1px 2px color-mix(in srgb, var(--gp-run) 45%, transparent); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
@@ -454,13 +454,13 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   box-shadow: 0 0 0 1.5px var(--gp-surface); z-index: 2; box-sizing: border-box;
 }
 .gp-mile:hover { box-shadow: 0 0 0 2px var(--gp-run); }
-.gp-row-run .gp-mile { top: 18px; } /* centred in the run row */
+.gp-row-run .gp-mile { top: 10px; } /* centred in the 32px run row on the 20px pill */
 .gp-mile:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-mile.is-close { background: var(--gp-surface); box-shadow: 0 0 0 1.5px var(--gp-surface), inset 0 0 0 1.5px var(--gp-run); }
 
 /* phase bars */
 .gp-phasebar {
-  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; top: 11px; height: 16px; border-radius: 4px;
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; top: 4px; height: 14px; border-radius: 3.5px;
   display: flex; align-items: center; justify-content: center; color: var(--gp-muted);
 }
 .gp-phasebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
@@ -481,20 +481,20 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) 60%, transparent); }
 :is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-late { background: var(--ph); box-shadow: 0 0 0 1px var(--gp-surface), 0 0 0 2.5px var(--gp-bad); }
 /* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
-.gp-overrun.is-lane { top: 25px; }
-.gp-overrun.is-bar { top: 18px; }
+.gp-overrun.is-lane { top: 26px; }
+.gp-overrun.is-bar { top: 11px; }
 .gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
 .gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
-.gp-ghost { position: absolute; top: 11px; height: 16px; border-radius: 4px; border: 1.5px dashed var(--gp-muted); box-sizing: border-box; }
-.gp-baseline { position: absolute; top: 30px; height: 3px; border-radius: 2px; background: var(--gp-done); }
+.gp-ghost { position: absolute; top: 4px; height: 14px; border-radius: 3.5px; border: 1.5px dashed var(--gp-muted); box-sizing: border-box; }
+.gp-baseline { position: absolute; top: 20px; height: 3px; border-radius: 2px; background: var(--gp-done); }
 .gp-link {
-  position: absolute; top: -19px; height: 38px; box-sizing: border-box; pointer-events: none;
+  position: absolute; top: -27px; height: 38px; box-sizing: border-box; pointer-events: none;
   border-left: 1.5px dashed var(--gp-link); border-bottom: 1.5px dashed var(--gp-link); border-bottom-left-radius: 6px;
 }
 .gp-link::after { content: ""; position: absolute; right: -2px; bottom: -5px; border: 4px solid transparent; border-left: 6px solid var(--gp-link); border-right: 0; }
 .gp-link.is-locked { border-color: var(--gp-muted); }
 .gp-link.is-locked::after { border-left-color: var(--gp-muted); }
-.gp-barlabel { position: absolute; top: 10px; font-size: 12px; color: var(--gp-text2); white-space: nowrap; pointer-events: none; }
+.gp-barlabel { position: absolute; top: 3px; font-size: 11.5px; line-height: 16px; color: var(--gp-text2); white-space: nowrap; pointer-events: none; }
 .gp-barlabel.is-late { color: var(--gp-warn-strong); }
 
 /* gates */
@@ -522,19 +522,20 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gc-who { color: var(--gp-text2); white-space: nowrap; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
 .gp-gc-who.is-none { color: var(--gp-muted); font-style: italic; }
 .gp-gc-decision { border-top: 1px solid var(--gp-line-soft); padding-top: 6px; color: var(--gp-text2); }
-.gp-gatelabel { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12px; white-space: nowrap; color: var(--gp-text2); pointer-events: none; }
+.gp-gatelabel { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11.5px; line-height: 14px; white-space: nowrap; color: var(--gp-text2); pointer-events: none; }
 .gp-gatelabel b { color: var(--gp-text); }
 .gp-gatelabel em { font-style: normal; color: var(--gp-warn-strong); font-weight: 600; }
 .gp-gatelabel.is-overdue, .gp-gatelabel.is-hold, .gp-gatelabel.is-failed { color: var(--gp-bad); }
 .gp-gatelabel.is-passed, .gp-gatelabel.is-passed b { font-weight: 400; color: var(--gp-muted); }
-.gp-row-project .gp-gatelabel { top: 4px; transform: none; font-size: 12px; line-height: 15px; }
+.gp-row-project .gp-gatelabel { top: 2px; transform: none; font-size: 11.5px; line-height: 14px; }
+.gp-row-project .gp-gatebtn { top: 26px; }
 
 /* run + projects */
 /* The public run: taller than a phase bar, a solid violet pill with the name in white and a soft lift, so it is the
-   unmistakable end point of the plan (phases are flat 16px bars with square-ish ends). */
+   unmistakable end point of the plan (phases are flat 14px bars with square-ish ends). */
 .gp-run {
-  position: absolute; top: 8px; height: 20px; border-radius: 10px; background: var(--gp-run); box-sizing: border-box;
-  color: var(--gp-on-solid); font-size: 12px; font-weight: 600; letter-spacing: .01em; display: flex; align-items: center; padding: 0 10px; overflow: hidden;
+  position: absolute; top: 5px; height: 20px; border-radius: 10px; background: var(--gp-run); box-sizing: border-box;
+  color: var(--gp-on-solid); font-size: 11.5px; font-weight: 600; letter-spacing: .01em; display: flex; align-items: center; padding: 0 10px; overflow: hidden;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 50%, transparent);
 }
 .gp-run > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -542,10 +543,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-run:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 /* Opening before the work is ready: the run's first days struck in red hatching (the locked bar's stripes, in the
    danger colour) up to the forecast ready date, the label tucked cleanly below the bar inside the row. */
-.gp-run-gap { position: absolute; top: 8px; height: 20px; border-radius: 10px 0 0 10px; z-index: 1; pointer-events: none;
+.gp-run-gap { position: absolute; top: 5px; height: 20px; border-radius: 10px 0 0 10px; z-index: 1; pointer-events: none;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-bad) 55%, transparent) 0 2px, transparent 2px 6px), var(--gp-surface);
   box-shadow: inset 0 0 0 1.5px var(--gp-bad); }
-.gp-run-gap-label { position: absolute; top: calc(100% + 2px); left: 2px; font-size: 11px; line-height: 12px; font-weight: 600;
+.gp-run-gap-label { position: absolute; top: calc(100% + 1px); left: 2px; font-size: 10.5px; line-height: 11px; font-weight: 600;
   color: var(--gp-bad); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
 /* The viewer's empty work list: an orientation (their projects, what shows up here), not a dead end. */
@@ -1085,18 +1086,19 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-ms-ro > .gp-ms-ro-done { color: var(--gp-ok); }
 @media (max-width: 720px) { .gp-plan-ms { margin-left: 0; } }
 /* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
-.gp-msmark { position: absolute; top: 19px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
+.gp-msmark { position: absolute; top: 11px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
   background: var(--colorNeutralBackground1); border: 1.5px solid var(--colorNeutralForeground2); cursor: pointer; }
-/* Phase rows are all ROW_H.phase (Timeline.tsx) tall: the bar and everything on it sits in a 38px track at the
-   bottom, leaving a lane above for milestone labels. The link from the previous gate reaches up one row. */
-.gp-row-phase > .gp-chart { top: 8px; height: 38px; align-self: flex-start; }
-.gp-row-phase > .gp-cell { padding-top: 7px; } /* the name lines up with the bar, not the label lane */
-.gp-row-phase .gp-link { top: -27px; height: 46px; }
+/* Phase rows are all ROW_H.phase (38px, Timeline.tsx): a 12px milestone label lane at the top, and a 26px bar track
+   below it. The link from the previous gate reaches up from the bar's 11px center to the previous row's 23px center. */
+.gp-row-phase > .gp-chart { top: 12px; height: 26px; align-self: flex-start; }
+.gp-row-phase > .gp-cell { padding-top: 9px; } /* the name lines up with the bar, not the label lane */
+.gp-row-phase .gp-link { top: -27px; height: 38px; }
+.gp-row-phase .gp-gatebtn, .gp-row-phase .gp-gatelabel { top: 11px; }
 /* Its label sits in that lane like a callout: no stem, its first letter over the dot (or its last letter, when it
    reads leftwards to the dot), with a clear gap above the bar (wording fitted by milestoneLabels). */
 .gp-mslabel {
-  position: absolute; top: -7px; pointer-events: none; z-index: 3;
-  font-size: 12px; line-height: 14px; white-space: nowrap; color: var(--gp-muted);
+  position: absolute; top: -11px; pointer-events: none; z-index: 3;
+  font-size: 11px; line-height: 13px; white-space: nowrap; color: var(--gp-muted);
 }
 .gp-mslabel.is-start { margin-left: -7px; }
 .gp-mslabel.is-end { transform: translateX(calc(-100% + 7px)); }
@@ -1135,7 +1137,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-drawing, .gp-drawing * { cursor: crosshair !important; user-select: none; }
 /* The run on a collapsed project carries the project's name, sticky at the left viewport edge when bar starts off-screen. */
 .gp-seg-run { overflow: clip; display: flex; align-items: center; }
-.gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 12px; font-weight: 600; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 11.5px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
 .gp-mslabel-who { color: var(--gp-text2); font-weight: 500; }
 .gp-row-project.is-gal-group-start > .gp-cell,
@@ -1497,30 +1499,6 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 /* "Unassigned" sits at the chips' size, so the column reads as one rhythm. */
 .gp-assignments .gp-cell-who .gp-muted { font-size: 12px; }
 
-/* Compact rows (the roadmap's density toggle): every row tighter, phase rows without the milestone label lane (the
-   dots keep their names in the tooltip). Heights are ROW_H_COMPACT in Timeline.tsx; each mark keeps its place on the
-   bar's centre line: phase/run rows 28px (centre 14), project rows 38px (lane centre 24, under the gate label). */
-.gp-tl.is-compact .gp-row-phase > .gp-chart { top: 0; height: 28px; }
-.gp-tl.is-compact .gp-row-phase > .gp-cell { padding-top: 0; }
-.gp-tl.is-compact .gp-mslabel { display: none; }
-.gp-tl.is-compact .gp-phasebar, .gp-tl.is-compact .gp-ghost { top: 6px; }
-.gp-tl.is-compact .gp-msmark { top: 14px; }
-.gp-tl.is-compact .gp-baseline { top: 23px; }
-.gp-tl.is-compact .gp-barlabel { top: 5px; }
-.gp-tl.is-compact .gp-overrun.is-bar { top: 14px; }
-.gp-tl.is-compact .gp-row-phase .gp-link { top: -14px; height: 28px; }
-.gp-tl.is-compact .gp-run, .gp-tl.is-compact .gp-run-gap { top: 3px; }
-.gp-tl.is-compact .gp-row-run .gp-mile { top: 9px; }
-.gp-tl.is-compact .gp-row-project .gp-namebtn { gap: 1px; }
-.gp-tl.is-compact .gp-row-project .gp-gal-name { font-size: 13px; line-height: 17px; }
-.gp-tl.is-compact .gp-row-project .gp-gal-sub { line-height: 15px; }
-.gp-tl.is-compact .gp-row-project .gp-gatelabel { top: 1px; }
-.gp-tl.is-compact .gp-seg { top: 21px; height: 6px; }
-.gp-tl.is-compact .gp-seg-run { top: 13px; height: 20px; border-radius: 10px; }
-.gp-tl.is-compact .gp-seg-name { line-height: 20px; }
-.gp-tl.is-compact .gp-row-project .gp-mile { top: 19px; }
-.gp-tl.is-compact .gp-row-project .gp-gatebtn { top: 24px; }
-.gp-tl.is-compact .gp-overrun.is-lane { top: 24px; }
 
 /* ----------------------------------------------------- confidence & sync */
 @keyframes gp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -2009,8 +1987,6 @@ button.gp-flow-gatebar:focus-visible { outline: 2px solid var(--colorStrokeFocus
   .gp-row-signal:hover { filter: brightness(0.95); }
 }
 .gp-row-signal:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-tl.is-compact .gp-row-signals { display: none; }
-.gp-tl.is-compact .gp-project-cell-body { gap: 1px; }
 @media (max-width: 720px) {
   .gp-row-signals { display: none; }
   .gp-strip-head { flex-wrap: wrap; }

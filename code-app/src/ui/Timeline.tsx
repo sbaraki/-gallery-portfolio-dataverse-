@@ -190,26 +190,21 @@ interface Props {
   /** The project column's width in px (undefined: the stylesheet's default for the screen size). */
   outline?: number;
   onOutline(px: number | undefined): void;
-  /** Tighter rows, so more of the portfolio fits on one screen (the viewer's choice, remembered per browser). */
-  compact?: boolean;
 }
 
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
-/** Every phase row is one height, with room above the bar for milestone labels whether or not it has any; the
- *  run row matches it (keep in step with .gp-row-phase / .gp-row-run in styles.css). */
-const ROW_H: Record<Row["kind"], number> = { location: 34, phase: 46, run: 46, milestone: 30, project: 52 };
-/** Compact rows (the viewer's choice): no milestone label lane, tighter rows (keep in step with .gp-tl.is-compact). */
-const ROW_H_COMPACT: Record<Row["kind"], number> = { location: 26, phase: 28, run: 28, milestone: 28, project: 38 };
-const rowHeight = (r: Row, compact?: boolean) => (compact ? ROW_H_COMPACT : ROW_H)[r.kind];
+/** Consolidated high-density row heights that still preserve milestone labels and gate details (keep in step with styles.css). */
+const ROW_H: Record<Row["kind"], number> = { location: 28, phase: 38, run: 32, milestone: 28, project: 42 };
+const rowHeight = (r: Row) => ROW_H[r.kind];
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline, compact }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
   const { scale, rows } = model;
   const axis = useMemo(() => buildAxis(scale, zoom), [scale, zoom]);
-  const height = rows.reduce((h, r) => h + rowHeight(r, compact), 0);
+  const height = rows.reduce((h, r) => h + rowHeight(r), 0);
   const todayX = scale.x(today);
   const suppressClick = useRef(false);
-  const glide = useGlide(scrollRef, `${scale.pxPerDay}|${scale.x(today)}|${compact ? 1 : 0}`);
+  const glide = useGlide(scrollRef, `${scale.pxPerDay}|${scale.x(today)}`);
   const dragging = useDrag(scale.pxPerDay, suppressClick, glide);
   const [liveMsg, setLiveMsg] = useState("");
   const announce = useCallback((msg: string) => {
@@ -292,7 +287,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
   return (
     <DragCtx.Provider value={dragApi}>
     <div className={"gp-tl-frame" + (edit ? " is-editable" : "")} ref={frameRef} style={outline ? { "--gp-outline": `${outline}px` } as CSSProperties : undefined}>
-    <div className={"gp-tl" + (compact ? " is-compact" : "")} ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
+    <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row" style={{ "--gp-axis-rows": axis.rows.length } as CSSProperties}>
@@ -336,7 +331,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
           </div>
           {rows.map((r, i) => (
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
-              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} compact={compact} />
+              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
           {!rows.length && <div className="gp-empty">{model.total ? "Every project is filtered out — clear the filters above to see them." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
@@ -398,15 +393,15 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, compact }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row; compact?: boolean;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
   const shift = useShift(api, runId ? [runId] : []);
   const liveRunPreview = useRunPreview(api, row.kind === "run" ? row.programme.project.id : undefined);
-  const style: CSSProperties = { height: rowHeight(row, compact) };
+  const style: CSSProperties = { height: rowHeight(row) };
   const aria = { role: "row" as const, "aria-rowindex": index + 2, "data-glide-row": row.key };
   switch (row.kind) {
     case "location": {
