@@ -111,7 +111,7 @@ export function BudgetMeter({ pctCommitted, pctInApproval, pctSpent = 0, health,
   return (
     <div className={"gp-meter is-" + health + (className ? " " + className : "")}
       role="img"
-      aria-label={ariaLabel ?? `${Math.round(pctCommitted)}% committed, ${Math.round(pctInApproval)}% in approval, ${Math.round(pctSpent)}% spent`}>
+      aria-label={ariaLabel ?? `${Math.round(pctCommitted)}% committed, ${Math.round(pctInApproval)}% pending approval, ${Math.round(pctSpent)}% spent`}>
       <span className="gp-meter-committed" style={{ width: `${pctCommitted}%` }} />
       <span className="gp-meter-pending" style={{ width: `${pctInApproval}%` }} />
       {pctSpent > 0 && <span className="gp-meter-spent" style={{ width: `${Math.min(pctCommitted, pctSpent)}%` }} />}

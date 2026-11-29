@@ -317,7 +317,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
         {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
           <p className="gp-attn-more">
             {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more RAID alerts</Link>}
-            {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more awaiting approval</Link>}
+            {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more pending approval</Link>}
           </p>
         )}
       </section>
@@ -331,7 +331,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
             <dl className="gp-figs gp-figs-5">
               <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
               <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-              <div><dt><MeterKey kind="pending" />In approval</dt><dd>{money(b.inApproval)}</dd></div>
+              <div><dt><MeterKey kind="pending" />Pending approval</dt><dd>{money(b.inApproval)}</dd></div>
               <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
               <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
             </dl>
@@ -635,6 +635,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
           <Tab value="all">All</Tab>
         </TabList>
         <span className="gp-spacer" />
+        <span className="gp-muted gp-small">Risks · Assumptions · Issues · Decisions</span>
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
       </div>
       <div className="gp-lg-wrap">
@@ -686,7 +687,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
             )}
             <LiveNoteRow reason={grid.reason} colSpan={7} noteRef={grid.noteRef} />
             {canEdit && !grid.edit && (
-              <LiveAddRow label="Add RAID item" colSpan={7} btnRef={grid.addBtnRef} onAdd={() => grid.open()} />
+              <LiveAddRow label="Add risk, assumption, issue, or decision" colSpan={7} btnRef={grid.addBtnRef} onAdd={() => grid.open()} />
             )}
           </TableBody>
         </Table>

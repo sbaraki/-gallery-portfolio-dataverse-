@@ -24,7 +24,7 @@ import { ExpenseGrid } from "./ExpenseGrid.tsx";
 import { BudgetMeter, EssenceLine, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./forms.tsx";
+import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
 
@@ -108,7 +108,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
         <dl className="gp-figs gp-figs-5">
           <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
           <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-          <div><dt><MeterKey kind="pending" />In approval</dt><dd>{money(b.inApproval)}</dd></div>
+          <div><dt><MeterKey kind="pending" />Pending approval</dt><dd>{money(b.inApproval)}</dd></div>
           <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}{b.unspentCommitted < 0 && (
             <em className="gp-figs-note is-bad"> · {money(-b.unspentCommitted)} over commitments</em>
           )}</dd></div>
@@ -119,7 +119,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
         <div className="gp-tabletools">
           <TabList size="small" selectedValue={filter} onTabSelect={(_, d) => setFilter(d.value as SpendFilter)} aria-label="Show">
             <Tab value="all">All ({counts.all})</Tab>
-            <Tab value="awaiting">Awaiting approval ({counts.awaiting})</Tab>
+            <Tab value="awaiting">Pending approval ({counts.awaiting})</Tab>
             <Tab value="approved">Approved ({counts.approved})</Tab>
             {counts.returned > 0 && <Tab value="returned">Returned ({counts.returned})</Tab>}
           </TabList>
@@ -304,7 +304,6 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
   const days = waitingDays(e, ctx.today);
   const member = ctx.can("member", view.project.id);
   const editable = (st === "submitted" || st === "returned") && member;
-  const [funds, setFunds] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const logging = canLogExpenses(e) && member;
@@ -339,8 +338,7 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
           { label: "Category", value: category(e) },
           { label: "Vendor", value: e.vendor },
           { label: "Payment", value: PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1] },
-          ...(member ? [{ label: "Source of funds", hint: "Where the money comes from: an internal order (IO) is its financial coding reference", value: <>{fundsLabel(e.sourceOfFunds) ?? <span className="gp-muted">Not known yet</span>}{" "}
-            <Button appearance="transparent" size="small" onClick={() => setFunds(true)}>{e.sourceOfFunds ? "Change" : "Add"}</Button></> }] : [{ label: "Source of funds", value: fundsLabel(e.sourceOfFunds) }]),
+          { label: "Source of funds", value: fundsLabel(e.sourceOfFunds) },
           { label: "Fiscal year", value: fiscalLabel(requestYear(e, ctx.today)) },
           { label: "Raised", value: e.submittedOn ? fmtDay(e.submittedOn, true) : undefined }
         ]} />
@@ -388,8 +386,6 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
           </div>
         )}
       </div>
-      {funds && <FundsDialog expense={e} onCancel={() => setFunds(false)}
-        onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setFunds(false); } })} />}
       {confirm && (
         <ConfirmDialog title={`Delete ${e.name}?`} action="Delete request"
           body="The request, its EO approval and its logged expenses go too. Can't be undone."

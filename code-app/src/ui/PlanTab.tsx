@@ -381,7 +381,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                     <TableCell className="gp-nowrap">{fmtDay(pr.opening, true)}</TableCell>
                     <TableCell className="gp-nowrap">{!permanent && pr.closing ? fmtDay(pr.closing, true) : <span className="gp-muted">—</span>}</TableCell>
                     <TableCell className="gp-num gp-muted">{!permanent && pr.closing ? daysText(pr.opening, pr.closing) : "—"}</TableCell>
-                    <TableCell><span className="gp-pill is-run">{permanent ? "Permanent" : "Public run"}</span></TableCell>
+                    <TableCell><span className="gp-pill is-run">{permanent ? "Permanent" : "Open to public"}</span></TableCell>
                     <TableCell colSpan={3} />
                   </TableRow>
                 )}

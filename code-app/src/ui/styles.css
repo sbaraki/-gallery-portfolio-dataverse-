@@ -835,12 +835,12 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-expzone-head .gp-meter.is-risk .gp-meter-committed { background: var(--gp-warn); }
 .gp-expzone-head .gp-meter.is-off .gp-meter-committed { background: var(--gp-bad); opacity: .9; }
 .gp-explog-table { width: 100%; table-layout: fixed; }
-.gp-explog-table .gp-explog-c-date { width: 128px; }
-.gp-explog-table .gp-explog-c-amount { width: 112px; }
+.gp-explog-table .gp-explog-c-date { width: 112px; }
+.gp-explog-table .gp-explog-c-amount { width: 104px; }
 .gp-explog-table .gp-explog-c-amount input { text-align: right; }
 .gp-explog-table .gp-explog-c-amount .fui-Input__contentBefore { align-self: center; }
-.gp-explog-table .fui-TableCell, .gp-explog-table .fui-TableHeaderCell { padding-block: 3px; padding-inline: 8px; }
-.gp-explog-table .gp-explog-actions { width: 1%; text-align: right; white-space: nowrap; }
+.gp-explog-table .fui-TableCell, .gp-explog-table .fui-TableHeaderCell { padding-block: 4px; padding-inline: 8px; }
+.gp-explog-table .gp-explog-actions { width: 72px; text-align: right; white-space: nowrap; }
 .gp-explog-row .gp-explog-actions .fui-Button { opacity: 0; transition: opacity 120ms; }
 .gp-explog-row:hover .gp-explog-actions .fui-Button, .gp-explog-row:focus-within .gp-explog-actions .fui-Button, .gp-explog-row:focus-visible .gp-explog-actions .fui-Button { opacity: 1; }
 .gp-explog-row .gp-explog-actions .fui-Button:focus-visible { opacity: 1; }
@@ -861,6 +861,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 }
 .gp-explog-row.is-editing > td:first-child {
   box-shadow: inset 3px 0 0 var(--gp-brand); font-weight: 500;
+}
+.gp-explog-row.is-editing .gp-lg-actions .fui-Button:disabled {
+  background: var(--gp-surface); border-color: var(--gp-line); color: var(--gp-muted);
 }
 .gp-explog-row.is-saved { animation: gp-row-saved 1.6s ease-out; }
 /* A link from elsewhere lands on its row: the same flash, with focus and scroll handled by the tab. */
@@ -955,8 +958,6 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
   .gp-three > :first-child { grid-column: 1 / -1; }
   .gp-two.is-code-first, .gp-two.is-wide-first { grid-template-columns: 1fr; }
   .gp-table { min-width: 640px; }
-  /* The expense log grid scrolls the same way inside its modal. */
-  .gp-explog-table { min-width: 480px; }
   .gp-header-end .fui-Badge { display: none; }
   .gp-page .fui-Breadcrumb ol { flex-wrap: wrap; }
   /* Mark, gate and arrow on the first line; the requirements bar runs under the gate's name. */
@@ -1643,7 +1644,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-lg-hint { font-size: 12px; color: var(--gp-muted); white-space: nowrap; }
 .gp-col-date { width: 136px; }
 .gp-lg-actions { width: 76px; text-align: right; white-space: nowrap; }
-.gp-lg-actgroup { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.gp-lg-actgroup { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .gp-lg-actgroup.is-hover .fui-Button { opacity: 0; transition: opacity 120ms; }
 .gp-explog-row:hover .gp-lg-actgroup.is-hover .fui-Button,
 .gp-explog-row:focus-within .gp-lg-actgroup.is-hover .fui-Button,
@@ -1652,9 +1653,15 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 
 /* Plan Schedule Grid: clean 2-line gate cell & integrated violet Public Run row. */
 .gp-grid-gatecell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.gp-plan-runrow > td { background: color-mix(in srgb, var(--gp-run) 6%, var(--gp-surface)); }
-.gp-plan-runlabel { gap: 8px; color: var(--gp-run-strong); }
-.gp-pill.is-run { background: var(--gp-run-soft); color: var(--gp-run-strong); }
+.gp-plan-runrow > td {
+  background: color-mix(in srgb, var(--gp-run) 8%, var(--gp-surface));
+  border-top: 1px solid color-mix(in srgb, var(--gp-run) 28%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--gp-run) 28%, transparent);
+  font-weight: 500;
+}
+.gp-plan-runrow > td:first-child { box-shadow: inset 3px 0 0 var(--gp-run); }
+.gp-plan-runlabel { gap: 8px; color: var(--gp-run-strong); font-weight: 600; }
+.gp-pill.is-run { background: var(--gp-run-soft); color: var(--gp-run-strong); font-weight: 600; }
 
 /* Inline-expandable ExpenseGrid inside SpendingTab (replaces 3-layer modal stacking). */
 .gp-expand-chevron { display: inline-flex; align-items: center; color: var(--gp-muted); margin-right: 4px; flex: none; }

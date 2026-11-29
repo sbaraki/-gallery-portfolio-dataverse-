@@ -116,7 +116,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
           <div className="gp-kpi gp-kpi-money">
             <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
             <span className="gp-kpi-value">{money(fyMoney.committed)}</span>
-            <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} in approval</span>
+            <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} pending approval</span>
           </div>
         ) : (
           <div className="gp-kpi gp-kpi-money">
