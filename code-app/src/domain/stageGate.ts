@@ -605,6 +605,10 @@ export function decisionsDue(programmes: Programme[]): GateAgendaItem[] {
       (a.plan.gate!.due ?? "").localeCompare(b.plan.gate!.due ?? ""));
 }
 
+/** Gates passed with conditions that still have unsettled requirements (open conditions). */
+export const openGateConditions = (p: Programme): PhasePlan[] =>
+  p.phases.filter((pl) => !!pl.gate && pl.assessment?.state === "conditional" && pl.assessment.blockers.length > 0);
+
 export const programmeHealth = (p: Programme): "done" | "risk" | "watch" | "ok" => {
   if (p.opening?.atRisk || p.phases.some((x) => x.startedEarly || x.assessment?.state === "overdue" || x.assessment?.state === "hold" || x.assessment?.state === "failed")) return "risk";
   // A gate coming up is the plan working, not a risk: only a slip (work pushed later than planned) is worth watching.

@@ -8,7 +8,7 @@ import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType,
 import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type ISODay, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
+  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, setCriterion, setGateDate,
   setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
@@ -91,6 +91,27 @@ test("a conditional go passes the gate but reads as conditional", () => {
   assert.equal(p.phases[2].assessment!.open, true);
   assert.equal(p.phases[3].locked, false);
   assert.equal(p.currentGate!.gate!.id, "gate-408-g4");
+  const openConds = openGateConditions(p);
+  assert.equal(openConds.length, p.phases[2].assessment!.blockers.length > 0 ? 1 : 0);
+});
+
+test("openGateConditions surfaces conditional gates with unsettled requirements until all are met", () => {
+  const p = plan("prj-408");
+  const condGate = p.phases[2].gate!;
+  // Force one blocker to be pending so we deterministically verify openGateConditions
+  const modified = {
+    ...data,
+    gateCriteria: data.gateCriteria.map((c) => c.gateId === condGate.id ? { ...c, status: CriterionStatus.Pending } : c)
+  };
+  const pOpen = planProject(modified.projects.find((x) => x.id === "prj-408")!, indexPortfolio(modified), TODAY);
+  assert.deepEqual(openGateConditions(pOpen).map((pl) => pl.gate!.id), [condGate.id]);
+  // Once all criteria are Met, openGateConditions clears
+  const settled = {
+    ...data,
+    gateCriteria: data.gateCriteria.map((c) => c.gateId === condGate.id ? { ...c, status: CriterionStatus.Met } : c)
+  };
+  const pSettled = planProject(settled.projects.find((x) => x.id === "prj-408")!, indexPortfolio(settled), TODAY);
+  assert.deepEqual(openGateConditions(pSettled), []);
 });
 
 test("hold: the overdue gate is forecast today, the next phase is locked and pushed, opening at risk", () => {

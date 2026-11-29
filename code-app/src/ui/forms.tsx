@@ -51,9 +51,9 @@ export function Choice({ label, value, options, onChange, required, order }: { l
   );
 }
 
-export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
-  item?: RaidItem; projectId: string; today?: ISODay; users: User[]; me?: string;
-  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
+export function RaidForm({ item, projectId, projectName, users, me, onCancel, onSave, onOpenProject }: {
+  item?: RaidItem; projectId: string; projectName?: string; today?: ISODay; users: User[]; me?: string;
+  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void;
 }) {
   const [name, setName] = useState(item?.name ?? "");
   const [type, setType] = useState<number>(item?.type ?? RaidType.Risk);
@@ -73,7 +73,9 @@ export function RaidForm({ item, projectId, users, me, onCancel, onSave }: {
     [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
-    <FormModal title={item ? "Edit RAID item" : "New RAID item"} onCancel={onCancel} dirty={dirty} busy={saving}
+    <FormModal title={item ? "Edit RAID item" : "New RAID item"}
+      kicker={projectName ? <>{projectName}{onOpenProject && <> · <button type="button" className="gp-link-btn" onClick={onOpenProject}>Open project</button></>}</> : undefined}
+      onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{item ? "Save" : "Add"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(item ? "RAID item saved" : "RAID item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>

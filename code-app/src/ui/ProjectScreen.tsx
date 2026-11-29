@@ -5,7 +5,7 @@ import {
   Button, Dropdown, Input, Link, MessageBar, MessageBarBody, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { ArrowLeft20Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular } from "@fluentui/react-icons";
+import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType
@@ -16,7 +16,10 @@ import {
   type ProjectView
 } from "../domain/project.ts";
 import { tempId } from "../data/store.ts";
-import { gateName, gateTiming, indexPortfolio, openingGap, planProject } from "../domain/stageGate.ts";
+import { gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject } from "../domain/stageGate.ts";
+import { filterPortfolio } from "../domain/roadmap.ts";
+import { hasDrafts } from "./InlineEdit.tsx";
+import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import type { Expense, ISODay, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, FindBox, HealthPill, MeterKey, PanelTitle, SaveErrorBar, ShowAll, UndoLink, formatSyncTime, money, useShowAll } from "./bits.tsx";
@@ -50,6 +53,24 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [pendingSwitch, setPendingSwitch] = useState<string>();
+
+  // Ordered project list for stepping across projects in ProjectWorkspace without returning to Roadmap.
+  const orderedProjects = useMemo(() => {
+    const filtered = filterPortfolio(data, ctx.filter).projects;
+    const list = filtered.some((p) => p.id === id) ? filtered : data.projects;
+    let sortByOpening = false;
+    try { sortByOpening = localStorage.getItem("gp.roadmapSort") === "opening"; } catch { /* ignore */ }
+    const key = sortByOpening ? (p: typeof list[number]) => p.opening ?? "9999" : (p: typeof list[number]) => p.start ?? "";
+    return [...list].sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name));
+  }, [data, ctx.filter, id]);
+  const projIdx = orderedProjects.findIndex((p) => p.id === id);
+  const prevProject = projIdx > 0 ? orderedProjects[projIdx - 1] : undefined;
+  const nextProject = projIdx >= 0 && projIdx < orderedProjects.length - 1 ? orderedProjects[projIdx + 1] : undefined;
+  const switchProject = (targetId: string) => {
+    if (hasDrafts() || hasFormDrafts()) { setPendingSwitch(targetId); return; }
+    ctx.open({ type: "project", id: targetId, tab });
+  };
 
   useEffect(() => {
     if (!item) return;
@@ -101,6 +122,19 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
               </Breadcrumb>
             </div>
             <div className="gp-project-topactions">
+              {orderedProjects.length > 1 && projIdx >= 0 && (
+                <div className="gp-queue-step" role="group" aria-label="Switch project">
+                  <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
+                  <Tooltip content={prevProject ? `Previous project: ${prevProject.name}` : "First project"} relationship="label">
+                    <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
+                      onClick={() => prevProject && switchProject(prevProject.id)} />
+                  </Tooltip>
+                  <Tooltip content={nextProject ? `Next project: ${nextProject.name}` : "Last project"} relationship="label">
+                    <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
+                      onClick={() => nextProject && switchProject(nextProject.id)} />
+                  </Tooltip>
+                </div>
+              )}
               <Button appearance="subtle" size="small" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })}>
                 Show on roadmap
               </Button>
@@ -180,6 +214,11 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
           onCancel={() => setLineEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
       )}
+      {pendingSwitch && (
+        <DiscardDialog
+          onDiscard={() => { const next = pendingSwitch; setPendingSwitch(undefined); ctx.open({ type: "project", id: next, tab }); }}
+          onKeep={() => setPendingSwitch(undefined)} />
+      )}
     </div>
   );
 }
@@ -194,6 +233,8 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
   const cg = programme.currentGate;
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
+  const openConditions = openGateConditions(programme);
+  const attnTotal = alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
   return (
     <div className="gp-cards gp-cards-ov">
       {cg?.gate && cg.assessment && (() => {
@@ -228,10 +269,17 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
 
       {/* What to act on comes straight after where the project stands. */}
       <section className="gp-panel gp-panel-wide">
-        <header><h3>Needs attention</h3><span className="gp-count">{alerts.length + waiting.length + (view.late ? 1 : 0)}</span></header>
-        {!alerts.length && !waiting.length && !view.late && <p className="gp-muted">All clear.</p>}
+        <header><h3>Needs attention</h3><span className="gp-count">{attnTotal}</span></header>
+        {attnTotal === 0 && <p className="gp-muted">All clear.</p>}
         <ul className="gp-attn">
           {view.late && <li><span className="gp-pill is-bad">Late</span><span>Past its end date ({fmtDay(view.project.end)})</span></li>}
+          {openConditions.map((pl) => (
+            <li key={"cond:" + pl.gate!.id}>
+              <span className="gp-pill is-warn">Condition</span>
+              <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>{gateName(pl.gate!)}</button>
+              <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "requirement" : "requirements"}</span>
+            </li>
+          ))}
           {alerts.slice(0, QUEUE_PAGE).map((r) => (
             <li key={r.id}><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
               <button className="gp-link-btn" onClick={() => onRaid(r)}>{r.name}</button>

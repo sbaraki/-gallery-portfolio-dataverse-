@@ -65,7 +65,11 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
   const late = (due: ISODay | undefined, state: AssignmentState) => !!due && state !== "done" && due < today;
   const gateById = new Map(data.gates.map((g) => [g.id, g]));
   const planByGate = new Map(programmes.flatMap((p) => p.phases.filter((pl) => pl.gate).map((pl) => [pl.gate!.id, pl] as const)));
-  const decided = (gateId: string) => { const a = planByGate.get(gateId)?.assessment; return !!a && (a.open || a.state === "failed"); };
+  const decided = (gateId: string) => {
+    const a = planByGate.get(gateId)?.assessment;
+    // A conditional pass unlocks the next phase, but its unsettled requirements remain open work until settled.
+    return !!a && ((a.open && a.state !== "conditional") || a.state === "failed");
+  };
 
   for (const g of data.gates) {
     const pr = live.get(g.projectId);

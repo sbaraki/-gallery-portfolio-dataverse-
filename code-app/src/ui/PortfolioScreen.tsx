@@ -12,8 +12,8 @@ import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } fro
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import { approvalActions, budgetOf, isOverdueRaid, type ProjectView } from "../domain/project.ts";
-import type { Expense, ISODay } from "../domain/types.ts";
+import { approvalActions, budgetOf, isOverdueRaid, nextReference, projectView, spentOf, type ProjectView } from "../domain/project.ts";
+import type { Expense, ExpenseLine, ISODay, RaidItem } from "../domain/types.ts";
 import {
   BudgetMeter, FindBox, HEALTH_RANK, HealthPill, ProjectHealthPill, SaveErrorBar, ShowAll, UndoLink, formatSyncTime, worstHealth as worst, money, rowActivate, useShowAll
 } from "./bits.tsx";
@@ -25,8 +25,9 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
+import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { RequestMenu } from "./RequestMenu.tsx";
-import { category, DecisionDialogs, StageCell } from "./SpendingTab.tsx";
+import { category, DecisionDialogs, RequestPanel, StageCell } from "./SpendingTab.tsx";
 
 /** Every column of both tables sorts. */
 type Sort = "health" | "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
@@ -48,6 +49,10 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const [sort, setSort] = useState<Sort>("health");
   const [dir, setDir] = useState<Dir>("asc");
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return"; project: ProjectView }>();
+  const [openReq, setOpenReq] = useState<{ expenseId: string; projectId: string }>();
+  const [openRaid, setOpenRaid] = useState<{ item: RaidItem; projectId: string; projectName: string }>();
+  const [expEdit, setExpEdit] = useState<{ expense: Expense; projectId: string }>();
+  const [lineEdit, setLineEdit] = useState<{ expense: Expense; line?: ExpenseLine }>();
   const [raidAll, setRaidAll] = useState(false);
   const [queue, setQueue] = useState<"approvals" | "raid">("approvals");
   const [search, setSearch] = useState("");
@@ -279,7 +284,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
                 const pb = budgetOf(project.project.budget, project.expenses);
                 const over = (e.amount ?? 0) > pb.remaining;
                 const lines = data.expenseLines.filter((l) => l.expenseId === e.id).length;
-                const open = () => ctx.open({ type: "project", id: project.project.id, tab: "spending", item: e.id });
+                const open = () => setOpenReq({ expenseId: e.id, projectId: project.project.id });
                 return (
                   <TableRow key={e.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
                     <TableCell className="gp-q-name">
@@ -320,7 +325,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             </TableRow></TableHeader>
             <TableBody>
               {raidPage.shown.map(({ item, project }) => {
-                const open = () => ctx.open({ type: "project", id: project.project.id, tab: "raid", item: item.id });
+                const open = () => setOpenRaid({ item, projectId: project.project.id, projectName: project.project.name });
                 return (
                   <TableRow key={item.id} className="gp-row-link" tabIndex={0} onClick={open} onKeyDown={rowActivate(open)}>
                     <TableCell className="gp-q-name">
@@ -348,6 +353,42 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
         {deciding && (
           <DecisionDialogs ctx={ctx} view={deciding.project} d={{ expense: deciding.expense, kind: deciding.kind }}
             budget={budgetOf(deciding.project.project.budget, deciding.project.expenses)} onClose={() => setDeciding(undefined)} />
+        )}
+        {(() => {
+          const reqProj = openReq && ctx.data.projects.find((p) => p.id === openReq.projectId);
+          const reqExp = openReq && ctx.data.expenses.find((e) => e.id === openReq.expenseId);
+          const reqView = reqProj && projectView(ctx.data, reqProj, today);
+          if (!reqProj || !reqExp || !reqView) return null;
+          return (
+            <RequestPanel ctx={ctx} view={reqView} e={reqExp} onClose={() => setOpenReq(undefined)}
+              onDecide={(kind) => setDeciding({ expense: reqExp, kind, project: reqView })}
+              onEdit={() => { setOpenReq(undefined); setExpEdit({ expense: reqExp, projectId: reqProj.id }); }}
+              onLog={(line) => setLineEdit({ expense: reqExp, line })}
+              onOpenProject={() => { setOpenReq(undefined); ctx.open({ type: "project", id: reqProj.id, tab: "spending", item: reqExp.id }); }} />
+          );
+        })()}
+        {openRaid && (
+          <RaidForm item={openRaid.item} projectId={openRaid.projectId} projectName={openRaid.projectName} today={today} users={ctx.users} me={ctx.user}
+            onCancel={() => setOpenRaid(undefined)}
+            onOpenProject={() => { const r = openRaid; setOpenRaid(undefined); ctx.open({ type: "project", id: r.projectId, tab: "raid", item: r.item.id }); }}
+            onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setOpenRaid(undefined); } })} />
+        )}
+        {(() => {
+          const editProj = expEdit && ctx.data.projects.find((p) => p.id === expEdit.projectId);
+          const editView = editProj && projectView(ctx.data, editProj, today);
+          if (!expEdit || !editProj || !editView) return null;
+          return (
+            <ExpenseForm expense={expEdit.expense} projectId={editProj.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
+              remaining={editView.budget.remaining - editView.budget.inApproval} refFor={(fy) => nextReference(editProj, fy, ctx.data.expenses)}
+              onCancel={() => setExpEdit(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })} />
+          );
+        })()}
+        {lineEdit && (
+          <ExpenseLineForm expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
+            committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, ctx.data.expenseLines).spent}
+            onCancel={() => setLineEdit(undefined)}
+            onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
         )}
       </footer>
       </div>

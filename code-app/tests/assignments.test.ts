@@ -93,6 +93,18 @@ test("assignments: a decided gate's leftover requirements are no one's work", ()
   assert.equal(list.find((x) => x.key === "gate:g")!.state, "done");
 });
 
+test("assignments: a conditional gate's unsettled requirements stay actionable until settled", () => {
+  const d = small();
+  d.gates[0].status = 100000002; // passed
+  d.gates[0].decision = 100000001; // conditional
+  const openList = all(d);
+  assert.equal(openList.find((x) => x.key === "gate:g")!.state, "done");
+  assert.equal(openList.find((x) => x.key === "req:r")!.state, "todo", "unsettled condition remains actionable");
+  d.gateCriteria[0].status = CriterionStatus.Met;
+  const settledList = all(d);
+  assert.equal(settledList.find((x) => x.key === "req:r")!.state, "done", "once settled, condition becomes done");
+});
+
 test("dueText: today, ahead, late", () => {
   assert.equal(dueText("2026-11-25", TODAY), "today");
   assert.equal(dueText("2026-11-26", TODAY), "in 1 day");

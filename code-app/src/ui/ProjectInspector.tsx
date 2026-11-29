@@ -10,7 +10,7 @@ import { scheduleHealth } from "../domain/portfolio.ts";
 import {
   approvalActions, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, spentOf, stageOf, STAGE_LABEL
 } from "../domain/project.ts";
-import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
+import { gateName, gateTiming, indexPortfolio, openGateConditions, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { BudgetMeter, HealthPill, MeterKey, UndoLink, money } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
@@ -69,9 +69,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const b = view.budget;
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
-  const openConditions = programme.phases.filter(
-    (pl) => pl.gate && pl.assessment?.state === "conditional" && pl.assessment.blockers.length > 0
-  );
+  const openConditions = openGateConditions(programme);
   const attentionCount = alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
   const kicker = [site?.name, gallery?.name].filter(Boolean).join(" · ") || "Project";
   const openReq = openReqId ? view.expenses.find((e) => e.id === openReqId) : undefined;
