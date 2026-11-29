@@ -348,7 +348,7 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
         <span className="gp-countdown-num">{toOpen}</span>
         <span className="gp-countdown-label">
           <b>{toOpen === 1 ? "day" : "days"} to opening</b>
-          <span>{!permanent && pr.closing && pr.closing >= pr.opening ? `Run ${fmtRange(pr.opening, pr.closing)}` : fmtDay(pr.opening)}{risk > 0 && <span className="gp-countdown-risk"> · ready {fmtDay(ready!, true)}</span>}</span>
+          {risk > 0 && <span className="gp-countdown-risk">Ready {fmtDay(ready!, true)}</span>}
         </span>
       </p>
     );
@@ -359,7 +359,7 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
   return (
     <p className="gp-countdown is-open">
       <span className="gp-countdown-num">{toClose}</span>
-      <span className="gp-countdown-label"><b>{toClose === 1 ? "day" : "days"} left in the run</b><span>Run {fmtRange(pr.opening, pr.closing)}</span></span>
+      <span className="gp-countdown-label"><b>{toClose === 1 ? "day" : "days"} left in the run</b></span>
     </p>
   );
 }
