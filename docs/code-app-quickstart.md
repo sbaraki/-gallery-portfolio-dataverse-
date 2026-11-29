@@ -47,9 +47,9 @@ path to rebuild it in a fresh environment (or republish after a DEV reset). The 
    lands in dataversepmo); that lookup needs a Dataverse token the CLI is refused under conditional access,
    so updates skip it.
    The push also publishes `power.config.json`'s `appSettings`: the purple Power Apps header above
-   the app is **shown** (`appSettings.showHeader` is `true`), so it reads as a Power Apps app.
-   `npx -y @microsoft/power-apps-cli app set-setting --show-header false` (then push) hides it;
-   `?hideNavBar=true` on a play URL hides it per link. Legacy `pac code push` doesn't apply
+   the app is **hidden** (`appSettings.showHeader` is `false`), so the app's own slim section bar sits at the top.
+   `npx -y @microsoft/power-apps-cli app set-setting --show-header true` (then push) restores it;
+   `?hideNavBar=true` on a play URL also hides it per link. Legacy `pac code push` doesn't apply
    `appSettings` — publish through `pa`.
 8. Packaging into the solution: the push above already carries the dataversepmo solution GUID
    (the .NET pac `-s` flag doesn't reliably associate). Portal alternative: Solutions →
@@ -63,7 +63,7 @@ path to rebuild it in a fresh environment (or republish after a DEV reset). The 
   alongside the 13 tables / 12 choices / 15 relationships.
 - `.\scripts\verify-env.ps1` still passes (schema checks are unchanged).
 - **Apps** → play **Exhibitions Roadmap**; sign in; the Gantt renders the seeded locations, galleries,
-  projects and gate chips. The purple Power Apps header sits above the app, with the app's slim section bar under it.
+  projects and gate chips, with the app's slim section bar at the top (the purple Power Apps header is hidden).
 
 ## Notes
 

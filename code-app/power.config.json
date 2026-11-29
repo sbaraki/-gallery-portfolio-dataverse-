@@ -10,7 +10,7 @@
   "localAppUrl": "http://localhost:3000",
   "logoPath": "Default",
   "appSettings": {
-    "showHeader": true
+    "showHeader": false
   },
   "connectionReferences": {
     "96223f86-fa37-4ccf-a3ae-390e40a38988": {
