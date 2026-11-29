@@ -235,7 +235,7 @@ function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, 
                       <TableCell className="gp-num">{active}</TableCell>
                       <TableCell className="gp-num gp-muted">{fin}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
-                        <div className="gp-actions-cell">
+                        <div className="gp-actions-cell gp-lg-actgroup is-hover">
                           <Tooltip content={`Open ${g.name} details`} relationship="label">
                             <Button size="small" appearance="subtle" icon={<Open16Regular />} aria-label={`Open ${g.name}`}
                               onClick={() => ctx.open({ type: "gallery", id: g.id })} />
@@ -389,9 +389,7 @@ function DataHealthSection({ ctx, programmes }: { ctx: Ctx; programmes: Programm
   const report = useMemo(() => assessDataHealth(programmes, ctx.diagnostics), [programmes, ctx.diagnostics]);
   const missingEntries = Object.entries(report.missingFields) as [Collection, string[]][];
   return (
-    <>
-      <h2 className="gp-page-sub gp-settings-section" id="data-health">Data health</h2>
-      <section className="gp-panel" aria-labelledby="data-health">
+    <section className="gp-panel" aria-label="Data health">
         {!report.hasIssues ? (
           <p className="gp-health-ok">
             <ShieldCheckmark16Regular aria-hidden="true" />
@@ -439,6 +437,5 @@ function DataHealthSection({ ctx, programmes }: { ctx: Ctx; programmes: Programm
           </>
         )}
       </section>
-    </>
   );
 }

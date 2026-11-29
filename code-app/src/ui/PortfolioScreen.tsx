@@ -3,7 +3,7 @@
  *  gallery) in the record modal, over this page.
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
-import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronRight12Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
@@ -124,7 +124,7 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
         )}
         {isAdmin ? (
           <button className="gp-kpi" onClick={() => ctx.go({ view: "portfolio", tab: "assignments", assignView: "needs-approval", filter: isFiltered(ctx.filter) ? ctx.filter : undefined })}>
-            <span className="gp-kpi-label">To approve</span>
+            <span className="gp-kpi-label">To approve <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value">{needsApprovalRows.length}</span>
             <span className="gp-kpi-sub">{money(needsApprovalAmount)}</span>
           </button>
@@ -136,7 +136,7 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
           </div>
         )}
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
-          <span className="gp-kpi-label">Gates in 30 days</span>
+          <span className="gp-kpi-label">Gates in 30 days <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
           <span className={"gp-kpi-value" + (w.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{w.decisionsSoon}</span>
           {/* What makes it red, when something does; otherwise how many gates are still to come. */}
           <span className="gp-kpi-sub">{[
@@ -146,7 +146,7 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
         {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
         {nextOpening ? (
           <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
-            <span className="gp-kpi-label">Next opening</span>
+            <span className="gp-kpi-label">Next opening <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
             <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
             <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
           </button>

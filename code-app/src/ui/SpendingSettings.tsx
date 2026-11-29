@@ -20,10 +20,9 @@ export function SpendingSettings({ ctx }: { ctx: Ctx }) {
     if (out.patches.length || out.creates.length) ctx.apply(email ? label : `${label} cleared`, out, "admin");
   };
   return (
-    <>
-      <h2 className="gp-page-sub gp-settings-section" id="spending-approvals">Spending approvals</h2>
-      <section className="gp-panel" aria-labelledby="spending-approvals">
-        {!admin ? (
+    <section className="gp-panel" aria-labelledby="spending-approvals">
+      <header><h2 id="spending-approvals">Spending approvals</h2></header>
+      {!admin ? (
           <div className="gp-settings-lines">
             <p className="gp-settings-line"><span className="gp-muted">EO</span> {nameOf(ctx.users, eo)}</p>
             <p className="gp-settings-line"><span className="gp-muted">Intake notices to</span> {nameOf(ctx.users, pm)}</p>
@@ -41,8 +40,7 @@ export function SpendingSettings({ ctx }: { ctx: Ctx }) {
             <EmailField label="Intake notices to" saved={pm ?? ""} error={error} onSave={(email) => store(SETTING.pmEmail, "Intake notices for spending", email)} />
           </div>
         )}
-      </section>
-    </>
+    </section>
   );
 }
 

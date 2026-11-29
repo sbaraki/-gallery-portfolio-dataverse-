@@ -3,7 +3,7 @@
 
 html, body, #app { height: 100%; margin: 0; }
 /* Dark mode is off for now: the background stays light even when the OS prefers dark. */
-body { background: #faf9f8; }
+body { background: var(--gp-page, #f6f5f2); }
 
 /* The browser's own surfaces carry the design too: the selection tint, the caret, and hairline scrollbar thumbs.
    (Firefox takes scrollbar-color on the app; everyone gets the Webkit rules.) */
@@ -51,7 +51,7 @@ body { background: #faf9f8; }
   /* Done phases are the org's Pantone 409 (4.25:1 on white); every other phase takes its type's hue (see .gp-hue-*). */
   --gp-done: #857874;
   /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
-  --gp-outline: 340px;
+  --gp-outline: 368px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
   --gp-form-col: 12px;
@@ -95,9 +95,6 @@ body { background: #faf9f8; }
   background: var(--colorStatusWarningBackground3, #f7630c); color: var(--colorNeutralForeground1Static, #242424);
 }
 .gp-header-end > * { white-space: nowrap; flex: none; }
-/* Laptop and wider: the Site → Gallery → Project filter sits in the header after the sections (Filters.tsx). */
-.gp-header-filters { display: flex; align-items: center; min-width: 0; margin-left: 8px; padding-left: 16px; border-left: 1px solid var(--gp-line); margin-block: 10px; }
-.gp-header-filters .gp-filter.fui-Dropdown { min-width: 132px; max-width: 200px; }
 /* The smallest phones (under 400px): the header keeps every control on one line by dropping the toggle's "view". */
 @media (max-width: 400px) { .gp-hide-xs { display: none; } .gp-header-end { gap: 4px; } }
 
@@ -209,7 +206,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-timenav .fui-Button { min-width: 0; border-radius: 3px; }
 .gp-timenav-rule { width: 1px; align-self: stretch; margin: 5px 2px; background: var(--gp-line); }
 .gp-timenav-word { min-width: 60px; text-align: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.gp-filter.fui-Dropdown { min-width: 140px; max-width: 220px; }
+.gp-filter.fui-Dropdown { min-width: 104px; max-width: 210px; }
+.gp-filter-sep { width: 1px; height: 16px; background: var(--gp-line-soft); margin: 0 4px; flex: none; }
 /* One line, however long the name: the full name is in the list and the tooltip. */
 .gp-filter-value { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .gp-filter-list { min-width: 260px; max-width: 360px; }
@@ -221,15 +219,16 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* Cards share the strip: at least 268px, growing to 380px so the gate name in the head isn't cut short. */
 .gp-strip-list li { display: flex; flex: 1 0 268px; max-width: 380px; }
 .gp-card {
-  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 6px; flex: 1;
-  min-width: 0; padding: 12px 14px; border-radius: 8px; background: var(--gp-surface);
-  border: 1px solid var(--gp-line); box-shadow: var(--shadow2); overflow: hidden;
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 5px; flex: 1;
+  min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--gp-surface);
+  border: 1px solid var(--gp-line-soft); box-shadow: var(--gp-shadow-card); overflow: hidden;
+  transition: border-color 140ms, background-color 140ms, box-shadow 140ms, transform 140ms;
 }
-.gp-card:hover { background: var(--gp-hover); }
+.gp-card:hover { background: var(--gp-hover); border-color: var(--colorNeutralStroke1Hover); box-shadow: var(--shadow4); transform: translateY(-1px); }
 .gp-card:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-card.is-selected { border-color: var(--gp-brand); background: var(--gp-selected); }
 /* A held or overdue gate tints the whole card, so it reads before any word does. */
-.gp-card.is-overdue, .gp-card.is-hold, .gp-card.is-failed { border-color: var(--colorStatusDangerBorder2, var(--colorStatusDangerBorder1)); background: var(--gp-bad-bg); }
+.gp-card.is-overdue, .gp-card.is-hold, .gp-card.is-failed { border-color: var(--colorStatusDangerBorder1); background: var(--gp-bad-bg); }
 .gp-card.is-due-soon { border-color: var(--colorStatusWarningBorder1); background: var(--gp-warn-bg); }
 .gp-card.is-overdue:hover, .gp-card.is-hold:hover, .gp-card.is-failed:hover { background: color-mix(in srgb, var(--gp-bad) 9%, var(--gp-surface)); }
 .gp-card.is-due-soon:hover { background: color-mix(in srgb, var(--gp-warn) 12%, var(--gp-surface)); }
@@ -237,11 +236,11 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-card-gate { flex: 1; min-width: 0; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-card-gate b { color: var(--gp-text); font-weight: 600; }
 .gp-card-when { flex: none; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--gp-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.gp-card-when.is-overdue, .gp-card-when.is-hold { color: var(--gp-bad); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--gp-bad) 10%, var(--gp-surface)); }
-.gp-card-when.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--gp-warn) 14%, var(--gp-surface)); }
+.gp-card-when.is-overdue, .gp-card-when.is-hold { color: var(--gp-bad); font-weight: 600; }
+.gp-card-when.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
 /* The exhibition: up to two lines, with room for descenders before the criteria bar. */
 .gp-card-name {
-  font-weight: 600; font-size: 15px; line-height: 20px; min-height: 20px; overflow: hidden; text-wrap: balance;
+  font-weight: 600; font-size: 14px; line-height: 19px; min-height: 19px; overflow: hidden; text-wrap: balance;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 .gp-card .gp-critbar { flex: none; margin-top: 2px; }
@@ -328,7 +327,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-left: 1px solid var(--gp-line-soft);
   font-size: 12px; line-height: 24px; white-space: nowrap; cursor: default;
 }
-.gp-axis-row b { padding: 0 6px !important; }
+.gp-axis-row b { padding: 0 8px !important; }
 .gp-axis-row > span.is-major { border-left-color: var(--gp-line); }
 .gp-axis-row b { position: sticky; left: var(--gp-outline); display: inline-block; padding: 0 3px; font-weight: inherit; }
 .gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; }
@@ -400,7 +399,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-row-project { border-top: 1px solid var(--gp-line); border-bottom: 0; }
 .gp-row-location + .gp-row-project { border-top: 0; }
 .gp-row-phase, .gp-row-run { border-bottom: 0; }
-.gp-row-project .gp-namebtn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+.gp-row-project .gp-namebtn { flex: none; height: auto; width: 100%; padding-right: 4px; }
+.gp-project-subrow { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.gp-gal-sub-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; border-radius: 4px; }
+.gp-gal-sub-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-gal-line { display: flex; align-items: baseline; width: 100%; min-width: 0; }
 .gp-gal-where { overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; }
 .gp-gal-name { font-weight: 600; font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -412,15 +414,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* The project's waiting line takes its gate's colour when the gate holds it: scan the outline for red. */
 .gp-gal-sub.is-hold, .gp-gal-sub.is-failed, .gp-gal-sub.is-overdue { color: var(--gp-bad); font-weight: 600; }
 .gp-gal-sub.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
-.gp-gal-readiness {
-  flex: none; margin-left: auto; font-size: 11px; font-weight: 600; line-height: 15px; padding: 0 6px; border-radius: 999px;
-  font-variant-numeric: tabular-nums; background: var(--gp-subtle); color: var(--gp-text2);
-}
-.gp-gal-readiness.is-hold, .gp-gal-readiness.is-failed, .gp-gal-readiness.is-overdue {
-  background: var(--gp-bad-bg); color: var(--gp-bad);
-}
-.gp-gal-readiness.is-due-soon { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
-.gp-gal-readiness.is-passed { background: var(--gp-ok-bg); color: var(--gp-ok); }
 
 .gp-indent { padding-left: 30px; }
 .gp-phase-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -524,6 +517,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gatelabel b { color: var(--gp-text); }
 .gp-gatelabel em { font-style: normal; color: var(--gp-warn-strong); font-weight: 600; }
 .gp-gatelabel.is-overdue, .gp-gatelabel.is-hold, .gp-gatelabel.is-failed { color: var(--gp-bad); }
+.gp-gatelabel.is-passed, .gp-gatelabel.is-passed b { font-weight: 400; color: var(--gp-muted); }
 .gp-row-project .gp-gatelabel { top: 4px; transform: none; font-size: 12px; line-height: 15px; }
 
 /* run + projects */
@@ -593,7 +587,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-sec h3 { font-size: 14px; font-weight: 600; margin: 4px 0 0; display: flex; align-items: center; gap: 6px; }
 .gp-count { font-size: 12px; font-weight: 400; color: var(--gp-muted); }
 .gp-sec > .gp-muted { font-size: 12px; margin: -4px 0 0; }
-.gp-trail, .gp-projlist, .gp-raid, .gp-phaselist { list-style: none; margin: 0; padding: 0; }
+.gp-trail, .gp-projlist { list-style: none; margin: 0; padding: 0; }
 .gp-crit-status { font-size: 12px; color: var(--gp-muted); padding-top: 2px; }
 
 .gp-trail li { position: relative; padding: 0 0 12px 16px; border-left: 2px solid var(--gp-line); margin-left: 5px; font-size: 13px; }
@@ -613,40 +607,15 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-two.is-code-first { grid-template-columns: 120px minmax(0, 1fr); }
 .gp-two.is-wide-first { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 
-/* Project overview: one row per phase (ProjectScreen.tsx StageSteps), in aligned columns. */
-.gp-phaselist li + li { border-top: 1px solid var(--gp-line-soft); }
-.gp-phaserow {
-  all: unset; box-sizing: border-box; width: 100%; display: grid; align-items: center; gap: 2px 12px; min-height: 40px; padding: 6px 8px; font-size: 13px;
-  grid-template-columns: 20px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr);
-}
-button.gp-phaserow { cursor: pointer; }
-button.gp-phaserow:hover { background: var(--gp-hover); }
-button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
-.gp-phaserow-mark { display: flex; justify-content: center; }
-.gp-phaserow-name { display: flex; flex-direction: column; min-width: 0; }
-.gp-phaserow-name span { font-size: 12px; color: var(--gp-muted); }
-.gp-phaserow-when { color: var(--gp-text2); font-variant-numeric: tabular-nums; }
 .gp-phaserow-late { color: var(--gp-warn-strong); }
-.gp-phaserow-state { text-align: right; color: var(--gp-text2); }
-.gp-phaselist li.is-now { background: var(--gp-selected); }
-.gp-phaselist li.is-now .gp-phaserow-state { color: var(--gp-text); font-weight: 600; }
-/* Locked steps step back in tone, not opacity: fading the row took its grey text under 4.5:1. */
-.gp-phaselist li.is-locked b { color: var(--gp-text2); font-weight: 400; }
-.gp-phaselist li.is-overdue .gp-phaserow-state, .gp-phaselist li.is-hold .gp-phaserow-state, .gp-phaselist li.is-failed .gp-phaserow-state,
-.gp-phaselist li.is-risk .gp-phaserow-state { color: var(--gp-bad); font-weight: 600; }
-@media (max-width: 640px) {
-  .gp-phaserow { grid-template-columns: 20px minmax(0, 1fr); }
-  .gp-phaserow-when, .gp-phaserow-state { grid-column: 2; text-align: left; }
-}
-
 .gp-projlist button { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
 .gp-projlist button:hover { background: var(--gp-hover); }
+.gp-projlist button:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
 /* Each project row opens the project: a chevron says so. */
 .gp-projlist button { position: relative; padding-right: 32px; }
 .gp-projlist-go { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--gp-muted); }
 .gp-projlist button:hover .gp-projlist-go { color: var(--gp-text); }
 .gp-projlist .gp-muted { font-size: 12px; }
-.gp-raid li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--gp-line-soft); }
 
 .gp-dialog.fui-DialogSurface { max-width: 560px; max-height: calc(100dvh - 48px); }
 .gp-dialog-body { display: flex; flex-direction: column; gap: var(--gp-form-row); }
@@ -784,7 +753,7 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-tabletools { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--gp-line); flex-wrap: wrap; }
 .gp-table { width: 100%; }
 .gp-table .fui-TableHeaderCell { font-size: 12px; color: var(--gp-text); font-weight: 600; background: var(--gp-head); }
-.gp-table .fui-TableHeader .fui-TableRow { border-bottom: 1px solid var(--colorNeutralStroke1Pressed, #b3b3b3); }
+.gp-table .fui-TableHeader .fui-TableRow { border-bottom: 1px solid var(--gp-line); }
 .gp-table .fui-TableCell { vertical-align: middle; padding-top: 6px; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
 .gp-col-type { width: 90px; } .gp-col-s { width: 112px; } .gp-col-m { width: 190px; } .gp-col-gate { width: 250px; } .gp-col-l { width: 210px; }
 /* Spending table: a wide Request column (name + sub-line), the rest take what they need.
@@ -868,9 +837,15 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-explog-row.is-editable:hover { background: var(--gp-hover); }
 .gp-explog-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
 /* The row being edited gets an unmistakable Fluent brand anchor and subtle wash; landed rows flash briefly. */
-.gp-explog-row { min-height: 38px; }
-.gp-explog-row.is-editing > td { background: var(--gp-brand-soft); border-top: 1px solid var(--gp-brand); border-bottom: 1px solid var(--gp-brand); }
-.gp-explog-row.is-editing > td:first-child { font-weight: 600; }
+.gp-explog-row { height: 42px; }
+.gp-explog-row.is-editing > td {
+  background: #f3f7fc; border-top: 1px solid color-mix(in srgb, var(--gp-brand) 30%, var(--gp-line-soft));
+  border-bottom: 1px solid color-mix(in srgb, var(--gp-brand) 30%, var(--gp-line-soft));
+  padding-block: 5px;
+}
+.gp-explog-row.is-editing > td:first-child {
+  box-shadow: inset 3px 0 0 var(--gp-brand); font-weight: 500;
+}
 .gp-explog-row.is-saved { animation: gp-row-saved 1.6s ease-out; }
 @keyframes gp-row-saved { from { background: var(--gp-brand-soft, #ebf3fc); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .gp-explog-row.is-saved { animation: none; } }
@@ -922,26 +897,27 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
 .gp-budgetstrip-meter { flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px; }
 .gp-budgetstrip .gp-figs { flex: 2 1 420px; }
 
-.gp-kpis { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; }
+.gp-kpis { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 12px; }
 .gp-kpi {
-  all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 8px;
-  background: var(--gp-surface); border: 1px solid var(--gp-line); min-width: 0;
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 10px;
+  background: var(--gp-surface); border: 1px solid var(--gp-line-soft); box-shadow: var(--gp-shadow-card); min-width: 0;
 }
-button.gp-kpi { cursor: pointer; }
+button.gp-kpi { cursor: pointer; transition: border-color 140ms, background-color 140ms; }
 button.gp-kpi:hover { background: var(--gp-hover); border-color: var(--colorNeutralStroke1Hover); }
 button.gp-kpi:active { background: var(--colorNeutralBackground1Pressed); }
 button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-kpi-label { font-size: 12px; font-weight: 600; color: var(--gp-text2); }
-.gp-kpi-value { font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.gp-kpi-label { font-size: 12px; font-weight: 600; color: var(--gp-text2); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.gp-kpi-go { color: var(--gp-muted); opacity: 0.65; transition: transform 140ms, color 140ms, opacity 140ms; flex: none; }
+button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-brand); opacity: 1; }
+.gp-kpi-value { font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .gp-kpi-value small { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--gp-text2); }
 .gp-kpi-value.is-bad { color: var(--gp-bad); }
 .gp-kpi-value.is-run { color: var(--gp-run-strong); }
 .gp-kpi-text { font-size: 28px; }
-.gp-kpi-sub { font-size: 12px; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-kpi-money .gp-kpi-value { font-size: 40px; line-height: 48px; }
-.gp-kpi-money .gp-meter { height: 10px; border-radius: 5px; margin: 6px 0 2px; }
+.gp-kpi-sub { font-size: 12px; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gp-kpi-money .gp-kpi-value { font-size: 32px; line-height: 40px; }
+.gp-kpi-money .gp-meter { height: 8px; border-radius: 4px; margin: 4px 0 2px; }
 
-.gp-raid-filter.fui-Dropdown { min-width: 150px; }
 .gp-nowrap { white-space: nowrap; }
 .gp-impact { font-weight: 600; color: var(--gp-text2); }
 .gp-impact.is-over { color: var(--gp-bad); }
@@ -982,14 +958,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-span-2 > .fui-Field { min-width: 0; }
 
 /* ------------------------------------------------------------ assignees */
-/* Who's on the hook, anywhere a record shows up: a person chip from the environment's directory. */
+/* Who's on the hook, anywhere a record shows up: quiet plain text instead of pill clutter. */
 .gp-assignee {
-  display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 7px; height: 17px;
-  border-radius: 9px; background: var(--gp-subtle); color: var(--gp-text2); font-size: 12px; font-weight: 500;
-  vertical-align: 1px; white-space: nowrap;
-}
-.gp-assignee::before {
-  content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gp-muted); flex: none;
+  display: inline; font-size: 13px; font-weight: 400; color: var(--gp-text); white-space: nowrap;
 }
 
 /* Dialog commitment context: one quiet line under the title. */
@@ -1060,63 +1031,30 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 
 /* ----------------------------------------------------------- setup: plan */
 .gp-plan-warn { margin: 10px 12px 0; }
-.gp-plan-list { list-style: none; margin: 0; padding: 4px 0; }
-.gp-plan-phase { border-top: 1px solid var(--gp-line-soft); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-.gp-plan-phase:first-child { border-top: 0; }
-.gp-plan-phase-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.gp-plan-step { width: 10px; height: 10px; margin: 7px; border-radius: 5px; background: var(--gp-brand); color: var(--gp-brand); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.gp-plan-phase.is-locked .gp-plan-step { background: var(--colorNeutralStroke1); color: var(--gp-muted); }
-/* Blue is for what's current: a finished phase takes the chart's done grey, as on the Overview. */
-.gp-plan-phase.is-done .gp-plan-step { background: var(--gp-done); color: var(--gp-done); }
-.gp-plan-phase-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.gp-plan-phase-main h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .gp-plan-lock { color: var(--gp-muted); }
-.gp-plan-actions { display: flex; gap: 4px; }
-.gp-plan-gate { margin-left: 34px; border-left: 2px solid var(--gp-line); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 6px; }
 .gp-plan-gate-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.gp-plan-crit { display: flex; flex-direction: column; gap: 4px; }
-.gp-plan-crit > p { margin: 0; }
-.gp-plan-crit ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.gp-plan-crit li { display: flex; align-items: flex-start; gap: 8px; min-height: 28px; max-width: 760px; }
-.gp-crit-status.fui-Dropdown { min-width: 104px; width: 104px; flex: none; }
-.gp-crit-status.is-met { --gp-c: var(--gp-ok); } .gp-crit-status.is-notmet { --gp-c: var(--gp-bad); } .gp-crit-status.is-waived { --gp-c: var(--gp-warn-strong); }
-.gp-crit-status[class*="is-"]:not(.is-pending) button { color: var(--gp-c); font-weight: 600; }
-.gp-crit-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; line-height: 18px; padding-top: 4px; }
-.gp-crit-name.fui-Input { flex: 1; padding-top: 0; }
-.gp-crit-tools { align-self: center; }
-.gp-crit-tools { display: flex; gap: 0; opacity: 0; transition: opacity .1s; }
-.gp-plan-crit li:hover .gp-crit-tools, .gp-plan-crit li:focus-within .gp-crit-tools { opacity: 1; }
+.gp-crit-tools { align-self: center; display: flex; gap: 0; opacity: 0; transition: opacity .1s; }
 @media (hover: none) { .gp-crit-tools { opacity: 1; } }
-.gp-plan-run { margin: 0; padding: 10px 16px 14px; border-top: 1px solid var(--gp-line-soft); font-size: 13px; }
 
 /* ------------------------------------------------- setup: sites & galleries */
 .gp-site { margin-bottom: 12px; }
 .gp-swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
-.gp-setup-table .gp-setup-gallery,
-.gp-setup-table .gp-setup-gallery:hover { background: var(--colorNeutralBackground2); }
-.gp-setup-galhead { display: flex; align-items: center; gap: 8px; min-height: 28px; }
-.gp-setup-galname { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-text2); }
-.gp-setup-galhead .fui-Button { color: var(--gp-text2); }
-.gp-setup-project .fui-TableCell:first-child { padding-left: 20px; }
-.gp-setup-project .gp-link-btn { font-size: 14px; font-weight: 600; }
-.gp-col-actions { width: 240px; }
+.gp-col-actions { width: 170px; }
 @media (max-width: 560px) {
   .gp-planedit-head { display: none; }
   .gp-planedit-row { grid-template-columns: 28px 1fr 1fr; }
   .gp-planedit-row > :nth-child(2) { grid-column: 2 / 4; }
   .gp-planedit-row > :nth-child(3) { grid-column: 2; }
-  .gp-plan-gate { margin-left: 0; }
   .gp-col-actions { width: auto; }
 }
 .gp-inline { display: flex; align-items: center; gap: 8px; }
-/* Milestones inside a phase: a small diamond, the name as a checkbox label, the date. */
+/* Milestones inside a phase: the name as a checkbox label, assignee, date. */
 .gp-plan-ms { margin-left: 34px; display: flex; flex-direction: column; gap: 2px; }
 .gp-plan-ms ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
 .gp-plan-ms li { display: flex; align-items: center; gap: 6px; min-height: 28px; max-width: 760px; }
 .gp-plan-ms li:hover .gp-crit-tools, .gp-plan-ms li:focus-within .gp-crit-tools { opacity: 1; }
 /* The assignee sits on the milestone's line, centred like the check, date and tools (it rode high at flex-start). */
 .gp-plan-ms li > .gp-assign.fui-Button, .gp-plan-ms li > .gp-assign.is-ro { align-self: center; }
-.gp-ms-mark { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--gp-brand); flex: none; margin-right: 2px; }
 
 .gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
 .gp-ms-check { flex: 1; min-width: 0; }
@@ -1125,9 +1063,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-ms-ro { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; font-size: 14px; color: var(--gp-text); }
 .gp-ms-ro > svg { flex: none; color: var(--gp-muted); }
 .gp-ms-ro > .gp-ms-ro-done { color: var(--gp-ok); }
-.gp-ms-edit { display: flex; gap: 8px; flex: 1; align-items: center; }
-.gp-ms-edit .fui-Input:first-child { flex: 1; min-width: 0; }
-.gp-plan-ms .gp-crit-add .fui-Input[type="date"], .gp-plan-ms .gp-crit-add .fui-Input:nth-child(2) { flex: none; width: 150px; }
 @media (max-width: 720px) { .gp-plan-ms { margin-left: 0; } }
 /* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
 .gp-msmark { position: absolute; top: 19px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
@@ -1154,10 +1089,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-msmark::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
 .gp-msmark:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 /* Approving from the queue: the confirm step takes its own full-width line under the request. */
-.gp-ms-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.gp-ms-list li { display: flex; align-items: center; gap: 8px; }
-.gp-ms-list li > span:nth-child(2) { flex: 1; min-width: 0; }
-.gp-ms-list li.is-done .gp-ms-mark { background: var(--gp-brand); }
 .gp-add-inline.fui-Button { align-self: flex-start; min-width: 0; padding-left: 4px; color: var(--colorBrandForegroundLink); }
 .gp-add-inline.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); }
 
@@ -1165,20 +1096,13 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-assign.fui-Button { flex: none; align-self: flex-start; min-width: 0; max-width: 160px; padding: 0 4px; font-weight: 400; color: var(--colorNeutralForeground2); }
 .gp-assign.fui-Button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-assign.is-empty.fui-Button { color: var(--gp-muted); opacity: 0; transition: opacity .1s; }
-.gp-plan-crit li:hover .gp-assign.is-empty, .gp-plan-crit li:focus-within .gp-assign.is-empty,
+.gp-req-row:hover .gp-assign.is-empty, .gp-req-row:focus-within .gp-assign.is-empty,
 .gp-plan-ms li:hover .gp-assign.is-empty, .gp-plan-ms li:focus-within .gp-assign.is-empty { opacity: 1; }
 @media (hover: none) { .gp-assign.is-empty.fui-Button { opacity: 1; } }
 .gp-assign.is-ro { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--colorNeutralForeground2); flex: none; }
-.gp-crit-name .gp-assign { margin-top: 2px; margin-left: -4px; }
-.gp-crit-name .gp-assign.is-ro { margin-left: 0; }
 
 /* In the side panel the editors run edge to edge, without the Plan tab's indent. */
 .gp-details .gp-plan-ms { margin-left: 0; }
-
-/* A RAID item in the side panel opens its edit dialog. */
-.gp-raid-row { all: unset; box-sizing: border-box; display: flex; gap: 8px; align-items: flex-start; width: 100%; cursor: pointer; border-radius: 4px; }
-.gp-raid-row:hover { background: var(--colorSubtleBackgroundHover); }
-.gp-raid-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 
 /* Missing phases (admins): a quiet row to draw the phase on, Gantt-style. */
 .gp-draw { position: absolute; inset: 4px 0; cursor: crosshair; touch-action: none; border-radius: 4px; }
@@ -1192,7 +1116,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* The run on a collapsed project carries the project's name. */
 .gp-seg-run { overflow: hidden; display: flex; align-items: center; }
 .gp-seg-name { padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gp-seg-run .gp-seg-name { padding-left: 10px; } /* clear of the opening diamond */
+.gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
 
 /* Settings: a template's phases open on demand. */
 .gp-tpl summary { cursor: pointer; color: var(--gp-text2); }
@@ -1242,10 +1166,11 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-card-progress > :first-child { flex: 1; min-width: 40px; }
 .gp-card-progress .gp-card-verdict { flex: none; white-space: nowrap; }
 
-/* Phones: the three filters share one full-width row. */
+/* Phones: the three filters share row 1; triage toggles wrap cleanly to row 2. */
 @media (max-width: 640px) {
-  .gp-filters { flex: 1 1 100%; min-width: 0; }
-  .gp-filters .gp-filter.fui-Dropdown { flex: 1 1 0; min-width: 0; max-width: none; }
+  .gp-filters { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: 6px; }
+  .gp-filters .gp-filter.fui-Dropdown { flex: 1 1 90px; min-width: 0; max-width: none; }
+  .gp-filter-sep { display: none; }
 }
 
 /* Labels on the chart sit above the today line and key-date bands, on a soft backing so they stay readable. */
@@ -1299,13 +1224,13 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 @media (forced-colors: active) {
   .gp-phasebar, .gp-seg, .gp-phasemark, .gp-run, .gp-seg-run, .gp-mile, .gp-msmark, .gp-gatemark, .gp-critbar, .gp-meter,
   .gp-overrun, .gp-baseline, .gp-ghost, .gp-today, .gp-today-flag, .gp-kd-head, .gp-kd-band, .gp-kd-chip, .gp-key-bar, .gp-key-kd,
-  .gp-dot, .gp-swatch, .gp-swatchbtn, .gp-run-swatch, .gp-plan-step, .gp-ms-mark, .gp-trail li, .gp-draw-band {
+  .gp-dot, .gp-swatch, .gp-swatchbtn, .gp-run-swatch, .gp-trail li, .gp-draw-band {
     forced-color-adjust: none;
   }
   .gp-theme :focus-visible { outline-color: Highlight !important; }
   .gp-row.is-selected, .gp-table tr.is-selected, .gp-explog-row.is-editing { outline: 2px solid Highlight; outline-offset: -2px; }
   .gp-card.is-selected, .gp-chip.is-selected, .gp-gatebtn.is-selected { border-color: Highlight; outline: 2px solid Highlight; }
-  .gp-pill, .gp-stage, .gp-tabcount, .gp-assignee { border: 1px solid CanvasText; }
+  .gp-pill, .gp-stage, .gp-tabcount { border: 1px solid CanvasText; }
 }
 
 /* ------------------------------------------------------------ gate panel */
@@ -1385,7 +1310,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 /* The divider runs the full width; the content keeps a readable measure. */
 .gp-req { padding: 8px 0; }
 .gp-req > * { max-width: 760px; }
-.gp-req + .gp-req { border-top: 1px solid var(--gp-line); }
+.gp-req + .gp-req { border-top: 1px solid var(--gp-line-soft); }
 .gp-req-row { display: flex; align-items: flex-start; gap: 10px; }
 .gp-req-row > .gp-pill { margin-top: 1px; min-width: 72px; justify-content: center; }
 .gp-req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -1399,8 +1324,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-req-doc:hover { text-decoration: underline; }
 .gp-req-doc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); border-radius: 2px; }
 .gp-req-doc > svg { flex: none; }
-.gp-req-cta.fui-Button { min-width: 0; height: 22px; padding: 0; font-weight: 600; color: var(--colorBrandForegroundLink); }
-.gp-req-cta.fui-Button:hover { color: var(--colorBrandForegroundLinkHover); text-decoration: underline; }
+.gp-req-cta.fui-Button { min-width: 0; height: 22px; padding: 0; font-weight: 500; color: var(--gp-text2); }
+.gp-req-cta.fui-Button:hover, .gp-req-cta.fui-Button:focus-visible { color: var(--colorBrandForegroundLinkHover); text-decoration: underline; }
 .gp-req-checkcount { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
 /* Reference links: the document's name, then (for the team) a small edit or add button. */
 /* Add link is offered on every row, so it stays out of sight until the row is pointed at or focused (always shown on
@@ -1570,12 +1495,16 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-pageheader { flex: none; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
 .gp-pageheader-inner {
   width: 100%; max-width: 1320px; margin: 0 auto; box-sizing: border-box;
-  padding: 14px 24px 12px; display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 24px 10px; display: flex; flex-direction: column; gap: 8px;
 }
 .gp-pageheader-inner.gp-pageheader-fluid { max-width: none; padding: 6px 16px; }
 .gp-pageheader-tabs .gp-pageheader-inner { padding-bottom: 0; }
 .gp-pageheader-tabs .gp-page-tabs { margin: 2px -8px -1px; }
 .gp-pageheader .gp-page-filters { margin: 0; }
+.gp-page-filters .gp-filter.fui-Dropdown { border-color: transparent; background: transparent; border-radius: 6px; }
+.gp-page-filters .gp-filter.fui-Dropdown:hover, .gp-page-filters .gp-filter.fui-Dropdown:focus-within {
+  background: var(--gp-hover); border-color: var(--gp-line-soft);
+}
 
 /* Roadmap: full-bleed white command bar directly under the global header, tighter gate cards for more chart height. */
 .gp-roadmap-shell { flex-direction: column; }
@@ -1583,42 +1512,34 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   background: transparent; border: 0; border-radius: 0; padding: 0; min-height: 32px;
 }
 .gp-roadmap-shell .gp-work { padding: 10px 16px 12px; gap: 8px; }
-.gp-roadmap-shell .gp-card { padding: 10px 12px; gap: 5px; }
+.gp-roadmap-shell .gp-card { padding: 9px 12px; gap: 4px; }
 
-/* Full-page Project workspace unified header card (Breadcrumb + Title + Countdown + Health + Tabs). */
+/* Full-page Project workspace unified header band (Breadcrumb + Title + Countdown + Health + Tabs). */
 .gp-project-page { gap: 14px; }
-.gp-project-header-card {
-  background: var(--gp-surface); border: 1px solid var(--gp-line); border-radius: 10px;
-  padding: 12px 20px 0; display: flex; flex-direction: column; gap: 10px;
-}
 .gp-project-topbar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding-bottom: 8px; border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-project-crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .gp-project-topactions { display: flex; align-items: center; gap: 6px; flex: none; }
 .gp-project-hero { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; }
 .gp-project-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 320px; }
-.gp-project-titleline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gp-project-statusgroup { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gp-project-statusgroup .gp-countdown { padding-right: 14px; }
-.gp-project-header-card .gp-page-tabs { margin: 2px -8px -1px; }
 .gp-col-xs { width: 76px; }
 .gp-gate-cell-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .gp-expand-slot { display: inline-flex; align-items: center; justify-content: center; width: 18px; flex: none; color: var(--gp-muted); }
 .gp-spend-sub { padding-left: 22px; }
+.gp-tab-sep { width: 1px; height: 16px; align-self: center; background: var(--gp-line); margin: 0 4px; flex: none; }
 .gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child { position: relative; }
 .gp-assignments .gp-row-link.is-child > .fui-TableCell:first-child::before {
-  content: ""; position: absolute; left: 16px; top: 0; bottom: 0; width: 1px; background: var(--gp-line);
+  content: ""; position: absolute; left: 16px; top: 0; bottom: 0; width: 1px; background: var(--gp-line-soft);
 }
 @media (min-width: 721px) {
   .gp-assignments.gp-panel-flush { overflow: visible; }
   .gp-assignments .gp-table thead { position: sticky; top: 0; z-index: 2; }
   .gp-assignments .gp-table thead .fui-TableHeaderCell { background: var(--gp-head); box-shadow: inset 0 -1px 0 var(--gp-line); }
 }
-.gp-card { transition: border-color 140ms, box-shadow 140ms, transform 140ms; }
-.gp-card:hover { border-color: var(--colorNeutralStroke1Hover); box-shadow: var(--shadow4); transform: translateY(-1px); }
-.gp-tl-corner { padding-right: 12px; box-shadow: 2px 0 4px rgba(0, 0, 0, 0.03); }
+.gp-tl-corner { padding-right: 12px; }
 
 /* Right-side Inspector drawer (Gates, Phases, Galleries, Spending Request paper trail). */
 .gp-inspector.fui-OverlayDrawer { --gp-modal-x: 24px; max-width: 100vw; background: var(--gp-surface); }
@@ -1626,24 +1547,16 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-inspector.is-medium { width: min(540px, 100vw); }
 .gp-inspector-head { border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); padding: 18px 24px 14px; gap: 4px; }
 .gp-inspector-nav { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; }
-.gp-inspector-nav .gp-modal-back.fui-Button { margin: 0 2px 0 -4px; }
+.gp-inspector-nav .gp-modal-back.fui-Button { margin: 0 2px 0 -8px; }
 .gp-inspector-body { display: flex; flex-direction: column; padding: 18px 24px 0; background: var(--gp-surface); }
 .gp-inspector .gp-details { flex: 1; display: flex; flex-direction: column; gap: 18px; min-height: 100%; }
 .gp-inspector .gp-panel-foot {
   margin-top: auto; margin-inline: -24px; padding: 14px 24px;
   background: var(--gp-surface); border-top: 1px solid var(--gp-line);
 }
-/* Inside the docked Inspector, Gate details flow cleanly in one generous column instead of squeezing Requirements. */
-.gp-inspector .gp-gate-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-.gp-inspector .gp-gate-col { display: contents; }
-.gp-facts-strip {
-  margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px;
-  padding: 14px 16px; background: var(--gp-canvas); border: 1px solid var(--gp-line); border-radius: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.gp-facts-strip .gp-fact { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.gp-facts-strip .gp-fact dt { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gp-muted); }
-.gp-facts-strip .gp-fact dd { margin: 0; font-size: 13px; color: var(--gp-text); }
+.gp-inspector .gp-stagebar { flex-wrap: wrap; gap: 10px 12px; }
+.gp-inspector .gp-stagebar-gate { white-space: normal; }
+.gp-inspector .gp-stagebar-progress .gp-critbar { width: 64px; }
 .gp-inspector-foot {
   border-top: 1px solid var(--gp-line); background: var(--gp-canvas);
   padding: 10px 24px; font-size: 12px; color: var(--gp-muted); gap: 12px;
@@ -1661,8 +1574,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   justify-content: flex-end; text-align: right;
 }
 .gp-table .fui-TableHeaderCell.gp-num .gp-sortbtn { margin-left: 0; margin-right: -4px; }
-/* Flush-left assignee chips when they sit in their own Owner / Assigned to column. */
-.fui-TableCell > .gp-assignee:first-child { margin-left: 0; }
+/* Flush-left assignees when they sit in their own Owner / Assigned to column. */
 .gp-stage + .gp-cell-sub { margin-top: 2px; }
 
 /* Shared LiveGrid spreadsheet styles (RAID, Key Dates, Schedule Grid, Spending quick-add). */
@@ -1738,7 +1650,7 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-kpi-value, .gp-countdown-num, .gp-verdictband-num { letter-spacing: -0.02em; }
 .gp-nav .fui-Tab, .gp-page-tabs .fui-Tab { font-weight: 500; }
 .gp-table .fui-TableHeaderCell { font-weight: 500; color: var(--gp-text2); }
-.gp-panel, .gp-kpi, .gp-project-header-card, .gp-stagebar, .gp-tl, .gp-verdictband {
+.gp-panel, .gp-kpi, .gp-stagebar, .gp-tl, .gp-verdictband {
   border-color: var(--gp-line-soft);
   box-shadow: var(--gp-shadow-card);
 }
@@ -1792,18 +1704,9 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   box-shadow: inset 0 0 0 1.5px var(--gp-bad), 0 0 0 2px rgba(177, 14, 28, 0.16);
 }
 
-/* Refined LiveGrid & ExpenseGrid Data Entry: uniform 28px controls, zero row jitter, crisp left accent. */
+/* Refined LiveGrid & ExpenseGrid Data Entry: uniform 28px controls, zero row jitter. */
 .gp-lg-table .fui-TableCell, .gp-explog-table .fui-TableCell {
   padding-block: 6px; padding-inline: 10px; vertical-align: middle;
-}
-.gp-explog-row { height: 42px; }
-.gp-explog-row.is-editing > td {
-  background: #f3f7fc; border-top: 1px solid color-mix(in srgb, var(--gp-brand) 30%, var(--gp-line-soft));
-  border-bottom: 1px solid color-mix(in srgb, var(--gp-brand) 30%, var(--gp-line-soft));
-  padding-block: 5px;
-}
-.gp-explog-row.is-editing > td:first-child {
-  box-shadow: inset 3px 0 0 var(--gp-brand); font-weight: 500;
 }
 .gp-lg-input.fui-Input, .gp-lg-select.fui-Dropdown {
   min-height: 28px; height: 28px; background: var(--gp-surface);
@@ -1819,15 +1722,17 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-explog-addrow > .fui-TableCell { background: var(--gp-canvas); border-top: 1px solid var(--gp-line-soft); padding-block: 6px; }
 
 /* Stage-Gate Process Flow Diagram (Project Overview). */
+.gp-ov-phaseshead { flex-wrap: wrap; row-gap: 4px; }
+.gp-ov-variance { margin: 0; }
 .gp-flow {
   list-style: none; margin: 0; padding: 4px 2px 6px; display: flex; align-items: stretch; gap: 0;
   overflow-x: auto; scrollbar-width: thin;
 }
-.gp-flow-item { display: flex; align-items: center; flex: 1 0 auto; min-width: 0; }
+.gp-flow-item { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
 .gp-flow-item:last-child { flex-grow: 1; }
 .gp-flow-node {
-  all: unset; box-sizing: border-box; position: relative; flex: 1 0 196px; min-width: 196px; align-self: stretch;
-  display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 10px; border-radius: 8px;
+  all: unset; box-sizing: border-box; position: relative; flex: 1 1 0; min-width: 136px; align-self: stretch;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 10px 9px; border-radius: 8px;
   background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); overflow: hidden;
   transition: border-color 140ms, background-color 140ms, box-shadow 140ms, transform 140ms;
 }
@@ -1840,39 +1745,39 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-line-soft) 45%, transparent) 0 1.5px, transparent 1.5px 7px), var(--gp-canvas);
 }
 .gp-flow-node.is-locked .gp-flow-accent { opacity: 0.35; }
-.gp-flow-node.is-now {
+.gp-flow-node.is-now:not(.is-hold):not(.is-overdue):not(.is-failed) {
   background: var(--gp-surface); border-color: var(--gp-brand);
   box-shadow: 0 0 0 1px var(--gp-brand), var(--gp-shadow-card);
 }
 .gp-flow-node.is-hold, .gp-flow-node.is-overdue, .gp-flow-node.is-failed {
-  background: var(--gp-bad-wash); border-color: var(--colorStatusDangerBorder1);
+  background: var(--gp-bad-bg); border-color: var(--colorStatusDangerBorder1);
 }
 .gp-flow-node.is-run {
   background: color-mix(in srgb, var(--gp-run) 10%, var(--gp-surface));
   border-color: color-mix(in srgb, var(--gp-run) 42%, transparent);
 }
 .gp-flow-node.is-run .gp-flow-accent { background: var(--gp-run); height: 4px; }
-.gp-flow-node.is-run.is-risk { background: var(--gp-bad-wash); border-color: var(--colorStatusDangerBorder1); }
+.gp-flow-node.is-run.is-risk { background: var(--gp-bad-bg); border-color: var(--colorStatusDangerBorder1); }
 .gp-flow-node.is-run.is-risk .gp-flow-accent { background: var(--gp-bad); }
 .gp-flow-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.gp-flow-step { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
+.gp-flow-step { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
+.gp-flow-lock { color: var(--gp-muted); margin-left: 4px; vertical-align: -1px; }
 .gp-flow-node.is-run .gp-flow-step { color: var(--gp-run-strong); }
 .gp-flow-tag {
   font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 999px; line-height: 15px;
   background: var(--gp-subtle); color: var(--gp-text2);
 }
 .gp-flow-tag.is-now { background: var(--gp-brand-soft); color: var(--gp-brand); }
-.gp-flow-tag.is-done { background: var(--gp-ok-bg); color: var(--gp-ok); }
 .gp-flow-tag.is-risk { background: var(--gp-bad-bg); color: var(--gp-bad); }
 .gp-flow-name { font-size: 13px; font-weight: 600; line-height: 18px; color: var(--gp-text); }
 .gp-flow-node.is-run .gp-flow-name { color: var(--gp-run-strong); }
-.gp-flow-dates { font-size: 12px; color: var(--gp-text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gp-flow-dates { font-size: 12px; line-height: 16px; color: var(--gp-text2); font-variant-numeric: tabular-nums; }
 .gp-flow-meta { font-size: 11px; color: var(--gp-muted); margin-top: auto; padding-top: 4px; }
 .gp-flow-node.is-hold .gp-flow-meta, .gp-flow-node.is-overdue .gp-flow-meta, .gp-flow-node.is-risk .gp-flow-meta {
   color: var(--gp-bad); font-weight: 600;
 }
 
-.gp-flow-conn { flex: none; width: 54px; display: flex; align-items: center; justify-content: center; position: relative; }
+.gp-flow-conn { flex: none; width: 34px; display: flex; align-items: center; justify-content: center; position: relative; }
 .gp-flow-line { flex: 1; height: 2px; background: var(--gp-line); }
 .gp-flow-conn.is-open .gp-flow-line { background: var(--gp-ok); opacity: 0.55; }
 .gp-flow-conn.is-locked .gp-flow-line { background: transparent; border-top: 2px dashed var(--gp-line); height: 0; }
@@ -1897,7 +1802,6 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 }
 
 /* Explicit Portfolio scope indicators, standardized expand chevrons, and unified PlanTab expandable rows. */
-.gp-kpi-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .gp-scope-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 8px 14px; border-radius: 8px; background: var(--gp-band); border: 1px solid var(--gp-line-soft);
@@ -1913,7 +1817,6 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-expand-btn:hover { background: var(--gp-subtle); color: var(--gp-text); }
 .gp-expand-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 
-.gp-plan-heading { font-size: 13px; font-weight: 600; color: var(--gp-text); }
 .gp-explog-row.is-expanded > td { background: color-mix(in srgb, var(--gp-canvas) 65%, var(--gp-surface)); }
 .gp-plan-expanded-row, .gp-plan-expanded-row:hover > td { background: var(--gp-canvas) !important; }
 .gp-plan-expanded-cell {
@@ -1924,65 +1827,68 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-plan-expanded-grid { display: flex; flex-direction: column; gap: 14px; }
 .gp-plan-expanded-sec { display: flex; flex-direction: column; gap: 6px; }
 .gp-plan-expanded-sec .gp-plan-ms { margin-left: 0; }
+.gp-plan-expanded-sec > .gp-reqs, .gp-plan-expanded-sec > .gp-plan-ms { max-width: 860px; }
+.gp-plan-expanded-sec .gp-req > * { max-width: none; }
 .gp-plan-expanded-k { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gp-muted); }
 .gp-plan-expanded-k span { font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------- Workstream 1: Row Signals, Project Inspector & Unified Triage */
 .gp-project-cell-body {
-  display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 100%;
+  display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; flex: 1; height: 100%;
 }
-.gp-project-cell-body > .gp-namebtn { flex: 1; min-width: 0; }
+.gp-project-cell-body > .gp-namebtn { flex: none; min-width: 0; width: 100%; }
+.gp-project-subrow { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
 .gp-row-signals {
-  display: inline-flex; align-items: center; gap: 4px; flex: none; margin-right: 4px;
+  display: inline-flex; align-items: center; gap: 4px; flex: none; margin-left: auto; margin-right: 4px;
 }
 .gp-row-signal {
   all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center;
-  height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 16px;
-  white-space: nowrap; font-variant-numeric: tabular-nums; border: 1px solid var(--gp-line);
-  background: var(--gp-canvas); color: var(--gp-text2);
+  height: 16px; padding: 0 5px; border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 16px;
+  white-space: nowrap; font-variant-numeric: tabular-nums; border: 0;
+  background: var(--gp-subtle); color: var(--gp-text2);
 }
-.gp-row-signal.is-bad { color: var(--gp-bad); border-color: color-mix(in srgb, var(--gp-bad) 32%, var(--gp-line-soft)); background: var(--gp-bad-bg); }
-.gp-row-signal.is-warn { color: var(--gp-warn-strong); border-color: color-mix(in srgb, var(--gp-warn) 38%, var(--gp-line-soft)); background: var(--gp-warn-bg); }
+.gp-row-signal.is-bad { color: var(--gp-bad); background: var(--gp-bad-bg); }
+.gp-row-signal.is-warn { color: var(--gp-warn-strong); background: var(--gp-warn-bg); }
 @media (hover: hover) {
-  .gp-row-signal:hover { filter: brightness(0.96); }
+  .gp-row-signal:hover { filter: brightness(0.95); }
 }
 .gp-row-signal:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-tl.is-compact .gp-row-signals { display: none; }
+.gp-tl.is-compact .gp-project-cell-body { gap: 1px; }
 @media (max-width: 720px) {
   .gp-row-signals { display: none; }
   .gp-strip-head { flex-wrap: wrap; }
 }
 
 /* Distilled Project Inspector Drawer */
-.gp-peek { display: flex; flex-direction: column; gap: 14px; }
+.gp-peek { display: flex; flex-direction: column; gap: 16px; }
 .gp-peek-status {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding-bottom: 10px; border-bottom: 1px solid var(--gp-line-soft);
 }
-.gp-peek-sec.is-focused { border-color: var(--gp-brand); }
+.gp-peek-head { display: flex; align-items: center; gap: 8px; }
+.gp-peek-head h3 { margin: 0; }
+.gp-peek-sec.is-focused { box-shadow: inset 3px 0 0 var(--gp-brand); padding-left: 10px; margin-left: -13px; }
 .gp-peek-attn li { flex-wrap: wrap; }
 .gp-peek-spendrow { align-items: center; }
 .gp-peek-rowacts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
-.gp-peek-quickacts { display: inline-flex; align-items: center; gap: 4px; }
 .gp-peek-meter { display: flex; flex-direction: column; gap: 6px; }
 .gp-figs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 560px) { .gp-figs-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Roadmap triage strip: gates stay expandable; Approvals and RAID link to Portfolio saved views. */
 .gp-strip-head-collapsed { display: inline-flex; align-items: center; gap: 8px; flex: none; }
-.gp-strip-navchips { display: inline-flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; }
+.gp-strip-navchips { display: inline-flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; }
 .gp-strip-navchip {
   all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
-  height: 24px; padding: 0 8px; border-radius: 999px; background: var(--gp-surface); border: 1px solid var(--gp-line);
+  height: 24px; padding: 0 8px; border-radius: 999px; background: transparent; border: 1px solid transparent;
   font-size: 12px; font-weight: 500; color: var(--gp-text2); transition: background 120ms, border-color 120ms, color 120ms;
 }
 .gp-strip-navchip .gp-tabcount { margin-left: 0; }
-.gp-strip-navchip:hover { background: var(--gp-hover); border-color: var(--colorNeutralStroke1Hover); color: var(--gp-text); }
+.gp-strip-navchip:hover { background: var(--gp-surface); border-color: var(--gp-line); color: var(--gp-text); }
 .gp-strip-navchip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-triage-toggle.fui-ToggleButton { font-weight: 500; border-radius: 6px; white-space: nowrap; }
 .gp-triage-toggle.fui-ToggleButton[aria-pressed="true"] {
   background: var(--gp-brand-soft); color: var(--gp-brand); border-color: color-mix(in srgb, var(--gp-brand) 30%, transparent);
 }
 .gp-gate-essence { margin: 0 0 10px; }
-.gp-ov-variance { margin: 0 0 8px; }
 .gp-kpi-value, .gp-kpi-sub, .gp-num, .gp-figs dd { font-variant-numeric: tabular-nums; }

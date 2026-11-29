@@ -5,7 +5,7 @@ import {
   Button, Dropdown, Input, Link, MessageBar, MessageBarBody, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular } from "@fluentui/react-icons";
+import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType
@@ -94,8 +94,8 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
 
   return (
     <div className="gp-shell-page" ref={pageRef}>
-      <div className="gp-page gp-page-wide gp-project-page">
-        <div className="gp-project-header-card">
+      <div className="gp-pageheader gp-pageheader-tabs">
+        <div className="gp-pageheader-inner">
           <div className="gp-project-topbar">
             <div className="gp-project-crumbs">
               <Tooltip content={`Back to ${backLabel}`} relationship="label">
@@ -143,18 +143,15 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
               {project.libraryUrl && (
                 <Button as="a" size="small" appearance="subtle" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />}>Files</Button>
               )}
-              {ctx.can("admin") && <Button size="small" icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit project</Button>}
+              {ctx.can("admin") && <Button appearance="subtle" size="small" icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)}>Edit project</Button>}
             </div>
           </div>
 
           <div className="gp-project-hero">
             <div className="gp-project-titleblock">
-              <div className="gp-project-titleline">
-                <h1 className="gp-page-title">{project.name}</h1>
-                <span className="gp-pill is-neutral">{PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"}</span>
-              </div>
+              <h1 className="gp-page-title">{project.name}</h1>
               <p className="gp-page-meta">
-                {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
+                {PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"} · {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"} · {RECORD_STATUS_LABEL[project.status ?? 0] ?? "No status"} · {project.progress ?? 0}%
                 {project.opening && !countsDown(programme.project, today) && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
                   : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
                 {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
@@ -177,7 +174,9 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
             <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
           </TabList>
         </div>
+      </div>
 
+      <div className="gp-page gp-page-wide gp-project-page">
         <SaveErrorBar ctx={ctx} />
 
         <div className="gp-project-tab">
@@ -262,25 +261,28 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
         );
       })()}
       <section className="gp-panel gp-panel-wide">
-        <header><PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle></header>
-        {(() => {
-          const sv = scheduleVariance(programme);
-          const floatText = sv.floatDays === undefined ? undefined
-            : sv.floatDays < 0 ? <span className="gp-rel is-overdue">{-sv.floatDays}d behind opening</span>
-            : sv.floatDays === 0 ? "0d buffer"
-            : `${sv.floatDays}d buffer`;
-          const baseText = sv.maxBaselineSlip === undefined ? undefined
-            : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind baseline</span>
-            : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead of baseline`
-            : "On baseline";
-          return (
-            <EssenceLine className="gp-ov-variance" items={[
-              { label: "Opening float", value: floatText },
-              { label: "Baseline", value: baseText },
-              { label: "Slipped phases", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
-            ]} />
-          );
-        })()}
+        <header className="gp-ov-phaseshead">
+          <PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle>
+          <span className="gp-spacer" />
+          {(() => {
+            const sv = scheduleVariance(programme);
+            const floatText = sv.floatDays === undefined ? undefined
+              : sv.floatDays < 0 ? <span className="gp-rel is-overdue">{-sv.floatDays}d behind opening</span>
+              : sv.floatDays === 0 ? "0d buffer"
+              : `${sv.floatDays}d buffer`;
+            const baseText = sv.maxBaselineSlip === undefined ? undefined
+              : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind baseline</span>
+              : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead of baseline`
+              : "On baseline";
+            return (
+              <EssenceLine className="gp-ov-variance" items={[
+                { label: "Opening float", value: floatText },
+                { label: "Baseline", value: baseText },
+                { label: "Slipped phases", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
+              ]} />
+            );
+          })()}
+        </header>
         <StageSteps ctx={ctx} programme={programme} />
       </section>
 
@@ -409,15 +411,16 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
           onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
           <span className="gp-flow-accent" aria-hidden="true" />
           <span className="gp-flow-top">
-            <span className="gp-flow-step">Phase {idx + 1}</span>
-            {pl.locked && <span className="gp-flow-tag is-locked">Locked</span>}
+            <span className="gp-flow-step">
+              Phase {idx + 1}
+              {pl.locked && <LockClosed12Regular className="gp-flow-lock" aria-label="Locked" />}
+            </span>
             {!pl.locked && isNow && <span className="gp-flow-tag is-now">Current</span>}
-            {!pl.locked && !isNow && done && <span className="gp-flow-tag is-done">Done</span>}
           </span>
           <span className="gp-flow-name">{pl.phase.name}</span>
           <span className="gp-flow-dates">
             {fmtRange(pl.forecastStart, pl.forecastEnd)}
-            {pl.slip > 0 && !a?.open && <span className="gp-phaserow-late"> · +{pl.slip}d</span>}
+            {pl.slip > 0 && !a?.open && <span className="gp-phaserow-late gp-nowrap"> · +{pl.slip}d</span>}
           </span>
           <span className="gp-flow-meta">{statusText}</span>
         </button>

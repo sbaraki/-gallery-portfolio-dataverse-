@@ -136,11 +136,15 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
           })()}
 
           {/* 3. Needs Attention (unified triage: conditional gate conditions, RAID alerts, pending approvals) */}
-          <section className={"gp-panel gp-peek-sec" + (focus === "raid" ? " is-focused" : "")} ref={triageRef} aria-label="Needs attention">
-            <header>
+          <section className={"gp-sec gp-sec-rule gp-peek-sec" + (focus === "raid" ? " is-focused" : "")} ref={triageRef} aria-label="Needs attention">
+            <div className="gp-peek-head">
               <h3>Needs attention</h3>
               <span className="gp-count">{attentionCount}</span>
-            </header>
+              <span className="gp-spacer" />
+              {isMember && (
+                <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setRaidEdit("new")}>RAID</Button>
+              )}
+            </div>
             {attentionCount === 0 ? (
               <p className="gp-muted">All clear — no open alerts, pending approvals, or gate conditions.</p>
             ) : (
@@ -199,17 +203,14 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
           </section>
 
           {/* 4. Budget strip + quick actions */}
-          <section className={"gp-panel gp-peek-sec" + (focus === "spending" ? " is-focused" : "")} ref={budgetRef} aria-label="Budget">
-            <header>
+          <section className={"gp-sec gp-sec-rule gp-peek-sec" + (focus === "spending" ? " is-focused" : "")} ref={budgetRef} aria-label="Budget">
+            <div className="gp-peek-head">
               <h3>Budget</h3>
               <span className="gp-spacer" />
               {isMember && (
-                <div className="gp-peek-quickacts">
-                  <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setExpEdit("new")}>Request</Button>
-                  <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setRaidEdit("new")}>RAID</Button>
-                </div>
+                <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setExpEdit("new")}>Request</Button>
               )}
-            </header>
+            </div>
             <div className="gp-peek-meter">
               <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
               {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}

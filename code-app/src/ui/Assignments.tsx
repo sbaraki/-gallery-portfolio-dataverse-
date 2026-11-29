@@ -176,6 +176,7 @@ export function AssignmentsTab({
             {STATUS_TABS.map((t) => (
               <Tab key={t} value={t}>{VIEW_LABEL[t as StatusTab]} <span className="gp-tabcount">{counts[t as keyof typeof counts]}</span></Tab>
             ))}
+            {isAdmin && <span className="gp-tab-sep" aria-hidden="true" />}
             {isAdmin && (
               <Tab value="needs-approval">
                 Needs approval <span className={"gp-tabcount" + (needsApprovalAll.length ? " is-due" : "")}>{needsApprovalAll.length}</span>

@@ -184,9 +184,8 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                         ) : null}
                       </span>
                       <span className="gp-spend-name">{e.name}</span>
-                      {e.assignee && <span className="gp-assignee">{e.assignee}</span>}
                     </span>
-                    <span className="gp-cell-sub gp-spend-sub">{[e.vendor, n ? plural(n, "expense") : undefined].filter(Boolean).join(" \u00b7 ") || "\u00a0"}</span>
+                    <span className="gp-cell-sub gp-spend-sub">{[e.vendor, e.assignee, n ? plural(n, "expense") : undefined].filter(Boolean).join(" \u00b7 ") || "\u00a0"}</span>
                   </TableCell>
                   <TableCell>{category(e) || "\u2014"}</TableCell>
                   <TableCell className="gp-num">

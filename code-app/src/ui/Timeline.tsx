@@ -564,35 +564,33 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
             <div className="gp-project-cell-body">
-              {/* Name, with its gallery quiet at the right; the line under it says only what the project waits on. */}
+              {/* Name, with its gallery quiet at the right; the line under it says what the project waits on beside quiet signals. */}
               <button className="gp-namebtn" onClick={() => onSelect({ type: "project-peek", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
                 <span className="gp-gal-line">
                   <span className="gp-gal-name">{pr.name}</span>
                   <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
                 </span>
-                <span className={"gp-gal-sub" + (p.currentGate?.assessment ? " is-" + p.currentGate.assessment.state : "")}>
+              </button>
+              <div className="gp-project-subrow">
+                <button type="button" className={"gp-gal-sub-btn gp-gal-sub" + (p.currentGate?.assessment ? " is-" + p.currentGate.assessment.state : "")}
+                  onClick={() => onSelect({ type: "project-peek", id: pr.id })}>
                   {p.currentGate?.assessment && <GateMark state={p.currentGate.assessment.state} readiness={p.currentGate.assessment.readiness} size={12} />}
                   <span className="gp-gal-subtext">{waitingText(p, today)}</span>
-                  {p.currentGate?.assessment && p.currentGate.assessment.total > 0 && (
-                    <span className={"gp-gal-readiness is-" + p.currentGate.assessment.state}>
-                      {p.currentGate.assessment.met + p.currentGate.assessment.waived}/{p.currentGate.assessment.total}
-                    </span>
-                  )}
-                </span>
-              </button>
-              {signals.length > 0 && (
-                <span className="gp-row-signals">
-                  {signals.map((sig) => (
-                    <button key={sig.kind} type="button"
-                      className={"gp-row-signal is-" + sig.tone}
-                      aria-label={sig.ariaLabel}
-                      title={sig.ariaLabel}
-                      onClick={() => onSelect({ type: "project-peek", id: pr.id, focus: sig.focus })}>
-                      {sig.label}
-                    </button>
-                  ))}
-                </span>
-              )}
+                </button>
+                {signals.length > 0 && (
+                  <span className="gp-row-signals">
+                    {signals.map((sig) => (
+                      <button key={sig.kind} type="button"
+                        className={"gp-row-signal is-" + sig.tone}
+                        aria-label={sig.ariaLabel}
+                        title={sig.ariaLabel}
+                        onClick={() => onSelect({ type: "project-peek", id: pr.id, focus: sig.focus })}>
+                        {sig.label}
+                      </button>
+                    ))}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
@@ -621,7 +619,8 @@ function waitingText(p: Programme, today: ISODay): string {
   const cg = p.currentGate;
   if (cg?.gate) {
     const a = cg.assessment!;
-    return `${a.state === "hold" ? "On hold at" : "Next:"} ${gateTitle(cg.gate)} · ${gateTiming(cg, today, p)!.short}`;
+    const name = gateTitle(cg.gate).replace(/\s+gate$/i, "");
+    return `${a.state === "hold" ? "On hold · " : ""}${name} · ${gateTiming(cg, today, p)!.short}`;
   }
   const pr = p.project;
   if (pr.opening && pr.opening <= today && (!pr.closing || pr.closing >= today)) return "Open to public";

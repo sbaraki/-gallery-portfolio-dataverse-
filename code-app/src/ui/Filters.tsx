@@ -35,6 +35,7 @@ export function Filters({ data, filter, onChange, triage }: {
       {pick("Project", "All projects", opts.projects, filter.project, (project) => onChange({ ...filter, project }))}
       {triage && (
         <>
+          <span className="gp-filter-sep" aria-hidden="true" />
           <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle"
             checked={!!filter.mine}
             onClick={() => onChange({ ...filter, mine: filter.mine ? undefined : true })}>

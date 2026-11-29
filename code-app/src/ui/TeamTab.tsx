@@ -49,7 +49,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
           {team.map((m) => (
             <TableRow key={m.id}>
               <TableCell>
-                <span className="gp-cell-main">{m.name}{isMe(m, ctx.me) && <span className="gp-assignee">You</span>}</span>
+                <span className="gp-cell-main">{m.name}{isMe(m, ctx.me) && <span className="gp-pill is-info gp-ml">You</span>}</span>
                 {!m.userId && <span className="gp-cell-sub">Not linked</span>}
               </TableCell>
               {admin && (

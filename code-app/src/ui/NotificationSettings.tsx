@@ -18,16 +18,14 @@ export function NotificationSettings({ ctx }: { ctx: Ctx }) {
     if (out.patches.length || out.creates.length) ctx.apply(url ? "App address for assignment emails" : "No app address for assignment emails", out, "admin");
   };
   return (
-    <>
-      <h2 className="gp-page-sub gp-settings-section" id="assignment-emails">Assignment emails</h2>
-      <section className="gp-panel" aria-labelledby="assignment-emails">
-        {!admin ? (
+    <section className="gp-panel" aria-labelledby="assignment-emails">
+      <header><h2 id="assignment-emails">Assignment emails</h2></header>
+      {!admin ? (
           <p className="gp-settings-line"><span className="gp-muted">The app's address</span> {saved || "Not set — assignment emails have no button"}</p>
         ) : (
           <AppAddress saved={saved} error={error} onSave={store} />
         )}
-      </section>
-    </>
+    </section>
   );
 }
 
