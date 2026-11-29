@@ -195,7 +195,7 @@ interface Props {
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
 /** Consolidated high-density row heights that still preserve milestone labels and gate details (keep in step with styles.css). */
-const ROW_H: Record<Row["kind"], number> = { location: 28, phase: 38, run: 32, milestone: 28, project: 42 };
+const ROW_H: Record<Row["kind"], number> = { location: 28, phase: 38, run: 32, milestone: 28, project: 44 };
 const rowHeight = (r: Row) => ROW_H[r.kind];
 
 export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {

@@ -438,18 +438,19 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-run-swatch { width: 14px; height: 10px; border-radius: 5px; background: var(--gp-run); flex: none; display: inline-block; }
 /* lane (gallery summary) */
 .gp-lane { position: absolute; inset: 0; }
-.gp-lane .gp-seg { position: absolute; top: 23px; height: 7px; border-radius: 3.5px; }
+.gp-lane .gp-seg { position: absolute; top: 25px; height: 8px; border-radius: 4px; }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
-.gp-seg-run { top: 16px; height: 20px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center;
-  background: var(--gp-run); color: var(--gp-on-solid); box-shadow: 0 1px 2px color-mix(in srgb, var(--gp-run) 45%, transparent); }
+.gp-seg-run { top: 17px; height: 24px; border-radius: 12px; box-sizing: border-box; display: flex; align-items: center;
+  background: var(--gp-run); color: var(--gp-on-solid);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 55%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
  * (.gp-mile/.gp-gatebtn are position:absolute already; ::after offsets from them.) */
 .gp-mile::after, .gp-gatebtn::after { content: ""; position: absolute; inset: -7px -4px; }
 .gp-mile::after { inset: -8px -5px; }
 .gp-mile {
-  all: unset; cursor: pointer; position: absolute; top: 21px; width: 10px; height: 10px;
+  all: unset; cursor: pointer; position: absolute; top: 24px; width: 10px; height: 10px;
   transform: translateX(-50%) rotate(45deg); background: var(--gp-run); border-radius: 1px;
   box-shadow: 0 0 0 1.5px var(--gp-surface); z-index: 2; box-sizing: border-box;
 }
@@ -481,7 +482,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) 60%, transparent); }
 :is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-late { background: var(--ph); box-shadow: 0 0 0 1px var(--gp-surface), 0 0 0 2.5px var(--gp-bad); }
 /* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
-.gp-overrun.is-lane { top: 26px; }
+.gp-overrun.is-lane { top: 29px; }
 .gp-overrun.is-bar { top: 11px; }
 .gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
 .gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
@@ -528,7 +529,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gatelabel.is-overdue, .gp-gatelabel.is-hold, .gp-gatelabel.is-failed { color: var(--gp-bad); }
 .gp-gatelabel.is-passed, .gp-gatelabel.is-passed b { font-weight: 400; color: var(--gp-muted); }
 .gp-row-project .gp-gatelabel { top: 2px; transform: none; font-size: 11.5px; line-height: 14px; }
-.gp-row-project .gp-gatebtn { top: 26px; }
+.gp-row-project .gp-gatebtn { top: 29px; }
 
 /* run + projects */
 /* The public run: taller than a phase bar, a solid violet pill with the name in white and a soft lift, so it is the
@@ -1137,7 +1138,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-drawing, .gp-drawing * { cursor: crosshair !important; user-select: none; }
 /* The run on a collapsed project carries the project's name, sticky at the left viewport edge when bar starts off-screen. */
 .gp-seg-run { overflow: clip; display: flex; align-items: center; }
-.gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 11.5px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
 .gp-mslabel-who { color: var(--gp-text2); font-weight: 500; }
 .gp-row-project.is-gal-group-start > .gp-cell,
