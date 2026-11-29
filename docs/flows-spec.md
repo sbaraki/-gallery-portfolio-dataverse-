@@ -17,7 +17,7 @@ definition back into the file), and releases with the solution.
 |---|---|
 | Trigger | Dataverse · *When a row is added* · table `muse_expenses` · scope Organization · filter: `muse_expensestatus eq 100000000 (Submitted)` — every new request is Submitted |
 | Read | Dataverse *List rows* `muse_settings`: `spending.pmEmail` (the PM the notice goes to) and `notifications.appUrl` (the button); Dataverse *Get a row* `muse_projects` for the project's name |
-| Send | Outlook *Send an email (V2)*, as the flow's connection owner: subject `New spending request - <project> - <title>` (prefix `[DEV] ` when `muse_ApprovalMailTag` is `DEV`), body in the app's words: what was asked, the amount, the owner, and a button that opens the Portfolio approvals queue |
+| Send | Outlook *Send an email (V2)*, as the flow's connection owner: subject `New spending request - <project> - <title>` (prefix `[DEV] ` when `muse_ApprovalMailTag` is `DEV`), body in the app's words: what was asked, the amount, the owner, and a button that opens Needs approval in Portfolio (`#/portfolio/assignments?view=needs-approval`) |
 | Keep quiet | No `spending.pmEmail` set: stop quietly — the request is in the queue either way |
 
 **Connections (connection references in the solution):** `muse_dataverse` and `muse_office365outlook` (the owner's

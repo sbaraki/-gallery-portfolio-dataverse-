@@ -1,7 +1,7 @@
 # Build plan — "Three Doors" (navigation and work-list distillation)
 
-The next release of the Exhibitions Roadmap code app. Status: **planned, not started** — this is the
-vetted build plan; each phase lands only with `npm run check` green.
+The next release of the Exhibitions Roadmap code app. Status: **implemented** — all five phases
+(A–E) landed on `main` with `npm run check` green.
 
 ## Goal
 

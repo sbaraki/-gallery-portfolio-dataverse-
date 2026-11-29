@@ -14,7 +14,7 @@ Merge the strongest parts of exhibition-pmo (the model-driven app on `ram_`, ret
 | Roles (v1) | Admin (schedule, gates, money, assignments) and Member (their projects' work), from Dataverse security roles granted through two Entra groups; projects carry a team (`muse_projectmember`). See [security.md](security.md). |
 
 Delivered: the roadmap slice (stage-gate rules + roadmap UI); the project page (RAID log, spending with the approval
-route, health) and the portfolio screen (rollups, approvals queue, RAID alerts). Spending approvals: one admin decision
+route, health) and the portfolio screen (rollups on Overview; unified work list and admin saved views on Assignments), plus Settings as a top-level destination. Spending approvals: one admin decision
 per request, the decision logged (who/when), then the team logs expenses against the approved request. Descriptive UI
 copy is minimal on purpose and added back deliberately. Delivered since: security-role-driven
 Admin/Member with project teams, conflict-safe saves for many users ([security.md](security.md)). Since: assignee

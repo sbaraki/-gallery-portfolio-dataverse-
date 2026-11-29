@@ -17,7 +17,7 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | `src/dataverse.ts` | Dataverse adapter: reads the 12 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
 | `src/data/sources.ts` | Picks the source: inside the Power Apps player → live Dataverse; opened directly → the seeded sample (`src/data/sample-portfolio.json`, generated from `data/seed.json`) with edits kept in this browser. `?source=dataverse` / `?source=sample` override. |
 | `src/data/store.ts` | State, optimistic writes through the adapter, roll-back on failure, undo. |
-| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio[/assignments]`, `#/settings`, with a record open over either screen as `?project=<id>[&tab=plan\|raid\|spending\|team]`, `?gate=`, `?phase=`, `?gallery=`; old `#/project/<id>` links still open), `RoadmapScreen` (timeline, decisions strip), `Records.tsx` (the record modal: project, gate, phase, gallery; Back trail; decision dialog), `ProjectScreen` (the project's body and tabs), `PortfolioScreen` + `Assignments.tsx`, `forms.tsx` (RAID, request and expense forms; approval dialogs), `Modal.tsx` (the record and form modal shells), `InlineEdit.tsx` (typing in place), styles. |
+| `src/ui/` | Shell and routes (`App.tsx`, `route.ts`: `#/`, `#/portfolio[/assignments[?view=needs-approval\|raid-alerts]]`, `#/settings`, with a record open over either screen as `?project=<id>[&tab=plan\|raid\|spending\|team]`, `?gate=`, `?phase=`, `?gallery=`; old `#/project/<id>` links still open), `RoadmapScreen` (timeline, upcoming gates strip with Portfolio chips), `Records.tsx` (the record modal: project, gate, phase, gallery; Back trail; decision dialog), `ProjectScreen` (the project's body and tabs), `PortfolioScreen` + `Assignments.tsx`, `forms.tsx` (RAID, request and expense forms; approval dialogs), `Modal.tsx` (the record and form modal shells), `InlineEdit.tsx` (typing in place), styles. |
 
 ## Commands
 
@@ -38,7 +38,7 @@ The purple Power Apps header (the player toolbar above the app) is shown, so peo
 is a Power Apps app: `power.config.json` carries `appSettings.showHeader: true`, and `npm run push` (`pa app push`)
 publishes it with the app — `pa app push` is the only publish path that applies `appSettings`
 (legacy `pac code push` doesn't). That bar names the app and the signed-in person, so the app's own header below it
-carries only the museum mark, Roadmap / Portfolio, the DEV tag, an Admin badge for admins and Settings. To hide the
+carries only the museum mark, the three primary tabs (**Roadmap** / **Portfolio** / **Settings**), the DEV tag, an Admin badge for admins, and the refresh action (with save status in its tooltip and an sr-only live region). To hide the
 bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide it for everyone, set
 `showHeader` back to `false` (or `npx -y @microsoft/power-apps-cli app set-setting --show-header false`) and push.
 `npx -y @microsoft/power-apps-cli app get-settings` reviews the saved settings.
@@ -85,26 +85,13 @@ bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide 
   list with counts; draft the EO email / approve with the EO's approval attached / return with a note; the expense grid
   per approved request; new and edit requests). The Overview also lists every
   phase beside the gate that closes it, each one click from its own modal.
-- **Portfolio** (`#/portfolio`): **Overview** — the rollups (money, health, approvals, RAID alerts, projects and sites
-  tables) — and **Assignments** (`#/portfolio/assignments`): everyone's work across current projects in one list (gate
-  decisions for their approver, requirements with their checklist progress, milestones, RAID items, spending requests),
-  with the work that leads to a gate indented under it. Tabs: To do / Overdue / Waiting (requests with their approver) /
-  Done; filtered by person (people, then approvers) and kind; a row opens the record, a RAID item or request opens
-  itself (`&item=<id>`). Rules: `src/domain/assignments.ts`.
+- **Portfolio** (`#/portfolio`): **Overview** — totals (committed of budget, awaiting approval linking to Needs approval, gate decisions in 30 days linking to Roadmap, next opening linking to the project), then **projects** first (opening, money, and health; every column sorts) and **sites/galleries** second — and **Assignments** (`#/portfolio/assignments`): everyone's work across current projects in one list (gate decisions for their approver, requirements with their checklist progress, milestones, RAID items, spending requests), with work that leads to a gate indented under it. Saved-view tabs: To do / Overdue / Waiting / Done, plus admin **Needs approval** (`?view=needs-approval`, with inline Draft EO email / Approve / Return actions and over-budget cues) and **RAID alerts** (`?view=raid-alerts`), both reading the unfiltered portfolio so a roadmap filter never hides waiting work. Filter popover (Who, Kind) produces removable filter chips beside the inline Find box; a row opens the record, a RAID item or request opens its panel or form. Rules: `src/domain/assignments.ts`.
 - **Timeline axis** (Roadmap): three rows at every zoom — fiscal quarters (fiscal year April 1 – March 31, e.g.
   "Q3 · FY 2026-27"), then months with their year (day, month zoom) or calendar years (quarter, year zoom), then days,
   weeks, or months. Labels use the fullest wording that fits, stay pinned while you scroll, and give the full range on
   hover; April 1 draws a dashed fiscal-year line, and weekends are shaded at day and month zoom. Rules: `buildAxis`
   in `src/domain/roadmap.ts`.
-- **Portfolio** (`#/portfolio`): totals (committed of budget, awaiting approval, gate decisions in 30 days, RAID alerts,
-  next opening), then **projects** first (opening, money, RAID and health; every column sorts), **galleries** second (next gate and
-  stage, opening, budget, RAID, health; every column sorts), and one full-width panel with an Approvals tab and a RAID tab —
-  tables with the same columns as a project's Spending and RAID tabs, plus the project (Approvals keeps its actions).
-- **Settings → Key dates** (same page): closures, holidays and special days — a name, a type and a day or span.
-  They appear as shaded bands down the roadmap timeline with a strip on the axis (hover for the name); admins add,
-  edit and delete them. An environment whose schema predates `muse_keydate` still loads, without key dates.
-- **Settings → Sites & galleries** (gear in the header, `#/settings`; `#/setup` still works): every site with its galleries and the projects in each. Admins add, rename and
-  delete sites (code, roadmap colour) and galleries, and start a project in a gallery.
+- **Settings** (`#/settings`, top-level tab; `#/setup` still works): **Sites & galleries**, **Key dates** (closures, holidays and special days — shaded bands down the roadmap timeline; an environment whose schema predates `muse_keydate` still loads), **Plan templates**, **Approvals & email**, and **Data health** (admin only, badged on the Settings tab when checks need attention).
 - **New project** (Roadmap, Portfolio, Settings; admins): name, gallery, kind, start, opening, closing,
   budget and gate forum; the phase plan is drafted live (back from the opening with a few days in hand, fitted to the start when
   given; deinstall after closing) and can be adjusted row by row before **Create project** writes the project, its

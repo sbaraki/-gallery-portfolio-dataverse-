@@ -94,12 +94,34 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(/Decisions/.test(gateText), "gate inspector shows the decision trail");
     check(/Edit gate/.test(gateText), "gate inspector offers its actions");
 
-    // 4. Portfolio and Assignments top-level tabs render over the same data.
-    await page.goto(`${BASE}/#/?`, { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: "Portfolio" }).click();
+    // 4. Three Doors navigation (Roadmap | Portfolio | Settings), personal badge, page tabs, saved views, filters, and deep links.
+    await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    const navTabs = page.locator("header .gp-nav [role=tab]");
+    check((await navTabs.count()) === 3, "top nav has exactly three tabs (Roadmap | Portfolio | Settings)");
+    const navLabels = await navTabs.allInnerTexts();
+    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio") && navLabels[2].startsWith("Settings"),
+      `top nav labels match Three Doors (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
+    check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
+    check((await navTabs.nth(1).locator(".gp-tabcount").count()) === 0, "Portfolio badge is hidden when signed-in user has 0 open assignments");
+
+    // Personal Portfolio badge counts only the signed-in user's open assignments (Avery Chen has 3 in sample data).
+    await page.goto(`${BASE}/?user=Avery%20Chen#/`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check((await page.locator("header .gp-nav [role=tab]").nth(1).locator(".gp-tabcount").first().innerText()).trim() === "3",
+      "Portfolio badge shows viewer's own open assignments (3 for Avery Chen)");
+
+    // Return to default user and open Portfolio via top tab.
+    await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
-    await page.waitForLoadState("networkidle");
+    const portfolioTabs = page.getByRole("tablist", { name: "Portfolio sections" });
+    await portfolioTabs.waitFor({ state: "visible", timeout: 10000 });
     check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
+    check((await portfolioTabs.getByRole("tab", { name: "Overview" }).isVisible()) && (await portfolioTabs.getByRole("tab", { name: "Assignments" }).isVisible()),
+      "Portfolio page header shows Overview and Assignments tabs");
+
     // 4b. CSV export on Portfolio produces a non-empty download.
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 10000 }),
@@ -109,10 +131,58 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     const csvText = csvPath ? readFileSync(csvPath, "utf8") : "";
     check(download.suggestedFilename().endsWith(".csv") && csvText.includes("Project,Site,Gallery"),
       `portfolio CSV export downloads non-empty CSV (${download.suggestedFilename()})`);
-    await page.getByRole("tab", { name: /Assignments/ }).click();
-    await page.waitForURL(/#\/portfolio\/assignments/, { timeout: 10000 });
-    await page.getByRole("table", { name: "Assignments" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("table", { name: "Assignments" }).isVisible(), "assignments screen renders from top nav");
+
+    // 4c. KPI tile "To approve" navigates to Needs approval saved view with focus managed and quick actions present.
+    await page.getByRole("button", { name: /To approve/ }).click();
+    await page.waitForURL(/#\/portfolio\/assignments\?view=needs-approval/, { timeout: 10000 });
+    const needsTable = page.getByRole("table", { name: "Assignments — Needs approval" });
+    await needsTable.waitFor({ state: "visible", timeout: 10000 });
+    check((await needsTable.locator("tbody tr").count()) > 0, "Needs approval saved view renders pending request rows");
+    check((await needsTable.getByRole("button", { name: /^(Draft EO email|Approve)$/ }).count()) > 0, "Needs approval rows expose inline quick actions");
+    check(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.getAttribute("role") === "tab"),
+      "cross-screen KPI navigation moves focus to the selected saved-view tab");
+
+    // 4d. Switch to RAID alerts and To do saved views, plus Filter popover and removable chips.
+    await page.getByRole("tab", { name: /RAID alerts/ }).click();
+    await page.waitForURL(/#\/portfolio\/assignments\?view=raid-alerts/, { timeout: 10000 });
+    const raidTable = page.getByRole("table", { name: "Assignments — RAID alerts" });
+    await raidTable.waitFor({ state: "visible", timeout: 10000 });
+    check((await raidTable.locator("tbody tr").count()) > 0, "RAID alerts saved view renders alert rows");
+
+    await page.getByRole("tab", { name: /To do/ }).click();
+    await page.getByRole("table", { name: "Assignments — To do" }).waitFor({ state: "visible", timeout: 10000 });
+    await page.getByRole("button", { name: /^Filter/ }).click();
+    await page.getByLabel("Who").click();
+    await page.getByRole("option", { name: "Avery Chen" }).click();
+    await page.keyboard.press("Escape");
+    const removeWhoChip = page.getByRole("button", { name: "Remove filter: Who = Avery Chen" });
+    check(await removeWhoChip.isVisible(), "Filter popover produces a removable labelled Who chip");
+    await removeWhoChip.click();
+    check((await removeWhoChip.count()) === 0, "clicking the filter chip removes the Who filter");
+
+    // 4e. Mobile 390px: Portfolio Assignments saved-view tabs stay inside viewport without page-level horizontal overflow.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot(page, "assignments-390");
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      "Assignments view tabs fit 390px viewport without horizontal page overflow");
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // 4f. Roadmap triage chip navigates to Needs approval and manages focus.
+    await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    await page.locator(".gp-strip-navchip", { hasText: "Approvals" }).click();
+    await page.waitForURL(/#\/portfolio\/assignments\?view=needs-approval/, { timeout: 10000 });
+    await page.getByRole("table", { name: "Assignments — Needs approval" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.getAttribute("role") === "tab"),
+      "Roadmap Approvals chip navigates and moves focus to the saved-view tab");
+
+    // 4g. Deep links (?view=assignments and #/portfolio/assignments?mine=1) still land cleanly.
+    await page.goto(`${BASE}/?view=assignments`, { waitUntil: "networkidle" });
+    await page.getByRole("table", { name: /Assignments — / }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("table", { name: /Assignments — / }).isVisible(), "?view=assignments deep link lands on Assignments");
+    await page.goto(`${BASE}/#/portfolio/assignments?mine=1`, { waitUntil: "networkidle" });
+    check(await page.getByRole("button", { name: /Remove filter: Who = Me/ }).isVisible(),
+      "#/portfolio/assignments?mine=1 deep link activates the Me filter chip");
 
     // 5. The expense log grid: an approved request auto-expands inline in Spending (sample data: ex-408m-case).
     await page.goto(`${BASE}/?project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
@@ -157,6 +227,10 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "roadmap-390");
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Member role hides admin-only saved views in Assignments.
+    await page.goto(`${BASE}/?role=member#/portfolio/assignments`, { waitUntil: "networkidle" });
+    await page.getByRole("table", { name: /Assignments — / }).waitFor({ timeout: 15000 });
+    check((await page.getByRole("tab", { name: /Needs approval|RAID alerts/ }).count()) === 0, "member view hides admin saved views in Assignments");
     // Assigned project (prj-408 for Sana Iqbal): RAID editing is available.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
     await page.getByRole("table", { name: "RAID log" }).waitFor({ timeout: 15000 });
