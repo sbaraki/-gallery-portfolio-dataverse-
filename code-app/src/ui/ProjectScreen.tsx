@@ -5,7 +5,7 @@ import {
   Button, Dropdown, Input, Link, MessageBar, MessageBarBody, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular, LockClosed12Regular } from "@fluentui/react-icons";
+import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit20Regular, Folder20Regular, GanttChart20Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
@@ -28,7 +28,7 @@ import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid }
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
-import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
@@ -237,38 +237,12 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
 }) {
   const { today } = ctx;
   const b = view.budget;
-  const cg = programme.currentGate;
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
   const openConditions = openGateConditions(programme);
   const attnTotal = alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
   return (
     <div className="gp-cards gp-cards-ov">
-      {cg?.gate && cg.assessment && (() => {
-        const a = cg.assessment!;
-        const t = gateTiming(cg, today, programme)!;
-        const name = gateName(cg.gate!);
-        const sub = [
-          name.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? "" : cg.phase.name,
-          t.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date, true)}` : "",
-        ].filter(Boolean).join(" · ");
-        return (
-          <button className={"gp-stagebar gp-panel-wide is-" + a.state} onClick={() => ctx.open({ type: "gate", id: cg.gate!.id })}>
-            <GateMark state={a.state} readiness={a.readiness} size={22} />
-            <span className="gp-stagebar-main">
-              <span className="gp-stagebar-gate">Next: <b>{name}</b> <span className={"gp-rel is-" + a.state}>{t.phrase}</span></span>
-              {sub && <span className="gp-stagebar-sub">{sub}</span>}
-            </span>
-            <span className="gp-stagebar-progress">
-              {a.total ? <>
-                <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
-                <span>{a.met + a.waived} of {a.total} complete</span>
-              </> : <span>{GATE_STATE_LABEL[a.state]}</span>}
-            </span>
-            <span className="gp-stagebar-link"><span className="gp-sr-only">Open gate</span><ChevronRight20Regular aria-hidden="true" /></span>
-          </button>
-        );
-      })()}
       <section className="gp-panel-bare gp-panel-wide">
         <header className="gp-ov-phaseshead">
           <PanelTitle level={2} onClick={() => setTab("plan")}>Phases</PanelTitle>

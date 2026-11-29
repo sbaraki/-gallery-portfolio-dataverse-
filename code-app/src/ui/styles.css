@@ -1077,7 +1077,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 
 .gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
 .gp-ms-check { flex: 1 1 0%; min-width: 0; }
-.gp-ms-check.fui-Checkbox { width: 100%; }
+.gp-ms-check.fui-Checkbox { display: flex; flex: 1 1 0%; min-width: 0; width: 100%; }
 .gp-ms-date { flex: none; min-width: 64px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-ms-date.is-late { color: var(--gp-bad); font-weight: 600; }
 .gp-ms-ro { display: inline-flex; align-items: center; gap: 8px; padding-left: 6px; font-size: 14px; color: var(--gp-text); }
@@ -1647,8 +1647,13 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 
 /* Shared LiveGrid spreadsheet styles (RAID, Key Dates, Schedule Grid, Spending quick-add). */
 .gp-lg-wrap { overflow-x: auto; }
-.gp-lg-table { width: 100%; min-width: 820px; table-layout: auto; }
-.gp-lg-table th:first-child { min-width: 180px; }
+.gp-table.gp-lg-table.fui-Table { width: 100%; min-width: 820px; table-layout: auto; }
+.gp-lg-table th:first-child, .gp-lg-table td:first-child { min-width: 190px; }
+.gp-lg-table .gp-col-date { width: 96px; }
+.gp-lg-table .gp-col-xs { width: 70px; }
+.gp-lg-table .gp-col-s { width: 96px; }
+.gp-lg-table .gp-col-gate { width: 210px; }
+.gp-lg-table .gp-lg-actions { width: 68px; }
 .gp-lg-table .fui-TableCell { vertical-align: middle; }
 .gp-lg-table .gp-cell-main { min-width: 0; }
 .gp-lg-input.fui-Input { width: 100%; min-width: 0; }
@@ -1810,12 +1815,10 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
   padding: 11px 14px; border-radius: 10px;
   background: color-mix(in srgb, var(--gp-run) 9%, var(--gp-surface));
   border: 1px solid color-mix(in srgb, var(--gp-run) 38%, transparent);
-  box-shadow: inset 4px 0 0 var(--gp-run);
 }
 .gp-flow-runbanner.is-risk {
   background: var(--gp-bad-bg);
   border-color: var(--colorStatusDangerBorder1);
-  box-shadow: inset 4px 0 0 var(--gp-bad);
 }
 .gp-flow-runmark {
   width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); flex: none;
