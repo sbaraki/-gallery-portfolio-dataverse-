@@ -1163,15 +1163,22 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-table-flat .gp-col-gate { width: 230px; } /* room for the gate's name and when, unclipped */
 .gp-table-flat.gp-table-proj { table-layout: auto; }
 .gp-table-flat.gp-table-proj th:first-child { min-width: 210px; }
-.gp-table-flat.gp-table-proj .fui-TableCell { height: auto; padding-block: 9px; }
+.gp-table-flat.gp-table-proj .gp-col-gate { width: 250px; }
+.gp-table-flat.gp-table-proj .gp-col-spend { min-width: 220px; width: 250px; }
+.gp-table-flat.gp-table-proj .gp-col-health { min-width: 165px; }
+.gp-table-flat.gp-table-proj .fui-TableCell { height: auto; padding-block: 10px; white-space: normal; }
+.gp-proj-row.is-health-off > td { background: color-mix(in srgb, var(--gp-bad) 4.5%, var(--gp-surface)); }
 .gp-proj-row.is-health-off > td:first-child { box-shadow: inset 3px 0 0 var(--gp-bad); }
+.gp-proj-row.is-health-risk > td { background: color-mix(in srgb, var(--gp-warn) 4%, var(--gp-surface)); }
 .gp-proj-row.is-health-risk > td:first-child { box-shadow: inset 3px 0 0 var(--gp-warn-strong); }
 .gp-proj-row.is-health-ok > td:first-child { box-shadow: inset 3px 0 0 var(--gp-ok); }
+.gp-proj-row.is-health-done > td { background: color-mix(in srgb, var(--gp-canvas) 65%, var(--gp-surface)); }
 .gp-proj-row.is-health-done > td:first-child { box-shadow: inset 3px 0 0 var(--gp-done); }
-.gp-proj-meter { margin-top: 4px; width: 76px; margin-left: auto; }
-.gp-proj-meter .gp-meter { height: 4px; }
-.gp-proj-health { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.gp-proj-why { font-size: 11px; line-height: 14px; color: var(--gp-muted); }
+.gp-proj-spend { display: flex; flex-direction: column; gap: 4px; min-width: 190px; }
+.gp-proj-spendtop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gp-proj-spendsub { font-size: 11px; line-height: 14px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
+.gp-proj-health { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.gp-proj-why { font-size: 11px; line-height: 14px; color: var(--gp-text2); }
 .gp-proj-pulse { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gp-table-flat .fui-TableCell { overflow: hidden; text-overflow: ellipsis; }
 .gp-table-flat .gp-cell-main { display: block; overflow: hidden; text-overflow: ellipsis; }

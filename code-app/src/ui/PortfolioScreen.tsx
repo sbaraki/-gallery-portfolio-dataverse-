@@ -196,13 +196,9 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
           <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
             <TableHeader><TableRow>
               {head("name", "Project")}
-              {head("gate", "Upcoming gate", "gp-col-gate gp-wide-only")}
-              {head("opening", "Opens", "gp-col-m")}
-              {head("budget", "Budget", "gp-col-s gp-num")}
-              {head("committed", "Committed", "gp-col-s gp-num")}
-              {head("spent", "Spent", "gp-col-s gp-num")}
-              {head("remaining", "Remaining", "gp-col-s gp-num")}
-              {head("health", "Health", "gp-col-s")}
+              {head("gate", "Stage & gate", "gp-col-gate")}
+              {head("budget", "Budget & spending", "gp-col-spend")}
+              {head("health", "Health & attention", "gp-col-health")}
             </TableRow></TableHeader>
             <TableBody>
               {projectPage.shown.map((v) => {
@@ -212,36 +208,57 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
                 const commPct = b.budget > 0 ? Math.min(100, (b.committed / b.budget) * 100) : 0;
                 const inAppPct = b.budget > 0 ? Math.min(100 - commPct, (b.inApproval / b.budget) * 100) : 0;
                 const spentPct = b.budget > 0 ? Math.min(100, (b.spent / b.budget) * 100) : 0;
-                const why = [
-                  v.schedule === "off" || v.schedule === "risk" ? "Schedule" : undefined,
-                  b.health === "off" || b.health === "risk" ? "Budget" : undefined,
-                  v.counts.alerts > 0 ? `${v.counts.alerts} RAID` : undefined,
+                const site = siteOf(pr.galleryId);
+                const gal = shortName(galleryOf(pr.galleryId));
+                const place = [site, gal].filter(Boolean).join(" · ") || "—";
+                const drivers = [
+                  v.schedule === "off" || v.schedule === "risk" ? "Schedule behind" : undefined,
+                  b.health === "off" || b.health === "risk" ? "Over budget" : undefined,
+                  v.counts.alerts > 0 ? `${v.counts.alerts} RAID ${v.counts.alerts === 1 ? "alert" : "alerts"}` : undefined,
+                  b.inApproval > 0 ? `${money(b.inApproval)} pending` : undefined,
                 ].filter(Boolean).join(" · ");
+                const cg = v.programme.currentGate;
+                const cga = cg?.assessment;
+                const gateSub = cg?.gate && cga
+                  ? [
+                      cg.phase.name,
+                      cga.total ? `${cga.met + cga.waived}/${cga.total} deliverables` : undefined,
+                    ].filter(Boolean).join(" · ")
+                  : "Ready for opening";
                 return (
                   <TableRow key={pr.id} className={`gp-row-link gp-proj-row is-health-${h}`} tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
                     <TableCell>
                       <span className="gp-cell-main">{pr.name}</span>
-                      {/* Narrower, the gate column folds in here, in place of the gallery. */}
-                      <span className="gp-cell-sub gp-wide-only">{shortName(galleryOf(pr.galleryId)) || "—"}</span>
-                      <span className="gp-cell-sub gp-narrow-only"><GateCell plan={v.programme.currentGate} programme={v.programme} today={ctx.today} /></span>
+                      <span className="gp-cell-sub">{place}</span>
                     </TableCell>
-                    <TableCell className="gp-nowrap gp-wide-only"><GateCell plan={v.programme.currentGate} programme={v.programme} today={ctx.today} /></TableCell>
-                    <TableCell className="gp-nowrap">{pr.opening ? fmtDay(pr.opening, true) : <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell className="gp-num">{b.budget ? money(b.budget) : <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell className="gp-num">
-                      <span>{money(b.committed)}</span>
-                      {b.budget > 0 && (
-                        <div className="gp-proj-meter" aria-hidden="true">
-                          <BudgetMeter ariaLabel="" pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
+                    <TableCell>
+                      <GateCell plan={cg} programme={v.programme} today={ctx.today} />
+                      <span className="gp-cell-sub">{gateSub}</span>
+                    </TableCell>
+                    <TableCell>
+                      {b.budget > 0 ? (
+                        <div className="gp-proj-spend">
+                          <div className="gp-proj-spendtop">
+                            <span><b>{money(b.committed)}</b> <span className="gp-muted">of {money(b.budget)}</span></span>
+                            <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
+                              {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
+                            </span>
+                          </div>
+                          <BudgetMeter ariaLabel={`${money(b.committed)} committed of ${money(b.budget)}, ${money(b.spent)} spent`}
+                            pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
+                          <div className="gp-proj-spendsub">
+                            <span>{money(b.spent)} spent</span>
+                            {b.inApproval > 0 && <span> · {money(b.inApproval)} pending</span>}
+                          </div>
                         </div>
+                      ) : (
+                        <span className="gp-muted">{b.committed > 0 ? `${money(b.committed)} committed (no budget)` : "No budget set"}</span>
                       )}
                     </TableCell>
-                    <TableCell className="gp-num">{money(b.spent)}</TableCell>
-                    <TableCell className={"gp-num" + (b.remaining < 0 ? " gp-cell-bad" : "")}>{b.budget ? money(b.remaining) : <span className="gp-muted">—</span>}</TableCell>
                     <TableCell>
                       <div className="gp-proj-health">
                         <ProjectHealthPill view={v} />
-                        {(h === "risk" || h === "off") && why && <span className="gp-proj-why">{why}</span>}
+                        {drivers && <span className="gp-proj-why">{drivers}</span>}
                       </div>
                     </TableCell>
                   </TableRow>
