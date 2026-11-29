@@ -7,9 +7,10 @@ import {
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
+import { myProjectIds } from "../domain/access.ts";
 import { assignments, filterAssignments } from "../domain/assignments.ts";
 import { addDays, daysBetween, fmtDay, fmtRange } from "../domain/dates.ts";
-import { buildModel, filterOptions, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
+import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { isAwaiting, isRaidAlert, nextReference, projectView, sortRaid, spendRows, spentOf } from "../domain/project.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
@@ -29,7 +30,8 @@ import { Timeline, type DragPreview, type Selection, type TimelineEdit } from ".
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
   const { data, today } = ctx;
-  const [zoom, setZoom] = useState<Zoom>("quarter");
+  const [zoom, setZoom] = useState<Zoom>(initialZoom);
+  const changeZoom = useCallback((z: Zoom) => { setZoom(z); rememberZoom(z); }, []);
   // The filter is the shell's (shared with the portfolio, kept in the link and per browser).
   const { filter, setFilter } = ctx;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -84,8 +86,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   }, [outline, active]);
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
-    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth]);
+  const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth, me: ctx.me }),
+    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth, ctx.me]);
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
   // re-renders only when what it draws changes: not on every route change or toast.
@@ -146,9 +149,9 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   // The cards follow the filters: only the projects the timeline shows.
   const shownProgrammes = useMemo(() => {
     if (!isFiltered(filter)) return model.programmes;
-    const shown = new Set(filter.project ? [filter.project] : filterOptions(data, filter).projects.map((p) => p.id));
+    const shown = new Set(filterPortfolio(data, filter, { me: ctx.me, today }).projects.map((p) => p.id));
     return model.programmes.filter((p) => shown.has(p.project.id));
-  }, [model, filter, data]);
+  }, [model, filter, data, ctx.me, today]);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
   const approvalAgenda = useMemo<ApprovalAgendaItem[]>(() => {
     const byId = new Map(shownProgrammes.map((p) => [p.project.id, p.project]));
@@ -203,7 +206,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     const s = { type: ctx.spot.type, id: ctx.spot.id };
     setSpot(s);
     // Something the filter hides: show it rather than point at a row that isn't on screen.
-    if (hiddenByFilter(data, filter, s)) { setFilter({}); ctx.toast("Filters cleared to show it.", "info"); }
+    if (hiddenByFilter(data, filter, s, ctx.me, today)) { setFilter({}); ctx.toast("Filters cleared to show it.", "info"); }
     // Once the modal has closed and the row is drawn: centre it and put the keyboard on it.
     const t = setTimeout(() => {
       const el = scrollRef.current?.querySelector<HTMLElement>(".is-selected");
@@ -233,11 +236,19 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   /* Dedicated Roadmap command bar: Filters on the left, time/view & edit controls on the right. */
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
-          <Filters data={data} filter={filter} onChange={setFilter} />
+          <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} />
           <span className="gp-spacer" />
           {!canEdit && (
             <span className="gp-readonly-group">
-              <span className="gp-readonly gp-small" title="Ask an admin to assign you to a project on its Team tab to edit work there">Read-only</span>
+              <Tooltip
+                content={myCount > 0
+                  ? "You can edit RAID, spending, and milestones on your assigned projects"
+                  : "Ask an admin to assign you to a project on its Team tab to edit work there"}
+                relationship="description">
+                <span className="gp-readonly gp-small" tabIndex={0}>
+                  {myCount > 0 ? `Member · ${myCount} ${myCount === 1 ? "project" : "projects"}` : "Read-only"}
+                </span>
+              </Tooltip>
               {me && (
                 <Button appearance="subtle" size="small" icon={<Person16Regular />}
                   onClick={() => ctx.go({ view: "portfolio", tab: "assignments", mine: true })}>
@@ -253,12 +264,12 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               <span className="gp-timenav-rule" aria-hidden="true" />
               <Tooltip content="Zoom out" relationship="label">
                 <Button appearance="subtle" size="small" icon={<ZoomOut20Regular />} disabled={ZOOMS.indexOf(zoom) === ZOOMS.length - 1}
-                  onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])} />
+                  onClick={() => changeZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])} />
               </Tooltip>
               <span className="gp-timenav-word" aria-live="polite">{ZOOM_LABEL[zoom]}</span>
               <Tooltip content="Zoom in" relationship="label">
                 <Button appearance="subtle" size="small" icon={<ZoomIn20Regular />} disabled={ZOOMS.indexOf(zoom) === 0}
-                  onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
+                  onClick={() => changeZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
               </Tooltip>
             </div>
             {/* Consolidated View popover: display preferences, expansion, and visual key in one calm menu. */}
@@ -396,9 +407,9 @@ function projectOf(data: Ctx["data"], s: NonNullable<Selection>): string | undef
 }
 
 /** Does the filter hide the record's row? (A gallery by itself; a project, phase or gate by its project.) */
-function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection): boolean {
+function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection, me?: Ctx["me"], today?: ISODay): boolean {
   if (!s || !isFiltered(filter)) return false;
-  const shown = filterPortfolio(data, filter);
+  const shown = filterPortfolio(data, filter, { me, today });
   if (s.type === "gallery") return !shown.galleries.some((g) => g.id === s.id);
   const projectId = projectOf(data, s);
   return !!projectId && !shown.projects.some((p) => p.id === projectId);
@@ -406,6 +417,18 @@ function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection):
 
 const ZOOMS: Zoom[] = ["day", "week", "month", "quarter", "year"];
 const ZOOM_LABEL: Record<Zoom, string> = { day: "Days", week: "Weeks", month: "Months", quarter: "Quarters", year: "Years" };
+
+const ZOOM_KEY = "gp.roadmapZoom";
+function initialZoom(): Zoom {
+  try {
+    const v = localStorage.getItem(ZOOM_KEY) as Zoom | null;
+    if (v && ZOOMS.includes(v)) return v;
+  } catch { /* storage off */ }
+  return "quarter";
+}
+function rememberZoom(z: Zoom) {
+  try { localStorage.setItem(ZOOM_KEY, z); } catch { /* not remembered */ }
+}
 
 /* The decisions strip remembers being collapsed per browser (a viewer convenience, not shared state). Until the
    viewer chooses, it starts collapsed on short screens, where the cards would leave the timeline a few rows. */

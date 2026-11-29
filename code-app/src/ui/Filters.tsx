@@ -1,12 +1,16 @@
 /** The Site → Gallery → Project filter, shared by the roadmap and the portfolio. The shell owns it: it rides in the
  *  link (route.ts), is remembered per browser, and is cleaned against the data (stale ids drop out). */
-import { Button, Dropdown, Option } from "@fluentui/react-components";
+import { Button, Dropdown, Option, ToggleButton } from "@fluentui/react-components";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cleanFilter, filterOptions, isFiltered, type FilterOption, type RoadmapFilter } from "../domain/roadmap.ts";
 import type { Portfolio } from "../domain/types.ts";
 import { formatRoute, type Route } from "./route.ts";
 
-export function Filters({ data, filter, onChange }: { data: Portfolio; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void }) {
+export function Filters({ data, filter, onChange, triage }: {
+  data: Portfolio; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void;
+  /** When set, shows "My projects" and "At risk" triage toggles alongside the hierarchy dropdowns. */
+  triage?: { mineCount?: number };
+}) {
   const opts = useMemo(() => filterOptions(data, filter), [data, filter]);
   const pick = (label: string, all: string, list: FilterOption[], value: string | undefined, set: (v?: string) => void) => {
     const current = list.find((o) => o.id === value);
@@ -29,6 +33,20 @@ export function Filters({ data, filter, onChange }: { data: Portfolio; filter: R
       {pick("Site", "All sites", opts.sites, filter.site, (site) => onChange({ ...filter, site }))}
       {pick("Gallery", "All galleries", opts.galleries, filter.gallery, (gallery) => onChange({ ...filter, gallery }))}
       {pick("Project", "All projects", opts.projects, filter.project, (project) => onChange({ ...filter, project }))}
+      {triage && (
+        <>
+          <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle"
+            checked={!!filter.mine}
+            onClick={() => onChange({ ...filter, mine: filter.mine ? undefined : true })}>
+            My projects{triage.mineCount ? ` (${triage.mineCount})` : ""}
+          </ToggleButton>
+          <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle"
+            checked={!!filter.attention}
+            onClick={() => onChange({ ...filter, attention: filter.attention ? undefined : true })}>
+            At risk
+          </ToggleButton>
+        </>
+      )}
       {isFiltered(filter) && <Button appearance="transparent" size="small" className="gp-filter-clear" onClick={() => onChange({})}>Clear</Button>}
     </div>
   );
@@ -74,7 +92,9 @@ const FILTER_KEY = "gp.roadmapFilter";
 function initialFilter(): RoadmapFilter {
   try {
     const v = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "{}");
-    return v && typeof v === "object" ? { site: str(v.site), gallery: str(v.gallery), project: str(v.project) } : {};
+    return v && typeof v === "object"
+      ? { site: str(v.site), gallery: str(v.gallery), project: str(v.project), ...(v.mine ? { mine: true } : {}), ...(v.attention ? { attention: true } : {}) }
+      : {};
   } catch { return {}; }
 }
 const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);

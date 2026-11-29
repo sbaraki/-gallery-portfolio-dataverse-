@@ -57,3 +57,9 @@ test("route: project-peek round-trips with optional focus", () => {
   assert.deepEqual(parseRoute(formatRoute(focused)), focused);
   assert.deepEqual(parseRoute("#/?peek=p1&focus=unknown"), plain);
 });
+
+test("route: triage filter flags f.mine and f.attention round-trip", () => {
+  const r = { view: "roadmap" as const, filter: { site: "s1", mine: true, attention: true } };
+  assert.equal(formatRoute(r), "#/?f.site=s1&f.mine=1&f.attention=1");
+  assert.deepEqual(parseRoute(formatRoute(r)), r);
+});

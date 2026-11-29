@@ -358,3 +358,26 @@ test("projectRowSignals: quiet when healthy, capped at 2 signals, points to spen
   assert.deepEqual(sigs.map((s) => s.kind), ["budget", "approvals"]);
   assert.deepEqual(sigs.map((s) => s.focus), ["spending", "spending"]);
 });
+
+test("filterPortfolio and buildModel: mine and attention triage filters", () => {
+  const me = { id: "u-sana", name: "Sana Iqbal" };
+  const pf = {
+    ...data,
+    projectMembers: [{ id: "pm-1", projectId: "prj-408", userId: "u-sana", name: "Sana Iqbal" }]
+  };
+  assert.equal(isFiltered({ mine: true }), true);
+  assert.equal(isFiltered({ attention: true }), true);
+  assert.deepEqual(cleanFilter(pf, { mine: true, attention: true }), { mine: true, attention: true });
+
+  const minePf = filterPortfolio(pf, { mine: true }, { me });
+  assert.deepEqual(minePf.projects.map((p) => p.id), ["prj-408"]);
+
+  const mineModel = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { mine: true }, me });
+  assert.equal(mineModel.shown, 1);
+  assert.deepEqual(mineModel.rows.filter((r) => r.kind === "project").map((r) => r.programme.project.id), ["prj-408"]);
+
+  const attnPf = filterPortfolio(pf, { attention: true }, { today: TODAY });
+  const attnModel = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), filter: { attention: true } });
+  assert.ok(attnPf.projects.length > 0 && attnPf.projects.length < pf.projects.length, "attention narrows to at-risk or awaiting-approval projects");
+  assert.deepEqual(attnPf.projects.map((p) => p.id).sort(), attnModel.rows.filter((r) => r.kind === "project").map((r) => r.programme.project.id).sort());
+});

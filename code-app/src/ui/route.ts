@@ -9,7 +9,7 @@
  *  Filters (shared by the roadmap and the portfolio) ride along as f.site / f.gallery / f.project. */
 import { useCallback, useEffect, useState } from "react";
 
-export interface RouteFilter { site?: string; gallery?: string; project?: string }
+export interface RouteFilter { site?: string; gallery?: string; project?: string; mine?: boolean; attention?: boolean }
 const FILTER_KEYS = ["site", "gallery", "project"] as const;
 
 export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
@@ -99,11 +99,15 @@ function parseFilter(query: string): RouteFilter | undefined {
   const q = new URLSearchParams(query);
   const f: RouteFilter = {};
   for (const k of FILTER_KEYS) { const v = q.get("f." + k); if (v) f[k] = v; }
+  if (q.get("f.mine") === "1") f.mine = true;
+  if (q.get("f.attention") === "1") f.attention = true;
   return Object.keys(f).length ? f : undefined;
 }
 function filterQuery(f?: RouteFilter): URLSearchParams {
   const q = new URLSearchParams();
   for (const k of FILTER_KEYS) if (f?.[k]) q.set("f." + k, f[k]!);
+  if (f?.mine) q.set("f.mine", "1");
+  if (f?.attention) q.set("f.attention", "1");
   return q;
 }
 

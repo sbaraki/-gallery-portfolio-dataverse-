@@ -1,8 +1,9 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { PHASE_ORDER, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RecordStatus } from "./choices.ts";
+import { myProjectIds, type Me } from "./access.ts";
 import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
-import { indexPortfolio, planProject, type PhasePlan, type Programme } from "./stageGate.ts";
+import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
 export type Zoom = "day" | "week" | "month" | "quarter" | "year";
@@ -260,8 +261,14 @@ export type Row =
   | { kind: "run"; key: string; programme: Programme }
   | { kind: "milestone"; key: string; programme: Programme };
 
-/** Drill-down filter: a site, a gallery, a project. Each narrows the next; an unset level shows everything. */
-export interface RoadmapFilter { site?: string; gallery?: string; project?: string }
+/** Drill-down filter: a site, a gallery, a project, plus quick triage toggles (`mine`, `attention`). */
+export interface RoadmapFilter { site?: string; gallery?: string; project?: string; mine?: boolean; attention?: boolean }
+
+/** True when a project needs immediate attention: at risk, overdue/held gate, or pending spending approvals. */
+export function needsAttention(p: Programme, summary?: ProjectSummary): boolean {
+  const state = p.currentGate?.assessment?.state;
+  return programmeHealth(p) === "risk" || state === "overdue" || state === "hold" || (summary?.awaitingApprovals ?? 0) > 0;
+}
 
 /** How the roadmap orders projects inside their gallery — and the galleries, by their first project. The
  *  site → gallery grouping is the roadmap's shape either way; only the order within it follows the viewer.
@@ -293,16 +300,34 @@ export function cleanFilter(data: Portfolio, f: RoadmapFilter): RoadmapFilter {
   const site = f.site && data.locations.some((l) => l.id === f.site) ? f.site : undefined;
   const gallery = f.gallery && filterOptions(data, { site }).galleries.some((g) => g.id === f.gallery) ? f.gallery : undefined;
   const project = f.project && filterOptions(data, { site, gallery }).projects.some((p) => p.id === f.project) ? f.project : undefined;
-  return { ...(site && { site }), ...(gallery && { gallery }), ...(project && { project }) };
+  return {
+    ...(site && { site }),
+    ...(gallery && { gallery }),
+    ...(project && { project }),
+    ...(f.mine && { mine: true }),
+    ...(f.attention && { attention: true })
+  };
 }
 
-export const isFiltered = (f: RoadmapFilter) => !!(f.site || f.gallery || f.project);
+export const isFiltered = (f: RoadmapFilter) => !!(f.site || f.gallery || f.project || f.mine || f.attention);
 
 /** The portfolio narrowed to the filter's projects (and the galleries and sites they sit in). Child records key off
  *  their project, so screens that read them per project need nothing else filtered. */
-export function filterPortfolio(data: Portfolio, f: RoadmapFilter): Portfolio {
+export function filterPortfolio(data: Portfolio, f: RoadmapFilter, opts?: { me?: Me; today?: ISODay }): Portfolio {
   if (!isFiltered(f)) return data;
-  const keep = new Set(f.project ? [f.project] : filterOptions(data, f).projects.map((p) => p.id));
+  let keep = new Set(f.project ? [f.project] : filterOptions(data, f).projects.map((p) => p.id));
+  if (f.mine && opts?.me) {
+    const mine = myProjectIds(data, opts.me);
+    keep = new Set([...keep].filter((id) => mine.has(id)));
+  }
+  if (f.attention && opts?.today) {
+    const ix = indexPortfolio(data);
+    const sums = summarizeProjects(data, opts.today);
+    keep = new Set([...keep].filter((id) => {
+      const p = data.projects.find((x) => x.id === id);
+      return !!p && needsAttention(planProject(p, ix, opts.today!), sums.get(id));
+    }));
+  }
   const projects = data.projects.filter((p) => keep.has(p.id));
   const galIds = new Set(projects.map((p) => p.galleryId));
   const galleries = data.galleries.filter((g) => galIds.has(g.id));
@@ -374,18 +399,21 @@ export function summarizeProjects(data: Portfolio, today: ISODay = ""): Map<stri
  * The roadmap's rows. An expanded project lists its phases in order, then its public run (or opening), then
  * Deinstall — which follows the run. Phases are added from the project page, not here.
  */
-export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; sort?: SortOrder; minWidth?: number }): Model {
+export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; sort?: SortOrder; minWidth?: number; me?: Me }): Model {
   const ix = indexPortfolio(data);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
   const byProject = new Map(programmes.map((p) => [p.project.id, p]));
   const summaries = summarizeProjects(data, opts.today);
   const f = opts.filter ?? {};
+  const mineIds = f.mine && opts.me ? myProjectIds(data, opts.me) : undefined;
   const galleryById = new Map(data.galleries.map((g) => [g.id, g]));
   const matches = (p: Programme) => {
     if (f.project && p.project.id !== f.project) return false;
     if (f.gallery && p.project.galleryId !== f.gallery) return false;
     if (f.site && galleryById.get(p.project.galleryId ?? "")?.locationId !== f.site) return false;
+    if (mineIds && !mineIds.has(p.project.id)) return false;
+    if (f.attention && !needsAttention(p, summaries.get(p.project.id))) return false;
     return true;
   };
 

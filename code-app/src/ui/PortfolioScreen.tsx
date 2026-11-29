@@ -37,7 +37,7 @@ const DEFAULT_DIR: Record<Sort, Dir> = { health: "asc", opening: "asc", budget: 
 export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTab; mine?: boolean }) {
   const { today } = ctx;
   // The same Site / Gallery / Project filter as the roadmap: totals and tables narrow with it.
-  const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter), [ctx.data, ctx.filter]);
+  const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
   const [scope, setScope] = useScope();
   const scoped = useMemo(() => scopePortfolio(data, scope), [data, scope]);
   // r: what the scope and filter count (money, tables). w: all the work still to do — queues, gates, openings —

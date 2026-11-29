@@ -2043,3 +2043,7 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-strip-empty { font-size: 12px; color: var(--gp-muted); padding: 8px 4px; list-style: none; }
 .gp-card-sub { font-size: 12px; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-card-triage { height: auto; min-height: 118px; }
+.gp-triage-toggle.fui-ToggleButton { font-weight: 500; border-radius: 6px; white-space: nowrap; }
+.gp-triage-toggle.fui-ToggleButton[aria-pressed="true"] {
+  background: var(--gp-brand-soft); color: var(--gp-brand); border-color: color-mix(in srgb, var(--gp-brand) 30%, transparent);
+}
