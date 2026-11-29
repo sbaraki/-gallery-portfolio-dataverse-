@@ -6,7 +6,8 @@ import {
   Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow
 } from "@fluentui/react-components";
 import { Dismiss12Regular, Filter16Regular } from "@fluentui/react-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { myProjectIds } from "../domain/access.ts";
 import {
   assignmentCounts, assignments, dueText, filterAssignments, KIND_LABEL, KIND_PLURAL, owners, STATUS_TABS,
   type Assignment, type AssignmentKind, type OwnerFilter, type StatusFilter
@@ -45,6 +46,8 @@ const VIEW_LABEL: Record<AssignTab, string> = {
   todo: "To do", overdue: "Overdue", review: "Waiting", done: "Done",
   "needs-approval": "Needs approval", "raid-alerts": "RAID alerts"
 };
+/** What an empty list says, per status tab: each names its own state instead of a bare "None." */
+const EMPTY_TAB: Record<StatusTab, string> = { todo: "Nothing to do.", overdue: "Nothing overdue.", review: "Nothing waiting.", done: "Nothing done yet." };
 
 /** Work that leads to a gate sits under the gate's row, when the gate is in the list too; the rest stands alone. */
 function grouped(rows: Assignment[]): { row: Assignment; child: boolean }[] {
@@ -146,6 +149,11 @@ export function AssignmentsTab({
     for (const p of ctx.data.projects) m.set(p.id, projectView(ctx.data, p, ctx.today));
     return m;
   }, [ctx.data, ctx.today]);
+  // The viewer's own projects: what the empty state offers when nothing is assigned to them.
+  const myProjects = useMemo(() => {
+    const ids = myProjectIds(ctx.data, ctx.me);
+    return ctx.data.projects.filter((p) => ids.has(p.id));
+  }, [ctx.data, ctx.me]);
 
   const whoText = who === "all" ? "Everyone" : who === "none" ? "Unassigned" : who === "me" ? `Me${me ? ` (${me})` : ""}` : who;
   const kindText = kinds ? KIND_PLURAL[kinds[0]] : "All kinds";
@@ -340,11 +348,29 @@ export function AssignmentsTab({
             })}
           </TableBody>
         </Table>
-        {!rows.length && (
+        {/* An empty list of the viewer's own work orients instead of dead-ending: where their projects are, and
+            what shows up here. Every other empty list names its own state. */}
+        {!rows.length && (who === "me" && !search && !isAdminView && status !== "done" ? (
+          <div className="gp-empty gp-empty-work" role="status">
+            <p className="gp-empty-title">Nothing is assigned to you right now.</p>
+            {myProjects.length > 0 && (
+              <p className="gp-empty-projects">
+                Your projects:{" "}
+                {myProjects.map((p, i) => (
+                  <Fragment key={p.id}>
+                    {i > 0 && <span aria-hidden="true"> · </span>}
+                    <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: p.id, tab: "overview" })}>{p.name}</button>
+                  </Fragment>
+                ))}
+              </p>
+            )}
+            <p className="gp-empty-note">Requirements, RAID items, and spending you own appear here; gate dates live on the roadmap and the project page.</p>
+          </div>
+        ) : (
           <p className="gp-empty">
-            {search ? "Nothing matches." : activeView === "needs-approval" ? "Nothing to approve." : activeView === "raid-alerts" ? "No alerts." : "None."}
+            {search ? "Nothing matches." : activeView === "needs-approval" ? "Nothing to approve." : activeView === "raid-alerts" ? "No alerts." : EMPTY_TAB[status]}
           </p>
-        )}
+        ))}
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
 

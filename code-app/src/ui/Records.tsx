@@ -132,7 +132,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
           onSubmit={(out) => {
             const g = deciding.plan.gate!;
             out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-            ctx.apply(`${gateName(g)} decision recorded`, out, "admin");
+            ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
             setDeciding(undefined);
           }} />
       )}

@@ -36,7 +36,10 @@ import type { User } from "../domain/types.ts";
 
 export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
-  const [route, go] = useRoute();
+  const [route, goRoute] = useRoute();
+  // Any routing counts as a choice made: the member landing (below) fires only while the opening screen is still untouched.
+  const routed = useRef(false);
+  const go = useCallback((r: Route) => { routed.current = true; goRoute(r); }, [goRoute]);
   const [filter, setFilter] = useSharedFilter(store.data, route);
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
   // security roles; it is never the boundary itself.
@@ -84,11 +87,23 @@ export function App({ source }: { source: Source }) {
   // Each undoable toast gets its own id, so its Undo can dismiss exactly that toast.
   const toastSeq = useRef(0);
 
+  // A member's first minute is their own work, not the whole portfolio: opening on no route of its own routes them
+  // once to their assignments. A deep link always wins (useRoute folds the query's into the first route, so a bare
+  // first route means there was none), anything routed first means the way in was already chosen, and the sample-mode
+  // role toggle only changes state — it never lands again.
+  const openedBare = useRef(route.view === "roadmap" && !route.select && !route.filter);
+  const memberLanded = useRef(false);
   useEffect(() => {
     source.user().then(setUser).catch(() => undefined);
     source.users().then(setUsers).catch(() => undefined);
-    source.access().then((a) => { setRole(a.role); setMe(a.me); }).catch(() => undefined);
-  }, [source]);
+    source.access().then((a) => {
+      setRole(a.role); setMe(a.me);
+      if (a.role === "member" && openedBare.current && !routed.current && !memberLanded.current) {
+        memberLanded.current = true;
+        go({ view: "portfolio", tab: "assignments", mine: true });
+      }
+    }).catch(() => undefined);
+  }, [source, go]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
     dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);
@@ -112,13 +127,14 @@ export function App({ source }: { source: Source }) {
 
   /** The change toast carries its own way back: the same quiet Undo link as the record foot, one click from the act
    *  itself — a roadmap drag lands here too. It pauses while the pointer is on it, so reaching for Undo keeps it open. */
-  const appliedToast = useCallback((title: string) => {
+  const appliedToast = useCallback((title: string, undoHint?: string) => {
     const id = `gp-toast-${++toastSeq.current}`;
     dispatchToast(
       <Toast>
         <ToastTitle>{title}</ToastTitle>
         <ToastFooter>
           <button type="button" className="gp-link-btn gp-undo" onClick={() => { dismissToast(id); latestUndo.current(); }}>Undo</button>
+          {undoHint && <span className="gp-toast-hint">— {undoHint}</span>}
         </ToastFooter>
       </Toast>,
       { intent: "success", timeout: 6000, pauseOnHover: true, toastId: id }
@@ -148,7 +164,7 @@ export function App({ source }: { source: Source }) {
       // Undo is offered only where it is honest: a removal never joins the journal, and the changes it drops
       // with it belong to other rows. Final writes (an emailed approval) have nothing to take back either.
       const undoable = !opts?.final && !c.removes?.length;
-      undoable ? appliedToast(title) : toast(title, "success");
+      undoable ? appliedToast(title, opts?.undoHint) : toast(title, "success");
     }
   }, [role, me, store, source, users, today, toast, appliedToast]);
 
@@ -237,7 +253,11 @@ export function App({ source }: { source: Source }) {
   /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Settings), utilities. */
   const header = (
     <header className="gp-header">
-      <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home" onClick={() => go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
+      {/* The brand is home: a member's home is their work list; an admin's is the roadmap. */}
+      <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home"
+        onClick={() => role === "member"
+          ? go({ view: "portfolio", tab: "assignments", mine: true })
+          : go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
         <Logo className="gp-logo" />
       </button>
       {isDev && (

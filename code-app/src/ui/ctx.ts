@@ -57,8 +57,9 @@ export interface Ctx {
 
 /** final: not undoable (an approval whose record is emailed). quiet: no toast (bookkeeping). onDone: whether it saved. */
 /** `final`: no undo. `quiet`: no toast. `unchecked`: skip the "changed by someone else" check, for bookkeeping on a
- *  row the app itself just changed outside the store (the approval PDF upload). */
-export interface ApplyOptions { final?: boolean; quiet?: boolean; unchecked?: boolean; onDone?(ok: boolean): void }
+ *  row the app itself just changed outside the store (the approval PDF upload). `undoHint`: a short clause the undo
+ *  toast shows beside its Undo link, naming what undoing removes. */
+export interface ApplyOptions { final?: boolean; quiet?: boolean; unchecked?: boolean; undoHint?: string; onDone?(ok: boolean): void }
 
 export const saveText = (s: SaveState) =>
   s.kind === "saving" ? "Saving…" : s.kind === "saved" ? "Saved" : s.kind === "error" ? (s.conflict ? "Conflict — refreshed" : "Not saved") : "";

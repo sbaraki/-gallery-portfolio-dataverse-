@@ -537,6 +537,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-run-gap-label { position: absolute; bottom: 100%; left: 0; margin-bottom: 1px; font-size: 12px; line-height: 14px; font-weight: 600;
   color: var(--gp-bad); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
+/* The viewer's empty work list: an orientation (their projects, what shows up here), not a dead end. */
+.gp-empty-work { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.gp-empty-work .gp-empty-title { color: var(--gp-text); font-weight: 600; }
+.gp-empty-work .gp-empty-note { max-width: 68ch; }
 
 /* pills */
 /* Status pills: the pale status fills alone sit at ~1.05:1 on white, so a hairline in the status border colour carries the shape. */
@@ -686,6 +690,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-tabcount.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; }
 .gp-page-foot { font-size: 12px; color: var(--gp-muted); min-height: 16px; display: flex; align-items: center; gap: 10px; }
 .gp-undo { font-size: 12px; color: var(--colorBrandForegroundLink); }
+/* The undo toast's one-clause hint: muted beside the link (Fluent gives the footer a 14px gap; keep the clause close). */
+.gp-toast-hint { font-size: 12px; color: var(--gp-muted); margin-left: -10px; }
 .gp-tabcount { margin-left: 6px; font-size: 12px; padding: 0 6px; border-radius: 8px; background: var(--gp-subtle); color: var(--gp-text2); }
 .gp-tabcount.is-due { background: var(--gp-brand-soft); color: var(--gp-brand); font-weight: 600; }
 

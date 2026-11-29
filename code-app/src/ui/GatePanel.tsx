@@ -104,14 +104,15 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       {canEdit && (
         <div className="gp-panel-foot">
-          <Button appearance={a.open && nextDueGate ? "secondary" : "primary"} disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
+          <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
             {a.open ? "Change decision" : "Close gate"}
           </Button>
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
-          {a.open && nextDueGate && (
+          {/* The queue's momentum shows whenever there is a next gate — mid-triage on an undecided one included. */}
+          {nextDueGate && (
             <>
               <span className="gp-spacer" />
-              <Button appearance="primary" icon={<ArrowRight16Regular />} iconPosition="after"
+              <Button appearance="secondary" icon={<ArrowRight16Regular />} iconPosition="after"
                 onClick={() => onSelect({ type: "gate", id: nextDueGate.id })}>
                 Next due gate
               </Button>

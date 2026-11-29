@@ -3,7 +3,7 @@ import {
   Button, Popover, PopoverSurface, PopoverTrigger, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, Options20Regular, Person16Regular, ZoomIn20Regular, ZoomOut20Regular
+  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, Options20Regular, Person16Regular, QuestionCircle20Regular, ZoomIn20Regular, ZoomOut20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -260,15 +260,19 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <span className="gp-spacer" />
           {!canEdit && (
             <span className="gp-readonly-group">
-              <Tooltip
-                content={myCount > 0
-                  ? "You can edit RAID, spending, and milestones on your assigned projects"
-                  : "Ask an admin to assign you to a project on its Team tab to edit work there"}
-                relationship="description">
-                <span className="gp-readonly gp-small" tabIndex={0}>
-                  {myCount > 0 ? `Member · ${myCount} ${myCount === 1 ? "project" : "projects"}` : "Read-only"}
-                </span>
-              </Tooltip>
+              {/* The member chip is a way in, not a label: it shows the member's projects on the roadmap. */}
+              {myCount > 0 ? (
+                <Tooltip content="You can edit RAID, spending, and milestones on your assigned projects" relationship="description">
+                  <Button appearance="subtle" size="small" aria-label="Show my projects on the roadmap"
+                    onClick={() => ctx.go({ view: "roadmap", filter: { ...filter, mine: true } })}>
+                    Member · {myCount} {myCount === 1 ? "project" : "projects"}
+                  </Button>
+                </Tooltip>
+              ) : (
+                <Tooltip content="Ask an admin to assign you to a project on its Team tab to edit work there" relationship="description">
+                  <Button appearance="subtle" size="small" disabled>Read-only</Button>
+                </Tooltip>
+              )}
               {me && (
                 <Button appearance="subtle" size="small" icon={<Person16Regular />}
                   onClick={() => ctx.go({ view: "portfolio", tab: "assignments", mine: true })}>
@@ -292,7 +296,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                   onClick={() => changeZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
               </Tooltip>
             </div>
-            {/* Consolidated View popover: display preferences, expansion, and visual key in one calm menu. */}
+            {/* View popover: display preferences and expansion in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
                 <Button appearance="subtle" size="small" className={"gp-view-trigger" + (dense || !showKeyDates || sortOrder !== "timeline" ? " has-custom" : "")} icon={<Options20Regular />}>
@@ -323,6 +327,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                     {allExpanded ? "Collapse all projects" : "Expand all projects"}
                   </Button>
                 </div>
+              </PopoverSurface>
+            </Popover>
+            {/* The "?" keeps the visual key and the keyboard nearby without weighing the View menu down. */}
+            <Popover positioning="below-end">
+              <PopoverTrigger disableButtonEnhancement>
+                <Button appearance="subtle" size="small" icon={<QuestionCircle20Regular />} aria-label="Legend and shortcuts" />
+              </PopoverTrigger>
+              <PopoverSurface className="gp-viewpop" aria-label="Legend and shortcuts">
                 <div className="gp-viewpop-sec gp-viewpop-legend">
                   <div className="gp-viewpop-label">Legend</div>
                   <LegendContent />
@@ -332,7 +344,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                   <dl className="gp-keys">
                     <div><dt><kbd>T</kbd></dt><dd>Jump to today</dd></div>
                     <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom timeline</dd></div>
-                    <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Prev / next gate or project</dd></div>
+                    <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Prev / next gate or project (while a record is open)</dd></div>
+                    <div><dt><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>[</kbd> <kbd>]</kbd></dt><dd>Nudge a focused bar by a workday; brackets resize its end (Shift: a week)</dd></div>
                     <div><dt><kbd>Ctrl/⌘ Z</kbd></dt><dd>Undo last change</dd></div>
                   </dl>
                 </div>

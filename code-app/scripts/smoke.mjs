@@ -223,11 +223,31 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "expense-grid-390");
 
-    // 5b. Member role boundaries (?role=member): scope indicator, New project hidden, assigned vs unassigned RAID editing.
+    // 5b. Member role boundaries (?role=member): landing, scope pill, brand button, New project hidden, assigned vs unassigned RAID editing.
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
+    const memberWork = page.getByRole("table", { name: /Assignments — / });
+    await memberWork.waitFor({ state: "visible", timeout: 15000 });
+    check(await memberWork.isVisible(), "member opening on a bare URL lands on their work list (Assignments)");
+    const meChip = page.getByRole("button", { name: /Remove filter: Who = Me/ });
+    await meChip.waitFor({ state: "visible", timeout: 10000 });
+    check(await meChip.isVisible(), "member landing scopes the list to the viewer (Me filter chip)");
+    // The member scope pill on the roadmap is a link to their projects, not a read-only label.
+    await page.locator("header .gp-nav [role=tab]", { hasText: "Roadmap" }).click();
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check(await page.getByText(/Member · \d+ project/).isVisible(), "member view renders accurate assigned project scope indicator");
+    const memberPill = page.getByRole("button", { name: "Show my projects on the roadmap" });
+    await memberPill.click();
+    const mineChip = page.getByRole("button", { name: "Remove filter: My projects" });
+    await mineChip.waitFor({ state: "visible", timeout: 10000 });
+    check(page.url().includes("f.mine=1"), "member pill shows the roadmap filtered to their projects");
+    // The brand button is a member's way back to their work list (the live roadmap filter rides along in the link).
+    await page.getByRole("button", { name: "Exhibitions Roadmap Home" }).click();
+    await memberWork.waitFor({ state: "visible", timeout: 10000 });
+    check(page.url().includes("#/portfolio/assignments") && page.url().includes("mine=1"), "brand button returns a member to their work list");
+    // Roadmap checks for a member: no New project, and the narrow-viewport shot.
+    await page.locator("header .gp-nav [role=tab]", { hasText: "Roadmap" }).click();
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.getByRole("button", { name: "New project" }).count()) === 0, "member view hides New project button");
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "roadmap-390");
