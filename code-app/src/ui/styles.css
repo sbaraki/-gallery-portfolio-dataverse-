@@ -441,9 +441,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-lane .gp-seg { position: absolute; top: 25px; height: 8px; border-radius: 4px; }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
-.gp-seg-run { top: 17px; height: 24px; border-radius: 12px; box-sizing: border-box; display: flex; align-items: center;
-  background: var(--gp-run); color: var(--gp-on-solid);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 55%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent); }
+.gp-lane .gp-seg.gp-seg-run { top: 17px; height: 24px; border-radius: 12px; box-sizing: border-box; display: flex; align-items: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gp-run) 92%, #fff) 0%, var(--gp-run) 100%);
+  color: var(--gp-on-solid); border: 1px solid color-mix(in srgb, var(--gp-run-strong, #3d2273) 45%, transparent);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--gp-run) 35%, transparent); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
  * (.gp-mile/.gp-gatebtn are position:absolute already; ::after offsets from them.) */
@@ -1138,8 +1139,8 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-drawing, .gp-drawing * { cursor: crosshair !important; user-select: none; }
 /* The run on a collapsed project carries the project's name, sticky at the left viewport edge when bar starts off-screen. */
 .gp-seg-run { overflow: clip; display: flex; align-items: center; }
-.gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 12.5px; font-weight: 700; letter-spacing: .01em; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
+.gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 12.5px; font-weight: 600; letter-spacing: .01em; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; text-shadow: 0 1px 1px rgba(0, 0, 0, .18); }
+.gp-seg-run .gp-seg-name { padding-left: 16px; } /* clear of the opening diamond */
 .gp-mslabel-who { color: var(--gp-text2); font-weight: 500; }
 .gp-row-project.is-gal-group-start > .gp-cell,
 .gp-row-project.is-gal-group-cont > .gp-cell { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--gp-brand) 45%, transparent); }
