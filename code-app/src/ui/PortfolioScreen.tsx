@@ -45,9 +45,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const [search, setSearch] = useState("");
   const t = r.totals;
   const work = useAssignments(ctx, data);
-  const allWork = useAssignments(ctx, ctx.data);
-  const needsApprovalRows = useMemo(() => allWork.filter((x) => x.kind === "request" && x.state === "review"), [allWork]);
-  const needsApprovalAmount = useMemo(() => needsApprovalRows.reduce((s, x) => s + (x.amount ?? 0), 0), [needsApprovalRows]);
   // The member's tile reads their own open work from the whole portfolio — the same number the Portfolio badge
   // carries, so a roadmap filter never hides it.
   const me = myName(ctx);
@@ -151,22 +148,6 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             </div>
           );
         })()}
-        {needsApprovalRows.length > 0 ? (
-          <button className="gp-kpi" onClick={() => {
-            const first = needsApprovalRows[0];
-            if (first.target.type === "project") ctx.open({ type: "project", id: first.target.id, tab: "spending", item: first.target.item });
-          }}>
-            <span className="gp-kpi-label">Spending approvals <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
-            <span className="gp-kpi-value">{needsApprovalRows.length}</span>
-            <span className="gp-kpi-sub">{money(needsApprovalAmount)} pending · open first</span>
-          </button>
-        ) : (
-          <div className="gp-kpi">
-            <span className="gp-kpi-label">Spending approvals</span>
-            <span className="gp-kpi-value gp-kpi-text">All clear</span>
-            <span className="gp-kpi-sub">No requests pending</span>
-          </div>
-        )}
         {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
         {nextOpening ? (
           <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>

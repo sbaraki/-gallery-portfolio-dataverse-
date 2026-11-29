@@ -918,7 +918,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-budgetstrip-meter { flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px; }
 .gp-budgetstrip .gp-figs { flex: 2 1 420px; }
 
-.gp-kpis { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 12px; }
+.gp-kpis { display: grid; grid-template-columns: 1.5fr 1.2fr 1fr; gap: 12px; }
 .gp-kpi {
   all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 10px;
   background: var(--gp-surface); border: 1px solid var(--gp-line-soft); box-shadow: var(--gp-shadow-card); min-width: 0;
@@ -1144,7 +1144,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-tpl ul ul { margin: 2px 0 0; padding-left: 16px; color: var(--gp-text2); }
 
 /* Portfolio: flat, one-line rows — numbers in their own right-aligned columns; detail opens on click. */
-.gp-kpis { grid-template-columns: 2fr repeat(3, 1fr); }
+.gp-kpis { grid-template-columns: 1.5fr 1.2fr 1fr; }
 .gp-table-flat .fui-TableCell { height: 32px; white-space: nowrap; }
 .gp-table-flat .gp-num { font-variant-numeric: tabular-nums; }
 .gp-cell-quiet { color: var(--gp-text2); }
