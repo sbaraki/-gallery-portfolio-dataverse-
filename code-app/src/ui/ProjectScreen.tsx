@@ -590,7 +590,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
         </Dropdown>
       </TableCell>
       <TableCell>
-        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Item title" placeholder="Risk, assumption, issue or decision…"
+        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Item title" placeholder="Risk, action, issue or decision…"
           value={d.name} onChange={(_, x) => grid.patch({ name: x.value })} />
       </TableCell>
       <TableCell className="gp-col-m">
@@ -635,7 +635,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
           <Tab value="all">All</Tab>
         </TabList>
         <span className="gp-spacer" />
-        <span className="gp-muted gp-small">Risks · Assumptions · Issues · Decisions</span>
+        <span className="gp-muted gp-small">Risks · Actions · Issues · Decisions</span>
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
       </div>
       <div className="gp-lg-wrap">
@@ -687,7 +687,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
             )}
             <LiveNoteRow reason={grid.reason} colSpan={7} noteRef={grid.noteRef} />
             {canEdit && !grid.edit && (
-              <LiveAddRow label="Add risk, assumption, issue, or decision" colSpan={7} btnRef={grid.addBtnRef} onAdd={() => grid.open()} />
+              <LiveAddRow label="Add risk, action, issue, or decision" colSpan={7} btnRef={grid.addBtnRef} onAdd={() => grid.open()} />
             )}
           </TableBody>
         </Table>

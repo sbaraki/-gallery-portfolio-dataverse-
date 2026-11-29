@@ -83,7 +83,7 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     }
     // 2b. RAID live grid: quick-add row opens inline without a modal.
     await page.getByRole("tab", { name: /RAID/ }).first().click();
-    const addRaid = page.getByRole("button", { name: "Add risk, assumption, issue, or decision" });
+    const addRaid = page.getByRole("button", { name: "Add risk, action, issue, or decision" });
     await addRaid.waitFor({ state: "visible", timeout: 10000 });
     await addRaid.click();
     check(await page.getByLabel("Item title").isVisible(), "RAID live grid opens inline add row");
@@ -225,11 +225,11 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     // Assigned project (prj-408 for Sana Iqbal): RAID editing is available.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
     await page.getByRole("table", { name: "RAID log" }).waitFor({ timeout: 15000 });
-    check(await page.getByRole("button", { name: "Add risk, assumption, issue, or decision" }).isVisible(), "member can edit RAID on an assigned project");
+    check(await page.getByRole("button", { name: "Add risk, action, issue, or decision" }).isVisible(), "member can edit RAID on an assigned project");
     // Unassigned project (prj-sga for Sana Iqbal): RAID editing is blocked.
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
     await page.getByRole("table", { name: "RAID log" }).waitFor({ timeout: 15000 });
-    check((await page.getByRole("button", { name: "Add risk, assumption, issue, or decision" }).count()) === 0, "member cannot edit RAID on an unassigned project");
+    check((await page.getByRole("button", { name: "Add risk, action, issue, or decision" }).count()) === 0, "member cannot edit RAID on an unassigned project");
 
     // 6. Nothing threw while the app ran.
     check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));

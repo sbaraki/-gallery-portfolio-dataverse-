@@ -442,7 +442,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="inaccessible"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Started early" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               {(pl.locked || pl.startedEarly) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}</span>}
-              <span className="gp-meta">{fmtRange(pl.forecastStart, barEnd(pl))}</span>
             </button>
           </div>
           <div className="gp-chart" role="gridcell">
