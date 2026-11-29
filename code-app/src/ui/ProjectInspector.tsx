@@ -2,15 +2,14 @@
  *  Summary, Plan (phases/gates/baseline/templates), RAID, Spending (requests/approvals/expenses), and Team
  *  directly without leaving the Roadmap. Escalates cleanly to ProjectWorkspace when full-width grids are needed. */
 import {
-  Button, Dropdown, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Option, Tab, TabList, Tooltip
+  Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tab, TabList, Tooltip
 } from "@fluentui/react-components";
 import {
   Add16Regular, ChevronLeft16Regular, ChevronRight16Regular, ChevronRight20Regular, Edit16Regular,
   Folder16Regular, GanttChart20Regular, LockClosed12Regular, MoreHorizontal20Regular, Open16Regular, Warning16Filled
 } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
-import { tempId } from "../data/store.ts";
-import { assignPerson, isMe, teamOf, unassign } from "../domain/access.ts";
+import { teamOf } from "../domain/access.ts";
 import {
   PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RecordStatus
 } from "../domain/choices.ts";
@@ -38,6 +37,7 @@ import { OpeningCountdown } from "./ProjectScreen.tsx";
 import type { Open, PeekFocus } from "./route.ts";
 import { AddPhaseForm, ConfirmDialog, ProjectDetailsForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { DecisionDialogs, RequestPanel, category, type LineEdit } from "./SpendingTab.tsx";
+import { TeamMembers } from "./TeamTab.tsx";
 import { phaseHue } from "./Timeline.tsx";
 
 type PeekTab = "overview" | "plan" | "raid" | "spending" | "team";
@@ -69,8 +69,6 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [openReqId, setOpenReqId] = useState<string>();
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
-  const [teamPick, setTeamPick] = useState<string>();
-  const [removingMember, setRemovingMember] = useState<string>();
 
   // Ordered project list for stepping across projects inside the drawer.
   const orderedProjects = useMemo(() => {
@@ -95,8 +93,6 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
     setLineEdit(undefined);
     setOpenReqId(undefined);
     setDeciding(undefined);
-    setTeamPick(undefined);
-    setRemovingMember(undefined);
   }, [id]);
 
   useEffect(() => {
@@ -137,7 +133,6 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const kicker = [site?.name, gallery?.name].filter(Boolean).join(" · ") || "Project";
   const openReq = openReqId ? view.expenses.find((e) => e.id === openReqId) : undefined;
   const team = teamOf(data, project.id);
-  const freeUsers = ctx.users.filter((u) => !team.some((m) => m.userId === u.id));
   const run = runner(ctx);
   const based = hasBaseline(project, programme.phases.map((p) => p.phase));
 
@@ -312,14 +307,20 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                         <li key={e.id} className="gp-peek-spendrow">
                           <span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
                           <button type="button" className="gp-link-btn" onClick={() => setOpenReqId(e.id)}>{e.name}</button>
-                          <span className="gp-muted gp-num">{money(e.amount ?? 0)}</span>
+                          <span className="gp-muted gp-num">{money(e.amount ?? 0, true)}</span>
                           {acts.length > 0 && (
                             <span className="gp-peek-rowacts">
-                              {acts.map((a) => (
+                              {acts.map((a) => a.key === "draft" ? (
+                                /* "EO" decoded where the drawer first uses it; the dialog it opens says the rest. */
+                                <Tooltip key={a.key} relationship="description" content="Compose the FOR APPROVAL email to the executive officer (EO), who approves spending by email">
+                                  <Button size="small" appearance={a.key === acts[0].key ? "primary" : "secondary"}
+                                    onClick={() => setDeciding({ expense: e, kind: "draft" })}>Draft EO</Button>
+                                </Tooltip>
+                              ) : (
                                 <Button key={a.key} size="small"
                                   appearance={a.key === "return" ? "subtle" : a.key === acts[0].key ? "primary" : "secondary"}
-                                  onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
-                                  {a.key === "draft" ? "Draft EO" : a.label}
+                                  onClick={() => setDeciding({ expense: e, kind: a.key as "approve" | "return" })}>
+                                  {a.label}
                                 </Button>
                               ))}
                             </span>
@@ -337,7 +338,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                   <h3>Budget</h3>
                   <span className="gp-spacer" />
                   {isMember && (
-                    <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setExpEdit("new")}>Request</Button>
+                    <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setExpEdit("new")}>New request</Button>
                   )}
                 </div>
                 <div className="gp-peek-meter">
@@ -439,7 +440,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                 </TabList>
                 <span className="gp-spacer" />
                 {isMember && (
-                  <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => setExpEdit("new")}>Request</Button>
+                  <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => setExpEdit("new")}>New request</Button>
                 )}
               </div>
               {sRows.length === 0 ? (
@@ -464,24 +465,30 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                                 </Tooltip>
                               )}
                               <span className="gp-peek-itemname">{e.name}</span>
-                              <span className="gp-peek-itemmeta gp-num">{money(e.amount ?? 0)}</span>
+                              <span className="gp-peek-itemmeta gp-num">{money(e.amount ?? 0, true)}</span>
                             </span>
                             <span className="gp-peek-itemsub">
                               {[
                                 e.reference,
                                 category(e),
-                                st === "approved" ? `${money(logged.spent)} spent` : undefined,
+                                st === "approved" ? `${money(logged.spent, true)} spent` : undefined,
                                 e.vendor
                               ].filter(Boolean).join(" · ")}
                             </span>
                           </button>
                           {(acts.length > 0 || canLog) && (
                             <div className="gp-peek-rowacts">
-                              {acts.map((a) => (
+                              {acts.map((a) => a.key === "draft" ? (
+                                /* "EO" decoded where the drawer first uses it; the dialog it opens says the rest. */
+                                <Tooltip key={a.key} relationship="description" content="Compose the FOR APPROVAL email to the executive officer (EO), who approves spending by email">
+                                  <Button size="small" appearance={a.key === acts[0].key ? "primary" : "secondary"}
+                                    onClick={() => setDeciding({ expense: e, kind: "draft" })}>Draft EO</Button>
+                                </Tooltip>
+                              ) : (
                                 <Button key={a.key} size="small"
                                   appearance={a.key === "return" ? "subtle" : a.key === acts[0].key ? "primary" : "secondary"}
-                                  onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
-                                  {a.key === "draft" ? "Draft EO" : a.label}
+                                  onClick={() => setDeciding({ expense: e, kind: a.key as "approve" | "return" })}>
+                                  {a.label}
                                 </Button>
                               ))}
                               {canLog && (
@@ -503,52 +510,8 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
 
           {tab === "team" && (
             <div className="gp-peek-tab">
-              {isAdmin && (
-                <div className="gp-peek-bar">
-                  {ctx.users.length ? (
-                    <>
-                      <Dropdown size="small" aria-label="Person" placeholder="Add team member…"
-                        value={ctx.users.find((u) => u.id === teamPick)?.name ?? ""}
-                        selectedOptions={teamPick ? [teamPick] : []}
-                        onOptionSelect={(_, d) => setTeamPick(d.optionValue)}>
-                        {freeUsers.map((u) => (
-                          <Option key={u.id} value={u.id} text={u.name}>{u.title ? `${u.name} · ${u.title}` : u.name}</Option>
-                        ))}
-                      </Dropdown>
-                      <Button size="small" appearance="primary" icon={<Add16Regular />} disabled={!teamPick} onClick={() => {
-                        const out = assignPerson(ctx.data, project.id, ctx.users.find((u) => u.id === teamPick), () => tempId("pm"));
-                        if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-                        ctx.apply(out.summary[0], out);
-                        setTeamPick(undefined);
-                      }}>Add</Button>
-                    </>
-                  ) : <span className="gp-muted gp-small">Directory unavailable.</span>}
-                </div>
-              )}
-              {team.length === 0 ? (
-                <p className="gp-muted">No team members assigned yet.</p>
-              ) : (
-                <ul className="gp-peek-list">
-                  {team.map((m) => (
-                    <li key={m.id} className="gp-peek-item gp-peek-teamrow">
-                      <span className="gp-peek-itemname">
-                        {m.name}{isMe(m, ctx.me) && <span className="gp-pill is-info gp-ml">You</span>}
-                        {!m.userId && <span className="gp-muted gp-small gp-ml">Not linked</span>}
-                      </span>
-                      {isAdmin && (
-                        removingMember === m.id ? (
-                          <span className="gp-inline-confirm">
-                            <Button size="small" className="gp-btn-danger" onClick={() => { setRemovingMember(undefined); ctx.apply(`${m.name} removed`, unassign(m)); }}>Remove</Button>
-                            <Button size="small" appearance="subtle" onClick={() => setRemovingMember(undefined)}>Keep</Button>
-                          </span>
-                        ) : (
-                          <Button size="small" appearance="subtle" onClick={() => setRemovingMember(m.id)}>Remove</Button>
-                        )
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <TeamMembers ctx={ctx} project={project} variant="list"
+                empty={<p className="gp-muted">No team members assigned yet.</p>} />
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 /** Small shared pieces. */
-import { Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch } from "@fluentui/react-components";
+import { Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch, Tooltip } from "@fluentui/react-components";
 import { ChevronRight16Regular, Dismiss16Regular, Search20Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -37,15 +37,18 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-/** Distilled single-line metadata strip — muted label, plain value, mid-dots between. Absent facts are omitted. */
-export function EssenceLine({ items, className }: { items: { label: string; value?: ReactNode }[]; className?: string }) {
+/** Distilled single-line metadata strip — muted label, plain value, mid-dots between. Absent facts are omitted.
+ *  A label may carry a `hint` (a glossary decode): Fluent's tooltip shows it on hover and focus. */
+export function EssenceLine({ items, className }: { items: { label: string; hint?: string; value?: ReactNode }[]; className?: string }) {
   const chips = items.filter((i) => i.value !== undefined && i.value !== null && i.value !== "");
   if (!chips.length) return null;
   return (
     <p className={"gp-essence" + (className ? " " + className : "")}>
       {chips.map((c, i) => (
         <span className="gp-essence-chip" key={c.label}>
-          <span className="gp-essence-k">{c.label}</span>{" "}<span className="gp-essence-v">{c.value}</span>
+          <span className="gp-essence-k">
+            {c.hint ? <Tooltip relationship="description" content={c.hint}><span tabIndex={0}>{c.label}</span></Tooltip> : c.label}
+          </span>{" "}<span className="gp-essence-v">{c.value}</span>
           {i < chips.length - 1 && <span className="gp-essence-sep" aria-hidden="true">·</span>}
         </span>
       ))}
@@ -65,8 +68,16 @@ export function SyncFooter({ ctx, extra }: { ctx: Ctx; extra?: ReactNode }) {
   );
 }
 
-export const money = (n: number) =>
-  n.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
+/** Money, the app's one voice: whole dollars by default, so portfolio and budget figures keep their calm.
+ *  `exact` is for the spending surfaces a member reconciles against invoices: the cents show, but only
+ *  when there are any — a whole amount stays clean. */
+export const money = (n: number, exact?: boolean) => {
+  const cents = !!exact && !Number.isInteger(n);
+  return n.toLocaleString("en-CA", {
+    style: "currency", currency: "CAD",
+    minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0,
+  });
+};
 
 const HEALTH_CLASS: Record<string, string> = { done: "is-neutral", ok: "is-ok", risk: "is-warn", off: "is-bad", none: "is-neutral" };
 const HEALTH_TEXT: Record<string, string> = { done: "Done", ok: "On track", risk: "At risk", off: "Off track", none: "Not assessed" };

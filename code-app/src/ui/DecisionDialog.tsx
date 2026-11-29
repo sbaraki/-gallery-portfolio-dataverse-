@@ -3,7 +3,7 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, MessageBar,
   MessageBarBody, Radio, RadioGroup, Textarea
 } from "@fluentui/react-components";
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useId, useRef, useState, type FormEvent } from "react";
 import { DECISION_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { recordDecision, type GateState, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
@@ -16,8 +16,11 @@ const DECISIONS: [number, GateState][] = [
   [GateDecisionValue.Hold, "hold"], [GateDecisionValue.Recycle, "failed"]
 ];
 
-export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, onSubmit }: {
+export function DecisionDialog({ plan, programme, today, defaultBy, suggestions, onCancel, onSubmit }: {
   plan: PhasePlan; programme: Programme; today: ISODay; defaultBy: string;
+  /** Known deciders for the datalist — the directory's names and the forums gates name. Typing stays free:
+   *  deciders are committees too, and a suggestion is only ever a suggestion. */
+  suggestions?: string[];
   onCancel(): void; onSubmit(outcome: Outcome & { ok: true }): void;
 }) {
   const a = plan.assessment!;
@@ -45,6 +48,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
   const formRef = useRef<HTMLFormElement>(null);
   const whyRef = useRef<HTMLTextAreaElement>(null);
   const byRef = useRef<HTMLInputElement>(null);
+  const byList = useId();
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
@@ -79,7 +83,10 @@ export function DecisionDialog({ plan, programme, today, defaultBy, onCancel, on
               <div className="gp-two">
                 <Field label="Date" required><Input type="date" value={date} max={today} onChange={(_, d) => setDate(d.value)} /></Field>
                 <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
-                  <Input ref={byRef} value={by} onChange={(_, d) => setBy(d.value)} />
+                  <Input ref={byRef} value={by} list={byList} onChange={(_, d) => setBy(d.value)} />
+                  <datalist id={byList}>
+                    {suggestions?.map((s) => <option key={s} value={s} />)}
+                  </datalist>
                 </Field>
               </div>
               <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}

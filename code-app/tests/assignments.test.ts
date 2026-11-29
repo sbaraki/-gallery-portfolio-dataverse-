@@ -72,7 +72,25 @@ test("assignments: filters by status, person and kind; counts; owners", () => {
   assert.deepEqual(filterAssignments(list, { status: "all", owner: { kind: "all" }, kinds: ["raid", "request"] }).map((x) => x.key).sort(), ["exp:e", "raid:x"]);
   assert.equal(filterAssignments(list, { status: "all", owner: { kind: "none" } }).length, 0);
   assert.deepEqual(assignmentCounts(list), { todo: 5, overdue: 1, review: 0, done: 0 });
-  assert.deepEqual(owners(list), { people: ["Ana Ruiz", "Ben Ode"], approvers: ["Exhibitions committee"] });
+  const o = owners(list);
+  assert.deepEqual(o.people.map((p) => p.name), ["Ana Ruiz", "Ben Ode"], "people A–Z");
+  assert.deepEqual(o.approvers.map((a) => a.name), ["Exhibitions committee"], "approvers listed apart");
+});
+
+test("assignments: each owner entry carries their open load (to do, overdue, waiting)", () => {
+  const d = small();
+  d.raidItems.push({ id: "z", name: "Closed action", projectId: "p", status: RaidStatus.Closed, assignee: "Cara Vex" });
+  const o = owners(all(d));
+  assert.deepEqual(o.people, [
+    { name: "Ana Ruiz", todo: 2, overdue: 1, waiting: 0 },
+    { name: "Ben Ode", todo: 2, overdue: 0, waiting: 0 },
+    { name: "Cara Vex", todo: 0, overdue: 0, waiting: 0 }
+  ], "done work keeps a holder listed, but is no load");
+  assert.deepEqual(o.approvers, [{ name: "Exhibitions committee", todo: 1, overdue: 0, waiting: 0 }]);
+  // A request waiting on its approver is a waiting load, not anyone's to do.
+  d.expenses[0].status = ExpenseStatus.Submitted;
+  const ben = owners(all(d)).people.find((p) => p.name === "Ben Ode")!;
+  assert.deepEqual(ben, { name: "Ben Ode", todo: 1, overdue: 0, waiting: 1 });
 });
 
 test("assignments: a request waiting on its approver is not in anyone's To do", () => {

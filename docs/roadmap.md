@@ -47,3 +47,8 @@ release ships them to PROD.
 - `muse_budget` table: multi-year budgets per gallery with annual splits, if project-level budgets prove too coarse.
 - `muse_object` or loan tables: link projects to the actual works being installed (registrar integration).
 - Document management: enable notes and activities on gates for the review pack.
+
+**Deferred from the 2026-11-29 design critique:** notes/comments on gates (pre-decision deliberation) need an additive
+schema change plus a DEV deploy — deferred until the schema work is scheduled; workload surfaces as per-person open
+counts inside the Assignments Who filter, not a new view; global search and a notification center are decided
+against for now (owner, 2026-11-29).

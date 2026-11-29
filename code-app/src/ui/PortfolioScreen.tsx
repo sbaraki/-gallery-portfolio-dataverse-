@@ -5,6 +5,7 @@
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronRight12Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { filterAssignments } from "../domain/assignments.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
@@ -22,6 +23,7 @@ import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { AssignmentsView, PortfolioTab } from "./route.ts";
 import { AssignmentsTab, useAssignments } from "./Assignments.tsx";
+import { myName } from "./Requirements.tsx";
 import { downloadBytes } from "./files.ts";
 
 /** Every column of both tables sorts. */
@@ -49,6 +51,11 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
   const allWork = useAssignments(ctx, ctx.data);
   const needsApprovalRows = useMemo(() => allWork.filter((x) => x.kind === "request" && x.state === "review"), [allWork]);
   const needsApprovalAmount = useMemo(() => needsApprovalRows.reduce((s, x) => s + (x.amount ?? 0), 0), [needsApprovalRows]);
+  // The member's tile reads their own open work from the whole portfolio — the same number the Portfolio badge
+  // carries, so a roadmap filter never hides it.
+  const me = myName(ctx);
+  const myTodoRows = useMemo(() => (me ? filterAssignments(allWork, { status: "todo", owner: { kind: "person", name: me } }) : []), [allWork, me]);
+  const myOverdue = myTodoRows.filter((x) => x.overdue).length;
   // A fiscal year counts each cost by the year it's recorded in, across every project (budgets aren't split by year).
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
@@ -130,11 +137,12 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
             <span className="gp-kpi-sub">{money(needsApprovalAmount)}{filtered ? " · All sites" : ""}</span>
           </button>
         ) : (
-          <div className="gp-kpi">
-            <span className="gp-kpi-label">To approve</span>
-            <span className="gp-kpi-value">{needsApprovalRows.length}</span>
-            <span className="gp-kpi-sub">{money(needsApprovalAmount)}{filtered ? " · All sites" : ""}</span>
-          </div>
+          <button className="gp-kpi" onClick={() => ctx.go({ view: "portfolio", tab: "assignments", mine: true })}>
+            {/* A member cannot approve: their tile counts their own work and opens their list. */}
+            <span className="gp-kpi-label">My to do <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
+            <span className="gp-kpi-value">{myTodoRows.length}</span>
+            <span className="gp-kpi-sub">{myOverdue ? `${myOverdue} overdue` : "Nothing overdue"}{filtered ? " · All sites" : ""}</span>
+          </button>
         )}
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
           <span className="gp-kpi-label">Gates in 30 days <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
@@ -238,12 +246,14 @@ export function PortfolioScreen({ ctx, tab, assignView, mine }: { ctx: Ctx; tab:
             </TableBody>
           </Table>
         )}
+        {/* Each empty names its own state and the way out: the search, the scope, or the filter. */}
         {(view === "projects" ? projects : sites).length === 0 && (
           <p className="gp-empty">
-            {search ? "Nothing matches."
-              : scope.kind === "fy" ? `Nothing runs in ${scopeLabel(scope)}.`
-              : scope.kind === "current" && data.projects.some(isFinished) ? "All finished. Choose All projects."
-              : "Nothing here."}
+            {search ? `No ${view === "projects" ? "projects" : "sites or galleries"} match this search.`
+              : scope.kind === "fy" ? `No projects run in ${scopeLabel(scope)}.`
+              : scope.kind === "current" && data.projects.some(isFinished) ? "Every current project is finished — switch the scope to All projects."
+              : filtered ? `No ${view === "projects" ? "projects" : "sites or galleries"} match these filters.`
+              : view === "projects" ? "No projects yet." : "No sites or galleries yet."}
           </p>
         )}
         {view === "projects"

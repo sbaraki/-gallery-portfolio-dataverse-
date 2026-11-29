@@ -210,15 +210,36 @@ export function assignmentCounts(list: Assignment[]): { todo: number; overdue: n
   return { todo, overdue, review, done };
 }
 
-/** Everyone who holds something, A–Z: people, then approvers (committees) apart. */
-export function owners(list: Assignment[]): { people: string[]; approvers: string[] } {
-  const people = new Map<string, string>(), approvers = new Map<string, string>();
+/** One holder's open load: what is still to do, how much of that is late, and what waits on someone else. Done work
+ *  is not a load (a holder of only finished work stays listed, with zeros). */
+export interface OwnerLoad {
+  name: string;
+  todo: number;
+  overdue: number;
+  waiting: number;
+}
+
+/** Everyone who holds something, A–Z, each with their open load read from this same list: people, then approvers
+ *  (committees) apart. */
+export function owners(list: Assignment[]): { people: OwnerLoad[]; approvers: OwnerLoad[] } {
+  const people = new Map<string, OwnerLoad>(), approvers = new Map<string, OwnerLoad>();
+  const slot = (m: Map<string, OwnerLoad>, n: string): OwnerLoad => {
+    const k = n.toLowerCase();
+    let e = m.get(k);
+    if (!e) m.set(k, (e = { name: n, todo: 0, overdue: 0, waiting: 0 }));
+    return e;
+  };
   for (const x of list) {
     const n = x.owner?.trim();
-    if (n) (x.approver ? approvers : people).set(n.toLowerCase(), n);
+    if (!n) continue;
+    const e = slot(x.approver ? approvers : people, n);
+    if (x.state === "done") continue;
+    if (x.state === "review") { e.waiting++; continue; }
+    e.todo++;
+    if (x.overdue) e.overdue++;
   }
   for (const k of approvers.keys()) people.delete(k);
-  const az = (m: Map<string, string>) => [...m.values()].sort((a, b) => a.localeCompare(b));
+  const az = (m: Map<string, OwnerLoad>) => [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
   return { people: az(people), approvers: az(approvers) };
 }
 

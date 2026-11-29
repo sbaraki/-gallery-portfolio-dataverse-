@@ -338,7 +338,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
               onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} compact={compact} />
           ))}
-          {!rows.length && <div className="gp-empty">{model.total ? "Nothing here. Choose All." : "No projects yet."}</div>}
+          {!rows.length && <div className="gp-empty">{model.total ? "Every project is filtered out — clear the filters above to see them." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
           <div className="gp-row gp-row-fill" aria-hidden="true"><div className="gp-cell" /><div className="gp-chart" /></div>
         </div>
@@ -484,10 +484,12 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </span>
           </div>
           <div className="gp-chart" role="gridcell">
+            {/* Focusable and named like a key-date head (the only place a closing date shows); an admin's drag
+                and keyboard nudge ride the same element without disturbing it. */}
             <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(4, x2 - x1) }}
-              tabIndex={api ? 0 : undefined}
-              role={api ? "button" : undefined}
-              aria-label={api ? barText : undefined}
+              tabIndex={0}
+              role={api ? "button" : "img"}
+              aria-label={barText}
               onKeyDown={api ? (e) => {
                 const step = timelineKeyStep(e);
                 if (!step) return;

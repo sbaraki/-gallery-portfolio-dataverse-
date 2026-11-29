@@ -10,7 +10,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
 import {
   assignmentCounts, assignments, dueText, filterAssignments, KIND_LABEL, KIND_PLURAL, owners, STATUS_TABS,
-  type Assignment, type AssignmentKind, type OwnerFilter, type StatusFilter
+  type Assignment, type AssignmentKind, type OwnerFilter, type OwnerLoad, type StatusFilter
 } from "../domain/assignments.ts";
 import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -181,18 +181,21 @@ export function AssignmentsTab({
       <section className="gp-panel gp-panel-flush gp-assignments" aria-label="Assignments">
         <div className="gp-tabletools">
           <TabList ref={tabListRef} size="small" selectedValue={activeView} onTabSelect={(_, d) => onSelectView(d.value as AssignTab)} aria-label="Saved views">
+            {/* Each counted tab announces label and count as one string; the visible count is presentation of it. */}
             {STATUS_TABS.map((t) => (
-              <Tab key={t} value={t}>{VIEW_LABEL[t as StatusTab]} <span className="gp-tabcount">{counts[t as keyof typeof counts]}</span></Tab>
+              <Tab key={t} value={t} aria-label={`${VIEW_LABEL[t as StatusTab]}, ${counts[t as keyof typeof counts]}`}>
+                {VIEW_LABEL[t as StatusTab]} <span className="gp-tabcount" aria-hidden="true">{counts[t as keyof typeof counts]}</span>
+              </Tab>
             ))}
             {isAdmin && <span className="gp-tab-sep" aria-hidden="true" />}
             {isAdmin && (
-              <Tab value="needs-approval">
-                Needs approval <span className={"gp-tabcount" + (needsApprovalAll.length ? " is-due" : "")}>{needsApprovalAll.length}</span>
+              <Tab value="needs-approval" aria-label={`Needs approval, ${needsApprovalAll.length}`}>
+                Needs approval <span className={"gp-tabcount" + (needsApprovalAll.length ? " is-due" : "")} aria-hidden="true">{needsApprovalAll.length}</span>
               </Tab>
             )}
             {isAdmin && (
-              <Tab value="raid-alerts">
-                RAID alerts <span className={"gp-tabcount" + (raidAlertsAll.length ? " is-bad" : "")}>{raidAlertsAll.length}</span>
+              <Tab value="raid-alerts" aria-label={`RAID alerts, ${raidAlertsAll.length}`}>
+                RAID alerts <span className={"gp-tabcount" + (raidAlertsAll.length ? " is-bad" : "")} aria-hidden="true">{raidAlertsAll.length}</span>
               </Tab>
             )}
           </TabList>
@@ -213,8 +216,8 @@ export function AssignmentsTab({
                   <Option value="all" text="Everyone">Everyone</Option>
                   {me && <Option value="me" text={`Me (${me})`}>Me ({me})</Option>}
                   <Option value="none" text="Unassigned">Unassigned</Option>
-                  {people.length > 0 && <OptionGroup label="People">{people.map((n) => <Option key={n} value={n} text={n}>{n}</Option>)}</OptionGroup>}
-                  {approvers.length > 0 && <OptionGroup label="Approvers">{approvers.map((n) => <Option key={n} value={n} text={n}>{n}</Option>)}</OptionGroup>}
+                  {people.length > 0 && <OptionGroup label="People">{people.map((p) => <OwnerOption key={p.name} o={p} />)}</OptionGroup>}
+                  {approvers.length > 0 && <OptionGroup label="Approvers">{approvers.map((a) => <OwnerOption key={a.name} o={a} />)}</OptionGroup>}
                 </Dropdown>
               </div>
               {!isAdminView && (
@@ -368,7 +371,7 @@ export function AssignmentsTab({
           </div>
         ) : (
           <p className="gp-empty">
-            {search ? "Nothing matches." : activeView === "needs-approval" ? "Nothing to approve." : activeView === "raid-alerts" ? "No alerts." : EMPTY_TAB[status]}
+            {search ? "No assignments match this search." : activeView === "needs-approval" ? "Nothing to approve." : activeView === "raid-alerts" ? "No alerts." : EMPTY_TAB[status]}
           </p>
         ))}
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
@@ -415,6 +418,18 @@ export function AssignmentsTab({
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
       )}
     </>
+  );
+}
+
+/** A Who option: the name with their open load as the muted hint Filters' options carry ("12 open · 2 overdue").
+ *  Nothing open, no hint — the quiet default. */
+function OwnerOption({ o }: { o: OwnerLoad }) {
+  const hint = [o.todo ? `${o.todo} open` : "", o.overdue ? `${o.overdue} overdue` : "", o.waiting ? `${o.waiting} waiting` : ""]
+    .filter(Boolean).join(" · ");
+  return (
+    <Option value={o.name} text={o.name}>
+      {hint ? <span className="gp-filter-opt">{o.name}<span className="gp-muted">{hint}</span></span> : o.name}
+    </Option>
   );
 }
 

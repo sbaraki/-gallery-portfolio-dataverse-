@@ -124,9 +124,9 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
     <section className="gp-expzone" aria-label={`Expenses for ${expense.name}`}>
       <div className="gp-expzone-head">
         <h3 className="gp-expzone-title">Expenses{lines.length ? ` (${lines.length})` : ""}</h3>
-        <BudgetMeter ariaLabel={`${money(log.spent)} of ${money(expense.amount ?? 0)} spent`} pctCommitted={Math.min(100, (log.spent / Math.max(1, expense.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={log.over ? "off" : "ok"} />
+        <BudgetMeter ariaLabel={`${money(log.spent, true)} of ${money(expense.amount ?? 0, true)} spent`} pctCommitted={Math.min(100, (log.spent / Math.max(1, expense.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={log.over ? "off" : "ok"} />
         <span className={log.over ? "gp-expzone-total is-over" : "gp-expzone-total"}>
-          {money(log.spent)} of {money(expense.amount ?? 0)} · {log.over ? `${money(-log.left)} over` : `${money(log.left)} left`}
+          {money(log.spent, true)} of {money(expense.amount ?? 0, true)} · {log.over ? `${money(-log.left, true)} over` : `${money(log.left, true)} left`}
         </span>
       </div>
       {lines.length > 0 || canLog ? (
@@ -136,7 +136,11 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
               <TableRow>
                 <TableHeaderCell className="gp-explog-c-date">Date</TableHeaderCell>
                 <TableHeaderCell>Description</TableHeaderCell>
-                <TableHeaderCell className="gp-explog-c-ref">Ref / PO</TableHeaderCell>
+                <TableHeaderCell className="gp-explog-c-ref">
+                  <Tooltip relationship="description" content="The supplier's purchase order (PO) or invoice number">
+                    <span tabIndex={0}>Ref / PO</span>
+                  </Tooltip>
+                </TableHeaderCell>
                 <TableHeaderCell className="gp-explog-c-amount gp-num">Amount</TableHeaderCell>
                 <TableHeaderCell className="gp-explog-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
               </TableRow>
@@ -145,7 +149,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
               {lines.map((l, i) => (
                 <TableRow key={l.id} ref={(r) => { rowRefs.current[i] = r; }} tabIndex={i === anchor && !edit ? 0 : -1}
                   className={"gp-explog-row" + (saved === l.id ? " is-saved" : "") + (canLog ? " is-editable" : "") + (edit?.line?.id === l.id ? " is-editing" : "")}
-                  aria-label={`${l.name}, ${money(l.amount ?? 0)}`}
+                  aria-label={`${l.name}, ${money(l.amount ?? 0, true)}`}
                   onClick={() => { if (canLog && !edit) open(l); }}
                   onKeyDown={(e) => (edit?.line?.id === l.id ? onEditKey(e) : onRowKey(e, i, l))} onFocus={() => setAnchor(i)}>
                   {edit?.line?.id === l.id ? editCells(edit, () => focusRow(i)) : (
@@ -156,7 +160,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
                         {l.vendor && <span className="gp-cell-sub">{l.vendor}</span>}
                       </TableCell>
                       <TableCell className="gp-explog-c-ref">{l.reference ? <span className="gp-code-tag">{l.reference}</span> : <span className="gp-muted">—</span>}</TableCell>
-                      <TableCell className="gp-num">{money(l.amount ?? 0)}</TableCell>
+                      <TableCell className="gp-num">{money(l.amount ?? 0, true)}</TableCell>
                       <TableCell className="gp-lg-actions">
                         <div className="gp-lg-actgroup is-hover">
                           <Tooltip relationship="label" content="Open in form">

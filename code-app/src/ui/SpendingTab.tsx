@@ -168,8 +168,8 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                 <TableRow
                   className={"gp-row-link is-" + st + (e.id === openId || isExp ? " is-selected" : "")} tabIndex={0}
                   onClick={onRowClick} onKeyDown={rowActivate(onRowClick)}
-                  aria-label={[`${e.name}`, money(e.amount ?? 0), STAGE_LABEL[st],
-                    st === "approved" ? `${money(spent)} of ${money(e.amount ?? 0)} spent` : undefined,
+                  aria-label={[`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
+                    st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
                     stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}>
                   <TableCell>
                     <span className="gp-cell-main">
@@ -189,10 +189,10 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                   </TableCell>
                   <TableCell>{category(e) || "\u2014"}</TableCell>
                   <TableCell className="gp-num">
-                    {money(e.amount ?? 0)}
+                    {money(e.amount ?? 0, true)}
                     {st === "approved" && (
-                      <Tooltip relationship="description" content={`${money(spent)} spent`}>
-                        <span><BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent)} of ${money(e.amount ?? 0)} spent`} pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
+                      <Tooltip relationship="description" content={`${money(spent, true)} spent`}>
+                        <span><BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent, true)} of ${money(e.amount ?? 0, true)} spent`} pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
                       </Tooltip>
                     )}
                   </TableCell>
@@ -252,19 +252,25 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
   const e = d.expense;
   const over = (e.amount ?? 0) > budget.remaining;
   const impact = approveImpact(e.amount ?? 0, budget.remaining, budget.budget);
-  // The draft preview needs the environment's DEV flag (the subject says [DEV] there), so it arrives a beat later.
+  // The draft preview needs the environment's DEV flag (the subject says [DEV] there), so it arrives a beat later:
+  // until then the preview stays covered and the download waits, so no half-empty subject ever flashes.
   const [preview, setPreview] = useState<ForApprovalEmail>();
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     if (d.kind !== "draft") return;
     let live = true;
-    void forApprovalDraft(ctx, e).then((m) => { if (live) setPreview(m); }, () => { if (live) setPreview(undefined); });
+    setReady(false);
+    void forApprovalDraft(ctx, e).then(
+      (m) => { if (live) { setPreview(m); setReady(true); } },
+      () => { if (live) { setPreview(undefined); setReady(true); } }
+    );
     return () => { live = false; };
   }, [d.kind, e.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (d.kind === "draft") {
     const from = preview ? `${preview.from.name}${preview.from.email ? ` <${preview.from.email}>` : ""}` : ctx.user ?? "You";
     return (
       <DraftEoDialog expense={e} eo={eoEmailOf(ctx) ? `${eoNameOf(ctx)} <${eoEmailOf(ctx)}>` : "Set the EO's address in Settings first"}
-        from={from} subject={preview?.subject ?? ""} impact={impact} over={over}
+        from={from} subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
         onCancel={onClose} onDraft={(note) => draftEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />
     );
   }
@@ -310,7 +316,7 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
       actions={onOpenProject ? <Button appearance="subtle" size="small" onClick={onOpenProject}>Open project</Button> : undefined}>
       <div className="gp-request">
         <div className="gp-request-head">
-          <span className="gp-request-amount">{money(e.amount ?? 0)}</span>
+          <span className="gp-request-amount">{money(e.amount ?? 0, true)}</span>
           <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
         </div>
         {(actions.length > 0 || editable || isAdmin) && (
@@ -333,7 +339,7 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
           { label: "Category", value: category(e) },
           { label: "Vendor", value: e.vendor },
           { label: "Payment", value: PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1] },
-          ...(member ? [{ label: "Source of funds", value: <>{fundsLabel(e.sourceOfFunds) ?? <span className="gp-muted">Not known yet</span>}{" "}
+          ...(member ? [{ label: "Source of funds", hint: "Where the money comes from: an internal order (IO) is its financial coding reference", value: <>{fundsLabel(e.sourceOfFunds) ?? <span className="gp-muted">Not known yet</span>}{" "}
             <Button appearance="transparent" size="small" onClick={() => setFunds(true)}>{e.sourceOfFunds ? "Change" : "Add"}</Button></> }] : [{ label: "Source of funds", value: fundsLabel(e.sourceOfFunds) }]),
           { label: "Fiscal year", value: fiscalLabel(requestYear(e, ctx.today)) },
           { label: "Raised", value: e.submittedOn ? fmtDay(e.submittedOn, true) : undefined }
@@ -349,7 +355,7 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
               { label: "Sent", value: e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined },
               { label: "Waiting", value: days !== undefined ? `${days} day${days === 1 ? "" : "s"}` : undefined }
             ]} />
-            <p className="gp-muted gp-small">Approve when their emailed approval arrives; attach it — it is kept as the record.</p>
+            <p className="gp-muted gp-small">The executive officer (EO) approves spending by email. Approve when their emailed approval arrives; attach it — it is kept as the record.</p>
           </section>
         )}
 
@@ -373,7 +379,9 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
             {st === "approved" && (
               <div className="gp-request-actions">
                 {e.approvalFileName && (
-                  <Button icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>EO's approval ({e.approvalFileName.endsWith(".eml") ? ".eml" : "PDF"})</Button>
+                  <Tooltip relationship="description" content="The executive officer's (EO) emailed approval — the record kept for the decision">
+                    <Button icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>EO's approval ({e.approvalFileName.endsWith(".eml") ? ".eml" : "PDF"})</Button>
+                  </Tooltip>
                 )}
               </div>
             )}

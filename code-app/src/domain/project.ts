@@ -58,7 +58,7 @@ export function raidCounts(items: RaidItem[], today: ISODay): RaidCounts {
 
 export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string }
 
-/** Validate a RAID entry. Closing needs a resolution in Details (docs/roadmap.md §2). */
+/** Validate a RAID entry. Closing needs a resolution in Details. */
 export function checkRaid(input: RaidInput): string | undefined {
   if (!input.name.trim()) return "Give the item a title.";
   if (input.name.length > 200) return "Keep the title under 200 characters.";

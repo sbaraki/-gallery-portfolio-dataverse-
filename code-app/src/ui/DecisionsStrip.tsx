@@ -31,6 +31,8 @@ export function DecisionsStrip({
 
   const isSel = (id: string) => selection?.type === "gate" && selection.id === id;
 
+  // The gates heading is the toggle for the list under it: with no gate upcoming there is nothing to toggle,
+  // so the triage chips (if any) carry the strip on their own — no dead "Upcoming gates 0" heading.
   const title = items.length > 0 ? (
     <h2 className="gp-strip-title">
       <button type="button" className="gp-strip-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={onToggle}>
@@ -38,9 +40,7 @@ export function DecisionsStrip({
         Upcoming gates <span>{items.length}</span>
       </button>
     </h2>
-  ) : (
-    <h2 className="gp-strip-title">Upcoming gates <span>0</span></h2>
-  );
+  ) : null;
 
   const navChips = (hasApprovals || hasRaids) && (
     <div className="gp-strip-navchips" role="group" aria-label="Open triage queues">
@@ -60,7 +60,7 @@ export function DecisionsStrip({
   );
 
   return (
-    <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label="Upcoming gates">
+    <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label={items.length ? "Upcoming gates" : "Triage queues"}>
       {collapsed ? (
         <div className="gp-strip-head-collapsed">
           {title}

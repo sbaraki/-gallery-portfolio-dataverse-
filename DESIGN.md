@@ -218,6 +218,7 @@ Do:
 - Do use Marigold Ink (#8a5b00) and Gallery Amethyst Ink (#5e4389) for amber and violet text.
 - Do pair every status colour with a glyph or a word, and give custom marks an `aria-label`.
 - Do draw a gate with the Gate Mark component, never an ad-hoc icon.
+- Do keep tooltips Fluent everywhere except dense timeline marks, which keep native `title` attributes for performance — never both on one element.
 - Do keep top-level navigation to three tabs (**Roadmap | Portfolio | Settings**), with secondary views as page-level tabs (`gp-page-tabs`) on Portfolio and Settings and secondary filters (Who, Kind) inside a quiet filter popover surfaced as removable chips.
 - (+4 more)
 Map: code-app/src/ui/styles.css

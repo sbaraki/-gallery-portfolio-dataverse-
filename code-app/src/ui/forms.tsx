@@ -1,7 +1,7 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
-  Option, Spinner, Textarea
+  Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
 import { useMemo, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
@@ -150,7 +150,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
         </Field>
         <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
       </div>
-      <Field label="Source of funds">
+      <Field label={<Tooltip relationship="description" content="Where the money comes from: an internal order (IO) is its financial coding reference"><span tabIndex={0}>Source of funds</span></Tooltip>}>
         <Input value={io} onChange={(_, d) => setIo(d.value)} />
       </Field>
       <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
@@ -211,8 +211,11 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
 
 /** The EO approval email draft: one button composes it and hands it over (it opens in Outlook, ready to send),
  *  and the PM adds their note to the EO when they have one. The app never sends: the PM does, from Outlook. */
-export function DraftEoDialog({ expense, eo, from, subject, impact, over, onCancel, onDraft }: {
+export function DraftEoDialog({ expense, eo, from, subject, impact, over, ready = true, onCancel, onDraft }: {
   expense: Expense; eo: string; from: string; subject: string; impact: string; over: boolean;
+  /** The .eml draft generates a beat later (the environment's DEV flag rides in its subject): until it lands,
+   *  the preview stays covered by a quiet pending state and the download waits. */
+  ready?: boolean;
   onCancel(): void; onDraft(note: string): Promise<boolean>;
 }) {
   const [note, setNote] = useState("");
@@ -226,22 +229,26 @@ export function DraftEoDialog({ expense, eo, from, subject, impact, over, onCanc
             <DialogTitle>Draft the EO email for {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">
-                {money(expense.amount ?? 0)}{expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
+                {money(expense.amount ?? 0, true)}{expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
-              <dl className="gp-mailhead">
-                <div><dt>From</dt><dd>{from}</dd></div>
-                <div><dt>To</dt><dd>{eo}</dd></div>
-                <div><dt>Subject</dt><dd>{subject}</dd></div>
-              </dl>
+              {ready ? (
+                <dl className="gp-mailhead">
+                  <div><dt>From</dt><dd>{from}</dd></div>
+                  <div><dt>To</dt><dd>{eo}</dd></div>
+                  <div><dt>Subject</dt><dd>{subject}</dd></div>
+                </dl>
+              ) : (
+                <div className="gp-draft-pending" role="status"><Spinner size="extra-small" /><span>Preparing the draft…</span></div>
+              )}
               <Field label="Note to the EO">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
-              <p className="gp-dialog-note">Downloads the draft — it opens in Outlook. Check it and send it; the request then shows as With EO.</p>
+              <p className="gp-dialog-note">Downloads the draft — it opens in Outlook, addressed to the executive officer (EO). Check it and send it; the request then shows as With EO.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel} disabled={busy}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Drafting\u2026" : "Draft email"}</Button>
+              <Button appearance="primary" type="submit" disabled={busy || !ready} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Drafting\u2026" : "Draft email"}</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -268,13 +275,13 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
             <DialogTitle>Approve {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">
-                {money(expense.amount ?? 0)} for {project}
+                {money(expense.amount ?? 0, true)} for {project}
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
               <Field label={`${eoName}'s approval email (PDF)`} required
                 validationState={!file ? "warning" : undefined}
-                validationMessage={!file ? "Attach the EO's emailed approval \u2014 it is kept as the record." : file.name}>
+                validationMessage={!file ? "Attach the emailed approval from the executive officer (EO) \u2014 it is kept as the record." : file.name}>
                 {(fieldProps) => (
                   <input {...fieldProps} type="file" name="approval-email" className="gp-file-input" accept=".pdf,.eml,application/pdf,message/rfc822"
                     onChange={(e) => setFile(e.target.files?.[0])} />
@@ -288,7 +295,7 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={!file}>Approve {money(expense.amount ?? 0)}</Button>
+              <Button appearance="primary" type="submit" disabled={!file}>Approve {money(expense.amount ?? 0, true)}</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -313,7 +320,7 @@ export function ReturnDialog({ expense, project, requester, onCancel, onReturn }
             <DialogTitle>Return {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">
-                {money(expense.amount ?? 0)} for {project}
+                {money(expense.amount ?? 0, true)} for {project}
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
               </p>
               <Field label={requester ? `Note to ${requester}` : "Note"}
@@ -386,12 +393,12 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
       actions={<Button appearance="primary" type="submit" disabled={saving}>{line ? "Save" : "Add expense"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(line ? "Expense updated" : "Expense added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
-      <p className="gp-dialog-sub">{expense.name} · {money(spent)} of {money(committed)} spent</p>
+      <p className="gp-dialog-sub">{expense.name} · {money(spent, true)} of {money(committed, true)} spent</p>
       <Field label="Description" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Field label="Amount" required
           validationState={(over || pastCommitment) && !saving ? "warning" : undefined}
-          validationMessage={saving ? undefined : over && remaining > 0 ? `Only ${money(remaining)} left` : pastCommitment ? "Over the approved amount" : undefined}>
+          validationMessage={saving ? undefined : over && remaining > 0 ? `Only ${money(remaining, true)} left` : pastCommitment ? "Over the approved amount" : undefined}>
           <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
         </Field>
         <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
@@ -399,7 +406,9 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
       </div>
       <div className="gp-two">
         <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
-        <Field label="Invoice / PO"><Input value={reference} onChange={(_, d) => setReference(d.value)} /></Field>
+        <Field label={<Tooltip relationship="description" content="The supplier's purchase order (PO) or invoice number"><span tabIndex={0}>Invoice / PO</span></Tooltip>}>
+          <Input value={reference} onChange={(_, d) => setReference(d.value)} />
+        </Field>
       </div>
       <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>

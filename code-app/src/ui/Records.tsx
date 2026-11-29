@@ -1,5 +1,6 @@
-/** The record modal's host: whichever record the route opens (a project, gate, phase or gallery), centred over the
- *  roadmap or the portfolio. One modal for all four, so moving from a gate to its project (or back) changes what it
+/** The record inspector's host: whichever record the route opens (a gate, phase, gallery or spending record), in
+ *  the right-side drawer over the roadmap or the portfolio — a project opens as its own full-page workspace.
+ *  One host for every record, so moving from a gate to its phase (or a gallery to its project) changes what it
  *  shows instead of closing one window and opening another. Rules for each record live in its own view:
  *  ProjectScreen.tsx (the project and its tabs), GatePanel.tsx, Details.tsx (phase, gallery). */
 import { Button, Tooltip } from "@fluentui/react-components";
@@ -65,6 +66,12 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const canEdit = ctx.can("admin");
   const back = trail[trail.length - 1];
   const close = () => ctx.open(undefined);
+  // The datalist's suggestions: the directory's people and the forums gates already name, so a typo can't
+  // land in the permanent trail while committees (free text) stay possible.
+  const deciderSuggestions = useMemo(
+    () => [...new Set([...ctx.users.map((u) => u.name), ...data.gates.flatMap((g) => (g.forum?.trim() ? [g.forum.trim()] : []))])],
+    [ctx.users, data.gates]
+  );
 
   if (open.type === "project") return null;
   if (open.type === "project-peek") return <ProjectInspector ctx={ctx} id={open.id} focus={open.focus} back={back} onClose={close} />;
@@ -128,6 +135,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
       )}
       {deciding && (
         <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
+          suggestions={deciderSuggestions}
           onCancel={() => setDeciding(undefined)}
           onSubmit={(out) => {
             const g = deciding.plan.gate!;

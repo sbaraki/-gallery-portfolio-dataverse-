@@ -1,10 +1,12 @@
 /** Hash routes, so the Power Apps player's own URL is never touched.
  *
- *  Two screens (and Settings behind the gear), with records opening over them in a centred modal:
+ *  Three screens as header tabs (Roadmap | Portfolio | Settings), with records opening over them: a project as a
+ *  full-page workspace with breadcrumbs, gates, phases, galleries and peeks in the right-side inspector drawer:
  *    #/                    roadmap            #/portfolio            portfolio rollups
- *    #/settings            sites & galleries  #/portfolio/assignments  everyone's assignments
+ *    #/settings            admin workspace    #/portfolio/assignments  everyone's assignments
  *    …?project=<id>[&tab=plan|raid|spending|team]   a project, open over whichever screen you were on
  *    …?gate=<id> · ?phase=<id> · ?gallery=<id>       a gate, phase or gallery, likewise
+ *    …?peek=<id>[&focus=raid|spending]               a project peek, likewise
  *  Older links still work: #/project/<id>[/tab] opens the project over the roadmap; #/setup opens Settings.
  *  Filters (shared by the roadmap and the portfolio) ride along as f.site / f.gallery / f.project. */
 import { useCallback, useEffect, useState } from "react";

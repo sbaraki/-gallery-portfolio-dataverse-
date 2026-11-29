@@ -13,8 +13,10 @@ web
 - **Members: project team members.** They work their own projects' RAID log and spending (raise requests, record
   expenses against approved commitments).
 
-Both work at a desk, signed in to Microsoft 365, opening the app inside the Power Apps player. (Role checks are not
-wired yet; everyone is an admin in the UI today. `?role=member` previews the read-only view.)
+Both work at a desk, signed in to Microsoft 365, opening the app inside the Power Apps player. (Roles are resolved
+from Dataverse security roles via `source.access()`: admin or member, with the safer member view until the check
+answers. Members change only the work on projects they are assigned to — see docs/security.md. `?role=member`
+previews the member view, sample data only.)
 
 ## Product Purpose
 
@@ -36,10 +38,12 @@ Two things together, neither enough alone:
 
 ## Operating Context
 
-- Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date
-  bands). The **Portfolio** holds the rollups and, on its Assignments tab, everyone's work across projects. A project
-  (Overview, Plan, RAID log, Spending, Team), a gate, a phase or a gallery opens in a centred modal over whichever of
-  the two you were on, so you never lose your place. Settings holds sites, galleries and key dates.
+- Home is the **Roadmap** for admins (timeline: site → gallery → project lane → phase and run rows, gate diamonds,
+  key-date bands); a member opening the app lands on their work list (**Portfolio → Assignments**, Who = me), the
+  Roadmap one click away. The **Portfolio** holds the rollups and, on its Assignments tab, everyone's work across
+  projects. A project (Overview, Plan, RAID log, Spending, Team) opens as a full-page workspace with breadcrumbs; a
+  gate, a phase, a gallery or a spending record opens in a right-side inspector drawer over the active screen, so you
+  never lose your place. Settings holds sites, galleries and key dates.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
 - Spending: the member's ask, then the PM's triage — draft the EO approval email at a button, send it from Outlook,
@@ -52,8 +56,9 @@ Two things together, neither enough alone:
 - Rules are the contract and live in pure domain modules (`code-app/src/domain/`); stage-gate rules in
   `stageGate.ts`. Choice values (100000000+) never change.
 - Stack: React + TypeScript + Fluent UI 9 + Vite, published with `pac code`.
-- Planned, not built: notifications (in-app first, M365 later), security-role-driven Admin/Member with project
-  membership.
+- Planned, not built: notifications (in-app first, M365 later).
+- Deliberately not being built for now (owner, 2026-11-29): global search and an in-app notification center — work
+  discovery stays in the Assignments work list and in email.
 - Undecided: a formal accessibility standard (not established; see below). Real spend governance (PO matching,
   actuals) is a later conversation.
 

@@ -67,6 +67,10 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "project-inspector-390");
     await page.setViewportSize({ width: 1440, height: 900 });
+    // 1c. The inspector's Team tab renders the shared member rows (TeamMembers), as the workspace's Team tab does.
+    await peekDialog.getByRole("tab", { name: /^Team/ }).click();
+    await peekDialog.locator(".gp-peek-teamrow").first().waitFor({ state: "visible", timeout: 10000 });
+    check((await peekDialog.locator(".gp-peek-teamrow").count()) > 0, "inspector Team tab renders the shared member rows");
     await peekDialog.getByRole("button", { name: "Open full workspace" }).click();
     await page.getByRole("navigation", { name: "Breadcrumb" }).waitFor({ timeout: 15000 });
     check(await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible(), "Open full workspace escalates to ProjectWorkspace");
@@ -84,6 +88,19 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await addRaid.click();
     check(await page.getByLabel("Item title").isVisible(), "RAID live grid opens inline add row");
     await page.getByLabel("Item title").press("Escape");
+    // 2c. Team tab: the shared member rows, and taking someone off asks first — the quiet Remove trigger
+    //     opens ConfirmDialog naming the person (cancelled here, so nothing changes).
+    await page.getByRole("tab", { name: /^Team/ }).first().click();
+    const teamTable = page.getByRole("table", { name: "Project team" });
+    await teamTable.waitFor({ state: "visible", timeout: 10000 });
+    check((await teamTable.getByRole("row").count()) > 2, "team tab renders the project's shared member rows");
+    await teamTable.getByRole("button", { name: "Remove" }).first().click();
+    // ConfirmDialog is modalType="alert", so it carries role="alertdialog" and its title as the name.
+    const removeConfirm = page.getByRole("alertdialog", { name: /^Remove .+\?$/ });
+    await removeConfirm.waitFor({ state: "visible", timeout: 10000 });
+    check(await removeConfirm.getByRole("button", { name: "Remove" }).isVisible(), "removing a member asks first, in the confirm dialog");
+    await removeConfirm.getByRole("button", { name: "Cancel" }).click();
+    await removeConfirm.waitFor({ state: "hidden", timeout: 5000 });
 
     // 3. A gate opens from a deep link: right-side Inspector drawer with requirements, decision trail, and actions.
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
@@ -256,6 +273,10 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.goto(`${BASE}/?role=member#/portfolio/assignments`, { waitUntil: "networkidle" });
     await page.getByRole("table", { name: /Assignments — / }).waitFor({ timeout: 15000 });
     check((await page.getByRole("tab", { name: /Needs approval|RAID alerts/ }).count()) === 0, "member view hides admin saved views in Assignments");
+    // A member's portfolio offers their own to-do, not the admin approvals queue.
+    await page.getByRole("tab", { name: "Overview" }).click();
+    await page.getByRole("button", { name: /My to do/ }).waitFor({ state: "visible", timeout: 10000 });
+    check((await page.getByRole("button", { name: /To approve/ }).count()) === 0 && (await page.getByRole("button", { name: /My to do/ }).count()) === 1, "member portfolio offers My to do, not To approve");
     // Assigned project (prj-408 for Sana Iqbal): RAID editing is available.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
     await page.getByRole("table", { name: "RAID log" }).waitFor({ timeout: 15000 });
