@@ -1,12 +1,12 @@
 <#
 .SYNOPSIS
-  Removes the Gallery Portfolio schema (tables, then global choices) from the connected Dataverse environment.
+  Removes the Exhibitions Roadmap schema (tables, then global choices) from the connected Dataverse environment.
 
 .DESCRIPTION
   Deletes tables in reverse dependency order (children first), then the global
   choices, then publishes. Use this to tear down and redeploy from scratch.
 
-  WARNING: this deletes all data in the Gallery Portfolio tables. DEV use only.
+  WARNING: this deletes all data in the Exhibitions Roadmap tables. DEV use only.
 #>
 param(
   [string]$Env = "dev"
@@ -20,7 +20,7 @@ $targetUrl = Resolve-EnvUrl $Env
 Assert-DevOnly $targetUrl 'reset-schema.ps1'
 Write-Host "Target environment: $targetUrl (destructive, DEV-only)" -ForegroundColor Yellow
 
-Write-Host "== Gallery Portfolio schema reset ==" -ForegroundColor Cyan
+Write-Host "== Exhibitions Roadmap schema reset ==" -ForegroundColor Cyan
 Write-Host "Transport: $(if (Test-Bridge) { 'browser bridge (GP_BRIDGE_TOKEN set)' } else { 'Dataverse CLI' })" -ForegroundColor Yellow
 
 if (-not (Test-Bridge) -and -not (Get-Command dataverse -ErrorAction SilentlyContinue)) {

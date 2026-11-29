@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * generate-schema.mjs — Gallery Portfolio schema generator.
+ * generate-schema.mjs — Exhibitions Roadmap schema generator.
  *
  * Reads ../schema/model.json (single source of truth) and emits
  * ../schema/generated/operations.json: an ordered array of Web API

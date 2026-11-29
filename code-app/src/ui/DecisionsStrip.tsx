@@ -3,7 +3,7 @@
  *  Collapsible to one line of chips (same gates, same order, still one click to the gate) so the timeline keeps the
  *  room on a laptop screen. */
 import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import { fmtDay } from "../domain/dates.ts";
 import { splitGalleryName } from "../domain/roadmap.ts";
 import { gateTiming, gateUnlocks, type GateAgendaItem } from "../domain/stageGate.ts";
@@ -12,13 +12,11 @@ import { gateTitle } from "./bits.tsx";
 import { CriteriaBar, GateMark } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 
-export function DecisionsStrip({ items, selection, today, collapsed, onToggle, onSelect, tools }: {
+export function DecisionsStrip({ items, selection, today, collapsed, onToggle, onSelect }: {
   items: GateAgendaItem[]; selection: Selection; today: ISODay; collapsed: boolean; onToggle(): void; onSelect(s: Selection): void;
-  /** The roadmap's tools, at the end of the title line: they share its row instead of taking one of their own. */
-  tools?: ReactNode;
 }) {
   const listId = useId();
-  if (!items.length) return tools ? <div className="gp-strip-head is-bare">{tools}</div> : null;
+  if (!items.length) return null;
   const isSel = (id: string) => selection?.type === "gate" && selection.id === id;
   const title = (
     <h2 className="gp-strip-title">
@@ -30,7 +28,7 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
   );
   return (
     <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label="Upcoming gates">
-      {collapsed ? title : <div className="gp-strip-head">{title}{tools}</div>}
+      {collapsed ? title : <div className="gp-strip-head">{title}</div>}
       {collapsed ? (
         <ol className="gp-strip-chips" id={listId}>
           {items.map(({ project, plan, programme }) => {
@@ -49,8 +47,7 @@ export function DecisionsStrip({ items, selection, today, collapsed, onToggle, o
             );
           })}
         </ol>
-      ) : null}
-      {collapsed ? tools : (
+      ) : (
         <ol className="gp-strip-list" id={listId}>
           {items.map(({ project, plan, programme }) => {
             const g = plan.gate!;

@@ -15,10 +15,21 @@ import { scrollBehavior } from "./keys.ts";
 
 export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
 
+/** Live cascade preview computed while dragging a phase or gate before committing. */
+export interface DragPreview {
+  ok: boolean;
+  reason?: string;
+  pushedPhases: number;
+  ready?: ISODay;
+  openingSlipDays: number;
+}
+
 /** Date edits made by dragging on the chart (admins). Each runs the same rules as the phase and gate forms. */
 export interface TimelineEdit {
   phase(pl: PhasePlan, p: Programme, start: ISODay, end: ISODay): void;
+  previewPhase?(pl: PhasePlan, p: Programme, start: ISODay, end: ISODay): DragPreview;
   gate(pl: PhasePlan, p: Programme, date: ISODay): void;
+  previewGate?(pl: PhasePlan, p: Programme, date: ISODay): DragPreview;
   milestone(pl: PhasePlan, m: Milestone, date: ISODay): void;
   run(p: Programme, opening: ISODay, closing?: ISODay): void;
 }
@@ -28,12 +39,15 @@ export interface TimelineEdit {
 type DragMode = "move" | "start" | "end";
 interface DragSpec {
   id: string;
+  projectId?: string;
+  hasOpening?: boolean;
   mode: DragMode;
   /** What the dates would become after moving `days`, for the chip that follows the pointer. */
   label(days: number): string;
+  preview?(days: number): DragPreview | undefined;
   commit(days: number): void;
 }
-interface DragState { id: string; mode: DragMode; days: number; x: number; y: number; text: string }
+interface DragState { id: string; projectId?: string; hasOpening?: boolean; mode: DragMode; days: number; x: number; y: number; text: string; preview?: DragPreview }
 
 /** The drag in flight, outside React state: every pointer move re-renders only the item being dragged (and the chip
  *  that follows the pointer), never the whole chart. */
@@ -70,10 +84,33 @@ function useShift(api: DragApi | undefined, ids: string[]): (id: string) => { dl
   };
 }
 
-/** The chip that follows the pointer while dragging, saying the dates the item would get. */
+/** Subscribe to a live drag preview affecting a specific project's opening run. */
+function useRunPreview(api: DragApi | undefined, projectId?: string): DragPreview | undefined {
+  const store = api?.store ?? NO_DRAG_STORE;
+  const drag = useSyncExternalStore(store.subscribe, () => {
+    const d = store.get();
+    return d && projectId && d.projectId === projectId && d.preview?.ok && d.preview.openingSlipDays > 0 ? d : undefined;
+  });
+  return drag?.preview;
+}
+
+/** The chip that follows the pointer while dragging, previewing dates, pushed phases, and opening-day impact. */
 function DragChip({ store }: { store: DragStore }) {
   const drag = useSyncExternalStore(store.subscribe, store.get);
-  return drag ? <div className="gp-dragchip" style={{ left: drag.x, top: drag.y }} role="status">{drag.text}</div> : null;
+  if (!drag) return null;
+  const pv = drag.preview;
+  return (
+    <div className={"gp-dragchip" + (pv && !pv.ok ? " is-refused" : "")} style={{ left: drag.x, top: drag.y }} role="status">
+      <span>{drag.text}</span>
+      {pv && !pv.ok && pv.reason && <span className="gp-dragchip-delta is-bad">· {pv.reason}</span>}
+      {pv && pv.ok && pv.pushedPhases > 0 && (
+        <span className="gp-dragchip-delta is-warn">· pushes {pv.pushedPhases} {pv.pushedPhases === 1 ? "phase" : "phases"}</span>
+      )}
+      {pv && pv.ok && drag.hasOpening && (pv.openingSlipDays > 0
+        ? <span className="gp-dragchip-delta is-bad">· Opening +{pv.openingSlipDays}d late</span>
+        : <span className="gp-dragchip-delta is-ok">· Opening on track</span>)}
+    </div>
+  );
 }
 
 /** Drag to change dates: a press that travels more than a few pixels becomes a drag (and not a click); Escape cancels. */
@@ -90,7 +127,10 @@ function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean
       if (!moved && Math.abs(dx) < 4) return;
       moved = true;
       days = Math.round(dx / pxPerDay);
-      setDrag({ id: spec.id, mode: spec.mode, days, x: ev.clientX, y: ev.clientY, text: spec.label(days) });
+      setDrag({
+        id: spec.id, projectId: spec.projectId, hasOpening: spec.hasOpening, mode: spec.mode, days,
+        x: ev.clientX, y: ev.clientY, text: spec.label(days), preview: spec.preview?.(days)
+      });
     };
     const end = (commit: boolean) => {
       window.removeEventListener("pointermove", move);
@@ -350,6 +390,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
   const shift = useShift(api, runId ? [runId] : []);
+  const liveRunPreview = useRunPreview(api, row.kind === "run" ? row.programme.project.id : undefined);
   const style: CSSProperties = { height: rowHeight(row, compact) };
   const aria = { role: "row" as const, "aria-rowindex": index + 2, "data-glide-row": row.key };
   switch (row.kind) {
@@ -413,9 +454,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const barText = project.closing
           ? `${project.name} · Open ${fmtDay(project.opening!, true)} – ${fmtDay(project.closing, true)}`
           : `${project.name} · Opens ${fmtDay(project.opening!, true)}`;
-      // When the work is forecast ready after opening day, the run's first days are struck through in red up to that
-      // date, with the date above: the slip shows where it lands, in dates, not as a banner.
-      const gap = openingGap(row.programme);
+      // When the work is forecast ready after opening day (or while dragging a phase past opening), strike the
+      // run's first days in red hatching up to that date so planners see the consequence before committing.
+      const gap = liveRunPreview?.ready
+        ? { ready: liveRunPreview.ready, days: liveRunPreview.openingSlipDays, preview: true }
+        : { ...openingGap(row.programme), preview: false };
       const gx2 = gap.days > 0 ? Math.min(scale.x(gap.ready!) + dl, x2) : 0;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
@@ -428,13 +471,13 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
           <div className="gp-chart" role="gridcell">
             <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(4, x2 - x1) }}
               onPointerDown={api ? (e) => api.begin(e, runSpec("move")) : undefined}>
-              <span title={barText} style={gap.days > 0 ? { marginLeft: Math.max(0, gx2 - x1 - 4) } : undefined}>{barText}</span>
+              <span title={barText} style={gap.days > 0 ? { marginLeft: Math.max(0, gx2 - x1 + 4) } : undefined}>{barText}</span>
               {api && closed && <Grips api={api} spec={runSpec} />}
             </div>
             {gap.days > 0 && (
-              <div className="gp-run-gap" data-glide={"gap:" + project.id} style={{ left: x1, width: Math.max(6, gx2 - x1) }}
+              <div className={"gp-run-gap" + (gap.preview ? " is-preview" : "")} data-glide={"gap:" + project.id} style={{ left: x1, width: Math.max(6, gx2 - x1) }}
                 title={`Ready ${fmtDay(gap.ready!)}: ${gap.days} ${gap.days === 1 ? "day" : "days"} after opening`}>
-                <span className="gp-run-gap-label">Ready {fmtDay(gap.ready!, true)} · {gap.days} {gap.days === 1 ? "day" : "days"} late</span>
+                <span className="gp-run-gap-label">{gap.preview ? "Projected ready " : "Ready "}{fmtDay(gap.ready!, true)} · {gap.days} {gap.days === 1 ? "day" : "days"} late</span>
               </div>
             )}
           </div>
@@ -652,8 +695,9 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   const { dl, dr } = shift(dragId);
   const x1 = scale.x(pl.forecastStart) + dl, x2 = scale.x(end) + dr;
   const phaseSpec = (mode: DragMode): DragSpec => ({
-    id: dragId, mode,
+    id: dragId, projectId: programme.project.id, hasOpening: !!programme.project.opening, mode,
     label: (d) => `${ph.name} · ${shiftLabel(ph.start!, ph.end!, mode, d)}`,
+    preview: (d) => api?.edit.previewPhase?.(pl, programme, mode === "end" ? ph.start! : addDays(ph.start!, d), mode === "start" ? ph.end! : addDays(ph.end!, d)),
     commit: (d) => api!.edit.phase(pl, programme, mode === "end" ? ph.start! : addDays(ph.start!, d), mode === "start" ? ph.end! : addDays(ph.end!, d))
   });
   // A gate on its phase's last day follows the end while the bar is dragged; a gate set on another day stays put.
@@ -718,7 +762,9 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
           onPointerDown={gateMovable ? (e) => {
             const base = pl.gate!.due ?? ph.end!;
             api!.begin(e, {
-              id: gateId, mode: "move", label: (d) => `${gateTitle(pl.gate!)} · ${fmtDay(addDays(base, d))}`,
+              id: gateId, projectId: programme.project.id, hasOpening: !!programme.project.opening, mode: "move",
+              label: (d) => `${gateTitle(pl.gate!)} · ${fmtDay(addDays(base, d))}`,
+              preview: (d) => api!.edit.previewGate?.(pl, programme, addDays(base, d)),
               commit: (d) => api!.edit.gate(pl, programme, addDays(base, d))
             });
           } : undefined} />

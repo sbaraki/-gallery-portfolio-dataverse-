@@ -86,7 +86,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
   // Enter saves, Escape cancels — from any field in the row (InlineText's contract, tabular).
   const onEditKey = (e: React.KeyboardEvent) => {
     if (e.key === "Enter") { e.preventDefault(); save(); }
-    else if (e.key === "Escape") { e.preventDefault(); close(() => focusRow(anchor)); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(() => focusRow(anchor)); }
   };
 
   const onRowKey = (e: React.KeyboardEvent, i: number, line: ExpenseLine) => {
@@ -103,13 +103,19 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
 
   const editCells = (d: Draft, cancelFocus: () => void) => (
     <>
-      <TableCell className="gp-explog-c-date"><Input type="date" size="small" value={d.date} aria-label="Date" onChange={(_, x) => setEdit({ ...d, date: x.value })} /></TableCell>
-      <TableCell><Input ref={firstField} size="small" value={d.name} aria-label="Description" placeholder="New expense" onChange={(_, x) => setEdit({ ...d, name: x.value })} /></TableCell>
-      <TableCell className="gp-explog-c-ref"><Input size="small" value={d.reference} aria-label="Reference" placeholder="PO / invoice #" onChange={(_, x) => setEdit({ ...d, reference: x.value })} /></TableCell>
-      <TableCell className="gp-explog-c-amount"><Input size="small" contentBefore="$" inputMode="numeric" value={d.amount} aria-label="Amount" onChange={(_, x) => setEdit({ ...d, amount: x.value })} /></TableCell>
-      <TableCell className="gp-explog-actions">
-        <Button size="small" appearance="subtle" icon={<Checkmark16Regular />} aria-label="Save" disabled={!out?.ok} onClick={save} />
-        <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Cancel" onClick={() => close(cancelFocus)} />
+      <TableCell className="gp-explog-c-date"><Input className="gp-lg-input" type="date" size="small" value={d.date} aria-label="Date" onChange={(_, x) => setEdit({ ...d, date: x.value })} /></TableCell>
+      <TableCell><Input className="gp-lg-input" ref={firstField} size="small" value={d.name} aria-label="Description" placeholder="New expense" onChange={(_, x) => setEdit({ ...d, name: x.value })} /></TableCell>
+      <TableCell className="gp-explog-c-ref"><Input className="gp-lg-input gp-code-input" size="small" value={d.reference} aria-label="Reference" placeholder="PO / invoice #" onChange={(_, x) => setEdit({ ...d, reference: x.value })} /></TableCell>
+      <TableCell className="gp-explog-c-amount"><Input className="gp-lg-input gp-num" size="small" contentBefore="$" inputMode="numeric" value={d.amount} aria-label="Amount" onChange={(_, x) => setEdit({ ...d, amount: x.value })} /></TableCell>
+      <TableCell className="gp-lg-actions">
+        <div className="gp-lg-actgroup">
+          <Tooltip content="Save (Enter)" relationship="label">
+            <Button size="small" appearance="primary" icon={<Checkmark16Regular />} aria-label="Save" disabled={!out?.ok} onClick={save} />
+          </Tooltip>
+          <Tooltip content="Cancel (Esc)" relationship="label">
+            <Button size="small" appearance="subtle" icon={<Dismiss16Regular />} aria-label="Cancel" onClick={() => close(cancelFocus)} />
+          </Tooltip>
+        </div>
       </TableCell>
     </>
   );
@@ -149,17 +155,21 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
                         <span className="gp-cell-main">{l.name}</span>
                         {l.vendor && <span className="gp-cell-sub">{l.vendor}</span>}
                       </TableCell>
-                      <TableCell className="gp-explog-c-ref">{l.reference || <span className="gp-muted">—</span>}</TableCell>
+                      <TableCell className="gp-explog-c-ref">{l.reference ? <span className="gp-code-tag">{l.reference}</span> : <span className="gp-muted">—</span>}</TableCell>
                       <TableCell className="gp-num">{money(l.amount ?? 0)}</TableCell>
-                      <TableCell className="gp-explog-actions">
-                        <Tooltip relationship="label" content="Open in form">
-                          <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name} in form`}
-                            onClick={(e) => { e.stopPropagation(); onFormEdit(l); }} />
-                        </Tooltip>
-                        {isAdmin && (
-                          <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`}
-                            onClick={(e) => { e.stopPropagation(); onRemove(l); }} />
-                        )}
+                      <TableCell className="gp-lg-actions">
+                        <div className="gp-lg-actgroup is-hover">
+                          <Tooltip relationship="label" content="Open in form">
+                            <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name} in form`}
+                              onClick={(e) => { e.stopPropagation(); onFormEdit(l); }} />
+                          </Tooltip>
+                          {isAdmin && (
+                            <Tooltip relationship="label" content={`Delete ${l.name}`}>
+                              <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`}
+                                onClick={(e) => { e.stopPropagation(); onRemove(l); }} />
+                            </Tooltip>
+                          )}
+                        </div>
                       </TableCell>
                     </>
                   )}
@@ -179,7 +189,6 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
                     <div className="gp-explog-addwrap">
                       <Button size="small" appearance="subtle" className="gp-explog-add" icon={<Add16Regular />} ref={addBtn}
                         onClick={() => open()}>Add expense</Button>
-                      <span className="gp-lg-hint">Click any row to edit · Enter saves · Esc cancels</span>
                     </div>
                   </TableCell>
                 </TableRow>

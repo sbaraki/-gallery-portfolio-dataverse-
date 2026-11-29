@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * security-plan.mjs — turns schema/security.json + schema/model.json into the exact privilege list of each
- * Gallery Portfolio security role, and checks the plan's invariants (tests: code-app/tests/security.test.js).
+ * Exhibitions Roadmap security role, and checks the plan's invariants (tests: code-app/tests/security.test.js).
  *
  *   node scripts/security-plan.mjs     writes schema/generated/security.json for scripts/ensure-security.ps1
  *

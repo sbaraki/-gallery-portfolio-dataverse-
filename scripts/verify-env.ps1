@@ -55,7 +55,7 @@ function ApiGet([string]$Path) {
   return $r.Body
 }
 
-Write-Host "== Gallery Portfolio DEV environment verification ==" -ForegroundColor Cyan
+Write-Host "== Exhibitions Roadmap DEV environment verification ==" -ForegroundColor Cyan
 
 # --- 0/1. transport and auth ---------------------------------------------------
 Check "Transport available" {

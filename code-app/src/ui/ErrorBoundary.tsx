@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("[gallery-portfolio] UI error caught by ErrorBoundary:", error, info.componentStack);
+    console.error("[exhibitions-roadmap] UI error caught by ErrorBoundary:", error, info.componentStack);
     this.setState({ componentStack: info.componentStack ?? undefined });
   }
 

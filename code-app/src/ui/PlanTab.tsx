@@ -2,16 +2,16 @@
  *  build and maintain the programme. Rules: domain/setup.ts (structure) and domain/stageGate.ts (dates, status). */
 import {
   Button, Checkbox, Dropdown, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option,
-  Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
+  Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, CheckmarkCircle16Filled, ChevronDown16Regular, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
+  Add16Regular, Add20Regular, CheckmarkCircle16Filled, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import { ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, workdaysBetween } from "../domain/dates.ts";
 import {
-  addGate, subPhaseOf, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
+  addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
   removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline
 } from "../domain/setup.ts";
 import { gateName, indexPortfolio, isGateOverride, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -22,7 +22,7 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, combine, ConfirmDialog, EditPhaseForm, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { escapeCloses } from "./InlineEdit.tsx";
-import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
+import { LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "admin" | "member") => void;
@@ -61,13 +61,23 @@ export function AssignMenu({ value, team, canAssign, what, onAssign }: {
 export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Project; programme: Programme }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
-  const [mode, setMode] = useState<"grid" | "detail">("grid");
+  const [expanded, setExpanded] = useState<Set<string>>(() => {
+    const open = new Set<string>();
+    if (programme.currentGate) open.add(programme.currentGate.phase.id);
+    return open;
+  });
   const [adding, setAdding] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [editPhase, setEditPhase] = useState<PhasePlan>();
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
+  const allExpanded = phases.length > 0 && phases.every((p) => expanded.has(p.phase.id));
+  const toggleExpand = (id: string) => setExpanded((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   /** Apply, or explain the refusal: every button goes through the rules. */
   const run = runner(ctx);
   const baseline = () => {
@@ -95,13 +105,15 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   return (
     <div className="gp-plan">
       <section className="gp-panel gp-panel-flush">
-        {/* The tab already says "Plan": the heading is for screen readers; the toolbar holds the view switch + admin actions. */}
+        {/* Unified Schedule Grid with expandable phase checklists (milestones + gate requirements). */}
         <h3 className="gp-sr-only">Plan</h3>
         <div className="gp-tabletools">
-          <TabList size="small" selectedValue={mode} onTabSelect={(_, d) => setMode(d.value as "grid" | "detail")} aria-label="Plan view">
-            <Tab value="grid">Schedule grid</Tab>
-            <Tab value="detail">Detailed checklist</Tab>
-          </TabList>
+          {phases.length > 0 && (
+            <Button size="small" appearance="subtle" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
+              onClick={() => setExpanded(allExpanded ? new Set() : new Set(phases.map((p) => p.phase.id)))}>
+              {allExpanded ? "Collapse checklists" : "Expand all checklists"}
+            </Button>
+          )}
           <span className="gp-spacer" />
           {admin && (
             <>
@@ -130,25 +142,11 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
             {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>}
           </div>
         )}
-        {phases.length > 0 && (mode === "grid" ? (
-          <ScheduleGrid ctx={ctx} programme={programme} admin={admin}
-            onEditForm={(pl) => setEditPhase(pl)} onRemove={askRemovePhase}
-            onAddPhase={() => setAdding(true)}
+        {phases.length > 0 && (
+          <ScheduleGrid ctx={ctx} programme={programme} admin={admin} run={run}
+            expanded={expanded} onToggleExpand={toggleExpand}
+            onEditForm={(pl) => setEditPhase(pl)} onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
-        ) : (
-          <ol className="gp-plan-list">
-            {phases.map((pl) => (
-              <PhaseBlock key={pl.phase.id} ctx={ctx} plan={pl} admin={admin} run={run}
-                onEdit={() => setEditPhase(pl)} onEditGate={(g) => setEditGate(g)}
-                onRemove={() => askRemovePhase(pl)}
-                onAddGate={() => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
-            ))}
-          </ol>
-        ))}
-        {mode === "detail" && project.opening && (
-          <p className="gp-plan-run">
-            <b>{project.closing ? "Run" : "Opens"}</b> {project.closing ? fmtRange(project.opening, project.closing) : fmtDay(project.opening)}
-          </p>
         )}
       </section>
 
@@ -165,9 +163,10 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
 type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
-function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase, onAddGate }: {
-  ctx: Ctx; programme: Programme; admin: boolean;
-  onEditForm(pl: PhasePlan): void; onRemove(pl: PhasePlan): void; onAddPhase(): void; onAddGate(pl: PhasePlan): void;
+function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, onEditForm, onEditGate, onRemove, onAddGate }: {
+  ctx: Ctx; programme: Programme; admin: boolean; run: Run;
+  expanded: Set<string>; onToggleExpand(id: string): void;
+  onEditForm(pl: PhasePlan): void; onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void;
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -187,14 +186,20 @@ function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase,
     const ph = r.phase;
     const outs: Outcome[] = [];
     if (d.name.trim() !== ph.name) outs.push(renamePhase(ph, d.name));
-    if (d.start !== (ph.start ?? "") || d.end !== (ph.end ?? "")) {
-      outs.push(reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones));
+    const datesChanged = d.start !== (ph.start ?? "") || d.end !== (ph.end ?? "");
+    const gateChanged = !!r.gate && !!d.gateDue && d.gateDue !== (r.gate.due ?? "");
+    if (datesChanged) {
+      if (!d.start || !d.end) return { ok: false, reason: "Enter both start and end dates." };
+      const resched = reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones);
+      if (!resched.ok) return resched;
+      // When the user also explicitly moved this phase's gate in the same edit, let setGateDate own the gate patch.
+      outs.push(gateChanged ? { ...resched, patches: resched.patches.filter((pt) => !(pt.collection === "gates" && pt.id === r.gate!.id)) } : resched);
     }
     if (d.status !== (ph.status ?? RecordStatus.NotStarted)) {
       outs.push(setPhaseStatus(r, d.status));
     }
-    if (r.gate && d.gateDue && d.gateDue !== (r.gate.due ?? "")) {
-      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate.id, d.gateDue as ISODay, ix.milestones));
+    if (gateChanged) {
+      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue as ISODay, ix.milestones));
     }
     return combine(...outs);
   }, [projectPhases, ix.gateByPhase, ix.milestones]);
@@ -230,12 +235,17 @@ function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase,
               const g = pl.gate;
               const a = pl.assessment;
               const editing = grid.edit?.row?.id === pl.id;
+              const isExp = expanded.has(pl.id);
               const ms = pl.milestones;
               const msDone = ms.filter((m) => m.done).length;
+              const criteria = g ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === g.id)) : [];
+              const rawMilestones = data.milestones.filter((m) => m.phaseId === ph.id)
+                .sort((x, y) => (x.date ?? "").localeCompare(y.date ?? "") || x.name.localeCompare(y.name));
               return (
-                <TableRow key={pl.id} ref={(el) => { grid.rowRefs.current[i] = el; }}
+                <Fragment key={pl.id}>
+                <TableRow ref={(el) => { grid.rowRefs.current[i] = el; }}
                   tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
-                  className={"gp-explog-row" + (admin ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === pl.id ? " is-saved" : "")}
+                  className={"gp-explog-row" + (admin ? " is-editable" : "") + (editing ? " is-editing" : "") + (isExp ? " is-expanded" : "") + (grid.savedId === pl.id ? " is-saved" : "")}
                   onClick={() => { if (admin && !grid.edit) grid.open(pl); }}
                   onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : grid.onRowKey(e, i, pl))}
                   onFocus={() => grid.setAnchor(i)}>
@@ -275,10 +285,18 @@ function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase,
                     <>
                       <TableCell>
                         <span className="gp-cell-main">
+                          <span className="gp-expand-slot">
+                            <button type="button" className="gp-expand-btn" aria-expanded={isExp}
+                              aria-label={`${isExp ? "Collapse" : "Expand"} milestones and gate criteria for ${ph.name}`}
+                              onClick={(ev) => { ev.stopPropagation(); onToggleExpand(pl.id); }}
+                              onKeyDown={(ev) => ev.stopPropagation()}>
+                              {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+                            </button>
+                          </span>
                           {ph.name}
                           {pl.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}
                         </span>
-                        {pl.slip > 0 && <span className="gp-cell-sub is-overdue">Forecast {fmtRange(pl.forecastStart, pl.forecastEnd)} (+{pl.slip}d)</span>}
+                        {pl.slip > 0 && <span className="gp-cell-sub gp-spend-sub is-overdue">Forecast {fmtRange(pl.forecastStart, pl.forecastEnd)} (+{pl.slip}d)</span>}
                       </TableCell>
                       <TableCell className="gp-nowrap">{ph.start ? fmtDay(ph.start, true) : <span className="gp-muted">—</span>}</TableCell>
                       <TableCell className="gp-nowrap">{ph.end ? fmtDay(ph.end, true) : <span className="gp-muted">—</span>}</TableCell>
@@ -311,6 +329,42 @@ function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase,
                     </>
                   )}
                 </TableRow>
+                {isExp && (
+                  <TableRow className="gp-plan-expanded-row">
+                    <TableCell colSpan={8} className="gp-plan-expanded-cell">
+                      <div className="gp-plan-expanded-grid">
+                        <div className="gp-plan-expanded-sec">
+                          <div className="gp-plan-expanded-k">Milestones {rawMilestones.length > 0 && <span>({msDone}/{rawMilestones.length})</span>}</div>
+                          <Milestones ctx={ctx} phase={ph} gate={g} list={rawMilestones} admin={admin} run={run} />
+                        </div>
+                        <div className="gp-plan-expanded-sec">
+                          {g && a ? (
+                            <>
+                              <div className="gp-plan-gate-head">
+                                <GateMark state={a.state} readiness={a.readiness} size={16} locked={pl.locked} />
+                                <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: g.id })}>
+                                  <b>{gateName(g)}</b>
+                                </button>
+                                <span className="gp-muted gp-small">
+                                  {GATE_STATE_LABEL[a.state]} · {g.due ? fmtDay(g.due) : "No date"}{isGateOverride(g, ph) ? " (set)" : ""}
+                                  {g.forum ? ` · ${g.forum}` : ""}{a.total ? ` · ${a.met + a.waived}/${a.total} complete` : ""}
+                                </span>
+                                <span className="gp-spacer" />
+                                {admin && <Tooltip content={`Edit ${gateName(g)}`} relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(g)} /></Tooltip>}
+                              </div>
+                              <Requirements ctx={ctx} gate={g} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
+                            </>
+                          ) : (
+                            <div className="gp-muted gp-small">
+                              No gate. {admin && isGated(ph.type) && <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onAddGate(pl)}>Add gate</Button>}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+                </Fragment>
               );
             };
             return (
@@ -336,9 +390,6 @@ function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase,
             );
           })()}
           <LiveNoteRow reason={grid.reason} colSpan={8} noteRef={grid.noteRef} />
-          {admin && !grid.edit && (
-            <LiveAddRow label="Add phase" colSpan={8} btnRef={grid.addBtnRef} onAdd={onAddPhase} />
-          )}
         </TableBody>
       </Table>
     </div>
@@ -348,71 +399,7 @@ function ScheduleGrid({ ctx, programme, admin, onEditForm, onRemove, onAddPhase,
 /** New gates use the approver the project's other gates use. */
 const PHASE_FORUM = (p: Programme) => p.phases.find((x) => x.gate?.forum)?.gate?.forum;
 
-function PhaseBlock({ ctx, plan, admin, run, onEdit, onEditGate, onRemove, onAddGate }: {
-  ctx: Ctx; plan: PhasePlan; admin: boolean; run: Run;
-  onEdit(): void; onEditGate(g: Gate): void; onRemove(): void; onAddGate(): void;
-}) {
-  const { data } = ctx;
-  const ph = plan.phase;
-  const of = subPhaseOf(ph, ctx.data.phases.filter((p) => p.projectId === ph.projectId));
-  const gate = plan.gate;
-  const a = plan.assessment;
-  const criteria = gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)) : [];
-  const milestones = data.milestones.filter((m) => m.phaseId === ph.id)
-    .sort((x, y) => (x.date ?? "").localeCompare(y.date ?? "") || x.name.localeCompare(y.name));
-  return (
-    <li className={"gp-plan-phase" + (plan.locked ? " is-locked" : "") + (a?.open || ph.status === RecordStatus.Complete ? " is-done" : "")}>
-      <div className="gp-plan-phase-head">
-        <span className="gp-plan-step" aria-hidden="true" />
-        <div className="gp-plan-phase-main">
-          <h3>{ph.name}{plan.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}</h3>
-          <span className="gp-muted gp-small">
-            {of && `Sub-phase of ${of} · `}
-            {/* The forecast, as the Overview and the roadmap show it; the plan it slipped from beside it. */}
-            {plan.slip > 0 ? <><span className="gp-rel is-overdue">{fmtRange(plan.forecastStart, plan.forecastEnd)}</span> · planned {fmtDay(ph.end, true)}</>
-              : ph.start ? fmtRange(ph.start, ph.end) : "No dates"}
-            {plan.baselineSlip ? <span> · {plan.baselineSlip > 0 ? `${plan.baselineSlip} days past baseline` : `${-plan.baselineSlip} days ahead`}</span> : null}
-          </span>
-        </div>
-        <span className={"gp-pill " + (ph.status === RecordStatus.AtRisk ? "is-warn" : "is-neutral")}>{RECORD_STATUS_LABEL[ph.status ?? 0] ?? "No status"}</span>
-        {admin && (
-          <div className="gp-plan-actions">
-            <Tooltip content={`Edit ${ph.name}`} relationship="label">
-              <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={onEdit} />
-            </Tooltip>
-            <Tooltip content={`Remove ${ph.name}`} relationship="label">
-              <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={onRemove} />
-            </Tooltip>
-          </div>
-        )}
-      </div>
 
-      <Milestones ctx={ctx} phase={ph} gate={gate} list={milestones} admin={admin} run={run} />
-
-      {gate && a ? (
-        <div className="gp-plan-gate">
-          <div className="gp-plan-gate-head">
-            <GateMark state={a.state} readiness={a.readiness} size={16} />
-            <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: gate.id })}>
-              <b>{gateName(gate)}</b>
-            </button>
-            <span className="gp-muted gp-small">
-              {GATE_STATE_LABEL[a.state]} · {gate.due ? fmtDay(gate.due) : "No date"}{isGateOverride(gate, ph) ? " (set)" : ""}
-              {gate.forum ? ` · ${gate.forum}` : ""}{a.total ? ` · ${a.met + a.waived}/${a.total} complete` : ""}
-            </span>
-            <span className="gp-spacer" />
-            {admin && <Tooltip content={`Edit ${gateName(gate)}`} relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(gate)} /></Tooltip>}
-          </div>
-          <Requirements ctx={ctx} gate={gate} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
-        </div>
-      ) : (
-        <div className="gp-plan-gate gp-muted gp-small">
-          No gate. {admin && isGated(ph.type) && <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={onAddGate}>Add gate</Button>}
-        </div>
-      )}
-    </li>
-  );
-}
 
 /** A phase's milestones: admins add, rename, re-date and remove them; the project's team ticks them off and assigns them. */
 export function Milestones({ ctx, phase, gate, list, admin, run }: {

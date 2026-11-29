@@ -19,15 +19,17 @@ body { background: #faf9f8; }
    keep this rule free of layout. Layout lives on .gp-root, a plain div inside the provider. */
 .gp-theme {
   --gp-surface: var(--colorNeutralBackground1);
-  --gp-canvas: var(--colorNeutralBackground2);
-  --gp-page: var(--colorNeutralBackground3); /* behind every screen (#f5f5f5): a light step under the white panels */
-  --gp-band: var(--colorNeutralBackground4); /* the roadmap's site-group rows (#f0f0f0): a step darker than the page */
-  --gp-head: var(--colorNeutralBackground3); /* table header band (#f5f5f5), with a full-strength rule beneath it */
-  --gp-subtle: #ebebeb; /* tracks and neutral chips: visibly off the white surface */
-  --gp-hover: var(--colorNeutralBackground1Hover);
+  --gp-canvas: #faf9f7;
+  --gp-page: #f6f5f2; /* warm gallery stone behind every screen */
+  --gp-band: #efede8; /* warm site-group bands */
+  --gp-head: #faf9f7; /* calm warm table header band */
+  --gp-subtle: #eae7e1; /* tracks and neutral chips */
+  --gp-hover: #f3f1ed;
   --gp-selected: var(--colorBrandBackground2);
-  --gp-line: var(--colorNeutralStroke1);
-  --gp-line-soft: #e0e0e0; /* inside a panel only: row rules and gridlines */
+  --gp-line: #d5d1c9;
+  --gp-line-soft: #e5e2dc; /* inside a panel only: row rules and gridlines */
+  --gp-shadow-card: 0 1px 2px rgba(36, 33, 28, 0.05), 0 0 1px rgba(36, 33, 28, 0.07);
+  --gp-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   --gp-link: #a49a97; /* gate-to-phase links: dashed Pantone 409 at 75%, a step darker than a divider to read */
   --gp-text: var(--colorNeutralForeground1);
   --gp-text2: var(--colorNeutralForeground2);
@@ -461,7 +463,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-phasebar, .gp-seg { transition: background-color .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s cubic-bezier(.16, 1, .3, 1); }
 /* Phase colour = phase type (Timeline.tsx phaseHue), on the chart's bars, the gallery lane, the phase modal and the
    legend. --ph is the hue; --ph-ring lifts a light hue's solid edge past 3:1 on white (orange alone is ~2.4:1). */
-.gp-hue-content { --ph: #0f6cbd; }
+.gp-hue-content { --ph: #1b6f8a; }
 .gp-hue-design { --ph: #107c10; }
 .gp-hue-build { --ph: #e8890c; --ph-ring: #a35a00; }
 .gp-hue-other { --ph: var(--gp-done); }
@@ -670,7 +672,6 @@ button.gp-phaserow:focus-visible, .gp-projlist button:focus-visible { outline: 2
   .gp-nav .gp-tabcount { display: none; }
   .gp-header-end { gap: 0; }
   .gp-header-end .fui-Button { min-width: 28px; padding-inline: 4px; }
-  .gp-cmd-trigger { height: 28px; padding: 0 6px; }
   .gp-header-end .fui-Badge, .gp-header-end .fui-ToggleButton { display: none; }
   .gp-toolgroup { flex-wrap: wrap; gap: 4px; }
   .gp-strip-list li { flex-basis: 236px; }
@@ -1721,7 +1722,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 }
 .gp-spend-expanded-cell .gp-expzone-head { border-top: 0; padding-top: 6px; margin-top: 0; }
 .gp-spend-expanded-cell .gp-explog { background: var(--gp-surface); border: 1px solid var(--gp-line-soft); border-radius: 6px; padding: 2px 4px; }
-.gp-spend-expanded-foot { display: flex; justify-content: flex-end; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--gp-line-soft); }
 
 @media (max-width: 640px) {
   .gp-pageheader-inner { padding: 10px 12px 10px; }
@@ -1729,14 +1729,6 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 }
 
 /* ----------------------------------------------------- Command Palette (⌘K) */
-.gp-cmd-trigger {
-  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
-  height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--gp-line);
-  background: var(--gp-canvas); color: var(--gp-muted); font-size: 12px; transition: border-color 120ms, background 120ms, color 120ms;
-}
-.gp-cmd-trigger:hover { background: var(--gp-surface); border-color: var(--colorNeutralStroke1Hover); color: var(--gp-text); }
-.gp-cmd-trigger:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-cmd-placeholder { padding-right: 10px; }
 .gp-kbd {
   display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 5px;
   border-radius: 4px; border: 1px solid var(--gp-line); background: var(--gp-surface); color: var(--gp-muted);
@@ -1781,49 +1773,229 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
   background: var(--gp-canvas); font-size: 11px; color: var(--gp-muted);
 }
 .gp-palette-foot span { display: inline-flex; align-items: center; gap: 4px; }
-@media (max-width: 720px) { .gp-cmd-placeholder, .gp-cmd-trigger .gp-kbd { display: none; } .gp-cmd-trigger { padding: 0 7px; } }
 
-/* ----------------------------------------------------- Roadmap Triage Lens */
-.gp-triage-seg {
+/* ----------------------------------------------------- Segmented toggle */
+.gp-seg {
   display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 6px;
   background: var(--gp-page); border: 1px solid var(--gp-line-soft);
 }
-.gp-triage-btn {
+.gp-seg-btn {
   all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
-  height: 24px; padding: 0 9px; border-radius: 4px; font-size: 12px; font-weight: 400; color: var(--gp-text2);
-  transition: background 120ms, color 120ms, box-shadow 120ms; white-space: nowrap;
+  min-height: 24px; padding: 0 9px; border-radius: 4px; font-size: 12px; font-weight: 400; color: var(--gp-text2);
+  white-space: nowrap;
 }
-.gp-triage-btn:hover { color: var(--gp-text); }
-.gp-triage-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-triage-btn.is-active { background: var(--gp-surface); color: var(--gp-text); font-weight: 600; box-shadow: var(--shadow2); }
-.gp-triage-count {
-  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 5px; border-radius: 999px;
-  background: var(--gp-subtle); color: var(--gp-muted); line-height: 16px;
-}
-.gp-triage-btn.is-bad .gp-triage-count { background: var(--gp-bad-bg); color: var(--gp-bad); }
-.gp-triage-btn.is-warn .gp-triage-count { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
+@media (hover: hover) { .gp-seg-btn:hover { color: var(--gp-text); } }
+@media (prefers-reduced-motion: no-preference) { .gp-seg-btn { transition: background 120ms, color 120ms, box-shadow 120ms; } }
+.gp-seg-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-seg-btn[aria-pressed="true"] { background: var(--gp-surface); color: var(--gp-text); font-weight: 600; box-shadow: var(--shadow2); }
 
-/* --------------------------------------- Gate Queue Stepper & Verdict Hold */
+/* --------------------------------------- Gate Queue Stepper */
 .gp-queue-step {
   display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 8px; margin-right: 4px;
   border-radius: 6px; border: 1px solid var(--gp-line); background: var(--gp-canvas);
 }
 .gp-queue-pos { font-size: 11px; font-weight: 600; color: var(--gp-muted); font-variant-numeric: tabular-nums; padding-right: 4px; }
-.gp-verdictband-unlock {
-  all: unset; box-sizing: border-box; cursor: pointer;
-  margin: 4px 0 0; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--gp-text);
-  width: fit-content; align-self: flex-start;
-  padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--gp-surface) 92%, transparent);
-  border: 1px solid color-mix(in srgb, var(--gp-line) 90%, transparent);
-  transition: border-color 120ms, background 120ms;
-}
-.gp-verdictband-unlock:hover { background: var(--gp-surface); border-color: var(--gp-brand); color: var(--gp-brand); }
-.gp-verdictband-unlock:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-verdictband-unlock-text {
-  margin: 4px 0 0; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--gp-text);
-}
-.gp-verdictband-unlock-k { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
 
 /* ------------------------------------------- Roadmap Row Hierarchy Contrast */
 .gp-row-phase > .gp-cell { background: color-mix(in srgb, var(--gp-canvas) 75%, var(--gp-surface)); }
 .gp-row-project > .gp-cell { background: var(--gp-surface); }
+
+/* ---------------------------------------- Museum-Crafted Fluent 2 Overhaul */
+/* Warm stone elevation, tightened display tracking, and 500-weight controls. */
+.gp-page-title { letter-spacing: -0.02em; }
+.gp-kpi-value, .gp-countdown-num, .gp-verdictband-num { letter-spacing: -0.02em; }
+.gp-nav .fui-Tab, .gp-page-tabs .fui-Tab { font-weight: 500; }
+.gp-table .fui-TableHeaderCell { font-weight: 500; color: var(--gp-text2); }
+.gp-panel, .gp-kpi, .gp-project-header-card, .gp-stagebar, .gp-tl, .gp-verdictband {
+  border-color: var(--gp-line-soft);
+  box-shadow: var(--gp-shadow-card);
+}
+.gp-tl { border-radius: 10px; }
+.gp-panel, .gp-kpi, .gp-stagebar { border-radius: 10px; }
+.gp-code-tag {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 4px;
+  font-family: var(--gp-mono); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums;
+  background: var(--gp-subtle); color: var(--gp-text2); white-space: nowrap;
+}
+.gp-code-input input { font-family: var(--gp-mono); font-size: 12px; }
+
+/* Quiet workspace controls on the Roadmap command bar & View popover. */
+.gp-roadmap-tools .gp-filter.fui-Dropdown { border-color: transparent; background: transparent; border-radius: 6px; }
+.gp-roadmap-tools .gp-filter.fui-Dropdown:hover, .gp-roadmap-tools .gp-filter.fui-Dropdown:focus-within {
+  background: var(--gp-hover); border-color: var(--gp-line-soft);
+}
+.gp-roadmap-tools .gp-timenav { background: var(--gp-canvas); border-color: var(--gp-line-soft); border-radius: 6px; }
+.gp-view-trigger.fui-Button { position: relative; font-weight: 500; border-radius: 6px; }
+.gp-view-trigger.has-custom::after {
+  content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--gp-brand);
+}
+.gp-view-caret { margin-left: 2px; color: var(--gp-muted); }
+.gp-viewpop.fui-PopoverSurface {
+  width: min(320px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--gp-line); box-shadow: var(--shadow16);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.gp-viewpop-sec { display: flex; flex-direction: column; gap: 6px; }
+.gp-viewpop-sec + .gp-viewpop-sec { padding-top: 10px; border-top: 1px solid var(--gp-line-soft); }
+.gp-viewpop-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gp-muted); }
+.gp-viewpop-seg { width: 100%; }
+.gp-viewpop-seg .gp-seg-btn { flex: 1; justify-content: center; }
+.gp-viewpop-switches { gap: 2px; }
+.gp-viewpop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--gp-text); cursor: pointer; }
+.gp-viewpop-btn.fui-Button { justify-content: flex-start; width: 100%; }
+.gp-viewpop-legend .gp-legend { gap: 10px 16px; }
+
+/* Live Drag Cascade Preview Chip & Projected Run Overrun. */
+.gp-dragchip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px;
+  font-size: 12px; font-weight: 500; background: #242424; color: #fff;
+}
+.gp-dragchip.is-refused { background: #4a1218; border: 1px solid var(--gp-bad); }
+.gp-dragchip-delta { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gp-dragchip-delta.is-bad { color: #ff9ca6; }
+.gp-dragchip-delta.is-warn { color: #ffd479; }
+.gp-dragchip-delta.is-ok { color: #9fd89f; }
+.gp-run-gap.is-preview {
+  box-shadow: inset 0 0 0 1.5px var(--gp-bad), 0 0 0 2px rgba(177, 14, 28, 0.16);
+}
+
+/* Refined LiveGrid & ExpenseGrid Data Entry: uniform 28px controls, zero row jitter, crisp left accent. */
+.gp-lg-table .fui-TableCell, .gp-explog-table .fui-TableCell {
+  padding-block: 6px; padding-inline: 10px; vertical-align: middle;
+}
+.gp-explog-row { height: 42px; }
+.gp-explog-row.is-editing > td {
+  background: #f3f7fc; border-top: 1px solid color-mix(in srgb, var(--gp-brand) 30%, var(--gp-line-soft));
+  border-bottom: 1px solid color-mix(in srgb, var(--gp-brand) 30%, var(--gp-line-soft));
+  padding-block: 5px;
+}
+.gp-explog-row.is-editing > td:first-child {
+  box-shadow: inset 3px 0 0 var(--gp-brand); font-weight: 500;
+}
+.gp-lg-input.fui-Input, .gp-lg-select.fui-Dropdown {
+  min-height: 28px; height: 28px; background: var(--gp-surface);
+  border: 1px solid var(--gp-line); border-radius: 5px; box-sizing: border-box;
+}
+.gp-lg-input.fui-Input:focus-within, .gp-lg-select.fui-Dropdown:focus-within {
+  border-color: var(--gp-brand);
+}
+.gp-lg-input.gp-num input { text-align: right; font-variant-numeric: tabular-nums; }
+.gp-lg-select.fui-Dropdown .fui-Dropdown__button { min-height: 26px; padding-block: 0; font-size: 13px; }
+.gp-lg-actions { width: 82px; text-align: right; white-space: nowrap; }
+.gp-lg-actgroup .fui-Button { min-width: 26px; width: 26px; height: 26px; padding: 0; border-radius: 5px; }
+.gp-explog-addrow > .fui-TableCell { background: var(--gp-canvas); border-top: 1px solid var(--gp-line-soft); padding-block: 6px; }
+
+/* Stage-Gate Process Flow Diagram (Project Overview). */
+.gp-flow {
+  list-style: none; margin: 0; padding: 4px 2px 6px; display: flex; align-items: stretch; gap: 0;
+  overflow-x: auto; scrollbar-width: thin;
+}
+.gp-flow-item { display: flex; align-items: center; flex: 1 0 168px; min-width: 0; }
+.gp-flow-item:last-child { flex-grow: 1; }
+.gp-flow-node {
+  all: unset; box-sizing: border-box; position: relative; flex: 1; min-width: 148px; align-self: stretch;
+  display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 10px; border-radius: 8px;
+  background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); overflow: hidden;
+  transition: border-color 140ms, background-color 140ms, box-shadow 140ms, transform 140ms;
+}
+button.gp-flow-node { cursor: pointer; }
+button.gp-flow-node:hover { background: var(--gp-surface); border-color: var(--gp-line); box-shadow: var(--gp-shadow-card); transform: translateY(-1px); }
+button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
+.gp-flow-accent { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--ph, var(--gp-done)); }
+.gp-flow-node.is-done .gp-flow-accent { opacity: 0.45; }
+.gp-flow-node.is-locked {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-line-soft) 45%, transparent) 0 1.5px, transparent 1.5px 7px), var(--gp-canvas);
+}
+.gp-flow-node.is-locked .gp-flow-accent { opacity: 0.35; }
+.gp-flow-node.is-now {
+  background: var(--gp-surface); border-color: var(--gp-brand);
+  box-shadow: 0 0 0 1px var(--gp-brand), var(--gp-shadow-card);
+}
+.gp-flow-node.is-hold, .gp-flow-node.is-overdue, .gp-flow-node.is-failed {
+  background: var(--gp-bad-wash); border-color: var(--colorStatusDangerBorder1);
+}
+.gp-flow-node.is-run {
+  background: color-mix(in srgb, var(--gp-run) 10%, var(--gp-surface));
+  border-color: color-mix(in srgb, var(--gp-run) 42%, transparent);
+}
+.gp-flow-node.is-run .gp-flow-accent { background: var(--gp-run); height: 4px; }
+.gp-flow-node.is-run.is-risk { background: var(--gp-bad-wash); border-color: var(--colorStatusDangerBorder1); }
+.gp-flow-node.is-run.is-risk .gp-flow-accent { background: var(--gp-bad); }
+.gp-flow-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.gp-flow-step { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
+.gp-flow-node.is-run .gp-flow-step { color: var(--gp-run-strong); }
+.gp-flow-tag {
+  font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 999px; line-height: 15px;
+  background: var(--gp-subtle); color: var(--gp-text2);
+}
+.gp-flow-tag.is-now { background: var(--gp-brand-soft); color: var(--gp-brand); }
+.gp-flow-tag.is-done { background: var(--gp-ok-bg); color: var(--gp-ok); }
+.gp-flow-tag.is-risk { background: var(--gp-bad-bg); color: var(--gp-bad); }
+.gp-flow-name { font-size: 13px; font-weight: 600; line-height: 18px; color: var(--gp-text); }
+.gp-flow-node.is-run .gp-flow-name { color: var(--gp-run-strong); }
+.gp-flow-dates { font-size: 12px; color: var(--gp-text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gp-flow-meta { font-size: 11px; color: var(--gp-muted); margin-top: auto; padding-top: 4px; }
+.gp-flow-node.is-hold .gp-flow-meta, .gp-flow-node.is-overdue .gp-flow-meta, .gp-flow-node.is-risk .gp-flow-meta {
+  color: var(--gp-bad); font-weight: 600;
+}
+
+.gp-flow-conn { flex: none; width: 46px; display: flex; align-items: center; justify-content: center; position: relative; }
+.gp-flow-line { flex: 1; height: 2px; background: var(--gp-line); }
+.gp-flow-conn.is-open .gp-flow-line { background: var(--gp-ok); opacity: 0.55; }
+.gp-flow-conn.is-locked .gp-flow-line { background: transparent; border-top: 2px dashed var(--gp-line); height: 0; }
+.gp-flow-conn.is-run-conn .gp-flow-line { background: color-mix(in srgb, var(--gp-run) 45%, transparent); }
+.gp-flow-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gp-line); flex: none; }
+.gp-flow-gate {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 6px;
+  background: var(--gp-surface); transition: background 120ms, transform 120ms;
+}
+.gp-flow-gate:hover { background: var(--gp-hover); transform: scale(1.08); }
+.gp-flow-gate:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-flow-gatelbl { font-size: 10px; font-weight: 600; color: var(--gp-muted); line-height: 1; font-variant-numeric: tabular-nums; }
+.gp-flow-gate.is-hold .gp-flow-gatelbl, .gp-flow-gate.is-overdue .gp-flow-gatelbl, .gp-flow-gate.is-failed .gp-flow-gatelbl { color: var(--gp-bad); }
+.gp-flow-gate.is-passed .gp-flow-gatelbl { color: var(--gp-ok); }
+@media (max-width: 720px) {
+  .gp-flow { flex-direction: column; gap: 0; }
+  .gp-flow-item { flex-direction: column; flex: none; }
+  .gp-flow-conn { width: auto; height: 34px; flex-direction: column; }
+  .gp-flow-line { width: 2px; height: auto; }
+  .gp-flow-conn.is-locked .gp-flow-line { width: 0; border-top: 0; border-left: 2px dashed var(--gp-line); }
+}
+
+/* Explicit Portfolio scope indicators, standardized expand chevrons, and unified PlanTab expandable rows. */
+.gp-kpi-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.gp-kpi-tag {
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 1px 6px; border-radius: 999px; background: var(--gp-subtle); color: var(--gp-muted); white-space: nowrap;
+}
+.gp-kpi-tag.is-filtered { background: var(--gp-brand-soft); color: var(--gp-brand); }
+.gp-scope-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 8px 14px; border-radius: 8px; background: var(--gp-band); border: 1px solid var(--gp-line-soft);
+  font-size: 12px; color: var(--gp-text2);
+}
+.gp-scope-banner b { color: var(--gp-text); font-weight: 600; }
+
+.gp-expand-btn {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; margin: -2px 2px -2px -4px; border-radius: 5px; color: var(--gp-muted);
+  transition: background 120ms, color 120ms;
+}
+.gp-expand-btn:hover { background: var(--gp-subtle); color: var(--gp-text); }
+.gp-expand-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+
+.gp-plan-heading { font-size: 13px; font-weight: 600; color: var(--gp-text); }
+.gp-explog-row.is-expanded > td { background: color-mix(in srgb, var(--gp-canvas) 65%, var(--gp-surface)); }
+.gp-plan-expanded-row, .gp-plan-expanded-row:hover > td { background: var(--gp-canvas) !important; }
+.gp-plan-expanded-cell {
+  padding: 12px 18px 16px 34px !important;
+  border-left: 3px solid var(--gp-brand);
+  background: var(--gp-canvas);
+}
+.gp-plan-expanded-grid { display: flex; flex-direction: column; gap: 14px; }
+.gp-plan-expanded-sec { display: flex; flex-direction: column; gap: 6px; }
+.gp-plan-expanded-sec .gp-plan-ms { margin-left: 0; }
+.gp-plan-expanded-k { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gp-muted); }
+.gp-plan-expanded-k span { font-variant-numeric: tabular-nums; }

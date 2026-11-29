@@ -158,7 +158,7 @@ export function useStore(adapter: DataAdapter) {
       return { ok: true };
     } catch (e) {
       const msg = (e as Error).message;
-      if (background) console.warn("[gallery-portfolio] background refresh failed: " + msg);
+      if (background) console.warn("[exhibitions-roadmap] background refresh failed: " + msg);
       else setLoadError(e as Error);
       return { ok: false, message: msg };
     }

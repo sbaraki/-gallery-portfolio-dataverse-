@@ -107,9 +107,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
             </div>
           )}
           <Tooltip content="Show on roadmap" relationship="label">
-            <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })}>
-              <span className="gp-hide-narrow">Show on roadmap</span>
-            </Button>
+            <Button appearance="subtle" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: open.type, id: open.id })} />
           </Tooltip>
         </>
       )}

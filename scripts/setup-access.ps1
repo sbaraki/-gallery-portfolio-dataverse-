@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Connects Microsoft Entra groups to Gallery Portfolio: everyone in the Admins group is an admin, everyone in
+  Connects Microsoft Entra groups to Exhibitions Roadmap: everyone in the Admins group is an admin, everyone in
   the Members group is a member. Give one or both. A group can be a security group or a Microsoft 365 group
   (every Teams team is one: its object id is the groupId in the team's link). After this, giving someone access is just adding them
   to a group (Entra / M365 admin); nobody edits Dataverse users or roles by hand.
@@ -10,7 +10,7 @@
     1. a Dataverse group team bound to the group's object id, in the root business unit: teamtype 2 (Entra
        security group) or 3 (Microsoft 365 group, members only: the group's guests get nothing);
     2. that team holds two roles: App Opener (Microsoft's minimum to run an app) and the matching
-       Gallery Portfolio role (shipped in the dataverse-pmo solution: ensure-security.ps1 in DEV, release.ps1
+       Exhibitions Roadmap role (shipped in the dataverse-pmo solution: ensure-security.ps1 in DEV, release.ps1
        to PROD).
   It also switches on the environment's audit log (every change: who, when, old -> new values).
 
@@ -18,7 +18,7 @@
   PROD needs the explicit -AllowProduction flag. Someone who is in both groups is an admin.
   Members join a group team (and get its roles) the first time they open the app after being added to the group.
 
-  Still manual (docs/security.md): share the app with both groups (make.powerapps.com > Gallery Portfolio >
+  Still manual (docs/security.md): share the app with both groups (make.powerapps.com > Exhibitions Roadmap >
   Share), and Power Apps licences for every user.
 
 .EXAMPLE
@@ -47,7 +47,7 @@ $active = Get-ActiveEnvUrl
 if ($active -and $active -ne $targetUrl) { throw "The active transport points at $active, not $targetUrl. Switch first (GP_ENV with the bridge, or dataverse auth select)." }
 if (-not $AdminGroupId -and -not $MemberGroupId) { throw "Give -AdminGroupId, -MemberGroupId, or both." }
 if ($AdminGroupId -and $AdminGroupId -eq $MemberGroupId) { throw "Use two different groups." }
-Write-Host "== Gallery Portfolio access -> $targetUrl ==" -ForegroundColor Cyan
+Write-Host "== Exhibitions Roadmap access -> $targetUrl ==" -ForegroundColor Cyan
 
 $security = Get-Content (Join-Path $root 'schema' 'security.json') -Raw | ConvertFrom-Json
 $bodyFile = Join-Path ([System.IO.Path]::GetTempPath()) 'muse-access-body.json'

@@ -1,10 +1,10 @@
-# Gallery Portfolio · Dataverse
+# Exhibitions Roadmap · Dataverse
 
-A museum's delivery portfolio app: the **Exhibitions Roadmap** — a Power Apps **code app** (React + TypeScript +
-Fluent UI 9) over a Dataverse schema with stage-gate governance, a project RAID log, and budget & spend-approval
-tracking. Home is the stage-gated **Roadmap** timeline: sites → galleries → projects with gate lanes, phase
-cascade, and the public run. The app lives in the `dataversepmo` solution (publisher `muse`, the `muse_` tables) and
-is released to PROD as a managed solution by `scripts/release.ps1` (see [app strategy](docs/app-strategy.md)).
+A Power Apps **code app** (React + TypeScript + Fluent UI 9) for a museum's exhibition delivery portfolio, with
+stage-gate governance, a project RAID log, and budget & spend-approval tracking. Home is the stage-gated
+**Roadmap** timeline: sites → galleries → projects with gate lanes, phase cascade, and the public run. The app
+lives in the `dataversepmo` solution (publisher `muse`, the `muse_` tables) and is released to PROD as a managed
+solution by `scripts/release.ps1` (see [app strategy](docs/app-strategy.md)).
 
 ## Repository layout
 

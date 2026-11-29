@@ -102,7 +102,7 @@ function dataverseSource(): Source {
     async access() {
       const u = (await (await ensureHost()).getContext())?.user ?? {};
       const role: Role = await probeRole(client).catch((e: Error) => {
-        console.warn("[gallery-portfolio] couldn't check your role, showing the member view: " + e.message);
+        console.warn("[exhibitions-roadmap] couldn't check your role, showing the member view: " + e.message);
         return "member" as const;
       });
       let id = u.systemUserId ? u.systemUserId.toLowerCase() : undefined;
@@ -139,7 +139,7 @@ const SAMPLE_SETTINGS = [
 
 const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
-const SAMPLE_KEY = "gallery-portfolio.sample.v8"; // v8: the assignment email's app link
+const SAMPLE_KEY = "exhibitions-roadmap.sample.v8"; // v8: the assignment email's app link
 
 /** The seeded sample, with edits kept in this browser's storage (it may be unavailable: then edits last the session). */
 export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(samplePortfolio as unknown as Partial<Portfolio>), settings: SAMPLE_SETTINGS }), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {

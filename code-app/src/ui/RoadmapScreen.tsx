@@ -1,18 +1,19 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, Dropdown, Option, ToggleButton, Tooltip
+  Button, Popover, PopoverSurface, PopoverTrigger, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, CalendarStar20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, Person16Regular, TextDensity20Regular, ZoomIn20Regular, ZoomOut20Regular
+  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, Options20Regular, Person16Regular, ZoomIn20Regular, ZoomOut20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { assignments, filterAssignments } from "../domain/assignments.ts";
-import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
+import { addDays, daysBetween, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterOptions, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
-import { GateStatus } from "../domain/choices.ts";
+import { GateStatus, PhaseType } from "../domain/choices.ts";
+import type { ISODay } from "../domain/types.ts";
 import { saveText, type Ctx } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
 import { myName } from "./Requirements.tsx";
@@ -20,13 +21,12 @@ import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
-import { Legend } from "./Legend.tsx";
-import { Timeline, type Selection, type TimelineEdit } from "./Timeline.tsx";
+import { LegendContent } from "./Legend.tsx";
+import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
   const { data, today } = ctx;
   const [zoom, setZoom] = useState<Zoom>("quarter");
-  const [triage, setTriage] = useState<"all" | "attention" | "due-soon">("all");
   // The filter is the shell's (shared with the portfolio, kept in the link and per browser).
   const { filter, setFilter } = ctx;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -81,35 +81,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   }, [outline, active]);
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
-  const baseModel = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
-    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth, canEdit]);
-  const triageStats = useMemo(() => {
-    const shownIds = isFiltered(filter)
-      ? new Set(filter.project ? [filter.project] : filterOptions(data, filter).projects.map((p) => p.id))
-      : undefined;
-    const activeProgs = shownIds ? baseModel.programmes.filter((p) => shownIds.has(p.project.id)) : baseModel.programmes;
-    const attentionIds = new Set<string>();
-    const dueSoonIds = new Set<string>();
-    for (const p of activeProgs) {
-      const st = p.currentGate?.assessment?.state;
-      if (st === "hold" || st === "overdue" || st === "failed") { attentionIds.add(p.project.id); dueSoonIds.add(p.project.id); }
-      else if (st === "due-soon") dueSoonIds.add(p.project.id);
-    }
-    return { total: activeProgs.length, attentionIds, dueSoonIds };
-  }, [baseModel.programmes, data, filter]);
-  const triagedData = useMemo(() => {
-    if (triage === "all") return data;
-    const keep = triage === "attention" ? triageStats.attentionIds : triageStats.dueSoonIds;
-    return { ...data, projects: data.projects.filter((p) => keep.has(p.id)) };
-  }, [data, triage, triageStats]);
-  const model = useMemo(() => triage === "all" ? baseModel : buildModel(triagedData, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
-    [triage, baseModel, triagedData, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth]);
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth }),
+    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth]);
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
   // re-renders only when what it draws changes: not on every route change or toast.
   const latest = useRef({ ctx, ix });
   latest.current = { ctx, ix };
-  // Dragging on the chart runs the same rules as the record modals: refusals explain themselves, cascades are applied.
+  // Dragging on the chart runs the same rules as the record modals: refusals explain themselves, cascades preview live before drop.
   const edit = useMemo<TimelineEdit | undefined>(() => {
     if (!canEdit) return undefined;
     const run = (label: string, out: Outcome) => {
@@ -118,11 +97,38 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, "admin");
     };
     const phasesOf = (p: Programme) => latest.current.ix.phasesByProject.get(p.project.id) ?? [];
+    const summarizePreview = (p: Programme, out: Outcome, movedPhaseId?: string): DragPreview => {
+      if (!out.ok) return { ok: false, reason: out.reason, pushedPhases: 0, openingSlipDays: 0 };
+      const phasePatch = new Map<string, { start?: ISODay; end?: ISODay }>();
+      const gatePatch = new Map<string, { due?: ISODay }>();
+      for (const pt of out.patches) {
+        if (pt.collection === "phases") phasePatch.set(pt.id, pt.set as { start?: ISODay; end?: ISODay });
+        if (pt.collection === "gates") gatePatch.set(pt.id, pt.set as { due?: ISODay });
+      }
+      let pushedPhases = 0;
+      for (const id of phasePatch.keys()) if (id !== movedPhaseId) pushedPhases++;
+      let ready: ISODay | undefined;
+      for (const pl of p.phases) {
+        if (pl.phase.type === PhaseType.Deinstall) continue;
+        const g = pl.gate;
+        const gDue = g ? (gatePatch.get(g.id)?.due ?? g.due) : undefined;
+        const pEnd = phasePatch.get(pl.phase.id)?.end ?? pl.phase.end;
+        const cand = (g && !pl.assessment?.open ? gDue : undefined) ?? pEnd;
+        if (cand && (!ready || cand > ready)) ready = cand;
+      }
+      const opening = p.project.opening;
+      const openingSlipDays = opening && ready && ready > opening ? daysBetween(opening, ready) : 0;
+      return { ok: true, pushedPhases, ready, openingSlipDays };
+    };
     return {
       phase: (pl, p, start, end) => { const { ix } = latest.current; run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
         reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones)); },
+      previewPhase: (pl, p, start, end) => { const { ix } = latest.current;
+        return summarizePreview(p, reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones), pl.phase.id); },
       gate: (pl, p, date) => { const { ix } = latest.current; run(`${gateName(pl.gate!)} moved to ${fmtDay(date)}`,
         setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)); },
+      previewGate: (pl, p, date) => { const { ix } = latest.current;
+        return summarizePreview(p, setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones), pl.phase.id); },
       milestone: (pl, m, date) => run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId)),
       run: (p, opening, closing) => {
         const pr = p.project;
@@ -202,21 +208,10 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
 
-  /* Dedicated Roadmap command bar: Filters + Triage Lens on the left, view & edit controls on the right. */
+  /* Dedicated Roadmap command bar: Filters on the left, time/view & edit controls on the right. */
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
           <Filters data={data} filter={filter} onChange={setFilter} />
-          <div className="gp-triage-seg" role="group" aria-label="Gate triage filter">
-            <button type="button" className={"gp-triage-btn" + (triage === "all" ? " is-active" : "")} aria-pressed={triage === "all"} onClick={() => setTriage("all")}>
-              All <span className="gp-triage-count">{triageStats.total}</span>
-            </button>
-            <button type="button" className={"gp-triage-btn is-bad" + (triage === "attention" ? " is-active" : "")} aria-pressed={triage === "attention"} onClick={() => setTriage("attention")}>
-              Held / Late <span className="gp-triage-count">{triageStats.attentionIds.size}</span>
-            </button>
-            <button type="button" className={"gp-triage-btn is-warn" + (triage === "due-soon" ? " is-active" : "")} aria-pressed={triage === "due-soon"} onClick={() => setTriage("due-soon")}>
-              Due soon <span className="gp-triage-count">{triageStats.dueSoonIds.size}</span>
-            </button>
-          </div>
           <span className="gp-spacer" />
           {!canEdit && (
             <span className="gp-readonly-group">
@@ -229,7 +224,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               )}
             </span>
           )}
-          {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view toggles. */}
+          {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view popover. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
             <div className="gp-timenav" role="group" aria-label="Time">
               <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
@@ -244,34 +239,54 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                   onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
               </Tooltip>
             </div>
-            {/* Order: how the projects sort inside their galleries. The grouping (site → gallery) is fixed. */}
-            <Dropdown size="small" className="gp-filter" listbox={{ className: "gp-filter-list" }} aria-label="Sort projects by"
-              value={SORT_LABEL[sortOrder]}
-              button={{ children: <span className="gp-filter-value" title={SORT_LABEL[sortOrder]}>{SORT_LABEL[sortOrder]}</span> }}
-              selectedOptions={[sortOrder]} onOptionSelect={(_, d) => changeSort(d.optionValue as SortOrder)}>
-              <Option value="timeline" text="Timeline">Timeline</Option>
-              <Option value="opening" text="Opening date">Opening date</Option>
-            </Dropdown>
-            <Tooltip content={allExpanded ? "Collapse all" : "Expand all"} relationship="label">
-              <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-                onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} />
-            </Tooltip>
-            <Tooltip content="Compact rows" relationship="label">
-              <ToggleButton appearance="subtle" size="small" icon={<TextDensity20Regular />} checked={dense} onClick={toggleDense} />
-            </Tooltip>
-            <Tooltip content="Key dates" relationship="label">
-              <ToggleButton appearance="subtle" size="small" icon={<CalendarStar20Regular />} checked={showKeyDates} onClick={toggleKeyDates} />
-            </Tooltip>
-            <Legend />
+            {/* Consolidated View popover: display preferences, expansion, and visual key in one calm menu. */}
+            <Popover positioning="below-end">
+              <PopoverTrigger disableButtonEnhancement>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (dense || !showKeyDates || sortOrder !== "timeline" ? " has-custom" : "")} icon={<Options20Regular />}>
+                  View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverSurface className="gp-viewpop" aria-label="Roadmap view options">
+                <div className="gp-viewpop-sec">
+                  <div className="gp-viewpop-label">Sort projects</div>
+                  <div className="gp-seg gp-viewpop-seg" role="group" aria-label="Sort projects by">
+                    <button type="button" className="gp-seg-btn" aria-pressed={sortOrder === "timeline"} onClick={() => changeSort("timeline")}>Timeline</button>
+                    <button type="button" className="gp-seg-btn" aria-pressed={sortOrder === "opening"} onClick={() => changeSort("opening")}>Opening date</button>
+                  </div>
+                </div>
+                <div className="gp-viewpop-sec gp-viewpop-switches">
+                  <label className="gp-viewpop-row">
+                    <span>Compact rows</span>
+                    <Switch checked={dense} onChange={toggleDense} aria-label="Compact rows" />
+                  </label>
+                  <label className="gp-viewpop-row">
+                    <span>Key dates</span>
+                    <Switch checked={showKeyDates} onChange={toggleKeyDates} aria-label="Show key dates" />
+                  </label>
+                </div>
+                <div className="gp-viewpop-sec">
+                  <Button appearance="subtle" size="small" className="gp-viewpop-btn" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
+                    onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))}>
+                    {allExpanded ? "Collapse all projects" : "Expand all projects"}
+                  </Button>
+                </div>
+                <div className="gp-viewpop-sec gp-viewpop-legend">
+                  <div className="gp-viewpop-label">Legend</div>
+                  <LegendContent />
+                </div>
+              </PopoverSurface>
+            </Popover>
           </div>
-          {/* Edit: changes to the plan. Undo sits beside the one primary action. */}
+          {/* Edit: changes to the plan. Undo appears only when there is something to undo. */}
           <div className="gp-toolgroup" role="group" aria-label="Edit">
             {(ctx.save.kind === "saving" || ctx.save.kind === "saved") && (
               <span className="gp-save-status gp-small" role="status" aria-live="polite">{saveText(ctx.save)}</span>
             )}
-            <Tooltip content={"Undo · Ctrl/⌘ Z"} relationship="label">
-              <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} disabled={!ctx.canUndo} onClick={ctx.undo} />
-            </Tooltip>
+            {ctx.canUndo && (
+              <Tooltip content={`Undo ${ctx.undoLabel ?? ""} · Ctrl/⌘ Z`} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} onClick={ctx.undo} />
+              </Tooltip>
+            )}
             {canEdit && (compact
               ? <Tooltip content="New project" relationship="label"><Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
               : <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>)}
@@ -292,8 +307,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
         <DecisionsStrip items={agenda} selection={selection} today={today} collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
         {model.shown === 0 && (
           <div className="gp-empty-state" role="status">
-            <p>{triage !== "all" ? "No exhibitions match this triage view." : isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
-            {triage !== "all" && <Button size="small" onClick={() => setTriage("all")}>Show all</Button>}
+            <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
             {isFiltered(filter) && <Button size="small" onClick={() => setFilter({})}>Clear filters</Button>}
             {canEdit && <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
           </div>
@@ -323,7 +337,6 @@ function hiddenByFilter(data: Ctx["data"], filter: Ctx["filter"], s: Selection):
 
 const ZOOMS: Zoom[] = ["day", "week", "month", "quarter", "year"];
 const ZOOM_LABEL: Record<Zoom, string> = { day: "Days", week: "Weeks", month: "Months", quarter: "Quarters", year: "Years" };
-const SORT_LABEL: Record<SortOrder, string> = { timeline: "Timeline", opening: "Opening date" };
 
 /* The decisions strip remembers being collapsed per browser (a viewer convenience, not shared state). Until the
    viewer chooses, it starts collapsed on short screens, where the cards would leave the timeline a few rows. */

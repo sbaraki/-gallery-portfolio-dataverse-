@@ -368,14 +368,14 @@ export async function loadPortfolio(client: Pick<SdkClient, "retrieveMultipleRec
     const skip = new Set<string>(optional);
     return readAll(client, { ...QUERIES[k], select: selectOf(TABLES[k], skip) }, { timeoutMs, sleep }).then((rows) => {
       missing[k] = skip;
-      console.warn("[gallery-portfolio] " + QUERIES[k].table + ": reading without its newer columns (deploy the schema to add them)");
+      console.warn("[exhibitions-roadmap] " + QUERIES[k].table + ": reading without its newer columns (deploy the schema to add them)");
       return rows;
     }, () => { throw err; });
   });
   const results = await Promise.all(keys.map((k) => read(k).catch((err) => {
     if (!OPTIONAL_TABLES.has(k)) throw err;
     // Admin-only and not-yet-deployed tables both land here; neither stops the portfolio loading.
-    if (!err.accessDenied) console.warn("[gallery-portfolio] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
+    if (!err.accessDenied) console.warn("[exhibitions-roadmap] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
     return [];
   })));
   return Object.assign(toPortfolio(Object.fromEntries(keys.map((k, i) => [k, results[i]]))), { missing });
@@ -432,7 +432,7 @@ export function createDataverseAdapter(client: SdkClient, { timeoutMs = 90000, b
       await ready();
       const data = await loadPortfolio(client, { timeoutMs, sleep });
       missing = data.missing;
-      if (data.dropped) console.warn("[gallery-portfolio] skipped " + data.dropped + " row(s) whose parent record is inactive or not readable");
+      if (data.dropped) console.warn("[exhibitions-roadmap] skipped " + data.dropped + " row(s) whose parent record is inactive or not readable");
       return data;
     },
     async create(collection, record) {

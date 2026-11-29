@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the Gallery Portfolio security in DEV: the Admin and Member security roles (exact privileges from
+  Builds the Exhibitions Roadmap security in DEV: the Admin and Member security roles (exact privileges from
   schema/security.json), packaged into the dataverse-pmo solution so a release carries them to PROD, plus
   auditing on every muse_ table and on the environment.
 
@@ -30,7 +30,7 @@ $API = '/api/data/v9.2'
 . (Join-Path $PSScriptRoot 'api.ps1')
 $targetUrl = if ([string]::IsNullOrWhiteSpace($EnvironmentUrl)) { Resolve-EnvUrl $Env } else { $EnvironmentUrl.Trim().TrimEnd('/') }
 Assert-DevOnly $targetUrl 'ensure-security.ps1'
-Write-Host "== Gallery Portfolio security (roles + auditing) -> $targetUrl ==" -ForegroundColor Cyan
+Write-Host "== Exhibitions Roadmap security (roles + auditing) -> $targetUrl ==" -ForegroundColor Cyan
 
 node (Join-Path $PSScriptRoot 'security-plan.mjs')
 if ($LASTEXITCODE -ne 0) { throw "security-plan.mjs failed: fix schema/security.json first." }

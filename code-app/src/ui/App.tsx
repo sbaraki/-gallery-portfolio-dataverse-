@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular, Search16Regular, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, Search20Regular, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -195,12 +195,16 @@ export function App({ source }: { source: Source }) {
     if (!res.ok && res.message) toast(`Couldn't refresh: ${res.message}`, "warning");
   }, [store, toast]);
 
-  const dataHealthIssues = useMemo(() => {
-    if (role !== "admin" || !store.data) return false;
+  const programmes = useMemo(() => {
+    if (!store.data) return [];
     const ix = indexPortfolio(store.data);
-    const programmes = store.data.projects.map((p) => planProject(p, ix, today));
-    return assessDataHealth(programmes, store.diagnostics).hasIssues;
-  }, [role, store.data, store.diagnostics, today]);
+    return store.data.projects.map((p) => planProject(p, ix, today));
+  }, [store.data, today]);
+
+  const dataHealthIssues = useMemo(
+    () => (role === "admin" && store.data ? assessDataHealth(programmes, store.diagnostics).hasIssues : false),
+    [role, store.data, programmes, store.diagnostics]
+  );
 
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, me, user, users, source, save: store.save, refreshing: store.refreshing,
@@ -216,12 +220,10 @@ export function App({ source }: { source: Source }) {
     if (real !== opened.id) go(withOpen(route, { ...opened, id: real }));
   }, [opened, route, store.data, store.resolveId, go]);
 
-  const todoCount = useMemo(() => {
-    if (!store.data) return 0;
-    const ix = indexPortfolio(store.data);
-    const progs = store.data.projects.map((p) => planProject(p, ix, today));
-    return assignments(store.data, progs, today).filter((x) => x.state !== "done").length;
-  }, [store.data, today]);
+  const todoCount = useMemo(
+    () => (store.data ? assignments(store.data, programmes, today).filter((x) => x.state !== "done").length : 0),
+    [store.data, programmes, today]
+  );
 
   // Settings is not a section: it sits behind the gear, so no tab is selected while it is open.
   const section = route.view === "settings" ? null : route.view === "portfolio" && route.tab === "assignments" ? "assignments" : route.view;
@@ -249,11 +251,9 @@ export function App({ source }: { source: Source }) {
       </TabList>
       <div className="gp-header-end">
         {store.data && (
-          <button type="button" className="gp-cmd-trigger" onClick={() => setPaletteOpen(true)} aria-label="Quick jump (Ctrl+K or Command+K)">
-            <Search16Regular aria-hidden="true" />
-            <span className="gp-cmd-placeholder">Jump to…</span>
-            <kbd className="gp-kbd">⌘K</kbd>
-          </button>
+          <Tooltip content="Quick jump (⌘K)" relationship="label">
+            <Button appearance="subtle" icon={<Search20Regular />} onClick={() => setPaletteOpen(true)} />
+          </Tooltip>
         )}
         {source.kind === "sample" ? (
           <>

@@ -29,7 +29,7 @@ export function Filters({ data, filter, onChange }: { data: Portfolio; filter: R
       {pick("Site", "All sites", opts.sites, filter.site, (site) => onChange({ ...filter, site }))}
       {pick("Gallery", "All galleries", opts.galleries, filter.gallery, (gallery) => onChange({ ...filter, gallery }))}
       {pick("Project", "All projects", opts.projects, filter.project, (project) => onChange({ ...filter, project }))}
-      {isFiltered(filter) && <Button appearance="transparent" size="small" className="gp-filter-clear" onClick={() => onChange({})}>Clear filters</Button>}
+      {isFiltered(filter) && <Button appearance="transparent" size="small" className="gp-filter-clear" onClick={() => onChange({})}>Clear</Button>}
     </div>
   );
 }
@@ -44,11 +44,6 @@ export function useWide(min = 900) {
   }, [min]);
   return wide;
 }
-
-/** On a laptop or wider the filters ride in the app header, so the screens below keep the height; narrower, the
- *  header has no room and each screen shows them itself. */
-export const HEADER_FILTERS_MIN = 1100;
-export const useHeaderFilters = () => useWide(HEADER_FILTERS_MIN);
 
 /** The shell's filter state: from the link first, else this browser's last one; the link follows it. */
 export function useSharedFilter(data: Portfolio | undefined, route: Route): [RoadmapFilter, (f: RoadmapFilter) => void] {

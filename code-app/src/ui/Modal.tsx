@@ -1,13 +1,9 @@
-/** The app's two modal shells: everything opens centred, over the screen you were on, and Escape or the close button
- *  puts you back exactly where you were. (DESIGN.md · "Modals: one rule")
- *
- *  - RecordModal: a record to look at and work in — a project (with its tabs), a gate, a phase, a gallery. Large;
- *    the record's place (site · gallery › project) sits above its name, and Back returns to the record you came from.
+/** The app's overlay shells:
+ *  - InspectorDrawer: right-side drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery, Spending Request).
  *  - FormModal: entering or changing a record — New project, Edit details, a phase, a gate, a RAID item, a request,
- *    an expense, a site, a gallery, a key date. Medium; fields scroll, Save and Cancel stay pinned at the foot.
- *  - Small centred dialogs (ConfirmDialog, DecisionDialog, the spending decision dialogs) stay for one answer: a decision that commits
- *    something, a confirmation, or a one-field change.
- *  A form opened from a record stacks on top of it; one Escape closes one layer. */
+ *    an expense, a site, a gallery, a key date. Fields scroll; Cancel and Save stay pinned at the foot.
+ *  - DiscardDialog / ConfirmDialog / DecisionDialog: small centred dialogs for one answer.
+ *  A form opened from a drawer stacks on top of it; one Escape closes one layer. */
 import {
   Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle,
   DrawerBody, DrawerFooter, DrawerHeader, DrawerHeaderNavigation, DrawerHeaderTitle,
@@ -80,66 +76,6 @@ export function useFormSave(onSaved: () => void) {
 export const SaveRefusedNote = () => (
   <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>
 );
-
-export function RecordModal({ title, kicker, size = "large", onClose, onBack, actions, foot, children, className, recordKey, viewKey }: {
-  title: ReactNode;
-  /** Which view of the record is showing (a project's tab): a new record or view starts at the top. */
-  viewKey?: string;
-  /** Which record is showing: when it changes (a link to another record, Back), focus moves to the new title, so the
-   *  keyboard stays inside the modal and Escape keeps working. */
-  recordKey?: string;
-  /** Where the record lives, above its name: plain text or links (site · gallery › project). */
-  kicker?: ReactNode;
-  size?: ModalSize;
-  onClose(): void;
-  /** Back to the record this one was opened from. */
-  onBack?(): void;
-  /** Header tools to the left of Close (Show on roadmap, Files, Edit). */
-  actions?: ReactNode;
-  /** A quiet strip pinned at the foot (save status, undo). */
-  foot?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
-  // Focus starts on the record's name (read first by a screen reader, no ring drawn), not on the first link above it.
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  useFocusOn(() => titleRef.current, recordKey);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey, viewKey]);
-  // Leaving with unsaved typing in a field asks first; nothing else does.
-  const [leaving, setLeaving] = useState<() => void>();
-  const guard = (go: () => void) => () => { if (hasDrafts()) setLeaving(() => go); else go(); };
-  const close = guard(onClose);
-  const back = onBack && guard(onBack);
-  return (
-    <>
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
-      <DialogSurface className={`gp-modal is-${size}${className ? " " + className : ""}`}>
-        <header className="gp-modal-head">
-          {onBack && (
-            <Tooltip content="Back" relationship="label">
-              <Button appearance="subtle" icon={<ArrowLeft20Regular />} onClick={back} className="gp-modal-back" />
-            </Tooltip>
-          )}
-          <div className="gp-modal-titles">
-            {kicker && <div className="gp-modal-kicker">{kicker}</div>}
-            <DialogTitle as="h2" className="gp-modal-title" ref={titleRef} tabIndex={-1}>{title}</DialogTitle>
-          </div>
-          <div className="gp-modal-tools">
-            {actions}
-            <Tooltip content="Close" relationship="label">
-              <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={close} />
-            </Tooltip>
-          </div>
-        </header>
-        <div className="gp-modal-body" ref={bodyRef}>{children}</div>
-        {foot && <footer className="gp-modal-foot">{foot}</footer>}
-      </DialogSurface>
-    </Dialog>
-    {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />}
-    </>
-  );
-}
 
 export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate, formRef, wide, dirty, busy, children }: {
   title: ReactNode;

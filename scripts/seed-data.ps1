@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Seeds demo data (locations, galleries, projects, phases, gates, criteria, decision logs, RAID items, spending requests, expense lines, key dates) into the Gallery Portfolio tables.
+  Seeds demo data (locations, galleries, projects, phases, gates, criteria, decision logs, RAID items, spending requests, expense lines, key dates) into the Exhibitions Roadmap tables.
 
 .DESCRIPTION
   Reads data/seed.json (an ordered array of tagged records), creates each record
@@ -27,7 +27,7 @@ $targetUrl = Resolve-EnvUrl $Env
 Assert-DevOnly $targetUrl 'seed-data.ps1'
 Write-Host "Target environment: $targetUrl (DEV-only script)" -ForegroundColor Yellow
 
-Write-Host "== Gallery Portfolio demo data seeding ==" -ForegroundColor Cyan
+Write-Host "== Exhibitions Roadmap demo data seeding ==" -ForegroundColor Cyan
 Write-Host "Transport: $(if (Test-Bridge) { 'browser bridge (GP_BRIDGE_TOKEN set)' } else { 'Dataverse CLI' })" -ForegroundColor Yellow
 
 if (-not (Test-Bridge) -and -not (Get-Command dataverse -ErrorAction SilentlyContinue)) {

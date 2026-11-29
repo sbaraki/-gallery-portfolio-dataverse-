@@ -55,11 +55,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
           <header className="gp-page-head">
             <h1 className="gp-page-title">Settings</h1>
             {tab === "places" && admin && (
-              <div className="gp-page-pills">
-                <Button icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
-                <Button icon={<Add20Regular />} disabled={!data.locations.length} onClick={() => setGal({})}>New gallery</Button>
-                <Button appearance="primary" icon={<Add20Regular />} disabled={!data.galleries.length} onClick={() => ctx.newProject()}>New project</Button>
-              </div>
+              <Button appearance="primary" icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
             )}
           </header>
           <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
@@ -194,8 +190,7 @@ function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, 
         <span className="gp-spacer" />
         {admin && (
           <>
-            <Button size="small" icon={<Add20Regular />} onClick={() => grid.open()}>Gallery</Button>
-            <Button size="small" icon={<Edit16Regular />} onClick={onEditSite}>Edit</Button>
+            <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={onEditSite}>Edit</Button>
             <Tooltip content={`Delete ${l.name}`} relationship="label">
               <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={onDeleteSite} />
             </Tooltip>
@@ -340,8 +335,6 @@ function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onFormEdit, on
           <Tab value="upcoming">Upcoming ({upcoming.length})</Tab>
           <Tab value="past">Past ({past.length})</Tab>
         </TabList>
-        <span className="gp-spacer" />
-        {admin && <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => grid.open()}>Add key date</Button>}
       </div>
       <div className="gp-lg-wrap">
         <Table size="small" className="gp-table gp-lg-table" aria-label="Key dates">

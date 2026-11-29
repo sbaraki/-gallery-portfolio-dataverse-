@@ -42,7 +42,7 @@ if ($Phase -notin @('Container', 'Components', 'All')) { throw "Unknown -Phase '
 $doContainer = $Phase -in @('Container', 'All')
 $doComponents = $Phase -in @('Components', 'All')
 
-Write-Host "== Gallery Portfolio solution packaging (phase: $Phase) ==" -ForegroundColor Cyan
+Write-Host "== Exhibitions Roadmap solution packaging (phase: $Phase) ==" -ForegroundColor Cyan
 Write-Host "Target environment: $targetUrl | solution: $SolutionUniqueName | transport: $(if (Test-Bridge) { 'browser bridge' } else { 'dataverse CLI' })" -ForegroundColor Yellow
 
 $bodyFile = Join-Path ([System.IO.Path]::GetTempPath()) 'muse-solution-body.json'
@@ -62,7 +62,7 @@ if ($doContainer) {
       uniquename = $PublisherUniqueName
       friendlyname = 'Muse'
       customizationprefix = $PublisherUniqueName
-      description = 'Gallery Portfolio publisher (gallery-portfolio-dataverse repo)'
+      description = 'Exhibitions Roadmap publisher (gallery-portfolio-dataverse repo)'
     } | ConvertTo-Json -Compress))
     $r = Invoke-Api POST "$API/publishers" -BodyFile $bodyFile
     if ($r.Status -ge 400 -or $r.Status -eq 0) { throw "Failed creating publisher ${PublisherUniqueName}: $($r.Body)" }
@@ -82,7 +82,7 @@ if ($doContainer) {
     [System.IO.File]::WriteAllText($bodyFile, (@{
       uniquename = $SolutionUniqueName
       friendlyname = $SolutionFriendlyName
-      description = 'Gallery Portfolio (dataverse-pmo): locations, galleries, projects, stage gates, RAID log, expenses (schema/model.json) + the code app. See gallery-portfolio-dataverse repo.'
+      description = 'Exhibitions Roadmap (dataverse-pmo): locations, galleries, projects, stage gates, RAID log, expenses (schema/model.json) + the code app. See gallery-portfolio-dataverse repo.'
       'publisherid@odata.bind' = "/publishers($pubId)"
     } | ConvertTo-Json -Compress))
     $r = Invoke-Api POST "$API/solutions" -BodyFile $bodyFile

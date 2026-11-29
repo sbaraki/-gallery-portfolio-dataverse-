@@ -190,7 +190,7 @@ export function LiveNoteRow({ reason, colSpan, noteRef }: { reason?: string; col
 }
 
 /** Persistent "+ Add ..." spreadsheet footer row at the bottom of a live grid. */
-export function LiveAddRow({ label, colSpan, btnRef, onAdd, hint = "Click any row to edit · Enter saves · Esc cancels" }: {
+export function LiveAddRow({ label, colSpan, btnRef, onAdd, hint }: {
   label: string; colSpan: number; btnRef: React.RefObject<HTMLButtonElement | null>; onAdd(): void; hint?: string;
 }) {
   return (

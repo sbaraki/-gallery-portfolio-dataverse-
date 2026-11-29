@@ -5,7 +5,7 @@ import {
   Button, Dropdown, Input, Link, MessageBar, MessageBarBody, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowLeft20Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular } from "@fluentui/react-icons";
+import { ArrowLeft20Regular, ChevronRight20Regular, Edit20Regular, Folder20Regular, GanttChart20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RECORD_STATUS_LABEL, RaidStatus, RaidType
@@ -29,6 +29,7 @@ import type { ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { TeamTab } from "./TeamTab.tsx";
+import { phaseHue } from "./Timeline.tsx";
 import { teamOf } from "../domain/access.ts";
 import { ProjectDetailsForm } from "./setupForms.tsx";
 
@@ -318,45 +319,92 @@ function OpeningCountdown({ programme, today }: { programme: Programme; today: s
   );
 }
 
-/** One row per phase, in date order with the public run in its place: the phase, when it runs, and where its gate
- *  stands. A row opens the gate (the phase links from there), or the phase when it has none. */
+/** Museum-crafted horizontal Stage-Gate Process Flow Diagram: each phase is a semantic stage card linked by
+ *  interactive gate diamond checkpoints, with the Gallery Amethyst public run positioned in date order. */
 function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
   const pr = programme.project;
   const permanent = pr.type === ProjectType.Permanent;
   if (!programme.phases.length) return <p className="gp-muted">No phases yet.</p>;
   const after = (pl: PhasePlan) => afterOpening(pr.opening, pl);
   const { ready, days: risk } = openingGap(programme);
-  const row = (pl: PhasePlan) => {
+  const beforePhases = programme.phases.filter((pl) => !after(pl));
+  const afterPhases = programme.phases.filter(after);
+
+  const renderPhaseNode = (pl: PhasePlan, idx: number, showConnectorAfter: boolean) => {
     const g = pl.gate, a = pl.assessment;
-    // "Design development gate" only repeats its phase; a differently named gate is worth saying.
-    const named = g && !gateName(g).toLowerCase().startsWith(pl.phase.name.toLowerCase()) ? gateName(g) : undefined;
+    const isNow = pl === programme.currentGate;
+    const done = !!a?.open;
+    const hue = phaseHue(pl);
+    const shortGate = g?.label || (g ? `G${idx + 1}` : undefined);
+    const statusText = g && a ? gateStatus(pl, ctx.today, programme) : "No gate";
     return (
-      <li key={pl.phase.id} className={(pl === programme.currentGate ? "is-now" : pl.locked ? "is-locked" : "") + (a ? " is-" + a.state : "")}>
-        <button className="gp-phaserow" onClick={() => ctx.open(g ? { type: "gate", id: g.id } : { type: "phase", id: pl.phase.id })}>
-          <span className="gp-phaserow-mark">
-            {g && a ? <GateMark state={a.state} readiness={a.readiness} size={18} locked={pl.locked} /> : null}
+      <li key={pl.phase.id} className="gp-flow-item">
+        <button type="button"
+          className={"gp-flow-node " + hue + (isNow ? " is-now" : done ? " is-done" : pl.locked ? " is-locked" : "") + (a ? " is-" + a.state : "")}
+          onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
+          <span className="gp-flow-accent" aria-hidden="true" />
+          <span className="gp-flow-top">
+            <span className="gp-flow-step">Phase {idx + 1}</span>
+            {pl.locked && <span className="gp-flow-tag is-locked">Locked</span>}
+            {!pl.locked && isNow && <span className="gp-flow-tag is-now">Current</span>}
+            {!pl.locked && !isNow && done && <span className="gp-flow-tag is-done">Done</span>}
           </span>
-          <span className="gp-phaserow-name"><b>{pl.phase.name}</b>{named && <span>{named}</span>}</span>
-          <span className="gp-phaserow-when">{fmtRange(pl.forecastStart, pl.forecastEnd)}{pl.slip && !a?.open ? <span className="gp-phaserow-late"> · late</span> : null}</span>
-          <span className="gp-phaserow-state">{g && a ? gateStatus(pl, ctx.today, programme) : "No gate"}</span>
+          <span className="gp-flow-name">{pl.phase.name}</span>
+          <span className="gp-flow-dates">
+            {fmtRange(pl.forecastStart, pl.forecastEnd)}
+            {pl.slip > 0 && !a?.open && <span className="gp-phaserow-late"> · +{pl.slip}d</span>}
+          </span>
+          <span className="gp-flow-meta">{statusText}</span>
         </button>
+        {showConnectorAfter && (
+          <div className={"gp-flow-conn" + (done ? " is-open" : pl.locked ? " is-locked" : "")}>
+            <span className="gp-flow-line" aria-hidden="true" />
+            {g && a ? (
+              <Tooltip content={`${gateName(g)} · ${statusText}`} relationship="label">
+                <button type="button" className={"gp-flow-gate is-" + a.state}
+                  aria-label={`${gateName(g)}: ${statusText}`}
+                  onClick={() => ctx.open({ type: "gate", id: g.id })}>
+                  <GateMark state={a.state} readiness={a.readiness} size={18} locked={pl.locked} />
+                  {shortGate && <span className="gp-flow-gatelbl">{shortGate}</span>}
+                </button>
+              </Tooltip>
+            ) : <span className="gp-flow-dot" aria-hidden="true" />}
+            <span className="gp-flow-line" aria-hidden="true" />
+          </div>
+        )}
       </li>
     );
   };
+
   return (
-    <ol className="gp-phaselist">
-      {programme.phases.filter((pl) => !after(pl)).map(row)}
+    <ol className="gp-flow" aria-label="Stage-gate process flow">
+      {beforePhases.map((pl, i) => renderPhaseNode(pl, i, !!pr.opening || i < beforePhases.length - 1 || afterPhases.length > 0))}
       {pr.opening && (
-        <li className={"is-run" + (risk ? " is-risk" : "")}>
-          <div className="gp-phaserow">
-            <span className="gp-phaserow-mark"><span className="gp-run-swatch" /></span>
-            <span className="gp-phaserow-name"><b>{permanent ? "Opens to public" : "Open to public"}</b></span>
-            <span className="gp-phaserow-when">{permanent ? fmtDay(pr.opening, true) : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – TBC`}</span>
-            <span className="gp-phaserow-state">{risk > 0 ? `Ready ${fmtDay(ready!, true)} · ${risk} ${risk === 1 ? "day" : "days"} late` : permanent ? "Permanent" : ""}</span>
+        <li className="gp-flow-item">
+          <div className={"gp-flow-node is-run" + (risk > 0 ? " is-risk" : "")}>
+            <span className="gp-flow-accent" aria-hidden="true" />
+            <span className="gp-flow-top">
+              <span className="gp-flow-step">{permanent ? "Opening" : "Public run"}</span>
+              {risk > 0 && <span className="gp-flow-tag is-risk">{risk}d late</span>}
+            </span>
+            <span className="gp-flow-name">{permanent ? "Opens to public" : "Open to public"}</span>
+            <span className="gp-flow-dates">
+              {permanent ? fmtDay(pr.opening, true) : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – TBC`}
+            </span>
+            <span className="gp-flow-meta">
+              {risk > 0 ? `Forecast ready ${fmtDay(ready!, true)}` : permanent ? "Permanent gallery" : "Exhibition run"}
+            </span>
           </div>
+          {afterPhases.length > 0 && (
+            <div className="gp-flow-conn is-run-conn" aria-hidden="true">
+              <span className="gp-flow-line" />
+              <span className="gp-flow-dot" />
+              <span className="gp-flow-line" />
+            </div>
+          )}
         </li>
       )}
-      {programme.phases.filter(after).map(row)}
+      {afterPhases.map((pl, i) => renderPhaseNode(pl, beforePhases.length + i, i < afterPhases.length - 1))}
     </ol>
   );
 }
@@ -466,9 +514,6 @@ function RaidTab({ ctx, view, onEdit }: { ctx: Ctx; view: ProjectView; onEdit(r:
         </TabList>
         <span className="gp-spacer" />
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
-        {canEdit && (
-          <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => grid.open()}>Add item</Button>
-        )}
       </div>
       <div className="gp-lg-wrap">
         <Table size="small" aria-label="RAID log" className="gp-table gp-lg-table">

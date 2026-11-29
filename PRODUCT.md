@@ -18,7 +18,7 @@ wired yet; everyone is an admin in the UI today. `?role=member` previews the rea
 
 ## Product Purpose
 
-Gallery Portfolio runs a museum's exhibition delivery portfolio. It shows every project on one stage-gated roadmap,
+Exhibitions Roadmap runs a museum's exhibition delivery portfolio. It shows every project on one stage-gated roadmap,
 makes clear which gate holds each project and why, and carries the project detail behind it (RAID, spending with an
 approval route, health) plus portfolio-level rollups. Success: planners see opening risk early and act on it, and gate
 and spend decisions leave a trail.

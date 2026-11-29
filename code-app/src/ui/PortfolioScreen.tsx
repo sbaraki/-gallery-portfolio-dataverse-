@@ -9,7 +9,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
-import { filterPortfolio } from "../domain/roadmap.ts";
+import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
 import { gateName, gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { approvalActions, budgetOf, isOverdueRaid, type ProjectView } from "../domain/project.ts";
@@ -109,13 +109,13 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
       <section className="gp-kpis" aria-label="Portfolio totals">
         {fyMoney ? (
           <div className="gp-kpi gp-kpi-money">
-            <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
+            <span className="gp-kpi-label">Committed in {scopeLabel(scope)}{isFiltered(ctx.filter) && <span className="gp-kpi-tag is-filtered">Filtered</span>}</span>
             <span className="gp-kpi-value">{money(fyMoney.committed)}</span>
             <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} in approval</span>
           </div>
         ) : (
           <div className="gp-kpi gp-kpi-money">
-            <span className="gp-kpi-label">Committed of budget</span>
+            <span className="gp-kpi-label">Committed of budget{isFiltered(ctx.filter) && <span className="gp-kpi-tag is-filtered">Filtered</span>}</span>
             <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
             <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
               pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
@@ -123,12 +123,12 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
           </div>
         )}
         <button className="gp-kpi" onClick={() => { setQueue("approvals"); document.getElementById("gp-queues")?.scrollIntoView({ behavior: scrollBehavior() }); }}>
-          <span className="gp-kpi-label">To approve</span>
+          <span className="gp-kpi-label">To approve{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
           <span className="gp-kpi-value">{w.totals.awaiting}</span>
           <span className="gp-kpi-sub">{money(w.totals.awaitingAmount)}</span>
         </button>
         <button className="gp-kpi" onClick={() => ctx.go({ view: "roadmap" })}>
-          <span className="gp-kpi-label">Gates in 30 days</span>
+          <span className="gp-kpi-label">Gates in 30 days{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
           <span className={"gp-kpi-value" + (w.decisions.some((d) => d.plan.assessment!.state === "overdue" || d.plan.assessment!.state === "hold") ? " is-bad" : "")}>{w.decisionsSoon}</span>
           {/* What makes it red, when something does; otherwise how many gates are still to come. */}
           <span className="gp-kpi-sub">{[
@@ -138,13 +138,13 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
         {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
         {nextOpening ? (
           <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
-            <span className="gp-kpi-label">Next opening</span>
+            <span className="gp-kpi-label">Next opening{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
             <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
             <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
           </button>
         ) : (
           <div className="gp-kpi">
-            <span className="gp-kpi-label">Next opening</span>
+            <span className="gp-kpi-label">Next opening{isFiltered(ctx.filter) && <span className="gp-kpi-tag">All portfolio</span>}</span>
             <span className="gp-kpi-value gp-kpi-text">—</span>
             <span className="gp-kpi-sub">None scheduled</span>
           </div>
@@ -236,6 +236,13 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
           : <ShowAll more={sitePage.more} total={sites.length} onShow={onTableAll} />}
       </section>
 
+      {/* Explicit scope boundary when a Site/Gallery/Project filter is active so unfiltered queues are unmistakable. */}
+      {isFiltered(ctx.filter) && (
+        <div className="gp-scope-banner" role="note">
+          <span><b>All-portfolio action queues (unfiltered)</b> — showing pending approvals and RAID alerts across every site so your filter never hides waiting work.</span>
+          <Button size="small" appearance="subtle" onClick={() => ctx.setFilter({})}>Clear filter</Button>
+        </div>
+      )}
       {/* The two work queues share one full-width panel, a tab each. */}
       <section className="gp-panel gp-panel-flush" id="gp-queues" aria-label={queue === "approvals" ? "Approvals" : "RAID"}>
         <div className="gp-tabletools gp-queue-head">

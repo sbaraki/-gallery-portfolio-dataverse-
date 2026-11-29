@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Deploys the Gallery Portfolio schema to a Dataverse environment using the Dataverse CLI.
+  Deploys the Exhibitions Roadmap schema to a Dataverse environment using the Dataverse CLI.
 
 .DESCRIPTION
   1. Transport: the browser bridge when GP_BRIDGE_TOKEN is set (tools/browser-bridge/README.md),
@@ -29,7 +29,7 @@ $targetUrl = if ([string]::IsNullOrWhiteSpace($EnvironmentUrl)) { Resolve-EnvUrl
 Assert-DevOnly $targetUrl 'deploy-schema.ps1'
 Write-Host "Target environment: $targetUrl (DEV-only script)" -ForegroundColor Yellow
 
-Write-Host "== Gallery Portfolio schema deployment ==" -ForegroundColor Cyan
+Write-Host "== Exhibitions Roadmap schema deployment ==" -ForegroundColor Cyan
 Write-Host "Transport: $(if (Test-Bridge) { 'browser bridge (GP_BRIDGE_TOKEN set)' } else { 'Dataverse CLI' })" -ForegroundColor Yellow
 
 # --- 1/2. Transport and auth --------------------------------------------------
