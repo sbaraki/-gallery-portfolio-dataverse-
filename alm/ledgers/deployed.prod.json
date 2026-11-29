@@ -623,6 +623,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.43.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-11-29",
+      "solution": "dataversepmo",
+      "version": "1.0.44.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "7f0c05c",
+      "package": "alm/out/dataversepmo_1_0_44_0_managed.zip",
+      "sha256": "63930941e46def4ecbc0678a0ffbafe8feb2bd21005dedc7ba73446fe97c0a29",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.44.0 True",
+      "notes": "UX critique waves: member landing, decision integrity, popover split, consolidation, spending polish, workload-lite, row grammar, header diet, save chip, view chips, terminology (8607eeb 2e617c1 7f0c05c)"
     }
   ]
 }
