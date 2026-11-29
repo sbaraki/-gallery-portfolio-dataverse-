@@ -488,6 +488,7 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
               </span>
               <span className="gp-flow-aftertitle">{pl.phase.name}</span>
               <span className="gp-flow-afterdates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
+              <span className="gp-spacer" />
               {pl.gate && pl.assessment && (
                 <span className="gp-flow-aftergate" onClick={(ev) => { ev.stopPropagation(); ctx.open({ type: "gate", id: pl.gate!.id }); }}>
                   <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={13} locked={pl.locked} />
