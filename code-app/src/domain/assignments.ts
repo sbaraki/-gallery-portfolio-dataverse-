@@ -16,10 +16,10 @@ import type { Expense, ISODay, Portfolio } from "./types.ts";
  *  progress ("Checklist 2 of 5"). */
 export type AssignmentKind = "gate" | "requirement" | "milestone" | "raid" | "request";
 export const KIND_LABEL: Record<AssignmentKind, string> = {
-  gate: "Gate decision", requirement: "Requirement", milestone: "Milestone", raid: "RAID", request: "Spending request"
+  gate: "Gate decision", requirement: "Deliverable", milestone: "Milestone", raid: "RAID", request: "Spending request"
 };
 export const KIND_PLURAL: Record<AssignmentKind, string> = {
-  gate: "Gate decisions", requirement: "Requirements", milestone: "Milestones", raid: "RAID items", request: "Spending requests"
+  gate: "Gate decisions", requirement: "Deliverables", milestone: "Milestones", raid: "RAID items", request: "Spending requests"
 };
 
 /** Where an assignment stands: still to do, waiting on someone else (a spending request with its approver), sent back,

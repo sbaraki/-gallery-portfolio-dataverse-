@@ -300,7 +300,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
             <li key={"cond:" + pl.gate!.id}>
               <span className="gp-pill is-warn">Condition</span>
               <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>{gateName(pl.gate!)}</button>
-              <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "requirement" : "requirements"}</span>
+              <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "deliverable" : "deliverables"}</span>
             </li>
           ))}
           {alerts.slice(0, QUEUE_PAGE).map((r) => (

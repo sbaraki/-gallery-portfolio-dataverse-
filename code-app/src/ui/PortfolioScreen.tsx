@@ -6,7 +6,7 @@ import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, 
 import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { dueText, filterAssignments, KIND_LABEL, type Assignment, type AssignmentKind } from "../domain/assignments.ts";
-import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
+import { addDays, daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
 import { rollup, type GalleryRollup, type PortfolioRollup, type SiteRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
@@ -266,19 +266,34 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   );
 }
 
-/** Team capacity & workload chart across the portfolio: every person's open work by category,
- *  scaled against the busiest person, with click-to-expand individual assignments. */
-const WORKLOAD_KINDS: { kind: AssignmentKind; label: string; cls: string }[] = [
-  { kind: "requirement", label: "Requirements", cls: "is-req" },
-  { kind: "milestone", label: "Milestones", cls: "is-ms" },
-  { kind: "raid", label: "RAID", cls: "is-raid" },
-  { kind: "request", label: "Spending", cls: "is-reqst" },
+/** Team capacity & workload matrix across the portfolio: switchable between Timing (Overdue / Next 14d / 15–30d / Later)
+ *  and Type (Deliverables / Milestones / RAID / Spending), with structured numeric columns and per-project drill-down. */
+const WORKLOAD_KINDS: { key: AssignmentKind; label: string; cls: string }[] = [
+  { key: "requirement", label: "Deliverables", cls: "is-req" },
+  { key: "milestone", label: "Milestones", cls: "is-ms" },
+  { key: "raid", label: "RAID", cls: "is-raid" },
+  { key: "request", label: "Spending", cls: "is-reqst" },
 ];
+
+type TimingBucket = "overdue" | "soon" | "month" | "later";
+const TIMING_BUCKETS: { key: TimingBucket; label: string; cls: string }[] = [
+  { key: "overdue", label: "Overdue", cls: "is-overdue" },
+  { key: "soon", label: "Next 14d", cls: "is-soon" },
+  { key: "month", label: "15–30d", cls: "is-month" },
+  { key: "later", label: "Later", cls: "is-later" },
+];
+
+const initials = (name: string) =>
+  name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("") || "?";
 
 function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
   ctx: Ctx; list: Assignment[]; expandedOwner?: string; onToggleOwner(name: string): void;
 }) {
   const { today } = ctx;
+  const [mode, setMode] = useState<"timing" | "type">("timing");
+  const d14 = addDays(today, 14);
+  const d30 = addDays(today, 30);
+
   const rows = useMemo(() => {
     const open = list.filter((a) => !a.approver && (a.state === "todo" || a.state === "returned") && a.owner?.trim());
     const byPerson = new Map<string, Assignment[]>();
@@ -292,20 +307,33 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
     return [...byPerson.entries()]
       .map(([name, items]) => {
         const counts: Record<AssignmentKind, number> = { gate: 0, requirement: 0, milestone: 0, raid: 0, request: 0 };
-        const projects = new Set<string>();
-        let overdue = 0;
+        const timing: Record<TimingBucket, number> = { overdue: 0, soon: 0, month: 0, later: 0 };
+        const byProject = new Map<string, { project: string; items: Assignment[] }>();
         for (const it of items) {
           counts[it.kind] = (counts[it.kind] ?? 0) + 1;
-          projects.add(it.projectId);
-          if (it.overdue) overdue++;
+          const b: TimingBucket = it.overdue ? "overdue"
+            : it.due && it.due <= d14 ? "soon"
+            : it.due && it.due <= d30 ? "month"
+            : "later";
+          timing[b]++;
+          const grp = byProject.get(it.projectId) ?? { project: it.project, items: [] };
+          grp.items.push(it);
+          byProject.set(it.projectId, grp);
         }
-        return { name, items, counts, total: items.length, overdue, projectCount: projects.size };
+        return {
+          name, items, counts, timing,
+          total: items.length,
+          overdue: timing.overdue,
+          soon: timing.soon,
+          projects: [...byProject.values()],
+        };
       })
-      .sort((a, b) => b.total - a.total || b.overdue - a.overdue || a.name.localeCompare(b.name));
-  }, [list, ctx.users]);
+      .sort((a, b) => b.overdue - a.overdue || b.soon - a.soon || b.total - a.total || a.name.localeCompare(b.name));
+  }, [list, ctx.users, d14, d30]);
 
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
   const activeCount = rows.filter((r) => r.total > 0).length;
+  const legend = mode === "timing" ? TIMING_BUCKETS : WORKLOAD_KINDS;
 
   const openTarget = (a: Assignment) => {
     const t = a.target;
@@ -320,76 +348,105 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
         <span className="gp-count">{activeCount} of {rows.length} active</span>
         <span className="gp-spacer" />
         <div className="gp-capacity-legend" aria-hidden="true">
-          {WORKLOAD_KINDS.map((k) => (
-            <span key={k.kind} className="gp-cap-legitem">
+          {legend.map((k) => (
+            <span key={k.key} className="gp-cap-legitem">
               <span className={"gp-cap-swatch " + k.cls} />
               {k.label}
             </span>
           ))}
         </div>
+        <div className="gp-seg" role="group" aria-label="Capacity breakdown">
+          <button type="button" className={"gp-seg-btn" + (mode === "timing" ? " is-on" : "")} aria-pressed={mode === "timing"}
+            onClick={() => setMode("timing")}>By timing</button>
+          <button type="button" className={"gp-seg-btn" + (mode === "type" ? " is-on" : "")} aria-pressed={mode === "type"}
+            onClick={() => setMode("type")}>By type</button>
+        </div>
       </header>
       {rows.length === 0 ? (
         <p className="gp-muted">No team members found.</p>
       ) : (
-        <ul className="gp-cap-list">
-          {rows.map((r) => {
-            const isExp = expandedOwner === r.name;
-            const barWidth = r.total > 0 ? Math.max(4, (r.total / maxTotal) * 100) : 0;
-            return (
-              <li key={r.name} className={"gp-cap-item" + (isExp ? " is-expanded" : "")}>
-                <button type="button" className="gp-cap-row" aria-expanded={isExp} onClick={() => onToggleOwner(r.name)}>
-                  <span className="gp-cap-who">
-                    <span className="gp-expand-chevron" aria-hidden="true">
-                      {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                    </span>
-                    <span className="gp-cap-name">{r.name}</span>
-                    {r.projectCount > 0 && (
-                      <span className="gp-cap-proj">{r.projectCount} {r.projectCount === 1 ? "project" : "projects"}</span>
-                    )}
-                  </span>
-                  <span className="gp-cap-track" aria-hidden="true">
-                    {r.total > 0 && (
-                      <span className="gp-cap-bar" style={{ width: `${barWidth}%` }}>
-                        {WORKLOAD_KINDS.map((k) => {
-                          const n = r.counts[k.kind];
-                          if (!n) return null;
-                          return <span key={k.kind} className={"gp-cap-seg " + k.cls} style={{ flexGrow: n }} title={`${k.label}: ${n}`} />;
-                        })}
+        <>
+          <div className="gp-cap-cols" aria-hidden="true">
+            <span>Person</span>
+            <span>Workload</span>
+            <span className="gp-num">Next 14d</span>
+            <span className="gp-num">Overdue</span>
+            <span className="gp-num">Total</span>
+          </div>
+          <ul className="gp-cap-list">
+            {rows.map((r) => {
+              const isExp = expandedOwner === r.name;
+              const barWidth = r.total > 0 ? Math.max(5, (r.total / maxTotal) * 100) : 0;
+              const segs = mode === "timing"
+                ? TIMING_BUCKETS.map((k) => ({ ...k, n: r.timing[k.key] }))
+                : WORKLOAD_KINDS.map((k) => ({ ...k, n: r.counts[k.key] }));
+              return (
+                <li key={r.name} className={"gp-cap-item" + (isExp ? " is-expanded" : "")}>
+                  <button type="button" className="gp-cap-row" aria-expanded={isExp} onClick={() => onToggleOwner(r.name)}>
+                    <span className="gp-cap-who">
+                      <span className="gp-expand-chevron" aria-hidden="true">
+                        {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
                       </span>
-                    )}
-                  </span>
-                  <span className="gp-cap-nums">
-                    {r.overdue > 0 && <span className="gp-pill is-bad">{r.overdue} overdue</span>}
-                    <span className={"gp-cap-total" + (r.total === 0 ? " is-idle" : "")}>
-                      {r.total === 0 ? "Available" : `${r.total} open`}
+                      <span className="gp-cap-avatar" aria-hidden="true">{initials(r.name)}</span>
+                      <span className="gp-cap-id">
+                        <span className="gp-cap-name">{r.name}</span>
+                        <span className="gp-cap-proj">
+                          {r.projects.length > 0 ? `${r.projects.length} ${r.projects.length === 1 ? "project" : "projects"}` : "No active projects"}
+                        </span>
+                      </span>
                     </span>
-                  </span>
-                </button>
-                {isExp && (
-                  <div className="gp-cap-detail">
-                    {r.items.length === 0 ? (
-                      <p className="gp-muted gp-small">No open assignments.</p>
-                    ) : (
-                      <ul className="gp-cap-items">
-                        {r.items.map((it) => {
-                          const due = dueText(it.due, today);
-                          return (
-                            <li key={it.key} className="gp-cap-work">
-                              <span className="gp-pill is-neutral">{KIND_LABEL[it.kind]}</span>
-                              <button type="button" className="gp-link-btn gp-cap-workname" onClick={() => openTarget(it)}>{it.name}</button>
-                              <span className="gp-cap-workproj">{it.project}{it.partOf ? ` · ${it.partOf}` : ""}</span>
-                              {due && <span className={"gp-cap-workdue" + (it.overdue ? " is-overdue" : "")}>{due}</span>}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="gp-cap-track" aria-hidden="true">
+                      {r.total > 0 && (
+                        <span className="gp-cap-bar" style={{ width: `${barWidth}%` }}>
+                          {segs.map((s) => s.n ? (
+                            <span key={s.key} className={"gp-cap-seg " + s.cls} style={{ flexGrow: s.n }} title={`${s.label}: ${s.n}`} />
+                          ) : null)}
+                        </span>
+                      )}
+                    </span>
+                    <span className={"gp-cap-stat gp-num" + (r.soon > 0 ? " is-soon" : "")}>
+                      {r.soon > 0 ? r.soon : "—"}
+                    </span>
+                    <span className="gp-cap-stat gp-num">
+                      {r.overdue > 0 ? <span className="gp-pill is-bad">{r.overdue}</span> : <span className="gp-muted">—</span>}
+                    </span>
+                    <span className={"gp-cap-total gp-num" + (r.total === 0 ? " is-idle" : "")}>
+                      {r.total === 0 ? "Available" : r.total}
+                    </span>
+                  </button>
+                  {isExp && (
+                    <div className="gp-cap-detail">
+                      {r.projects.length === 0 ? (
+                        <p className="gp-muted gp-small">No open assignments — available for new work.</p>
+                      ) : (
+                        <div className="gp-cap-groups">
+                          {r.projects.map((grp) => (
+                            <div key={grp.project} className="gp-cap-projgrp">
+                              <div className="gp-cap-projname">{grp.project}</div>
+                              <ul className="gp-cap-items">
+                                {grp.items.map((it) => {
+                                  const due = dueText(it.due, today);
+                                  return (
+                                    <li key={it.key} className="gp-cap-work">
+                                      <span className="gp-pill is-neutral">{KIND_LABEL[it.kind]}</span>
+                                      <button type="button" className="gp-link-btn gp-cap-workname" onClick={() => openTarget(it)}>{it.name}</button>
+                                      {it.partOf && <span className="gp-cap-workproj">{it.partOf}</span>}
+                                      {due && <span className={"gp-cap-workdue" + (it.overdue ? " is-overdue" : "")}>{due}</span>}
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </section>
   );

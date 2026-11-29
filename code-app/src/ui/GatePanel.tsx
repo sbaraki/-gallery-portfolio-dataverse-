@@ -16,30 +16,32 @@ import { Milestones, runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { GateForm } from "./setupForms.tsx";
 
-/** Gentle two-note chime when the final requirement on a gate is completed. */
-function playGateReadyChime() {
+/** Gentle two-note chime when the final deliverable on a gate is completed. */
+function playToneSequence(freqs: number[], step = 0.09, gainPeak = 0.055) {
   try {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     const ctx = new AC();
     const now = ctx.currentTime;
-    const notes = [523.25, 783.99]; // C5 -> G5
-    notes.forEach((freq, i) => {
+    freqs.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, now + i * 0.09);
-      gain.gain.setValueAtTime(0.0001, now + i * 0.09);
-      gain.gain.exponentialRampToValueAtTime(0.055, now + i * 0.09 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.34);
+      osc.frequency.setValueAtTime(freq, now + i * step);
+      gain.gain.setValueAtTime(0.0001, now + i * step);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, now + i * step + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * step + 0.38);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + i * 0.09);
-      osc.stop(now + i * 0.09 + 0.36);
+      osc.start(now + i * step);
+      osc.stop(now + i * step + 0.4);
     });
-    setTimeout(() => { ctx.close().catch(() => {}); }, 600);
+    setTimeout(() => { ctx.close().catch(() => {}); }, Math.round((freqs.length * step + 0.5) * 1000));
   } catch { /* audio blocked or unsupported */ }
 }
+
+const playGateReadyChime = () => playToneSequence([523.25, 783.99], 0.09, 0.055);
+const playGatePassedFanfare = () => playToneSequence([523.25, 659.25, 783.99, 1046.5], 0.085, 0.06);
 
 export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide, nextDueGate }: DetailsProps) {
   const [editing, setEditing] = useState(false);
@@ -47,15 +49,17 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const g = found?.plan.gate;
   const a = found?.plan.assessment;
   const allComplete = !!a && a.total > 0 && a.met + a.waived === a.total && !a.open;
-  const prevRef = useRef<{ id?: string; complete: boolean }>({ id: g?.id, complete: allComplete });
+  const isPassed = !!a?.open;
+  const prevRef = useRef<{ id?: string; complete: boolean; passed: boolean }>({ id: g?.id, complete: allComplete, passed: isPassed });
   useEffect(() => {
     if (prevRef.current.id !== g?.id) {
-      prevRef.current = { id: g?.id, complete: allComplete };
+      prevRef.current = { id: g?.id, complete: allComplete, passed: isPassed };
       return;
     }
-    if (!prevRef.current.complete && allComplete) playGateReadyChime();
-    prevRef.current.complete = allComplete;
-  }, [g?.id, allComplete]);
+    if (!prevRef.current.passed && isPassed) playGatePassedFanfare();
+    else if (!prevRef.current.complete && allComplete) playGateReadyChime();
+    prevRef.current = { id: g?.id, complete: allComplete, passed: isPassed };
+  }, [g?.id, allComplete, isPassed]);
   if (!found || !g || !a) return <p className="gp-muted">Gate not found.</p>;
   const { plan, programme } = found;
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
@@ -101,7 +105,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
-          Requirements
+          Deliverables
           {a.total > 0 && (
             <span className="gp-count">
               {a.met + a.waived} of {a.total} complete{a.notMet ? ` · ${a.notMet} not met` : ""}
@@ -173,8 +177,9 @@ function GateSummary({ a, when, locked, reason }: { a: GateAssessment; when: str
   const line = reason?.trim() || (say ? a.detail : undefined);
   const done = a.met + a.waived;
   const joy = a.total > 0 && done === a.total && !a.open;
+  const passedJoy = a.state === "passed";
   return (
-    <div className={"gp-verdictband is-" + a.state + (joy ? " is-joy" : "")}>
+    <div className={"gp-verdictband is-" + a.state + (joy ? " is-joy" : "") + (passedJoy ? " is-passed-joy" : "")}>
       <div className="gp-verdictband-row">
         <GateMark state={a.state} readiness={a.readiness} size={40} />
         <div className="gp-verdictband-main">
@@ -183,7 +188,7 @@ function GateSummary({ a, when, locked, reason }: { a: GateAssessment; when: str
           {locked && <p className="gp-summary-lock"><LockClosed16Regular aria-hidden="true" /> Waits on {locked}</p>}
         </div>
         {a.total > 0 && (
-          <p className="gp-verdictband-figure" aria-label={`${done} of ${a.total} requirements complete`}>
+          <p className="gp-verdictband-figure" aria-label={`${done} of ${a.total} deliverables complete`}>
             <span className="gp-verdictband-num">{done}<span className="gp-verdictband-of">/{a.total}</span></span>
             <span className="gp-verdictband-unit" aria-hidden="true">complete</span>
           </p>

@@ -59,7 +59,7 @@ test("assignmentNotices: one email per person, with what they were assigned and 
   assert.match(m.html, /Hi Ana,/, "greets the person by first name");
   assert.match(m.html, /You have 2 new assignments\./);
   assert.match(m.html, /Fabric samples/);
-  assert.match(m.html, /Design gate, Requirement, Mammoths/, "the meta line reads gate, type, project");
+  assert.match(m.html, /Design gate, Deliverable, Mammoths/, "the meta line reads gate, type, project");
   assert.match(m.html, /Due Dec 1, 2026 \(in 6 days\)/);
   assert.match(m.html, /Crates/);
   assert.match(m.html, /MAMMOTH-FY26-27-002, Spending request, Mammoths/, "a request's context is its reference");

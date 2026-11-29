@@ -280,8 +280,7 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
               <Field label={`${eoName}'s approval (PDF or email)`} required
-                validationState={!file ? "warning" : undefined}
-                validationMessage={!file ? "Attach the emailed approval from the executive officer (EO) \u2014 it is kept as the record." : file.name}>
+                validationMessage={file?.name}>
                 {(fieldProps) => (
                   <input {...fieldProps} type="file" name="approval-email" className="gp-file-input" accept=".pdf,.eml,application/pdf,message/rfc822"
                     onChange={(e) => setFile(e.target.files?.[0])} />
@@ -291,7 +290,7 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <p className="gp-dialog-note">The requester is emailed the decision. Can't be undone.</p>
+              <p className="gp-dialog-note">The requester is emailed the decision.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>

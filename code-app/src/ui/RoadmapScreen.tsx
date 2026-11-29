@@ -8,10 +8,8 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { myProjectIds } from "../domain/access.ts";
-import { assignments, filterAssignments } from "../domain/assignments.ts";
 import { addDays, daysBetween, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
-import { isAwaiting, isRaidAlert } from "../domain/project.ts";
 import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
 import { GateStatus, PhaseType } from "../domain/choices.ts";
@@ -19,13 +17,11 @@ import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
-import { myName } from "./Requirements.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
-import { RoadmapTriageDrawer, type TriageMode } from "./RoadmapTriageDrawer.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
@@ -152,21 +148,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     const shown = new Set(filterPortfolio(data, filter, { me: ctx.me, today }).projects.map((p) => p.id));
     return model.programmes.filter((p) => shown.has(p.project.id));
   }, [model, filter, data, ctx.me, today]);
-  const [triage, setTriage] = useState<TriageMode>();
-  const shownProjectIds = useMemo(() => new Set(shownProgrammes.map((p) => p.project.id)), [shownProgrammes]);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
-  const approvalCount = useMemo(() =>
-    data.expenses.filter((e) => isAwaiting(e) && shownProjectIds.has(e.projectId)).length,
-  [shownProjectIds, data.expenses]);
-  const raidCount = useMemo(() =>
-    data.raidItems.filter((r) => isRaidAlert(r, today) && shownProjectIds.has(r.projectId)).length,
-  [shownProjectIds, data.raidItems, today]);
-  const me = myName(ctx);
-  const myTodo = useMemo(() => {
-    if (canEdit || !me) return 0;
-    const list = assignments(data, model.programmes, today);
-    return filterAssignments(list, { status: "todo", owner: { kind: "person", name: me } }).length;
-  }, [canEdit, me, data, model.programmes, today]);
 
   const scrolled = useRef(false);
   useEffect(() => {
@@ -278,11 +260,12 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           <span className="gp-spacer" />
           {!canEdit && (
             <span className="gp-readonly-group">
-              {/* The member chip is a way in, not a label: it shows the member's projects on the roadmap. */}
+              {/* The member chip toggles the member's own projects right on the roadmap. */}
               {myCount > 0 ? (
-                <Tooltip content="You can edit RAID, spending, and milestones on your assigned projects" relationship="description">
-                  <Button appearance="subtle" size="small" aria-label="Show my projects on the roadmap"
-                    onClick={() => ctx.go({ view: "roadmap", filter: { ...filter, mine: true } })}>
+                <Tooltip content="Filter the roadmap to your assigned projects (where you can edit RAID, spending, and milestones)" relationship="description">
+                  <Button appearance={filter.mine ? "primary" : "subtle"} size="small" icon={<Person16Regular />}
+                    aria-label="Show my projects on the roadmap" aria-pressed={!!filter.mine}
+                    onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
                     Member · {myCount} {myCount === 1 ? "project" : "projects"}
                   </Button>
                 </Tooltip>
@@ -290,12 +273,6 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                 <Tooltip content="Ask an admin to assign you to a project on its Team tab to edit work there" relationship="description">
                   <Button appearance="subtle" size="small" disabled>Read-only</Button>
                 </Tooltip>
-              )}
-              {me && (
-                <Button appearance="subtle" size="small" icon={<Person16Regular />}
-                  onClick={() => ctx.go({ view: "portfolio", tab: "assignments", mine: true })}>
-                  My work{myTodo > 0 ? ` (${myTodo})` : ""}
-                </Button>
               )}
             </span>
           )}
@@ -400,13 +377,8 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
       </div>
       <div className="gp-work">
         <SaveErrorBar ctx={ctx} />
-        <DecisionsStrip items={agenda} approvalCount={approvalCount} raidCount={raidCount} selection={selection} today={today}
-          collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select}
-          onOpenApprovals={canEdit ? () => setTriage("approvals") : undefined}
-          onOpenRaid={canEdit ? () => setTriage("raid") : undefined} />
-        {triage && (
-          <RoadmapTriageDrawer ctx={ctx} projectIds={shownProjectIds} mode={triage} onMode={setTriage} onClose={() => setTriage(undefined)} />
-        )}
+        <DecisionsStrip items={agenda} selection={selection} today={today}
+          collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
         {model.shown === 0 && (
           <div className="gp-empty-state" role="status">
             <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>

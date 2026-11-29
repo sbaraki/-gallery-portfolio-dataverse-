@@ -107,7 +107,7 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     const gate = page.getByRole("dialog").first();
     await gate.waitFor({ timeout: 20000 });
     const gateText = await gate.innerText();
-    check(/Requirements/.test(gateText), "gate inspector shows its requirements");
+    check(/Deliverables/.test(gateText), "gate inspector shows its deliverables");
     check(/Decisions/.test(gateText), "gate inspector shows the decision trail");
     check(/Edit gate/.test(gateText), "gate inspector offers its actions");
 
@@ -148,10 +148,12 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(download.suggestedFilename().endsWith(".csv") && csvText.includes("Project,Site,Gallery"),
       `portfolio CSV export downloads non-empty CSV (${download.suggestedFilename()})`);
 
-    // 4c. Team capacity row expands to show a person's open assignments.
+    // 4c. Team capacity row expands to show a person's open assignments, and By timing / By type toggle works.
     const firstCapRow = capacityPanel.locator(".gp-cap-row").first();
     await firstCapRow.click();
     check((await capacityPanel.locator(".gp-cap-detail").count()) === 1, "clicking a Team capacity row expands that person's workload");
+    await capacityPanel.getByRole("button", { name: "By type" }).click();
+    check(await capacityPanel.getByRole("button", { name: "By type", pressed: true }).isVisible(), "Team capacity toggles between By timing and By type");
 
     // 4e. Mobile 390px: Portfolio & Team capacity stay inside viewport without page-level horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });
@@ -160,19 +162,10 @@ vite.stderr.on("data", (d) => { viteLog += d; });
       "Portfolio overview fits 390px viewport without horizontal page overflow");
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 4f. Roadmap queue chip opens the Roadmap queue drawer over the Roadmap (keeping admins on Roadmap).
+    // 4f. Roadmap Upcoming gates strip has no retired Approvals / RAID alerts queue pills.
     await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
-    await page.locator(".gp-strip-navchip", { hasText: "Approvals" }).click();
-    const triageDrawer = page.getByRole("dialog", { name: "Roadmap queue" });
-    await triageDrawer.waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap grid stays visible behind Roadmap queue drawer");
-    const bodyPadTop = await triageDrawer.locator(".gp-inspector-body").evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
-    check(bodyPadTop >= 16, `InspectorDrawer body has top breathing room (${bodyPadTop}px)`);
-    await triageDrawer.getByRole("tab", { name: /RAID alerts/ }).click();
-    check(await triageDrawer.getByRole("tab", { name: /RAID alerts/, selected: true }).isVisible(), "Roadmap queue drawer switches to RAID alerts tab");
-    await triageDrawer.getByRole("button", { name: "Close", exact: true }).click();
-    await triageDrawer.waitFor({ state: "hidden", timeout: 5000 });
+    check((await page.locator(".gp-strip-navchip").count()) === 0, "Roadmap strip retires Approvals and RAID alerts queue pills");
 
     // 5. The expense log grid: an approved request auto-expands inline in Spending (sample data: ex-408m-case).
     await page.goto(`${BASE}/?project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });

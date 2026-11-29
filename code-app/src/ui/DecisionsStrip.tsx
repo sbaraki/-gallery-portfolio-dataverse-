@@ -1,6 +1,5 @@
-/** Roadmap triage strip: upcoming gates stay expandable in place; Approvals and RAID alerts open
- *  the Roadmap Triage Drawer over the timeline, carrying the current filter context. */
-import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular, PanelRight16Regular } from "@fluentui/react-icons";
+/** Roadmap upcoming gates strip: stays expandable in place above the timeline. */
+import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { useId } from "react";
 import { fmtDay } from "../domain/dates.ts";
 import { splitGalleryName } from "../domain/roadmap.ts";
@@ -11,65 +10,38 @@ import { CriteriaBar, GateMark } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 
 export function DecisionsStrip({
-  items, approvalCount = 0, raidCount = 0, selection, today, collapsed, onToggle, onSelect, onOpenApprovals, onOpenRaid
+  items, selection, today, collapsed, onToggle, onSelect
 }: {
   items: GateAgendaItem[];
-  approvalCount?: number;
-  raidCount?: number;
   selection: Selection;
   today: ISODay;
   collapsed: boolean;
   onToggle(): void;
   onSelect(s: Selection): void;
-  onOpenApprovals?(): void;
-  onOpenRaid?(): void;
 }) {
   const listId = useId();
-  const hasApprovals = !!onOpenApprovals && approvalCount > 0;
-  const hasRaids = !!onOpenRaid && raidCount > 0;
-  if (!items.length && !hasApprovals && !hasRaids) return null;
+  if (!items.length) return null;
 
   const isSel = (id: string) => selection?.type === "gate" && selection.id === id;
 
-  // The gates heading is the toggle for the list under it: with no gate upcoming there is nothing to toggle,
-  // so the triage chips (if any) carry the strip on their own — no dead "Upcoming gates 0" heading.
-  const title = items.length > 0 ? (
+  const title = (
     <h2 className="gp-strip-title">
       <button type="button" className="gp-strip-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={onToggle}>
         {collapsed ? <ChevronRight16Regular /> : <ChevronDown16Regular />}
         Upcoming gates <span>{items.length}</span>
       </button>
     </h2>
-  ) : null;
-
-  const navChips = (hasApprovals || hasRaids) && (
-    <div className="gp-strip-navchips" role="group" aria-label="Open triage queues">
-      {hasApprovals && (
-        <button type="button" className="gp-strip-navchip" onClick={onOpenApprovals}>
-          <PanelRight16Regular aria-hidden="true" />
-          Approvals <span className="gp-tabcount is-due">{approvalCount}</span>
-        </button>
-      )}
-      {hasRaids && (
-        <button type="button" className="gp-strip-navchip" onClick={onOpenRaid}>
-          <PanelRight16Regular aria-hidden="true" />
-          RAID alerts <span className="gp-tabcount is-bad">{raidCount}</span>
-        </button>
-      )}
-    </div>
   );
 
   return (
-    <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label={items.length ? "Upcoming gates" : "Triage queues"}>
+    <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label="Upcoming gates">
       {collapsed ? (
         <div className="gp-strip-head-collapsed">
           {title}
-          {navChips}
         </div>
       ) : (
         <div className="gp-strip-head">
           {title}
-          {navChips}
         </div>
       )}
 
@@ -113,7 +85,7 @@ export function DecisionsStrip({
                   <span className="gp-card-progress">
                     <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
                     {/* The bar's red segment says how many are not met; the count stays one figure. */}
-                    <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}</span>
+                    <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} complete` : "No deliverables"}</span>
                   </span>
                   <span className="gp-card-foot">
                     {t.date ? <>{t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}</> : null}

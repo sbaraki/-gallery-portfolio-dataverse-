@@ -287,7 +287,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
                           {gateName(pl.gate!)}
                         </button>
                         <span className="gp-muted">
-                          {pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "requirement" : "requirements"}
+                          {pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "deliverable" : "deliverables"}
                         </span>
                       </li>
                     ))}

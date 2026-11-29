@@ -44,12 +44,12 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
   const team = assignableNames(ctx.data, gate.projectId);
   const add = (name: string) => {
     const out = addCriterion(gate, criteria, name, tempId);
-    run(`Requirement added to ${gateName(gate)}`, out);
+    run(`Deliverable added to ${gateName(gate)}`, out);
     if (!out.ok) return false;
   };
   return (
     <div className="gp-reqs">
-      {!criteria.length && <p className="gp-reqs-empty">No requirements.</p>}
+      {!criteria.length && <p className="gp-reqs-empty">No deliverables.</p>}
       {criteria.length > 0 && (
         <ul className="gp-req-list">
           {criteria.map((c, i) => (
@@ -59,9 +59,9 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
         </ul>
       )}
       {editable && (adding ? (
-        <InlineText label="New requirement" showLabel saveLabel="Add" clearOnSave onSave={add} onCancel={() => setAdding(false)} />
+        <InlineText label="New deliverable" showLabel saveLabel="Add" clearOnSave onSave={add} onCancel={() => setAdding(false)} />
       ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Requirement</Button>
+        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Deliverable</Button>
       ))}
     </div>
   );
@@ -97,7 +97,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
     if (!mode) return;
     const out = mode.kind === "waive" ? waiveRequirement(gate, r, text, who.by, ctx.today)
       : mode.kind === "describe" ? describeRequirement(gate, r, text) : renameCriterion(gate, r, all, text);
-    done(mode.kind === "waive" ? `${r.name} waived` : mode.kind === "describe" ? "Description saved" : "Requirement renamed", out);
+    done(mode.kind === "waive" ? `${r.name} waived` : mode.kind === "describe" ? "Description saved" : "Deliverable renamed", out);
     return out.ok ? undefined : false;
   };
   const form = mode && mode.kind !== "rename" && (
@@ -111,7 +111,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
         <span className={"gp-pill " + reqPill(status)}>{CRITERION_LABEL[status]}</span>
         <div className="gp-req-main">
           {mode?.kind === "rename" ? (
-            <InlineText initial={mode.text} label="Requirement name" onSave={save} onCancel={() => setMode(undefined)} />
+            <InlineText initial={mode.text} label="Deliverable name" onSave={save} onCancel={() => setMode(undefined)} />
           ) : <span className="gp-req-name">{r.name}</span>}
           {note && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{note}</span>}
           {form || (
@@ -152,8 +152,8 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
               {!isSettled(r) && <MenuItem icon={<Note16Regular />} onClick={() => setMode({ kind: "describe", text: r.description ?? "" })}>Description</MenuItem>}
               {act.shape && <MenuItem icon={<Add16Regular />} onClick={() => { setShowChecks(true); setAddingCheck(true); }}>Checklist item</MenuItem>}
               {reorder && <MenuDivider />}
-              {reorder && <MenuItem icon={<ArrowUp16Regular />} disabled={first} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
-              {reorder && <MenuItem icon={<ArrowDown16Regular />} disabled={last} onClick={() => run("Requirements reordered", moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
+              {reorder && <MenuItem icon={<ArrowUp16Regular />} disabled={first} onClick={() => run("Deliverables reordered", moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
+              {reorder && <MenuItem icon={<ArrowDown16Regular />} disabled={last} onClick={() => run("Deliverables reordered", moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
               <MenuDivider />
               <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
             </MoreMenu>
@@ -165,12 +165,12 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
           adding={addingCheck} onAdding={setAddingCheck} />
       )}
       {confirmingRemove && (
-        <ConfirmDialog title={`Remove ${r.name}?`} action="Remove requirement"
+        <ConfirmDialog title={`Remove ${r.name}?`} action="Remove deliverable"
           body="Removes its checklist too. Can't be undone."
           onCancel={() => setConfirmingRemove(false)}
           onConfirm={() => {
             setConfirmingRemove(false);
-            run(`Requirement removed from ${gateName(gate)}`, removeCriterion(gate, r, ctx.data.acceptanceCriteria));
+            run(`Deliverable removed from ${gateName(gate)}`, removeCriterion(gate, r, ctx.data.acceptanceCriteria));
           }} />
       )}
     </li>
