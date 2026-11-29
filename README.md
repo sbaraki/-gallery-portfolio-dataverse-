@@ -90,6 +90,7 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 - [Power Automate flow specs (the planned spending intake notice and assignee digest)](docs/flows-spec.md)
 - [Reporting over the Dataverse tables](docs/reporting.md)
 - [Roadmap](docs/roadmap.md)
+- [Build plan — "Three Doors" (navigation and work-list distillation, next release)](docs/three-doors-plan.md)
 
 ## Status
 
