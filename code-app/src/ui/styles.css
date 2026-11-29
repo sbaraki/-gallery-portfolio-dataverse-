@@ -433,7 +433,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-run-swatch { width: 14px; height: 10px; border-radius: 5px; background: var(--gp-run); flex: none; display: inline-block; }
 /* lane (gallery summary) */
 .gp-lane { position: absolute; inset: 0; }
-.gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
+.gp-lane .gp-seg { position: absolute; top: 22px; height: 8px; border-radius: 4px; }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
 .gp-seg-run { top: 18px; height: 16px; border-radius: 8px; box-sizing: border-box; display: flex; align-items: center;
@@ -1775,7 +1775,8 @@ button.gp-kpi:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-palette-foot span { display: inline-flex; align-items: center; gap: 4px; }
 
 /* ----------------------------------------------------- Segmented toggle */
-.gp-seg {
+.gp-seg[role="group"] {
+  position: static; top: auto; height: auto;
   display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 6px;
   background: var(--gp-page); border: 1px solid var(--gp-line-soft);
 }
@@ -1999,3 +2000,46 @@ button.gp-flow-node:focus-visible { outline: 2px solid var(--colorStrokeFocus2);
 .gp-plan-expanded-sec .gp-plan-ms { margin-left: 0; }
 .gp-plan-expanded-k { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gp-muted); }
 .gp-plan-expanded-k span { font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------- Workstream 1: Row Signals, Project Inspector & Unified Triage */
+.gp-project-cell-body {
+  display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 100%;
+}
+.gp-project-cell-body > .gp-namebtn { flex: 1; min-width: 0; }
+.gp-row-signals {
+  display: inline-flex; align-items: center; gap: 4px; flex: none; margin-right: 4px;
+}
+.gp-row-signal {
+  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center;
+  height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 16px;
+  white-space: nowrap; font-variant-numeric: tabular-nums; border: 1px solid var(--gp-line);
+  background: var(--gp-canvas); color: var(--gp-text2);
+}
+.gp-row-signal.is-bad { color: var(--gp-bad); border-color: color-mix(in srgb, var(--gp-bad) 32%, var(--gp-line-soft)); background: var(--gp-bad-bg); }
+.gp-row-signal.is-warn { color: var(--gp-warn-strong); border-color: color-mix(in srgb, var(--gp-warn) 38%, var(--gp-line-soft)); background: var(--gp-warn-bg); }
+@media (hover: hover) {
+  .gp-row-signal:hover { filter: brightness(0.96); }
+}
+.gp-row-signal:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-tl.is-compact .gp-row-signals { display: none; }
+
+/* Distilled Project Inspector Drawer */
+.gp-peek { display: flex; flex-direction: column; gap: 14px; }
+.gp-peek-status {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 10px; border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-peek-sec.is-focused { border-color: var(--gp-brand); }
+.gp-peek-attn li { flex-wrap: wrap; }
+.gp-peek-spendrow { align-items: center; }
+.gp-peek-rowacts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.gp-peek-quickacts { display: inline-flex; align-items: center; gap: 4px; }
+.gp-figs-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 560px) { .gp-figs-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Unified Triage Strip */
+.gp-strip-head-collapsed { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.gp-strip-seg { flex: none; }
+.gp-strip-empty { font-size: 12px; color: var(--gp-muted); padding: 8px 4px; list-style: none; }
+.gp-card-sub { font-size: 12px; color: var(--gp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-card-triage { height: auto; min-height: 118px; }

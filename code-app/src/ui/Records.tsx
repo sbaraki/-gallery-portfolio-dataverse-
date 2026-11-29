@@ -13,10 +13,11 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle } from "./Details.tsx";
 import { InspectorDrawer } from "./Modal.tsx";
+import { ProjectInspector } from "./ProjectInspector.tsx";
 import type { Open } from "./route.ts";
 import { SaveTemplateDialog } from "./setupForms.tsx";
 
-const SIZE: Record<Exclude<Open["type"], "project">, "medium" | "large"> = { gate: "large", phase: "medium", gallery: "medium" };
+const SIZE: Record<Exclude<Open["type"], "project" | "project-peek">, "medium" | "large"> = { gate: "large", phase: "medium", gallery: "medium" };
 
 export const sameRecord = (a?: Open, b?: Open) => !!a && !!b && a.type === b.type && a.id === b.id;
 
@@ -66,6 +67,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   const close = () => ctx.open(undefined);
 
   if (open.type === "project") return null;
+  if (open.type === "project-peek") return <ProjectInspector ctx={ctx} id={open.id} focus={open.focus} back={back} onClose={close} />;
 
   // A link to something that has since been deleted (or never existed) says so plainly.
   const exists = open.type === "gate" ? data.gates.some((x) => x.id === open.id)

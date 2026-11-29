@@ -294,9 +294,10 @@ function EssenceLine({ items }: { items: { label: string; value?: ReactNode }[] 
  *  its facts and why are what the PM reads, then drafts the EO email or returns it. An approved request is a
  *  commitment — the expense log it exists to feed comes first, and the paper trail (the why, the decision, the
  *  EO's approval) follows quietly below it. */
-function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
+export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, onOpenProject }: {
   ctx: Ctx; view: ProjectView; e: Expense;
   onClose(): void; onDecide(kind: "draft" | "approve" | "return"): void; onEdit(): void; onLog(line?: ExpenseLine): void;
+  onOpenProject?(): void;
 }) {
   const st = stageOf(e);
   const isAdmin = ctx.can("admin");
@@ -314,7 +315,8 @@ function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog }: {
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const decided = st === "approved" || st === "returned";
   return (
-    <InspectorDrawer size="large" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose} recordKey={`req:${e.id}`}>
+    <InspectorDrawer size="large" kicker={<>Spending request · {view.project.name}</>} title={e.name} onClose={onClose} recordKey={`req:${e.id}`}
+      actions={onOpenProject ? <Button appearance="subtle" size="small" onClick={onOpenProject}>Open project</Button> : undefined}>
       <div className="gp-request">
         <div className="gp-request-head">
           <span className="gp-request-amount">{money(e.amount ?? 0)}</span>

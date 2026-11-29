@@ -291,7 +291,7 @@ const countsDown = (pr: Programme["project"], today: string) => !!pr.opening && 
 
 /** The header's countdown: days to opening as the project's headline figure, in the run's violet (the opening is the
  *  one warm note); red, with the date the work is ready, when that falls after opening. While the run is on, the days left in it. Nothing once it has closed, or with no opening set. */
-function OpeningCountdown({ programme, today }: { programme: Programme; today: string }) {
+export function OpeningCountdown({ programme, today }: { programme: Programme; today: string }) {
   const pr = programme.project;
   if (!pr.opening) return null;
   const permanent = pr.type === ProjectType.Permanent;

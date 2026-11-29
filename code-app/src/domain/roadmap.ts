@@ -1,6 +1,7 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
-import { PHASE_ORDER, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus } from "./choices.ts";
+import { PHASE_ORDER, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RecordStatus } from "./choices.ts";
 import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
+import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
 import { indexPortfolio, planProject, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
@@ -204,7 +205,52 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
   };
 }
 
-export interface ProjectSummary { project: Project; openRaid: number; highRaid: number; approvedSpend: number; pendingSpend: number; spend: number }
+export interface ProjectSummary {
+  project: Project;
+  openRaid: number;
+  highRaid: number;
+  raidAlerts: number;
+  awaitingApprovals: number;
+  approvedSpend: number;
+  pendingSpend: number;
+  spend: number;
+  budgetHealth: Health;
+}
+
+/** A quiet attention signal shown on a roadmap project row only when action is needed (at most 2 per row). */
+export interface RowSignal {
+  kind: "budget" | "approvals" | "raid";
+  label: string;
+  ariaLabel: string;
+  tone: "bad" | "warn";
+  focus: "spending" | "raid";
+}
+
+export function projectRowSignals(s: ProjectSummary): RowSignal[] {
+  const out: RowSignal[] = [];
+  if (s.budgetHealth === "off") {
+    out.push({ kind: "budget", label: "Over budget", ariaLabel: `${s.project.name}: over budget`, tone: "bad", focus: "spending" });
+  }
+  if (s.awaitingApprovals > 0) {
+    out.push({
+      kind: "approvals",
+      label: `${s.awaitingApprovals} awaiting`,
+      ariaLabel: `${s.project.name}: ${s.awaitingApprovals} spending ${s.awaitingApprovals === 1 ? "request" : "requests"} awaiting approval`,
+      tone: "warn",
+      focus: "spending"
+    });
+  }
+  if (s.raidAlerts > 0) {
+    out.push({
+      kind: "raid",
+      label: `${s.raidAlerts} ${s.raidAlerts === 1 ? "alert" : "alerts"}`,
+      ariaLabel: `${s.project.name}: ${s.raidAlerts} RAID ${s.raidAlerts === 1 ? "alert" : "alerts"}`,
+      tone: "bad",
+      focus: "raid"
+    });
+  }
+  return out.slice(0, 2);
+}
 
 export type Row =
   | { kind: "location"; key: string; location: Location; projects: number }
@@ -291,24 +337,35 @@ export interface Model {
   shown: number;
 }
 
-export function summarizeProjects(data: Portfolio): Map<string, ProjectSummary> {
+export function summarizeProjects(data: Portfolio, today: ISODay = ""): Map<string, ProjectSummary> {
   const out = new Map<string, ProjectSummary>();
-  for (const p of data.projects) out.set(p.id, { project: p, openRaid: 0, highRaid: 0, approvedSpend: 0, pendingSpend: 0, spend: 0 });
+  const expensesByProject = new Map<string, typeof data.expenses>();
+  for (const p of data.projects) {
+    out.set(p.id, { project: p, openRaid: 0, highRaid: 0, raidAlerts: 0, awaitingApprovals: 0, approvedSpend: 0, pendingSpend: 0, spend: 0, budgetHealth: "none" });
+    expensesByProject.set(p.id, []);
+  }
   for (const r of data.raidItems) {
     const s = out.get(r.projectId);
     if (!s || r.status === RaidStatus.Closed) continue;
     s.openRaid++;
     if (r.priority === Priority.High) s.highRaid++;
+    if (isRaidAlert(r, today)) s.raidAlerts++;
   }
   const spentByExpense = new Map<string, number>();
   for (const l of data.expenseLines) spentByExpense.set(l.expenseId, (spentByExpense.get(l.expenseId) ?? 0) + (l.amount ?? 0));
   for (const e of data.expenses) {
     const s = out.get(e.projectId);
     if (!s) continue;
+    expensesByProject.get(e.projectId)!.push(e);
+    if (isAwaiting(e)) s.awaitingApprovals++;
     if (e.status === ExpenseStatus.Approved) {
       s.approvedSpend += e.amount ?? 0;
       s.spend += spentByExpense.get(e.id) ?? 0; // spent lives inside approved commitments
     } else if (e.status !== ExpenseStatus.Returned) s.pendingSpend += e.amount ?? 0;
+  }
+  for (const p of data.projects) {
+    const s = out.get(p.id)!;
+    s.budgetHealth = budgetOf(p.budget, expensesByProject.get(p.id) ?? [], p.status === RecordStatus.Complete, data.expenseLines).health;
   }
   return out;
 }
@@ -322,7 +379,7 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
   const byProject = new Map(programmes.map((p) => [p.project.id, p]));
-  const summaries = summarizeProjects(data);
+  const summaries = summarizeProjects(data, opts.today);
   const f = opts.filter ?? {};
   const galleryById = new Map(data.galleries.map((g) => [g.id, g]));
   const matches = (p: Programme) => {

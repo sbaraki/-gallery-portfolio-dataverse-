@@ -5,7 +5,7 @@ import { createContext, Fragment, memo, useCallback, useContext, useEffect, useM
 import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
-import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { buildAxis, CHAR_PX, milestoneLabels, projectRowSignals, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -13,7 +13,7 @@ import { gateTitle, keyDateClass } from "./bits.tsx";
 import { useGlide } from "./glide.ts";
 import { scrollBehavior } from "./keys.ts";
 
-export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
+export type Selection = { type: "gate" | "phase" | "gallery" | "project" | "project-peek"; id: string; focus?: "spending" | "raid" } | undefined;
 
 /** Live cascade preview computed while dragging a phase or gate before committing. */
 export interface DragPreview {
@@ -342,7 +342,7 @@ function rowSelection(r: Row, s: Selection): Selection {
   if (!s) return undefined;
   switch (r.kind) {
     case "phase": return (s.type === "phase" && s.id === r.plan.phase.id) || (s.type === "gate" && s.id === r.plan.gate?.id) ? s : undefined;
-    case "project": return (s.type === "project" && s.id === r.programme.project.id)
+    case "project": return ((s.type === "project" || s.type === "project-peek") && s.id === r.programme.project.id)
       || (s.type === "gate" && r.programme.phases.some((pl) => pl.gate?.id === s.id)) ? s : undefined;
     default: return undefined;
   }
@@ -499,7 +499,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
           </div>
           <div className="gp-chart" role="gridcell">
             <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x }}
-              onClick={() => onSelect({ type: "project", id: project.id })}
+              onClick={() => onSelect({ type: "project-peek", id: project.id })}
               onPointerDown={api ? (e) => api.begin(e, {
                 id: dragId, mode: "start", label: (d) => `Opens ${fmtDay(addDays(project.opening!, d))}`,
                 commit: (d) => api.edit.run(row.programme, addDays(project.opening!, d))
@@ -512,7 +512,8 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
     case "project": {
       const p = row.programme;
       const pr = p.project;
-      const sel = selection?.type === "project" && selection.id === pr.id;
+      const sel = (selection?.type === "project" || selection?.type === "project-peek") && selection.id === pr.id;
+      const signals = projectRowSignals(row.summary);
       return (
         <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
@@ -520,22 +521,37 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               onClick={() => onToggleProject(pr.id)}>
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
-            {/* Name, with its gallery quiet at the right; the line under it says only what the project waits on. */}
-            <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
-              <span className="gp-gal-line">
-                <span className="gp-gal-name">{pr.name}</span>
-                <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
-              </span>
-              <span className={"gp-gal-sub" + (p.currentGate?.assessment ? " is-" + p.currentGate.assessment.state : "")}>
-                {p.currentGate?.assessment && <GateMark state={p.currentGate.assessment.state} readiness={p.currentGate.assessment.readiness} size={12} />}
-                <span className="gp-gal-subtext">{waitingText(p, today)}</span>
-                {p.currentGate?.assessment && p.currentGate.assessment.total > 0 && (
-                  <span className={"gp-gal-readiness is-" + p.currentGate.assessment.state}>
-                    {p.currentGate.assessment.met + p.currentGate.assessment.waived}/{p.currentGate.assessment.total}
-                  </span>
-                )}
-              </span>
-            </button>
+            <div className="gp-project-cell-body">
+              {/* Name, with its gallery quiet at the right; the line under it says only what the project waits on. */}
+              <button className="gp-namebtn" onClick={() => onSelect({ type: "project-peek", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
+                <span className="gp-gal-line">
+                  <span className="gp-gal-name">{pr.name}</span>
+                  <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
+                </span>
+                <span className={"gp-gal-sub" + (p.currentGate?.assessment ? " is-" + p.currentGate.assessment.state : "")}>
+                  {p.currentGate?.assessment && <GateMark state={p.currentGate.assessment.state} readiness={p.currentGate.assessment.readiness} size={12} />}
+                  <span className="gp-gal-subtext">{waitingText(p, today)}</span>
+                  {p.currentGate?.assessment && p.currentGate.assessment.total > 0 && (
+                    <span className={"gp-gal-readiness is-" + p.currentGate.assessment.state}>
+                      {p.currentGate.assessment.met + p.currentGate.assessment.waived}/{p.currentGate.assessment.total}
+                    </span>
+                  )}
+                </span>
+              </button>
+              {signals.length > 0 && (
+                <span className="gp-row-signals">
+                  {signals.map((sig) => (
+                    <button key={sig.kind} type="button"
+                      className={"gp-row-signal is-" + sig.tone}
+                      aria-label={sig.ariaLabel}
+                      title={sig.ariaLabel}
+                      onClick={() => onSelect({ type: "project-peek", id: pr.id, focus: sig.focus })}>
+                      {sig.label}
+                    </button>
+                  ))}
+                </span>
+              )}
+            </div>
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
           <div className="gp-chart" role="gridcell">
@@ -598,12 +614,12 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
           date={fmtDay(gateMarkDay(pl)!, true)} />
       ))}
       {pr.opening && (
-        <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
+        <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project-peek", id: pr.id })}
           title={`Opens ${fmtDay(pr.opening)}`}
           aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
       )}
       {pr.closing && !permanent && pr.closing >= pr.opening! && (
-        <button className="gp-mile is-close" data-glide={"lc:" + pr.id} style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
+        <button className="gp-mile is-close" data-glide={"lc:" + pr.id} style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project-peek", id: pr.id })}
           title={`Closes ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
       )}
     </div>

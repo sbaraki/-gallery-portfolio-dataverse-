@@ -3,8 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, PX_PER_DAY, runEnd, splitGalleryName, type Zoom } from "../src/domain/roadmap.ts";
-import { PhaseType, ProjectType } from "../src/domain/choices.ts";
+import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, projectRowSignals, PX_PER_DAY, runEnd, splitGalleryName, summarizeProjects, type Zoom } from "../src/domain/roadmap.ts";
+import { ExpenseStatus, PhaseType, Priority, ProjectType, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-18";
@@ -326,4 +326,35 @@ test("filterPortfolio: keeps the filter's projects and the places they sit in", 
   assert.deepEqual(one.galleries.map((g) => g.id), [p0.galleryId]);
   assert.equal(one.locations.length, 1);
   assert.equal(one.expenses, data.expenses, "child records are left for per-project readers");
+});
+
+test("projectRowSignals: quiet when healthy, capped at 2 signals, points to spending or raid", () => {
+  const pf = normalizePortfolio({
+    locations: [{ id: "L", name: "Main" }],
+    galleries: [{ id: "G", name: "Gallery", locationId: "L" }],
+    projects: [
+      { id: "clean", name: "Quiet Show", galleryId: "G", type: ProjectType.Traveller, budget: 10000 },
+      { id: "busy", name: "Busy Show", galleryId: "G", type: ProjectType.Traveller, budget: 1000 }
+    ],
+    phases: [], gates: [], gateCriteria: [], gateDecisions: [],
+    raidItems: [
+      { id: "r1", projectId: "busy", name: "High risk", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open },
+      { id: "r2", projectId: "busy", name: "Overdue action", type: RaidType.Action, priority: Priority.Low, status: RaidStatus.Open, due: "2026-11-01" }
+    ],
+    expenses: [
+      { id: "e1", projectId: "busy", name: "Over commit", amount: 1500, status: ExpenseStatus.Approved },
+      { id: "e2", projectId: "busy", name: "Waiting", amount: 200, status: ExpenseStatus.Submitted }
+    ],
+    expenseLines: []
+  } as never);
+  const sums = summarizeProjects(pf, TODAY);
+  assert.deepEqual(projectRowSignals(sums.get("clean")!), [], "healthy row has zero signals");
+  const busy = sums.get("busy")!;
+  assert.equal(busy.raidAlerts, 2);
+  assert.equal(busy.awaitingApprovals, 1);
+  assert.equal(busy.budgetHealth, "off");
+  const sigs = projectRowSignals(busy);
+  assert.equal(sigs.length, 2, "at most 2 signals per row");
+  assert.deepEqual(sigs.map((s) => s.kind), ["budget", "approvals"]);
+  assert.deepEqual(sigs.map((s) => s.focus), ["spending", "spending"]);
 });

@@ -47,3 +47,13 @@ test("route: assignments ?mine=1 round-trips through the link", () => {
   assert.equal(formatRoute(mine), "#/portfolio/assignments?mine=1");
   assert.deepEqual(parseRoute(formatRoute(mine)), mine);
 });
+
+test("route: project-peek round-trips with optional focus", () => {
+  const plain = { view: "roadmap" as const, select: { type: "project-peek" as const, id: "p1" } };
+  assert.equal(formatRoute(plain), "#/?peek=p1");
+  assert.deepEqual(parseRoute(formatRoute(plain)), plain);
+  const focused = { view: "roadmap" as const, select: { type: "project-peek" as const, id: "p1", focus: "spending" as const } };
+  assert.equal(formatRoute(focused), "#/?peek=p1&focus=spending");
+  assert.deepEqual(parseRoute(formatRoute(focused)), focused);
+  assert.deepEqual(parseRoute("#/?peek=p1&focus=unknown"), plain);
+});
