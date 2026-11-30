@@ -47,7 +47,10 @@ export function useRecordTrail(open: InspectorOpen | undefined, scopeKey?: strin
     if (!was || sameRecord(was, open)) return;
     // Stepping from one gate to another replaces the current item rather than polluting the back stack.
     if (was.type === "gate" && open.type === "gate") return;
-    setTrail((t) => (sameRecord(t[t.length - 1], open) ? t.slice(0, -1) : [...t, was]));
+    setTrail((t) => {
+      const idx = t.findIndex((x) => sameRecord(x, open));
+      return idx >= 0 ? t.slice(0, idx) : [...t, was];
+    });
   }, [open, scopeKey]);
   return trail;
 }
@@ -95,6 +98,16 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: InspectorOpen
 
   const { title, kindLabel } = detailsTitle(open, data, programmes);
   const backTitle = back ? detailsTitle(back, data, programmes).title : undefined;
+  const trailItems = trail.map((item) => {
+    const info = detailsTitle(item, data, programmes);
+    return {
+      key: `${item.type}:${item.id}`,
+      kind: item.type,
+      title: info.title,
+      kindLabel: info.kindLabel,
+      onSelect: () => ctx.open(item)
+    };
+  });
   const metaParts = [place.where, project?.name].filter(Boolean);
   const meta = metaParts.length ? metaParts.join(" · ") : undefined;
 
@@ -120,6 +133,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: InspectorOpen
       recordKey={`${open.type}:${open.id}`}
       onBack={back ? () => ctx.open(back) : undefined}
       backLabel={backTitle}
+      trail={trailItems}
       actions={(
         <>
           {project && !alreadyInThisProject && (

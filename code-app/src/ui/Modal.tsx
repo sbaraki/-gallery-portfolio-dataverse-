@@ -142,10 +142,20 @@ const DRAWER_KIND_LABEL: Record<DrawerKind, string> = {
   raid: "RAID item",
 };
 
+export interface DrawerTrailItem {
+  key: string;
+  kind: DrawerKind;
+  title: string;
+  kindLabel?: string;
+  onSelect(): void;
+}
+
+const MAX_PEEK = 3;
+
 /** Right-side inspector drawer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item).
  *  Top bar holds navigation/window tools (`← Previous`, `Open project`, `On roadmap`, `✕`);
- *  full-width heading speaks for itself; quiet metadata line underneath names the record kind and place. */
-export function InspectorDrawer({ title, kind, kindLabel, meta, size = "large", onClose, onBack, backLabel, actions, subHeader, foot, children, className, recordKey }: {
+ *  when drilled down, ancestor pages peek out on the left like offset pages in a book. */
+export function InspectorDrawer({ title, kind, kindLabel, meta, size = "large", onClose, onBack, backLabel, trail, actions, subHeader, foot, children, className, recordKey }: {
   title: ReactNode;
   kind?: DrawerKind;
   kindLabel?: string;
@@ -156,6 +166,7 @@ export function InspectorDrawer({ title, kind, kindLabel, meta, size = "large", 
   onClose(): void;
   onBack?(): void;
   backLabel?: string;
+  trail?: DrawerTrailItem[];
   actions?: ReactNode;
   subHeader?: ReactNode;
   foot?: ReactNode;
@@ -171,10 +182,42 @@ export function InspectorDrawer({ title, kind, kindLabel, meta, size = "large", 
   const close = guard(onClose);
   const back = onBack && guard(onBack);
   const kindText = kind ? (kindLabel ?? DRAWER_KIND_LABEL[kind]) : undefined;
+  const visibleTrail = trail && trail.length > 0 ? trail.slice(-MAX_PEEK) : [];
+  const hiddenCount = trail ? Math.max(0, trail.length - MAX_PEEK) : 0;
   return (
     <>
-      <OverlayDrawer open position="end" size={size} className={`gp-inspector is-${size}${className ? " " + className : ""}`}
-        onOpenChange={(_, d) => { if (!d.open) close(); }}>
+      <OverlayDrawer open position="end" size={size}
+        className={`gp-inspector is-${size}${visibleTrail.length ? " has-trail" : ""}${className ? " " + className : ""}`}
+        onOpenChange={(_, d) => {
+          if (d.open) return;
+          if (d.type === "escapeKeyDown" && back) back();
+          else close();
+        }}>
+        {visibleTrail.length > 0 && (
+          <div className="gp-drawer-peeks" role="navigation" aria-label="Parent records">
+            {visibleTrail.map((item, idx) => {
+              const depthFromTop = visibleTrail.length - idx;
+              const itemKind = item.kindLabel ?? DRAWER_KIND_LABEL[item.kind];
+              return (
+                <Tooltip key={item.key} content={`Back to ${itemKind.toLowerCase()}: ${item.title}`} relationship="label" positioning="before">
+                  <button
+                    type="button"
+                    className={`gp-drawer-peek is-depth-${depthFromTop}`}
+                    aria-label={`Back to ${item.title}`}
+                    onClick={guard(item.onSelect)}>
+                    <span className="gp-drawer-peek-icon" aria-hidden="true">
+                      {idx === 0 && hiddenCount > 0 ? `+${hiddenCount}` : <ArrowLeft16Regular />}
+                    </span>
+                    <span className="gp-drawer-peek-label">
+                      <span className="gp-drawer-peek-kind">{itemKind}</span>
+                      <span className="gp-drawer-peek-title">{item.title}</span>
+                    </span>
+                  </button>
+                </Tooltip>
+              );
+            })}
+          </div>
+        )}
         <DrawerHeader className={"gp-inspector-head" + (subHeader ? " has-sub" : "")}>
           <div className="gp-inspector-bar">
             {onBack ? (
@@ -184,7 +227,7 @@ export function InspectorDrawer({ title, kind, kindLabel, meta, size = "large", 
             ) : <span />}
             <div className="gp-modal-tools">
               {actions}
-              <Tooltip content="Close (Esc)" relationship="label">
+              <Tooltip content={visibleTrail.length ? "Close all (Esc steps back)" : "Close (Esc)"} relationship="label">
                 <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
               </Tooltip>
             </div>
