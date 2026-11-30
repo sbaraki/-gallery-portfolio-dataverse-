@@ -8,10 +8,11 @@ import { ChevronLeft16Regular, ChevronRight16Regular, GanttChart20Regular } from
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { decisionsDue, gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { subPhaseOf } from "../domain/setup.ts";
 import { UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
-import { Details, detailsTitle } from "./Details.tsx";
+import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { InspectorDrawer } from "./Modal.tsx";
 import { ProjectInspector } from "./ProjectInspector.tsx";
 import type { Open } from "./route.ts";
@@ -95,9 +96,11 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
     </>
   ) : undefined;
   const title = detailsTitle(open, data, programmes).title;
+  const phasePlan = open.type === "phase" ? findPlan(programmes, (pl) => pl.phase.id === open.id) : undefined;
+  const isSubPhase = !!(phasePlan && subPhaseOf(phasePlan.plan.phase, phasePlan.programme.phases.map((x) => x.phase)));
 
   return (
-    <InspectorDrawer size={SIZE[open.type]} kind={open.type} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
+    <InspectorDrawer size={SIZE[open.type]} kind={open.type} kindLabel={open.type === "phase" && isSubPhase ? "Sub-phase" : undefined} kicker={kicker} title={title} onClose={close} recordKey={`${open.type}:${open.id}`}
       onBack={back ? () => ctx.open(back) : undefined}
       actions={(
         <>
@@ -126,11 +129,7 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
         onSelect={(s) => ctx.open(s)} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
         onDecide={(plan, programme) => setDeciding({ plan, programme })}
         onOpenProject={(id) => ctx.open({ type: "project", id })}
-        onSaveTemplate={(id) => setSavingTemplate(id)}
-        nextDueGate={open.type === "gate" ? (() => {
-          const next = nextGate ?? agenda.find((x) => x.plan.gate && x.plan.gate.id !== open.id);
-          return next?.plan.gate ? { id: next.plan.gate.id, label: next.project.name } : undefined;
-        })() : undefined} />
+        onSaveTemplate={(id) => setSavingTemplate(id)} />
       {savingTemplate && data.projects.some((p) => p.id === savingTemplate) && (
         <SaveTemplateDialog ctx={ctx} project={data.projects.find((p) => p.id === savingTemplate)!} onCancel={() => setSavingTemplate(undefined)} />
       )}

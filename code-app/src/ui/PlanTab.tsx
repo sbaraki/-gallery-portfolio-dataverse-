@@ -12,7 +12,7 @@ import { ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choice
 import { fmtDay, fmtRange, workdaysBetween } from "../domain/dates.ts";
 import {
   addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
-  removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline
+  removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline, subPhaseOf
 } from "../domain/setup.ts";
 import { gateName, indexPortfolio, isGateOverride, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
@@ -66,7 +66,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
     if (programme.currentGate) open.add(programme.currentGate.phase.id);
     return open;
   });
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"phase" | "subphase">();
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [editPhase, setEditPhase] = useState<PhasePlan>();
   const [editGate, setEditGate] = useState<Gate>();
@@ -127,7 +127,8 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
                   {based && <MenuItem onClick={unbaseline}>Remove baseline</MenuItem>}
                 </MenuList></MenuPopover>
               </Menu>
-              <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>
+              <Button size="small" icon={<Add20Regular />} onClick={() => setAdding("subphase")}>Add sub-phase</Button>
+              <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => setAdding("phase")}>Add phase</Button>
             </>
           )}
         </div>
@@ -139,7 +140,12 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         {!phases.length && (
           <div className="gp-empty">
             <p>No phases yet.</p>
-            {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>}
+            {admin && (
+              <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding("phase")}>Add phase</Button>
+                <Button icon={<Add20Regular />} onClick={() => setAdding("subphase")}>Add sub-phase</Button>
+              </div>
+            )}
           </div>
         )}
         {phases.length > 0 && (
@@ -150,7 +156,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         )}
       </section>
 
-      {adding && <AddPhaseForm ctx={ctx} project={project} onCancel={() => setAdding(false)} />}
+      {adding && <AddPhaseForm ctx={ctx} project={project} initialKind={adding} onCancel={() => setAdding(undefined)} />}
       {savingTemplate && <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />}
       {editPhase && <EditPhaseForm ctx={ctx} plan={editPhase} onCancel={() => setEditPhase(undefined)} />}
       {editGate && <GateForm ctx={ctx} gate={editGate} onCancel={() => setEditGate(undefined)} />}
@@ -232,6 +238,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
             const daysText = (s?: string, e?: string) => (s && e && e >= s ? `${workdaysBetween(s as ISODay, e as ISODay)}d` : "—");
             const renderRow = (pl: PhaseRow, i: number) => {
               const ph = pl.phase;
+              const of = subPhaseOf(ph, projectPhases);
               const g = pl.gate;
               const a = pl.assessment;
               const editing = grid.edit?.row?.id === pl.id;
@@ -252,7 +259,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                   {editing ? (
                     <>
                       <TableCell>
-                        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Phase name"
+                        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label={of ? "Sub-phase name" : "Phase name"}
                           value={grid.edit!.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
                       </TableCell>
                       <TableCell className="gp-col-date">
@@ -296,6 +303,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                           {ph.name}
                           {pl.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}
                         </span>
+                        {of && <span className="gp-cell-sub">Sub-phase of {of}</span>}
                         {pl.slip > 0 && <span className="gp-cell-sub gp-spend-sub is-overdue">Forecast {fmtRange(pl.forecastStart, pl.forecastEnd)} (+{pl.slip}d)</span>}
                       </TableCell>
                       <TableCell className="gp-nowrap">{ph.start ? fmtDay(ph.start, true) : <span className="gp-muted">—</span>}</TableCell>
@@ -324,8 +332,8 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                         )}
                       </TableCell>
                       <TableCell className="gp-num">{ms.length ? `${msDone}/${ms.length}` : <span className="gp-muted">—</span>}</TableCell>
-                      <LiveRowActions onFormEdit={admin ? () => onEditForm(pl) : undefined} formLabel={`Edit ${ph.name} in form`}
-                        onRemove={admin ? () => onRemove(pl) : undefined} removeLabel={`Remove ${ph.name}`} />
+                      <LiveRowActions onFormEdit={admin ? () => onEditForm(pl) : undefined} formLabel={of ? `Edit sub-phase ${ph.name} in form` : `Edit phase ${ph.name} in form`}
+                        onRemove={admin ? () => onRemove(pl) : undefined} removeLabel={of ? `Remove sub-phase ${ph.name}` : `Remove phase ${ph.name}`} />
                     </>
                   )}
                 </TableRow>

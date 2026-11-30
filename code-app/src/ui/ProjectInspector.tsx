@@ -21,7 +21,7 @@ import {
   projectView, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL, type SpendFilter
 } from "../domain/project.ts";
 import { filterPortfolio } from "../domain/roadmap.ts";
-import { clearBaseline, hasBaseline, setBaseline } from "../domain/setup.ts";
+import { clearBaseline, hasBaseline, setBaseline, subPhaseOf } from "../domain/setup.ts";
 import {
   gateName, gateTiming, indexPortfolio, openGateConditions, openingGap, planProject, scheduleVariance,
   type PhasePlan, type Programme
@@ -61,7 +61,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const [raidFilter, setRaidFilter] = useState<RaidFilter>("open");
   const [spendFilter, setSpendFilter] = useState<SpendFilter>("all");
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [addingPhase, setAddingPhase] = useState(false);
+  const [addingPhase, setAddingPhase] = useState<"phase" | "subphase">();
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>();
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
@@ -85,7 +85,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
 
   useEffect(() => {
     setDetailsOpen(false);
-    setAddingPhase(false);
+    setAddingPhase(undefined);
     setSavingTemplate(false);
     setConfirm(undefined);
     setRaidEdit(undefined);
@@ -364,7 +364,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
               programme={programme}
               isAdmin={isAdmin}
               based={based}
-              onAddPhase={() => setAddingPhase(true)}
+              onAddPhase={(kind) => setAddingPhase(kind)}
               onBaseline={onBaseline}
               onUnbaseline={onUnbaseline}
               onSaveTemplate={() => setSavingTemplate(true)}
@@ -525,7 +525,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
           onDeleted={() => { setDetailsOpen(false); onClose(); }} />
       )}
       {addingPhase && (
-        <AddPhaseForm ctx={ctx} project={project} onCancel={() => setAddingPhase(false)} />
+        <AddPhaseForm ctx={ctx} project={project} initialKind={addingPhase} onCancel={() => setAddingPhase(undefined)} />
       )}
       {savingTemplate && (
         <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />
@@ -568,7 +568,7 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
  *  and clickable phase + gate rows positioned around the Gallery Amethyst public run. */
 function PeekPlanTab({ ctx, programme, isAdmin, based, onAddPhase, onBaseline, onUnbaseline, onSaveTemplate }: {
   ctx: Ctx; programme: Programme; isAdmin: boolean; based: boolean;
-  onAddPhase(): void; onBaseline(): void; onUnbaseline(): void; onSaveTemplate(): void;
+  onAddPhase(kind: "phase" | "subphase"): void; onBaseline(): void; onUnbaseline(): void; onSaveTemplate(): void;
 }) {
   const pr = programme.project;
   const permanent = pr.type === ProjectType.Permanent;
@@ -588,6 +588,7 @@ function PeekPlanTab({ ctx, programme, isAdmin, based, onAddPhase, onBaseline, o
     const isNow = pl === programme.currentGate;
     const done = pl.phase.status === RecordStatus.Complete || !!a?.open;
     const t = g && a ? gateTiming(pl, ctx.today, programme) : undefined;
+    const of = subPhaseOf(pl.phase, programme.phases.map((x) => x.phase));
     return (
       <li key={pl.phase.id} className={"gp-peek-phase" + (isNow ? " is-now" : done ? " is-done" : pl.locked ? " is-locked" : "")}>
         <button type="button" className="gp-peek-phasebtn" onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
@@ -599,6 +600,7 @@ function PeekPlanTab({ ctx, programme, isAdmin, based, onAddPhase, onBaseline, o
               {!pl.locked && isNow && <span className="gp-flow-tag is-now">Current</span>}
             </span>
             <span className="gp-peek-itemsub">
+              {of ? `${of} · ` : ""}
               {fmtRange(pl.forecastStart, pl.forecastEnd)}
               {pl.slip > 0 && !a?.open && <span className="gp-phaserow-late"> · +{pl.slip}d</span>}
               {pl.milestones.length > 0 && ` · ${msDone}/${pl.milestones.length} milestones`}
@@ -628,7 +630,8 @@ function PeekPlanTab({ ctx, programme, isAdmin, based, onAddPhase, onBaseline, o
         <span className="gp-spacer" />
         {isAdmin && (
           <div className="gp-peek-rowacts">
-            <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={onAddPhase}>Phase</Button>
+            <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onAddPhase("phase")}>Phase</Button>
+            <Button size="small" icon={<Add16Regular />} onClick={() => onAddPhase("subphase")}>Sub-phase</Button>
             <Menu positioning="below-end">
               <MenuTrigger disableButtonEnhancement>
                 <Tooltip content="Plan actions" relationship="label">

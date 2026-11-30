@@ -144,9 +144,10 @@ const DRAWER_KIND_LABEL: Record<DrawerKind, string> = {
 
 /** Right-side inspector drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery, Project, Spending, Queue).
  *  Keeps the underlying timeline/portfolio visible while inspecting or editing requirements and milestones. */
-export function InspectorDrawer({ title, kind, kicker, size = "large", onClose, onBack, actions, subHeader, foot, children, className, recordKey }: {
+export function InspectorDrawer({ title, kind, kindLabel, kicker, size = "large", onClose, onBack, actions, subHeader, foot, children, className, recordKey }: {
   title: ReactNode;
   kind?: DrawerKind;
+  kindLabel?: string;
   recordKey?: string;
   kicker?: ReactNode;
   size?: "medium" | "large";
@@ -179,7 +180,7 @@ export function InspectorDrawer({ title, kind, kicker, size = "large", onClose, 
                   <Button appearance="subtle" size="small" icon={<ArrowLeft20Regular />} onClick={back} className="gp-modal-back" />
                 </Tooltip>
               )}
-              {kind && <span className={"gp-drawer-kind is-" + kind}>{DRAWER_KIND_LABEL[kind]}</span>}
+              {kind && <span className={"gp-drawer-kind is-" + kind}>{kindLabel ?? DRAWER_KIND_LABEL[kind]}</span>}
               {kicker && <div className="gp-modal-kicker">{kicker}</div>}
             </DrawerHeaderNavigation>
           )}

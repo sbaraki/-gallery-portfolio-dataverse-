@@ -12,7 +12,7 @@ import {
   KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import {
-  addPhase, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl
+  addPhase, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
 } from "../domain/setup.ts";
 import { fmtRange } from "../domain/dates.ts";
 import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
@@ -327,32 +327,66 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
 
 /* ------------------------------------------------------------------ phases */
 
-export function AddPhaseForm({ ctx, project, onCancel }: { ctx: Ctx; project: Project; onCancel(): void }) {
+export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx; project: Project; initialKind?: "phase" | "subphase"; onCancel(): void }) {
   const { data } = ctx;
   // Any type, as often as the project needs (Design development as Concept, Refinement and Final). A permanent
   // project has no run to take down, so no Deinstall.
   const types = PHASE_ORDER.filter((t) => !(project.type === ProjectType.Permanent && t === PhaseType.Deinstall));
   const have = new Set(data.phases.filter((p) => p.projectId === project.id).map((p) => p.type));
-  const initialType = types.find((t) => !have.has(t)) ?? types[0];
+  const unusedTypes = types.filter((t) => !have.has(t));
+  const defaultKind: "phase" | "subphase" = initialKind ?? (unusedTypes.length ? "phase" : "subphase");
+  const [kind, setKind] = useState<"phase" | "subphase">(defaultKind);
+  const initialType = (defaultKind === "phase" ? unusedTypes[0] : undefined) ?? unusedTypes[0] ?? types[0];
   const [type, setType] = useState<number | undefined>(initialType);
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [tried, setTried] = useState(false);
   useReturnFocus();
-  const out = type === undefined ? { ok: false as const, reason: "Choose a phase type." }
-    : addPhase(project, data, { type, name, start: start || undefined, end: end || undefined }, tempId);
+  const isSub = kind === "subphase";
+  const effectiveName = isSub ? name.trim() : "";
+  const out = type === undefined ? { ok: false as const, reason: isSub ? "Choose a parent phase." : "Choose a phase." }
+    : isSub && !effectiveName ? { ok: false as const, reason: "Enter a sub-phase name." }
+    : addPhase(project, data, { type, name: effectiveName, start: start || undefined, end: end || undefined }, tempId);
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   const save = useFormSave(onCancel);
-  const dirty = type !== initialType || !!name.trim() || !!start || !!end;
+  const dirty = kind !== defaultKind || type !== initialType || (isSub && !!name.trim()) || !!start || !!end;
+  const pickKind = (next: "phase" | "subphase") => {
+    setKind(next);
+    if (next === "phase" && type !== undefined && have.has(type) && unusedTypes.length) {
+      setType(unusedTypes[0]);
+    }
+  };
   return (
-    <FormModal title="Add phase or sub-phase" onCancel={onCancel} dirty={dirty} busy={save.saving}
-      actions={<Button appearance="primary" type="submit" disabled={save.saving}>{name.trim() ? "Add sub-phase" : "Add phase"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; save.run((onDone) => ctx.apply(`Added ${name.trim() || PHASE_TYPE_LABEL[type!]}`, out, "admin", { onDone })); }}>
-      <div className="gp-two">
-        <Choice label="Phase" value={type} options={options} onChange={setType} required />
-        <Field label="Sub-phase name"><Input value={name} onChange={(_, d) => setName(d.value)} /></Field>
+    <FormModal title={isSub ? "Add sub-phase" : "Add phase"}
+      kicker={project.name}
+      onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>{isSub ? "Add sub-phase" : "Add phase"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; save.run((onDone) => ctx.apply(`Added ${effectiveName || PHASE_TYPE_LABEL[type!]}`, out, "admin", { onDone })); }}>
+      <div className="gp-field-group">
+        <span className="gp-field-label">Level</span>
+        <div className="gp-chiprow" role="group" aria-label="Phase level">
+          <button type="button" className={"gp-chip" + (!isSub ? " is-selected" : "")} aria-pressed={!isSub}
+            onClick={() => pickKind("phase")}>Full phase</button>
+          <button type="button" className={"gp-chip" + (isSub ? " is-selected" : "")} aria-pressed={isSub}
+            onClick={() => pickKind("subphase")}>Sub-phase</button>
+        </div>
+        <span className="gp-field-hint">
+          {isSub
+            ? "A stage within a full phase (e.g. Story Direction or Content Research within Content development)."
+            : "A top-level stage (e.g. Content development, Implementation)."}
+        </span>
       </div>
+      {isSub ? (
+        <div className="gp-two">
+          <Choice label="Parent phase" value={type} options={options} onChange={setType} required />
+          <Field label="Sub-phase name" required>
+            <Input value={name} placeholder="e.g. Story Direction, Concept" onChange={(_, d) => setName(d.value)} />
+          </Field>
+        </div>
+      ) : (
+        <Choice label="Full phase" value={type} options={options} onChange={setType} required />
+      )}
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
@@ -392,11 +426,13 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const ix = useMemo(() => indexPortfolio(data), [data]);
+  const projectPhases = ix.phasesByProject.get(ph.projectId) ?? [];
+  const parentPhase = subPhaseOf(ph, projectPhases);
   const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
   const out = combine(
     renamePhase(ph, name),
     datesChanged
-      ? (start && end ? reschedulePhase(ix.phasesByProject.get(ph.projectId) ?? [], ix.gateByPhase, ph.id, start, end, ix.milestones) : { ok: false, reason: "Add a start and end." })
+      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones) : { ok: false, reason: "Add a start and end." })
       : { ok: true, patches: [], creates: [], summary: [] },
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] }
   );
@@ -404,7 +440,9 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
   const save = useFormSave(onCancel);
   const dirty = name !== ph.name || start !== (ph.start ?? "") || end !== (ph.end ?? "") || status !== ph.status;
   return (
-    <FormModal title={<>Edit {ph.name}</>} onCancel={onCancel} dirty={dirty} busy={save.saving}
+    <FormModal title={<>Edit {ph.name}</>}
+      kicker={parentPhase ? `Sub-phase of ${parentPhase}` : "Full phase"}
+      onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -412,7 +450,7 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
       if (!out.patches.length) { onCancel(); return; }
       save.run((onDone) => ctx.apply(`${name.trim()} saved`, out, "admin", { onDone }));
     }}>
-      <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
+      <Field label={parentPhase ? "Sub-phase name" : "Phase name"} required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>

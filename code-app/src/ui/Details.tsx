@@ -2,9 +2,10 @@
 import { Button } from "@fluentui/react-components";
 import { Add16Regular, ChevronRight16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
+import { subPhaseOf } from "../domain/setup.ts";
 import type { Changes, Index, PhasePlan, Programme } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio } from "../domain/types.ts";
 import { Fact, gateTitle, money } from "./bits.tsx";
@@ -32,8 +33,6 @@ export interface DetailsProps {
   onOpenProject(id: string): void;
   /** Admins: save this project's plan as a template. */
   onSaveTemplate?(id: string): void;
-  /** Next undecided gate in the triage queue (for post-decision momentum in GatePanel). */
-  nextDueGate?: { id: string; label: string };
 }
 
 export function findPlan(programmes: Programme[], pred: (pl: PhasePlan) => boolean): { plan: PhasePlan; programme: Programme } | undefined {
@@ -49,7 +48,11 @@ export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, progr
   }
   if (sel.type === "phase") {
     const f = findPlan(programmes, (pl) => pl.phase.id === sel.id);
-    return { kicker: f ? `Phase · ${f.programme.project.name}` : "Phase", title: f?.plan.phase.name ?? "Phase" };
+    const of = f ? subPhaseOf(f.plan.phase, f.programme.phases.map((x) => x.phase)) : undefined;
+    return {
+      kicker: f ? `${of ? `Sub-phase of ${of}` : "Full phase"} · ${f.programme.project.name}` : "Phase",
+      title: f?.plan.phase.name ?? "Phase"
+    };
   }
   if (sel.type === "gallery") {
     const g = data.galleries.find((x) => x.id === sel.id);
@@ -83,10 +86,17 @@ function PhaseDetails({ ctx, programmes, selection, canEdit, onSelect }: Details
   const { plan, programme } = found;
   const a = plan.assessment;
   const prevPlan = programme.phases[plan.index - 1];
+  const parentPhase = subPhaseOf(ph, programme.phases.map((x) => x.phase));
+  const typeLabel = ph.type !== undefined ? PHASE_TYPE_LABEL[ph.type] : undefined;
   return (
     <div className={"gp-details" + (canEdit ? " has-foot" : "")}>
       <PhaseSummary plan={plan} prev={prevPlan} />
       <dl className="gp-facts">
+        {parentPhase ? (
+          <Fact label="Full phase">{parentPhase}</Fact>
+        ) : typeLabel && typeLabel.toLowerCase() !== ph.name.trim().toLowerCase() ? (
+          <Fact label="Phase">{typeLabel}</Fact>
+        ) : null}
         {/* The band says where it runs now; the plan (and the baseline) only when they differ from it. */}
         {plan.slip > 0 && <Fact label="Planned">{fmtRange(ph.start, ph.end)}</Fact>}
         {ph.baselineEnd && <Fact label="Baseline">{fmtRange(ph.baselineStart, ph.baselineEnd)}{plan.baselineSlip ? <span className="gp-rel is-overdue"> · {plan.baselineSlip} days later</span> : null}</Fact>}
@@ -108,7 +118,7 @@ function PhaseDetails({ ctx, programmes, selection, canEdit, onSelect }: Details
       )}
       {canEdit && (
         <div className="gp-panel-foot">
-          <Button appearance="primary" icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit phase</Button>
+          <Button appearance="primary" icon={<Edit16Regular />} onClick={() => setEditing(true)}>{parentPhase ? "Edit sub-phase" : "Edit phase"}</Button>
         </div>
       )}
       {editing && <EditPhaseForm ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />}
