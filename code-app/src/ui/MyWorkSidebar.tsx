@@ -29,7 +29,7 @@ const KIND_ICON: Record<AssignmentKind, ReactNode> = {
   request: <Money16Regular />
 };
 
-function matchesOpen(a: Assignment, sel?: { type: Open["type"]; id: string; tab?: string; item?: string }): boolean {
+function matchesOpen(a: Assignment, sel?: { type: Open["type"]; id: string; tab?: string; item?: string; focus?: string }): boolean {
   if (!sel) return false;
   if (a.target.type === "gate" && sel.type === "gate") return a.target.id === sel.id;
   if (a.target.type === "phase" && sel.type === "phase") return a.target.id === sel.id;
@@ -37,7 +37,17 @@ function matchesOpen(a: Assignment, sel?: { type: Open["type"]; id: string; tab?
     if (sel.item) return a.target.item === sel.item;
     return a.target.id === sel.id && (!sel.tab || sel.tab === a.target.tab);
   }
+  if (a.target.type === "project" && sel.type === "project-peek") {
+    return a.target.id === sel.id && (!sel.focus || (sel.focus === "raid" && a.target.tab === "raid") || (sel.focus === "spending" && a.target.tab === "spending"));
+  }
   return false;
+}
+
+function openTarget(a: Assignment): Open {
+  if (a.target.type === "project" && a.target.tab === "raid") {
+    return { type: "project-peek", id: a.target.id, focus: "raid" };
+  }
+  return a.target;
 }
 
 export function useMyAssignments(ctx: Ctx) {
@@ -128,7 +138,7 @@ export function MyWorkSidebar({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
               const dueSoon = !a.overdue && a.due && due === "today";
               return (
                 <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-                  <button type="button" className="gp-mywork-row" onClick={() => ctx.open(a.target)}>
+                  <button type="button" className="gp-mywork-row" onClick={() => ctx.open(openTarget(a))}>
                     <div className="gp-mywork-row-top">
                       <span className="gp-mywork-kind">
                         {a.gateState ? <GateMark state={a.gateState} /> : KIND_ICON[a.kind]}
