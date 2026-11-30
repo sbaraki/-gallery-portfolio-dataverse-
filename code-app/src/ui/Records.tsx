@@ -1,13 +1,13 @@
 /** The single right-side Inspector drawer host for every sub-project record (`gate`, `phase`, `gallery`, `request`, `raid`),
  *  layered over Roadmap, Portfolio, Settings, or an open Project workspace.
  *  Closing (`✕` or `Esc`) always returns to the exact screen or Project workspace behind it (`ctx.closeInspector`).
- *  Header tools stay predictable across every record: `← Previous`, queue stepper, `Open project →`, `On roadmap`, `✕`. */
+ *  Header tools stay predictable across every record: `← Previous`, `Open project`, `On roadmap`, `✕`. */
 import { Button, Tooltip } from "@fluentui/react-components";
-import { ArrowRight16Regular, ChevronLeft16Regular, ChevronRight16Regular, GanttChart16Regular } from "@fluentui/react-icons";
+import { GanttChart16Regular, Open16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { nextReference, projectView, spentOf } from "../domain/project.ts";
-import { decisionsDue, gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
 import { saveText, type ChartSpotType, type Ctx } from "./ctx.ts";
@@ -56,10 +56,6 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: InspectorOpen
   const { data, today } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today)), [data, ix, today]);
-  const agenda = useMemo(() => decisionsDue(programmes), [programmes]);
-  const agendaIdx = open.type === "gate" ? agenda.findIndex((x) => x.plan.gate?.id === open.id) : -1;
-  const prevGate = agendaIdx > 0 ? agenda[agendaIdx - 1] : undefined;
-  const nextGate = agendaIdx >= 0 && agendaIdx < agenda.length - 1 ? agenda[agendaIdx + 1] : undefined;
 
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
@@ -73,19 +69,6 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: InspectorOpen
     setExpEdit(undefined);
     setLineEdit(undefined);
   }, [open.type, open.id]);
-
-  // Keyboard triage stepping ([ / ]) through upcoming gates while inspecting a gate drawer.
-  useEffect(() => {
-    if (agendaIdx < 0 || agenda.length < 2) return;
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target;
-      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return;
-      if (e.key === "[" && prevGate?.plan.gate) { e.preventDefault(); ctx.open({ type: "gate", id: prevGate.plan.gate.id }); }
-      else if (e.key === "]" && nextGate?.plan.gate) { e.preventDefault(); ctx.open({ type: "gate", id: nextGate.plan.gate.id }); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [agendaIdx, agenda.length, prevGate, nextGate, ctx]);
 
   const canEdit = ctx.can("admin");
   const back = trail[trail.length - 1];
@@ -139,24 +122,13 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: InspectorOpen
       backLabel={backTitle}
       actions={(
         <>
-          {agendaIdx >= 0 && agenda.length > 1 && (
-            <div className="gp-queue-step" role="group" aria-label="Gate triage queue">
-              <span className="gp-queue-pos">{agendaIdx + 1}/{agenda.length}</span>
-              <Tooltip content={prevGate ? `Previous gate ([): ${prevGate.project.name}` : "First gate in queue"} relationship="label">
-                <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevGate}
-                  onClick={() => prevGate?.plan.gate && ctx.open({ type: "gate", id: prevGate.plan.gate.id })} />
-              </Tooltip>
-              <Tooltip content={nextGate ? `Next gate (]): ${nextGate.project.name}` : "Last gate in queue"} relationship="label">
-                <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextGate}
-                  onClick={() => nextGate?.plan.gate && ctx.open({ type: "gate", id: nextGate.plan.gate.id })} />
-              </Tooltip>
-            </div>
-          )}
           {project && !alreadyInThisProject && (
-            <Button appearance="subtle" size="small" icon={<ArrowRight16Regular />} iconPosition="after"
-              onClick={() => ctx.open({ type: "project", id: project.id, tab: place.defaultTab })}>
-              Open project
-            </Button>
+            <Tooltip content={`Open ${project.name}`} relationship="description">
+              <Button appearance="secondary" size="small" icon={<Open16Regular />} className="gp-open-project"
+                onClick={() => ctx.open({ type: "project", id: project.id, tab: place.defaultTab })}>
+                Open project
+              </Button>
+            </Tooltip>
           )}
           {!roadmapVisible && spotTarget && (
             <Tooltip content="Locate on roadmap" relationship="label">

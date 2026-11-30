@@ -371,7 +371,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                   <dl className="gp-keys">
                     <div><dt><kbd>T</kbd></dt><dd>Jump to today</dd></div>
                     <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom timeline</dd></div>
-                    <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Prev / next gate or project (while a record is open)</dd></div>
+                    <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Prev / next project (while a project is open)</dd></div>
                     <div><dt><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>[</kbd> <kbd>]</kbd></dt><dd>Nudge a focused bar by a workday; brackets resize its end (Shift: a week)</dd></div>
                     <div><dt><kbd>Ctrl/⌘ Z</kbd></dt><dd>Undo last change</dd></div>
                   </dl>

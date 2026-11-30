@@ -143,7 +143,7 @@ const DRAWER_KIND_LABEL: Record<DrawerKind, string> = {
 };
 
 /** Right-side inspector drawer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item).
- *  Top bar holds navigation/window tools (`← Previous`, stepper, `Open project`, `On roadmap`, `✕`);
+ *  Top bar holds navigation/window tools (`← Previous`, `Open project`, `On roadmap`, `✕`);
  *  full-width heading speaks for itself; quiet metadata line underneath names the record kind and place. */
 export function InspectorDrawer({ title, kind, kindLabel, meta, size = "large", onClose, onBack, backLabel, actions, subHeader, foot, children, className, recordKey }: {
   title: ReactNode;

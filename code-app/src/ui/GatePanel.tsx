@@ -2,8 +2,8 @@
  *  left: the requirements. Right: the facts (date,
  *  approver, the phase it closes, what it unlocks), the phase's milestones, and decisions. Close Gate stays at the foot.
  *  Rules: domain/stageGate.ts (state, timing), domain/requirements.ts (requirements). */
-import { Button } from "@fluentui/react-components";
-import { ArrowRight16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { Button, Tooltip } from "@fluentui/react-components";
+import { ArrowLeft16Regular, ArrowRight16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useRef, useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
@@ -67,7 +67,9 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
   const unlock = gateUnlocks(plan, programme);
+  const prevGate = [...programme.phases.slice(0, plan.index)].reverse().find((pl) => pl.gate)?.gate;
   const nextGate = programme.phases.slice(plan.index + 1).find((pl) => pl.gate)?.gate;
+  const hasFoot = canEdit || !!prevGate || !!nextGate;
   const decided = a.open || a.state === "failed";
   const run = runner(ctx);
   const milestones = plan.milestones;
@@ -79,7 +81,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet ? trail[0]?.rationale?.trim() || undefined : undefined;
 
   return (
-    <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
+    <div className={"gp-details gp-gate" + (hasFoot ? " has-foot" : "")}>
       <GateSummary a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} reason={reason} />
 
       <EssenceLine className="gp-gate-essence" items={[
@@ -143,19 +145,41 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
         </section>
       )}
 
-      {canEdit && (
+      {hasFoot && (
         <div className="gp-panel-foot">
-          <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
-            {a.open ? "Change decision" : "Close gate"}
-          </Button>
-          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
-          {nextGate && (
+          {canEdit && (
+            <>
+              <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
+                {a.open ? "Change decision" : "Close gate"}
+              </Button>
+              <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
+            </>
+          )}
+          {(prevGate || nextGate) && (
             <>
               <span className="gp-spacer" />
-              <Button appearance="secondary" icon={<ArrowRight16Regular />} iconPosition="after"
-                onClick={() => onSelect({ type: "gate", id: nextGate.id })}>
-                Next gate: {gateTitle(nextGate)}
-              </Button>
+              <div className="gp-gate-nav" role="group" aria-label="Project gates">
+                {prevGate && (
+                  nextGate ? (
+                    <Tooltip content={`Previous gate: ${gateTitle(prevGate)}`} relationship="label">
+                      <Button appearance="secondary" icon={<ArrowLeft16Regular />}
+                        aria-label={`Previous gate: ${gateTitle(prevGate)}`}
+                        onClick={() => onSelect({ type: "gate", id: prevGate.id })} />
+                    </Tooltip>
+                  ) : (
+                    <Button appearance="secondary" icon={<ArrowLeft16Regular />}
+                      onClick={() => onSelect({ type: "gate", id: prevGate.id })}>
+                      Previous gate: {gateTitle(prevGate)}
+                    </Button>
+                  )
+                )}
+                {nextGate && (
+                  <Button appearance="secondary" icon={<ArrowRight16Regular />} iconPosition="after"
+                    onClick={() => onSelect({ type: "gate", id: nextGate.id })}>
+                    Next gate: {gateTitle(nextGate)}
+                  </Button>
+                )}
+              </div>
             </>
           )}
         </div>

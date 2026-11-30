@@ -1637,7 +1637,9 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-inspector-back.fui-Button { margin-left: -8px; max-width: 240px; font-weight: 500; color: var(--gp-text2); }
 .gp-inspector-back.fui-Button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-inspector .fui-DrawerHeaderTitle { align-items: center; }
-.gp-inspector .gp-modal-tools { margin-top: 0; }
+.gp-inspector .gp-modal-tools { margin-top: 0; gap: 6px; }
+.gp-open-project.fui-Button { font-weight: 500; }
+.gp-gate-nav { display: inline-flex; align-items: center; gap: 6px; }
 .gp-inspector .gp-modal-title.fui-DialogTitle { font-size: 20px; line-height: 28px; letter-spacing: -0.015em; }
 .gp-inspector-meta {
   margin: 0; font-size: 12.5px; line-height: 18px; color: var(--gp-muted);
