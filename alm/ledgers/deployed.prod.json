@@ -637,6 +637,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.44.0 True",
       "notes": "UX critique waves: member landing, decision integrity, popover split, consolidation, spending polish, workload-lite, row grammar, header diet, save chip, view chips, terminology (8607eeb 2e617c1 7f0c05c)"
+    },
+    {
+      "date": "2026-11-29",
+      "solution": "dataversepmo",
+      "version": "1.0.45.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "38725b3",
+      "package": "alm/out/dataversepmo_1_0_45_0_managed.zip",
+      "sha256": "a712414f1aee4b3accc07a3d7e6290ef7ff1ff5dc801f67c3bd0a113f4cdb457",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.45.0 True",
+      "notes": ""
     }
   ]
 }
