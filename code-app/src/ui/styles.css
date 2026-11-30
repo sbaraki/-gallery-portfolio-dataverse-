@@ -2322,7 +2322,7 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
   background: var(--gp-surface); border-left: 1px solid var(--gp-line);
 }
 .gp-mywork-head {
-  padding: 12px 14px 0; border-bottom: 1px solid var(--gp-line-soft); background: var(--gp-canvas);
+  flex: none; padding: 12px 14px 0; border-bottom: 1px solid var(--gp-line-soft); background: var(--gp-canvas);
 }
 .gp-mywork-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gp-mywork-titlewrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -2342,7 +2342,7 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
   border-bottom: 1px solid var(--gp-line-soft); transition: background 120ms ease;
 }
 .gp-mywork-item:hover { background: var(--gp-hover); }
-.gp-mywork-item.is-selected { background: var(--gp-selected); }
+.gp-mywork-item.is-selected, .gp-mywork-item.is-selected:hover { background: var(--gp-selected); }
 .gp-mywork-row {
   flex: 1; min-width: 0; text-align: left; background: none; border: 0;
   padding: 10px 38px 10px 14px; cursor: pointer; font: inherit; color: inherit;
@@ -2362,6 +2362,7 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-mywork-due.is-soon { color: var(--gp-warn-strong); font-weight: 600; }
 .gp-mywork-name {
   font-size: 13px; line-height: 18px; font-weight: 600; color: var(--gp-text);
+  overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .gp-mywork-meta {
