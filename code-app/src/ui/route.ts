@@ -28,7 +28,7 @@ export type Open =
   | { type: "gate" | "phase" | "gallery"; id: string };
 
 export type Route =
-  | { view: "roadmap"; select?: Open; filter?: RouteFilter }
+  | { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter }
   | { view: "portfolio"; tab?: PortfolioTab; assignView?: AssignmentsView; mine?: boolean; select?: Open; filter?: RouteFilter }
   | { view: "settings" };
 
@@ -58,6 +58,8 @@ export function parseRoute(hash: string): Route {
     return r;
   }
   const r: Route = { view: "roadmap" };
+  const q = new URLSearchParams(query);
+  if (parts[0] === "my-work" || q.get("work") === "1") r.work = true;
   if (filter) r.filter = filter;
   if (select) r.select = select;
   return r;
@@ -66,6 +68,7 @@ export function parseRoute(hash: string): Route {
 export function formatRoute(r: Route): string {
   if (r.view === "settings") return "#/settings";
   const q = filterQuery(r.filter);
+  if (r.view === "roadmap" && r.work) q.set("work", "1");
   if (r.view === "portfolio" && r.tab === "assignments") {
     if (r.assignView) q.set("view", r.assignView);
     if (r.mine) q.set("mine", "1");
@@ -138,9 +141,12 @@ export function withOpen(r: Route, select: Open | undefined): Route {
  *  route of its own. */
 export function routeFromQuery(query: string): Route | undefined {
   const clean = query.replace(/^\?/, "");
+  const q = new URLSearchParams(clean);
   const select = parseOpen(clean);
-  if (select) return { view: "roadmap", select };
-  const view = new URLSearchParams(clean).get("view");
+  const view = q.get("view");
+  const work = q.get("work") === "1" || view === "my-work";
+  if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
+  if (work) return { view: "roadmap", work: true };
   if (view === "assignments") return { view: "portfolio", tab: "assignments" };
   if (ASSIGNMENTS_VIEWS.includes(view as AssignmentsView)) return { view: "portfolio", tab: "assignments", assignView: view as AssignmentsView };
   if (view === "portfolio") return { view: "portfolio" };
@@ -151,7 +157,7 @@ export function useRoute(): [Route, (r: Route) => void] {
   const [route, setRoute] = useState<Route>(() => {
     const fromHash = parseRoute(location.hash);
     // The hash is the app's own memory; a deep link from outside may arrive as query parameters instead.
-    return fromHash.view === "roadmap" && !fromHash.select ? routeFromQuery(location.search) ?? fromHash : fromHash;
+    return fromHash.view === "roadmap" && !fromHash.select && !fromHash.work ? routeFromQuery(location.search) ?? fromHash : fromHash;
   });
   useEffect(() => {
     const on = () => setRoute(parseRoute(location.hash));

@@ -80,3 +80,18 @@ test("route: assignments saved views round-trip and preserve open records and fi
   assert.deepEqual(routeFromQuery("?view=raid-alerts"), { view: "portfolio", tab: "assignments", assignView: "raid-alerts" });
   assert.deepEqual(routeFromQuery("?view=assignments"), { view: "portfolio", tab: "assignments" });
 });
+
+test("route: My Work sidebar round-trips through hash and query deep links", () => {
+  const work = { view: "roadmap" as const, work: true };
+  assert.equal(formatRoute(work), "#/?work=1");
+  assert.deepEqual(parseRoute(formatRoute(work)), work);
+  assert.deepEqual(parseRoute("#/my-work"), work);
+
+  const withGate = { view: "roadmap" as const, work: true, select: { type: "gate" as const, id: "g1" } };
+  assert.equal(formatRoute(withGate), "#/?work=1&gate=g1");
+  assert.deepEqual(parseRoute(formatRoute(withGate)), withGate);
+
+  assert.deepEqual(routeFromQuery("?work=1"), work);
+  assert.deepEqual(routeFromQuery("?view=my-work"), work);
+  assert.deepEqual(routeFromQuery("?work=1&gate=g1"), withGate);
+});

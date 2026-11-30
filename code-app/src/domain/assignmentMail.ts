@@ -49,20 +49,20 @@ export interface AssignmentNotices {
 }
 
 /** The hash route that opens a record, in ui/route.ts's own format (formatRoute's counterpart here, so the
- *  domain stays free of React): "#/?gate=<id>", "#/?project=<id>&tab=raid&item=<id>", "#/portfolio/assignments". */
+ *  domain stays free of React): "#/?work=1&gate=<id>", "#/?work=1&project=<id>&tab=raid&item=<id>", "#/?work=1". */
 const routeHash = (params: Record<string, string>) =>
-  "#/?" + Object.entries(params).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  "#/?" + Object.entries({ work: "1", ...params }).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
 
-/** The hash that opens everyone's assignments (the portfolio's Assignments tab). */
-export const ASSIGNMENTS_HASH = "#/portfolio/assignments";
+/** The hash that opens My Work on the roadmap (the destination for assignment emails). */
+export const ASSIGNMENTS_HASH = "#/?work=1";
 
 /** The emailed button's URL: the deep link twice over — as query parameters (the way the Power Apps player
  *  passes a play link's parameters through to the app: canvas apps receive theirs like this) and as the hash
- *  (the app's own routes, for when it opens directly) — so whichever form survives the trip, the record's modal
- *  opens (ui/route.ts routeFromQuery reads the first, parseRoute the second). */
+ *  (the app's own routes, for when it opens directly) — so whichever form survives the trip, My Work and the
+ *  record's modal open (ui/route.ts routeFromQuery reads the first, parseRoute the second). */
 export function openLink(appUrl: string, open: string): string {
   const params = open.replace(/^#\/\?/, "");
-  const view = params.includes("=") ? params : "view=assignments";
+  const view = params.includes("=") ? params : "view=my-work";
   return `${appUrl}?${view}${open}`;
 }
 
@@ -172,7 +172,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     + `<p style="margin:12px 0 0">You have ${one ? "a new assignment" : `${work.length} new assignments`}.</p>`;
   const action = appUrl
     ? `<p style="margin:24px 0 0">${button(openLink(appUrl, one ? work[0].open : ASSIGNMENTS_HASH), `Open in ${APP}`)}</p>`
-    : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} under your name in Assignments.</p>`;
+    : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} in My Work on the roadmap.</p>`;
   return `<div style="${BODY};max-width:600px;margin:0 auto">`
     + `<p style="margin:0 0 12px;font-size:13pt;font-weight:600">${APP}</p>`
     + `<hr style="border:none;border-top:1px solid ${LINE};margin:0">`

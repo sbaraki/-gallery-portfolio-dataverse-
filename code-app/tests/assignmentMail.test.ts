@@ -31,12 +31,12 @@ test("newlyAssigned: a created record with an assignee, and a reassignment, are 
   const d = data();
   const created = newlyAssigned(d, change({ creates: [{ collection: "milestones", record: { id: "m2", name: "Cases built", phaseId: "ph", date: "2026-12-15", assignee: "Ana Ruiz" } }] }));
   assert.equal(created.length, 1);
-  assert.deepEqual(created[0].work, { kind: "milestone", name: "Cases built", project: "Mammoths", partOf: "Design", due: "2026-12-15", open: "#/?phase=ph" }, "each item opens its record in the app");
+  assert.deepEqual(created[0].work, { kind: "milestone", name: "Cases built", project: "Mammoths", partOf: "Design", due: "2026-12-15", open: "#/?work=1&phase=ph" }, "each item opens its record in My Work on the roadmap");
 
   const moved = newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: "Ana Ruiz" }, prev: { assignee: "Ben Ode" } }] }));
   assert.equal(moved.length, 1, "a reassignment tells the new owner");
   assert.equal(moved[0].work.partOf, "Risk", "a RAID item says its type");
-  assert.equal(moved[0].work.open, "#/?project=p&tab=raid&item=x", "a RAID item opens the item itself");
+  assert.equal(moved[0].work.open, "#/?work=1&project=p&tab=raid&item=x", "a RAID item opens the item itself in My Work");
 
   assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: "Ben Ode" }, prev: { assignee: "Ben Ode" } }] })).length, 0, "the same person again tells no one");
   assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: undefined }, prev: { assignee: "Ben Ode" } }] })).length, 0, "taking work off someone tells no one");
@@ -63,17 +63,17 @@ test("assignmentNotices: one email per person, with what they were assigned and 
   assert.match(m.html, /Due Dec 1, 2026 \(in 6 days\)/);
   assert.match(m.html, /Crates/);
   assert.match(m.html, /MAMMOTH-FY26-27-002, Spending request, Mammoths/, "a request's context is its reference");
-  assert.match(m.html, /href="https:\/\/apps\.example\?view=assignments#\/portfolio\/assignments"/, "several items: the button opens their assignments");
+  assert.match(m.html, /href="https:\/\/apps\.example\?work=1#\/\?work=1"/, "several items: the button opens My Work on the roadmap");
 });
 
 test("assignmentNotices: the button opens the item when there is one, and is left out without the app's address", () => {
   const one = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }), { appUrl: "https://apps.example/" });
-  assert.match(one.emails[0].html, /href="https:\/\/apps\.example\?gate=g#\/\?gate=g"/, "one item: the button opens it, by query and by hash");
+  assert.match(one.emails[0].html, /href="https:\/\/apps\.example\?work=1&amp;gate=g#\/\?work=1&amp;gate=g"/, "one item: the button opens it in My Work, by query and by hash");
   assert.match(one.emails[0].html, /Open in Exhibitions Roadmap</);
 
   const bare = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }));
   assert.ok(!bare.emails[0].html.includes("href="), "no app address set: no button, no link");
-  assert.match(bare.emails[0].html, /under your name in Assignments/, "the closing line says where to look instead");
+  assert.match(bare.emails[0].html, /in My Work on the roadmap/, "the closing line says where to look instead");
 });
 
 test("assignmentNotices: someone with no directory address is named, not emailed; your own work reaches you too", () => {

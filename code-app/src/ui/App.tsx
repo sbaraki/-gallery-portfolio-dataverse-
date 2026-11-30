@@ -79,8 +79,9 @@ export function App({ source }: { source: Source }) {
     // Focus goes to the record on the chart (RoadmapScreen), not back to whatever opened the modal.
     opener.current = null;
     setSpot({ ...o, at: Date.now() });
-    go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined });
-  }, [go, filter]);
+    const work = route.view === "roadmap" ? route.work : undefined;
+    go({ view: "roadmap", ...(work ? { work: true } : {}), filter: isFiltered(filter) ? filter : undefined });
+  }, [go, filter, route]);
   const toasterId = useId("toaster");
   const { dispatchToast, dismissToast } = useToastController(toasterId);
   // Each undoable toast gets its own id, so its Undo can dismiss exactly that toast.
@@ -97,7 +98,7 @@ export function App({ source }: { source: Source }) {
   // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings).
   useEffect(() => {
     if (role !== "member") return;
-    if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
+    if (route.view === "portfolio") go({ view: "roadmap", ...(route.tab === "assignments" ? { work: true } : {}), select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap" });
   }, [role, route, go]);
 

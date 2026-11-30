@@ -3,7 +3,7 @@ import {
   Button, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, Options20Regular, Person16Regular, QuestionCircle20Regular, ZoomIn20Regular, ZoomOut20Regular
+  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options20Regular, Person16Regular, QuestionCircle20Regular, ZoomIn20Regular, ZoomOut20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -22,6 +22,7 @@ import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
+import { MyWorkSidebar, useMyAssignments } from "./MyWorkSidebar.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
@@ -51,6 +52,17 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   // Under 900px (a tablet held upright, a phone) New project is its icon, so the toolbar keeps to one line.
   const compact = !useWide(900);
   const canEdit = ctx.can("admin");
+  const routeWork = route.view === "roadmap" && !!route.work;
+  const [workOpen, setWorkOpen] = useState(() => routeWork || initialWorkOpen(ctx.role));
+  useEffect(() => {
+    setWorkOpen(routeWork || initialWorkOpen(ctx.role));
+  }, [ctx.role, routeWork]);
+  const toggleWork = useCallback((next: boolean) => {
+    setWorkOpen(next);
+    rememberWorkOpen(ctx.role, next);
+    if (!next && route.view === "roadmap" && route.work) ctx.go({ ...route, work: undefined });
+  }, [ctx, route]);
+  const myWork = useMyAssignments(ctx);
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
@@ -76,7 +88,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [outline, active]);
+  }, [outline, active, workOpen]);
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
@@ -275,6 +287,14 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           )}
           {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view popover. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
+            <Tooltip content={workOpen ? "Hide My Work sidebar" : "Show My Work sidebar"} relationship="description">
+              <Button appearance={workOpen ? "primary" : "subtle"} size="small" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
+                aria-pressed={workOpen} onClick={() => toggleWork(!workOpen)}>
+                My Work{myWork.counts.todo > 0 && (
+                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 ? " is-bad" : "")}>{myWork.counts.todo}</span>
+                )}
+              </Button>
+            </Tooltip>
             <div className="gp-timenav" role="group" aria-label="Time">
               <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
               <span className="gp-timenav-rule" aria-hidden="true" />
@@ -368,20 +388,23 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           {tools}
         </div>
       </div>
-      <div className="gp-work">
-        <SaveErrorBar ctx={ctx} />
-        <DecisionsStrip items={agenda} selection={selection} today={today}
-          collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
-        {model.shown === 0 && (
-          <div className="gp-empty-state" role="status">
-            <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
-            {isFiltered(filter) && <Button size="small" onClick={() => setFilter({})}>Clear filters</Button>}
-            {canEdit && <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
-          </div>
-        )}
-        <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-          collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
-          onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
+      <div className="gp-roadmap-split">
+        <div className="gp-work">
+          <SaveErrorBar ctx={ctx} />
+          <DecisionsStrip items={agenda} selection={selection} today={today}
+            collapsed={stripCollapsed} onToggle={toggleStrip} onSelect={select} />
+          {model.shown === 0 && (
+            <div className="gp-empty-state" role="status">
+              <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
+              {isFiltered(filter) && <Button size="small" onClick={() => setFilter({})}>Clear filters</Button>}
+              {canEdit && <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
+            </div>
+          )}
+          <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
+            collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
+            onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
+        </div>
+        {workOpen && <MyWorkSidebar ctx={ctx} onClose={() => toggleWork(false)} />}
       </div>
     </div>
   );
@@ -460,4 +483,19 @@ function initialSort(): SortOrder {
 }
 function rememberSort(sort: SortOrder) {
   try { if (sort === "opening") localStorage.setItem(SORT_ORDER_KEY, sort); else localStorage.removeItem(SORT_ORDER_KEY); } catch { /* not remembered */ }
+}
+
+/* My Work sidebar: open by default for members, closed by default for admins; remembered per role. */
+function initialWorkOpen(role: Ctx["role"]): boolean {
+  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
+  try {
+    const v = localStorage.getItem(key);
+    if (v === "open") return true;
+    if (v === "closed") return false;
+  } catch { /* storage blocked */ }
+  return role === "member";
+}
+function rememberWorkOpen(role: Ctx["role"], open: boolean) {
+  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
+  try { localStorage.setItem(key, open ? "open" : "closed"); } catch { /* not remembered */ }
 }
