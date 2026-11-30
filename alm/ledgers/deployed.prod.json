@@ -721,6 +721,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.50.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-11-30",
+      "solution": "dataversepmo",
+      "version": "1.0.51.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "0dd6b84",
+      "package": "alm/out/dataversepmo_1_0_51_0_managed.zip",
+      "sha256": "784ffae65e1e56f86e37171784ffc9e2a855bf958f5b71792a569d0fb2e0e7a1",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.51.0 True",
+      "notes": "Unify 3-surface navigation contract, layer inspector drawers, and distill link signifiers"
     }
   ]
 }
