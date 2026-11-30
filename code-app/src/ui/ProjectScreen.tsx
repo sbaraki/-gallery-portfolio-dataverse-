@@ -1,5 +1,4 @@
 /** A project: where its gallery stands in the stage-gates, its budget and requests, its RAID log. */
-import { scheduleHealth } from "../domain/portfolio.ts";
 import {
   Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem,
   Button, Dropdown, Input, Link, MessageBar, MessageBarBody, Option, Tab, TabList,
@@ -23,7 +22,7 @@ import { scrollBehavior } from "./keys.ts";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import type { Expense, ISODay, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, EssenceLine, FindBox, HealthPill, MeterKey, PanelTitle, SaveErrorBar, ShowAll, SyncFooter, money, useShowAll } from "./bits.tsx";
+import { BudgetMeter, EssenceLine, FindBox, MeterKey, PanelTitle, SaveErrorBar, ShowAll, SyncFooter, money, useShowAll } from "./bits.tsx";
 import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -34,7 +33,6 @@ import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { TeamTab } from "./TeamTab.tsx";
 import { phaseHue } from "./Timeline.tsx";
-import { teamOf } from "../domain/access.ts";
 import { ProjectDetailsForm } from "./setupForms.tsx";
 
 
@@ -87,7 +85,6 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
   }
 
   const setTab = (t: ProjectTab) => ctx.open({ type: "project", id, tab: t });
-  const awaiting = view.expenses.filter(isAwaiting).length;
   const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [id, tab]);
 
@@ -136,22 +133,16 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
             </div>
             <div className="gp-project-statusgroup">
               <OpeningCountdown programme={programme} today={today} />
-              {ctx.can("admin") && (
-                <div className="gp-page-pills">
-                  <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
-                  <HealthPill health={view.budget.health} label="Budget" />
-                </div>
-              )}
             </div>
           </div>
 
           <div className="gp-project-tabrow">
             <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
               <Tab value="overview">Overview</Tab>
-              <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
-              <Tab value="raid">RAID <span className="gp-tabcount">{view.counts.open}</span></Tab>
-              <Tab value="spending">Spending {awaiting > 0 && <span className="gp-tabcount is-due">{awaiting}</span>}</Tab>
-              <Tab value="team">Team <span className="gp-tabcount">{teamOf(data, project.id).length}</span></Tab>
+              <Tab value="plan">Plan</Tab>
+              <Tab value="raid">RAID</Tab>
+              <Tab value="spending">Spending</Tab>
+              <Tab value="team">Team</Tab>
             </TabList>
             <span className="gp-spacer" />
             {/* The utilities, quiet on the tab row's right: the project stepper, then icon-only tools (tooltips carry the labels). */}

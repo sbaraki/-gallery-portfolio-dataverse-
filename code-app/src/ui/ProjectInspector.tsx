@@ -9,13 +9,11 @@ import {
   Folder16Regular, GanttChart20Regular, LockClosed12Regular, MoreHorizontal20Regular, Open16Regular, Warning16Filled
 } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
-import { teamOf } from "../domain/access.ts";
 import {
   PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RecordStatus
 } from "../domain/choices.ts";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
-import { scheduleHealth } from "../domain/portfolio.ts";
 import {
   approvalActions, canLogExpenses, isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, nextReference,
   projectView, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL, type SpendFilter
@@ -27,7 +25,7 @@ import {
   type PhasePlan, type Programme
 } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
-import { BudgetMeter, EssenceLine, HealthPill, MeterKey, UndoLink, money } from "./bits.tsx";
+import { BudgetMeter, EssenceLine, MeterKey, UndoLink, money } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -132,7 +130,6 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
   const attentionCount = alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
   const kicker = [site?.name, gallery?.name].filter(Boolean).join(" · ") || undefined;
   const openReq = openReqId ? view.expenses.find((e) => e.id === openReqId) : undefined;
-  const team = teamOf(data, project.id);
   const run = runner(ctx);
   const based = hasBaseline(project, programme.phases.map((p) => p.phase));
 
@@ -209,10 +206,10 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
         subHeader={(
           <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as PeekTab)} aria-label="Project sections">
             <Tab value="overview">Overview</Tab>
-            <Tab value="plan">Plan <span className="gp-tabcount">{programme.phases.length}</span></Tab>
-            <Tab value="raid">RAID {view.counts.open > 0 && <span className={"gp-tabcount" + (view.counts.alerts > 0 ? " is-bad" : "")}>{view.counts.open}</span>}</Tab>
-            <Tab value="spending">Spending {waiting.length > 0 && <span className="gp-tabcount is-due">{waiting.length}</span>}</Tab>
-            <Tab value="team">Team <span className="gp-tabcount">{team.length}</span></Tab>
+            <Tab value="plan">Plan</Tab>
+            <Tab value="raid">RAID</Tab>
+            <Tab value="spending">Spending</Tab>
+            <Tab value="team">Team</Tab>
           </TabList>
         )}
         foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}>
@@ -223,15 +220,9 @@ export function ProjectInspector({ ctx, id, focus, back, onClose }: {
           )}
           {tab === "overview" && (
             <>
-              {/* 1. Compact status strip: OpeningCountdown + admin-only Schedule & Budget health */}
+              {/* 1. Compact status strip: OpeningCountdown */}
               <div className="gp-peek-status">
                 <OpeningCountdown programme={programme} today={today} />
-                {isAdmin && (
-                  <div className="gp-page-pills">
-                    <HealthPill health={scheduleHealth(view.schedule, programme)} label="Schedule" />
-                    <HealthPill health={b.health} label="Budget" />
-                  </div>
-                )}
               </div>
 
               {/* 2. Next Gate card */}
