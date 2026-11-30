@@ -98,7 +98,7 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
             {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
           </header>
           <div className="gp-page-filters gp-commandbar">
-            <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} />
+            <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} compact />
             <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
           </div>
         </div>
@@ -369,7 +369,6 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
   const activeCount = rows.filter((r) => r.total > 0).length;
   const timeline = useMemo(() => capacityTimeline(list, today, 3, 6), [list, today]);
-  const peakMonth = timeline.months.reduce((best, m) => (m.total > best.total ? m : best), timeline.months[0]);
 
   const openTarget = (a: Assignment) => {
     const t = a.target;
@@ -397,9 +396,8 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
       ) : (
         <>
           <div className="gp-cap-cols" aria-hidden="true">
-            <span>Person</span>
+            <span>Team Member</span>
             <span>Workload</span>
-            <span className="gp-num">Next 14d</span>
             <span className="gp-num">Total</span>
           </div>
           <ul className="gp-cap-list">
@@ -434,9 +432,6 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
                           })}
                         </span>
                       )}
-                    </span>
-                    <span className={"gp-cap-stat gp-num" + (r.soon > 0 ? " is-soon" : "")}>
-                      {r.soon > 0 ? r.soon : "—"}
                     </span>
                     <span className={"gp-cap-total gp-num" + (r.total === 0 ? " is-idle" : "")}>
                       {r.total === 0 ? "Available" : r.total}
@@ -495,17 +490,18 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
           </ul>
         </>
       )}
-      <CapacityAreaChart timeline={timeline} peakMonth={peakMonth} />
+      <CapacityAreaChart timeline={timeline} />
     </section>
   );
 }
 
 /** Smooth stacked area chart of team assignment load (-3..+6 months) at the foot of Assignments. */
-function CapacityAreaChart({ timeline, peakMonth }: {
+function CapacityAreaChart({ timeline }: {
   timeline: ReturnType<typeof capacityTimeline>;
-  peakMonth?: ReturnType<typeof capacityTimeline>["months"][number];
 }) {
-  const { months, peak, totalInWindow } = timeline;
+  const { months, peak } = timeline;
+  const MONTH_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const fullMonth = (ym: string) => `${MONTH_LONG[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`;
   const n = months.length;
   const W = 900, H = 124, PAD_TOP = 20, BASE_Y = 116, PLOT_H = BASE_Y - PAD_TOP;
   const xs = months.map((_, i) => ((i + 0.5) / n) * W);
@@ -542,12 +538,6 @@ function CapacityAreaChart({ timeline, peakMonth }: {
 
   return (
     <div className="gp-cap-timeline" aria-label="Capacity load over time: 3 months back to 6 months ahead">
-      <div className="gp-cap-tl-head">
-        <span className="gp-cap-tl-title">Capacity load · 3 months back – 6 months ahead</span>
-        <span className="gp-cap-tl-meta">
-          {totalInWindow} scheduled{peakMonth && peakMonth.total > 0 ? ` · peak ${peakMonth.total} in ${peakMonth.label}` : ""}
-        </span>
-      </div>
       <div className="gp-cap-area-wrap">
         <svg className="gp-cap-area-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
           {/* Subtle horizontal reference lines at 50% and 100% */}
@@ -568,14 +558,59 @@ function CapacityAreaChart({ timeline, peakMonth }: {
         <div className="gp-cap-area-cols">
           {months.map((m) => {
             const topPct = Math.round(((BASE_Y - (m.total / peak) * PLOT_H) / H) * 100);
-            const kindSummary = WORKLOAD_KINDS.filter((k) => m.counts[k.key] > 0).map((k) => `${m.counts[k.key]} ${k.label.toLowerCase()}`);
-            const ownerSummary = m.owners.slice(0, 4).map((o) => `${o.name} (${o.count})`).join(", ");
-            const tip = m.total > 0
-              ? `${m.month}: ${m.total} assignment${m.total === 1 ? "" : "s"} (${m.open} open, ${m.done} done) · ${kindSummary.join(", ")}${ownerSummary ? ` · ${ownerSummary}` : ""}`
-              : `${m.month}: No scheduled assignments`;
+            const monthTitle = fullMonth(m.month);
+            const kinds = WORKLOAD_KINDS.filter((k) => m.counts[k.key] > 0);
+            const topOwners = m.owners.slice(0, 5);
+            const extraOwners = m.owners.length - topOwners.length;
+            const aria = m.total > 0
+              ? `${monthTitle}: ${m.total} assignments (${m.open} open, ${m.done} done)`
+              : `${monthTitle}: No scheduled assignments`;
+            const tip = (
+              <div className="gp-cap-tip">
+                <div className="gp-cap-tip-head">
+                  <strong>{monthTitle}</strong>
+                  <span className="gp-cap-tip-total">
+                    {m.total > 0 ? `${m.total} total` : "Empty"}
+                  </span>
+                </div>
+                {m.total === 0 ? (
+                  <div className="gp-cap-tip-empty">No scheduled assignments</div>
+                ) : (
+                  <>
+                    <div className="gp-cap-tip-status">
+                      {m.open} open{m.done > 0 ? ` · ${m.done} done` : ""}
+                    </div>
+                    {kinds.length > 0 && (
+                      <div className="gp-cap-tip-kinds">
+                        {kinds.map((k) => (
+                          <span key={k.key} className="gp-cap-tip-kitem">
+                            <span className={"gp-cap-swatch " + k.cls} />
+                            <span>{k.label}</span>
+                            <b>{m.counts[k.key]}</b>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {topOwners.length > 0 && (
+                      <ul className="gp-cap-tip-owners">
+                        {topOwners.map((o) => (
+                          <li key={o.name}>
+                            <span>{o.name}</span>
+                            <b>{o.count}</b>
+                          </li>
+                        ))}
+                        {extraOwners > 0 && (
+                          <li className="gp-cap-tip-more">+{extraOwners} more</li>
+                        )}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </div>
+            );
             return (
-              <Tooltip key={m.month} content={tip} relationship="label">
-                <div className={"gp-cap-acol" + (m.isCurrent ? " is-current" : m.isPast ? " is-past" : "")} tabIndex={0} aria-label={tip}>
+              <Tooltip key={m.month} content={tip} relationship="label" positioning="above">
+                <div className={"gp-cap-acol" + (m.isCurrent ? " is-current" : m.isPast ? " is-past" : "")} tabIndex={0} aria-label={aria}>
                   <div className="gp-cap-aplot">
                     {m.total > 0 && (
                       <span className="gp-cap-apoint" style={{ top: `${topPct}%` }}>
@@ -586,7 +621,6 @@ function CapacityAreaChart({ timeline, peakMonth }: {
                   </div>
                   <span className="gp-cap-mlabel">
                     {m.label}
-                    {m.isCurrent && <span className="gp-cap-now">Now</span>}
                   </span>
                 </div>
               </Tooltip>

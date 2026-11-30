@@ -120,17 +120,9 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio") && navLabels[2].startsWith("Settings"),
       `top nav labels match Three Doors (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
-    check((await navTabs.nth(1).locator(".gp-tabcount").count()) === 0, "Portfolio badge is hidden when signed-in user has 0 open assignments");
+    check((await navTabs.nth(1).locator(".gp-tabcount").count()) === 0, "Portfolio tab has no assignment count pill");
 
-    // Personal Portfolio badge counts only the signed-in user's open assignments (Avery Chen has 3 in sample data).
-    await page.goto(`${BASE}/?user=Avery%20Chen#/`, { waitUntil: "networkidle" });
-    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
-    check((await page.locator("header .gp-nav [role=tab]").nth(1).locator(".gp-tabcount").first().innerText()).trim() === "3",
-      "Portfolio badge shows viewer's own open assignments (3 for Avery Chen)");
-
-    // Return to default user and open Portfolio via top tab.
-    await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
-    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    // Open Portfolio via top tab.
     await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
     const capacityPanel = page.getByRole("region", { name: "Assignments" });

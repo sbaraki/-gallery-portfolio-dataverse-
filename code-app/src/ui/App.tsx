@@ -25,7 +25,6 @@ import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { isFiltered } from "../domain/roadmap.ts";
-import { assignments, filterAssignments } from "../domain/assignments.ts";
 import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
 
@@ -232,13 +231,6 @@ export function App({ source }: { source: Source }) {
     if (real !== opened.id) go(withOpen(route, { ...opened, id: real }));
   }, [opened, route, store.data, store.resolveId, go]);
 
-  const meName = user ?? me.name ?? undefined;
-  const myTodoCount = useMemo(() => {
-    if (!store.data || !meName) return 0;
-    const list = assignments(store.data, programmes, today);
-    return filterAssignments(list, { status: "todo", owner: { kind: "person", name: meName } }).length;
-  }, [store.data, programmes, today, meName]);
-
   const section = role === "admin" ? route.view : "roadmap";
   const projectOpen = opened?.type === "project" ? opened : undefined;
   const inspectorOpen = opened && opened.type !== "project" ? opened : undefined;
@@ -266,7 +258,7 @@ export function App({ source }: { source: Source }) {
           else go({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
-        {role === "admin" && <Tab value="portfolio">Portfolio{myTodoCount > 0 && <span className="gp-tabcount">{myTodoCount}</span>}</Tab>}
+        {role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
         {role === "admin" && <Tab value="settings">Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>}
       </TabList>
       <div className="gp-header-end">

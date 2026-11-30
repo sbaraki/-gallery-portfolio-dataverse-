@@ -1,4 +1,4 @@
-/** Settings: tabbed administration workspace — Sites & Galleries, Key Dates, Plan Templates, Approvals & Email, Data Health. */
+/** Settings: tabbed administration workspace — Sites & Galleries, Key Dates, Plan Templates, Approvals, Email & Data Health. */
 import { Button, Dropdown, Input, Option, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular, Edit16Regular, Open16Regular, ShieldCheckmark16Regular, Warning16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -9,7 +9,7 @@ import { removeGallery, removeKeyDate, removeLocation, saveGallery, saveKeyDate,
 import { tempId } from "../data/store.ts";
 import { indexPortfolio, planProject, type Programme } from "../domain/stageGate.ts";
 import type { Collection, Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
-import { SaveErrorBar, SyncFooter, keyDateClass } from "./bits.tsx";
+import { formatSyncTime, SaveErrorBar, SyncFooter, keyDateClass } from "./bits.tsx";
 import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 import { isFinished } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -21,7 +21,7 @@ import { NotificationSettings } from "./NotificationSettings.tsx";
 /** A phase's usual duration in plain words: "about 6 weeks", or days when it's shorter than a week. */
 const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
 
-type SettingsTab = "places" | "keydates" | "templates" | "email" | "health";
+type SettingsTab = "places" | "keydates" | "templates" | "system";
 type Confirm = { title: string; body?: string; action: string; run(): void };
 
 export function SetupScreen({ ctx }: { ctx: Ctx }) {
@@ -41,7 +41,6 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const upcomingKeyDates = keyDates.filter((k) => !isPast(k));
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today)), [data, ix, today]);
-  const health = useMemo(() => assessDataHealth(programmes, ctx.diagnostics), [programmes, ctx.diagnostics]);
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
@@ -63,11 +62,10 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
           </header>
           <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
             onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
-            <Tab value="places">Sites &amp; galleries <span className="gp-tabcount">{data.galleries.length}</span></Tab>
-            <Tab value="keydates">Key dates <span className="gp-tabcount">{upcomingKeyDates.length}</span></Tab>
-            <Tab value="templates">Plan templates <span className="gp-tabcount">{templates.length}</span></Tab>
-            <Tab value="email">Approvals &amp; email</Tab>
-            {admin && <Tab value="health">Data health {health.hasIssues && <span className="gp-tabcount is-due">{health.warningCount + health.dropped + health.skippedTables.length + Object.keys(health.missingFields).length}</span>}</Tab>}
+            <Tab value="places">Sites &amp; galleries</Tab>
+            <Tab value="keydates">Key dates</Tab>
+            <Tab value="templates">Plan templates</Tab>
+            <Tab value="system">Configuration</Tab>
           </TabList>
         </div>
       </div>
@@ -143,14 +141,13 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         </section>
       )}
 
-      {tab === "email" && (
+      {tab === "system" && (
         <div className="gp-settings-stack">
           <SpendingSettings ctx={ctx} />
           <NotificationSettings ctx={ctx} />
+          {admin && <DataHealthSection ctx={ctx} programmes={programmes} />}
         </div>
       )}
-
-      {tab === "health" && admin && <DataHealthSection ctx={ctx} programmes={programmes} />}
 
       <SyncFooter ctx={ctx} extra={!admin ? <span className="gp-readonly">Read-only</span> : undefined} />
 
@@ -185,7 +182,6 @@ function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, 
       <div className="gp-tabletools">
         <span className="gp-swatch" style={{ background: l.color ?? "var(--gp-line)" }} aria-hidden="true" />
         <h2>{l.name}</h2>
-        {l.code && <span className="gp-pill is-neutral">{l.code}</span>}
         <span className="gp-spacer" />
         {admin && (
           <>
@@ -384,12 +380,48 @@ function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onFormEdit, on
   );
 }
 
-/** Portfolio-wide integrity summary for admins: plan warnings per project plus Dataverse orphan/schema diagnostics. */
+/** Portfolio-wide integrity summary for admins: Dataverse connection details, record counts, and schema/plan diagnostics. */
 function DataHealthSection({ ctx, programmes }: { ctx: Ctx; programmes: Programme[] }) {
   const report = useMemo(() => assessDataHealth(programmes, ctx.diagnostics), [programmes, ctx.diagnostics]);
   const missingEntries = Object.entries(report.missingFields) as [Collection, string[]][];
+  const { data, source, save, refreshing, lastLoadedAt, user, me, role, users } = ctx;
+  const connMode = source.kind === "dataverse"
+    ? (source.mail?.dev ? "Live Dataverse (DEV)" : "Live Dataverse")
+    : "Sample data (browser)";
+  const syncLabel = refreshing ? "Refreshing…" : formatSyncTime(lastLoadedAt) ? `Synced ${formatSyncTime(lastLoadedAt)}` : "Not synced yet";
+  const saveLabel = save.kind === "saving" ? "Saving changes…" : save.kind === "error" ? `Save error: ${save.message}` : "All changes saved";
+  const identity = user ?? me.name ?? "Unknown";
+
   return (
-    <section className="gp-panel" aria-label="Data health">
+    <section className="gp-panel" aria-label="Dataverse connection and data health">
+      <div className="gp-health-top">
+        <div className="gp-health-title">
+          <h3>Dataverse connection &amp; data health</h3>
+          <span className={"gp-pill " + (source.kind === "dataverse" ? "is-ok" : "is-neutral")}>{connMode}</span>
+        </div>
+        <Button size="small" appearance="subtle" disabled={refreshing} onClick={() => void ctx.refresh()}>
+          {refreshing ? "Refreshing…" : "Refresh now"}
+        </Button>
+      </div>
+      <dl className="gp-health-meta">
+        <div>
+          <dt>Source</dt>
+          <dd title={source.badge.title}>{source.kind === "dataverse" ? "Power Apps SDK (muse_ tables)" : source.badge.title}</dd>
+        </div>
+        <div>
+          <dt>Signed in</dt>
+          <dd>{identity} ({role === "admin" ? "Admin" : "Member"})</dd>
+        </div>
+        <div>
+          <dt>Sync status</dt>
+          <dd>{syncLabel} · {saveLabel}</dd>
+        </div>
+        <div>
+          <dt>Loaded records</dt>
+          <dd>{data.projects.length} projects · {data.phases.length} phases · {data.gates.length} gates · {data.galleries.length} galleries · {users.length} users</dd>
+        </div>
+      </dl>
+      <div className="gp-health-checks">
         {!report.hasIssues ? (
           <p className="gp-health-ok">
             <ShieldCheckmark16Regular aria-hidden="true" />
@@ -436,6 +468,7 @@ function DataHealthSection({ ctx, programmes }: { ctx: Ctx; programmes: Programm
             </ul>
           </>
         )}
-      </section>
+      </div>
+    </section>
   );
 }
