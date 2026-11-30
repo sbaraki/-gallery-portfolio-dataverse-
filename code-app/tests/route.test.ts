@@ -20,13 +20,13 @@ test("route: records open over the screen you were on, and older links still lan
   assert.equal(formatRoute({ view: "roadmap", select: { type: "project", id: "p1", tab: "overview" } }), "#/?project=p1");
   assert.deepEqual(parseRoute("#/project/p1/plan"), { view: "roadmap", select: { type: "project", id: "p1", tab: "plan" } }, "an old project link opens it over the roadmap");
   assert.deepEqual(parseRoute("#/project/p1"), { view: "roadmap", select: { type: "project", id: "p1" } });
-  assert.deepEqual(parseRoute("#/portfolio/assignments?gate=g1"), { view: "portfolio", tab: "assignments", select: { type: "gate", id: "g1" } });
+  assert.deepEqual(parseRoute("#/portfolio/assignments?gate=g1"), { view: "portfolio", select: { type: "gate", id: "g1" } });
   assert.deepEqual(parseRoute("#/?phase=ph1&f.site=s"), { view: "roadmap", filter: { site: "s" }, select: { type: "phase", id: "ph1" } });
   assert.deepEqual(parseRoute("#/?project=p1&tab=nonsense"), { view: "roadmap", select: { type: "project", id: "p1" } }, "an unknown tab falls back to Overview");
 });
 
 test("route: withOpen preserves the underlying screen and layers inspector drawers over an open project", () => {
-  const r = { view: "portfolio" as const, tab: "assignments" as const, filter: { site: "s" } };
+  const r = { view: "portfolio" as const, filter: { site: "s" } };
   assert.deepEqual(withOpen(r, { type: "gate", id: "g" }), { ...r, select: { type: "gate", id: "g" } });
   assert.deepEqual(withOpen({ ...r, select: { type: "gate", id: "g" } }, undefined), r);
   assert.deepEqual(withOpen({ view: "settings" }, { type: "project", id: "p" }), { view: "settings", select: { type: "project", id: "p" } }, "from Settings, a record opens over Settings so Back returns there");
@@ -52,16 +52,9 @@ test("route: a deep link's query parameters open the record's modal (the emailed
   assert.deepEqual(routeFromQuery("?gate=g1"), { view: "roadmap", select: { type: "gate", id: "g1" } });
   assert.deepEqual(routeFromQuery("?phase=ph1"), { view: "roadmap", select: { type: "phase", id: "ph1" } });
   assert.deepEqual(routeFromQuery("?project=p1&tab=raid&item=x1"), { view: "roadmap", select: { type: "project", id: "p1", tab: "raid", item: "x1" } });
-  assert.deepEqual(routeFromQuery("?view=assignments"), { view: "portfolio", tab: "assignments" });
   assert.deepEqual(routeFromQuery("?view=portfolio"), { view: "portfolio" });
   assert.equal(routeFromQuery(""), undefined, "no parameters: nothing to open");
   assert.equal(routeFromQuery("?source=dataverse"), undefined, "the host's own parameters stay out of the route");
-});
-
-test("route: assignments ?mine=1 round-trips through the link", () => {
-  const mine = { view: "portfolio" as const, tab: "assignments" as const, mine: true };
-  assert.equal(formatRoute(mine), "#/portfolio/assignments?mine=1");
-  assert.deepEqual(parseRoute(formatRoute(mine)), mine);
 });
 
 test("route: legacy peek links resolve directly to the full-page project workspace", () => {
@@ -75,23 +68,6 @@ test("route: triage filter flags f.mine and f.attention round-trip", () => {
   const r = { view: "roadmap" as const, filter: { site: "s1", mine: true, attention: true } };
   assert.equal(formatRoute(r), "#/?f.site=s1&f.mine=1&f.attention=1");
   assert.deepEqual(parseRoute(formatRoute(r)), r);
-});
-
-test("route: assignments saved views round-trip and preserve open records and filters", () => {
-  const needs = { view: "portfolio" as const, tab: "assignments" as const, assignView: "needs-approval" as const };
-  assert.equal(formatRoute(needs), "#/portfolio/assignments?view=needs-approval");
-  assert.deepEqual(parseRoute(formatRoute(needs)), needs);
-
-  const raid = { view: "portfolio" as const, tab: "assignments" as const, assignView: "raid-alerts" as const, filter: { site: "s1" } };
-  assert.equal(formatRoute(raid), "#/portfolio/assignments?f.site=s1&view=raid-alerts");
-  assert.deepEqual(parseRoute(formatRoute(raid)), raid);
-
-  assert.deepEqual(parseRoute("#/portfolio/assignments?view=unknown"), { view: "portfolio", tab: "assignments" });
-  assert.deepEqual(withOpen(needs, { type: "project", id: "p1", tab: "spending" }), { ...needs, select: { type: "project", id: "p1", tab: "spending" } });
-
-  assert.deepEqual(routeFromQuery("?view=needs-approval"), { view: "portfolio", tab: "assignments", assignView: "needs-approval" });
-  assert.deepEqual(routeFromQuery("?view=raid-alerts"), { view: "portfolio", tab: "assignments", assignView: "raid-alerts" });
-  assert.deepEqual(routeFromQuery("?view=assignments"), { view: "portfolio", tab: "assignments" });
 });
 
 test("route: My Work sidebar round-trips through hash and query deep links", () => {

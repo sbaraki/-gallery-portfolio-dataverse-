@@ -4,7 +4,7 @@
 import { BUDGET_LINE_LABEL, PROJECT_TYPE_LABEL, ProjectType } from "./choices.ts";
 import { requestRef } from "./emailApproval.ts";
 import type { PortfolioRollup } from "./portfolio.ts";
-import { fiscalLabel, HEALTH_LABEL, requestYear, spentOf, stageOf, STAGE_LABEL, type ProjectView } from "./project.ts";
+import { fiscalLabel, requestYear, spentOf, stageOf, STAGE_LABEL, type ProjectView } from "./project.ts";
 import { gateName } from "./stageGate.ts";
 import type { Expense, ExpenseLine, ISODay } from "./types.ts";
 
@@ -27,9 +27,6 @@ export function buildCsv(headers: string[], rows: (string | number | undefined |
   return UTF8_BOM + lines.join("\r\n") + "\r\n";
 }
 
-const HEALTH_RANK: Record<string, number> = { off: 0, risk: 1, ok: 2, none: 3, done: 4 };
-const worstHealth = (a: string, b: string) => (HEALTH_RANK[a] <= HEALTH_RANK[b] ? a : b);
-
 /** Export the currently filtered & scoped Portfolio projects table. */
 export function portfolioProjectsCsv(
   projects: PortfolioRollup["projects"],
@@ -38,13 +35,12 @@ export function portfolioProjectsCsv(
 ): string {
   const headers = [
     "Project", "Site", "Gallery", "Type", "Next Gate", "Gate Due",
-    "Opening Date", "Budget", "Committed", "Spent", "Remaining", "Health"
+    "Opening Date", "Budget", "Committed", "Spent", "Remaining"
   ];
   const rows = projects.map((v) => {
     const p = v.project;
     const b = v.budget;
     const cg = v.programme.currentGate;
-    const health = worstHealth(v.schedule, b.health) as keyof typeof HEALTH_LABEL;
     return [
       p.name,
       lookups.siteOf(p.galleryId),
@@ -56,8 +52,7 @@ export function portfolioProjectsCsv(
       b.budget,
       b.committed,
       b.spent,
-      b.remaining,
-      HEALTH_LABEL[health] ?? health
+      b.remaining
     ];
   });
   return buildCsv(headers, rows);

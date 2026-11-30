@@ -137,10 +137,12 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     // Open Portfolio via top tab.
     await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
-    const capacityPanel = page.getByRole("region", { name: "Assignments" });
-    await capacityPanel.waitFor({ state: "visible", timeout: 10000 });
+    const projectsPanel = page.getByRole("region", { name: "Projects" });
+    await projectsPanel.waitFor({ state: "visible", timeout: 10000 });
     check((await page.locator("main").innerText()).length > 200, "portfolio screen renders its rollups");
-    check(await capacityPanel.isVisible(), "Portfolio overview renders Assignments chart");
+    check((await page.getByRole("region", { name: "Assignments" }).count()) === 0, "Portfolio overview has no Assignments section");
+    check((await page.getByRole("columnheader", { name: /Health/i }).count()) === 0, "Portfolio Projects table has no Health column");
+    await shot(page, "portfolio-1440");
 
     // 4b. CSV export on Portfolio produces a non-empty download.
     const [download] = await Promise.all([
@@ -151,20 +153,6 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     const csvText = csvPath ? readFileSync(csvPath, "utf8") : "";
     check(download.suggestedFilename().endsWith(".csv") && csvText.includes("Project,Site,Gallery"),
       `portfolio CSV export downloads non-empty CSV (${download.suggestedFilename()})`);
-
-    // 4c. Team capacity row expands to show a person's actionable open assignments, and clicking one opens its Inspector drawer over Portfolio.
-    const firstCapRow = capacityPanel.locator(".gp-cap-row").first();
-    await firstCapRow.click();
-    check((await capacityPanel.locator(".gp-cap-detail").count()) === 1, "clicking a Team capacity row expands that person's workload");
-    check((await capacityPanel.locator(".gp-cap-open").count()) > 0, "expanded Team capacity row shows single-row inspect affordance");
-    await capacityPanel.locator("button.gp-cap-work").first().click();
-    const capDrawer = page.getByRole("dialog").first();
-    await capDrawer.waitFor({ state: "visible", timeout: 10000 });
-    await page.waitForTimeout(260);
-    await shot(page, "portfolio-inspector-1440");
-    check(page.url().includes("#/portfolio"), "clicking a workload item inspects it in a drawer without leaving Portfolio");
-    await capDrawer.getByRole("button", { name: "Close", exact: true }).click();
-    await capDrawer.waitFor({ state: "hidden", timeout: 5000 });
 
     // 4e. Mobile 390px: Portfolio & Team capacity stay inside viewport without page-level horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });

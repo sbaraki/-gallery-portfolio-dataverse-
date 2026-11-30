@@ -1194,20 +1194,16 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-table-flat .gp-col-l { width: 170px; }
 .gp-table-flat .gp-col-m { width: 76px; }
 .gp-table-flat .gp-col-s { width: 88px; }
-.gp-table-flat .gp-col-gate { width: 230px; } /* room for the gate's name and when, unclipped */
+.gp-table-flat .gp-col-gate { width: 340px; } /* room for the gate's name and when, unclipped */
 .gp-table-flat.gp-table-proj { table-layout: auto; }
-.gp-table-flat.gp-table-proj th:first-child { min-width: 210px; }
-.gp-table-flat.gp-table-proj .gp-col-gate { min-width: 230px; }
+.gp-table-flat.gp-table-proj th:first-child { min-width: 220px; }
+.gp-table-flat.gp-table-proj .gp-col-gate { min-width: 340px; width: 38%; }
 .gp-proj-stage { display: flex; flex-direction: column; gap: 2px; }
 .gp-proj-stage .gp-gatecell-name { font-weight: 500; color: var(--gp-text); white-space: nowrap; }
-.gp-table-flat.gp-table-proj .gp-col-spend { min-width: 220px; width: 250px; }
-.gp-table-flat.gp-table-proj .gp-col-health { min-width: 165px; }
+.gp-table-flat.gp-table-proj .gp-col-spend { min-width: 240px; width: 280px; }
 .gp-table-flat.gp-table-proj .fui-TableCell { height: auto; padding-block: 10px; white-space: normal; }
-.gp-proj-row.is-health-off > td { background: color-mix(in srgb, var(--gp-bad) 4.5%, var(--gp-surface)); }
-.gp-proj-row.is-health-off > td:first-child { box-shadow: inset 3px 0 0 var(--gp-bad); }
-.gp-proj-row.is-health-risk > td { background: color-mix(in srgb, var(--gp-warn) 4%, var(--gp-surface)); }
-.gp-proj-row.is-health-risk > td:first-child { box-shadow: inset 3px 0 0 var(--gp-warn-strong); }
-.gp-proj-row.is-health-done > td { background: color-mix(in srgb, var(--gp-canvas) 65%, var(--gp-surface)); }
+.gp-shell-page > .gp-page.gp-page-portfolio { flex: 1 0 auto; }
+.gp-proj-panel { flex: 1; display: flex; flex-direction: column; }
 .gp-proj-spend { display: flex; flex-direction: column; gap: 4px; min-width: 190px; }
 .gp-proj-spendtop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .gp-proj-spendsub { font-size: 11px; line-height: 14px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }

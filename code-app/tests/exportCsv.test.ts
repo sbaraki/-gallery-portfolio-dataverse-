@@ -46,7 +46,7 @@ test("portfolioProjectsCsv: headers and fiscal-year scope alignment", () => {
   );
   assert.ok(csv.startsWith("\uFEFF"));
   const lines = csv.slice(1).trim().split("\r\n");
-  assert.equal(lines[0], "Project,Site,Gallery,Type,Next Gate,Gate Due,Opening Date,Budget,Committed,Spent,Remaining,Health");
+  assert.equal(lines[0], "Project,Site,Gallery,Type,Next Gate,Gate Due,Opening Date,Budget,Committed,Spent,Remaining");
   assert.equal(lines.length, r.projects.length + 1, "one row per project in scope plus header");
 });
 

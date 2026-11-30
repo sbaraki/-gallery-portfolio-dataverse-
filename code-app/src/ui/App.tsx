@@ -123,7 +123,7 @@ export function App({ source }: { source: Source }) {
   // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings) once access resolves.
   useEffect(() => {
     if (!accessLoaded || role !== "member") return;
-    if (route.view === "portfolio") go({ view: "roadmap", ...(route.tab === "assignments" ? { work: true } : {}), select: route.select, filter: route.filter });
+    if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap", select: route.select });
   }, [accessLoaded, role, route, go]);
 
@@ -346,7 +346,7 @@ export function App({ source }: { source: Source }) {
       {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
       <main className="gp-body">
         <RoadmapScreen ctx={ctx} route={route} active={(role !== "admin" || route.view === "roadmap") && !projectOpen} />
-        {role === "admin" && route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} tab={route.tab ?? "overview"} assignView={route.assignView} mine={route.mine} />}
+        {role === "admin" && route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} />}
         {role === "admin" && route.view === "settings" && !projectOpen && <SetupScreen ctx={ctx} />}
         {projectOpen && (
           <ErrorBoundary scope="app" resetKey={`project:${projectOpen.id}`} recoverLabel="Back to roadmap" onRecover={() => open(undefined)}>

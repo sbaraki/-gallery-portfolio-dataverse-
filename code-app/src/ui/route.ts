@@ -17,9 +17,6 @@ const FILTER_KEYS = ["site", "gallery", "project"] as const;
 export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
 const TABS: ProjectTab[] = ["plan", "raid", "spending", "team"];
 export type PeekFocus = "spending" | "raid";
-export type PortfolioTab = "overview" | "assignments";
-export type AssignmentsView = "needs-approval" | "raid-alerts";
-const ASSIGNMENTS_VIEWS: AssignmentsView[] = ["needs-approval", "raid-alerts"];
 
 export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
@@ -33,7 +30,7 @@ export type Open =
 
 export type Route =
   | { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter }
-  | { view: "portfolio"; tab?: PortfolioTab; assignView?: AssignmentsView; mine?: boolean; select?: Open; filter?: RouteFilter }
+  | { view: "portfolio"; select?: Open; filter?: RouteFilter }
   | { view: "settings"; select?: Open };
 
 export function parseRoute(hash: string): Route {
@@ -59,13 +56,6 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "portfolio") {
     const r: Route = { view: "portfolio" };
-    if (parts[1] === "assignments") {
-      r.tab = "assignments";
-      const q = new URLSearchParams(query);
-      const view = q.get("view");
-      if (ASSIGNMENTS_VIEWS.includes(view as AssignmentsView)) r.assignView = view as AssignmentsView;
-      if (q.get("mine") === "1") r.mine = true;
-    }
     if (filter) r.filter = filter;
     if (select) r.select = select;
     return r;
@@ -87,13 +77,9 @@ export function formatRoute(r: Route): string {
   }
   const q = filterQuery(r.filter);
   if (r.view === "roadmap" && r.work) q.set("work", "1");
-  if (r.view === "portfolio" && r.tab === "assignments") {
-    if (r.assignView) q.set("view", r.assignView);
-    if (r.mine) q.set("mine", "1");
-  }
   appendOpen(q, r.select);
   const qs = q.toString();
-  const path = r.view === "portfolio" ? (r.tab === "assignments" ? "#/portfolio/assignments" : "#/portfolio") : "#/";
+  const path = r.view === "portfolio" ? "#/portfolio" : "#/";
   return qs ? `${path}?${qs}` : path;
 }
 
@@ -214,8 +200,6 @@ export function routeFromQuery(query: string): Route | undefined {
   const work = q.get("work") === "1" || view === "my-work";
   if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
   if (work) return { view: "roadmap", work: true };
-  if (view === "assignments") return { view: "portfolio", tab: "assignments" };
-  if (ASSIGNMENTS_VIEWS.includes(view as AssignmentsView)) return { view: "portfolio", tab: "assignments", assignView: view as AssignmentsView };
   if (view === "portfolio") return { view: "portfolio" };
   return undefined;
 }
