@@ -19,6 +19,7 @@ import { GateForm } from "./setupForms.tsx";
 /** Gentle two-note chime when the final deliverable on a gate is completed. */
 function playToneSequence(freqs: number[], step = 0.09, gainPeak = 0.055) {
   try {
+    if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     const ctx = new AC();

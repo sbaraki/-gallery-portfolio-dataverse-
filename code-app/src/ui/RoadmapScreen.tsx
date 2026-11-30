@@ -22,7 +22,7 @@ import { scrollBehavior } from "./keys.ts";
 import type { Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
-import { MyWorkSidebar, useMyAssignments } from "./MyWorkSidebar.tsx";
+import { MyWorkSidebar, useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
@@ -63,6 +63,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     if (!next && route.view === "roadmap" && route.work) ctx.go({ ...route, work: undefined });
   }, [ctx, route]);
   const myWork = useMyAssignments(ctx);
+  const memberAutoFiltered = useRef(false);
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
@@ -157,7 +158,19 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     const shown = new Set(filterPortfolio(data, filter, { me: ctx.me, today }).projects.map((p) => p.id));
     return model.programmes.filter((p) => shown.has(p.project.id));
   }, [model, filter, data, ctx.me, today]);
+  const shownProjectIds = useMemo(() => new Set(shownProgrammes.map((p) => p.project.id)), [shownProgrammes]);
+  const adminQueue = useAdminQueue(ctx, shownProjectIds);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
+
+  // Member landing: if a member has 0 open tasks in My Work, auto-filter the roadmap to their projects once.
+  useEffect(() => {
+    if (ctx.role !== "member") { memberAutoFiltered.current = false; return; }
+    if (memberAutoFiltered.current || !myWork.me) return;
+    memberAutoFiltered.current = true;
+    if (myWork.counts.todo === 0 && myCount > 0 && !isFiltered(filter)) {
+      setFilter({ mine: true });
+    }
+  }, [ctx.role, myWork.me, myWork.counts.todo, myCount, filter, setFilter]);
 
   const scrolled = useRef(false);
   useEffect(() => {
@@ -208,9 +221,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
 
   // What the timeline highlights: the record open over it, or what "Show on roadmap" pointed at (until the next click).
   const opened: Selection = route.view === "roadmap" && route.select
-    ? (route.select.type === "project-peek"
-      ? { type: "project-peek", id: route.select.id, focus: route.select.focus }
-      : { type: route.select.type, id: route.select.id })
+    ? { type: route.select.type, id: route.select.id }
     : undefined;
   const [spot, setSpot] = useState<Selection>();
   useEffect(() => {
@@ -287,11 +298,13 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
           )}
           {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view popover. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
-            <Tooltip content={workOpen ? "Hide My Work sidebar" : "Show My Work sidebar"} relationship="description">
+            <Tooltip content={workOpen ? (canEdit ? "Hide My Work & Queue sidebar" : "Hide My Work sidebar") : (canEdit ? "Show My Work & Queue sidebar" : "Show My Work sidebar")} relationship="description">
               <Button appearance={workOpen ? "primary" : "subtle"} size="small" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workOpen} onClick={() => toggleWork(!workOpen)}>
-                My Work{myWork.counts.todo > 0 && (
-                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 ? " is-bad" : "")}>{myWork.counts.todo}</span>
+                My Work{(myWork.counts.todo + adminQueue.total) > 0 && (
+                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 ? " is-bad" : "")}>
+                    {myWork.counts.todo + adminQueue.total}
+                  </span>
                 )}
               </Button>
             </Tooltip>
@@ -404,7 +417,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
-        {workOpen && <MyWorkSidebar ctx={ctx} onClose={() => toggleWork(false)} />}
+        {workOpen && <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />}
       </div>
     </div>
   );
@@ -412,7 +425,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
 
 /** The project a highlighted record belongs to (none for a gallery). */
 function projectOf(data: Ctx["data"], s: NonNullable<Selection>): string | undefined {
-  return s.type === "project" || s.type === "project-peek" ? s.id : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
+  return s.type === "project" ? s.id : s.type === "phase" ? data.phases.find((p) => p.id === s.id)?.projectId
     : s.type === "gate" ? data.gates.find((g) => g.id === s.id)?.projectId : undefined;
 }
 

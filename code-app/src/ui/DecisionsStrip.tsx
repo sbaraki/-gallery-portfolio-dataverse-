@@ -1,6 +1,6 @@
 /** Roadmap upcoming gates strip: stays expandable in place above the timeline. */
 import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fmtDay } from "../domain/dates.ts";
 import { splitGalleryName } from "../domain/roadmap.ts";
 import { gateTiming, gateUnlocks, type GateAgendaItem } from "../domain/stageGate.ts";
@@ -20,6 +20,20 @@ export function DecisionsStrip({
   onSelect(s: Selection): void;
 }) {
   const listId = useId();
+  const railRef = useRef<HTMLOListElement>(null);
+  const [fadeRight, setFadeRight] = useState(false);
+
+  useEffect(() => {
+    const el = railRef.current;
+    if (!el) { setFadeRight(false); return; }
+    const check = () => setFadeRight(el.scrollWidth - el.clientWidth - el.scrollLeft > 4);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : undefined;
+    ro?.observe(el);
+    return () => { el.removeEventListener("scroll", check); ro?.disconnect(); };
+  }, [items.length, collapsed]);
+
   if (!items.length) return null;
 
   const isSel = (id: string) => selection?.type === "gate" && selection.id === id;
@@ -46,7 +60,7 @@ export function DecisionsStrip({
       )}
 
       {items.length > 0 && (collapsed ? (
-        <ol className="gp-strip-chips" id={listId}>
+        <ol ref={railRef} className={"gp-strip-chips" + (fadeRight ? " has-fade-right" : "")} id={listId}>
           {items.map(({ project, plan, programme }) => {
             const g = plan.gate!;
             const a = plan.assessment!;
@@ -64,7 +78,7 @@ export function DecisionsStrip({
           })}
         </ol>
       ) : (
-        <ol className="gp-strip-list" id={listId}>
+        <ol ref={railRef} className={"gp-strip-list" + (fadeRight ? " has-fade-right" : "")} id={listId}>
           {items.map(({ project, plan, programme }) => {
             const g = plan.gate!;
             const a = plan.assessment!;

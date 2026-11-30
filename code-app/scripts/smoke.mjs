@@ -56,24 +56,22 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
     await shot(page, "roadmap-1440");
 
-    // 1b. Project Inspector on Roadmap: clicking a project row opens InspectorDrawer over the visible Roadmap, then escalates.
+    // 1b. Clicking a project row on the Roadmap opens ProjectWorkspace directly, and ← Roadmap returns cleanly.
     await page.locator(".gp-row-project .gp-namebtn").first().click();
-    const peekDialog = page.getByRole("dialog").first();
-    await peekDialog.waitFor({ state: "visible", timeout: 10000 });
-    await page.waitForTimeout(350);
-    check(await page.locator(".gp-tl[role=grid]").isVisible(), "roadmap grid remains visible behind ProjectInspector");
-    check(await peekDialog.getByRole("button", { name: "Open full workspace" }).isVisible(), "ProjectInspector offers Open full workspace");
-    await shot(page, "project-inspector-1440");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await shot(page, "project-inspector-390");
-    await page.setViewportSize({ width: 1440, height: 900 });
-    // 1c. The inspector's Team tab renders the shared member rows (TeamMembers), as the workspace's Team tab does.
-    await peekDialog.getByRole("tab", { name: /^Team/ }).click();
-    await peekDialog.locator(".gp-peek-teamrow").first().waitFor({ state: "visible", timeout: 10000 });
-    check((await peekDialog.locator(".gp-peek-teamrow").count()) > 0, "inspector Team tab renders the shared member rows");
-    await peekDialog.getByRole("button", { name: "Open full workspace" }).click();
     await page.getByRole("navigation", { name: "Breadcrumb" }).waitFor({ timeout: 15000 });
-    check(await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible(), "Open full workspace escalates to ProjectWorkspace");
+    check(await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible(), "clicking a project row opens ProjectWorkspace");
+    await page.getByRole("button", { name: "Roadmap" }).first().click();
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 10000 });
+    check(await page.locator(".gp-tl[role=grid]").isVisible(), "← Roadmap returns seamlessly to the Roadmap grid");
+
+    // 1c. Admin Roadmap sidebar switches cleanly between My Work and Queue (Approvals / RAID alerts).
+    const myWorkBtn = page.getByRole("button", { name: /^My Work/ });
+    if ((await myWorkBtn.getAttribute("aria-pressed")) !== "true") await myWorkBtn.click();
+    const queueBtn = page.getByRole("button", { name: /^Queue/ });
+    await queueBtn.waitFor({ state: "visible", timeout: 10000 });
+    await queueBtn.click();
+    check(await page.getByRole("tab", { name: /^Approvals/ }).isVisible(), "admin Roadmap sidebar Queue shows Approvals tab");
+    check(await page.getByRole("tab", { name: /^RAID alerts/ }).isVisible(), "admin Roadmap sidebar Queue shows RAID alerts tab");
 
     // 2. A project opens from a deep link: full-page workspace with breadcrumb and tabs (no modal-ception).
     await page.goto(`${BASE}/?project=prj-408`, { waitUntil: "networkidle" });
@@ -198,11 +196,14 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "member view shows only Roadmap tab (hides Portfolio and Settings)");
     check(await page.getByText(/Member · \d+ project/).isVisible(), "member view renders accurate assigned project scope indicator");
-    const memberPill = page.getByRole("button", { name: "Show my projects on the roadmap" });
-    await memberPill.click();
+    // Member with 0 open tasks auto-filters to My projects on landing, and can toggle it off.
     const mineChip = page.getByRole("button", { name: "Remove filter: My projects" });
     await mineChip.waitFor({ state: "visible", timeout: 10000 });
-    check(page.url().includes("f.mine=1"), "member pill shows the roadmap filtered to their projects");
+    check(page.url().includes("f.mine=1"), "member with 0 tasks lands with My projects filter active");
+    const memberPill = page.getByRole("button", { name: "Show my projects on the roadmap" });
+    await memberPill.click();
+    await mineChip.waitFor({ state: "hidden", timeout: 5000 });
+    check(!page.url().includes("f.mine=1"), "member pill toggles My projects filter off cleanly");
     check((await page.getByRole("button", { name: "New project" }).count()) === 0, "member view hides New project button");
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "roadmap-390");

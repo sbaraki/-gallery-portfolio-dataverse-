@@ -82,7 +82,7 @@ function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfo
   if (kind === "raid") {
     return {
       kind, name, project: project(row.projectId), partOf: RAID_TYPE_LABEL[row.type as number], due: row.due as ISODay | undefined,
-      open: routeHash({ peek: String(row.projectId ?? ""), focus: "raid" })
+      open: routeHash({ project: String(row.projectId ?? ""), tab: "raid", item: id })
     };
   }
   return {

@@ -13,7 +13,7 @@ import { gateTitle, keyDateClass } from "./bits.tsx";
 import { useGlide } from "./glide.ts";
 import { scrollBehavior } from "./keys.ts";
 
-export type Selection = { type: "gate" | "phase" | "gallery" | "project" | "project-peek"; id: string; focus?: "spending" | "raid" } | undefined;
+export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
 
 /** Live cascade preview computed while dragging a phase or gate before committing. */
 export interface DragPreview {
@@ -195,7 +195,7 @@ interface Props {
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
 /** Consolidated high-density row heights that still preserve milestone labels and gate details (keep in step with styles.css). */
-const ROW_H: Record<Row["kind"], number> = { location: 28, phase: 38, run: 32, milestone: 28, project: 40 };
+const ROW_H: Record<Row["kind"], number> = { location: 24, phase: 32, run: 28, milestone: 24, project: 34 };
 const rowHeight = (r: Row) => ROW_H[r.kind];
 
 export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
@@ -353,7 +353,7 @@ function rowSelection(r: Row, s: Selection): Selection {
   if (!s) return undefined;
   switch (r.kind) {
     case "phase": return (s.type === "phase" && s.id === r.plan.phase.id) || (s.type === "gate" && s.id === r.plan.gate?.id) ? s : undefined;
-    case "project": return ((s.type === "project" || s.type === "project-peek") && s.id === r.programme.project.id)
+    case "project": return (s.type === "project" && s.id === r.programme.project.id)
       || (s.type === "gate" && r.programme.phases.some((pl) => pl.gate?.id === s.id)) ? s : undefined;
     default: return undefined;
   }
@@ -528,7 +528,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
           </div>
           <div className="gp-chart" role="gridcell">
             <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x }}
-              onClick={() => onSelect({ type: "project-peek", id: project.id })}
+              onClick={() => onSelect({ type: "project", id: project.id })}
               onKeyDown={api ? (e) => {
                 const step = timelineKeyStep(e);
                 if (!step || step.mode !== "move") return;
@@ -550,7 +550,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
     case "project": {
       const p = row.programme;
       const pr = p.project;
-      const sel = (selection?.type === "project" || selection?.type === "project-peek") && selection.id === pr.id;
+      const sel = selection?.type === "project" && selection.id === pr.id;
       const galCls = row.sharedGallery ? ` is-gal-group-${row.sharedGallery}` : "";
       return (
         <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + galCls} style={style} {...aria}>
@@ -561,7 +561,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </button>
             <div className="gp-project-cell-body">
               {/* Name, with its gallery quiet at the right. */}
-              <button className="gp-namebtn" onClick={() => onSelect({ type: "project-peek", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
+              <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
                 <span className="gp-gal-line">
                   <span className="gp-gal-name">{pr.name}</span>
                   <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
@@ -618,12 +618,12 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
           date={fmtDay(gateMarkDay(pl)!, true)} extra={gateAssignees(pl)} />
       ))}
       {pr.opening && (
-        <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project-peek", id: pr.id })}
+        <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={() => onSelect({ type: "project", id: pr.id })}
           title={`Opens ${fmtDay(pr.opening)}`}
           aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
       )}
       {pr.closing && !permanent && pr.closing >= pr.opening! && (
-        <button className="gp-mile is-close" data-glide={"lc:" + pr.id} style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project-peek", id: pr.id })}
+        <button className="gp-mile is-close" data-glide={"lc:" + pr.id} style={{ left: scale.x(pr.closing) }} onClick={() => onSelect({ type: "project", id: pr.id })}
           title={`Closes ${fmtDay(pr.closing)}`} aria-label={`Last public day ${fmtDay(pr.closing)}`} />
       )}
     </div>

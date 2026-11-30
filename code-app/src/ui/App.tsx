@@ -43,6 +43,7 @@ export function App({ source }: { source: Source }) {
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
   // security roles; it is never the boundary itself.
   const [role, setRole] = useState<Role>("member");
+  const [accessLoaded, setAccessLoaded] = useState(false);
   const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
   const [users, setUsers] = useState<User[]>([]);
@@ -91,16 +92,16 @@ export function App({ source }: { source: Source }) {
     source.user().then(setUser).catch(() => undefined);
     source.users().then(setUsers).catch(() => undefined);
     source.access().then((a) => {
-      setRole(a.role); setMe(a.me);
-    }).catch(() => undefined);
+      setRole(a.role); setMe(a.me); setAccessLoaded(true);
+    }).catch(() => { setAccessLoaded(true); });
   }, [source]);
 
-  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings).
+  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings) once access resolves.
   useEffect(() => {
-    if (role !== "member") return;
+    if (!accessLoaded || role !== "member") return;
     if (route.view === "portfolio") go({ view: "roadmap", ...(route.tab === "assignments" ? { work: true } : {}), select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap" });
-  }, [role, route, go]);
+  }, [accessLoaded, role, route, go]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
     dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);

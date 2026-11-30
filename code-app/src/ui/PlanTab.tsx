@@ -8,8 +8,8 @@ import {
   Add16Regular, Add20Regular, CheckmarkCircle16Filled, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { Fragment, useCallback, useMemo, useState } from "react";
-import { ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
-import { fmtDay, fmtRange, workdaysBetween } from "../domain/dates.ts";
+import { PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { fmtDay, fmtRange, workdaysBetween, daysBetween } from "../domain/dates.ts";
 import {
   addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
   removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline, subPhaseOf
@@ -215,6 +215,38 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
     label: (d) => `${d.name.trim() || "Phase"} updated`
   });
 
+  // Live pre-save consequence summary when editing phase/gate dates inline (mirrors Roadmap drag preview).
+  const editPreview = useMemo(() => {
+    if (!grid.edit?.row || !grid.out?.ok || !grid.out.patches.length) return undefined;
+    const editedId = grid.edit.row.id;
+    const phasePatch = new Map<string, { start?: ISODay; end?: ISODay }>();
+    const gatePatch = new Map<string, { due?: ISODay }>();
+    for (const pt of grid.out.patches) {
+      if (pt.collection === "phases") phasePatch.set(pt.id, pt.set as { start?: ISODay; end?: ISODay });
+      if (pt.collection === "gates") gatePatch.set(pt.id, pt.set as { due?: ISODay });
+    }
+    if (!phasePatch.size && !gatePatch.size) return undefined;
+    let pushed = 0;
+    for (const id of phasePatch.keys()) if (id !== editedId) pushed++;
+    let ready: ISODay | undefined;
+    for (const pl of programme.phases) {
+      if (pl.phase.type === PhaseType.Deinstall) continue;
+      const g = pl.gate;
+      const gDue = g ? (gatePatch.get(g.id)?.due ?? g.due) : undefined;
+      const pEnd = phasePatch.get(pl.phase.id)?.end ?? pl.phase.end;
+      const cand = (g && !pl.assessment?.open ? gDue : undefined) ?? pEnd;
+      if (cand && (!ready || cand > ready)) ready = cand;
+    }
+    const opening = programme.project.opening;
+    const slip = opening && ready && ready > opening ? daysBetween(opening, ready) : 0;
+    if (pushed === 0 && slip === 0) return undefined;
+    const parts: string[] = [];
+    if (pushed > 0) parts.push(`Pushes ${pushed} later ${pushed === 1 ? "phase" : "phases"}`);
+    if (slip > 0) parts.push(`Opening +${slip}d late (ready ${fmtDay(ready!, true)})`);
+    else if (opening) parts.push("Opening on track");
+    return { text: parts.join(" · "), risk: slip > 0 };
+  }, [grid.edit?.row, grid.out, programme]);
+
   return (
     <div className="gp-lg-wrap">
       <Table size="small" aria-label="Phase schedule grid" className="gp-table gp-lg-table">
@@ -397,6 +429,15 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
               </Fragment>
             );
           })()}
+          {editPreview && !grid.reason && (
+            <TableRow className="gp-plan-preview-row">
+              <TableCell colSpan={8}>
+                <div className={"gp-plan-preview" + (editPreview.risk ? " is-risk" : "")} role="status" aria-live="polite">
+                  {editPreview.text} — press Enter to save or Esc to cancel.
+                </div>
+              </TableCell>
+            </TableRow>
+          )}
           <LiveNoteRow reason={grid.reason} colSpan={8} noteRef={grid.noteRef} />
         </TableBody>
       </Table>

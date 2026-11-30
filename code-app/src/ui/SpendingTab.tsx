@@ -40,7 +40,7 @@ export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
   const st = stageOf(e);
   const stale = st === "witheo" && isStale(e, today);
   const base = st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
-    : st === "witheo" ? (e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : " ")
+    : st === "witheo" ? (e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : "Awaiting EO reply")
     : e.decisionDate ? fmtDay(e.decisionDate, true) : " ";
   const note = [base.trim() ? base : undefined,
     stale ? `waiting ${waitingDays(e, today)} days` : undefined].filter(Boolean).join(" \u00b7 ");
@@ -191,9 +191,14 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                   <TableCell className="gp-num">
                     {money(e.amount ?? 0, true)}
                     {st === "approved" && (
-                      <Tooltip relationship="description" content={`${money(spent, true)} spent`}>
-                        <span><BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent, true)} of ${money(e.amount ?? 0, true)} spent`} pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
-                      </Tooltip>
+                      <>
+                        <Tooltip relationship="description" content={`${money(spent, true)} spent`}>
+                          <span><BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent, true)} of ${money(e.amount ?? 0, true)} spent`} pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
+                        </Tooltip>
+                        <span className={"gp-spend-spent" + (over ? " is-over" : "")}>
+                          {money(spent, true)} spent{over ? ` · ${money(spent - (e.amount ?? 0), true)} over` : ""}
+                        </span>
+                      </>
                     )}
                   </TableCell>
                   <TableCell>
@@ -268,8 +273,10 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
   }, [d.kind, e.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (d.kind === "draft") {
     const from = preview ? `${preview.from.name}${preview.from.email ? ` <${preview.from.email}>` : ""}` : ctx.user ?? "You";
+    const eoAddr = eoEmailOf(ctx);
     return (
-      <DraftEoDialog expense={e} eo={eoEmailOf(ctx) ? `${eoNameOf(ctx)} <${eoEmailOf(ctx)}>` : "Set the EO's address in Settings first"}
+      <DraftEoDialog expense={e} eo={eoAddr ? `${eoNameOf(ctx)} <${eoAddr}>` : ""} eoMissing={!eoAddr}
+        onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.go({ view: "settings" }); } : undefined}
         from={from} subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
         onCancel={onClose} onDraft={(note) => draftEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />
     );

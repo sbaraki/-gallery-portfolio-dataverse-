@@ -48,14 +48,11 @@ test("route: assignments ?mine=1 round-trips through the link", () => {
   assert.deepEqual(parseRoute(formatRoute(mine)), mine);
 });
 
-test("route: project-peek round-trips with optional focus", () => {
-  const plain = { view: "roadmap" as const, select: { type: "project-peek" as const, id: "p1" } };
-  assert.equal(formatRoute(plain), "#/?peek=p1");
-  assert.deepEqual(parseRoute(formatRoute(plain)), plain);
-  const focused = { view: "roadmap" as const, select: { type: "project-peek" as const, id: "p1", focus: "spending" as const } };
-  assert.equal(formatRoute(focused), "#/?peek=p1&focus=spending");
-  assert.deepEqual(parseRoute(formatRoute(focused)), focused);
-  assert.deepEqual(parseRoute("#/?peek=p1&focus=unknown"), plain);
+test("route: legacy peek links resolve directly to the full-page project workspace", () => {
+  assert.deepEqual(parseRoute("#/?peek=p1"), { view: "roadmap", select: { type: "project", id: "p1" } });
+  assert.deepEqual(parseRoute("#/?peek=p1&focus=spending"), { view: "roadmap", select: { type: "project", id: "p1", tab: "spending" } });
+  assert.deepEqual(parseRoute("#/?peek=p1&focus=raid"), { view: "roadmap", select: { type: "project", id: "p1", tab: "raid" } });
+  assert.deepEqual(parseRoute("#/?peek=p1&focus=unknown"), { view: "roadmap", select: { type: "project", id: "p1" } });
 });
 
 test("route: triage filter flags f.mine and f.attention round-trip", () => {

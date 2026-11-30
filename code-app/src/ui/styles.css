@@ -172,7 +172,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-strip-toggle:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-strip-toggle svg { color: var(--gp-muted); flex: none; }
 /* The title line also carries the roadmap's tools on a laptop (RoadmapScreen), right-aligned. */
-.gp-strip-head { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 8px; }
+.gp-strip-head { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 5px; }
 .gp-strip-head .gp-strip-title { margin: 0; }
 .gp-strip-head.is-bare { justify-content: flex-end; margin-bottom: 0; }
 .gp-strip .gp-roadmap-tools, .gp-strip-head .gp-roadmap-tools { margin-left: auto; flex: none; flex-wrap: nowrap; }
@@ -224,12 +224,16 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-filter-opt .gp-muted { font-size: 11px; }
 .gp-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* position: relative keeps the cards' screen-reader-only text inside the scroller; unanchored, it widened a phone's page. */
-.gp-strip-list { list-style: none; margin: 0 -2px; padding: 2px 2px 6px; scrollbar-width: thin; display: flex; gap: 10px; overflow-x: auto; position: relative; }
+.gp-strip-list { list-style: none; margin: 0 -2px; padding: 2px 2px 4px; scrollbar-width: thin; display: flex; gap: 8px; overflow-x: auto; position: relative; }
+.gp-strip-list.has-fade-right, .gp-strip-chips.has-fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
 /* Cards share the strip: at least 268px, growing to 380px so the gate name in the head isn't cut short. */
 .gp-strip-list li { display: flex; flex: 1 0 268px; max-width: 380px; }
 .gp-card {
-  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 5px; flex: 1;
-  min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--gp-surface);
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 3px; flex: 1;
+  min-width: 0; padding: 7px 10px; border-radius: 10px; background: var(--gp-surface);
   border: 1px solid var(--gp-line-soft); box-shadow: var(--gp-shadow-card); overflow: hidden;
   transition: border-color 140ms, background-color 140ms, box-shadow 140ms, transform 140ms;
 }
@@ -414,8 +418,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gal-sub-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-gal-line { display: flex; align-items: baseline; width: 100%; min-width: 0; }
 .gp-gal-where { overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; font-size: 11.5px; }
-.gp-gal-name { font-weight: 600; font-size: 13px; line-height: 17px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-gal-sub { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 15px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
+.gp-gal-name { font-weight: 600; font-size: 13px; line-height: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-gal-sub { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 13px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
 .gp-gal-sub > .gp-gatemark { flex: none; }
 /* The line keeps to the outline column (the name button aligns its lines to the start, so cap it) and ends in an ellipsis. */
 .gp-row-project .gp-gal-sub { max-width: 100%; }
@@ -438,10 +442,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-run-swatch { width: 14px; height: 10px; border-radius: 5px; background: var(--gp-run); flex: none; display: inline-block; }
 /* lane (gallery summary) */
 .gp-lane { position: absolute; inset: 0; }
-.gp-lane .gp-seg { position: absolute; top: 23px; height: 8px; border-radius: 4px; }
+.gp-lane .gp-seg { position: absolute; top: 19px; height: 7px; border-radius: 3.5px; }
 /* The run is drawn like its expanded row, tall enough to carry the project's name. */
 /* Solid, a full pill and in its own violet: the public run reads as the outcome, not as one more phase. */
-.gp-lane .gp-seg.gp-seg-run { top: 17px; height: 20px; border-radius: 10px; box-sizing: border-box; display: flex; align-items: center;
+.gp-lane .gp-seg.gp-seg-run { top: 13px; height: 18px; border-radius: 9px; box-sizing: border-box; display: flex; align-items: center;
   background: var(--gp-run); color: var(--gp-on-solid); box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 50%, transparent); }
 /* Key milestones on the summary lane: diamond at the public opening, hollow at the closing. */
 /* Textbook hit areas: ±6px beyond the mark, bounded so neighbours don't overlap.
@@ -449,18 +453,18 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-mile::after, .gp-gatebtn::after { content: ""; position: absolute; inset: -7px -4px; }
 .gp-mile::after { inset: -8px -5px; }
 .gp-mile {
-  all: unset; cursor: pointer; position: absolute; top: 22px; width: 10px; height: 10px;
+  all: unset; cursor: pointer; position: absolute; top: 17px; width: 10px; height: 10px;
   transform: translateX(-50%) rotate(45deg); background: var(--gp-run); border-radius: 1px;
   box-shadow: 0 0 0 1.5px var(--gp-surface); z-index: 2; box-sizing: border-box;
 }
 .gp-mile:hover { box-shadow: 0 0 0 2px var(--gp-run); }
-.gp-row-run .gp-mile { top: 10px; } /* centred in the 32px run row on the 20px pill */
+.gp-row-run .gp-mile { top: 7px; } /* centred in the 28px run row on the 18px pill */
 .gp-mile:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-mile.is-close { background: var(--gp-surface); box-shadow: 0 0 0 1.5px var(--gp-surface), inset 0 0 0 1.5px var(--gp-run); }
 
 /* phase bars */
 .gp-phasebar {
-  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; top: 4px; height: 14px; border-radius: 3.5px;
+  all: unset; box-sizing: border-box; cursor: pointer; position: absolute; top: 3px; height: 12px; border-radius: 3px;
   display: flex; align-items: center; justify-content: center; color: var(--gp-muted);
 }
 .gp-phasebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
@@ -481,14 +485,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) 60%, transparent); }
 :is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-late { background: var(--ph); box-shadow: 0 0 0 1px var(--gp-surface), 0 0 0 2.5px var(--gp-bad); }
 /* A held or overdue gate's outstanding time: from the day it was due to today, in the risk colour. */
-.gp-overrun.is-lane { top: 27px; }
-.gp-overrun.is-bar { top: 11px; }
+.gp-overrun.is-lane { top: 22px; }
+.gp-overrun.is-bar { top: 9px; }
 .gp-overrun { position: absolute; height: 2px; margin-top: -1px; background: var(--gp-bad); border-radius: 1px; pointer-events: none; }
 .gp-overrun::after { content: ""; position: absolute; right: -1px; top: -3px; width: 2px; height: 8px; background: var(--gp-bad); border-radius: 1px; }
-.gp-ghost { position: absolute; top: 4px; height: 14px; border-radius: 3.5px; border: 1.5px dashed var(--gp-muted); box-sizing: border-box; }
-.gp-baseline { position: absolute; top: 20px; height: 3px; border-radius: 2px; background: var(--gp-done); }
+.gp-ghost { position: absolute; top: 3px; height: 12px; border-radius: 3px; border: 1.5px dashed var(--gp-muted); box-sizing: border-box; }
+.gp-baseline { position: absolute; top: 17px; height: 3px; border-radius: 2px; background: var(--gp-done); }
 .gp-link {
-  position: absolute; top: -27px; height: 38px; box-sizing: border-box; pointer-events: none;
+  position: absolute; top: -23px; height: 32px; box-sizing: border-box; pointer-events: none;
   border-left: 1.5px dashed var(--gp-link); border-bottom: 1.5px dashed var(--gp-link); border-bottom-left-radius: 6px;
 }
 .gp-link::after { content: ""; position: absolute; right: -2px; bottom: -5px; border: 4px solid transparent; border-left: 6px solid var(--gp-link); border-right: 0; }
@@ -527,14 +531,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gatelabel em { font-style: normal; color: var(--gp-warn-strong); font-weight: 600; }
 .gp-gatelabel.is-overdue, .gp-gatelabel.is-hold, .gp-gatelabel.is-failed { color: var(--gp-bad); }
 .gp-gatelabel.is-passed, .gp-gatelabel.is-passed b { font-weight: 400; color: var(--gp-muted); }
-.gp-row-project .gp-gatelabel { top: 2px; transform: none; font-size: 11.5px; line-height: 14px; }
-.gp-row-project .gp-gatebtn { top: 27px; }
+.gp-row-project .gp-gatelabel { top: 1px; transform: none; font-size: 11.5px; line-height: 13px; }
+.gp-row-project .gp-gatebtn { top: 22px; }
 
 /* run + projects */
 /* The public run: taller than a phase bar, a solid violet pill with the name in white and a soft lift, so it is the
-   unmistakable end point of the plan (phases are flat 14px bars with square-ish ends). */
+   unmistakable end point of the plan (phases are flat 12px bars with square-ish ends). */
 .gp-run {
-  position: absolute; top: 5px; height: 20px; border-radius: 10px; background: var(--gp-run); box-sizing: border-box;
+  position: absolute; top: 3px; height: 18px; border-radius: 9px; background: var(--gp-run); box-sizing: border-box;
   color: var(--gp-on-solid); font-size: 11.5px; font-weight: 600; letter-spacing: .01em; display: flex; align-items: center; padding: 0 10px; overflow: hidden;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--gp-run) 50%, transparent);
 }
@@ -543,10 +547,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-run:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 /* Opening before the work is ready: the run's first days struck in red hatching (the locked bar's stripes, in the
    danger colour) up to the forecast ready date, the label tucked cleanly below the bar inside the row. */
-.gp-run-gap { position: absolute; top: 5px; height: 20px; border-radius: 10px 0 0 10px; z-index: 1; pointer-events: none;
+.gp-run-gap { position: absolute; top: 3px; height: 18px; border-radius: 9px 0 0 9px; z-index: 1; pointer-events: none;
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gp-bad) 55%, transparent) 0 2px, transparent 2px 6px), var(--gp-surface);
   box-shadow: inset 0 0 0 1.5px var(--gp-bad); }
-.gp-run-gap-label { position: absolute; top: calc(100% + 1px); left: 2px; font-size: 10.5px; line-height: 11px; font-weight: 600;
+.gp-run-gap-label { position: absolute; top: calc(100% + 1px); left: 2px; font-size: 11px; line-height: 13px; font-weight: 600;
   color: var(--gp-bad); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gp-empty { padding: 32px; color: var(--gp-muted); text-align: center; }
 /* The viewer's empty work list: an orientation (their projects, what shows up here), not a dead end. */
@@ -1086,14 +1090,14 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-ms-ro > .gp-ms-ro-done { color: var(--gp-ok); }
 @media (max-width: 720px) { .gp-plan-ms { margin-left: 0; } }
 /* A milestone on the timeline: a small circle on the phase bar (gates are diamonds); filled once done. */
-.gp-msmark { position: absolute; top: 11px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
+.gp-msmark { position: absolute; top: 9px; width: 8px; height: 8px; margin: -4px 0 0 -4px; padding: 0; border-radius: 50% !important; z-index: 2;
   background: var(--colorNeutralBackground1); border: 1.5px solid var(--colorNeutralForeground2); cursor: pointer; }
-/* Phase rows are all ROW_H.phase (38px, Timeline.tsx): a 12px milestone label lane at the top, and a 26px bar track
-   below it. The link from the previous gate reaches up from the bar's 11px center to the previous row's 23px center. */
-.gp-row-phase > .gp-chart { top: 12px; height: 26px; align-self: flex-start; }
-.gp-row-phase > .gp-cell { padding-top: 9px; } /* the name lines up with the bar, not the label lane */
-.gp-row-phase .gp-link { top: -27px; height: 38px; }
-.gp-row-phase .gp-gatebtn, .gp-row-phase .gp-gatelabel { top: 11px; }
+/* Phase rows are all ROW_H.phase (32px, Timeline.tsx): a 10px milestone label lane at the top, and a 22px bar track
+   below it. The link from the previous gate reaches up from the bar's 9px center to the previous row's center. */
+.gp-row-phase > .gp-chart { top: 10px; height: 22px; align-self: flex-start; }
+.gp-row-phase > .gp-cell { padding-top: 7px; } /* the name lines up with the bar, not the label lane */
+.gp-row-phase .gp-link { top: -23px; height: 32px; }
+.gp-row-phase .gp-gatebtn, .gp-row-phase .gp-gatelabel { top: 9px; }
 /* Its label sits in that lane like a callout: no stem, its first letter over the dot (or its last letter, when it
    reads leftwards to the dot), with a clear gap above the bar (wording fitted by milestoneLabels). */
 .gp-mslabel {
@@ -1102,7 +1106,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 }
 .gp-mslabel.is-start { margin-left: -7px; }
 .gp-mslabel.is-end { transform: translateX(calc(-100% + 7px)); }
-.gp-mslabel-text { padding: 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--gp-surface) 88%, transparent); }
+.gp-mslabel-text { padding: 0 4px; border-radius: 3px; background: color-mix(in srgb, var(--gp-surface) 95%, transparent); }
 .gp-mslabel b { font-weight: 600; color: var(--gp-text); }
 .gp-mslabel.is-done, .gp-mslabel.is-done b { color: var(--gp-muted); font-weight: 400; }
 .gp-msmark.is-done { background: var(--colorNeutralForeground2); }
@@ -1117,7 +1121,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 /* Who is responsible for a requirement or milestone: the person's name, or a quiet "Assign" until someone is. */
 .gp-assign.fui-Button { flex: none; align-self: flex-start; min-width: 0; max-width: 160px; padding: 0 4px; font-weight: 400; color: var(--colorNeutralForeground2); }
 .gp-assign.fui-Button > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-assign.is-empty.fui-Button { color: var(--gp-muted); opacity: 0; transition: opacity .1s; }
+.gp-assign.is-empty.fui-Button { color: var(--gp-muted); opacity: 0.45; transition: opacity .1s; }
 .gp-req-row:hover .gp-assign.is-empty, .gp-req-row:focus-within .gp-assign.is-empty,
 .gp-plan-ms li:hover .gp-assign.is-empty, .gp-plan-ms li:focus-within .gp-assign.is-empty { opacity: 1; }
 @media (hover: none) { .gp-assign.is-empty.fui-Button { opacity: 1; } }
@@ -1179,9 +1183,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-proj-row.is-health-off > td:first-child { box-shadow: inset 3px 0 0 var(--gp-bad); }
 .gp-proj-row.is-health-risk > td { background: color-mix(in srgb, var(--gp-warn) 4%, var(--gp-surface)); }
 .gp-proj-row.is-health-risk > td:first-child { box-shadow: inset 3px 0 0 var(--gp-warn-strong); }
-.gp-proj-row.is-health-ok > td:first-child { box-shadow: inset 3px 0 0 var(--gp-ok); }
 .gp-proj-row.is-health-done > td { background: color-mix(in srgb, var(--gp-canvas) 65%, var(--gp-surface)); }
-.gp-proj-row.is-health-done > td:first-child { box-shadow: inset 3px 0 0 var(--gp-done); }
 .gp-proj-spend { display: flex; flex-direction: column; gap: 4px; min-width: 190px; }
 .gp-proj-spendtop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .gp-proj-spendsub { font-size: 11px; line-height: 14px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
@@ -1850,17 +1852,27 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-flow-runsub { font-size: 12px; color: var(--gp-run-strong); font-weight: 500; }
 .gp-flow-after { display: flex; flex-direction: column; gap: 8px; }
 .gp-flow-afterchip {
-  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  box-sizing: border-box; width: 100%;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 10px 14px; border-radius: 10px;
+  padding: 6px 10px; border-radius: 10px;
   background: var(--gp-canvas); border: 1px solid var(--gp-line-soft);
   transition: background-color 120ms, border-color 120ms;
 }
 .gp-flow-afterchip:hover { background: var(--gp-hover); border-color: var(--gp-line); }
-.gp-flow-afterchip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
+.gp-flow-aftermain {
+  all: unset; cursor: pointer; flex: 1 1 auto; min-width: 0;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 4px; border-radius: 6px;
+}
+.gp-flow-aftermain:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 .gp-flow-aftertitle { font-size: 12px; font-weight: 600; color: var(--gp-text2); }
 .gp-flow-afterdates { font-size: 12px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
-.gp-flow-aftergate { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--gp-text2); }
+.gp-flow-aftergate {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; color: var(--gp-text2); padding: 4px 8px; border-radius: 6px;
+}
+.gp-flow-aftergate:hover { background: var(--gp-subtle); color: var(--gp-text); }
+.gp-flow-aftergate:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 .gp-flow-group {
   grid-column: 1 / -1;
   display: flex; flex-direction: column; gap: 8px;
@@ -2334,8 +2346,34 @@ button.gp-peek-phasebtn:focus-visible { outline: 2px solid var(--colorStrokeFocu
 .gp-mywork-overdue { color: var(--gp-bad); font-weight: 600; font-variant-numeric: tabular-nums; }
 .gp-mywork-tabs { margin: 6px -6px 0; }
 .gp-mywork-body { flex: 1; min-height: 0; overflow-y: auto; }
-.gp-mywork-empty { padding: 24px 16px; font-size: 13px; color: var(--gp-muted); }
-.gp-mywork-empty p { margin: 0 0 6px; }
+.gp-mywork-empty { padding: 20px 16px; font-size: 13px; color: var(--gp-muted); display: flex; flex-direction: column; gap: 10px; }
+.gp-mywork-empty p { margin: 0; }
+.gp-mywork-modes { display: inline-flex; }
+.gp-mywork-modes .gp-seg-btn { display: inline-flex; align-items: center; gap: 5px; }
+.gp-mywork-projects { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 1px solid var(--gp-line-soft); }
+.gp-mywork-projects-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
+.gp-mywork-projects ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.gp-mywork-qcard { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.gp-mywork-qacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px; }
+.gp-mywork-qopen { margin-left: auto; }
+.gp-back-btn.fui-Button { font-weight: 500; color: var(--gp-text2); padding-inline: 6px 8px; }
+.gp-back-btn.fui-Button:hover { color: var(--gp-text); }
+.gp-plan-preview-row td { padding: 0 10px 8px !important; border-bottom: none !important; }
+.gp-plan-preview { font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 6px; background: var(--gp-brand-wash); color: var(--gp-brand); }
+.gp-plan-preview.is-risk { background: var(--gp-bad-bg); color: var(--gp-bad); }
+.gp-spend-spent { display: block; font-size: 11px; line-height: 14px; color: var(--gp-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.gp-spend-spent.is-over { color: var(--gp-bad); font-weight: 600; }
+.gp-file-drop {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px;
+  padding: 8px 12px; border-radius: 6px; border: 1px dashed var(--gp-line);
+  background: var(--gp-canvas); transition: border-color 120ms, background-color 120ms;
+}
+.gp-file-drop.is-drag { border-color: var(--gp-brand); background: var(--gp-brand-wash); }
+.gp-file-drop.has-file { border-style: solid; border-color: var(--gp-line-soft); background: var(--gp-surface); }
+.gp-file-native { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.gp-file-prompt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gp-file-picked { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
+.gp-file-name { font-size: 13px; font-weight: 500; color: var(--gp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-mywork-list { list-style: none; margin: 0; padding: 0; }
 .gp-mywork-item {
   position: relative; display: flex; align-items: stretch;

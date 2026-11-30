@@ -21,10 +21,9 @@ export type PortfolioTab = "overview" | "assignments";
 export type AssignmentsView = "needs-approval" | "raid-alerts";
 const ASSIGNMENTS_VIEWS: AssignmentsView[] = ["needs-approval", "raid-alerts"];
 
-/** A record open in the modal. A project remembers which of its tabs is showing. */
+/** A record open over the active screen. A project remembers which of its tabs is showing. */
 export type Open =
   | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to open on that tab. */ item?: string }
-  | { type: "project-peek"; id: string; focus?: PeekFocus }
   | { type: "gate" | "phase" | "gallery"; id: string };
 
 export type Route =
@@ -74,14 +73,9 @@ export function formatRoute(r: Route): string {
     if (r.mine) q.set("mine", "1");
   }
   if (r.select) {
-    if (r.select.type === "project-peek") {
-      q.set("peek", r.select.id);
-      if (r.select.focus) q.set("focus", r.select.focus);
-    } else {
-      q.set(r.select.type, r.select.id);
-      if (r.select.type === "project" && r.select.tab && r.select.tab !== "overview") q.set("tab", r.select.tab);
-      if (r.select.type === "project" && r.select.item) q.set("item", r.select.item);
-    }
+    q.set(r.select.type, r.select.id);
+    if (r.select.type === "project" && r.select.tab && r.select.tab !== "overview") q.set("tab", r.select.tab);
+    if (r.select.type === "project" && r.select.item) q.set("item", r.select.item);
   }
   const qs = q.toString();
   const path = r.view === "portfolio" ? (r.tab === "assignments" ? "#/portfolio/assignments" : "#/portfolio") : "#/";
@@ -96,10 +90,11 @@ function parseOpen(query: string): Open | undefined {
     const item = q.get("item") ?? undefined;
     return tab ? { type: "project", id: project, tab, ...(item ? { item } : {}) } : { type: "project", id: project };
   }
+  // Legacy peek links from older emails resolve directly to the full-page project workspace.
   const peek = q.get("peek");
   if (peek) {
     const focus = q.get("focus");
-    return focus === "spending" || focus === "raid" ? { type: "project-peek", id: peek, focus } : { type: "project-peek", id: peek };
+    return focus === "spending" || focus === "raid" ? { type: "project", id: peek, tab: focus } : { type: "project", id: peek };
   }
   for (const type of ["gate", "phase", "gallery"] as const) {
     const id = q.get(type);

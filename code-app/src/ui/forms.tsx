@@ -3,7 +3,7 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
   Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
@@ -211,8 +211,8 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
 
 /** The EO approval email draft: one button composes it and hands it over (it opens in Outlook, ready to send),
  *  and the PM adds their note to the EO when they have one. The app never sends: the PM does, from Outlook. */
-export function DraftEoDialog({ expense, eo, from, subject, impact, over, ready = true, onCancel, onDraft }: {
-  expense: Expense; eo: string; from: string; subject: string; impact: string; over: boolean;
+export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, from, subject, impact, over, ready = true, onCancel, onDraft }: {
+  expense: Expense; eo: string; eoMissing?: boolean; onOpenSettings?(): void; from: string; subject: string; impact: string; over: boolean;
   /** The .eml draft generates a beat later (the environment's DEV flag rides in its subject): until it lands,
    *  the preview stays covered by a quiet pending state and the download waits. */
   ready?: boolean;
@@ -224,7 +224,7 @@ export function DraftEoDialog({ expense, eo, from, subject, impact, over, ready 
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onDraft(note))) setBusy(false); }}>
+        <form onSubmit={async (e) => { e.preventDefault(); if (eoMissing) return; setBusy(true); if (!(await onDraft(note))) setBusy(false); }}>
           <DialogBody>
             <DialogTitle>Draft the EO email for {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -232,7 +232,14 @@ export function DraftEoDialog({ expense, eo, from, subject, impact, over, ready 
                 {money(expense.amount ?? 0, true)}{expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
-              {ready ? (
+              {eoMissing ? (
+                <MessageBar intent="warning">
+                  <MessageBarBody>
+                    Set the executive officer's (EO) email address in Settings before drafting.{" "}
+                    {onOpenSettings && <button type="button" className="gp-link-btn" onClick={onOpenSettings}>Open Settings</button>}
+                  </MessageBarBody>
+                </MessageBar>
+              ) : ready ? (
                 <dl className="gp-mailhead">
                   <div><dt>From</dt><dd>{from}</dd></div>
                   <div><dt>To</dt><dd>{eo}</dd></div>
@@ -248,7 +255,7 @@ export function DraftEoDialog({ expense, eo, from, subject, impact, over, ready 
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel} disabled={busy}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={busy || !ready} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Drafting\u2026" : "Draft email"}</Button>
+              <Button appearance="primary" type="submit" disabled={busy || !ready || eoMissing} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Drafting\u2026" : "Draft email"}</Button>
             </DialogActions>
           </DialogBody>
         </form>
@@ -264,9 +271,18 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
   onCancel(): void; onApprove(x: EoApprovalExtras): void;
 }) {
   const [file, setFile] = useState<File>();
+  const [fileErr, setFileErr] = useState<string>();
+  const [dragging, setDragging] = useState(false);
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   useReturnFocus();
+  const pickFile = (f?: File) => {
+    if (!f) { setFile(undefined); setFileErr(undefined); return; }
+    const ok = /\.(pdf|eml)$/i.test(f.name) || f.type === "application/pdf" || f.type === "message/rfc822";
+    if (!ok) { setFile(undefined); setFileErr("Attach a PDF or Outlook email (.eml) file."); return; }
+    setFile(f); setFileErr(undefined);
+  };
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
       <DialogSurface className="gp-dialog">
@@ -280,17 +296,36 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
               <Field label={`${eoName}'s approval (PDF or email)`} required
-                validationMessage={file?.name}>
+                validationState={fileErr ? "error" : undefined} validationMessage={fileErr}>
                 {(fieldProps) => (
-                  <input {...fieldProps} type="file" name="approval-email" className="gp-file-input" accept=".pdf,.eml,application/pdf,message/rfc822"
-                    onChange={(e) => setFile(e.target.files?.[0])} />
+                  <div
+                    className={"gp-file-drop" + (dragging ? " is-drag" : "") + (file ? " has-file" : "")}
+                    onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
+                  >
+                    <input {...fieldProps} ref={fileRef} type="file" name="approval-email" className="gp-file-native"
+                      accept=".pdf,.eml,application/pdf,message/rfc822"
+                      onChange={(e) => pickFile(e.target.files?.[0])} />
+                    {file ? (
+                      <div className="gp-file-picked">
+                        <span className="gp-file-name" title={file.name}>{file.name}</span>
+                        <Button size="small" appearance="subtle" onClick={() => { pickFile(undefined); if (fileRef.current) fileRef.current.value = ""; }}>Remove</Button>
+                      </div>
+                    ) : (
+                      <div className="gp-file-prompt">
+                        <Button size="small" appearance="secondary" onClick={() => fileRef.current?.click()}>Choose file</Button>
+                        <span className="gp-muted gp-small">or drop PDF / .eml here</span>
+                      </div>
+                    )}
+                  </div>
                 )}
               </Field>
               <Field label="Budget reference">
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <p className="gp-dialog-note">The requester is emailed the decision.</p>
+              <p className="gp-dialog-note">The requester is emailed the decision. This records the permanent approval and cannot be undone.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>

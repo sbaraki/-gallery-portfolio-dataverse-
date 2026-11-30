@@ -52,7 +52,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [pendingSwitch, setPendingSwitch] = useState<string>();
+  const [pendingNav, setPendingNav] = useState<{ kind: "switch"; id: string } | { kind: "back" }>();
 
   // Ordered project list for stepping across projects in ProjectWorkspace without returning to Roadmap.
   const orderedProjects = useMemo(() => {
@@ -66,10 +66,29 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
   const projIdx = orderedProjects.findIndex((p) => p.id === id);
   const prevProject = projIdx > 0 ? orderedProjects[projIdx - 1] : undefined;
   const nextProject = projIdx >= 0 && projIdx < orderedProjects.length - 1 ? orderedProjects[projIdx + 1] : undefined;
-  const switchProject = (targetId: string) => {
-    if (hasDrafts() || hasFormDrafts()) { setPendingSwitch(targetId); return; }
+  const switchProject = useCallback((targetId: string) => {
+    if (hasDrafts() || hasFormDrafts()) { setPendingNav({ kind: "switch", id: targetId }); return; }
     ctx.open({ type: "project", id: targetId, tab });
-  };
+  }, [ctx, tab]);
+  const handleBack = useCallback(() => {
+    if (hasDrafts() || hasFormDrafts()) { setPendingNav({ kind: "back" }); return; }
+    onBack();
+  }, [onBack]);
+
+  // Keyboard shortcuts in ProjectWorkspace: [ / ] steps across projects; Escape returns to Roadmap when idle.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
+      if (detailsOpen || raidEdit || expEdit || lineEdit || pendingNav) return;
+      if (e.key === "[" && prevProject) { e.preventDefault(); switchProject(prevProject.id); }
+      else if (e.key === "]" && nextProject) { e.preventDefault(); switchProject(nextProject.id); }
+      else if (e.key === "Escape") { e.preventDefault(); handleBack(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [detailsOpen, raidEdit, expEdit, lineEdit, pendingNav, prevProject, nextProject, switchProject, handleBack]);
 
   // A deep link or a row click elsewhere (Assignments, an emailed link) lands on tab + item: the RAID tab opens
   // with the item highlighted, not in edit mode — editing stays a deliberate click on the row (RaidTab spot).
@@ -94,13 +113,12 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
         <div className="gp-pageheader-inner">
           <div className="gp-project-topbar">
             <div className="gp-project-crumbs">
-              <Tooltip content={`Back to ${backLabel}`} relationship="label">
-                <Button appearance="subtle" size="small" icon={<ArrowLeft20Regular />} onClick={onBack} />
+              <Tooltip content={`Back to ${backLabel} (Esc)`} relationship="description">
+                <Button appearance="subtle" size="small" className="gp-back-btn" icon={<ArrowLeft20Regular />} onClick={handleBack}>
+                  {backLabel}
+                </Button>
               </Tooltip>
               <Breadcrumb aria-label="Breadcrumb" size="small">
-                <BreadcrumbItem>
-                  <BreadcrumbButton onClick={onBack}>{backLabel}</BreadcrumbButton>
-                </BreadcrumbItem>
                 {site && (
                   <>
                     <BreadcrumbDivider />
@@ -150,11 +168,11 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
               {orderedProjects.length > 1 && projIdx >= 0 && (
                 <div className="gp-queue-step" role="group" aria-label="Switch project">
                   <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
-                  <Tooltip content={prevProject ? `Previous project: ${prevProject.name}` : "First project"} relationship="label">
+                  <Tooltip content={prevProject ? `Previous project ([): ${prevProject.name}` : "First project"} relationship="label">
                     <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
                       onClick={() => prevProject && switchProject(prevProject.id)} />
                   </Tooltip>
-                  <Tooltip content={nextProject ? `Next project: ${nextProject.name}` : "Last project"} relationship="label">
+                  <Tooltip content={nextProject ? `Next project (]): ${nextProject.name}` : "Last project"} relationship="label">
                     <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
                       onClick={() => nextProject && switchProject(nextProject.id)} />
                   </Tooltip>
@@ -214,10 +232,15 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
           onCancel={() => setLineEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
       )}
-      {pendingSwitch && (
+      {pendingNav && (
         <DiscardDialog
-          onDiscard={() => { const next = pendingSwitch; setPendingSwitch(undefined); ctx.open({ type: "project", id: next, tab }); }}
-          onKeep={() => setPendingSwitch(undefined)} />
+          onDiscard={() => {
+            const next = pendingNav;
+            setPendingNav(undefined);
+            if (next.kind === "back") onBack();
+            else ctx.open({ type: "project", id: next.id, tab });
+          }}
+          onKeep={() => setPendingNav(undefined)} />
       )}
     </div>
   );
@@ -243,9 +266,9 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
           {(() => {
             const sv = scheduleVariance(programme);
             const baseText = sv.maxBaselineSlip === undefined ? undefined
-              : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind baseline</span>
-              : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead of baseline`
-              : "On baseline";
+              : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind</span>
+              : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead`
+              : "On track";
             return (
               <EssenceLine className="gp-ov-variance" items={[
                 { label: "Baseline", value: baseText },
@@ -471,22 +494,22 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
       {afterPhases.length > 0 && (
         <div className="gp-flow-after">
           {afterPhases.map((pl, i) => (
-            <button key={pl.phase.id} type="button" className={"gp-flow-afterchip" + (pl.locked ? " is-locked" : "")}
-              onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
-              <span className="gp-flow-step">
-                Phase {beforePhases.length + i + 1}
-                {pl.locked && <LockClosed12Regular className="gp-flow-lock" aria-label="Locked" />}
-              </span>
-              <span className="gp-flow-aftertitle">{pl.phase.name}</span>
-              <span className="gp-flow-afterdates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
-              <span className="gp-spacer" />
+            <div key={pl.phase.id} className={"gp-flow-afterchip" + (pl.locked ? " is-locked" : "")}>
+              <button type="button" className="gp-flow-aftermain" onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
+                <span className="gp-flow-step">
+                  Phase {beforePhases.length + i + 1}
+                  {pl.locked && <LockClosed12Regular className="gp-flow-lock" aria-label="Locked" />}
+                </span>
+                <span className="gp-flow-aftertitle">{pl.phase.name}</span>
+                <span className="gp-flow-afterdates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
+              </button>
               {pl.gate && pl.assessment && (
-                <span className="gp-flow-aftergate" onClick={(ev) => { ev.stopPropagation(); ctx.open({ type: "gate", id: pl.gate!.id }); }}>
+                <button type="button" className="gp-flow-aftergate" onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
                   <GateMark state={pl.assessment.state} readiness={pl.assessment.readiness} size={13} locked={pl.locked} />
                   <span>{gateName(pl.gate)}</span>
-                </span>
+                </button>
               )}
-            </button>
+            </div>
           ))}
         </div>
       )}

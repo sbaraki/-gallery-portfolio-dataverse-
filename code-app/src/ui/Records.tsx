@@ -14,11 +14,10 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { InspectorDrawer } from "./Modal.tsx";
-import { ProjectInspector } from "./ProjectInspector.tsx";
 import type { Open } from "./route.ts";
 import { SaveTemplateDialog } from "./setupForms.tsx";
 
-const SIZE: Record<Exclude<Open["type"], "project" | "project-peek">, "medium" | "large"> = { gate: "large", phase: "medium", gallery: "medium" };
+const SIZE: Record<Exclude<Open["type"], "project">, "medium" | "large"> = { gate: "large", phase: "medium", gallery: "medium" };
 
 export const sameRecord = (a?: Open, b?: Open) => !!a && !!b && a.type === b.type && a.id === b.id;
 
@@ -32,8 +31,8 @@ export function useRecordTrail(open: Open | undefined): Open[] {
     prev.current = open;
     if (!open) { setTrail([]); return; }
     if (!was || sameRecord(was, open)) return;
-    // Stepping from one gate or project-peek to another replaces the current item rather than polluting the back stack.
-    if ((was.type === "gate" && open.type === "gate") || (was.type === "project-peek" && open.type === "project-peek")) return;
+    // Stepping from one gate to another replaces the current item rather than polluting the back stack.
+    if (was.type === "gate" && open.type === "gate") return;
     setTrail((t) => (sameRecord(t[t.length - 1], open) ? t.slice(0, -1) : [...t, was]));
   }, [open]);
   return trail;
@@ -74,7 +73,6 @@ export function OpenRecord({ ctx, open, trail }: { ctx: Ctx; open: Open; trail: 
   );
 
   if (open.type === "project") return null;
-  if (open.type === "project-peek") return <ProjectInspector ctx={ctx} id={open.id} focus={open.focus} back={back} onClose={close} />;
 
   // A link to something that has since been deleted (or never existed) says so plainly.
   const exists = open.type === "gate" ? data.gates.some((x) => x.id === open.id)

@@ -36,7 +36,7 @@ test("newlyAssigned: a created record with an assignee, and a reassignment, are 
   const moved = newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: "Ana Ruiz" }, prev: { assignee: "Ben Ode" } }] }));
   assert.equal(moved.length, 1, "a reassignment tells the new owner");
   assert.equal(moved[0].work.partOf, "Risk", "a RAID item says its type");
-  assert.equal(moved[0].work.open, "#/?work=1&peek=p&focus=raid", "a RAID item opens the mini project drawer on its RAID tab in My Work");
+  assert.equal(moved[0].work.open, "#/?work=1&project=p&tab=raid&item=x", "a RAID item opens the project workspace on its RAID tab");
 
   assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: "Ben Ode" }, prev: { assignee: "Ben Ode" } }] })).length, 0, "the same person again tells no one");
   assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: undefined }, prev: { assignee: "Ben Ode" } }] })).length, 0, "taking work off someone tells no one");
