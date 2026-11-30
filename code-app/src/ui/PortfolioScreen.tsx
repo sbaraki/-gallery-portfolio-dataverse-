@@ -3,7 +3,7 @@
  *  gallery) in the record modal, over this page.
  *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
-import { Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowDownload16Regular, ArrowRight12Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { capacityTimeline, dueText, KIND_LABEL, type Assignment, type AssignmentKind } from "../domain/assignments.ts";
 import { addDays, daysBetween, fmtDay, relDays } from "../domain/dates.ts";
@@ -20,7 +20,8 @@ import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, sco
 import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark } from "./GateMark.tsx";
-import type { AssignmentsView, PortfolioTab } from "./route.ts";
+import { scrollBehavior } from "./keys.ts";
+import { assignmentInspector, inspectorOfRoute, type AssignmentsView, type PortfolioTab } from "./route.ts";
 import { useAssignments } from "./Assignments.tsx";
 import { myName } from "./Requirements.tsx";
 import { downloadBytes } from "./files.ts";
@@ -84,7 +85,13 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
   const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
   const pageRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [tab]);
+  useEffect(() => {
+    if (tab === "assignments") {
+      document.getElementById("gp-capacity")?.scrollIntoView?.({ block: "start", behavior: scrollBehavior() });
+    } else if (pageRef.current) {
+      pageRef.current.scrollTop = 0;
+    }
+  }, [tab]);
 
   const [focusOwner, setFocusOwner] = useState<string | undefined>(() => (mine && me ? me : undefined));
   useEffect(() => { if (mine && me) setFocusOwner(me); }, [mine, me]);
@@ -240,7 +247,10 @@ export function PortfolioScreen({ ctx, tab, mine }: { ctx: Ctx; tab: PortfolioTa
                   return (
                     <TableRow key={pr.id} className={`gp-row-link gp-proj-row is-health-${h}`} tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
                       <TableCell>
-                        <span className="gp-cell-main">{pr.name}</span>
+                        <span className="gp-cell-main gp-proj-cellname">
+                          <span>{pr.name}</span>
+                          <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
+                        </span>
                         <span className="gp-cell-sub">{gal}</span>
                       </TableCell>
                       <TableCell>
@@ -369,12 +379,9 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
   const maxTotal = Math.max(1, ...rows.map((r) => r.total));
   const activeCount = rows.filter((r) => r.total > 0).length;
   const timeline = useMemo(() => capacityTimeline(list, today, 3, 6), [list, today]);
+  const activeInsp = inspectorOfRoute(ctx.route);
 
-  const openTarget = (a: Assignment) => {
-    const t = a.target;
-    if (t.type === "project") ctx.open({ type: "project", id: t.id, tab: t.tab, item: t.item });
-    else ctx.open({ type: t.type, id: t.id });
-  };
+  const openTarget = (a: Assignment) => ctx.open(assignmentInspector(a.target));
 
   return (
     <section id="gp-capacity" className="gp-panel gp-capacity" aria-label="Assignments">
@@ -450,14 +457,17 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
                           {r.projects.map((grp) => (
                             <div key={grp.projectId} className="gp-cap-projgrp">
                               <div className="gp-cap-projhead">
-                                <button type="button" className="gp-link-btn gp-cap-projlink" onClick={() => ctx.open({ type: "project", id: grp.projectId })}>
-                                  {grp.project}
+                                <button type="button" className="gp-link-btn gp-cap-projlink gp-inline-gate" onClick={() => ctx.open({ type: "project", id: grp.projectId })}>
+                                  <span>{grp.project}</span>
+                                  <ArrowRight12Regular aria-hidden="true" />
                                 </button>
                                 <span className="gp-cap-projcount">{grp.items.length} {grp.items.length === 1 ? "item" : "items"}</span>
                               </div>
                               <ul className="gp-cap-items">
                                 {grp.items.map((it) => {
                                   const due = dueText(it.due, today);
+                                  const inspTarget = assignmentInspector(it.target);
+                                  const isSelected = activeInsp?.type === inspTarget.type && activeInsp.id === inspTarget.id;
                                   const meta = [
                                     it.partOf,
                                     it.progress,
@@ -465,15 +475,16 @@ function TeamWorkload({ ctx, list, expandedOwner, onToggleOwner }: {
                                     it.status && it.status !== "Open" ? it.status : undefined,
                                   ].filter(Boolean).join(" · ");
                                   return (
-                                    <li key={it.key} className="gp-cap-work">
-                                      <span className={"gp-pill " + (it.overdue ? "is-bad" : it.state === "returned" ? "is-warn" : "is-neutral")}>{KIND_LABEL[it.kind]}</span>
-                                      <span className="gp-cap-workmain">
-                                        <button type="button" className="gp-link-btn gp-cap-workname" onClick={() => openTarget(it)}>{it.name}</button>
-                                        {meta && <span className="gp-cap-workmeta">{meta}</span>}
-                                      </span>
-                                      {due && <span className={"gp-cap-workdue" + (it.overdue ? " is-overdue" : "")}>{due}</span>}
-                                      <Button size="small" appearance="subtle" className="gp-cap-open" icon={<ChevronRight12Regular />} iconPosition="after"
-                                        onClick={() => openTarget(it)}>Open</Button>
+                                    <li key={it.key}>
+                                      <button type="button" className={"gp-cap-work" + (isSelected ? " is-selected" : "")} onClick={() => openTarget(it)}>
+                                        <span className={"gp-pill " + (it.overdue ? "is-bad" : it.state === "returned" ? "is-warn" : "is-neutral")}>{KIND_LABEL[it.kind]}</span>
+                                        <span className="gp-cap-workmain">
+                                          <span className="gp-cap-workname">{it.name}</span>
+                                          {meta && <span className="gp-cap-workmeta">{meta}</span>}
+                                        </span>
+                                        {due && <span className={"gp-cap-workdue" + (it.overdue ? " is-overdue" : "")}>{due}</span>}
+                                        <span className="gp-cap-open" aria-hidden="true"><ChevronRight12Regular /></span>
+                                      </button>
                                     </li>
                                   );
                                 })}

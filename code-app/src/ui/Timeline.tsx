@@ -1,6 +1,6 @@
 /** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
 import { Tooltip } from "@fluentui/react-components";
-import { ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
+import { ArrowRight12Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep } from "../domain/dates.ts";
@@ -560,10 +560,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             </button>
             <div className="gp-project-cell-body">
-              {/* Name, with its gallery quiet at the right. */}
-              <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })} title={`${pr.name} · ${row.gallery.name}`}>
+              {/* Project title opens the full-page Project workspace; a quiet trailing arrow signals page navigation. */}
+              <button className="gp-namebtn" onClick={() => onSelect({ type: "project", id: pr.id })} title={`Open ${pr.name} · ${row.gallery.name}`}>
                 <span className="gp-gal-line">
                   <span className="gp-gal-name">{pr.name}</span>
+                  <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
                   <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
                 </span>
               </button>

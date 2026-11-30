@@ -209,7 +209,7 @@ Don't:
 - Don't use Communication Blue (#0f6cbd) for timeline phase bars or passive data—keep it exclusively for interactive actions, focus, and selection.
 - Phase bars take their type's hue (Content cerulean-teal #1b6f8a, Design green #107c10, Implementation orange #e8890c with a #a35a00 ring, other phases done-grey); state is the treatment: current solid, done a pale tint, locked stripes, late solid with a red ring.
 - Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
-- Projects open as a full-page workspace with Fluent 2 breadcrumbs; Gates, Phases, Galleries, and Spending paper trails open in a right-side Inspector drawer so the underlying timeline/table stays visible; centered Dialogs are reserved for focused commitments and confirmations (Cancel left, Primary right).
+- Projects open as a full-page workspace with Fluent 2 breadcrumbs; Gates, Phases, Galleries, Spending requests, and RAID items open in a right-side Inspector drawer over whichever screen or Project workspace is active so you never lose your place; centered Dialogs are reserved strictly for explicit action forms and confirmations (Cancel left, Primary right).
 - Don't save text on blur: typing in place has explicit Save/Add and Cancel (Enter saves, Escape cancels) via `InlineText` or `LiveGrid`.
 Do:
 - Do take every colour through the `--gp-*` aliases in `styles.css`; add a new alias before adding a new value.

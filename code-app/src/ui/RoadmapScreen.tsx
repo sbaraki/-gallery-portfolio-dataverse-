@@ -1,6 +1,6 @@
 /** Home: the stage-gated roadmap and the decisions strip. A click opens the record in the modal (Records.tsx). */
 import {
-  Button, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
+  Button, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
   Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options20Regular, Person16Regular, QuestionCircle20Regular, ZoomIn20Regular, ZoomOut20Regular
@@ -19,7 +19,7 @@ import { saveText } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
-import type { Route } from "./route.ts";
+import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
 import { MyWorkSidebar, useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
@@ -219,10 +219,16 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     el.scrollLeft = Math.max(0, Math.round(next.x(centre) - half));
   }, [model.scale]);
 
-  // What the timeline highlights: the record open over it, or what "Show on roadmap" pointed at (until the next click).
-  const opened: Selection = route.view === "roadmap" && route.select
-    ? { type: route.select.type, id: route.select.id }
-    : undefined;
+  // What the timeline highlights: the record open over it, or what "Locate on roadmap" pointed at (until the next click).
+  const insp = route.view === "roadmap" ? inspectorOfRoute(route) : undefined;
+  const opened: Selection = useMemo(() => {
+    if (!insp) return undefined;
+    if (insp.type === "gate" || insp.type === "phase" || insp.type === "gallery") return { type: insp.type, id: insp.id };
+    const projectId = insp.type === "request"
+      ? data.expenses.find((e) => e.id === insp.id)?.projectId
+      : data.raidItems.find((r) => r.id === insp.id)?.projectId;
+    return projectId ? { type: "project", id: projectId } : undefined;
+  }, [insp, data.expenses, data.raidItems]);
   const [spot, setSpot] = useState<Selection>();
   useEffect(() => {
     if (!ctx.spot) return;
@@ -283,11 +289,11 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               {/* The member chip toggles the member's own projects right on the roadmap. */}
               {myCount > 0 ? (
                 <Tooltip content="Filter the roadmap to your assigned projects (where you can edit RAID, spending, and milestones)" relationship="description">
-                  <Button appearance={filter.mine ? "primary" : "subtle"} size="small" icon={<Person16Regular />}
-                    aria-label="Show my projects on the roadmap" aria-pressed={!!filter.mine}
+                  <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle" icon={<Person16Regular />}
+                    aria-label="Show my projects on the roadmap" checked={!!filter.mine}
                     onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
                     Member · {myCount} {myCount === 1 ? "project" : "projects"}
-                  </Button>
+                  </ToggleButton>
                 </Tooltip>
               ) : (
                 <Tooltip content="Ask an admin to assign you to a project on its Team tab to edit work there" relationship="description">

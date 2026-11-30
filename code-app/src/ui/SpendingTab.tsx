@@ -1,12 +1,11 @@
 /** A project's Spending tab: the budget strip, spending requests with inline-expandable ExpenseGrid ledgers
- *  for approved commitments, and a right-side InspectorDrawer for full EO approval paper trails. */
-import { InspectorDrawer } from "./Modal.tsx";
+ *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
   Button, Dropdown, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectSpendingCsv } from "../domain/exportCsv.ts";
@@ -26,6 +25,7 @@ import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
+import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
@@ -68,26 +68,28 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
   const counts = spendCounts(expenses);
   const [filter, setFilter] = useState<SpendFilter>("all");
   const [search, setSearch] = useState("");
-  const [openId, setOpenId] = useState<string>();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
+  const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!item) return;
+    if (!item || handledItem.current === item) return;
     const found = view.expenses.find((e) => e.id === item);
-    if (found && stageOf(found) === "approved") {
+    if (!found) return;
+    handledItem.current = item;
+    if (stageOf(found) === "approved") {
       setExpanded((prev) => (prev.has(item) ? prev : new Set([...prev, item])));
     } else {
-      setOpenId(item);
+      ctx.open({ type: "request", id: item });
     }
-  }, [item, view.expenses]);
+  }, [item, view.expenses, ctx]);
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const isAdmin = ctx.can("admin");
   const isMember = ctx.can("member", view.project.id);
   const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
   const [showAll, onShowAll] = useShowAll(filter, search, year);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
-  const opened = view.expenses.find((e) => e.id === openId);
-  useEffect(() => { if (openId && !opened) setOpenId(undefined); }, [openId, opened]);
+  const activeInspect = inspectorOfRoute(ctx.route);
+  const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
 
   const toggleExpand = (id: string) => setExpanded((prev) => {
     const next = new Set(prev);
@@ -162,11 +164,11 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
               const n = lines.lines.length;
               const canExpand = st === "approved" || n > 0;
               const isExp = canExpand && expanded.has(e.id);
-              const onRowClick = () => setOpenId(e.id);
+              const onRowClick = () => ctx.open({ type: "request", id: e.id });
               return (
                 <Fragment key={e.id}>
                 <TableRow
-                  className={"gp-row-link is-" + st + (e.id === openId || isExp ? " is-selected" : "")} tabIndex={0}
+                  className={"gp-row-link is-" + st + (e.id === openReqId || isExp ? " is-selected" : "")} tabIndex={0}
                   onClick={onRowClick} onKeyDown={rowActivate(onRowClick)}
                   aria-label={[`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
                     st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
@@ -209,7 +211,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                       {act && (
                         <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
                       )}
-                      <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => setOpenId(e.id)}
+                      <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => ctx.open({ type: "request", id: e.id })}
                         onReturn={approvalActions(e).some((a) => a.key === "return") ? () => start(e, "return") : undefined} />
                     </span>
                   </TableCell>
@@ -232,10 +234,6 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
         {view.expenses.length > 0 && !rows.length && <p className="gp-empty">{search ? "No request matches." : "Nothing here."}</p>}
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
-      {opened && (
-        <RequestPanel ctx={ctx} view={view} e={opened} onClose={() => setOpenId(undefined)}
-          onDecide={(kind) => start(opened, kind)} onEdit={() => onEdit(opened)} onLog={(line) => onLog({ expense: opened, line })} />
-      )}
       {deciding && <DecisionDialogs ctx={ctx} view={view} d={deciding} budget={b} onClose={() => setDeciding(undefined)} />}
       {removingLine && (
         <ConfirmDialog title={`Delete ${removingLine.name}?`} action="Delete expense" body="Can't be undone."
@@ -294,14 +292,12 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
   );
 }
 
-/** One request in full: what was asked, in one quiet line, and then its work. A waiting request is a proposal —
- *  its facts and why are what the PM reads, then drafts the EO email or returns it. An approved request is a
- *  commitment — the expense log it exists to feed comes first, and the paper trail (the why, the decision, the
- *  EO's approval) follows quietly below it. */
-export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, onOpenProject }: {
+/** One request in full inside the shared InspectorDrawer: what was asked, in one quiet line, and then its work.
+ *  A waiting request is a proposal — its facts and why are what the PM reads, then drafts the EO email or returns it.
+ *  An approved request is a commitment — the expense log it exists to feed comes first, and the paper trail follows below. */
+export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
   ctx: Ctx; view: ProjectView; e: Expense;
-  onClose(): void; onDecide(kind: "draft" | "approve" | "return"): void; onEdit(): void; onLog(line?: ExpenseLine): void;
-  onOpenProject?(): void;
+  onDecide(kind: "draft" | "approve" | "return"): void; onEdit(): void; onLog(line?: ExpenseLine): void;
 }) {
   const st = stageOf(e);
   const isAdmin = ctx.can("admin");
@@ -318,8 +314,7 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const decided = st === "approved" || st === "returned";
   return (
-    <InspectorDrawer size="large" kind="spending" kicker={view.project.name} title={e.name} onClose={onClose} recordKey={`req:${e.id}`}
-      actions={onOpenProject ? <Button appearance="subtle" size="small" onClick={onOpenProject}>Open project</Button> : undefined}>
+    <>
       <div className="gp-request">
         <div className="gp-request-head">
           <span className="gp-request-amount">{money(e.amount ?? 0, true)}</span>
@@ -398,7 +393,7 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
           body="The request, its EO approval and its logged expenses go too. Can't be undone."
           onCancel={() => setConfirm(false)}
           onConfirm={() => {
-            setConfirm(false); onClose();
+            setConfirm(false); ctx.closeInspector();
             const out = removeExpense(e, ctx.data.expenseLines);
             if (out.ok) ctx.apply(`${e.name} deleted`, out, "admin");
           }} />
@@ -422,6 +417,6 @@ export function RequestPanel({ ctx, view, e, onClose, onDecide, onEdit, onLog, o
             if (out.ok) ctx.apply(`${l.name} deleted`, out, "admin");
           }} />
       )}
-    </InspectorDrawer>
+    </>
   );
 }

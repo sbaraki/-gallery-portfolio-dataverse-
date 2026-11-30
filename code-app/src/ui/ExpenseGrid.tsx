@@ -156,8 +156,8 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
                       <TableCell className="gp-num">{money(l.amount ?? 0, true)}</TableCell>
                       <TableCell className="gp-lg-actions">
                         <div className="gp-lg-actgroup is-hover">
-                          <Tooltip relationship="label" content="Open in form">
-                            <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name} in form`}
+                          <Tooltip relationship="label" content="Edit vendor, invoice & notes">
+                            <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name} details`}
                               onClick={(e) => { e.stopPropagation(); onFormEdit(l); }} />
                           </Tooltip>
                           {isAdmin && (

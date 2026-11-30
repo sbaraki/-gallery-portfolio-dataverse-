@@ -156,9 +156,9 @@ export function LiveEditActions({ valid, onSave, onCancel, extra }: {
   );
 }
 
-/** Quiet hover/focus actions on a read-mode live-grid row (e.g., Open in full form, Delete). */
-export function LiveRowActions({ onFormEdit, formLabel = "Open details", onRemove, removeLabel = "Delete", extra }: {
-  onFormEdit?(): void; formLabel?: string; onRemove?(): void; removeLabel?: string; extra?: ReactNode;
+/** Quiet hover/focus actions on a read-mode live-grid row (e.g., Inspect details, Edit in full form, Delete). */
+export function LiveRowActions({ onFormEdit, formLabel = "Open details", formIcon, onRemove, removeLabel = "Delete", extra }: {
+  onFormEdit?(): void; formLabel?: string; formIcon?: React.ReactElement; onRemove?(): void; removeLabel?: string; extra?: ReactNode;
 }) {
   return (
     <TableCell className="gp-lg-actions" onClick={(e) => e.stopPropagation()}>
@@ -166,7 +166,7 @@ export function LiveRowActions({ onFormEdit, formLabel = "Open details", onRemov
         {extra}
         {onFormEdit && (
           <Tooltip content={formLabel} relationship="label">
-            <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={formLabel} onClick={onFormEdit} />
+            <Button size="small" appearance="subtle" icon={formIcon ?? <Edit16Regular />} aria-label={formLabel} onClick={onFormEdit} />
           </Tooltip>
         )}
         {onRemove && (

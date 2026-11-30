@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatRoute, parseRoute, routeFromQuery, withOpen } from "../src/ui/route.ts";
+import { assignmentInspector, formatRoute, inspectorOfRoute, parseRoute, projectOfRoute, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -25,11 +25,27 @@ test("route: records open over the screen you were on, and older links still lan
   assert.deepEqual(parseRoute("#/?project=p1&tab=nonsense"), { view: "roadmap", select: { type: "project", id: "p1" } }, "an unknown tab falls back to Overview");
 });
 
-test("route: withOpen changes only the record, never the screen behind it", () => {
+test("route: withOpen preserves the underlying screen and layers inspector drawers over an open project", () => {
   const r = { view: "portfolio" as const, tab: "assignments" as const, filter: { site: "s" } };
   assert.deepEqual(withOpen(r, { type: "gate", id: "g" }), { ...r, select: { type: "gate", id: "g" } });
   assert.deepEqual(withOpen({ ...r, select: { type: "gate", id: "g" } }, undefined), r);
-  assert.deepEqual(withOpen({ view: "settings" }, { type: "project", id: "p" }), { view: "roadmap", select: { type: "project", id: "p" } }, "from Settings, a record opens over the roadmap");
+  assert.deepEqual(withOpen({ view: "settings" }, { type: "project", id: "p" }), { view: "settings", select: { type: "project", id: "p" } }, "from Settings, a record opens over Settings so Back returns there");
+
+  // Layering an inspector drawer over an open project workspace:
+  const inProj = { view: "roadmap" as const, select: { type: "project" as const, id: "p1", tab: "plan" as const } };
+  const layered = withOpen(inProj, { type: "gate", id: "g1" });
+  assert.deepEqual(layered, { view: "roadmap", select: { type: "project", id: "p1", tab: "plan", inspect: { type: "gate", id: "g1" } } });
+  assert.equal(formatRoute(layered), "#/?project=p1&tab=plan&gate=g1");
+  assert.deepEqual(parseRoute("#/?project=p1&tab=plan&gate=g1"), layered);
+
+  // Switching to a Spending request or RAID inspector drawer over Portfolio:
+  const reqOnPortfolio = withOpen({ view: "portfolio" }, { type: "request", id: "ex-1" });
+  assert.equal(formatRoute(reqOnPortfolio), "#/portfolio?request=ex-1");
+  assert.deepEqual(parseRoute("#/portfolio?request=ex-1"), reqOnPortfolio);
+
+  const raidOnRoadmap = withOpen({ view: "roadmap", work: true }, { type: "raid", id: "r-9" });
+  assert.equal(formatRoute(raidOnRoadmap), "#/?work=1&raid=r-9");
+  assert.deepEqual(parseRoute("#/?work=1&raid=r-9"), raidOnRoadmap);
 });
 
 test("route: a deep link's query parameters open the record's modal (the emailed button's form)", () => {
@@ -91,4 +107,29 @@ test("route: My Work sidebar round-trips through hash and query deep links", () 
   assert.deepEqual(routeFromQuery("?work=1"), work);
   assert.deepEqual(routeFromQuery("?view=my-work"), work);
   assert.deepEqual(routeFromQuery("?work=1&gate=g1"), withGate);
+});
+
+test("route: withoutInspector closes only the drawer while preserving an open project workspace", () => {
+  const layered = parseRoute("#/?project=p1&tab=plan&gate=g1");
+  assert.equal(projectOfRoute(layered)?.id, "p1");
+  assert.deepEqual(inspectorOfRoute(layered), { type: "gate", id: "g1" });
+  const closedDrawer = withoutInspector(layered);
+  assert.equal(formatRoute(closedDrawer), "#/?project=p1&tab=plan");
+  assert.equal(inspectorOfRoute(closedDrawer), undefined);
+  assert.equal(projectOfRoute(closedDrawer)?.id, "p1");
+
+  const standalone = parseRoute("#/portfolio?request=ex-2");
+  assert.equal(formatRoute(withoutInspector(standalone)), "#/portfolio");
+
+  const onSettings = parseRoute("#/settings?gallery=gal-1");
+  assert.deepEqual(onSettings, { view: "settings", select: { type: "gallery", id: "gal-1" } });
+  assert.equal(formatRoute(onSettings), "#/settings?gallery=gal-1");
+  assert.equal(formatRoute(withoutInspector(onSettings)), "#/settings");
+});
+
+test("route: assignmentInspector maps every assignment target to its inspector drawer", () => {
+  assert.deepEqual(assignmentInspector({ type: "gate", id: "g1" }), { type: "gate", id: "g1" });
+  assert.deepEqual(assignmentInspector({ type: "phase", id: "ph1" }), { type: "phase", id: "ph1" });
+  assert.deepEqual(assignmentInspector({ type: "project", id: "p1", tab: "raid", item: "r1" }), { type: "raid", id: "r1" });
+  assert.deepEqual(assignmentInspector({ type: "project", id: "p1", tab: "spending", item: "e1" }), { type: "request", id: "e1" });
 });

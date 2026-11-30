@@ -1,20 +1,28 @@
-/** A record modal's body for a gate, phase or gallery: what it is, what holds it, and what an admin can change. */
+/** Inspector drawer body for sub-project records: Gate (GatePanel), Phase, Gallery, and RAID item.
+ *  (Spending requests render via RequestDetails in SpendingTab.tsx, hosted by the same OpenRecord shell.) */
 import { Button } from "@fluentui/react-components";
-import { Add16Regular, ChevronRight16Regular, Edit16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { PHASE_TYPE_LABEL, PROJECT_TYPE_LABEL, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
+import { tempId } from "../data/store.ts";
+import {
+  PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL, RecordStatus
+} from "../domain/choices.ts";
+import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
+import { isOpenRaid, isOverdueRaid, isRaidAlert, saveRaid } from "../domain/project.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
 import type { Changes, Index, PhasePlan, Programme } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio } from "../domain/types.ts";
-import { Fact, gateTitle, money } from "./bits.tsx";
+import { EssenceLine, Fact, gateTitle, money } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { phaseHue, segClass, type Selection } from "./Timeline.tsx";
+import { phaseHue, segClass } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
+import { RaidForm } from "./forms.tsx";
+import { InlineText } from "./InlineEdit.tsx";
 import { Milestones, runner } from "./PlanTab.tsx";
 import { GatePanel } from "./GatePanel.tsx";
+import type { InspectorOpen } from "./route.ts";
 import { EditPhaseForm, GalleryForm } from "./setupForms.tsx";
 
 export interface DetailsProps {
@@ -23,16 +31,14 @@ export interface DetailsProps {
   data: Portfolio;
   ix: Index;
   programmes: Programme[];
-  selection: NonNullable<Selection>;
+  selection: InspectorOpen;
   today: ISODay;
   canEdit: boolean;
-  onSelect(s: Selection): void;
+  onSelect(s: InspectorOpen): void;
   apply(label: string, c: Changes): void;
   refuse(reason: string): void;
   onDecide(plan: PhasePlan, programme: Programme): void;
   onOpenProject(id: string): void;
-  /** Admins: save this project's plan as a template. */
-  onSaveTemplate?(id: string): void;
 }
 
 export function findPlan(programmes: Programme[], pred: (pl: PhasePlan) => boolean): { plan: PhasePlan; programme: Programme } | undefined {
@@ -40,30 +46,30 @@ export function findPlan(programmes: Programme[], pred: (pl: PhasePlan) => boole
   return undefined;
 }
 
-export function detailsTitle(sel: NonNullable<Selection>, data: Portfolio, programmes: Programme[]): { kicker: string; title: string } {
+export function detailsTitle(sel: InspectorOpen, data: Portfolio, programmes: Programme[]): { title: string; kindLabel?: string } {
   if (sel.type === "gate") {
     const f = findPlan(programmes, (pl) => pl.gate?.id === sel.id);
     const g = f?.plan.gate ?? data.gates.find((x) => x.id === sel.id);
-    return { kicker: f ? f.programme.project.name : "", title: g ? gateTitle(g) : "Gate" };
+    return { title: g ? gateTitle(g) : "Gate" };
   }
   if (sel.type === "phase") {
     const f = findPlan(programmes, (pl) => pl.phase.id === sel.id);
     const of = f ? subPhaseOf(f.plan.phase, f.programme.phases.map((x) => x.phase)) : undefined;
-    return {
-      kicker: f ? `${of ? `Sub-phase of ${of}` : "Full phase"} · ${f.programme.project.name}` : "Phase",
-      title: f?.plan.phase.name ?? "Phase"
-    };
+    return { title: f?.plan.phase.name ?? "Phase", kindLabel: of ? `Sub-phase of ${of}` : undefined };
   }
   if (sel.type === "gallery") {
     const g = data.galleries.find((x) => x.id === sel.id);
-    const site = data.locations.find((l) => l.id === g?.locationId);
-    return { kicker: site ? `Gallery · ${site.name}` : "Gallery", title: g?.name ?? "Gallery" };
+    return { title: g?.name ?? "Gallery" };
   }
-  const p = data.projects.find((x) => x.id === sel.id);
-  const gallery = data.galleries.find((g) => g.id === p?.galleryId);
-  const site = data.locations.find((l) => l.id === gallery?.locationId);
-  const kicker = (PROJECT_TYPE_LABEL[p?.type ?? ProjectType.Traveller] ?? "Project") + " · " + (site ? `${site.name} · ` : "") + (gallery?.name ?? "");
-  return { kicker, title: p?.name ?? "Project" };
+  if (sel.type === "request") {
+    const e = data.expenses.find((x) => x.id === sel.id);
+    return { title: e?.name ?? "Spending request" };
+  }
+  const r = data.raidItems.find((x) => x.id === sel.id);
+  return {
+    title: r?.name ?? "RAID item",
+    kindLabel: r ? RAID_TYPE_LABEL[r.type ?? RaidType.Risk] : "RAID item"
+  };
 }
 
 export function Details(props: DetailsProps) {
@@ -73,7 +79,8 @@ export function Details(props: DetailsProps) {
   if (selection.type === "gate") return <GatePanel key={key} {...props} />;
   if (selection.type === "phase") return <PhaseDetails key={key} {...props} />;
   if (selection.type === "gallery") return <GalleryDetails key={key} {...props} />;
-  return null; // a project opens as its own view (ProjectScreen.tsx)
+  if (selection.type === "raid") return <RaidDetails key={key} {...props} />;
+  return null;
 }
 
 /* ----------------------------------------------------------------- phase */
@@ -221,6 +228,108 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
         </div>
       )}
       {editing && <GalleryForm ctx={ctx} gallery={g} onCancel={() => setEditing(false)} />}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ raid */
+
+function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
+  const [editing, setEditing] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const r = data.raidItems.find((x) => x.id === selection.id);
+  if (!r) return <p className="gp-muted">RAID item not found.</p>;
+  const canWork = ctx.can("member", r.projectId);
+  const open = isOpenRaid(r);
+  const overdue = isOverdueRaid(r, today);
+  const alert = isRaidAlert(r, today);
+  const prio = r.priority ?? Priority.Medium;
+  const band = !open ? "is-passed" : alert || overdue ? "is-hold" : prio === Priority.Medium ? "is-due-soon" : "is-quiet";
+  const when = !r.due ? undefined
+    : open ? relDays(daysBetween(today, r.due))
+    : `Due ${fmtDay(r.due, true)}`;
+  const statusText = RAID_STATUS_LABEL[r.status ?? RaidStatus.Open] ?? "Open";
+  const typeText = RAID_TYPE_LABEL[r.type ?? RaidType.Risk] ?? "Risk";
+
+  const closeWithResolution = (resolution: string) => {
+    const out = saveRaid(r, r.projectId, {
+      name: r.name,
+      type: r.type ?? RaidType.Risk,
+      priority: prio,
+      status: RaidStatus.Closed,
+      due: r.due,
+      details: resolution,
+      assignee: r.assignee ?? ctx.user ?? ""
+    }, () => tempId("raid"));
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
+    ctx.apply("RAID item closed", out, "member");
+    setClosing(false);
+  };
+
+  const reopen = () => {
+    const out = saveRaid(r, r.projectId, {
+      name: r.name,
+      type: r.type ?? RaidType.Risk,
+      priority: prio,
+      status: RaidStatus.Open,
+      due: r.due,
+      details: r.details,
+      assignee: r.assignee ?? ctx.user ?? ""
+    }, () => tempId("raid"));
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply("RAID item reopened", out, "member");
+  };
+
+  return (
+    <div className={"gp-details" + (canWork ? " has-foot" : "")}>
+      <div className={"gp-verdictband " + band}>
+        <div className="gp-verdictband-row">
+          <div className="gp-verdictband-main">
+            <p className="gp-verdictband-state">
+              {statusText}
+              {when && <span className="gp-verdictband-when">{when}</span>}
+            </p>
+            {alert && !overdue && <p className="gp-verdictband-why">High-priority {typeText.toLowerCase()} flagged for attention.</p>}
+          </div>
+          <span className={"gp-pill " + (prio === Priority.High ? "is-bad" : prio === Priority.Medium ? "is-warn" : "is-neutral")}>
+            {PRIORITY_LABEL[prio] ?? "Medium"} priority
+          </span>
+        </div>
+      </div>
+
+      <EssenceLine items={[
+        { label: "Type", value: typeText },
+        { label: "Owner", value: r.assignee || "Unassigned" },
+        { label: "Due", value: r.due ? fmtDay(r.due) : "No due date" },
+      ]} />
+
+      <section className="gp-sec">
+        <h3>{open ? "Details" : "Resolution"}</h3>
+        {closing ? (
+          <InlineText initial={r.details ?? ""} label="How it was resolved" showLabel multiline saveLabel="Resolve item"
+            onSave={closeWithResolution} onCancel={() => setClosing(false)} />
+        ) : r.details ? (
+          <p className="gp-request-why">{r.details}</p>
+        ) : (
+          <p className="gp-muted">No details recorded yet.</p>
+        )}
+      </section>
+
+      {canWork && (
+        <div className="gp-panel-foot">
+          {open ? (
+            <Button appearance="primary" icon={<Checkmark16Regular />} disabled={closing} onClick={() => setClosing(true)}>Resolve item</Button>
+          ) : (
+            <Button appearance="secondary" icon={<ArrowUndo16Regular />} onClick={reopen}>Reopen</Button>
+          )}
+          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit item</Button>
+        </div>
+      )}
+      {editing && (
+        <RaidForm item={r} projectId={r.projectId} today={today} users={ctx.users} me={ctx.user}
+          onCancel={() => setEditing(false)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setEditing(false); } })} />
+      )}
     </div>
   );
 }

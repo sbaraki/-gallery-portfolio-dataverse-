@@ -4,7 +4,10 @@ import {
   Button, Dropdown, Input, Link, MessageBar, MessageBarBody, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { ArrowLeft20Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit20Regular, Folder20Regular, GanttChart20Regular, LockClosed12Regular } from "@fluentui/react-icons";
+import {
+  Add20Regular, ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular,
+  GanttChart16Regular, LockClosed12Regular, Open12Regular, PanelRight16Regular
+} from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
@@ -28,7 +31,7 @@ import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../d
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import type { ProjectTab } from "./route.ts";
+import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { TeamTab } from "./TeamTab.tsx";
@@ -40,7 +43,7 @@ import { ProjectDetailsForm } from "./setupForms.tsx";
 /** Full-page Project workspace: unified white PageHeader band (Breadcrumb, Title, Countdown, Health, Actions, Tabs)
  *  above the working canvas. */
 export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
-  ctx: Ctx; id: string; tab: ProjectTab; item?: string; from: "roadmap" | "portfolio" | "assignments"; onBack(): void;
+  ctx: Ctx; id: string; tab: ProjectTab; item?: string; from: "roadmap" | "portfolio" | "settings" | "assignments"; onBack(): void;
 }) {
   const { data, today } = ctx;
   const project = data.projects.find((p) => p.id === id);
@@ -75,25 +78,27 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
     onBack();
   }, [onBack]);
 
-  // Keyboard shortcuts in ProjectWorkspace: [ / ] steps across projects; Escape returns to Roadmap when idle.
+  const hasInspector = !!inspectorOfRoute(ctx.route);
+
+  // Keyboard shortcuts in ProjectWorkspace: [ / ] steps across projects; Escape returns to origin when no overlay is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
-      if (detailsOpen || raidEdit || expEdit || lineEdit || pendingNav) return;
+      if (hasInspector || detailsOpen || raidEdit || expEdit || lineEdit || pendingNav) return;
       if (e.key === "[" && prevProject) { e.preventDefault(); switchProject(prevProject.id); }
       else if (e.key === "]" && nextProject) { e.preventDefault(); switchProject(nextProject.id); }
       else if (e.key === "Escape") { e.preventDefault(); handleBack(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [detailsOpen, raidEdit, expEdit, lineEdit, pendingNav, prevProject, nextProject, switchProject, handleBack]);
+  }, [hasInspector, detailsOpen, raidEdit, expEdit, lineEdit, pendingNav, prevProject, nextProject, switchProject, handleBack]);
 
   // A deep link or a row click elsewhere (Assignments, an emailed link) lands on tab + item: the RAID tab opens
   // with the item highlighted, not in edit mode — editing stays a deliberate click on the row (RaidTab spot).
 
-  const backLabel = from === "assignments" ? "Assignments" : from === "portfolio" ? "Portfolio" : "Roadmap";
+  const backLabel = from === "settings" ? "Settings" : from === "assignments" ? "Assignments" : from === "portfolio" ? "Portfolio" : "Roadmap";
 
   if (!project || !view || !gallery || !programme) {
     return (
@@ -112,31 +117,25 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
       <div className="gp-pageheader gp-pageheader-tabs">
         <div className="gp-pageheader-inner">
           <div className="gp-project-topbar">
-            <div className="gp-project-crumbs">
-              <Tooltip content={`Back to ${backLabel} (Esc)`} relationship="description">
-                <Button appearance="subtle" size="small" className="gp-back-btn" icon={<ArrowLeft20Regular />} onClick={handleBack}>
-                  {backLabel}
-                </Button>
-              </Tooltip>
-              <Breadcrumb aria-label="Breadcrumb" size="small">
-                {site && (
-                  <>
-                    <BreadcrumbDivider />
-                    <BreadcrumbItem>
-                      <BreadcrumbButton onClick={() => ctx.go({ view: "roadmap", filter: { site: site.id } })}>{site.name}</BreadcrumbButton>
-                    </BreadcrumbItem>
-                  </>
-                )}
-                <BreadcrumbDivider />
-                <BreadcrumbItem>
-                  <BreadcrumbButton onClick={() => ctx.open({ type: "gallery", id: gallery.id })}>{gallery.name}</BreadcrumbButton>
-                </BreadcrumbItem>
-                <BreadcrumbDivider />
-                <BreadcrumbItem>
-                  <BreadcrumbButton current>{project.name}</BreadcrumbButton>
-                </BreadcrumbItem>
-              </Breadcrumb>
-            </div>
+            <Breadcrumb aria-label="Breadcrumb" size="small" className="gp-project-crumbs">
+              <BreadcrumbItem>
+                <Tooltip content={`Back to ${backLabel} (Esc)`} relationship="description">
+                  <BreadcrumbButton icon={<ArrowLeft16Regular />} onClick={handleBack}>{backLabel}</BreadcrumbButton>
+                </Tooltip>
+              </BreadcrumbItem>
+              <BreadcrumbDivider />
+              <BreadcrumbItem>
+                <Tooltip content={`Inspect ${gallery.name} (drawer)`} relationship="description">
+                  <BreadcrumbButton onClick={() => ctx.open({ type: "gallery", id: gallery.id })}>
+                    {site ? `${site.name} · ${gallery.name}` : gallery.name}
+                  </BreadcrumbButton>
+                </Tooltip>
+              </BreadcrumbItem>
+              <BreadcrumbDivider />
+              <BreadcrumbItem>
+                <BreadcrumbButton current>{project.name}</BreadcrumbButton>
+              </BreadcrumbItem>
+            </Breadcrumb>
           </div>
 
           <div className="gp-project-hero">
@@ -178,17 +177,26 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
                   </Tooltip>
                 </div>
               )}
-              <Tooltip content="Show on roadmap" relationship="label">
-                <Button appearance="subtle" size="small" icon={<GanttChart20Regular />} onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })} />
+              <Tooltip content="Locate on roadmap" relationship="description">
+                <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
+                  onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })}>
+                  <span className="gp-hide-narrow">On roadmap</span>
+                </Button>
               </Tooltip>
               {project.libraryUrl && (
-                <Tooltip content="Open project files" relationship="label">
-                  <Button as="a" size="small" appearance="subtle" href={project.libraryUrl} target="_blank" rel="noopener noreferrer" icon={<Folder20Regular />} />
+                <Tooltip content="Open SharePoint files in a new tab" relationship="description">
+                  <Button as="a" size="small" appearance="subtle" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
+                    icon={<Folder16Regular />} aria-label="Open project files (new tab)">
+                    <span className="gp-hide-narrow">Files</span>
+                    <Open12Regular className="gp-ext-icon" aria-hidden="true" />
+                  </Button>
                 </Tooltip>
               )}
               {ctx.can("admin") && (
-                <Tooltip content="Edit project" relationship="label">
-                  <Button appearance="subtle" size="small" icon={<Edit20Regular />} onClick={() => setDetailsOpen(true)} />
+                <Tooltip content="Edit project details" relationship="description">
+                  <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project" onClick={() => setDetailsOpen(true)}>
+                    <span className="gp-hide-narrow">Edit</span>
+                  </Button>
                 </Tooltip>
               )}
             </div>
@@ -200,10 +208,10 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
         <SaveErrorBar ctx={ctx} />
 
         <div className="gp-project-tab">
-          {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} onRaid={setRaidEdit} programme={programme} />}
+          {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} programme={programme} />}
           {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
           {(tab === "raid" || tab === "spending" || tab === "team") && <h2 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h2>}
-          {tab === "raid" && <RaidTab ctx={ctx} view={view} onEdit={setRaidEdit} spot={item} />}
+          {tab === "raid" && <RaidTab ctx={ctx} view={view} onNew={() => setRaidEdit("new")} spot={item} />}
           {tab === "team" && <TeamTab ctx={ctx} project={project} />}
           {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
         </div>
@@ -248,8 +256,8 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
 
 /* --------------------------------------------------------------- overview */
 
-function Overview({ ctx, view, setTab, onRaid, programme }: {
-  ctx: Ctx; view: ProjectView; setTab(t: ProjectTab): void; onRaid(r: RaidItem): void; programme: Programme;
+function Overview({ ctx, view, setTab, programme }: {
+  ctx: Ctx; view: ProjectView; setTab(t: ProjectTab): void; programme: Programme;
 }) {
   const { today } = ctx;
   const b = view.budget;
@@ -257,6 +265,7 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
   const waiting = view.expenses.filter(isAwaiting);
   const openConditions = openGateConditions(programme);
   const attnTotal = alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
+  const activeInsp = inspectorOfRoute(ctx.route);
   return (
     <div className="gp-cards gp-cards-ov">
       <section className="gp-panel-bare gp-panel-wide">
@@ -280,28 +289,49 @@ function Overview({ ctx, view, setTab, onRaid, programme }: {
         <StageSteps ctx={ctx} programme={programme} />
       </section>
 
-      {/* What to act on comes straight after where the project stands. */}
+      {/* What to act on comes straight after where the project stands; every item opens in the right-side Inspector drawer. */}
       <section className="gp-panel gp-panel-wide">
         <header><h2>Needs attention</h2><span className="gp-count">{attnTotal}</span></header>
         {attnTotal === 0 && <p className="gp-muted">All clear.</p>}
         <ul className="gp-attn">
-          {view.late && <li><span className="gp-pill is-bad">Late</span><span>Past its end date ({fmtDay(view.project.end)})</span></li>}
+          {view.late && (
+            <li className="gp-attn-static">
+              <span className="gp-pill is-bad">Late</span>
+              <span>Past its end date ({fmtDay(view.project.end)})</span>
+            </li>
+          )}
           {openConditions.map((pl) => (
             <li key={"cond:" + pl.gate!.id}>
-              <span className="gp-pill is-warn">Condition</span>
-              <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>{gateName(pl.gate!)}</button>
-              <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "deliverable" : "deliverables"}</span>
+              <button type="button" className={"gp-attn-row" + (activeInsp?.type === "gate" && activeInsp.id === pl.gate!.id ? " is-selected" : "")}
+                onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
+                <span className="gp-pill is-warn">Condition</span>
+                <span className="gp-attn-name">{gateName(pl.gate!)}</span>
+                <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "deliverable" : "deliverables"}</span>
+                <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+              </button>
             </li>
           ))}
           {alerts.slice(0, QUEUE_PAGE).map((r) => (
-            <li key={r.id}><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
-              <button className="gp-link-btn" onClick={() => onRaid(r)}>{r.name}</button>
-              <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0] + " priority"}</span></li>
+            <li key={r.id}>
+              <button type="button" className={"gp-attn-row" + (activeInsp?.type === "raid" && activeInsp.id === r.id ? " is-selected" : "")}
+                onClick={() => ctx.open({ type: "raid", id: r.id })}>
+                <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
+                <span className="gp-attn-name">{r.name}</span>
+                <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0] + " priority"}</span>
+                <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+              </button>
+            </li>
           ))}
           {waiting.slice(0, QUEUE_PAGE).map((e) => (
-            <li key={e.id}><span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
-              <button className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: e.projectId, tab: "spending", item: e.id })}>{e.name}</button>
-              <span className="gp-muted">{money(e.amount ?? 0)}</span></li>
+            <li key={e.id}>
+              <button type="button" className={"gp-attn-row" + (activeInsp?.type === "request" && activeInsp.id === e.id ? " is-selected" : "")}
+                onClick={() => ctx.open({ type: "request", id: e.id })}>
+                <span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
+                <span className="gp-attn-name">{e.name}</span>
+                <span className="gp-muted gp-num">{money(e.amount ?? 0)}</span>
+                <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+              </button>
+            </li>
           ))}
         </ul>
         {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
@@ -533,9 +563,11 @@ function gateStatus(pl: PhasePlan, today: string, programme: Programme): string 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
 type RaidDraft = { type: number; name: string; assignee: string; priority: number; status: number; due: string; details: string };
 
-function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onEdit(r: RaidItem | "new"): void; /** A RAID item to land on (a link from elsewhere): highlighted, not edited. */ spot?: string }) {
+function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNew(): void; /** A RAID item to land on (a link from elsewhere): highlighted, not edited. */ spot?: string }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
+  const activeInsp = inspectorOfRoute(ctx.route);
+  const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
   const [filter, setFilter] = useState<RaidFilter>("open");
   const [search, setSearch] = useState("");
   const rows = useMemo(() => view.raid
@@ -649,6 +681,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
         <span className="gp-spacer" />
         <span className="gp-muted gp-small">Risks · Actions · Issues · Decisions</span>
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
+        {canEdit && <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={onNew}>New item</Button>}
       </div>
       <div className="gp-lg-wrap">
         <Table size="small" aria-label="RAID log" className="gp-table gp-lg-table">
@@ -670,7 +703,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
                   tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
                   className={"gp-explog-row" + (alert ? " is-alert" : "") + (isOpenRaid(r) ? "" : " is-closed")
                     + (canEdit ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === r.id ? " is-saved" : "")
-                    + (spotted === r.id ? " is-spot" : "")}
+                    + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
                   onClick={() => { if (canEdit && !grid.edit) grid.open(r); }}
                   onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : grid.onRowKey(e, i, r))}
                   onFocus={() => grid.setAnchor(i)}
@@ -686,7 +719,7 @@ function RaidTab({ ctx, view, onEdit, spot }: { ctx: Ctx; view: ProjectView; onE
                       <TableCell><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[r.priority ?? 0] ?? "—"}</span></TableCell>
                       <TableCell>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
                       <TableCell className={isOverdueRaid(r, today) ? "gp-cell-bad" : undefined}>{r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}</TableCell>
-                      <LiveRowActions onFormEdit={canEdit ? () => onEdit(r) : undefined} formLabel={`Open ${r.name} details`} />
+                      <LiveRowActions onFormEdit={() => ctx.open({ type: "raid", id: r.id })} formIcon={<PanelRight16Regular />} formLabel={`Inspect ${r.name}`} />
                     </>
                   )}
                 </TableRow>

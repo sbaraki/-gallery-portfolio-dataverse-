@@ -1,16 +1,17 @@
 /** The app's overlay shells:
- *  - InspectorDrawer: right-side drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery, Spending Request).
- *  - FormModal: entering or changing a record — New project, Edit details, a phase, a gate, a RAID item, a request,
- *    an expense, a site, a gallery, a key date. Fields scroll; Cancel and Save stay pinned at the foot.
- *  - DiscardDialog / ConfirmDialog / DecisionDialog: small centred dialogs for one answer.
+ *  - InspectorDrawer: right-side drawer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item).
+ *    Never navigates away from the underlying screen or Project workspace; closing always returns right where you were.
+ *  - FormModal: explicit action forms — New project, Edit project, Add phase, Edit gate, New request, Expense details,
+ *    Site, Gallery. Fields scroll; Cancel and primary action stay pinned at the foot.
+ *  - DiscardDialog / ConfirmDialog / DecisionDialog: small centred dialogs for one commitment or confirmation.
  *  A form opened from a drawer stacks on top of it; one Escape closes one layer. */
 import {
   Button, Dialog, DialogActions, DialogBody, DialogSurface, DialogTitle,
-  DrawerBody, DrawerFooter, DrawerHeader, DrawerHeaderNavigation, DrawerHeaderTitle,
+  DrawerBody, DrawerFooter, DrawerHeader, DrawerHeaderTitle,
   MessageBar, MessageBarBody, OverlayDrawer, Tooltip
 } from "@fluentui/react-components";
 import { hasDrafts } from "./InlineEdit.tsx";
-import { ArrowLeft20Regular, Dismiss20Regular } from "@fluentui/react-icons";
+import { ArrowLeft16Regular, Dismiss20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
 
 /** An open form holds typing: register the ones that changed, so refresh asks before dropping them (InlineEdit's
@@ -109,8 +110,8 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
         <form className="gp-modal-form" noValidate={noValidate} ref={formRef} onSubmit={onSubmit}>
           <header className="gp-modal-head">
             <div className="gp-modal-titles">
-              {kicker && <div className="gp-modal-kicker">{kicker}</div>}
               <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
+              {kicker && <div className="gp-modal-sub">{kicker}</div>}
             </div>
             <div className="gp-modal-tools">
               <Tooltip content="Close" relationship="label">
@@ -131,28 +132,30 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
   );
 }
 
-export type DrawerKind = "gate" | "phase" | "gallery" | "project" | "spending" | "triage";
+export type DrawerKind = "gate" | "phase" | "gallery" | "request" | "raid";
 
 const DRAWER_KIND_LABEL: Record<DrawerKind, string> = {
   gate: "Gate",
   phase: "Phase",
   gallery: "Gallery",
-  project: "Project",
-  spending: "Spending request",
-  triage: "Queue",
+  request: "Spending request",
+  raid: "RAID item",
 };
 
-/** Right-side inspector drawer for Roadmap/Portfolio context records (Gate, Phase, Gallery, Project, Spending, Queue).
- *  Keeps the underlying timeline/portfolio visible while inspecting or editing requirements and milestones. */
-export function InspectorDrawer({ title, kind, kindLabel, kicker, size = "large", onClose, onBack, actions, subHeader, foot, children, className, recordKey }: {
+/** Right-side inspector drawer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item).
+ *  Top bar holds navigation/window tools (`← Previous`, stepper, `Open project`, `On roadmap`, `✕`);
+ *  full-width heading speaks for itself; quiet metadata line underneath names the record kind and place. */
+export function InspectorDrawer({ title, kind, kindLabel, meta, size = "large", onClose, onBack, backLabel, actions, subHeader, foot, children, className, recordKey }: {
   title: ReactNode;
   kind?: DrawerKind;
   kindLabel?: string;
   recordKey?: string;
-  kicker?: ReactNode;
+  /** Quiet location & project context rendered underneath the heading. */
+  meta?: ReactNode;
   size?: "medium" | "large";
   onClose(): void;
   onBack?(): void;
+  backLabel?: string;
   actions?: ReactNode;
   subHeader?: ReactNode;
   foot?: ReactNode;
@@ -167,35 +170,35 @@ export function InspectorDrawer({ title, kind, kindLabel, kicker, size = "large"
   const guard = (go: () => void) => () => { if (hasDrafts()) setLeaving(() => go); else go(); };
   const close = guard(onClose);
   const back = onBack && guard(onBack);
-  const kindClass = kind ? ` is-kind-${kind}` : "";
+  const kindText = kind ? (kindLabel ?? DRAWER_KIND_LABEL[kind]) : undefined;
   return (
     <>
-      <OverlayDrawer open position="end" size={size} className={`gp-inspector is-${size}${kindClass}${className ? " " + className : ""}`}
+      <OverlayDrawer open position="end" size={size} className={`gp-inspector is-${size}${className ? " " + className : ""}`}
         onOpenChange={(_, d) => { if (!d.open) close(); }}>
         <DrawerHeader className={"gp-inspector-head" + (subHeader ? " has-sub" : "")}>
-          {(onBack || kind || kicker) && (
-            <DrawerHeaderNavigation className="gp-inspector-nav">
-              {onBack && (
-                <Tooltip content="Back" relationship="label">
-                  <Button appearance="subtle" size="small" icon={<ArrowLeft20Regular />} onClick={back} className="gp-modal-back" />
-                </Tooltip>
-              )}
-              {kind && <span className={"gp-drawer-kind is-" + kind}>{kindLabel ?? DRAWER_KIND_LABEL[kind]}</span>}
-              {kicker && <div className="gp-modal-kicker">{kicker}</div>}
-            </DrawerHeaderNavigation>
-          )}
-          <DrawerHeaderTitle
-            heading={{ as: "h2", className: "gp-modal-title", ref: titleRef, tabIndex: -1 }}
-            action={(
-              <div className="gp-modal-tools">
-                {actions}
-                <Tooltip content="Close" relationship="label">
-                  <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={close} />
-                </Tooltip>
-              </div>
-            )}>
+          <div className="gp-inspector-bar">
+            {onBack ? (
+              <Button appearance="subtle" size="small" icon={<ArrowLeft16Regular />} onClick={back} className="gp-inspector-back">
+                {backLabel ?? "Back"}
+              </Button>
+            ) : <span />}
+            <div className="gp-modal-tools">
+              {actions}
+              <Tooltip content="Close (Esc)" relationship="label">
+                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+              </Tooltip>
+            </div>
+          </div>
+          <DrawerHeaderTitle heading={{ as: "h2", className: "gp-modal-title", ref: titleRef, tabIndex: -1 }}>
             {title}
           </DrawerHeaderTitle>
+          {(kindText || meta) && (
+            <p className="gp-inspector-meta">
+              {kindText && <span className="gp-inspector-kind">{kindText}</span>}
+              {kindText && meta && <span className="gp-essence-sep" aria-hidden="true">·</span>}
+              {meta && <span>{meta}</span>}
+            </p>
+          )}
           {subHeader && <div className="gp-inspector-sub">{subHeader}</div>}
         </DrawerHeader>
         <DrawerBody className="gp-inspector-body" ref={bodyRef}>{children}</DrawerBody>

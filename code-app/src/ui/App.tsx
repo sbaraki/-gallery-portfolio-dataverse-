@@ -11,18 +11,18 @@ import { todayISO } from "../domain/dates.ts";
 import { assessDataHealth } from "../domain/dataHealth.ts";
 import { indexPortfolio, planProject, type Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
-import { saveText, type ApplyOptions, type Ctx, type Need, type Role } from "./ctx.ts";
+import { saveText, type ApplyOptions, type ChartSpotType, type Ctx, type Need, type Role } from "./ctx.ts";
 import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { ProjectWorkspace } from "./ProjectScreen.tsx";
 import { OpenRecord, useRecordTrail } from "./Records.tsx";
-import { hasFormDrafts } from "./Modal.tsx";
+import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
-import { useRoute, withOpen, type Open, type Route } from "./route.ts";
+import { inspectorOfRoute, projectOfRoute, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
@@ -58,31 +58,55 @@ export function App({ source }: { source: Source }) {
   const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
   const [creating, setCreating] = useState<{ galleryId?: string }>();
   const [spot, setSpot] = useState<Ctx["spot"]>();
-  const opened = route.view === "settings" ? undefined : route.select;
-  const trail = useRecordTrail(opened);
+  const [pendingRoute, setPendingRoute] = useState<Route>();
+  const projectOpen = projectOfRoute(route);
+  const inspectorOpen = inspectorOfRoute(route);
+  const trail = useRecordTrail(inspectorOpen, projectOpen?.id);
   // The link carries the live filter (the screens keep it in the address without re-routing), so opening a record
   // never brings back an older one.
   const here = useCallback((): Route => (route.view === "settings" ? route : { ...route, filter: isFiltered(filter) ? filter : undefined }), [route, filter]);
-  // Closing a record returns focus to whatever opened it (a gate card, a bar, a table row), for keyboard users.
-  const opener = useRef<HTMLElement | null>(null);
+  // Separate focus returners for the two overlay layers: closing an inspector drawer returns focus to the button
+  // inside the active screen/project, and closing a project workspace returns focus to the row that opened it.
+  const projectOpener = useRef<HTMLElement | null>(null);
+  const inspectorOpener = useRef<HTMLElement | null>(null);
   const open = useCallback((o: Open | undefined) => {
-    if (o && !opened) opener.current = document.activeElement as HTMLElement | null;
+    if (!o) {
+      inspectorOpener.current = null;
+    } else if (o.type === "project") {
+      if (!projectOpen) projectOpener.current = document.activeElement as HTMLElement | null;
+      inspectorOpener.current = null;
+    } else if (!inspectorOpen) {
+      inspectorOpener.current = document.activeElement as HTMLElement | null;
+    }
     go(withOpen(here(), o));
-  }, [go, here, opened]);
+  }, [go, here, projectOpen, inspectorOpen]);
+  const closeInspector = useCallback(() => {
+    go(withoutInspector(here()));
+  }, [go, here]);
   useEffect(() => {
-    if (opened || !opener.current) return;
-    const el = opener.current;
-    opener.current = null;
-    // After the dialog has finished closing (it restores focus to its own idea of the trigger first).
+    if (inspectorOpen || !inspectorOpener.current) return;
+    const el = inspectorOpener.current;
+    inspectorOpener.current = null;
     setTimeout(() => { if (el.isConnected) el.focus(); }, 0);
-  }, [opened]);
-  const showOnRoadmap = useCallback((o: { type: Open["type"]; id: string }) => {
+  }, [inspectorOpen]);
+  useEffect(() => {
+    if (projectOpen || !projectOpener.current) return;
+    const el = projectOpener.current;
+    projectOpener.current = null;
+    setTimeout(() => { if (el.isConnected) el.focus(); }, 0);
+  }, [projectOpen]);
+  const showOnRoadmap = useCallback((o: { type: ChartSpotType; id: string }) => {
     // Focus goes to the record on the chart (RoadmapScreen), not back to whatever opened the modal.
-    opener.current = null;
+    projectOpener.current = null;
+    inspectorOpener.current = null;
     setSpot({ ...o, at: Date.now() });
     const work = route.view === "roadmap" ? route.work : undefined;
     go({ view: "roadmap", ...(work ? { work: true } : {}), filter: isFiltered(filter) ? filter : undefined });
   }, [go, filter, route]);
+  const guardedGo = useCallback((next: Route) => {
+    if (hasDrafts() || hasFormDrafts()) { setPendingRoute(next); return; }
+    go(next);
+  }, [go]);
   const toasterId = useId("toaster");
   const { dispatchToast, dismissToast } = useToastController(toasterId);
   // Each undoable toast gets its own id, so its Undo can dismiss exactly that toast.
@@ -100,7 +124,7 @@ export function App({ source }: { source: Source }) {
   useEffect(() => {
     if (!accessLoaded || role !== "member") return;
     if (route.view === "portfolio") go({ view: "roadmap", ...(route.tab === "assignments" ? { work: true } : {}), select: route.select, filter: route.filter });
-    else if (route.view === "settings") go({ view: "roadmap" });
+    else if (route.view === "settings") go({ view: "roadmap", select: route.select });
   }, [accessLoaded, role, route, go]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
@@ -223,19 +247,32 @@ export function App({ source }: { source: Source }) {
     data: store.data, today, role, me, user, users, source, save: store.save, refreshing: store.refreshing,
     lastLoadedAt: store.lastLoadedAt, refresh, dismissError: store.dismissError, diagnostics: store.diagnostics,
     canUndo: store.canUndo, undoLabel: store.undoLabel,
-    undo, can, apply, toast, go, route, open, showOnRoadmap, spot, newProject, resolveId: store.resolveId, filter, setFilter
-  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, showOnRoadmap, spot, newProject, store.resolveId]);
+    undo, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, resolveId: store.resolveId, filter, setFilter
+  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, store.resolveId]);
 
-  // A record opened under its temporary id (a project just created) moves to the id Dataverse issued once it lands.
+  // A record opened under its temporary id (a project or child record just created) moves to the id Dataverse issued once it lands.
   useEffect(() => {
-    if (!opened || !store.data) return;
-    const real = store.resolveId(opened.id);
-    if (real !== opened.id) go(withOpen(route, { ...opened, id: real }));
-  }, [opened, route, store.data, store.resolveId, go]);
+    if (!route.select || !store.data) return;
+    if (route.select.type === "project") {
+      const realProj = store.resolveId(route.select.id);
+      const realInsp = route.select.inspect ? store.resolveId(route.select.inspect.id) : undefined;
+      if (realProj !== route.select.id || (route.select.inspect && realInsp !== route.select.inspect.id)) {
+        go({
+          ...route,
+          select: {
+            ...route.select,
+            id: realProj,
+            ...(route.select.inspect ? { inspect: { ...route.select.inspect, id: realInsp! } } : {})
+          }
+        });
+      }
+    } else {
+      const real = store.resolveId(route.select.id);
+      if (real !== route.select.id) go({ ...route, select: { ...route.select, id: real } });
+    }
+  }, [route, store.data, store.resolveId, go]);
 
   const section = role === "admin" ? route.view : "roadmap";
-  const projectOpen = opened?.type === "project" ? opened : undefined;
-  const inspectorOpen = opened && opened.type !== "project" ? opened : undefined;
   const syncTip = store.refreshing
     ? "Refreshing…"
     : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
@@ -246,22 +283,22 @@ export function App({ source }: { source: Source }) {
     <header className="gp-header">
       {/* The brand is home: the roadmap. */}
       <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home"
-        onClick={() => go({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
+        onClick={() => guardedGo({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
         <Logo className="gp-logo" />
       </button>
       {isDev && (
         <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
       )}
-      <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
+      <TabList className="gp-nav" selectedValue={projectOpen ? "__project__" : section} aria-label="Sections"
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
-          if (d.value === "portfolio" && role === "admin") go({ view: "portfolio", filter: f });
-          else if (d.value === "settings" && role === "admin") go({ view: "settings" });
-          else go({ view: "roadmap", filter: f });
+          if (d.value === "portfolio" && role === "admin") guardedGo({ view: "portfolio", filter: f });
+          else if (d.value === "settings" && role === "admin") guardedGo({ view: "settings" });
+          else guardedGo({ view: "roadmap", filter: f });
         }}>
-        <Tab value="roadmap">Roadmap</Tab>
-        {role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
-        {role === "admin" && <Tab value="settings">Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>}
+        <Tab value="roadmap" className={projectOpen && section === "roadmap" ? "is-origin" : undefined}>Roadmap</Tab>
+        {role === "admin" && <Tab value="portfolio" className={projectOpen && section === "portfolio" ? "is-origin" : undefined}>Portfolio</Tab>}
+        {role === "admin" && <Tab value="settings" className={projectOpen && section === "settings" ? "is-origin" : undefined}>Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>}
       </TabList>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
@@ -314,20 +351,26 @@ export function App({ source }: { source: Source }) {
         {projectOpen && (
           <ErrorBoundary scope="app" resetKey={`project:${projectOpen.id}`} recoverLabel="Back to roadmap" onRecover={() => open(undefined)}>
             <ProjectWorkspace key={projectOpen.id} ctx={ctx} id={projectOpen.id} tab={projectOpen.tab ?? "overview"} item={projectOpen.item}
-              from={role === "admin" && route.view === "portfolio" ? "portfolio" : "roadmap"}
+              from={role === "admin" ? route.view : "roadmap"}
               onBack={() => open(undefined)} />
           </ErrorBoundary>
         )}
       </main>
-      {/* Gates, phases, and galleries open in a right-side Inspector drawer over the active screen. */}
+      {/* Sub-project records (Gate, Phase, Gallery, Spending request, RAID item) open in a right-side Inspector drawer
+          over whichever screen or Project workspace is currently showing. */}
       {inspectorOpen && (
-        <ErrorBoundary scope="modal" resetKey={`${inspectorOpen.type}:${inspectorOpen.id}`} recoverLabel="Close inspector" onRecover={() => open(undefined)}>
+        <ErrorBoundary scope="modal" resetKey={`${inspectorOpen.type}:${inspectorOpen.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
           <OpenRecord ctx={ctx} open={inspectorOpen} trail={trail} />
         </ErrorBoundary>
       )}
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />
+      )}
+      {pendingRoute && (
+        <DiscardDialog
+          onDiscard={() => { const next = pendingRoute; setPendingRoute(undefined); go(next); }}
+          onKeep={() => setPendingRoute(undefined)} />
       )}
     </div>
   );

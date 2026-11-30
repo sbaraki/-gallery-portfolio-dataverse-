@@ -1,6 +1,6 @@
 /** Settings: tabbed administration workspace — Sites & Galleries, Key Dates, Plan Templates, Approvals, Email & Data Health. */
 import { Button, Dropdown, Input, Option, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
-import { Add20Regular, Delete16Regular, Edit16Regular, Open16Regular, ShieldCheckmark16Regular, Warning16Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowRight12Regular, Delete16Regular, Edit16Regular, PanelRight16Regular, ShieldCheckmark16Regular, Warning16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { assessDataHealth, collectionLabel } from "../domain/dataHealth.ts";
@@ -13,7 +13,7 @@ import { formatSyncTime, SaveErrorBar, SyncFooter, keyDateClass } from "./bits.t
 import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 import { isFinished } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { ConfirmDialog, GalleryForm, KeyDateForm, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
+import { ConfirmDialog, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
 import { SpendingSettings } from "./SpendingSettings.tsx";
 import { NotificationSettings } from "./NotificationSettings.tsx";
@@ -29,9 +29,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const admin = ctx.can("admin");
   const [tab, setTab] = useState<SettingsTab>("places");
   const [loc, setLoc] = useState<Location | "new">();
-  const [gal, setGal] = useState<{ gallery?: Gallery; locationId?: string }>();
   const [confirm, setConfirm] = useState<Confirm>();
-  const [kd, setKd] = useState<KeyDate | "new">();
   const [renaming, setRenaming] = useState<PlanTemplate>();
   const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
   const keyDates = useMemo(() => [...data.keyDates].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name)), [data.keyDates]);
@@ -83,7 +81,6 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
             <SiteGalleriesCard key={l.id} ctx={ctx} location={l} admin={admin}
               onEditSite={() => setLoc(l)}
               onDeleteSite={() => askRemove(`Delete ${l.name}?`, removeLocation(l, data), `Deleted ${l.name}`)}
-              onEditGallery={(g) => setGal({ gallery: g })}
               onDeleteGallery={(g) => askRemove(`Delete ${g.name}?`, removeGallery(g, data), `Deleted ${g.name}`)} />
           ))}
         </div>
@@ -91,7 +88,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 
       {tab === "keydates" && (
         <KeyDatesGrid ctx={ctx} admin={admin} upcoming={upcomingKeyDates} past={pastKeyDates} when={kdWhen} onWhen={setKdWhen}
-          onFormEdit={(k) => setKd(k)} onRemove={(k) => askRemove(`Delete ${k.name}?`, removeKeyDate(k), `Deleted ${k.name}`)} />
+          onRemove={(k) => askRemove(`Delete ${k.name}?`, removeKeyDate(k), `Deleted ${k.name}`)} />
       )}
 
       {tab === "templates" && (
@@ -152,9 +149,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
       <SyncFooter ctx={ctx} extra={!admin ? <span className="gp-readonly">Read-only</span> : undefined} />
 
       {loc && <LocationForm ctx={ctx} location={loc === "new" ? undefined : loc} onCancel={() => setLoc(undefined)} />}
-      {gal && <GalleryForm ctx={ctx} gallery={gal.gallery} locationId={gal.locationId} onCancel={() => setGal(undefined)} />}
       {renaming && <RenameTemplateDialog ctx={ctx} template={renaming} onCancel={() => setRenaming(undefined)} />}
-      {kd && <KeyDateForm ctx={ctx} keyDate={kd === "new" ? undefined : kd} onCancel={() => setKd(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
       </div>
     </div>
@@ -162,9 +157,9 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
 }
 
 /** Live-grid Site & Galleries card: inline rename/quick-add galleries plus quick navigation to the Gallery inspector. */
-function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, onEditGallery, onDeleteGallery }: {
+function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, onDeleteGallery }: {
   ctx: Ctx; location: Location; admin: boolean;
-  onEditSite(): void; onDeleteSite(): void; onEditGallery(g: Gallery): void; onDeleteGallery(g: Gallery): void;
+  onEditSite(): void; onDeleteSite(): void; onDeleteGallery(g: Gallery): void;
 }) {
   const { data } = ctx;
   const galleries = useMemo(() => data.galleries.filter((g) => g.locationId === l.id), [data.galleries, l.id]);
@@ -232,16 +227,13 @@ function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, 
                       <TableCell className="gp-num gp-muted">{fin}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         <div className="gp-actions-cell gp-lg-actgroup is-hover">
-                          <Tooltip content={`Open ${g.name} details`} relationship="label">
-                            <Button size="small" appearance="subtle" icon={<Open16Regular />} aria-label={`Open ${g.name}`}
+                          <Tooltip content={`Inspect ${g.name}`} relationship="label">
+                            <Button size="small" appearance="subtle" icon={<PanelRight16Regular />} aria-label={`Inspect ${g.name}`}
                               onClick={() => ctx.open({ type: "gallery", id: g.id })} />
                           </Tooltip>
                           {admin && (
                             <>
                               <Button size="small" appearance="subtle" icon={<Add20Regular />} onClick={() => ctx.newProject(g.id)}>Project</Button>
-                              <Tooltip content={`Edit ${g.name} in form`} relationship="label">
-                                <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGallery(g)} />
-                              </Tooltip>
                               <Tooltip content={`Delete ${g.name}`} relationship="label">
                                 <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => onDeleteGallery(g)} />
                               </Tooltip>
@@ -280,9 +272,9 @@ function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, 
 /** Live-grid Key Dates editor: batch add/edit museum holidays and events in place. */
 type KeyDateDraft = { name: string; type: number; start: string; end: string };
 
-function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onFormEdit, onRemove }: {
+function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
   ctx: Ctx; admin: boolean; upcoming: KeyDate[]; past: KeyDate[]; when: "upcoming" | "past";
-  onWhen(w: "upcoming" | "past"): void; onFormEdit(k: KeyDate): void; onRemove(k: KeyDate): void;
+  onWhen(w: "upcoming" | "past"): void; onRemove(k: KeyDate): void;
 }) {
   const shown = when === "past" ? past : upcoming;
   const makeDraft = useCallback((k?: KeyDate): KeyDateDraft => ({
@@ -356,7 +348,7 @@ function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onFormEdit, on
                       <TableCell><span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[keyDateKind(k.type) ?? 0] ?? "Other"}</span></TableCell>
                       <TableCell>{k.start ? fmtDay(k.start, true) : <span className="gp-muted">—</span>}</TableCell>
                       <TableCell>{k.end ? fmtDay(k.end, true) : <span className="gp-muted">—</span>}</TableCell>
-                      <LiveRowActions onFormEdit={admin ? () => onFormEdit(k) : undefined} formLabel={`Edit ${k.name} in form`}
+                      <LiveRowActions
                         onRemove={admin ? () => onRemove(k) : undefined} removeLabel={`Delete ${k.name}`} />
                     </>
                   )}
@@ -441,8 +433,9 @@ function DataHealthSection({ ctx, programmes }: { ctx: Ctx; programmes: Programm
               {report.projectIssues.map(({ project, warnings }) => (
                 <li key={project.id}>
                   <div>
-                    <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: project.id, tab: "plan" })}>
-                      {project.name}
+                    <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => ctx.open({ type: "project", id: project.id, tab: "plan" })}>
+                      <span>{project.name}</span>
+                      <ArrowRight12Regular aria-hidden="true" />
                     </button>
                   </div>
                   <ul className="gp-health-warns">

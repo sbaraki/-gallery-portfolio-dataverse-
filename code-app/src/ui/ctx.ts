@@ -13,6 +13,8 @@ export type Role = "admin" | "member";
  *  milestones) on the projects they are assigned to (domain/access.ts). */
 export type Need = "admin" | "member";
 
+export type ChartSpotType = "project" | "gate" | "phase" | "gallery";
+
 export interface Ctx {
   data: Portfolio;
   today: ISODay;
@@ -40,12 +42,14 @@ export interface Ctx {
   go(r: Route): void;
   /** Where we are: the screen, and the record open over it (if any). */
   route: Route;
-  /** Open a record in the modal over the current screen (or close it: undefined). */
+  /** Open a project workspace or inspector drawer over the current screen (or close everything: undefined). */
   open(o: Open | undefined): void;
+  /** Close only the right-side inspector drawer, keeping any open project workspace underneath intact. */
+  closeInspector(): void;
   /** Close any record and show this one on the roadmap: scrolled to, expanded and highlighted. */
-  showOnRoadmap(o: { type: Open["type"]; id: string }): void;
+  showOnRoadmap(o: { type: ChartSpotType; id: string }): void;
   /** What "Show on roadmap" asked the roadmap to point at, until something else is chosen. */
-  spot?: { type: Open["type"]; id: string; at: number };
+  spot?: { type: ChartSpotType; id: string; at: number };
   /** Open the new-project dialog (admins), optionally in a given gallery. */
   newProject(galleryId?: string): void;
   /** The real id for a record created this session under a temporary id (or the id itself). */

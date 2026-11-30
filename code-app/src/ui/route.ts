@@ -1,15 +1,15 @@
 /** Hash routes, so the Power Apps player's own URL is never touched.
  *
- *  Three screens as header tabs (Roadmap | Portfolio | Settings), with records opening over them: a project as a
- *  full-page workspace with breadcrumbs, gates, phases, galleries and peeks in the right-side inspector drawer:
- *    #/                    roadmap            #/portfolio            portfolio rollups
- *    #/settings            admin workspace    #/portfolio/assignments  everyone's assignments
- *    …?project=<id>[&tab=plan|raid|spending|team]   a project, open over whichever screen you were on
- *    …?gate=<id> · ?phase=<id> · ?gallery=<id>       a gate, phase or gallery, likewise
- *    …?peek=<id>[&focus=raid|spending]               a project peek, likewise
+ *  Surface model (strict 3-layer contract):
+ *  1. Top-level screens (header tabs): Roadmap (#/) | Portfolio (#/portfolio) | Settings (#/settings)
+ *  2. Project workspace (full-page drill-down with breadcrumbs): …?project=<id>[&tab=plan|raid|spending|team]
+ *  3. Inspector drawer (right-side overlay over ANY screen, including a Project workspace):
+ *       …?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
+ *     When opened over a project (…?project=<id>&tab=plan&gate=<id>), closing the drawer returns to the project.
  *  Older links still work: #/project/<id>[/tab] opens the project over the roadmap; #/setup opens Settings.
  *  Filters (shared by the roadmap and the portfolio) ride along as f.site / f.gallery / f.project. */
 import { useCallback, useEffect, useState } from "react";
+import type { AssignmentTarget } from "../domain/assignments.ts";
 
 export interface RouteFilter { site?: string; gallery?: string; project?: string; mine?: boolean; attention?: boolean }
 const FILTER_KEYS = ["site", "gallery", "project"] as const;
@@ -21,28 +21,42 @@ export type PortfolioTab = "overview" | "assignments";
 export type AssignmentsView = "needs-approval" | "raid-alerts";
 const ASSIGNMENTS_VIEWS: AssignmentsView[] = ["needs-approval", "raid-alerts"];
 
-/** A record open over the active screen. A project remembers which of its tabs is showing. */
+export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
+const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
+export type InspectorOpen = { type: InspectorType; id: string };
+
+/** A record open over the active screen. A project opens as a full-page workspace and may also carry an inspector
+ *  drawer layered over it (`inspect`), so inspecting a gate, phase, gallery, request or RAID item never exits the project. */
 export type Open =
-  | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to open on that tab. */ item?: string }
-  | { type: "gate" | "phase" | "gallery"; id: string };
+  | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to highlight/expand on that tab. */ item?: string; inspect?: InspectorOpen }
+  | InspectorOpen;
 
 export type Route =
   | { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter }
   | { view: "portfolio"; tab?: PortfolioTab; assignView?: AssignmentsView; mine?: boolean; select?: Open; filter?: RouteFilter }
-  | { view: "settings" };
+  | { view: "settings"; select?: Open };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
-  if (parts[0] === "settings" || parts[0] === "setup") return { view: "settings" };
+  const select = parseOpen(query);
+  if (parts[0] === "settings" || parts[0] === "setup") {
+    return select ? { view: "settings", select } : { view: "settings" };
+  }
   const filter = parseFilter(query);
   if (parts[0] === "project" && parts[1]) {
     const tab = TABS.find((t) => t === parts[2]);
-    const r: Route = { view: "roadmap", select: tab ? { type: "project", id: parts[1], tab } : { type: "project", id: parts[1] } };
+    const inspect = parseInspector(new URLSearchParams(query));
+    const proj: Open = {
+      type: "project",
+      id: parts[1],
+      ...(tab ? { tab } : {}),
+      ...(inspect ? { inspect } : {})
+    };
+    const r: Route = { view: "roadmap", select: proj };
     if (filter) r.filter = filter;
     return r;
   }
-  const select = parseOpen(query);
   if (parts[0] === "portfolio") {
     const r: Route = { view: "portfolio" };
     if (parts[1] === "assignments") {
@@ -65,42 +79,67 @@ export function parseRoute(hash: string): Route {
 }
 
 export function formatRoute(r: Route): string {
-  if (r.view === "settings") return "#/settings";
+  if (r.view === "settings") {
+    const q = new URLSearchParams();
+    appendOpen(q, r.select);
+    const qs = q.toString();
+    return qs ? `#/settings?${qs}` : "#/settings";
+  }
   const q = filterQuery(r.filter);
   if (r.view === "roadmap" && r.work) q.set("work", "1");
   if (r.view === "portfolio" && r.tab === "assignments") {
     if (r.assignView) q.set("view", r.assignView);
     if (r.mine) q.set("mine", "1");
   }
-  if (r.select) {
-    q.set(r.select.type, r.select.id);
-    if (r.select.type === "project" && r.select.tab && r.select.tab !== "overview") q.set("tab", r.select.tab);
-    if (r.select.type === "project" && r.select.item) q.set("item", r.select.item);
-  }
+  appendOpen(q, r.select);
   const qs = q.toString();
   const path = r.view === "portfolio" ? (r.tab === "assignments" ? "#/portfolio/assignments" : "#/portfolio") : "#/";
   return qs ? `${path}?${qs}` : path;
 }
 
+function appendOpen(q: URLSearchParams, select?: Open) {
+  if (!select) return;
+  if (select.type === "project") {
+    q.set("project", select.id);
+    if (select.tab && select.tab !== "overview") q.set("tab", select.tab);
+    if (select.item) q.set("item", select.item);
+    if (select.inspect) q.set(select.inspect.type, select.inspect.id);
+  } else {
+    q.set(select.type, select.id);
+  }
+}
+
+function parseInspector(q: URLSearchParams): InspectorOpen | undefined {
+  for (const type of INSPECTOR_TYPES) {
+    const id = q.get(type);
+    if (id) return { type, id };
+  }
+  return undefined;
+}
+
 function parseOpen(query: string): Open | undefined {
   const q = new URLSearchParams(query);
+  const inspect = parseInspector(q);
   const project = q.get("project");
   if (project) {
     const tab = TABS.find((t) => t === q.get("tab"));
     const item = q.get("item") ?? undefined;
-    return tab ? { type: "project", id: project, tab, ...(item ? { item } : {}) } : { type: "project", id: project };
+    return {
+      type: "project",
+      id: project,
+      ...(tab ? { tab } : {}),
+      ...(item ? { item } : {}),
+      ...(inspect ? { inspect } : {})
+    };
   }
   // Legacy peek links from older emails resolve directly to the full-page project workspace.
   const peek = q.get("peek");
   if (peek) {
     const focus = q.get("focus");
-    return focus === "spending" || focus === "raid" ? { type: "project", id: peek, tab: focus } : { type: "project", id: peek };
+    const tab = focus === "spending" || focus === "raid" ? focus : undefined;
+    return { type: "project", id: peek, ...(tab ? { tab } : {}), ...(inspect ? { inspect } : {}) };
   }
-  for (const type of ["gate", "phase", "gallery"] as const) {
-    const id = q.get(type);
-    if (id) return { type, id };
-  }
-  return undefined;
+  return inspect;
 }
 
 function parseFilter(query: string): RouteFilter | undefined {
@@ -123,11 +162,44 @@ function safeDecode(s: string): string {
   try { return decodeURIComponent(s); } catch { return s; }
 }
 
-/** The same place with a different record open (or none): the screen behind the modal never changes. */
+/** Extract the open full-page project workspace, if any. */
+export const projectOfRoute = (r: Route) => (r.select?.type === "project" ? r.select : undefined);
+
+/** Extract the open right-side inspector drawer target, whether standalone or layered over a project workspace. */
+export const inspectorOfRoute = (r: Route): InspectorOpen | undefined =>
+  r.select ? (r.select.type === "project" ? r.select.inspect : r.select) : undefined;
+
+/** Map any assignment target to its right-side Inspector drawer target so clicking an assignment never hijacks the page. */
+export function assignmentInspector(t: AssignmentTarget): InspectorOpen {
+  if (t.type === "project") {
+    return { type: t.tab === "raid" ? "raid" : "request", id: t.item };
+  }
+  return { type: t.type, id: t.id };
+}
+
+/** Open or replace a record without changing the underlying screen.
+ *  - Opening an inspector target (`gate`, `phase`, `gallery`, `request`, `raid`) while a project is open layers the
+ *    drawer on top of that project (`inspect`), so the project workspace stays mounted underneath.
+ *  - Opening a project transitions cleanly to that project workspace (closing any open drawer).
+ *  - Passing `undefined` clears any open project and inspector. */
 export function withOpen(r: Route, select: Open | undefined): Route {
-  if (r.view === "settings") return select ? { view: "roadmap", select } : r;
-  const { select: _old, ...rest } = r;
-  return select ? { ...rest, select } : rest;
+  const { select: prev, ...rest } = r;
+  if (!select) return rest as Route;
+  if (select.type !== "project" && prev?.type === "project") {
+    return { ...rest, select: { ...prev, inspect: select } } as Route;
+  }
+  return { ...rest, select } as Route;
+}
+
+/** Close only the right-side inspector drawer, preserving any full-page project workspace behind it. */
+export function withoutInspector(r: Route): Route {
+  if (!r.select) return r;
+  if (r.select.type === "project") {
+    const { inspect: _i, ...proj } = r.select;
+    return { ...r, select: proj };
+  }
+  const { select: _s, ...rest } = r;
+  return rest as Route;
 }
 
 /** A deep link's query parameters (?gate=<id>, ?project=<id>&tab=raid&item=<id>, ?view=assignments) — the form

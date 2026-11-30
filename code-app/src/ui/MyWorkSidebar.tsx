@@ -1,9 +1,10 @@
 /** Roadmap sidebar: docked beside the timeline so members see My Work and admins can switch
  *  between My Work and their cross-project Queue (pending EO approvals + RAID alerts) without
- *  leaving the chart. Clicking an item opens its record; "Show on roadmap" locates it on the chart. */
+ *  leaving the chart. Clicking any item opens its right-side Inspector drawer over the Roadmap;
+ *  "Locate on roadmap" scrolls to and highlights its row on the chart. */
 import { Button, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import {
-  CheckmarkCircle16Regular, ClipboardTaskListLtrRegular, Dismiss20Regular,
+  ArrowRight12Regular, CheckmarkCircle16Regular, ClipboardTaskListLtrRegular, Dismiss20Regular,
   Flag16Regular, Location16Regular, Money16Regular, Warning16Filled, Warning16Regular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
@@ -16,17 +17,16 @@ import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts"
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
-  approvalActions, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, spentOf, stageOf, STAGE_LABEL
+  approvalActions, isAwaiting, isOverdueRaid, isRaidAlert, projectView, stageOf, STAGE_LABEL
 } from "../domain/project.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { GateMark } from "./GateMark.tsx";
 import { myName } from "./Requirements.tsx";
-import type { Open } from "./route.ts";
-import { DecisionDialogs, RequestPanel, category, type LineEdit } from "./SpendingTab.tsx";
+import { assignmentInspector, inspectorOfRoute, type InspectorOpen } from "./route.ts";
+import { DecisionDialogs, category } from "./SpendingTab.tsx";
 
 type WorkTab = "todo" | "review" | "done";
 type SidebarMode = "work" | "queue";
@@ -40,15 +40,10 @@ const KIND_ICON: Record<AssignmentKind, ReactNode> = {
   request: <Money16Regular />
 };
 
-function matchesOpen(a: Assignment, sel?: { type: Open["type"]; id: string; tab?: string; item?: string }): boolean {
-  if (!sel) return false;
-  if (a.target.type === "gate" && sel.type === "gate") return a.target.id === sel.id;
-  if (a.target.type === "phase" && sel.type === "phase") return a.target.id === sel.id;
-  if (a.target.type === "project" && sel.type === "project") {
-    if (sel.item) return a.target.item === sel.item;
-    return a.target.id === sel.id && (!sel.tab || sel.tab === a.target.tab);
-  }
-  return false;
+function matchesInspector(a: Assignment, insp?: InspectorOpen): boolean {
+  if (!insp) return false;
+  const target = assignmentInspector(a.target);
+  return target.type === insp.type && target.id === insp.id;
 }
 
 export function useMyAssignments(ctx: Ctx) {
@@ -97,11 +92,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const [queueTab, setQueueTab] = useState<QueueTab>("approvals");
   const activeMode: SidebarMode = isAdmin ? mode : "work";
 
-  const [openReqId, setOpenReqId] = useState<string>();
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
-  const [expEdit, setExpEdit] = useState<Expense>();
-  const [lineEdit, setLineEdit] = useState<LineEdit>();
-  const [raidEdit, setRaidEdit] = useState<RaidItem>();
 
   const projectById = useMemo(() => new Map(data.projects.map((p) => [p.id, p])), [data.projects]);
   const assignedProjects = useMemo(() => {
@@ -114,15 +105,13 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     [all, tab]
   );
 
-  const openReq = openReqId ? data.expenses.find((e) => e.id === openReqId) : undefined;
-  const activeExpense = deciding?.expense ?? openReq ?? expEdit ?? lineEdit?.expense;
-  const activeProject = activeExpense ? projectById.get(activeExpense.projectId) : undefined;
+  const activeProject = deciding ? projectById.get(deciding.expense.projectId) : undefined;
   const activeView = useMemo(
     () => (activeProject ? projectView(data, activeProject, today) : undefined),
     [data, activeProject, today]
   );
 
-  const selected = ctx.route.view === "settings" ? undefined : (ctx.route.select ?? ctx.spot);
+  const activeInsp = inspectorOfRoute(ctx.route);
 
   const locate = (a: Assignment) => {
     const t = a.target;
@@ -216,8 +205,9 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                     <ul>
                       {assignedProjects.map((p) => (
                         <li key={p.id}>
-                          <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: p.id })}>
-                            {p.name}
+                          <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => ctx.open({ type: "project", id: p.id })}>
+                            <span>{p.name}</span>
+                            <ArrowRight12Regular aria-hidden="true" />
                           </button>
                         </li>
                       ))}
@@ -231,12 +221,12 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             ) : (
               <ul className="gp-mywork-list">
                 {rows.map((a) => {
-                  const isSelected = matchesOpen(a, selected);
+                  const isSelected = matchesInspector(a, activeInsp);
                   const due = a.when ?? (a.due ? dueText(a.due, today) : undefined);
                   const dueSoon = !a.overdue && a.due && due === "today";
                   return (
                     <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-                      <button type="button" className="gp-mywork-row" onClick={() => ctx.open(a.target)}>
+                      <button type="button" className="gp-mywork-row" onClick={() => ctx.open(assignmentInspector(a.target))}>
                         <div className="gp-mywork-row-top">
                           <span className="gp-mywork-kind">
                             {a.gateState ? <GateMark state={a.gateState} /> : KIND_ICON[a.kind]}
@@ -273,13 +263,13 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                           </div>
                         )}
                       </button>
-                      <Tooltip content="Show on roadmap" relationship="label">
+                      <Tooltip content="Locate on roadmap" relationship="label">
                         <Button
                           appearance="subtle"
                           size="small"
                           className="gp-mywork-locate"
                           icon={<Location16Regular />}
-                          aria-label={`Show ${a.name} on roadmap`}
+                          aria-label={`Locate ${a.name} on roadmap`}
                           onClick={() => locate(a)}
                         />
                       </Tooltip>
@@ -299,11 +289,12 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                   const pr = projectById.get(e.projectId);
                   const st = stageOf(e);
                   const stale = st === "witheo" && isStale(e, today);
+                  const isSelected = activeInsp?.type === "request" && activeInsp.id === e.id;
                   const acts = approvalActions(e).filter((a) => a.key === "draft" || a.key === "approve" || a.key === "return");
                   return (
-                    <li key={e.id} className={"gp-mywork-item" + (stale ? " is-overdue" : "")}>
+                    <li key={e.id} className={"gp-mywork-item" + (stale ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
                       <div className="gp-mywork-qcard">
-                        <button type="button" className="gp-mywork-row" onClick={() => setOpenReqId(e.id)}>
+                        <button type="button" className="gp-mywork-row" onClick={() => ctx.open({ type: "request", id: e.id })}>
                           <div className="gp-mywork-row-top">
                             <span className="gp-mywork-kind">
                               <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
@@ -320,26 +311,22 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                             {[pr?.name, e.reference, category(e)].filter(Boolean).join(" · ")}
                           </div>
                         </button>
-                        <div className="gp-mywork-qacts">
-                          {acts.map((a) => (
-                            <Button key={a.key} size="small"
-                              appearance={a.key === "return" ? "subtle" : a.key === acts[0].key ? "primary" : "secondary"}
-                              onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
-                              {a.key === "draft" ? "Draft EO" : a.label}
-                            </Button>
-                          ))}
-                          {pr && (
-                            <Button size="small" appearance="subtle" className="gp-mywork-qopen"
-                              onClick={() => ctx.open({ type: "project", id: pr.id, tab: "spending", item: e.id })}>
-                              Open
-                            </Button>
-                          )}
-                        </div>
+                        {acts.length > 0 && (
+                          <div className="gp-mywork-qacts">
+                            {acts.map((a) => (
+                              <Button key={a.key} size="small"
+                                appearance={a.key === "return" ? "subtle" : a.key === acts[0].key ? "primary" : "secondary"}
+                                onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
+                                {a.key === "draft" ? "Draft EO" : a.label}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       {pr && (
-                        <Tooltip content="Show on roadmap" relationship="label">
+                        <Tooltip content="Locate on roadmap" relationship="label">
                           <Button appearance="subtle" size="small" className="gp-mywork-locate"
-                            icon={<Location16Regular />} aria-label={`Show ${pr.name} on roadmap`}
+                            icon={<Location16Regular />} aria-label={`Locate ${pr.name} on roadmap`}
                             onClick={() => ctx.showOnRoadmap({ type: "project", id: pr.id })} />
                         </Tooltip>
                       )}
@@ -357,36 +344,27 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               {queue.raids.map((r) => {
                 const pr = projectById.get(r.projectId);
                 const overdue = isOverdueRaid(r, today);
+                const isSelected = activeInsp?.type === "raid" && activeInsp.id === r.id;
                 return (
-                  <li key={r.id} className={"gp-mywork-item" + (overdue ? " is-overdue" : "")}>
-                    <div className="gp-mywork-qcard">
-                      <button type="button" className="gp-mywork-row" onClick={() => setRaidEdit(r)}>
-                        <div className="gp-mywork-row-top">
-                          <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>
-                            {RAID_TYPE_LABEL[r.type ?? 100000000]}
-                          </span>
-                          <span className={"gp-mywork-due" + (overdue ? " is-bad" : "")}>
-                            {overdue ? relDays(daysBetween(today, r.due!)) : r.due ? fmtDay(r.due, true) : `${PRIORITY_LABEL[r.priority ?? 0] ?? ""} priority`}
-                          </span>
-                        </div>
-                        <div className="gp-mywork-name">{r.name}</div>
-                        <div className="gp-mywork-meta">
-                          {[pr?.name, r.assignee].filter(Boolean).join(" · ")}
-                        </div>
-                      </button>
-                      {pr && (
-                        <div className="gp-mywork-qacts">
-                          <Button size="small" appearance="subtle"
-                            onClick={() => ctx.open({ type: "project", id: pr.id, tab: "raid", item: r.id })}>
-                            Open in project
-                          </Button>
-                        </div>
-                      )}
-                    </div>
+                  <li key={r.id} className={"gp-mywork-item" + (overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
+                    <button type="button" className="gp-mywork-row" onClick={() => ctx.open({ type: "raid", id: r.id })}>
+                      <div className="gp-mywork-row-top">
+                        <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>
+                          {RAID_TYPE_LABEL[r.type ?? 100000000]}
+                        </span>
+                        <span className={"gp-mywork-due" + (overdue ? " is-bad" : "")}>
+                          {overdue ? relDays(daysBetween(today, r.due!)) : r.due ? fmtDay(r.due, true) : `${PRIORITY_LABEL[r.priority ?? 0] ?? ""} priority`}
+                        </span>
+                      </div>
+                      <div className="gp-mywork-name">{r.name}</div>
+                      <div className="gp-mywork-meta">
+                        {[pr?.name, r.assignee].filter(Boolean).join(" · ")}
+                      </div>
+                    </button>
                     {pr && (
-                      <Tooltip content="Show on roadmap" relationship="label">
+                      <Tooltip content="Locate on roadmap" relationship="label">
                         <Button appearance="subtle" size="small" className="gp-mywork-locate"
-                          icon={<Location16Regular />} aria-label={`Show ${pr.name} on roadmap`}
+                          icon={<Location16Regular />} aria-label={`Locate ${pr.name} on roadmap`}
                           onClick={() => ctx.showOnRoadmap({ type: "project", id: pr.id })} />
                       </Tooltip>
                     )}
@@ -398,31 +376,8 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </div>
       </aside>
 
-      {openReq && activeView && (
-        <RequestPanel ctx={ctx} view={activeView} e={openReq} onClose={() => setOpenReqId(undefined)}
-          onDecide={(kind) => setDeciding({ expense: openReq, kind })}
-          onEdit={() => { setOpenReqId(undefined); setExpEdit(openReq); }}
-          onLog={(line) => setLineEdit({ expense: openReq, line })} />
-      )}
       {deciding && activeView && (
         <DecisionDialogs ctx={ctx} view={activeView} d={deciding} budget={activeView.budget} onClose={() => setDeciding(undefined)} />
-      )}
-      {expEdit && activeProject && activeView && (
-        <ExpenseForm expense={expEdit} projectId={activeProject.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
-          remaining={activeView.budget.remaining - activeView.budget.inApproval} refFor={(fy) => nextReference(activeProject, fy, data.expenses)}
-          onCancel={() => setExpEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })} />
-      )}
-      {lineEdit && (
-        <ExpenseLineForm expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
-          committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, data.expenseLines).spent}
-          onCancel={() => setLineEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
-      )}
-      {raidEdit && (
-        <RaidForm item={raidEdit} projectId={raidEdit.projectId} today={today} users={ctx.users} me={ctx.user}
-          onCancel={() => setRaidEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
       )}
     </>
   );

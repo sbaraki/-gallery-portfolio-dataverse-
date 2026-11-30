@@ -9,15 +9,15 @@ import { useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { DEFAULT_SITE_COLOUR, SITE_COLOURS } from "../domain/brand.ts";
 import { tempId } from "../data/store.ts";
 import {
-  KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
+  PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import {
-  addPhase, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, removeProject, renamePhase, saveGallery, saveGateDetails, saveKeyDate, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
+  addPhase, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, removeProject, renamePhase, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
 } from "../domain/setup.ts";
 import { fmtRange } from "../domain/dates.ts";
 import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
-import type { Gallery, Gate, KeyDate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
+import type { Gallery, Gate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
 import { DiscardDialog, FormModal, SaveRefusedNote, useFormSave } from "./Modal.tsx";
 import type { Ctx } from "./ctx.ts";
@@ -587,39 +587,6 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; 
           {data.locations.map((l) => <Option key={l.id} value={l.id}>{l.name}</Option>)}
         </Dropdown>
       </Field>
-      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
-      {save.failed && <SaveRefusedNote />}
-    </FormModal>
-  );
-}
-
-/** A key date: a holiday, special event or other day. Leave the end empty for a single day. */
-export function KeyDateForm({ ctx, keyDate, onCancel }: { ctx: Ctx; keyDate?: KeyDate; onCancel(): void }) {
-  const [name, setName] = useState(keyDate?.name ?? "");
-  const [type, setType] = useState<number | undefined>(keyDateKind(keyDate?.type) ?? KeyDateType.Holiday);
-  const [start, setStart] = useState(keyDate?.start ?? "");
-  const [end, setEnd] = useState(keyDate?.end ?? "");
-  const [tried, setTried] = useState(false);
-  useReturnFocus();
-  const out = saveKeyDate(keyDate, { name, type, start, end }, tempId);
-  const save = useFormSave(onCancel);
-  const dirty = name !== (keyDate?.name ?? "") || type !== (keyDateKind(keyDate?.type) ?? KeyDateType.Holiday)
-    || start !== (keyDate?.start ?? "") || end !== (keyDate?.end ?? "");
-  return (
-    <FormModal title={keyDate ? "Edit key date" : "New key date"} onCancel={onCancel} dirty={dirty} busy={save.saving}
-      actions={<Button appearance="primary" type="submit" disabled={save.saving}>{keyDate ? "Save" : "Add key date"}</Button>}
-      onSubmit={(e) => {
-      e.preventDefault(); setTried(true);
-      if (!out.ok) return;
-      if (!out.patches.length && !out.creates.length) { onCancel(); return; }
-      save.run((onDone) => ctx.apply(keyDate ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin", { onDone }));
-    }}>
-      <div className="gp-three">
-        <Field label="Name" required className="gp-span-2"><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-        <Choice label="Type" required value={type} options={KEY_DATE_TYPE_LABEL} onChange={setType} />
-        <Field label="Start" required><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="End"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
-      </div>
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>

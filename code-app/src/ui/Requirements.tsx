@@ -10,7 +10,7 @@ import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger
 import {
   Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, Checkmark12Filled, Checkmark16Regular, CheckmarkCircle16Filled,
   ChevronDown12Regular, ChevronRight12Regular, Circle16Regular, Delete16Regular, Dismiss12Filled, DismissCircle16Filled, Document16Regular,
-  Edit16Regular, Link16Regular, MoreHorizontal16Regular, Note16Regular, Subtract12Filled, SubtractCircle16Filled, SubtractCircle16Regular
+  Edit16Regular, Link16Regular, MoreHorizontal16Regular, Note16Regular, Open12Regular, Subtract12Filled, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { CHECK_LABEL, CheckStatus, CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
@@ -214,8 +214,10 @@ function LinkForm({ initial, what, onSave, onCancel }: { initial: string; what: 
 }
 
 const DocChip = ({ url }: { url: string }) => (
-  <a className="gp-req-doc" href={url} target="_blank" rel="noreferrer">
-    <Document16Regular aria-hidden="true" />{docName(url)}
+  <a className="gp-req-doc" href={url} target="_blank" rel="noreferrer" title="Opens document in a new tab">
+    <Document16Regular aria-hidden="true" />
+    <span>{docName(url)}</span>
+    <Open12Regular className="gp-ext-icon" aria-hidden="true" />
   </a>
 );
 

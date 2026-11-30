@@ -19,7 +19,7 @@ import { tempId } from "../data/store.ts";
 import type { Gate, ISODay, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { AddPhaseForm, combine, ConfirmDialog, EditPhaseForm, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
+import { AddPhaseForm, combine, ConfirmDialog, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { escapeCloses } from "./InlineEdit.tsx";
 import { LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
@@ -68,7 +68,6 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   });
   const [adding, setAdding] = useState<"phase" | "subphase">();
   const [savingTemplate, setSavingTemplate] = useState(false);
-  const [editPhase, setEditPhase] = useState<PhasePlan>();
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
@@ -151,14 +150,13 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         {phases.length > 0 && (
           <ScheduleGrid ctx={ctx} programme={programme} admin={admin} run={run}
             expanded={expanded} onToggleExpand={toggleExpand}
-            onEditForm={(pl) => setEditPhase(pl)} onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase}
+            onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
         )}
       </section>
 
       {adding && <AddPhaseForm ctx={ctx} project={project} initialKind={adding} onCancel={() => setAdding(undefined)} />}
       {savingTemplate && <SaveTemplateDialog ctx={ctx} project={project} onCancel={() => setSavingTemplate(false)} />}
-      {editPhase && <EditPhaseForm ctx={ctx} plan={editPhase} onCancel={() => setEditPhase(undefined)} />}
       {editGate && <GateForm ctx={ctx} gate={editGate} onCancel={() => setEditGate(undefined)} />}
       {confirm && <ConfirmDialog {...confirm} onCancel={() => setConfirm(undefined)} onConfirm={() => { confirm.run(); setConfirm(undefined); }} />}
     </div>
@@ -169,10 +167,10 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
 type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
-function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, onEditForm, onEditGate, onRemove, onAddGate }: {
+function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, onEditGate, onRemove, onAddGate }: {
   ctx: Ctx; programme: Programme; admin: boolean; run: Run;
   expanded: Set<string>; onToggleExpand(id: string): void;
-  onEditForm(pl: PhasePlan): void; onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void;
+  onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void;
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -364,7 +362,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                         )}
                       </TableCell>
                       <TableCell className="gp-num">{ms.length ? `${msDone}/${ms.length}` : <span className="gp-muted">—</span>}</TableCell>
-                      <LiveRowActions onFormEdit={admin ? () => onEditForm(pl) : undefined} formLabel={of ? `Edit sub-phase ${ph.name} in form` : `Edit phase ${ph.name} in form`}
+                      <LiveRowActions
                         onRemove={admin ? () => onRemove(pl) : undefined} removeLabel={of ? `Remove sub-phase ${ph.name}` : `Remove phase ${ph.name}`} />
                     </>
                   )}

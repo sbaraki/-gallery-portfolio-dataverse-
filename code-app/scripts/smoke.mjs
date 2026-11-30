@@ -56,10 +56,24 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
     await shot(page, "roadmap-1440");
 
-    // 1b. Clicking a project row on the Roadmap opens ProjectWorkspace directly, and ← Roadmap returns cleanly.
+    // 1b. Clicking a project row on the Roadmap opens ProjectWorkspace directly; inspecting a Gate inside it layers a
+    //     drawer OVER ProjectWorkspace without unmounting it, and ← Roadmap returns cleanly.
     await page.locator(".gp-row-project .gp-namebtn").first().click();
     await page.getByRole("navigation", { name: "Breadcrumb" }).waitFor({ timeout: 15000 });
     check(await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible(), "clicking a project row opens ProjectWorkspace");
+    await shot(page, "project-workspace-1440");
+    const firstFlowGate = page.locator(".gp-flow-gatebar:not(.is-empty)").first();
+    if (await firstFlowGate.isVisible()) {
+      await firstFlowGate.click();
+      const layeredDrawer = page.getByRole("dialog").first();
+      await layeredDrawer.waitFor({ state: "visible", timeout: 10000 });
+      await page.waitForTimeout(260);
+      await shot(page, "layered-gate-drawer-1440");
+      check((await page.locator(".gp-project-crumbs").count()) === 1 && page.url().includes("project="), "gate drawer layers over ProjectWorkspace without unmounting it");
+      await layeredDrawer.getByRole("button", { name: "Close", exact: true }).click();
+      await layeredDrawer.waitFor({ state: "hidden", timeout: 5000 });
+      check(await page.getByRole("navigation", { name: "Breadcrumb" }).isVisible(), "closing layered drawer leaves ProjectWorkspace open");
+    }
     await page.getByRole("button", { name: "Roadmap" }).first().click();
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 10000 });
     check(await page.locator(".gp-tl[role=grid]").isVisible(), "← Roadmap returns seamlessly to the Roadmap grid");
@@ -138,11 +152,19 @@ vite.stderr.on("data", (d) => { viteLog += d; });
     check(download.suggestedFilename().endsWith(".csv") && csvText.includes("Project,Site,Gallery"),
       `portfolio CSV export downloads non-empty CSV (${download.suggestedFilename()})`);
 
-    // 4c. Team capacity row expands to show a person's actionable open assignments.
+    // 4c. Team capacity row expands to show a person's actionable open assignments, and clicking one opens its Inspector drawer over Portfolio.
     const firstCapRow = capacityPanel.locator(".gp-cap-row").first();
     await firstCapRow.click();
     check((await capacityPanel.locator(".gp-cap-detail").count()) === 1, "clicking a Team capacity row expands that person's workload");
-    check((await capacityPanel.locator(".gp-cap-open").count()) > 0, "expanded Team capacity row shows actionable Open buttons");
+    check((await capacityPanel.locator(".gp-cap-open").count()) > 0, "expanded Team capacity row shows single-row inspect affordance");
+    await capacityPanel.locator("button.gp-cap-work").first().click();
+    const capDrawer = page.getByRole("dialog").first();
+    await capDrawer.waitFor({ state: "visible", timeout: 10000 });
+    await page.waitForTimeout(260);
+    await shot(page, "portfolio-inspector-1440");
+    check(page.url().includes("#/portfolio"), "clicking a workload item inspects it in a drawer without leaving Portfolio");
+    await capDrawer.getByRole("button", { name: "Close", exact: true }).click();
+    await capDrawer.waitFor({ state: "hidden", timeout: 5000 });
 
     // 4e. Mobile 390px: Portfolio & Team capacity stay inside viewport without page-level horizontal overflow.
     await page.setViewportSize({ width: 390, height: 844 });
