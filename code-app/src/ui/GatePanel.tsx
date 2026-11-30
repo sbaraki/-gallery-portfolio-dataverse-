@@ -43,7 +43,7 @@ function playToneSequence(freqs: number[], step = 0.09, gainPeak = 0.055) {
 const playGateReadyChime = () => playToneSequence([523.25, 783.99], 0.09, 0.055);
 const playGatePassedFanfare = () => playToneSequence([523.25, 659.25, 783.99, 1046.5], 0.085, 0.06);
 
-export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide, nextDueGate }: DetailsProps) {
+export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const found = findPlan(programmes, (pl) => pl.gate?.id === selection.id);
   const g = found?.plan.gate;
@@ -66,6 +66,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
   const unlock = gateUnlocks(plan, programme);
+  const nextGate = programme.phases.slice(plan.index + 1).find((pl) => pl.gate)?.gate;
   const decided = a.open || a.state === "failed";
   const run = runner(ctx);
   const milestones = plan.milestones;
@@ -147,13 +148,12 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
             {a.open ? "Change decision" : "Close gate"}
           </Button>
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gate</Button>
-          {/* The queue's momentum shows whenever there is a next gate — mid-triage on an undecided one included. */}
-          {nextDueGate && (
+          {nextGate && (
             <>
               <span className="gp-spacer" />
               <Button appearance="secondary" icon={<ArrowRight16Regular />} iconPosition="after"
-                onClick={() => onSelect({ type: "gate", id: nextDueGate.id })}>
-                Next gate: {nextDueGate.label}
+                onClick={() => onSelect({ type: "gate", id: nextGate.id })}>
+                Next gate: {gateTitle(nextGate)}
               </Button>
             </>
           )}
