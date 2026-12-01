@@ -112,6 +112,11 @@
           "logicalName": "muse_comment",
           "isHidden": false
         },
+        "muse_presences": {
+          "entitySetName": "muse_presences",
+          "logicalName": "muse_presence",
+          "isHidden": false
+        },
         "systemusers": {
           "entitySetName": "systemusers",
           "logicalName": "systemuser",

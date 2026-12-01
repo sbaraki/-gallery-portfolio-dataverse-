@@ -12,6 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 export const ACTIONS = ['Create', 'Read', 'Write', 'Delete', 'Append', 'AppendTo', 'Assign', 'Share'];
+const DEPTHS = ['Basic', 'Local', 'Deep', 'Global'];
+
+function parseGrant(entry) {
+  const [action, depth = 'Global'] = String(entry).split(':');
+  return { action, depth };
+}
 
 /** Resolve each role to [{ name, depth }] over every table in the model. Throws when the plan is unsound. */
 export function planRoles(model, security) {
@@ -24,14 +30,23 @@ export function planRoles(model, security) {
     }
     const privileges = [];
     const byTable = {};
+    const depthsByTable = {};
     for (const t of tables) {
-      const actions = role.grants[t] ?? role.grants['*'] ?? [];
-      for (const a of actions) if (!ACTIONS.includes(a)) throw new Error(`${role.name}: unknown action ${a} on ${t}`);
-      byTable[t] = [...actions];
-      for (const a of actions) privileges.push({ name: `prv${a}${t}`, depth: 'Global' });
+      const entries = role.grants[t] ?? role.grants['*'] ?? [];
+      const actions = [];
+      depthsByTable[t] = {};
+      for (const entry of entries) {
+        const { action, depth } = parseGrant(entry);
+        if (!ACTIONS.includes(action)) throw new Error(`${role.name}: unknown action ${action} on ${t}`);
+        if (!DEPTHS.includes(depth)) throw new Error(`${role.name}: unknown depth ${depth} on ${t}`);
+        actions.push(action);
+        depthsByTable[t][action] = depth;
+        privileges.push({ name: `prv${action}${t}`, depth });
+      }
+      byTable[t] = actions;
     }
     for (const p of role.extra ?? []) privileges.push({ name: p, depth: 'Global' });
-    roles.push({ key, name: role.name, description: role.description, byTable, privileges });
+    roles.push({ key, name: role.name, description: role.description, byTable, depthsByTable, privileges });
   }
   check(roles, security, known);
   return roles;
@@ -52,7 +67,9 @@ function check(roles, security, known) {
   }
   for (const [t, acts] of Object.entries(member.byTable)) {
     if (t !== probe && !acts.includes('Read')) throw new Error(`members must read ${t}`);
-    if (acts.includes('Delete')) throw new Error(`members never delete (${t})`);
+    if (acts.includes('Delete') && !(t === 'muse_presence' && member.depthsByTable[t].Delete === 'Basic')) {
+      throw new Error(`members never delete (${t})`);
+    }
     if ((acts.includes('Create') || acts.includes('Write')) && !acts.includes('Read')) throw new Error(`member can write ${t} without reading it`);
   }
 }

@@ -6,6 +6,7 @@ import {
 import { ArrowSync20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
+import { usePresence } from "../data/usePresence.ts";
 import type { Source } from "../data/sources.ts";
 import { todayISO } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
@@ -26,6 +27,7 @@ import { notifyAssignees } from "./notify.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
+import { PresenceBar } from "./PresenceBar.tsx";
 
 export type { Role } from "./ctx.ts";
 
@@ -34,6 +36,7 @@ import type { User } from "../domain/types.ts";
 
 export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
+  const presence = usePresence(source, !!store.data);
   const [route, goRoute] = useRoute();
   // Any routing counts as a choice made: the member landing (below) fires only while the opening screen is still untouched.
   const routed = useRef(false);
@@ -300,6 +303,7 @@ export function App({ source }: { source: Source }) {
         {role === "admin" && <Tab value="settings">Settings</Tab>}
       </TabList>
       <div className="gp-header-end">
+        <PresenceBar users={presence.users} nowMs={presence.nowMs} />
         {source.kind === "sample" ? (
           <>
             <Badge appearance="tint" color="informative" title={source.badge.title}>{source.badge.label}</Badge>

@@ -16,9 +16,14 @@ test("both roles cover every table in the model", () => {
   for (const r of roles) assert.deepEqual(Object.keys(r.byTable).sort(), model.tables.map((t) => t.schemaName).sort(), r.name);
 });
 
-test("members change only project work: RAID, spending requests, expenses, milestones, requirement and checklist links", () => {
+test("members change only project work: RAID, spending requests, expenses, milestones, requirement and checklist links, and own presence", () => {
   const writable = Object.entries(role("member").byTable).filter(([, a]) => a.includes("Create") || a.includes("Write")).map(([t]) => t).sort();
-  assert.deepEqual(writable, ["muse_comment", "muse_expense", "muse_expenseline", "muse_gatecriterion", "muse_milestone", "muse_raiditem", "muse_requirementcriterion"]);
+  assert.deepEqual(writable, ["muse_comment", "muse_expense", "muse_expenseline", "muse_gatecriterion", "muse_milestone", "muse_presence", "muse_raiditem", "muse_requirementcriterion"]);
+  // Presence is Org-Read, User-Create/Write/Delete for both roles so every user only manages their own row.
+  for (const r of roles) {
+    assert.equal(r.depthsByTable.muse_presence.Read, "Global", r.name);
+    for (const a of ["Create", "Write", "Delete"]) assert.equal(r.depthsByTable.muse_presence[a], "Basic", `${r.name} ${a}`);
+  }
   // Reference links update the requirement and checklist rows; adding, removing or confirming them stays with admins (in the app).
   assert.deepEqual(role("member").byTable.muse_gatecriterion.sort(), ["Read", "Write"]);
   assert.deepEqual(role("member").byTable.muse_requirementcriterion.sort(), ["Read", "Write"]);
@@ -45,7 +50,7 @@ test("privilege names follow Dataverse's prv<Action><table> and both roles can r
   for (const r of roles) {
     assert.ok(r.privileges.every((p) => /^prv(Create|Read|Write|Delete|Append|AppendTo|Assign|Share)muse_\w+$|^prvReadUser$/.test(p.name)), r.name);
     assert.ok(r.privileges.some((p) => p.name === "prvReadUser"));
-    assert.ok(r.privileges.every((p) => p.depth === "Global"));
+    assert.ok(r.privileges.every((p) => (p.name.endsWith("muse_presence") && !p.name.startsWith("prvRead") ? p.depth === "Basic" : p.depth === "Global")), r.name);
   }
 });
 

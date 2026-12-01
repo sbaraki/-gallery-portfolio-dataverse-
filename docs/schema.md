@@ -23,6 +23,7 @@ erDiagram
     systemuser |o--o{ muse_expense : "requests"
     muse_project ||--o{ muse_projectmember : "team"
     systemuser |o--o{ muse_projectmember : "assigned as"
+    muse_presence }o--|| systemuser : "heartbeat"
 ```
 
 ## Operating model
@@ -47,6 +48,15 @@ the project and its name differs from the phase's; a lone row is the phase itsel
 the order above, sub-phases of a phase go by start date, and deinstall comes after the run.
 
 ## Tables
+
+### muse_presence — active-user presence heartbeat (auditing off)
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | User display name (`ctx.user.fullName`) |
+| muse_userobjectid | String (64) | Microsoft Entra Object ID (`ctx.user.objectId`) |
+| muse_useremail | String (200) | User principal name (fallback initials) |
+| muse_lastseen | DateTime (UTC) | Timestamp of most recent heartbeat |
+| muse_sessionid | String (64) | Optional host session ID for diagnostics |
 
 ### muse_location — a museum site
 | Column | Type | Notes |

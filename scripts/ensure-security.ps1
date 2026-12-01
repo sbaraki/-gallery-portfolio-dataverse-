@@ -97,12 +97,16 @@ foreach ($role in $plan.roles) {
 # --- auditing ------------------------------------------------------------------------------------------
 if (-not $SkipAudit) {
   foreach ($t in $model.tables) {
+    $wantAudit = ($t.audit -ne $false)
     $def = Get-Json (Invoke-Api GET "$API/EntityDefinitions(LogicalName='$($t.schemaName)')") "Reading $($t.schemaName)"
-    if ($def.IsAuditEnabled.Value) { Write-Host "SKIP audit $($t.schemaName) (on)" -ForegroundColor DarkGray; continue }
-    $def.IsAuditEnabled.Value = $true
+    if ([bool]$def.IsAuditEnabled.Value -eq $wantAudit) {
+      Write-Host "SKIP audit $($t.schemaName) ($(if ($wantAudit) { 'on' } else { 'off' }))" -ForegroundColor DarkGray
+      continue
+    }
+    $def.IsAuditEnabled.Value = $wantAudit
     $def.PSObject.Properties.Remove('@odata.context')
     Send-Json PUT "$API/EntityDefinitions($($def.MetadataId))" $def @{ 'MSCRM.MergeLabels' = 'true' } | Out-Null
-    Write-Host "OK   audit on: $($t.schemaName)" -ForegroundColor Green
+    Write-Host "OK   audit $(if ($wantAudit) { 'on' } else { 'off' }): $($t.schemaName)" -ForegroundColor Green
   }
   Send-Json POST "$API/PublishXml" @{ ParameterXml = '<importexportxml><entities/></importexportxml>' } | Out-Null
   $org = (Get-Json (Invoke-Api GET "$API/organizations?`$select=organizationid,isauditenabled") 'Reading the organization').value[0]

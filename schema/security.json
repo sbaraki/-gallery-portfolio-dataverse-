@@ -7,7 +7,8 @@
       "name": "EXHIBITIONS ROADMAP ADMIN",
       "description": "Exhibitions Roadmap: manages sites, galleries, projects, schedules, gates, budgets, spending approvals and who is assigned to each project. Pair with App Opener.",
       "grants": {
-        "*": ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"]
+        "*": ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"],
+        "muse_presence": ["Read", "Create:Basic", "Write:Basic", "Delete:Basic", "Append:Basic", "AppendTo:Basic", "Assign:Basic", "Share:Basic"]
       },
       "extra": ["prvReadUser"]
     },
@@ -24,7 +25,8 @@
         "muse_milestone": ["Read", "Write"],
         "muse_gatecriterion": ["Read", "Write"],
         "muse_requirementcriterion": ["Read", "Write"],
-        "muse_comment": ["Read", "Create", "Write", "Append"]
+        "muse_comment": ["Read", "Create", "Write", "Append"],
+        "muse_presence": ["Read", "Create:Basic", "Write:Basic", "Delete:Basic"]
       },
       "extra": ["prvReadUser"]
     }

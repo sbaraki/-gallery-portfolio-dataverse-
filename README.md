@@ -77,6 +77,7 @@ stage-and-upgrade, readback, ledger commit).
 | `muse_gatedecisionlog` | A gate's decision trail | decision, date, by, rationale |
 | `muse_plantemplate` | A saved phase plan to apply to a new project | phases, gates, criteria |
 | `muse_setting` | Environment settings (EO email, mail tag, app URL) | key/value |
+| `muse_presence` | Active-user presence heartbeats (auditing off) | user object ID, last seen |
 
 Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 
@@ -91,6 +92,7 @@ Full column catalog and the ERD: [`docs/schema.md`](docs/schema.md).
 - [Reporting over the Dataverse tables](docs/reporting.md)
 - [Roadmap](docs/roadmap.md)
 - [Build plan — "Three Doors" (navigation and work-list distillation, next release)](docs/three-doors-plan.md)
+- [Build plan — Live Active-User Presence Icons](docs/live_presence_plan.md)
 
 ## Status
 

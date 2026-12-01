@@ -9,8 +9,16 @@ import { dataSourcesInfo as connectorSourcesInfo } from "../../.power/schemas/ap
 import type { Me, Role } from "../domain/access.ts";
 import samplePortfolio from "./sample-portfolio.json";
 import { COLLECTIONS, normalizePortfolio, type Portfolio, type User } from "../domain/types.ts";
+import type { PresenceRecord } from "../domain/presence.ts";
 import { SETTING } from "../domain/emailApproval.ts";
 import { sampleMailbox } from "./sampleMail.ts";
+
+export interface PresenceIdentity {
+  userObjectId: string;
+  displayName: string;
+  email: string;
+  sessionId?: string;
+}
 
 export interface Source {
   kind: "dataverse" | "sample";
@@ -23,6 +31,8 @@ export interface Source {
   /** Who is signed in and what Dataverse lets them do. Live: the security role decides (a failed check means
    *  the safer Member view); sample: ?role=member previews a member, ?user=<name> picks who. */
   access(): Promise<{ role: Role; me: Me }>;
+  /** Identity for live presence heartbeats (Entra object ID, display name, email, session ID). */
+  presenceIdentity?(): Promise<PresenceIdentity | null>;
   /** Decision emails go out as the signed-in user (live only). `dev` is true in the DEV environment, whose emails
    *  say [DEV] so test approvals stand apart in the mailbox. */
   mail?: Mailbox;
@@ -48,7 +58,14 @@ export function pickSource(): Source {
 }
 
 function dataverseSource(): Source {
-  type Sdk = { getContext: () => Promise<{ app?: { environmentId?: string; dataverseOrgUrl?: string }; user?: { fullName?: string; userPrincipalName?: string; systemUserId?: string; objectId?: string } }>; client: SdkClient };
+  type Sdk = {
+    getContext: () => Promise<{
+      app?: { environmentId?: string; dataverseOrgUrl?: string };
+      host?: { sessionId?: string };
+      user?: { fullName?: string; userPrincipalName?: string; systemUserId?: string; objectId?: string };
+    }>;
+    client: SdkClient;
+  };
   let sdk: Sdk | undefined;
   let ready: Promise<Sdk> | undefined;
   const ensureHost = (): Promise<Sdk> => (ready ??= (async () => {
@@ -112,6 +129,17 @@ function dataverseSource(): Source {
         id = (await listSystemUsers(client).catch(() => [] as User[])).find((x) => x.objectId === oid)?.id;
       }
       return { role, me: { id, name: u.fullName || u.userPrincipalName } };
+    },
+    async presenceIdentity() {
+      const ctx = await (await ensureHost()).getContext();
+      const u = ctx?.user;
+      if (!u?.objectId) return null;
+      return {
+        userObjectId: u.objectId,
+        displayName: u.fullName || u.userPrincipalName || "Active user",
+        email: u.userPrincipalName || "",
+        sessionId: ctx?.host?.sessionId
+      };
     }
   };
 }
@@ -180,6 +208,27 @@ export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(s
     hasField: () => true,
     async saveFile(c, id, column, _name, bytes) { files.set(`${c}/${id}/${column}`, bytes); },
     async readFile(c, id, column) { return files.get(`${c}/${id}/${column}`); },
+    async heartbeatPresence() { return "sample-presence-self"; },
+    async listActivePresence() {
+      const mode = typeof location !== "undefined" ? new URLSearchParams(location.search).get("presence") : null;
+      if (mode === "solo") return [];
+      const selfName = typeof location !== "undefined" ? sampleUser().toLowerCase() : "sana iqbal";
+      const now = Date.now();
+      const others = SAMPLE_TEAM.filter((u) => u.name.toLowerCase() !== selfName);
+      const extra: User[] = [
+        { id: "u-nina", name: "Nina Lindqvist", title: "Lighting", email: "nina.lindqvist@example.org" },
+        { id: "u-omar", name: "Omar Farooq", title: "Security", email: "omar.farooq@example.org" }
+      ];
+      const pool = mode === "many" ? [...others, ...extra].slice(0, 8) : others.slice(0, 3);
+      return pool.map((u, idx): PresenceRecord => ({
+        id: `sample-presence-${u.id}`,
+        userObjectId: u.id,
+        displayName: u.name,
+        email: u.email ?? "",
+        lastSeen: new Date(now - idx * 10_000).toISOString()
+      }));
+    },
+    async clearPresence() {},
     reset() { data = structuredClone(seed); files.clear(); try { storage?.removeItem(SAMPLE_KEY); } catch { /* ignore */ } }
   };
 }
@@ -200,6 +249,16 @@ function sampleSource(): Source {
       const name = sampleUser();
       const role: Role = new URLSearchParams(location.search).get("role") === "member" ? "member" : "admin";
       return { role, me: { id: SAMPLE_TEAM.find((u) => u.name.toLowerCase() === name.toLowerCase())?.id, name } };
+    },
+    presenceIdentity: async () => {
+      const name = sampleUser();
+      const u = SAMPLE_TEAM.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      return {
+        userObjectId: u?.id ?? "sample-self",
+        displayName: u?.name ?? name,
+        email: u?.email ?? "sample@example.org",
+        sessionId: "sample-session"
+      };
     }
   };
 }

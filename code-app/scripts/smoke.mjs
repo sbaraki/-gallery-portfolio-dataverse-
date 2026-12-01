@@ -114,6 +114,25 @@ async function main() {
       `top nav labels match Three Doors (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
 
+    // 4a. Live presence cluster in header: few (default 3), many (+N overflow), solo (hidden).
+    const presenceRegion = page.locator("header .gp-presence");
+    await presenceRegion.waitFor({ state: "visible", timeout: 10000 });
+    check((await presenceRegion.getAttribute("aria-label")) === "Active now: 3 colleagues", "presence region shows 3 active colleagues in default sample mode");
+    await presenceRegion.locator(".gp-presence-avatar").first().click();
+    const presencePopover = page.locator(".gp-presence-popover");
+    await presencePopover.waitFor({ state: "visible", timeout: 5000 });
+    check(/Active now/.test(await presencePopover.innerText()), "presence popover lists colleague recency");
+    await page.keyboard.press("Escape");
+
+    await page.goto(`${BASE}/?presence=many#/`, { waitUntil: "networkidle" });
+    await page.locator("header .gp-presence").waitFor({ state: "visible", timeout: 10000 });
+    check((await page.locator("header .gp-presence").getAttribute("aria-label")) === "Active now: 8 colleagues", "presence=many shows 8 active colleagues");
+    check(await page.locator("header .gp-presence").getByRole("button", { name: /more active colleagues/ }).isVisible(), "presence=many renders +N overflow trigger");
+
+    await page.goto(`${BASE}/?presence=solo#/`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check((await page.locator("header .gp-presence").count()) === 0, "presence=solo hides the header cluster");
+
     // 4b. Team screen: renders By exhibition, By person, Workload by month, and fits 390px without horizontal overflow.
     await page.locator("header .gp-nav [role=tab]", { hasText: "Team" }).click();
     await page.waitForURL(/#\/team/, { timeout: 10000 });

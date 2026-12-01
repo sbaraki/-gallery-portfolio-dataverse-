@@ -1406,6 +1406,43 @@
           "type": "datetime"
         }
       ]
+    },
+    {
+      "schemaName": "muse_presence",
+      "displayName": "Presence",
+      "displayCollection": "Presence",
+      "entitySet": "muse_presences",
+      "description": "Active-user presence heartbeats for the Exhibitions Roadmap header.",
+      "audit": false,
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Display name"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_userobjectid",
+          "displayName": "User Object ID",
+          "type": "string",
+          "maxLength": 64
+        },
+        {
+          "schemaName": "muse_useremail",
+          "displayName": "User email",
+          "type": "string",
+          "maxLength": 200
+        },
+        {
+          "schemaName": "muse_lastseen",
+          "displayName": "Last seen",
+          "type": "datetime"
+        },
+        {
+          "schemaName": "muse_sessionid",
+          "displayName": "Session ID",
+          "type": "string",
+          "maxLength": 64
+        }
+      ]
     }
   ],
   "relationships": [

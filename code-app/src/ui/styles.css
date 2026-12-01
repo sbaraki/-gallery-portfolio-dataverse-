@@ -52,6 +52,20 @@ body { background: var(--gp-page, #f6f5f2); }
   --gp-done: #857874;
   /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
   --gp-mammoth: #D22630;
+  /* Live presence: 6 muted, WCAG >=4.5:1 avatar fill/ink pairs harmonized with warm stone; avoids blue/amethyst/red. */
+  --gp-passed-green: #0e700e;
+  --gp-presence-1-bg: #e3ece5;
+  --gp-presence-1-ink: #1f4b2c;
+  --gp-presence-2-bg: #f3ead3;
+  --gp-presence-2-ink: #5c4308;
+  --gp-presence-3-bg: #dfecee;
+  --gp-presence-3-ink: #174952;
+  --gp-presence-4-bg: #f4e2dc;
+  --gp-presence-4-ink: #6e2918;
+  --gp-presence-5-bg: #eae6df;
+  --gp-presence-5-ink: #433c35;
+  --gp-presence-6-bg: #e8ebd8;
+  --gp-presence-6-ink: #3b4714;
   --gp-outline: 368px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
@@ -104,6 +118,29 @@ body { background: var(--gp-page, #f6f5f2); }
 .gp-header-end > * { white-space: nowrap; flex: none; }
 /* The smallest phones (under 400px): the header keeps every control on one line by dropping the toggle's "view". */
 @media (max-width: 400px) { .gp-hide-xs { display: none; } .gp-header-end { gap: 4px; } }
+
+/* Live active-user presence cluster in the 48px header */
+.gp-presence { display: inline-flex; align-items: center; }
+.gp-presence-cluster { display: inline-flex; align-items: center; cursor: pointer; }
+.gp-presence-group { align-items: center; }
+.gp-presence-avatar {
+  outline: 1.5px solid var(--gp-surface);
+  font-weight: 600;
+}
+.gp-presence-avatar .fui-PresenceBadge { color: var(--gp-passed-green); }
+.gp-presence-tone-1 { --colorNeutralBackground6: var(--gp-presence-1-bg); --colorNeutralForeground2: var(--gp-presence-1-ink); background: var(--gp-presence-1-bg); color: var(--gp-presence-1-ink); }
+.gp-presence-tone-2 { --colorNeutralBackground6: var(--gp-presence-2-bg); --colorNeutralForeground2: var(--gp-presence-2-ink); background: var(--gp-presence-2-bg); color: var(--gp-presence-2-ink); }
+.gp-presence-tone-3 { --colorNeutralBackground6: var(--gp-presence-3-bg); --colorNeutralForeground2: var(--gp-presence-3-ink); background: var(--gp-presence-3-bg); color: var(--gp-presence-3-ink); }
+.gp-presence-tone-4 { --colorNeutralBackground6: var(--gp-presence-4-bg); --colorNeutralForeground2: var(--gp-presence-4-ink); background: var(--gp-presence-4-bg); color: var(--gp-presence-4-ink); }
+.gp-presence-tone-5 { --colorNeutralBackground6: var(--gp-presence-5-bg); --colorNeutralForeground2: var(--gp-presence-5-ink); background: var(--gp-presence-5-bg); color: var(--gp-presence-5-ink); }
+.gp-presence-tone-6 { --colorNeutralBackground6: var(--gp-presence-6-bg); --colorNeutralForeground2: var(--gp-presence-6-ink); background: var(--gp-presence-6-bg); color: var(--gp-presence-6-ink); }
+.gp-presence-popover { min-width: 220px; max-width: 300px; padding: 10px 12px; }
+.gp-presence-popover-head { font-size: 12px; font-weight: 600; color: var(--gp-muted); margin-bottom: 8px; }
+.gp-presence-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.gp-presence-row { display: flex; align-items: center; gap: 10px; }
+.gp-presence-meta { display: flex; flex-direction: column; min-width: 0; }
+.gp-presence-name { font-size: 13px; font-weight: 500; color: var(--gp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-presence-recency { font-size: 11px; color: var(--gp-muted); }
 
 /* ----------------------------------------------------------------- layout */
 /* Clip at the screen edge: Fluent's inline drawer keeps its 592px "medium" footprint for layout even when narrowed to
