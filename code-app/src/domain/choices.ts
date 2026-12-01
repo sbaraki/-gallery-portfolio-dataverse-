@@ -109,7 +109,8 @@ export const ProjectRole = {
   Educator: 877640010,
   ExhibitDesigner: 877640011,
   GraphicDesigner: 877640012,
-  GraphicTechnician: 877640013
+  GraphicTechnician: 877640013,
+  Sponsor: 877640014
 } as const;
 export const PROJECT_ROLE_LABEL: Record<number, string> = {
   [ProjectRole.ProjectCoordinator]: "Project Coordinator",
@@ -125,7 +126,8 @@ export const PROJECT_ROLE_LABEL: Record<number, string> = {
   [ProjectRole.Educator]: "Educator",
   [ProjectRole.ExhibitDesigner]: "Exhibit Designer",
   [ProjectRole.GraphicDesigner]: "Graphic Designer",
-  [ProjectRole.GraphicTechnician]: "Graphic Technician"
+  [ProjectRole.GraphicTechnician]: "Graphic Technician",
+  [ProjectRole.Sponsor]: "Sponsor"
 };
 export const PROJECT_ROLE_ORDER: readonly number[] = [
   ProjectRole.ProjectCoordinator,
@@ -141,7 +143,8 @@ export const PROJECT_ROLE_ORDER: readonly number[] = [
   ProjectRole.Educator,
   ProjectRole.ExhibitDesigner,
   ProjectRole.GraphicDesigner,
-  ProjectRole.GraphicTechnician
+  ProjectRole.GraphicTechnician,
+  ProjectRole.Sponsor
 ];
 export function roleValueOf(label: string): number | undefined {
   const norm = label.trim().toLowerCase();
