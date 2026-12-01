@@ -196,9 +196,9 @@ export function routeFromQuery(query: string): Route | undefined {
   const select = parseOpen(clean);
   const view = q.get("view");
   const work = q.get("work") === "1" || view === "my-work";
+  if (view === "team" || view === "portfolio") return { view: "team" };
   if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
   if (work) return { view: "roadmap", work: true };
-  if (view === "team" || view === "portfolio") return { view: "team" };
   return undefined;
 }
 

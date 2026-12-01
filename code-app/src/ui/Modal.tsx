@@ -17,6 +17,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
  *  hasDrafts covers in-place fields). */
 const formDrafts = new Set<string>();
 export const hasFormDrafts = () => formDrafts.size > 0;
+export const hasAnyDrafts = () => hasDrafts() || hasFormDrafts();
 
 /** Register one form's "has unsaved typing" flag with the page; refreshes warn while any is live (App.tsx). */
 export function useFormDraft(dirty: boolean) {

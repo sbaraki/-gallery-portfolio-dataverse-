@@ -578,3 +578,15 @@ test("half-typed dates are refused, never thrown", () => {
     assert.equal(reschedulePhase(phases, ix.gateByPhase, "a", "2027-01-04", bad || "x").ok, false, bad);
   }
 });
+
+test("reschedulePhase with explicit gateDue updates both phase and gate without duplicate patches", () => {
+  const { phases, ix } = smallProject();
+  // Move phase a end to 2027-02-05 and explicitly set gate ga to 2027-02-05 (or a custom later date 2027-02-12)
+  const out = reschedulePhase(phases, ix.gateByPhase, "a", "2027-01-04", "2027-02-05", [], "2027-02-12");
+  assert.ok(out.ok);
+  const gatePatches = out.patches.filter((p) => p.collection === "gates" && p.id === "ga");
+  assert.equal(gatePatches.length, 1, "only one patch for gate ga");
+  assert.equal(gatePatches[0].set.due, "2027-02-12");
+  const nextPhasePatch = out.patches.find((p) => p.collection === "phases" && p.id === "b");
+  assert.equal(nextPhasePatch?.set.start, "2027-02-15", "next phase pushes from explicit gateDue (Monday after Fri 12)");
+});

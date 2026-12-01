@@ -111,3 +111,7 @@ test("route: assignmentInspector maps every assignment target to its inspector d
   assert.deepEqual(assignmentInspector({ type: "project", id: "p1", tab: "raid", item: "r1" }), { type: "raid", id: "r1" });
   assert.deepEqual(assignmentInspector({ type: "project", id: "p1", tab: "spending", item: "e1" }), { type: "request", id: "e1" });
 });
+
+test("routeFromQuery respects view=team even when a record param is present", () => {
+  assert.deepEqual(routeFromQuery("?view=team&gate=g1"), { view: "team" });
+});

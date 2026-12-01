@@ -181,10 +181,10 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
       } else {
         target.openItems.push(a);
         target.counts[a.kind]++;
-        openTotal++;
+        if (ownerName) openTotal++;
         if (a.overdue) {
           target.overdue++;
-          overdueTotal++;
+          if (ownerName) overdueTotal++;
         }
       }
     }
@@ -448,7 +448,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
                 />
               ))}
             </ul>
-            {filteredPeople.length === 0 && (
+            {filteredPeople.length === 0 && !(unassignedRow && roleFilter === "all" && !search.trim()) && (
               <div className="gp-empty-work" style={{ padding: "24px 16px" }}>
                 <p className="gp-muted" style={{ margin: 0 }}>
                   {isFiltered(ctx.filter) || roleFilter !== "all" || search.trim()
@@ -567,7 +567,8 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
   const quickAddOwner = (ownerName: string) => {
     const user = ctx.users.find((u) => u.name.trim().toLowerCase() === ownerName.trim().toLowerCase());
     if (!user) {
-      setAdding(true);
+      ctx.toast(ctx.users.length === 0 ? "Directory unavailable." : `${ownerName} isn't in the user directory.`, "info");
+      if (free.length > 0) setAdding(true);
       return;
     }
     const out = assignPerson(ctx.data, project.id, user, () => tempId("pm"));
@@ -669,6 +670,8 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
                     type="button"
                     className={"gp-staff-workbtn" + (hasWork ? "" : " is-static")}
                     disabled={!hasWork}
+                    tabIndex={-1}
+                    aria-hidden="true"
                     onClick={() => hasWork && onToggle(rowKey)}
                   >
                     {hasWork ? (
@@ -726,7 +729,7 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
                     )}
                   </div>
 
-                  <button type="button" className="gp-staff-workbtn" onClick={() => onToggle(rowKey)}>
+                  <button type="button" className="gp-staff-workbtn" tabIndex={-1} aria-hidden="true" onClick={() => onToggle(rowKey)}>
                     <span className="gp-staff-worksum">{summarizeWork(ex.items)}</span>
                     {overdue > 0 && <span className="gp-staff-overdue">{overdue} overdue</span>}
                   </button>
@@ -762,7 +765,7 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
                     <span className="gp-staff-norole">Needs an owner</span>
                   </div>
 
-                  <button type="button" className="gp-staff-workbtn" onClick={() => onToggle(rowKey)}>
+                  <button type="button" className="gp-staff-workbtn" tabIndex={-1} aria-hidden="true" onClick={() => onToggle(rowKey)}>
                     <span className="gp-staff-worksum">{summarizeWork(unassignedWork)}</span>
                     {overdue > 0 && <span className="gp-staff-overdue">{overdue} overdue</span>}
                   </button>
@@ -783,20 +786,28 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
 
       {adding && admin && (
         <div className="gp-staff-add">
-          <Dropdown size="small" aria-label="Person" placeholder="Pick person"
-            value={ctx.users.find((u) => u.id === pick)?.name ?? ""}
-            selectedOptions={pick ? [pick] : []}
-            onOptionSelect={(_, d) => setPick(d.optionValue)}>
-            {free.map((u) => <Option key={u.id} value={u.id} text={u.name}>{u.title ? `${u.name} · ${u.title}` : u.name}</Option>)}
-          </Dropdown>
-          <Dropdown size="small" aria-label="Role" placeholder="Role (optional)"
-            value={pickRole}
-            selectedOptions={pickRole ? [pickRole] : []}
-            onOptionSelect={(_, d) => setPickRole(d.optionValue ?? "")}>
-            <Option value="" text="No role">No role</Option>
-            {MUSEUM_ROLES.map((r) => <Option key={r} value={r} text={r}>{r}</Option>)}
-          </Dropdown>
-          <Button size="small" appearance="primary" disabled={!pick} onClick={add}>Add</Button>
+          {ctx.users.length === 0 ? (
+            <span className="gp-muted gp-small">Directory unavailable.</span>
+          ) : free.length === 0 ? (
+            <span className="gp-muted gp-small">Everyone in the directory is already on this project.</span>
+          ) : (
+            <>
+              <Dropdown size="small" aria-label="Person" placeholder="Pick person"
+                value={ctx.users.find((u) => u.id === pick)?.name ?? ""}
+                selectedOptions={pick ? [pick] : []}
+                onOptionSelect={(_, d) => setPick(d.optionValue)}>
+                {free.map((u) => <Option key={u.id} value={u.id} text={u.name}>{u.title ? `${u.name} · ${u.title}` : u.name}</Option>)}
+              </Dropdown>
+              <Dropdown size="small" aria-label="Role" placeholder="Role (optional)"
+                value={pickRole}
+                selectedOptions={pickRole ? [pickRole] : []}
+                onOptionSelect={(_, d) => setPickRole(d.optionValue ?? "")}>
+                <Option value="" text="No role">No role</Option>
+                {MUSEUM_ROLES.map((r) => <Option key={r} value={r} text={r}>{r}</Option>)}
+              </Dropdown>
+              <Button size="small" appearance="primary" disabled={!pick} onClick={add}>Add</Button>
+            </>
+          )}
           <Button size="small" appearance="subtle" onClick={() => { setAdding(false); setPick(undefined); setPickRole(""); }}>Cancel</Button>
         </div>
       )}
@@ -994,7 +1005,12 @@ function CapacityCurve({ months, peak }: { months: CapacityMonth[]; peak: number
                 )
               }}
             >
-              <div className={"gp-cap-acol" + (m.isCurrent ? " is-current" : "") + (m.isPast ? " is-past" : "")} tabIndex={0}>
+              <div
+                className={"gp-cap-acol" + (m.isCurrent ? " is-current" : "") + (m.isPast ? " is-past" : "")}
+                tabIndex={0}
+                role="group"
+                aria-label={`${m.label}: ${m.total} ${m.total === 1 ? "item" : "items"}`}
+              >
                 <div className="gp-cap-aplot">
                   <span className="gp-cap-crosshair" aria-hidden="true" />
                   {m.total > 0 && (

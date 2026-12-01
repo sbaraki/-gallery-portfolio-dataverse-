@@ -5,7 +5,7 @@
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
 import { Button } from "@fluentui/react-components";
 import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Edit16Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
   PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL, RecordStatus
@@ -126,6 +126,12 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
   const [addingRaid, setAddingRaid] = useState(false);
   const [addingExpense, setAddingExpense] = useState(false);
   const [showClosedRaid, setShowClosedRaid] = useState(false);
+
+  useEffect(() => {
+    setEditing(false);
+    setAddingRaid(false);
+    setAddingExpense(false);
+  }, [tab, projectId]);
   const project = data.projects.find((p) => p.id === projectId);
   const programme = programmes.find((p) => p.project.id === projectId);
   const view = useMemo(() => (project ? projectView(data, project, today) : undefined), [data, project, today]);

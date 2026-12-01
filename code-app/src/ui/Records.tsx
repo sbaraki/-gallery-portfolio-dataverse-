@@ -15,7 +15,7 @@ import { saveText, type ChartSpotType, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan, ProjectInspector, type ProjectRailTab } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
-import { InspectorDrawer } from "./Modal.tsx";
+import { DiscardDialog, hasAnyDrafts, InspectorDrawer } from "./Modal.tsx";
 import { type InspectorOpen, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
@@ -39,6 +39,14 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
 
   const initialProjTab: ProjectRailTab = open.type === "project" && (open.tab === "raid" || open.tab === "spending") ? open.tab : "overview";
   const [projTab, setProjTab] = useState<ProjectRailTab>(initialProjTab);
+  const [leaving, setLeaving] = useState<() => void>();
+  const guardNav = (go: () => void) => {
+    if (hasAnyDrafts()) setLeaving(() => go);
+    else go();
+  };
+  const discardDialog = leaving ? (
+    <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />
+  ) : null;
   useEffect(() => {
     setDeciding(undefined);
     setReqDeciding(undefined);
@@ -80,7 +88,7 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
       <>
         {fromMyWork && onReturnMyWork && (
           <>
-            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={onReturnMyWork}>
+            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
               <ArrowLeft16Regular aria-hidden="true" /> My Work
             </button>
             <span className="gp-crumb-sep" aria-hidden="true">·</span>
@@ -102,7 +110,11 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
     );
 
     const tabs = (
-      <TabList size="small" selectedValue={projTab} onTabSelect={(_, d) => setProjTab(d.value as ProjectRailTab)}>
+      <TabList size="small" selectedValue={projTab} onTabSelect={(_, d) => {
+        const next = d.value as ProjectRailTab;
+        if (next === projTab) return;
+        guardNav(() => setProjTab(next));
+      }}>
         <Tab value="overview">Overview</Tab>
         <Tab value="raid">RAID{openRaidCount > 0 ? ` (${openRaidCount})` : ""}</Tab>
         <Tab value="spending">Spending{spendCount > 0 ? ` (${spendCount})` : ""}</Tab>
@@ -144,6 +156,7 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
           onSelect={(s) => ctx.open(s)}
           onClose={onClose}
         />
+        {discardDialog}
       </InspectorDrawer>
     );
   }
@@ -163,13 +176,13 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
   const stageIdx = stageFound ? stageFound.plan.index : -1;
   const prevStage = stageIdx > 0 ? stageList[stageIdx - 1] : undefined;
   const nextStage = stageIdx >= 0 && stageIdx < stageList.length - 1 ? stageList[stageIdx + 1] : undefined;
-  const openStage = (pl: PhasePlan) => ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id });
+  const openStage = (pl: PhasePlan) => guardNav(() => ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id }));
 
   const crumb = (
     <>
       {fromMyWork && onReturnMyWork && (
         <>
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={onReturnMyWork}>
+          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
             <ArrowLeft16Regular aria-hidden="true" /> My Work
           </button>
           <span className="gp-crumb-sep" aria-hidden="true">·</span>
@@ -177,16 +190,16 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
       )}
       {project ? (
         <>
-          <button type="button" className="gp-crumb-btn" onClick={() => ctx.open({ type: "project", id: project.id })}>
+          <button type="button" className="gp-crumb-btn" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id }))}>
             {project.name}
           </button>
           <span className="gp-crumb-sep" aria-hidden="true">›</span>
           {open.type === "raid" ? (
-            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => ctx.open({ type: "project", id: project.id, tab: "raid" })}>
+            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "raid" }))}>
               RAID
             </button>
           ) : open.type === "request" ? (
-            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => ctx.open({ type: "project", id: project.id, tab: "spending" })}>
+            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "spending" }))}>
               Spending
             </button>
           ) : (
@@ -300,6 +313,7 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
       {reqDeciding && reqProjectView && (
         <DecisionDialogs ctx={ctx} view={reqProjectView} d={reqDeciding} budget={reqProjectView.budget} onClose={() => setReqDeciding(undefined)} />
       )}
+      {discardDialog}
     </InspectorDrawer>
   );
 }

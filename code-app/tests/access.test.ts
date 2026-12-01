@@ -1,7 +1,7 @@
 /* Who can change what: admins everywhere, members on the projects they're assigned to; assigning people. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignPerson, canWorkOn, isMe, myProjectIds, teamOf, unassign } from "../src/domain/access.ts";
+import { assignPerson, canWorkOn, isMe, myProjectIds, teamOf, unassign, updateMemberRole } from "../src/domain/access.ts";
 import type { ProjectMember } from "../src/domain/types.ts";
 
 const members: ProjectMember[] = [
@@ -120,4 +120,11 @@ test("deletes are admin-only: the member role has no Delete privilege, whatever 
 
 test("removing someone from a team is an explicit delete", () => {
   assert.deepEqual(unassign(members[0]).removes, [{ collection: "projectMembers", id: "m1" }]);
+});
+
+test("updateMemberRole clears role to undefined for local store deletion", () => {
+  const m: ProjectMember = { ...members[0], role: "Registrar" };
+  const out = updateMemberRole(m, "");
+  assert.equal(out.patches[0].set.role, undefined);
+  assert.equal(out.patches[0].prev.role, "Registrar");
 });

@@ -482,16 +482,22 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
   const gateDateChanged = !!g && due !== (g.due ?? "");
   const decided = g ? isGateOpen(g) : false;
+  const scheduleOut: Outcome = (() => {
+    if (datesChanged) {
+      if (!start || !end) return { ok: false, reason: "Add a start and end date." };
+      if (gateDateChanged && !due) return { ok: false, reason: "Pick a gate date." };
+      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined);
+    }
+    if (g && gateDateChanged) {
+      return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due === end ? undefined : due, ix.milestones) : { ok: false, reason: "Pick a gate date." };
+    }
+    return { ok: true, patches: [], creates: [], summary: [] };
+  })();
   const out = combine(
     renamePhase(ph, phaseName),
-    datesChanged
-      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones) : { ok: false, reason: "Add a start and end date." })
-      : { ok: true, patches: [], creates: [], summary: [] },
+    scheduleOut,
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] },
-    g ? saveGateDetails(g, { name: gateTitleVal, forum, criteriaNote: note }) : { ok: true, patches: [], creates: [], summary: [] },
-    g && gateDateChanged
-      ? (due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due === end ? undefined : due, ix.milestones) : { ok: false, reason: "Pick a gate date." })
-      : { ok: true, patches: [], creates: [], summary: [] }
+    g ? saveGateDetails(g, { name: gateTitleVal, forum, criteriaNote: note }) : { ok: true, patches: [], creates: [], summary: [] }
   );
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
   const save = useFormSave(onCancel);
@@ -508,8 +514,8 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       }}>
       <Field label="Phase name" required><Input value={phaseName} onChange={(_, d) => setPhaseName(d.value)} autoFocus /></Field>
       <div className="gp-two">
-        <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+        <Field label="Start"><Input type="date" value={start} disabled={decided} onChange={(_, d) => setStart(d.value)} /></Field>
+        <Field label="End"><Input type="date" value={end} disabled={decided} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       <Choice label="Phase status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       {g && (

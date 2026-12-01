@@ -141,7 +141,7 @@ export function updateMemberRole(m: ProjectMember, role: string | undefined): Ch
   const clean = role?.trim() || undefined;
   return {
     ok: true,
-    patches: [{ collection: "projectMembers", id: m.id, set: { role: clean ?? null }, prev: { role: m.role } }],
+    patches: [{ collection: "projectMembers", id: m.id, set: { role: clean }, prev: { role: m.role } }],
     creates: [],
     summary: [clean ? `${m.name} set as ${clean}.` : `${m.name}'s role cleared.`]
   };

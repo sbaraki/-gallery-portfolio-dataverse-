@@ -448,9 +448,10 @@ function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined,
  * pushed forward just enough to start the working day after the gate before them, each keeping its duration.
  */
 export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>, phaseId: string, start: ISODay, end: ISODay,
-  milestones: Milestone[] = []): Outcome {
+  milestones: Milestone[] = [], gateDue?: ISODay): Outcome {
   if (!isISODay(start) || !isISODay(end)) return { ok: false, reason: "Pick a valid date." };
   if (end < start) return { ok: false, reason: "End is before start." };
+  if (gateDue !== undefined && !isISODay(gateDue)) return { ok: false, reason: "Pick a valid gate date." };
   const ordered = [...phases].sort(byPhaseOrder);
   const i = ordered.findIndex((p) => p.id === phaseId);
   if (i < 0) return { ok: false, reason: "Phase not found." };
@@ -469,10 +470,10 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
   if (ph.start !== start || ph.end !== end) patches.push({ collection: "phases", id: ph.id, set: { start, end }, prev: pick(ph, ["start", "end"]) });
   let boundary: ISODay = end;
   if (own) {
-    // An override stays on its day; a default gate follows the phase's last day.
-    const due = isGateOverride(own, ph) ? own.due! : end;
-    if (due !== own.due) patches.push({ collection: "gates", id: own.id, set: { due }, prev: pick(own, ["due"]) });
+    // Explicit gateDue wins; otherwise an override stays on its day and a default gate follows the phase's last day.
+    const due = gateDue ?? (isGateOverride(own, ph) ? own.due! : end);
     if (due < start) return { ok: false, reason: `${gateName(own)} (${fmtDay(due)}) would be before ${ph.name} starts. Change the gate date first.` };
+    if (due !== own.due) patches.push({ collection: "gates", id: own.id, set: { due }, prev: pick(own, ["due"]) });
     boundary = due;
   }
   pushLater(ordered, i, boundary, gateByPhase, milestones, patches, summary);
