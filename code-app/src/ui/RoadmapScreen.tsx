@@ -345,7 +345,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             {/* View popover: display preferences and expansion in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "timeline" ? " has-custom" : "")} icon={<Options16Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "opening" ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -353,8 +353,8 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 <div className="gp-viewpop-sec">
                   <div className="gp-viewpop-label">Sort projects</div>
                   <div className="gp-seg gp-viewpop-seg" role="group" aria-label="Sort projects by">
-                    <button type="button" className="gp-seg-btn" aria-pressed={sortOrder === "timeline"} onClick={() => changeSort("timeline")}>Timeline</button>
                     <button type="button" className="gp-seg-btn" aria-pressed={sortOrder === "opening"} onClick={() => changeSort("opening")}>Opening date</button>
+                    <button type="button" className="gp-seg-btn" aria-pressed={sortOrder === "timeline"} onClick={() => changeSort("timeline")}>Timeline</button>
                   </div>
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
@@ -505,11 +505,11 @@ function rememberKeyDates(show: boolean) {
   try { if (show) localStorage.removeItem(KEY_DATES_KEY); else localStorage.setItem(KEY_DATES_KEY, "hidden"); } catch { /* not remembered */ }
 }
 
-/* The projects' order inside their galleries, remembered per browser once the viewer chooses; Timeline is the default. */
+/* The projects' order inside their galleries, remembered per browser once the viewer chooses; Opening date is the default. */
 const SORT_ORDER_KEY = "gp.roadmapSort";
 function initialSort(): SortOrder {
-  try { return localStorage.getItem(SORT_ORDER_KEY) === "opening" ? "opening" : "timeline"; } catch { return "timeline"; }
+  try { return localStorage.getItem(SORT_ORDER_KEY) === "timeline" ? "timeline" : "opening"; } catch { return "opening"; }
 }
 function rememberSort(sort: SortOrder) {
-  try { if (sort === "opening") localStorage.setItem(SORT_ORDER_KEY, sort); else localStorage.removeItem(SORT_ORDER_KEY); } catch { /* not remembered */ }
+  try { if (sort === "timeline") localStorage.setItem(SORT_ORDER_KEY, sort); else localStorage.removeItem(SORT_ORDER_KEY); } catch { /* not remembered */ }
 }

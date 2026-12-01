@@ -272,7 +272,7 @@ export function needsAttention(p: Programme, summary?: ProjectSummary): boolean 
 
 /** How the roadmap orders projects inside their gallery — and the galleries, by their first project. The
  *  site → gallery grouping is the roadmap's shape either way; only the order within it follows the viewer.
- *  `timeline` (the default) follows the planned start; `opening` follows the public opening, undated last. */
+ *  `opening` (the default) follows the public opening, undated last; `timeline` follows the planned start. */
 export type SortOrder = "timeline" | "opening";
 
 /** `hint` tells look-alike options apart: a gallery's site while every site is listed. */
@@ -421,16 +421,24 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   const dates: ISODay[] = [opts.today];
   let shown = 0;
   // The order the viewer chose: "9999" sorts after every ISO day, so a project without an opening sits last.
-  const sortKey = opts.sort === "opening" ? (p: Programme) => p.project.opening ?? "9999" : (p: Programme) => p.start ?? "";
+  const sort = opts.sort ?? "opening";
+  const sortKey = sort === "opening" ? (p: Programme) => p.project.opening ?? "9999" : (p: Programme) => p.start ?? "";
   const byKey = (a: Programme, b: Programme) => sortKey(a).localeCompare(sortKey(b)) || a.project.name.localeCompare(b.project.name);
-  const sites = [...data.locations].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name));
+  const sites = [...data.locations].sort((a, b) =>
+    Number(isRoyalAlbertaMuseum(b.name)) - Number(isRoyalAlbertaMuseum(a.name))
+    || (a.start ?? "").localeCompare(b.start ?? "")
+    || a.name.localeCompare(b.name));
   for (const site of sites) {
     const galleries = data.galleries.filter((g) => g.locationId === site.id)
       .map((g) => ({ gallery: g, projects: data.projects.filter((x) => x.galleryId === g.id).map((x) => byProject.get(x.id)!).filter(Boolean).filter(matches) }))
       .filter((entry) => entry.projects.length > 0);
-    // Projects in the chosen order, then the galleries by their first project; the grouping never changes.
+    // Projects in the chosen order, then the galleries by their first project (Feature Gallery always first at RAM).
     for (const entry of galleries) entry.projects.sort(byKey);
-    galleries.sort((a, b) => byKey(a.projects[0], b.projects[0]) || a.gallery.name.localeCompare(b.gallery.name));
+    const ram = isRoyalAlbertaMuseum(site.name);
+    galleries.sort((a, b) =>
+      (ram ? Number(isFeatureGallery(b.gallery.name)) - Number(isFeatureGallery(a.gallery.name)) : 0)
+      || byKey(a.projects[0], b.projects[0])
+      || a.gallery.name.localeCompare(b.gallery.name));
     if (!galleries.length) continue;
     // With a site chosen the filter already names it: no header row, and nothing to fold.
     if (!f.site) rows.push({ kind: "location", key: "loc:" + site.id, location: site, projects: galleries.reduce((s, g) => s + g.projects.length, 0) });
@@ -488,3 +496,6 @@ export const splitGalleryName = (n: string): { gallery: string; project: string 
   const [gallery, ...rest] = n.split(" · ");
   return rest.length ? { gallery, project: rest.join(" · ") } : { gallery: n, project: n };
 };
+
+const isRoyalAlbertaMuseum = (name: string) => name.trim().toLowerCase() === "royal alberta museum";
+const isFeatureGallery = (name: string) => splitGalleryName(name).gallery.trim().toLowerCase() === "feature gallery";

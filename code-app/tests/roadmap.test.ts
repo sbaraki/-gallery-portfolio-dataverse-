@@ -209,14 +209,13 @@ test("buildModel: sites → galleries → project programmes; the filters drill 
 
 test("sort: projects and their galleries follow the chosen order; the grouping never changes", () => {
   const ids = (m: ReturnType<typeof buildModel>) => m.rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
-  // The default is the timeline sort: an explicit "timeline" reads the same.
+  // The default is the opening sort: an explicit "opening" reads the same.
   const def = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set() });
-  assert.deepEqual(ids(def), ids(buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "timeline" })));
-  // Opening: sites stay (East Wing, Main Building, North Annex); within each, galleries and projects by opening.
-  const op = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "opening" });
-  assert.deepEqual(ids(op), ["prj-e214", "prj-e308", "prj-205", "prj-408", "prj-sga", "prj-vis"],
+  assert.deepEqual(ids(def), ids(buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "opening" })));
+  assert.deepEqual(ids(def), ["prj-e214", "prj-e308", "prj-205", "prj-408", "prj-sga", "prj-vis"],
     "East Wing (Oct 3, Dec 12), Main Building (Oct 17, Feb 12), North Annex (Jan 23, Jun 12)");
-  for (const m of [def, op]) {
+  const tl = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "timeline" });
+  for (const m of [def, tl]) {
     const galOrder = m.rows.flatMap((r) => (r.kind === "project" ? [r.gallery.id] : []));
     assert.ok(galOrder.every((id, i) => galOrder.indexOf(id) === i || galOrder[i - 1] === id), "a gallery's projects stay together");
     assert.ok(m.rows.some((r) => r.kind === "location"), "the outline still groups by site");
@@ -236,8 +235,42 @@ test("sort: within a gallery, opening follows the public date; a project without
   } as never);
   const ids = (sort?: "timeline" | "opening") => buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
     .rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
-  assert.deepEqual(ids(), ["late", "undated", "early"], "timeline: by planned start");
-  assert.deepEqual(ids("opening"), ["early", "late", "undated"], "opening: by public date, the undated project last");
+  assert.deepEqual(ids(), ["early", "late", "undated"], "default (opening): by public date, the undated project last");
+  assert.deepEqual(ids("timeline"), ["late", "undated", "early"], "timeline: by planned start");
+});
+
+test("sort: Royal Alberta Museum is always first, with Feature Gallery always first under it", () => {
+  const pf = normalizePortfolio({
+    locations: [
+      { id: "alpha", name: "Alberta Wing", start: "2025-01-01" },
+      { id: "ram", name: "Royal Alberta Museum", start: "2027-01-01" },
+      { id: "other", name: "Reynolds Museum", start: "2026-01-01" }
+    ],
+    galleries: [
+      { id: "g-alpha", name: "Feature Gallery", locationId: "alpha" },
+      { id: "g-alpha-early", name: "Atrium", locationId: "alpha" },
+      { id: "g-ram-early", name: "Bug Room", locationId: "ram" },
+      { id: "g-ram-feat", name: "Feature Gallery · Dinosaurs", locationId: "ram" },
+      { id: "g-other", name: "Main Hall", locationId: "other" }
+    ],
+    projects: [
+      { id: "p-alpha-feat", name: "Alpha Feature", galleryId: "g-alpha", type: ProjectType.Traveller, start: "2026-08-01", opening: "2026-09-01" },
+      { id: "p-alpha-early", name: "Alpha Atrium", galleryId: "g-alpha-early", type: ProjectType.Traveller, start: "2026-01-01", opening: "2026-02-01" },
+      { id: "p-ram-early", name: "RAM Bug", galleryId: "g-ram-early", type: ProjectType.Traveller, start: "2026-01-01", opening: "2026-02-01" },
+      { id: "p-ram-feat-late", name: "RAM Feature 2", galleryId: "g-ram-feat", type: ProjectType.Traveller, start: "2026-09-01", opening: "2026-10-01" },
+      { id: "p-ram-feat-early", name: "RAM Feature 1", galleryId: "g-ram-feat", type: ProjectType.Traveller, start: "2026-07-01", opening: "2026-08-01" },
+      { id: "p-other", name: "Reynolds Show", galleryId: "g-other", type: ProjectType.Traveller, start: "2026-01-01", opening: "2026-02-01" }
+    ],
+    phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
+  } as never);
+  for (const sort of [undefined, "opening", "timeline"] as const) {
+    const m = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort });
+    const locIds = m.rows.filter((r) => r.kind === "location").map((r) => r.location.id);
+    assert.deepEqual(locIds, ["ram", "alpha", "other"], `${sort ?? "default"}: Royal Alberta Museum is always first`);
+    const prjIds = m.rows.filter((r) => r.kind === "project").map((r) => r.programme.project.id);
+    assert.deepEqual(prjIds, ["p-ram-feat-early", "p-ram-feat-late", "p-ram-early", "p-alpha-early", "p-alpha-feat", "p-other"],
+      `${sort ?? "default"}: Feature Gallery is first under RAM only; projects within it still sort normally`);
+  }
 });
 
 test("the project type, not its dates, decides run vs milestone", () => {

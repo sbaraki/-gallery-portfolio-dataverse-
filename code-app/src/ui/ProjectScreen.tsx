@@ -63,8 +63,8 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
   const orderedProjects = useMemo(() => {
     const filtered = filterPortfolio(data, ctx.filter).projects;
     const list = filtered.some((p) => p.id === id) ? filtered : data.projects;
-    let sortByOpening = false;
-    try { sortByOpening = localStorage.getItem("gp.roadmapSort") === "opening"; } catch { /* ignore */ }
+    let sortByOpening = true;
+    try { sortByOpening = localStorage.getItem("gp.roadmapSort") !== "timeline"; } catch { /* ignore */ }
     const key = sortByOpening ? (p: typeof list[number]) => p.opening ?? "9999" : (p: typeof list[number]) => p.start ?? "";
     return [...list].sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name));
   }, [data, ctx.filter, id]);
