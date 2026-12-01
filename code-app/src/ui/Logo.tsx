@@ -1,5 +1,5 @@
 // The museum's mammoth, traced from the supplied artwork to a single path so it stays crisp at any size and density.
-// It takes the text colour (near-black), not red, so it sits quietly under the purple Power Apps bar.
+// It takes the museum's Pantone 1795 red (#D22630) via .gp-logo.
 export function Logo({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 656 414" aria-hidden="true" focusable="false">

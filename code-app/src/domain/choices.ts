@@ -94,3 +94,59 @@ export const PaymentMethod = { PO: 100000000, PCard: 100000001 } as const;
 export const PAYMENT_METHOD_LABEL: Record<number, string> = { [PaymentMethod.PO]: "PO", [PaymentMethod.PCard]: "P-Card" };
 /** Where an approval's paper trail has got to: the PDF saved on the request, then the email sent. */
 export const ApprovalRecordStatus = { Pending: 100000000, Saved: 100000001, Emailed: 100000002, Failed: 100000003 } as const;
+/** Exhibition role on a project team (ram2_role on muse_projectmember). */
+export const ProjectRole = {
+  ProjectCoordinator: 877640000,
+  LeadCurator: 877640001,
+  SubjectMatterExpert: 877640002,
+  Conservator: 877640003,
+  LeadTechnician: 877640004,
+  MediaProducer: 877640005,
+  InterpretivePlanner: 877640006,
+  LeadTechnologist: 877640007,
+  VisitorResearcher: 877640008,
+  Technician: 877640009,
+  Educator: 877640010,
+  ExhibitDesigner: 877640011,
+  GraphicDesigner: 877640012,
+  GraphicTechnician: 877640013
+} as const;
+export const PROJECT_ROLE_LABEL: Record<number, string> = {
+  [ProjectRole.ProjectCoordinator]: "Project Coordinator",
+  [ProjectRole.LeadCurator]: "Lead Curator",
+  [ProjectRole.SubjectMatterExpert]: "Subject Matter Expert",
+  [ProjectRole.Conservator]: "Conservator",
+  [ProjectRole.LeadTechnician]: "Lead Technician",
+  [ProjectRole.MediaProducer]: "Media Producer",
+  [ProjectRole.InterpretivePlanner]: "Interpretive Planner",
+  [ProjectRole.LeadTechnologist]: "Lead Technologist",
+  [ProjectRole.VisitorResearcher]: "Visitor Researcher",
+  [ProjectRole.Technician]: "Technician",
+  [ProjectRole.Educator]: "Educator",
+  [ProjectRole.ExhibitDesigner]: "Exhibit Designer",
+  [ProjectRole.GraphicDesigner]: "Graphic Designer",
+  [ProjectRole.GraphicTechnician]: "Graphic Technician"
+};
+export const PROJECT_ROLE_ORDER: readonly number[] = [
+  ProjectRole.ProjectCoordinator,
+  ProjectRole.LeadCurator,
+  ProjectRole.SubjectMatterExpert,
+  ProjectRole.Conservator,
+  ProjectRole.LeadTechnician,
+  ProjectRole.MediaProducer,
+  ProjectRole.InterpretivePlanner,
+  ProjectRole.LeadTechnologist,
+  ProjectRole.VisitorResearcher,
+  ProjectRole.Technician,
+  ProjectRole.Educator,
+  ProjectRole.ExhibitDesigner,
+  ProjectRole.GraphicDesigner,
+  ProjectRole.GraphicTechnician
+];
+export function roleValueOf(label: string): number | undefined {
+  const norm = label.trim().toLowerCase();
+  for (const [val, text] of Object.entries(PROJECT_ROLE_LABEL)) {
+    if (text.toLowerCase() === norm) return Number(val);
+  }
+  return undefined;
+}

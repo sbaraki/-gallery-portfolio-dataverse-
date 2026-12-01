@@ -1,7 +1,7 @@
 /* Assignment notifications: the "you've been assigned" email built from the change that assigned the work. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentNotices, newlyAssigned, noticeSubject, userByName } from "../src/domain/assignmentMail.ts";
+import { assignmentNotices, newlyAssigned, noticeSubject, openLink, userByName } from "../src/domain/assignmentMail.ts";
 import type { Changes } from "../src/domain/stageGate.ts";
 import { normalizePortfolio, type Portfolio, type User } from "../src/domain/types.ts";
 
@@ -102,4 +102,9 @@ test("userByName: the directory lookup the email needs, by name, ignoring case a
   assert.equal(userByName(USERS, "ana ruiz")?.email, "ana.ruiz@gov.ab.ca");
   assert.equal(userByName(USERS, " Ana Ruiz ")?.id, "u1");
   assert.equal(userByName(USERS, "Nobody"), undefined);
+});
+
+test("openLink: always includes work=1 so My Work sidebar opens", () => {
+  assert.equal(openLink("https://apps.example/", "#/?gate=g1"), "https://apps.example?gate=g1&work=1#/?gate=g1&work=1");
+  assert.equal(openLink("https://apps.example/", ""), "https://apps.example?work=1#/?work=1");
 });

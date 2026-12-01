@@ -7,7 +7,7 @@ import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Prog
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
 export type Zoom = "day" | "week" | "month" | "quarter" | "year";
-export const PX_PER_DAY: Record<Zoom, number> = { day: 20, week: 10, month: 5, quarter: 1.8, year: 0.7 };
+export const PX_PER_DAY: Record<Zoom, number> = { day: 28, week: 10, month: 5, quarter: 1.8, year: 0.7 };
 
 export interface Scale { start: ISODay; end: ISODay; pxPerDay: number; width: number; x(d: ISODay): number }
 

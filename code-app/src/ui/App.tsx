@@ -8,8 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
 import { todayISO } from "../domain/dates.ts";
-import { assessDataHealth } from "../domain/dataHealth.ts";
-import { indexPortfolio, planProject, type Changes } from "../domain/stageGate.ts";
+import type { Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
 import { saveText, type ApplyOptions, type ChartSpotType, type Ctx, type Need, type Role } from "./ctx.ts";
 import { formatSyncTime } from "./bits.tsx";
@@ -237,19 +236,6 @@ export function App({ source }: { source: Source }) {
     if (!res.ok && res.message) toast(`Couldn't refresh: ${res.message}`, "warning");
   }, [store, toast]);
 
-  const programmes = useMemo(() => {
-    if (!store.data) return [];
-    const ix = indexPortfolio(store.data);
-    return store.data.projects.map((p) => planProject(p, ix, today));
-  }, [store.data, today]);
-
-  const dataHealthCount = useMemo(() => {
-    if (role !== "admin" || !store.data) return 0;
-    const h = assessDataHealth(programmes, store.diagnostics);
-    const missingCols = Object.values(h.missingFields).filter((fs) => fs && fs.length > 0).length;
-    return h.hasIssues ? h.warningCount + h.dropped + h.skippedTables.length + missingCols : 0;
-  }, [role, store.data, programmes, store.diagnostics]);
-
   const shownProjectIds = useMemo(() => {
     if (!store.data) return undefined;
     const list = isFiltered(filter) ? filterPortfolio(store.data, filter, { me, today }).projects : store.data.projects;
@@ -311,7 +297,7 @@ export function App({ source }: { source: Source }) {
         }}>
         <Tab value="roadmap">Roadmap</Tab>
         {role === "admin" && <Tab value="team">Team</Tab>}
-        {role === "admin" && <Tab value="settings">Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>}
+        {role === "admin" && <Tab value="settings">Settings</Tab>}
       </TabList>
       <div className="gp-header-end">
         {source.kind === "sample" ? (

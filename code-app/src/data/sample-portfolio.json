@@ -2255,103 +2255,120 @@
       "id": "pm-408-priya",
       "name": "Priya Raghavan",
       "projectId": "prj-408",
-      "userId": "u-priya"
+      "userId": "u-priya",
+      "role": "Subject Matter Expert"
     },
     {
       "id": "pm-408-avery",
       "name": "Avery Chen",
       "projectId": "prj-408",
-      "userId": "u-avery"
+      "userId": "u-avery",
+      "role": "Lead Curator"
     },
     {
       "id": "pm-408-jules",
       "name": "Jules Moreau",
       "projectId": "prj-408",
-      "userId": "u-jules"
+      "userId": "u-jules",
+      "role": "Media Producer"
     },
     {
       "id": "pm-408-sana",
       "name": "Sana Iqbal",
       "projectId": "prj-408",
-      "userId": "u-sana"
+      "userId": "u-sana",
+      "role": "Project Coordinator"
     },
     {
       "id": "pm-408-marcus",
       "name": "Marcus Webb",
       "projectId": "prj-408",
-      "userId": "u-marcus"
+      "userId": "u-marcus",
+      "role": "Technician"
     },
     {
       "id": "pm-e308-jules",
       "name": "Jules Moreau",
       "projectId": "prj-e308",
-      "userId": "u-jules"
+      "userId": "u-jules",
+      "role": "Media Producer"
     },
     {
       "id": "pm-e308-marcus",
       "name": "Marcus Webb",
       "projectId": "prj-e308",
-      "userId": "u-marcus"
+      "userId": "u-marcus",
+      "role": "Exhibit Designer"
     },
     {
       "id": "pm-e308-avery",
       "name": "Avery Chen",
       "projectId": "prj-e308",
-      "userId": "u-avery"
+      "userId": "u-avery",
+      "role": "Lead Curator"
     },
     {
       "id": "pm-205-avery",
       "name": "Avery Chen",
       "projectId": "prj-205",
-      "userId": "u-avery"
+      "userId": "u-avery",
+      "role": "Lead Curator"
     },
     {
       "id": "pm-205-elena",
       "name": "Elena Ortiz",
       "projectId": "prj-205",
-      "userId": "u-elena"
+      "userId": "u-elena",
+      "role": "Conservator"
     },
     {
       "id": "pm-205-marcus",
       "name": "Marcus Webb",
       "projectId": "prj-205",
-      "userId": "u-marcus"
+      "userId": "u-marcus",
+      "role": "Graphic Designer"
     },
     {
       "id": "pm-e214-marcus",
       "name": "Marcus Webb",
       "projectId": "prj-e214",
-      "userId": "u-marcus"
+      "userId": "u-marcus",
+      "role": "Technician"
     },
     {
       "id": "pm-e214-tom",
       "name": "Tom Nakamura",
       "projectId": "prj-e214",
-      "userId": "u-tom"
+      "userId": "u-tom",
+      "role": "Lead Technician"
     },
     {
       "id": "pm-sga-elena",
       "name": "Elena Ortiz",
       "projectId": "prj-sga",
-      "userId": "u-elena"
+      "userId": "u-elena",
+      "role": "Conservator"
     },
     {
       "id": "pm-sga-priya",
       "name": "Priya Raghavan",
       "projectId": "prj-sga",
-      "userId": "u-priya"
+      "userId": "u-priya",
+      "role": "Subject Matter Expert"
     },
     {
       "id": "pm-vis-tom",
       "name": "Tom Nakamura",
       "projectId": "prj-vis",
-      "userId": "u-tom"
+      "userId": "u-tom",
+      "role": "Exhibit Designer"
     },
     {
       "id": "pm-vis-sana",
       "name": "Sana Iqbal",
       "projectId": "prj-vis",
-      "userId": "u-sana"
+      "userId": "u-sana",
+      "role": "Project Coordinator"
     }
   ]
 }

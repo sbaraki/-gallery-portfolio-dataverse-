@@ -51,6 +51,7 @@ body { background: var(--gp-page, #f6f5f2); }
   /* Done phases are the org's Pantone 409 (4.25:1 on white); every other phase takes its type's hue (see .gp-hue-*). */
   --gp-done: #857874;
   /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
+  --gp-mammoth: #D22630;
   --gp-outline: 368px;
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
@@ -84,7 +85,7 @@ body { background: var(--gp-page, #f6f5f2); }
 }
 .gp-brand:hover { background: var(--gp-hover); }
 .gp-brand:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
-.gp-logo { height: 22px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-text); }
+.gp-logo { height: 22px; width: auto; aspect-ratio: 656 / 414; flex: none; color: var(--gp-mammoth); }
 .gp-nav { align-self: flex-end; margin-left: 4px; }
 .gp-nav .fui-Tab { padding-bottom: 10px; }
 /* When a Project workspace is open, the origin tab whispers where Back leads without drawing a second blue active underline. */
@@ -348,9 +349,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-left: 1px solid var(--gp-line-soft);
   font-size: 12px; line-height: 24px; white-space: nowrap; cursor: default;
 }
-.gp-axis-row b { padding: 0 8px !important; }
 .gp-axis-row > span.is-major { border-left-color: var(--gp-line); }
-.gp-axis-row b { position: sticky; left: var(--gp-outline); display: inline-block; padding: 0 3px; font-weight: inherit; }
+.gp-axis-row b { position: sticky; left: var(--gp-outline); display: inline-block; padding: 0 4px; font-weight: inherit; }
 .gp-axis-row.is-r0 > span { color: var(--gp-brand); font-weight: 600; }
 .gp-axis-row.is-r0 > span.is-major { border-left: 2px solid var(--gp-brand); }
 .gp-axis-row.is-r1 > span { color: var(--gp-text); }

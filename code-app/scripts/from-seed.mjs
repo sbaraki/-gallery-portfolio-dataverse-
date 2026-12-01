@@ -15,6 +15,22 @@ function ref(v) {
   const m = /@([^@]+)@/.exec(typeof v === "string" ? v : "");
   return m ? m[1] : undefined;
 }
+const ROLE_LABELS = {
+  877640000: "Project Coordinator",
+  877640001: "Lead Curator",
+  877640002: "Subject Matter Expert",
+  877640003: "Conservator",
+  877640004: "Lead Technician",
+  877640005: "Media Producer",
+  877640006: "Interpretive Planner",
+  877640007: "Lead Technologist",
+  877640008: "Visitor Researcher",
+  877640009: "Technician",
+  877640010: "Educator",
+  877640011: "Exhibit Designer",
+  877640012: "Graphic Designer",
+  877640013: "Graphic Technician"
+};
 const s = (v) => (typeof v === "string" && v !== "" ? v : undefined);
 const n = (v) => (typeof v === "number" ? v : undefined);
 
@@ -131,7 +147,13 @@ for (const r of seed) {
       out.keyDates.push({ id: r.tag, name: d.muse_name, type: n(d.muse_keydatetype), start: s(d.muse_start), end: s(d.muse_end) });
       break;
     case "muse_projectmembers":
-      out.projectMembers.push({ id: r.tag, name: d.muse_name, projectId: ref(d["muse_ProjectId@odata.bind"]), userId: sampleUserId(d.muse_name) });
+      out.projectMembers.push({
+        id: r.tag,
+        name: d.muse_name,
+        projectId: ref(d["muse_ProjectId@odata.bind"]),
+        userId: sampleUserId(d.muse_name),
+        ...(ROLE_LABELS[d.ram2_role] ? { role: ROLE_LABELS[d.ram2_role] } : {})
+      });
       break;
     default:
       break;

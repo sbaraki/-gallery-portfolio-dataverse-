@@ -9,6 +9,7 @@ import {
   CLASSIFICATION, escapeHtml as esc, isEmail, paragraphHtml as para,
   BODY, requestBlock, requestHtml, type RecordInput
 } from "./approvalRecord.ts";
+import { openLink } from "./assignmentMail.ts";
 import { matchesSearch } from "./list.ts";
 import { applyApproval, approvalActions, type Budget } from "./project.ts";
 import type { Changes, Outcome } from "./stageGate.ts";
@@ -226,7 +227,7 @@ export function decisionNotice(e: Expense, project: string, requester: { name: s
     + (d.note?.trim() ? `<p>${para(d.note.trim())}</p>` : "")
     + (d.approved ? "<p>The EO's approval is saved with the request; log expenses against it as they're incurred.</p>"
       : "<p>Open the request in the app to see what to change, then edit and resubmit it when it's ready.</p>")
-    + (d.appUrl ? `<p><a href="${esc(d.appUrl)}">Open the request</a></p>` : "")
+    + (d.appUrl ? `<p><a href="${esc(openLink(d.appUrl, `#/?work=1&project=${encodeURIComponent(e.projectId)}&tab=spending&item=${encodeURIComponent(e.id)}`))}">Open the request</a></p>` : "")
     + `<p>${esc(d.by)}</p></div>`;
   return { to: requester.email, subject, html };
 }

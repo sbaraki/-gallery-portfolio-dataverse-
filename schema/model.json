@@ -359,6 +359,68 @@
           "Not applicable"
         ]
       ]
+    },
+    {
+      "name": "ram2_role",
+      "display": "Role",
+      "options": [
+        [
+          877640000,
+          "Project Coordinator"
+        ],
+        [
+          877640001,
+          "Lead Curator"
+        ],
+        [
+          877640002,
+          "Subject Matter Expert"
+        ],
+        [
+          877640003,
+          "Conservator"
+        ],
+        [
+          877640004,
+          "Lead Technician"
+        ],
+        [
+          877640005,
+          "Media Producer"
+        ],
+        [
+          877640006,
+          "Interpretive Planner"
+        ],
+        [
+          877640007,
+          "Lead Technologist"
+        ],
+        [
+          877640008,
+          "Visitor Researcher"
+        ],
+        [
+          877640009,
+          "Technician"
+        ],
+        [
+          877640010,
+          "Educator"
+        ],
+        [
+          877640011,
+          "Exhibit Designer"
+        ],
+        [
+          877640012,
+          "Graphic Designer"
+        ],
+        [
+          877640013,
+          "Graphic Technician"
+        ]
+      ]
     }
   ],
   "tables": [
@@ -1240,11 +1302,11 @@
       },
       "attributes": [
         {
-          "schemaName": "muse_role",
+          "schemaName": "ram2_role",
           "displayName": "Role",
-          "type": "string",
-          "maxLength": 100,
-          "description": "The person's exhibition role on this project (e.g. Lead Curator, Exhibit Designer, Graphic Designer, Conservator)."
+          "type": "choice",
+          "optionSet": "ram2_role",
+          "description": "The person's exhibition role on this project."
         }
       ]
     },

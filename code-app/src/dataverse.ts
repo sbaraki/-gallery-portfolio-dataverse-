@@ -12,6 +12,7 @@
  *
  * Pure apart from the injected client: Node tests drive it with a fake client. */
 
+import { PROJECT_ROLE_LABEL, roleValueOf } from "./domain/choices.ts";
 import type { Collection, Portfolio, User } from "./domain/types.ts";
 
 /** The Power Apps SDK data client, as the adapter calls it. Results are checked loosely here; the SDK's shapes vary by host version. */
@@ -37,7 +38,7 @@ type Opts = { timeoutMs?: number; sleep?: (ms: number) => Promise<void> };
  *  the optional fields an older schema may lack, and the app field fed by createdon. */
 export interface TableSpec {
   entity: string; set: string; order: string[]; unnamed: string;
-  fields: Record<string, [string, "text" | "int" | "num" | "date"]>;
+  fields: Record<string, [string, "text" | "int" | "num" | "date" | "role"]>;
   lookups?: Record<string, [string, Collection | null, "drop" | "clear" | "keep"]>;
   optional?: string[];
   created?: string;
@@ -83,7 +84,8 @@ const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined)
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const date = (v: unknown) => (typeof v === "string" && v.length >= 10 ? v.slice(0, 10) : undefined);
 const id = (v: unknown): string => (typeof v === "string" ? v.toLowerCase() : "");
-const READ: Record<"text" | "int" | "num" | "date", (v: unknown) => unknown> = { text, int: num, num, date };
+const role = (v: unknown) => (typeof v === "number" ? PROJECT_ROLE_LABEL[v] : text(v));
+const READ: Record<"text" | "int" | "num" | "date" | "role", (v: unknown) => unknown> = { text, int: num, num, date, role };
 
 /**
  * Per collection: entity (logical name; the key is <entity>id), entity set, sort order, the fallback name,
@@ -162,7 +164,7 @@ export const TABLES: Record<Collection, TableSpec> = {
     fields: { body: ["muse_definition", "text"] } },
   /** Who is assigned to which project (and in what exhibition role): members edit only their projects' work. */
   projectMembers: { entity: "muse_projectmember", set: "muse_projectmembers", order: ["muse_name asc"], unnamed: "(unnamed person)",
-    fields: { role: ["muse_role", "text"] },
+    fields: { role: ["ram2_role", "role"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], userId: ["muse_UserId", null, "keep"] },
     optional: ["role"] },
   /** App settings by key (muse_name), e.g. the EO's address for spending approvals (domain/emailApproval.ts). */
@@ -213,7 +215,11 @@ export function toDataverse(collection: string, patch: Record<string, unknown>, 
   const body: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined || skip?.has(k)) continue;
-    if (m.fields[k]) body[m.fields[k]] = v === "" ? null : v;
+    if (m.fields[k]) {
+      body[m.fields[k]] = collection === "projectMembers" && k === "role"
+        ? (v === "" || v === null ? null : typeof v === "string" ? (roleValueOf(v) ?? null) : v)
+        : (v === "" ? null : v);
+    }
     else if (m.lookups && m.lookups[k]) {
       const [nav, set] = m.lookups[k];
       body[nav + "@odata.bind"] = v === null || v === "" ? null : "/" + set + "(" + v + ")";

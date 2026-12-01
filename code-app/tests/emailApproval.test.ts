@@ -170,7 +170,7 @@ test("the requester's decision email: what was decided, the reference coding, th
   assert.ok(approved!.html.includes("<b>Approved.</b> Smudging Honorarium (Hockey: Faster Than Ever) · $600"));
   assert.ok(approved!.html.includes("Budget reference: VE27-03"));
   assert.ok(approved!.html.includes("log expenses against it"));
-  assert.ok(approved!.html.includes('href="https://apps.powerapps.com/play/x"'));
+  assert.ok(approved!.html.includes(`href="https://apps.powerapps.com/play/x?work=1&amp;project=${encodeURIComponent(sent.projectId)}&amp;tab=spending&amp;item=${encodeURIComponent(sent.id)}#/?work=1&amp;project=${encodeURIComponent(sent.projectId)}&amp;tab=spending&amp;item=${encodeURIComponent(sent.id)}"`));
   assert.ok(approved!.html.endsWith("<p>Sana Iqbal</p></div>"));
   const returned = decisionNotice(sent, "Hockey", { name: "Krystal Newcombe", email: "krystal.newcombe@gov.ab.ca" }, { approved: false, by: "Sana Iqbal", note: "Needs a second quote." });
   assert.ok(returned!.html.includes("<b>Returned.</b>"));

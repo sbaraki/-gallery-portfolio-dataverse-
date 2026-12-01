@@ -12,6 +12,7 @@
  * nothing); these rules add the per-project boundary, and the audit log records every change.
  */
 import type { Outcome, Changes } from "./stageGate.ts";
+import { PROJECT_ROLE_LABEL, PROJECT_ROLE_ORDER } from "./choices.ts";
 import type { Portfolio, ProjectMember, User } from "./types.ts";
 
 export type Role = "admin" | "member";
@@ -105,21 +106,8 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
   return !other && projects.size > 0 && [...projects].every((p) => canWorkOn(role, data, p, me));
 }
 
-/** Canonical museum exhibition team roles offered when staffing a project (free-text/other roles are also accepted). */
-export const MUSEUM_ROLES: readonly string[] = [
-  "Project Manager",
-  "Lead Curator",
-  "Curator",
-  "Exhibit Designer",
-  "Graphic Designer",
-  "Conservator",
-  "Preparator",
-  "Registrar",
-  "Educator / Interpreter",
-  "AV & Media",
-  "Fabrication / Production",
-  "Operations"
-];
+/** Canonical museum exhibition team roles offered when staffing a project (backed by ram2_role in Dataverse). */
+export const MUSEUM_ROLES: readonly string[] = PROJECT_ROLE_ORDER.map((v) => PROJECT_ROLE_LABEL[v]);
 
 /** Assign someone from the directory to a project (an admin's act), optionally with their exhibition role. One row per person per project. */
 export function assignPerson(data: Pick<Portfolio, "projectMembers" | "projects">, projectId: string, user: User | undefined,
