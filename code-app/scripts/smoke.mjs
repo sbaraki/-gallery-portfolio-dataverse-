@@ -117,6 +117,7 @@ async function main() {
     // 4b. Team screen: renders By exhibition, By person, Workload by month, and fits 390px without horizontal overflow.
     await page.locator("header .gp-nav [role=tab]", { hasText: "Team" }).click();
     await page.waitForURL(/#\/team/, { timeout: 10000 });
+    await page.getByRole("heading", { name: "Workload by month" }).waitFor({ state: "visible", timeout: 10000 });
     check(await page.getByRole("heading", { name: "Workload by month" }).isVisible(), "Team screen renders Workload by month chart");
     check(await page.getByRole("button", { name: "By exhibition" }).getAttribute("aria-pressed") === "true", "Team defaults to By exhibition view");
     await page.getByRole("button", { name: "By person" }).click();

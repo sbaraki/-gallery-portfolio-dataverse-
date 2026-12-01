@@ -1,7 +1,7 @@
 /** Comments UI: shared <CommentThread /> for inspectors/inline rows, plus <CommentCountBadge /> & <CommentToggle />. */
 import { Button, Textarea, Tooltip } from "@fluentui/react-components";
 import { Chat16Regular, Delete16Regular, Edit16Regular, Send16Regular } from "@fluentui/react-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { addComment, canDeleteComment, canEditComment, commentsFor, deleteComment, editComment } from "../domain/comments.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -51,6 +51,13 @@ export function CommentThread({ ctx, targetType, targetId, projectId, compact = 
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState<{ id: string; body: string }>();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string>();
+
+  // Reset local composer/edit/confirm state when switching to a different work item.
+  useEffect(() => {
+    setDraft("");
+    setEditing(undefined);
+    setConfirmDeleteId(undefined);
+  }, [targetType, targetId]);
 
   const post = () => {
     const out = addComment(targetType, targetId, projectId, draft, ctx.me, () => tempId("cmt"));
@@ -102,8 +109,8 @@ export function CommentThread({ ctx, targetType, targetId, projectId, compact = 
                     <span className="gp-cmt-actions">
                       {confirmDeleteId === c.id ? (
                         <>
-                          <button type="button" className="gp-link-btn gp-cmt-delconfirm" onClick={() => remove(c)}>Delete</button>
-                          <button type="button" className="gp-link-btn" onClick={() => setConfirmDeleteId(undefined)}>Cancel</button>
+                          <button type="button" className="gp-link-btn gp-cmt-delconfirm" aria-label="Confirm delete comment" onClick={() => remove(c)}>Delete</button>
+                          <button type="button" className="gp-link-btn" aria-label="Cancel delete" onClick={() => setConfirmDeleteId(undefined)}>Cancel</button>
                         </>
                       ) : (
                         <>
@@ -133,12 +140,12 @@ export function CommentThread({ ctx, targetType, targetId, projectId, compact = 
                       aria-label="Edit comment"
                       onChange={(_, d) => setEditing({ id: c.id, body: d.value })}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveEdit(c); }
-                        if (e.key === "Escape") setEditing(undefined);
+                        if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && editing.body.trim()) { e.preventDefault(); saveEdit(c); }
+                        if (e.key === "Escape") { e.stopPropagation(); setEditing(undefined); }
                       }}
                     />
                     <div className="gp-cmt-editbtns">
-                      <Button size="small" appearance="primary" onClick={() => saveEdit(c)}>Save</Button>
+                      <Button size="small" appearance="primary" disabled={!editing.body.trim()} onClick={() => saveEdit(c)}>Save</Button>
                       <Button size="small" appearance="subtle" onClick={() => setEditing(undefined)}>Cancel</Button>
                     </div>
                   </div>
