@@ -131,7 +131,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                 <span className={"gp-kpi-value" + (pastDue > 0 ? " is-bad" : "")}>
                   {pastDue > 0 ? `${pastDue} past due` : r.projects.length > 0 ? `${r.projects.length} ${r.projects.length === 1 ? "project" : "projects"}` : "No projects"}
                 </span>
-                {raidAlerts > 0 && <span className="gp-pill is-bad">{raidAlerts} RAID</span>}
+                {raidAlerts > 0 && <span className="gp-pill is-bad">{raidAlerts} log {raidAlerts === 1 ? "alert" : "alerts"}</span>}
               </div>
               <div className="gp-kpi-hbar" aria-hidden="true">
                 {upcoming > 0 && <span className="gp-kpi-hseg is-ok" style={{ width: `${(upcoming / totalP) * 100}%` }} title={`${upcoming} upcoming`} />}

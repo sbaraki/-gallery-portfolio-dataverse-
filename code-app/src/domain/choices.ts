@@ -165,6 +165,6 @@ export const COMMENT_TARGET_LABEL: Record<number, string> = {
   [CommentTarget.Gate]: "Gate",
   [CommentTarget.Deliverable]: "Deliverable",
   [CommentTarget.Milestone]: "Milestone",
-  [CommentTarget.Raid]: "RAID",
+  [CommentTarget.Raid]: "Log item",
   [CommentTarget.SpendingRequest]: "Spending request"
 };

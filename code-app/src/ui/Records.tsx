@@ -116,7 +116,7 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
         guardNav(() => setProjTab(next));
       }}>
         <Tab value="overview">Overview</Tab>
-        <Tab value="raid">RAID{openRaidCount > 0 ? ` (${openRaidCount})` : ""}</Tab>
+        <Tab value="raid">Project log{openRaidCount > 0 ? ` (${openRaidCount})` : ""}</Tab>
         <Tab value="spending">Spending{spendCount > 0 ? ` (${spendCount})` : ""}</Tab>
       </TabList>
     );
@@ -196,7 +196,7 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
           <span className="gp-crumb-sep" aria-hidden="true">›</span>
           {open.type === "raid" ? (
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "raid" }))}>
-              RAID
+              Project log
             </button>
           ) : open.type === "request" ? (
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "spending" }))}>

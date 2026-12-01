@@ -41,7 +41,7 @@ const COLLECTION_LABEL: Partial<Record<Collection, string>> = {
   gateCriteria: "Gate requirements",
   acceptanceCriteria: "Requirement checklists",
   gateDecisions: "Gate decisions",
-  raidItems: "RAID items",
+  raidItems: "Log items",
   expenses: "Spending requests",
   expenseLines: "Logged expenses",
   keyDates: "Key dates",

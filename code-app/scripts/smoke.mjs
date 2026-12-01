@@ -61,21 +61,23 @@ async function main() {
     const inspector = page.getByRole("complementary", { name: "Inspector" });
     await inspector.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the docked Project Inspector");
-    for (const tab of ["Overview", "RAID", "Spending"]) {
+    for (const tab of ["Overview", "Project log", "Spending"]) {
       check(await inspector.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `project inspector: ${tab} tab`);
     }
     await shot(page, "project-inspector-1440");
     await inspector.getByRole("button", { name: "Close", exact: true }).click();
     await inspector.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1c. Admin Roadmap sidebar switches cleanly between My Work and Queue (Approvals / RAID alerts).
-    const myWorkBtn = page.getByRole("button", { name: /^My Work/ });
+    // 1c. Admin My work sidebar opens with unified To do / Waiting / Done tabs and Needs approval / Log alerts sections.
+    const myWorkBtn = page.getByRole("button", { name: /^My work/i });
     if ((await myWorkBtn.getAttribute("aria-pressed")) !== "true") await myWorkBtn.click();
-    const queueBtn = page.getByRole("button", { name: /^Queue/ });
-    await queueBtn.waitFor({ state: "visible", timeout: 10000 });
-    await queueBtn.click();
-    check(await page.getByRole("tab", { name: /^Approvals/ }).isVisible(), "admin Roadmap sidebar Queue shows Approvals tab");
-    check(await page.getByRole("tab", { name: /^RAID alerts/ }).isVisible(), "admin Roadmap sidebar Queue shows RAID alerts tab");
+    const myWorkRail = page.getByRole("complementary", { name: "My work" });
+    await myWorkRail.waitFor({ state: "visible", timeout: 10000 });
+    for (const tab of ["To do", "Waiting", "Done"]) {
+      check(await myWorkRail.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `admin My work sidebar shows ${tab} tab`);
+    }
+    check(await myWorkRail.getByRole("region", { name: "Needs approval" }).isVisible(), "admin My work sidebar shows Needs approval section");
+    check(await myWorkRail.getByRole("region", { name: "Log alerts" }).isVisible(), "admin My work sidebar shows Log alerts section");
 
     // 1d. Unified Filter popover on Roadmap filters by Site, renders a removable active chip, and clears cleanly.
     const filterBtn = page.locator(".gp-filter-trigger").first();
@@ -186,16 +188,16 @@ async function main() {
     await page.goto(`${BASE}/?role=member#/settings`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check(!page.url().includes("#/settings"), "member visiting #/settings is redirected to Roadmap");
-    // Assigned project (prj-408 for Sana Iqbal): Add RAID is available in the Project Inspector.
+    // Assigned project (prj-408 for Sana Iqbal): Add log item is available in the Project Inspector.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
     const assignedRail = page.getByRole("complementary", { name: "Inspector" });
     await assignedRail.waitFor({ state: "visible", timeout: 15000 });
-    check(await assignedRail.getByRole("button", { name: "Add RAID" }).isVisible(), "member can add RAID on an assigned project");
-    // Unassigned project (prj-sga for Sana Iqbal): Add RAID is hidden.
+    check(await assignedRail.getByRole("button", { name: "Add log item" }).isVisible(), "member can add log item on an assigned project");
+    // Unassigned project (prj-sga for Sana Iqbal): Add log item is hidden.
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
     const unassignedRail = page.getByRole("complementary", { name: "Inspector" });
     await unassignedRail.waitFor({ state: "visible", timeout: 15000 });
-    check((await unassignedRail.getByRole("button", { name: "Add RAID" }).count()) === 0, "member cannot add RAID on an unassigned project");
+    check((await unassignedRail.getByRole("button", { name: "Add log item" }).count()) === 0, "member cannot add log item on an unassigned project");
 
     // 6. Nothing threw while the app ran.
     check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));

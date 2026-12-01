@@ -159,7 +159,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
             <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
               <Tab value="overview">Overview</Tab>
               <Tab value="plan">Plan</Tab>
-              <Tab value="raid">RAID</Tab>
+              <Tab value="raid">Project log</Tab>
               <Tab value="spending">Spending</Tab>
               <Tab value="team">Team</Tab>
             </TabList>
@@ -212,7 +212,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
         <div className="gp-project-tab">
           {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} programme={programme} />}
           {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
-          {(tab === "raid" || tab === "spending" || tab === "team") && <h2 className="gp-sr-only">{tab === "raid" ? "RAID" : tab === "spending" ? "Spending" : "Team"}</h2>}
+          {(tab === "raid" || tab === "spending" || tab === "team") && <h2 className="gp-sr-only">{tab === "raid" ? "Project log" : tab === "spending" ? "Spending" : "Team"}</h2>}
           {tab === "raid" && <RaidTab ctx={ctx} view={view} onNew={() => setRaidEdit("new")} spot={item} />}
           {tab === "team" && <TeamTab ctx={ctx} project={project} />}
           {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
@@ -338,7 +338,7 @@ function Overview({ ctx, view, setTab, programme }: {
         </ul>
         {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
           <p className="gp-attn-more">
-            {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more RAID alerts</Link>}
+            {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more log alerts</Link>}
             {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more pending approval</Link>}
           </p>
         )}
@@ -362,7 +362,7 @@ function Overview({ ctx, view, setTab, programme }: {
       </section>
 
       <section className="gp-panel">
-        <header><PanelTitle level={2} onClick={() => setTab("raid")}>RAID</PanelTitle></header>
+        <header><PanelTitle level={2} onClick={() => setTab("raid")}>Project log</PanelTitle></header>
         <dl className="gp-figs">
           <div><dt>Open</dt><dd>{view.counts.open}</dd></div>
           <div><dt>Alerts</dt><dd className={view.counts.alerts ? "is-bad" : undefined}>{view.counts.alerts}</dd></div>
@@ -598,7 +598,7 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
 
   const grid = useLiveGrid<RaidItem, RaidDraft>({
     ctx, rows: shown, canEdit, need: "member", makeDraft, validate,
-    label: (_, r) => (r ? "RAID item updated" : "RAID item added")
+    label: (_, r) => (r ? "Log item updated" : "Log item added")
   });
 
   // The spot lands as the saved-row flash: the row scrolls into view, flashes and takes focus (the roadmap spot
@@ -674,7 +674,7 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
   return (
     <section className="gp-panel gp-panel-flush">
       <div className="gp-tabletools">
-        <div className="gp-seg" role="group" aria-label="Filter RAID items">
+        <div className="gp-seg" role="group" aria-label="Filter log items">
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => setFilter("open")}>
             Open <span className="gp-count">{view.counts.open}</span>
           </button>
@@ -694,7 +694,7 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
         {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
       <div className="gp-lg-wrap">
-        <Table size="small" aria-label="RAID log" className="gp-table gp-lg-table">
+        <Table size="small" aria-label="Project log" className="gp-table gp-lg-table">
           <TableHeader><TableRow>
             <TableHeaderCell className="gp-col-type">Type</TableHeaderCell>
             <TableHeaderCell>Item</TableHeaderCell>

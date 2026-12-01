@@ -32,7 +32,7 @@ type WorkKind = Exclude<AssignmentKind, "gate">;
 const KIND_UNIT: Record<WorkKind, [string, string]> = {
   requirement: ["deliverable", "deliverables"],
   milestone: ["milestone", "milestones"],
-  raid: ["RAID", "RAID"],
+  raid: ["Log item", "Log items"],
   request: ["spending", "spending"]
 };
 
@@ -355,7 +355,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
             <div className="gp-capacity-legend" aria-hidden="true">
               <span className="gp-cap-legitem"><i className="gp-cap-swatch is-req" />Deliverables</span>
               <span className="gp-cap-legitem"><i className="gp-cap-swatch is-ms" />Milestones</span>
-              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-raid" />RAID</span>
+              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-raid" />Project log</span>
               <span className="gp-cap-legitem"><i className="gp-cap-swatch is-reqst" />Spending</span>
             </div>
           </header>
@@ -879,7 +879,7 @@ function CapacityCurve({ months, peak }: { months: CapacityMonth[]; peak: number
   const series: { key: WorkKind; cls: string; label: string; color: string; gradId: string }[] = [
     { key: "requirement", cls: "is-req", label: "Deliverables", color: "#2c6b9e", gradId: "gp-grad-req" },
     { key: "milestone", cls: "is-ms", label: "Milestones", color: "#3a7a72", gradId: "gp-grad-ms" },
-    { key: "raid", cls: "is-raid", label: "RAID", color: "#c4723c", gradId: "gp-grad-raid" },
+    { key: "raid", cls: "is-raid", label: "Project log", color: "#c4723c", gradId: "gp-grad-raid" },
     { key: "request", cls: "is-reqst", label: "Spending", color: "#5c7a58", gradId: "gp-grad-reqst" }
   ];
 
@@ -1110,7 +1110,7 @@ function PersonCapacityItem({ row, maxLoad, expanded, onToggle, ctx, today, acti
             )}
 
             {byProject.length === 0 ? (
-              <p className="gp-muted gp-small" style={{ margin: 0 }}>No open assigned deliverables, milestones, or RAID items.</p>
+              <p className="gp-muted gp-small" style={{ margin: 0 }}>No open assigned deliverables, milestones, or log items.</p>
             ) : (
               byProject.map((grp) => (
                 <div key={grp.projectId} className="gp-cap-projgrp">

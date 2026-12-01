@@ -73,12 +73,12 @@ export function RaidForm({ item, projectId, projectName, users, me, onCancel, on
     [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
-    <FormModal title={item ? "Edit RAID item" : "New RAID item"} inline={inline}
+    <FormModal title={item ? "Edit log item" : "New log item"} inline={inline}
       kicker={projectName ? <>{projectName}{onOpenProject && <> · <button type="button" className="gp-link-btn" onClick={onOpenProject}>Open project</button></>}</> : undefined}
       onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{item ? "Save" : "Add"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
-        onSave(item ? "RAID item saved" : "RAID item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
+        onSave(item ? "Log item saved" : "Log item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Choice label="Type" value={type} options={RAID_TYPE_LABEL} onChange={(v) => setType(v ?? RaidType.Risk)} required />

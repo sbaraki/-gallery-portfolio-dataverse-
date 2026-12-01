@@ -80,8 +80,8 @@ export function detailsTitle(sel: InspectorOpen, data: Portfolio, programmes: Pr
   }
   const r = data.raidItems.find((x) => x.id === sel.id);
   return {
-    title: r?.name ?? "RAID item",
-    kindLabel: r ? RAID_TYPE_LABEL[r.type ?? RaidType.Risk] : "RAID item"
+    title: r?.name ?? "Log item",
+    kindLabel: r ? RAID_TYPE_LABEL[r.type ?? RaidType.Risk] : "Log item"
   };
 }
 
@@ -339,11 +339,11 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
       {tab === "raid" && (
         <section className="gp-sec">
           <div className="gp-sec-rowhead">
-            <h3>{showClosedRaid ? "All RAID" : "Open RAID"}</h3>
+            <h3>{showClosedRaid ? "All log items" : "Open log items"}</h3>
             <span className="gp-count">{shownRaids.length}</span>
           </div>
           {shownRaids.length === 0 ? (
-            <p className="gp-muted">No open RAID items.</p>
+            <p className="gp-muted">No open log items.</p>
           ) : (
             <ul className="gp-attn">
               {shownRaids.map((r) => {
@@ -402,7 +402,7 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
       {hasFoot && (
         <div className="gp-panel-foot">
           {tab === "raid" && canWork && (
-            <Button appearance="primary" icon={<Add16Regular />} onClick={() => setAddingRaid(true)}>Add RAID</Button>
+            <Button appearance="primary" icon={<Add16Regular />} onClick={() => setAddingRaid(true)}>Add log item</Button>
           )}
           {tab === "spending" && canWork && (
             <Button appearance="primary" icon={<Add16Regular />} onClick={() => setAddingExpense(true)}>New request</Button>
@@ -535,7 +535,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
   const r = data.raidItems.find((x) => x.id === selection.id);
-  if (!r) return <p className="gp-muted">RAID item not found.</p>;
+  if (!r) return <p className="gp-muted">Log item not found.</p>;
 
   if (editing) {
     return (
@@ -572,7 +572,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       assignee: r.assignee ?? ctx.user ?? ""
     }, () => tempId("raid"));
     if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
-    ctx.apply("RAID item closed", out, "member");
+    ctx.apply("Log item closed", out, "member");
     setClosing(false);
   };
 
@@ -587,7 +587,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       assignee: r.assignee ?? ctx.user ?? ""
     }, () => tempId("raid"));
     if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
-    ctx.apply("RAID item reopened", out, "member");
+    ctx.apply("Log item reopened", out, "member");
   };
 
   return (

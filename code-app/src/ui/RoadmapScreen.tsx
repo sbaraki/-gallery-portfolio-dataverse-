@@ -296,7 +296,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               <span className="gp-filter-sep" aria-hidden="true" />
               {/* The member chip toggles the member's own projects right on the roadmap. */}
               {myCount > 0 ? (
-                <Tooltip content="Filter the roadmap to your assigned projects (where you can edit RAID, spending, and milestones)" relationship="description">
+                <Tooltip content="Filter the roadmap to your assigned projects (where you can edit the project log, spending, and milestones)" relationship="description">
                   <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle" icon={<Person16Regular />}
                     aria-label="Show my projects on the roadmap" checked={!!filter.mine}
                     onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
@@ -396,10 +396,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           </div>
           {/* Sidebar toggle: anchored at the far right, directly above the docked My Work sidebar. */}
           <div className="gp-toolgroup" role="group" aria-label="Sidebar">
-            <Tooltip content={workPressed ? (canEdit ? "Hide My Work & Queue sidebar" : "Hide My Work sidebar") : (canEdit ? "Show My Work & Queue sidebar" : "Show My Work sidebar")} relationship="description">
+            <Tooltip content={workPressed ? "Hide My work sidebar" : "Show My work sidebar"} relationship="description">
               <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>
-                My Work{workCount > 0 && (
+                My work{workCount > 0 && (
                   <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 ? " is-bad" : "")}>
                     {workCount}
                   </span>

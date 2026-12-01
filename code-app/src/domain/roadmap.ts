@@ -245,7 +245,7 @@ export function projectRowSignals(s: ProjectSummary): RowSignal[] {
     out.push({
       kind: "raid",
       label: `${s.raidAlerts} ${s.raidAlerts === 1 ? "alert" : "alerts"}`,
-      ariaLabel: `${s.project.name}: ${s.raidAlerts} RAID ${s.raidAlerts === 1 ? "alert" : "alerts"}`,
+      ariaLabel: `${s.project.name}: ${s.raidAlerts} log ${s.raidAlerts === 1 ? "alert" : "alerts"}`,
       tone: "bad",
       focus: "raid"
     });
