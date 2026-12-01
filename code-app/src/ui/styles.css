@@ -462,13 +462,13 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gal-sub-btn { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; border-radius: 4px; }
 .gp-gal-sub-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-gal-line { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
-.gp-gal-where { overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; font-size: 11.5px; }
-.gp-gal-name { font-weight: 600; font-size: 13px; line-height: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-gal-where { overflow: hidden; text-overflow: ellipsis; flex-shrink: 2; min-width: 0; font-size: 11.5px; line-height: 16px; }
+.gp-gal-name { font-weight: 600; font-size: 13px; line-height: 18px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-proj-arrow { flex: none; color: var(--gp-brand); opacity: 0; transform: translateX(-2px); transition: opacity 120ms, transform 120ms; }
 .gp-namebtn:hover .gp-proj-arrow, .gp-namebtn:focus-visible .gp-proj-arrow,
 .gp-proj-row:hover .gp-proj-arrow, .gp-proj-row:focus-visible .gp-proj-arrow { opacity: 1; transform: translateX(0); }
 .gp-proj-cellname { gap: 5px; }
-.gp-gal-sub { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 13px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
+.gp-gal-sub { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 16px; color: var(--gp-text2); white-space: nowrap; overflow: hidden; }
 .gp-gal-sub > .gp-gatemark { flex: none; }
 /* The line keeps to the outline column (the name button aligns its lines to the start, so cap it) and ends in an ellipsis. */
 .gp-row-project .gp-gal-sub { max-width: 100%; }
@@ -478,7 +478,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gal-sub.is-due-soon { color: var(--gp-warn-strong); font-weight: 600; }
 
 .gp-indent { padding-left: 28px; }
-.gp-phase-name { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-phase-name { font-size: 12.5px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-row-phase.is-locked .gp-phase-name { color: var(--gp-text2); }
 /* Sub-phases (Concept, Final…) sit level with the phases: their parent phase has no row of its own, so an indent made
    them read as part of whichever phase came before. The parent is in the tooltip and the accessible name. */

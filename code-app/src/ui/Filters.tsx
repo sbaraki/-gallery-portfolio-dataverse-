@@ -19,7 +19,7 @@ export interface ExtraFilterChip {
 
 export function Filters({ data, filter, onChange, triage, extraFields, extraChips, onClearExtra, ariaLabel = "Filter" }: {
   data: Portfolio; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void;
-  /** When set, shows "My projects" and "At risk" triage toggles inside the filter popover. */
+  /** When set, shows the "My projects" triage toggle inside the filter popover. */
   triage?: { mineCount?: number };
   /** Optional screen-specific fields rendered inside the popover (e.g. Role on Team). */
   extraFields?: ReactNode;
@@ -64,7 +64,6 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
     chips.push({ key: "project", k: "Project", v: name, clear: () => onChange({ ...filter, project: undefined }) });
   }
   if (filter.mine) chips.push({ key: "mine", v: "My projects", clear: () => onChange({ ...filter, mine: undefined }) });
-  if (filter.attention) chips.push({ key: "attention", v: "At risk", clear: () => onChange({ ...filter, attention: undefined }) });
   if (extraChips?.length) chips.push(...extraChips);
 
   const clearAll = () => {
@@ -109,11 +108,6 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
                 checked={!!filter.mine}
                 onClick={() => onChange({ ...filter, mine: filter.mine ? undefined : true })}>
                 My projects{triage.mineCount ? ` (${triage.mineCount})` : ""}
-              </ToggleButton>
-              <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle"
-                checked={!!filter.attention}
-                onClick={() => onChange({ ...filter, attention: filter.attention ? undefined : true })}>
-                At risk
               </ToggleButton>
             </div>
           )}

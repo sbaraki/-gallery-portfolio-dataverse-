@@ -125,8 +125,6 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
           <div className="gp-tabletools">
             <h2>Templates</h2>
             <span className="gp-count">{templates.length}</span>
-            <span className="gp-spacer" />
-            <span className="gp-muted gp-small">Save any project's schedule as a template from its Plan tab</span>
           </div>
           {templates.length ? (
             <ul className="gp-tpl-list">
