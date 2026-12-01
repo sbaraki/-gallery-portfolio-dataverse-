@@ -23,7 +23,8 @@
         "muse_expenseline": ["Read", "Create", "Write", "Append"],
         "muse_milestone": ["Read", "Write"],
         "muse_gatecriterion": ["Read", "Write"],
-        "muse_requirementcriterion": ["Read", "Write"]
+        "muse_requirementcriterion": ["Read", "Write"],
+        "muse_comment": ["Read", "Create", "Write", "Append"]
       },
       "extra": ["prvReadUser"]
     }

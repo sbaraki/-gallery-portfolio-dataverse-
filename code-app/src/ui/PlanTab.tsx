@@ -8,7 +8,9 @@ import {
   Add16Regular, Add20Regular, CheckmarkCircle16Filled, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { Fragment, useCallback, useMemo, useState } from "react";
-import { PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { CommentTarget, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { commentCounts } from "../domain/comments.ts";
+import { CommentThread, CommentToggle } from "./CommentThread.tsx";
 import { fmtDay, fmtRange, workdaysBetween, daysBetween } from "../domain/dates.ts";
 import {
   addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
@@ -456,6 +458,8 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string; date: string }>();
   const [removing, setRemoving] = useState<Milestone>();
+  const [openComments, setOpenComments] = useState<string>();
+  const cmtCounts = commentCounts(ctx.data.comments, CommentTarget.Milestone);
   const canTick = ctx.can("member", phase.projectId);
   const team = assignableNames(ctx.data, phase.projectId);
   if (!list.length && !admin) return null;
@@ -496,11 +500,18 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
               const late = !isMilestoneDone(m) && !!m.date && m.date < ctx.today;
               return <span className={"gp-muted gp-small gp-ms-date" + (late ? " is-late" : "")}>{m.date ? fmtDay(m.date, true) : "No date"}{late && " · late"}</span>;
             })()}
+            <CommentToggle count={cmtCounts.get(m.id) ?? 0} open={openComments === m.id}
+              onClick={() => setOpenComments((cur) => (cur === m.id ? undefined : m.id))} what={m.name} />
             {admin && (
               <span className="gp-crit-tools">
                 <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })} /></Tooltip>
                 <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => setRemoving(m)} /></Tooltip>
               </span>
+            )}
+            {openComments === m.id && (
+              <div className="gp-ms-cmt">
+                <CommentThread ctx={ctx} targetType={CommentTarget.Milestone} targetId={m.id} projectId={phase.projectId} compact />
+              </div>
             )}
           </li>
         ))}

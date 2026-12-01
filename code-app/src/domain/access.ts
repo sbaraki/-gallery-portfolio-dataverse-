@@ -13,7 +13,8 @@
  */
 import type { Outcome, Changes } from "./stageGate.ts";
 import { PROJECT_ROLE_LABEL, PROJECT_ROLE_ORDER } from "./choices.ts";
-import type { Portfolio, ProjectMember, User } from "./types.ts";
+import { isOwnComment } from "./comments.ts";
+import type { Comment, Portfolio, ProjectMember, User } from "./types.ts";
 
 export type Role = "admin" | "member";
 
@@ -61,7 +62,7 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
     if (!r) return undefined;
     switch (c) {
       case "projects": return r.id;
-      case "phases": case "gates": case "raidItems": case "expenses": case "projectMembers": return r.projectId as string | undefined;
+      case "phases": case "gates": case "raidItems": case "expenses": case "projectMembers": case "comments": return r.projectId as string | undefined;
       case "milestones": return parentOf("phases", byId("phases", r.phaseId));
       case "gateCriteria": case "gateDecisions": return parentOf("gates", byId("gates", r.gateId));
       case "acceptanceCriteria": return parentOf("gateCriteria", byId("gateCriteria", r.requirementId));
@@ -89,6 +90,9 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
  *  Write, so this app-level check keeps member changes to the same shape). */
 const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"], acceptanceCriteria: ["documentUrl"] };
 
+/** Members can edit only their own comments (body, name, editedOn). */
+const MEMBER_COMMENT_FIELDS = new Set(["name", "body", "editedOn"]);
+
 /** May this person make this change? Admin changes need an admin; project work needs the project; deletes are
  *  admin-only (the member role has no Delete privilege). */
 export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "patches" | "creates" | "removes">, me: Me, need: "admin" | "member"): boolean {
@@ -97,6 +101,11 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
   // The member role has no Delete privilege: removals are admin-only, whatever the collection.
   if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {
+    if (p.collection === "comments") {
+      const row = rows(data, "comments").find((x) => x.id === p.id) as unknown as Comment | undefined;
+      if (!row || !isOwnComment(row, me)) return false;
+      if (!Object.keys(p.set).every((k) => MEMBER_COMMENT_FIELDS.has(k))) return false;
+    }
     const fields = MEMBER_LINK_ONLY[p.collection];
     if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;
   }

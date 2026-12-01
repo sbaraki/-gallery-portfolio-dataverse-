@@ -10,8 +10,10 @@ import {
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
+  CommentTarget, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
+import { commentCounts } from "../domain/comments.ts";
+import { CommentCountBadge } from "./CommentThread.tsx";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
   isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf, stageOf, STAGE_LABEL,
@@ -720,7 +722,7 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
                     <>
                       <TableCell>{RAID_TYPE_LABEL[r.type ?? 100000000]}</TableCell>
                       <TableCell>
-                        <span className="gp-cell-main">{r.name}</span>
+                        <span className="gp-cell-main">{r.name}<CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.Raid).get(r.id) ?? 0} /></span>
                         {r.details && <span className="gp-cell-sub">{r.details}</span>}
                       </TableCell>
                       <TableCell>{r.assignee ? <span className="gp-assignee">{r.assignee}</span> : <span className="gp-muted">—</span>}</TableCell>

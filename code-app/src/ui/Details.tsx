@@ -8,8 +8,10 @@ import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Reg
 import { useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL, RecordStatus
+  CommentTarget, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL, RecordStatus
 } from "../domain/choices.ts";
+import { commentCounts } from "../domain/comments.ts";
+import { CommentCountBadge, CommentThread } from "./CommentThread.tsx";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, nextReference, projectView, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
@@ -254,7 +256,7 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
                   <li key={r.id}>
                     <button type="button" className="gp-attn-row" onClick={() => onSelect({ type: "raid", id: r.id })}>
                       <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
-                      <span className="gp-attn-name">{r.name}</span>
+                      <span className="gp-attn-name">{r.name}<CommentCountBadge count={commentCounts(data.comments, CommentTarget.Raid).get(r.id) ?? 0} /></span>
                       <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0]}</span>
                       <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
                     </button>
@@ -352,7 +354,7 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
                       <span className={"gp-pill " + (!open ? "is-neutral" : r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
                         {RAID_TYPE_LABEL[r.type ?? 100000000]}
                       </span>
-                      <span className="gp-attn-name">{r.name}</span>
+                      <span className="gp-attn-name">{r.name}<CommentCountBadge count={commentCounts(data.comments, CommentTarget.Raid).get(r.id) ?? 0} /></span>
                       <span className="gp-muted">{!open ? "Closed" : r.due ? fmtDay(r.due, true) : PRIORITY_LABEL[r.priority ?? 0]}</span>
                       <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
                     </button>
@@ -616,6 +618,10 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         ) : (
           <p className="gp-muted">No details yet.</p>
         )}
+      </section>
+
+      <section className="gp-sec gp-sec-rule" aria-label="Comments">
+        <CommentThread ctx={ctx} targetType={CommentTarget.Raid} targetId={r.id} projectId={r.projectId} heading="Comments" />
       </section>
 
       {canWork && (

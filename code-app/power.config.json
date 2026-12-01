@@ -102,14 +102,19 @@
           "logicalName": "muse_projectmember",
           "isHidden": false
         },
-        "systemusers": {
-          "entitySetName": "systemusers",
-          "logicalName": "systemuser",
-          "isHidden": false
-        },
         "muse_settings": {
           "entitySetName": "muse_settings",
           "logicalName": "muse_setting",
+          "isHidden": false
+        },
+        "muse_comments": {
+          "entitySetName": "muse_comments",
+          "logicalName": "muse_comment",
+          "isHidden": false
+        },
+        "systemusers": {
+          "entitySetName": "systemusers",
+          "logicalName": "systemuser",
           "isHidden": false
         }
       },

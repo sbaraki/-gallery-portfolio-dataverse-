@@ -161,6 +161,20 @@ export interface Setting {
   id: string; name: string; value?: string;
 }
 
+/** A comment posted on a work item (Gate, Deliverable, Milestone, RAID item, or Spending request). */
+export interface Comment {
+  id: string;
+  name: string;
+  body: string;
+  targetType: number;
+  targetId: string;
+  projectId: string;
+  author?: string;
+  authorId?: string;
+  createdOn?: string;
+  editedOn?: string;
+}
+
 export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
@@ -178,11 +192,12 @@ export interface Portfolio {
   templates: PlanTemplate[];
   projectMembers: ProjectMember[];
   settings: Setting[];
+  comments: Comment[];
 }
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings"
+  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings", "comments"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

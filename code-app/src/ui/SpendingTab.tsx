@@ -6,7 +6,9 @@ import {
 } from "@fluentui/react-components";
 import { Add16Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
+import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
+import { commentCounts } from "../domain/comments.ts";
+import { CommentCountBadge, CommentThread } from "./CommentThread.tsx";
 import { fmtDay } from "../domain/dates.ts";
 import { projectSpendingCsv } from "../domain/exportCsv.ts";
 import {
@@ -195,7 +197,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                           </button>
                         ) : null}
                       </span>
-                      <span className="gp-spend-name">{e.name}</span>
+                      <span className="gp-spend-name">{e.name}<CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.SpendingRequest).get(e.id) ?? 0} /></span>
                     </span>
                     <span className="gp-cell-sub gp-spend-sub">{[e.vendor, e.assignee, n ? plural(n, "expense") : undefined].filter(Boolean).join(" \u00b7 ") || "\u00a0"}</span>
                   </TableCell>
@@ -442,6 +444,10 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
             )}
           </section>
         )}
+
+        <section className="gp-sec gp-sec-rule" aria-label="Comments">
+          <CommentThread ctx={ctx} targetType={CommentTarget.SpendingRequest} targetId={e.id} projectId={e.projectId} heading="Comments" />
+        </section>
 
         {hasFoot && (
           <div className="gp-panel-foot">

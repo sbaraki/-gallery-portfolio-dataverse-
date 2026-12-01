@@ -49,7 +49,8 @@ const out = {
   expenseLines: [],
   keyDates: [],
   milestones: [],
-  projectMembers: []
+  projectMembers: [],
+  comments: []
 };
 
 /* The sample directory's user ids (code-app/src/data/sources.ts SAMPLE_TEAM): "Avery Chen" -> "u-avery". The seed
@@ -153,6 +154,19 @@ for (const r of seed) {
         projectId: ref(d["muse_ProjectId@odata.bind"]),
         userId: sampleUserId(d.muse_name),
         ...(ROLE_LABELS[d.ram2_role] ? { role: ROLE_LABELS[d.ram2_role] } : {})
+      });
+      break;
+    case "muse_comments":
+      out.comments.push({
+        id: r.tag,
+        name: d.muse_name,
+        body: s(d.muse_body) ?? "",
+        targetType: n(d.muse_targettype) ?? 100000000,
+        targetId: ref(d.muse_targetid) ?? s(d.muse_targetid) ?? "",
+        projectId: ref(d["muse_ProjectId@odata.bind"]),
+        author: s(d.muse_author),
+        authorId: d.muse_author ? sampleUserId(d.muse_author) : undefined,
+        createdOn: s(d.muse_createdon)
       });
       break;
     default:

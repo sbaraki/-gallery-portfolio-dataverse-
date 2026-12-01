@@ -421,6 +421,32 @@
           "Graphic Technician"
         ]
       ]
+    },
+    {
+      "name": "muse_commenttarget",
+      "display": "Comment target",
+      "options": [
+        [
+          100000000,
+          "Gate"
+        ],
+        [
+          100000001,
+          "Deliverable"
+        ],
+        [
+          100000002,
+          "Milestone"
+        ],
+        [
+          100000003,
+          "RAID"
+        ],
+        [
+          100000004,
+          "Spending request"
+        ]
+      ]
     }
   ],
   "tables": [
@@ -1328,6 +1354,54 @@
           "maxLength": 4000
         }
       ]
+    },
+    {
+      "schemaName": "muse_comment",
+      "displayName": "Comment",
+      "displayCollection": "Comments",
+      "entitySet": "muse_comments",
+      "description": "Comments posted on work items (gates, deliverables, milestones, RAID items, and spending requests).",
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Summary"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_body",
+          "displayName": "Comment",
+          "type": "memo",
+          "maxLength": 4000
+        },
+        {
+          "schemaName": "muse_targettype",
+          "displayName": "Item type",
+          "type": "choice",
+          "optionSet": "muse_commenttarget"
+        },
+        {
+          "schemaName": "muse_targetid",
+          "displayName": "Item ID",
+          "type": "string",
+          "maxLength": 100
+        },
+        {
+          "schemaName": "muse_author",
+          "displayName": "Author",
+          "type": "string",
+          "maxLength": 200
+        },
+        {
+          "schemaName": "muse_authorid",
+          "displayName": "Author ID",
+          "type": "string",
+          "maxLength": 100
+        },
+        {
+          "schemaName": "muse_editedon",
+          "displayName": "Edited on",
+          "type": "datetime"
+        }
+      ]
     }
   ],
   "relationships": [
@@ -1520,6 +1594,16 @@
       "lookupDisplay": "User",
       "required": false,
       "cascade": false
+    },
+    {
+      "schemaName": "muse_project_comments",
+      "referenced": "muse_project",
+      "referencing": "muse_comment",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
+      "required": true,
+      "cascade": true
     }
   ],
   "retired": {

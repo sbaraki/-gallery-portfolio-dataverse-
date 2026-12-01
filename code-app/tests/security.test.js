@@ -18,7 +18,7 @@ test("both roles cover every table in the model", () => {
 
 test("members change only project work: RAID, spending requests, expenses, milestones, requirement and checklist links", () => {
   const writable = Object.entries(role("member").byTable).filter(([, a]) => a.includes("Create") || a.includes("Write")).map(([t]) => t).sort();
-  assert.deepEqual(writable, ["muse_expense", "muse_expenseline", "muse_gatecriterion", "muse_milestone", "muse_raiditem", "muse_requirementcriterion"]);
+  assert.deepEqual(writable, ["muse_comment", "muse_expense", "muse_expenseline", "muse_gatecriterion", "muse_milestone", "muse_raiditem", "muse_requirementcriterion"]);
   // Reference links update the requirement and checklist rows; adding, removing or confirming them stays with admins (in the app).
   assert.deepEqual(role("member").byTable.muse_gatecriterion.sort(), ["Read", "Write"]);
   assert.deepEqual(role("member").byTable.muse_requirementcriterion.sort(), ["Read", "Write"]);

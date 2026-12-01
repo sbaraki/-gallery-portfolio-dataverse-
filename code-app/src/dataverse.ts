@@ -38,10 +38,11 @@ type Opts = { timeoutMs?: number; sleep?: (ms: number) => Promise<void> };
  *  the optional fields an older schema may lack, and the app field fed by createdon. */
 export interface TableSpec {
   entity: string; set: string; order: string[]; unnamed: string;
-  fields: Record<string, [string, "text" | "int" | "num" | "date" | "role"]>;
+  fields: Record<string, [string, "text" | "int" | "num" | "date" | "datetime" | "role"]>;
   lookups?: Record<string, [string, Collection | null, "drop" | "clear" | "keep"]>;
   optional?: string[];
   created?: string;
+  createdFull?: boolean;
 }
 
 /** What one SDK call answers (success or a checked failure). */
@@ -83,9 +84,10 @@ export interface WriteMapEntry {
 const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const date = (v: unknown) => (typeof v === "string" && v.length >= 10 ? v.slice(0, 10) : undefined);
+const datetime = (v: unknown) => text(v);
 const id = (v: unknown): string => (typeof v === "string" ? v.toLowerCase() : "");
 const role = (v: unknown) => (typeof v === "number" ? PROJECT_ROLE_LABEL[v] : text(v));
-const READ: Record<"text" | "int" | "num" | "date" | "role", (v: unknown) => unknown> = { text, int: num, num, date, role };
+const READ: Record<"text" | "int" | "num" | "date" | "datetime" | "role", (v: unknown) => unknown> = { text, int: num, num, date, datetime, role };
 
 /**
  * Per collection: entity (logical name; the key is <entity>id), entity set, sort order, the fallback name,
@@ -169,11 +171,17 @@ export const TABLES: Record<Collection, TableSpec> = {
     optional: ["role"] },
   /** App settings by key (muse_name), e.g. the EO's address for spending approvals (domain/emailApproval.ts). */
   settings: { entity: "muse_setting", set: "muse_settings", order: ["muse_name asc"], unnamed: "(unnamed setting)",
-    fields: { value: ["muse_value", "text"] } }
+    fields: { value: ["muse_value", "text"] } },
+  /** Comments on work items (gates, deliverables, milestones, RAID items, spending requests). */
+  comments: { entity: "muse_comment", set: "muse_comments", order: ["createdon asc"], unnamed: "(comment)",
+    fields: { body: ["muse_body", "text"], targetType: ["muse_targettype", "int"], targetId: ["muse_targetid", "text"],
+      author: ["muse_author", "text"], authorId: ["muse_authorid", "text"], editedOn: ["muse_editedon", "datetime"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"] },
+    created: "createdOn", createdFull: true }
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments"]);
 
 /** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
 export const ADMIN_PROBE = "templates";
@@ -248,7 +256,7 @@ export function toPortfolio(raw: Record<string, Record<string, unknown>[]>): Loa
         rec[f] = v && known ? v : undefined;
       }
       if (orphan) { out.dropped++; continue; }
-      if (t.created) rec[t.created] = date(r.createdon);
+      if (t.created) rec[t.created] = t.createdFull ? datetime(r.createdon) : date(r.createdon);
       if (typeof r.modifiedon === "string") stamps[String(rec.id)] = r.modifiedon;
       list.push(rec);
     }
