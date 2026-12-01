@@ -749,6 +749,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.52.0 True",
       "notes": "Portfolio: remove Health and Assignments, expand Stage & gate and Projects list"
+    },
+    {
+      "date": "2026-12-01",
+      "solution": "dataversepmo",
+      "version": "1.0.53.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "144e12d",
+      "package": "alm/out/dataversepmo_1_0_53_0_managed.zip",
+      "sha256": "4193f0b6cda04c7e89fa740db19e82ae0e873e647d66ff54ca93350535da31bf",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.53.0 True",
+      "notes": ""
     }
   ]
 }
