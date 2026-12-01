@@ -241,14 +241,13 @@ export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; te
 
 /* --------------------------------------------------------- project details */
 
-export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx: Ctx; project: Project; onCancel(): void; onDeleted(): void }) {
+export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted, inline }: { ctx: Ctx; project: Project; onCancel(): void; onDeleted(): void; inline?: boolean }) {
   const { data } = ctx;
   const [name, setName] = useState(project.name);
   const [gallery, setGallery] = useState(project.galleryId);
   const [type, setType] = useState<number>(project.type ?? ProjectType.Traveller);
   const [status, setStatus] = useState<number | undefined>(project.status);
   const [budget, setBudget] = useState(project.budget !== undefined ? String(project.budget) : "");
-  const [progress, setProgress] = useState(project.progress !== undefined ? String(project.progress) : "");
   const [opening, setOpening] = useState(project.opening ?? "");
   const [closing, setClosing] = useState(project.closing ?? "");
   const [library, setLibrary] = useState(project.libraryUrl ?? "");
@@ -257,7 +256,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
   const [deleting, setDeleting] = useState(false);
   useReturnFocus();
   const out = saveProjectDetails(project, {
-    name, galleryId: gallery, type, status, budget: num(budget), progress: num(progress),
+    name, galleryId: gallery, type, status, budget: num(budget), progress: project.progress,
     opening: opening || undefined, closing: type === ProjectType.Permanent ? undefined : closing || undefined,
     libraryUrl: library, code
   }, data);
@@ -266,11 +265,11 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
   const save = useFormSave(onCancel);
   const dirty = name !== project.name || gallery !== project.galleryId || type !== (project.type ?? ProjectType.Traveller)
     || status !== project.status || budget !== (project.budget !== undefined ? String(project.budget) : "")
-    || progress !== (project.progress !== undefined ? String(project.progress) : "") || opening !== (project.opening ?? "")
+    || opening !== (project.opening ?? "")
     || closing !== (project.closing ?? "") || library !== (project.libraryUrl ?? "") || code !== (project.code ?? "");
 
   return (
-    <FormModal title="Edit project" onCancel={onCancel} dirty={dirty} busy={save.saving}
+    <FormModal title="Edit project" inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -291,10 +290,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
           ? <Field label="Closing date"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
           : null}
       </div>
-      <div className="gp-two">
-        <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
-        <Field label="Progress"><Input value={progress} onChange={(_, d) => setProgress(d.value)} inputMode="numeric" contentAfter="%" /></Field>
-      </div>
+      <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       <div className="gp-two">
         <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
         <Field label="Project code">
@@ -416,7 +412,7 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
 }
 
 /** Rename, reschedule (with the push-forward preview) and set status, as one change. */
-export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePlan; onCancel(): void }) {
+export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan: PhasePlan; onCancel(): void; inline?: boolean }) {
   const { data } = ctx;
   const ph = plan.phase;
   const [name, setName] = useState(ph.name);
@@ -440,7 +436,7 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
   const save = useFormSave(onCancel);
   const dirty = name !== ph.name || start !== (ph.start ?? "") || end !== (ph.end ?? "") || status !== ph.status;
   return (
-    <FormModal title={<>Edit {ph.name}</>}
+    <FormModal title={<>Edit {ph.name}</>} inline={inline}
       kicker={parentPhase ? `Sub-phase of ${parentPhase}` : "Full phase"}
       onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
@@ -466,7 +462,78 @@ export function EditPhaseForm({ ctx, plan, onCancel }: { ctx: Ctx; plan: PhasePl
   );
 }
 
-export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCancel(): void }) {
+/** Unified Stage edit form: edits both the phase (name, dates, status) and its closing gate (name, due, approver, note) in one save. */
+export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan: PhasePlan; onCancel(): void; inline?: boolean }) {
+  const { data } = ctx;
+  const ph = plan.phase;
+  const g = plan.gate;
+  const ix = useMemo(() => indexPortfolio(data), [data]);
+  const projectPhases = ix.phasesByProject.get(ph.projectId) ?? [];
+  const [phaseName, setPhaseName] = useState(ph.name);
+  const [start, setStart] = useState(ph.start ?? "");
+  const [end, setEnd] = useState(ph.end ?? "");
+  const [status, setStatus] = useState<number | undefined>(ph.status);
+  const [gateTitleVal, setGateTitleVal] = useState(g?.name ?? "");
+  const [due, setDue] = useState(g?.due ?? "");
+  const [forum, setForum] = useState(g?.forum ?? "");
+  const [note, setNote] = useState(g?.criteriaNote ?? "");
+  const [tried, setTried] = useState(false);
+  useReturnFocus();
+  const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
+  const gateDateChanged = !!g && due !== (g.due ?? "");
+  const decided = g ? isGateOpen(g) : false;
+  const out = combine(
+    renamePhase(ph, phaseName),
+    datesChanged
+      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones) : { ok: false, reason: "Add a start and end date." })
+      : { ok: true, patches: [], creates: [], summary: [] },
+    status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] },
+    g ? saveGateDetails(g, { name: gateTitleVal, forum, criteriaNote: note }) : { ok: true, patches: [], creates: [], summary: [] },
+    g && gateDateChanged
+      ? (due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due === end ? undefined : due, ix.milestones) : { ok: false, reason: "Pick a gate date." })
+      : { ok: true, patches: [], creates: [], summary: [] }
+  );
+  const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
+  const save = useFormSave(onCancel);
+  const dirty = phaseName !== ph.name || start !== (ph.start ?? "") || end !== (ph.end ?? "") || status !== ph.status
+    || (!!g && (gateTitleVal !== g.name || due !== (g.due ?? "") || forum !== (g.forum ?? "") || note !== (g.criteriaNote ?? "")));
+  return (
+    <FormModal title={`Edit ${ph.name}`} inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
+      actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
+      onSubmit={(e) => {
+        e.preventDefault(); setTried(true);
+        if (!out.ok) return;
+        if (!out.patches.length) { onCancel(); return; }
+        save.run((onDone) => ctx.apply(`${phaseName.trim()} saved`, out, "admin", { onDone }));
+      }}>
+      <Field label="Phase name" required><Input value={phaseName} onChange={(_, d) => setPhaseName(d.value)} autoFocus /></Field>
+      <div className="gp-two">
+        <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
+        <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+      </div>
+      <Choice label="Phase status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
+      {g && (
+        <>
+          <Field label="Gate name" required><Input value={gateTitleVal} onChange={(_, d) => setGateTitleVal(d.value)} /></Field>
+          <div className="gp-two">
+            <Field label="Gate date" hint={end && due !== end && !decided
+              ? <Button appearance="transparent" size="small" className="gp-inline-btn" onClick={() => setDue(end)}>Use phase end</Button>
+              : undefined}>
+              <Input type="date" value={due} disabled={decided} onChange={(_, d) => setDue(d.value)} />
+            </Field>
+            <Field label="Approver"><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
+          </div>
+          <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
+        </>
+      )}
+      {pushes.length > 0 && <MessageBar intent="info" layout="multiline"><MessageBarBody><b>Also moves:</b>{pushes.map((x) => <div key={x}>{x}</div>)}</MessageBarBody></MessageBar>}
+      <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || datesChanged || gateDateChanged || status !== ph.status} />
+      {save.failed && <SaveRefusedNote />}
+    </FormModal>
+  );
+}
+
+export function GateForm({ ctx, gate, onCancel, inline }: { ctx: Ctx; gate: Gate; onCancel(): void; inline?: boolean }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const phase = data.phases.find((p) => p.id === gate.phaseId);
@@ -488,7 +555,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   const save = useFormSave(onCancel);
   const dirty = name !== gate.name || due !== (gate.due ?? "") || forum !== (gate.forum ?? "") || note !== (gate.criteriaNote ?? "");
   return (
-    <FormModal title={`Edit ${gateTitle(gate)}`} onCancel={onCancel} dirty={dirty} busy={save.saving}
+    <FormModal title={`Edit ${gateTitle(gate)}`} inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -562,7 +629,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
   );
 }
 
-export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; gallery?: Gallery; locationId?: string; onCancel(): void }) {
+export function GalleryForm({ ctx, gallery, locationId, onCancel, inline }: { ctx: Ctx; gallery?: Gallery; locationId?: string; onCancel(): void; inline?: boolean }) {
   const { data } = ctx;
   const [name, setName] = useState(gallery?.name ?? "");
   const [loc, setLoc] = useState(gallery?.locationId ?? locationId ?? data.locations[0]?.id ?? "");
@@ -573,7 +640,7 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel }: { ctx: Ctx; 
   const save = useFormSave(onCancel);
   const dirty = name !== (gallery?.name ?? "") || loc !== (gallery?.locationId ?? locationId ?? data.locations[0]?.id ?? "");
   return (
-    <FormModal title={gallery ? "Edit gallery" : "New gallery"} onCancel={onCancel} dirty={dirty} busy={save.saving}
+    <FormModal title={gallery ? "Edit gallery" : "New gallery"} inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>{gallery ? "Save" : "Add gallery"}</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);

@@ -139,7 +139,7 @@ const SAMPLE_SETTINGS = [
 
 const sampleUser = () => new URLSearchParams(location.search).get("user") ?? "Sana Iqbal";
 
-const SAMPLE_KEY = "exhibitions-roadmap.sample.v8"; // v8: the assignment email's app link
+const SAMPLE_KEY = "exhibitions-roadmap.sample.v9"; // v9: museum team roles & sub-phases
 
 /** The seeded sample, with edits kept in this browser's storage (it may be unavailable: then edits last the session). */
 export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(samplePortfolio as unknown as Partial<Portfolio>), settings: SAMPLE_SETTINGS }), storage: Storage | undefined = safeStorage()): DataAdapter & { reset(): void } {

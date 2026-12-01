@@ -436,23 +436,47 @@
       "status": 100000003
     },
     {
-      "id": "ph-vis-3",
-      "name": "Design development",
+      "id": "ph-vis-3a",
+      "name": "Concept",
       "projectId": "prj-vis",
       "type": 100000002,
       "sequence": 3,
       "start": "2026-11-02",
-      "end": "2027-02-26",
+      "end": "2026-12-04",
       "baselineStart": "2026-11-02",
-      "baselineEnd": "2026-12-24",
+      "baselineEnd": "2026-12-04",
       "status": 100000001
+    },
+    {
+      "id": "ph-vis-3b",
+      "name": "Refinement",
+      "projectId": "prj-vis",
+      "type": 100000002,
+      "sequence": 4,
+      "start": "2026-12-07",
+      "end": "2027-01-15",
+      "baselineStart": "2026-12-07",
+      "baselineEnd": "2027-01-15",
+      "status": 100000000
+    },
+    {
+      "id": "ph-vis-3",
+      "name": "Final design",
+      "projectId": "prj-vis",
+      "type": 100000002,
+      "sequence": 5,
+      "start": "2027-01-18",
+      "end": "2027-02-26",
+      "baselineStart": "2027-01-18",
+      "baselineEnd": "2027-02-26",
+      "status": 100000000
     },
     {
       "id": "ph-vis-4",
       "name": "Implementation",
       "projectId": "prj-vis",
       "type": 100000003,
-      "sequence": 4,
+      "sequence": 6,
       "start": "2027-03-01",
       "end": "2027-05-28",
       "status": 100000000
@@ -756,8 +780,30 @@
       "criteriaNote": "Handling route surveyed (pending, Survey to complete during fit-out, per the conditional go.) · Display layout approved (pass)"
     },
     {
+      "id": "gate-vis-g3a",
+      "name": "Concept gate",
+      "label": "Gate 3",
+      "projectId": "prj-vis",
+      "phaseId": "ph-vis-3a",
+      "due": "2026-12-04",
+      "status": 100000000,
+      "forum": "Exhibitions committee",
+      "criteriaNote": "Concept layout signed off (pass) · Casework elevation study (pending)"
+    },
+    {
+      "id": "gate-vis-g3b",
+      "name": "Refinement gate",
+      "label": "Gate 3",
+      "projectId": "prj-vis",
+      "phaseId": "ph-vis-3b",
+      "due": "2027-01-15",
+      "status": 100000000,
+      "forum": "Exhibitions committee",
+      "criteriaNote": "Lighting & HVAC coordinated (pending) · Fit-out stage 1 reviewed (pending)"
+    },
+    {
       "id": "gate-vis-g3",
-      "name": "Design development gate",
+      "name": "Final design gate",
       "label": "Gate 3",
       "projectId": "prj-vis",
       "phaseId": "ph-vis-3",
@@ -1104,6 +1150,38 @@
       "gateId": "gate-vis-g2",
       "sequence": 2,
       "status": 100000001
+    },
+    {
+      "id": "cr-vis-g3a-1",
+      "name": "Concept layout signed off",
+      "gateId": "gate-vis-g3a",
+      "sequence": 1,
+      "status": 100000001,
+      "assignee": "Tom Nakamura"
+    },
+    {
+      "id": "cr-vis-g3a-2",
+      "name": "Casework elevation study",
+      "gateId": "gate-vis-g3a",
+      "sequence": 2,
+      "status": 100000000,
+      "assignee": "Sana Iqbal"
+    },
+    {
+      "id": "cr-vis-g3b-1",
+      "name": "Lighting & HVAC coordinated",
+      "gateId": "gate-vis-g3b",
+      "sequence": 1,
+      "status": 100000000,
+      "assignee": "Tom Nakamura"
+    },
+    {
+      "id": "cr-vis-g3b-2",
+      "name": "Fit-out stage 1 reviewed",
+      "gateId": "gate-vis-g3b",
+      "sequence": 2,
+      "status": 100000000,
+      "assignee": "Sana Iqbal"
     },
     {
       "id": "cr-vis-g3-1",
@@ -2160,7 +2238,7 @@
     {
       "id": "ms-vis-fit",
       "name": "Fit-out stage 1",
-      "phaseId": "ph-vis-3",
+      "phaseId": "ph-vis-3b",
       "date": "2026-12-18",
       "status": 100000000
     },
@@ -2198,6 +2276,12 @@
       "userId": "u-sana"
     },
     {
+      "id": "pm-408-marcus",
+      "name": "Marcus Webb",
+      "projectId": "prj-408",
+      "userId": "u-marcus"
+    },
+    {
       "id": "pm-e308-jules",
       "name": "Jules Moreau",
       "projectId": "prj-e308",
@@ -2210,6 +2294,12 @@
       "userId": "u-marcus"
     },
     {
+      "id": "pm-e308-avery",
+      "name": "Avery Chen",
+      "projectId": "prj-e308",
+      "userId": "u-avery"
+    },
+    {
       "id": "pm-205-avery",
       "name": "Avery Chen",
       "projectId": "prj-205",
@@ -2220,6 +2310,12 @@
       "name": "Elena Ortiz",
       "projectId": "prj-205",
       "userId": "u-elena"
+    },
+    {
+      "id": "pm-205-marcus",
+      "name": "Marcus Webb",
+      "projectId": "prj-205",
+      "userId": "u-marcus"
     },
     {
       "id": "pm-e214-marcus",
@@ -2238,6 +2334,12 @@
       "name": "Elena Ortiz",
       "projectId": "prj-sga",
       "userId": "u-elena"
+    },
+    {
+      "id": "pm-sga-priya",
+      "name": "Priya Raghavan",
+      "projectId": "prj-sga",
+      "userId": "u-priya"
     },
     {
       "id": "pm-vis-tom",

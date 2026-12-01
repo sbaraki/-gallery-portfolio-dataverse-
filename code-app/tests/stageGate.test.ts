@@ -49,7 +49,9 @@ test("seed: permanents open at a milestone, exhibitions run between opening and 
   for (const p of permanents) {
     assert.ok(p.opening, p.id + " opens at its milestone");
     assert.equal(p.closing, undefined, p.id + " is permanent: no public closing");
-    assert.equal(data.phases.filter((ph) => ph.projectId === p.id).length, 4, "no run phase and no deinstall for a permanent");
+    const mine = data.phases.filter((ph) => ph.projectId === p.id);
+    assert.ok(mine.length >= 4, "at least four development phases for a permanent");
+    assert.equal(mine.filter((ph) => ph.type === PhaseType.Deinstall).length, 0, "no deinstall for a permanent");
   }
   for (const p of exhibitions) {
     assert.ok(p.opening && p.closing, p.id + " has a public run to schedule");
@@ -154,38 +156,39 @@ test("an open exhibition has no gate to wait on", () => {
 
 test("decisions due: on-hold first, then soonest", () => {
   const due = decisionsDue(data.projects.map((p) => planProject(p, ix, TODAY)));
-  assert.deepEqual(due.map((d) => d.plan.gate!.id), ["gate-sga-g3", "gate-e308-g4", "gate-408-g4", "gate-vis-g3"]);
+  assert.deepEqual(due.map((d) => d.plan.gate!.id), ["gate-sga-g3", "gate-vis-g3a", "gate-e308-g4", "gate-408-g4"]);
 });
 
 test("reschedule: a slipping phase pushes later phases just enough, gates follow phase ends", () => {
   const phases = ix.phasesByProject.get("prj-vis")!;
-  const design = phases[2];
-  const out = reschedulePhase(phases, ix.gateByPhase, design.id, design.start!, "2027-03-12");
+  const finalDesign = phases.find((p) => p.id === "ph-vis-3")!;
+  const implOrig = phases.find((p) => p.id === "ph-vis-4")!;
+  const out = reschedulePhase(phases, ix.gateByPhase, finalDesign.id, finalDesign.start!, "2027-03-12");
   assert.ok(out.ok);
   const byId = new Map(out.patches.map((p) => [p.collection + ":" + p.id, p.set]));
-  assert.deepEqual(byId.get("phases:ph-vis-3"), { start: "2026-11-02", end: "2027-03-12" });
+  assert.deepEqual(byId.get("phases:ph-vis-3"), { start: "2027-01-18", end: "2027-03-12" });
   assert.deepEqual(byId.get("gates:gate-vis-g3"), { due: "2027-03-12" });
   const impl = byId.get("phases:ph-vis-4") as Partial<Phase>;
   assert.equal(impl.start, "2027-03-15", "Monday after the Friday gate");
-  assert.equal(workdaysBetween(impl.start!, impl.end!), workdaysBetween(phases[3].start!, phases[3].end!), "keeps its duration");
+  assert.equal(workdaysBetween(impl.start!, impl.end!), workdaysBetween(implOrig.start!, implOrig.end!), "keeps its duration");
   assert.deepEqual(byId.get("gates:gate-vis-g4"), { due: impl.end });
   assert.equal(out.summary.length, 1);
   // undo data is captured
-  assert.deepEqual(out.patches.find((p) => p.id === "ph-vis-4")!.prev, { start: phases[3].start, end: phases[3].end });
+  assert.deepEqual(out.patches.find((p) => p.id === "ph-vis-4")!.prev, { start: implOrig.start, end: implOrig.end });
 });
 
 test("reschedule: moving earlier never pulls later phases, and a phase can't overlap the gate before it", () => {
   const phases = ix.phasesByProject.get("prj-vis")!;
-  const design = phases[2];
-  const earlier = reschedulePhase(phases, ix.gateByPhase, design.id, design.start!, "2027-02-12");
+  const concept = phases[2];
+  const earlier = reschedulePhase(phases, ix.gateByPhase, concept.id, concept.start!, "2026-11-27");
   assert.ok(earlier.ok);
-  assert.equal(earlier.patches.filter((p) => p.id === "ph-vis-4").length, 0);
+  assert.equal(earlier.patches.filter((p) => p.id === "ph-vis-3b").length, 0);
   // vis's Gate 2 was decided a day early (Oct 29), so its decision date — not its due — is the boundary
   // the next phase starts after. Starting ON that day must refuse; starting after it is legal.
-  const overlap = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-29", "2027-02-26");
+  const overlap = reschedulePhase(phases, ix.gateByPhase, concept.id, "2026-10-29", "2026-12-04");
   assert.equal(overlap.ok, false);
   assert.match((overlap as { reason: string }).reason, /must start after Content development gate/);
-  const legal = reschedulePhase(phases, ix.gateByPhase, design.id, "2026-10-30", "2027-02-26");
+  const legal = reschedulePhase(phases, ix.gateByPhase, concept.id, "2026-10-30", "2026-12-04");
   assert.ok(legal.ok, "the working day after the decision is a legal start");
 });
 

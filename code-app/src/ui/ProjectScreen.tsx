@@ -5,7 +5,7 @@ import {
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular,
+  Add16Regular, ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular,
   GanttChart16Regular, LockClosed12Regular, Open12Regular, PanelRight16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -387,14 +387,14 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
   if (!pr.opening) return null;
   const permanent = pr.type === ProjectType.Permanent;
   const toOpen = daysBetween(today, pr.opening);
-  const { ready, days: risk } = openingGap(programme);
+  const { days: risk } = openingGap(programme);
   if (toOpen > 0) {
     return (
       <p className={"gp-countdown" + (risk > 0 ? " is-risk" : "")}>
         <span className="gp-countdown-num">{toOpen}</span>
         <span className="gp-countdown-label">
           <b>{toOpen === 1 ? "day" : "days"} to opening</b>
-          {risk > 0 && <span className="gp-countdown-risk">Ready {fmtDay(ready!, true)}</span>}
+          {risk > 0 && <span className="gp-countdown-risk">{risk}d late</span>}
         </span>
       </p>
     );
@@ -417,7 +417,7 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
   const permanent = pr.type === ProjectType.Permanent;
   if (!programme.phases.length) return <p className="gp-muted">No phases yet.</p>;
   const after = (pl: PhasePlan) => afterOpening(pr.opening, pl);
-  const { ready, days: risk } = openingGap(programme);
+  const { days: risk } = openingGap(programme);
   const beforePhases = programme.phases.filter((pl) => !after(pl));
   const afterPhases = programme.phases.filter(after);
 
@@ -515,7 +515,7 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
           </div>
           <span className="gp-spacer" />
           {risk > 0 ? (
-            <span className="gp-flow-tag is-risk">{risk}d late · Forecast ready {fmtDay(ready!, true)}</span>
+            <span className="gp-flow-tag is-risk">{risk}d late</span>
           ) : (
             <span className="gp-flow-runsub">{permanent ? "Permanent gallery" : "Exhibition run"}</span>
           )}
@@ -672,16 +672,24 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
   return (
     <section className="gp-panel gp-panel-flush">
       <div className="gp-tabletools">
-        <TabList size="small" selectedValue={filter} onTabSelect={(_, d) => setFilter(d.value as RaidFilter)} aria-label="Filter">
-          <Tab value="open">Open ({view.counts.open})</Tab>
-          <Tab value="alerts">Alerts ({view.counts.alerts})</Tab>
-          <Tab value="closed">Closed ({view.raid.length - view.counts.open})</Tab>
-          <Tab value="all">All</Tab>
-        </TabList>
+        <div className="gp-seg" role="group" aria-label="Filter RAID items">
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => setFilter("open")}>
+            Open <span className="gp-count">{view.counts.open}</span>
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "alerts"} onClick={() => setFilter("alerts")}>
+            Alerts <span className="gp-count">{view.counts.alerts}</span>
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "closed"} onClick={() => setFilter("closed")}>
+            Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+            All
+          </button>
+        </div>
         <span className="gp-spacer" />
         <span className="gp-muted gp-small">Risks · Actions · Issues · Decisions</span>
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
-        {canEdit && <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={onNew}>New item</Button>}
+        {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
       <div className="gp-lg-wrap">
         <Table size="small" aria-label="RAID log" className="gp-table gp-lg-table">

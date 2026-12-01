@@ -150,9 +150,10 @@ export interface PlanTemplate {
 }
 
 /** Someone assigned to a project (the `muse_projectmembers` table). `userId` is their Dataverse user and is what
- *  access checks match; `name` mirrors their display name for showing the team. Rules: domain/access.ts. */
+ *  access checks match; `name` mirrors their display name; `role` is their exhibition role on this project
+ *  (e.g. Lead Curator, Exhibit Designer, Conservator). Rules: domain/access.ts. */
 export interface ProjectMember {
-  id: string; name: string; projectId: string; userId?: string;
+  id: string; name: string; projectId: string; userId?: string; role?: string;
 }
 
 /** An app setting by key (the `muse_settings` table): `name` is the key, `value` the text. Admins edit them. */

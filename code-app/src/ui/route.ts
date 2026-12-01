@@ -1,13 +1,11 @@
 /** Hash routes, so the Power Apps player's own URL is never touched.
  *
- *  Surface model (strict 3-layer contract):
- *  1. Top-level screens (header tabs): Roadmap (#/) | Portfolio (#/portfolio) | Settings (#/settings)
- *  2. Project workspace (full-page drill-down with breadcrumbs): …?project=<id>[&tab=plan|raid|spending|team]
- *  3. Inspector drawer (right-side overlay over ANY screen, including a Project workspace):
- *       …?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
- *     When opened over a project (…?project=<id>&tab=plan&gate=<id>), closing the drawer returns to the project.
- *  Older links still work: #/project/<id>[/tab] opens the project over the roadmap; #/setup opens Settings.
- *  Filters (shared by the roadmap and the portfolio) ride along as f.site / f.gallery / f.project. */
+ *  Surface model:
+ *  1. Top-level screens (header tabs): Roadmap (#/) | Team (#/team) | Settings (#/settings)
+ *  2. Right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports):
+ *       …?project=<id>[&tab=overview|raid|spending] · ?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
+ *  Older links still work: #/portfolio resolves to Team; #/project/<id>[/tab] opens the project over the roadmap; #/setup opens Settings.
+ *  Shared filters ride along as f.site / f.gallery / f.project / f.mine / f.attention. */
 import { useCallback, useEffect, useState } from "react";
 import type { AssignmentTarget } from "../domain/assignments.ts";
 
@@ -30,7 +28,7 @@ export type Open =
 
 export type Route =
   | { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter }
-  | { view: "portfolio"; select?: Open; filter?: RouteFilter }
+  | { view: "team"; select?: Open; filter?: RouteFilter }
   | { view: "settings"; select?: Open };
 
 export function parseRoute(hash: string): Route {
@@ -54,8 +52,8 @@ export function parseRoute(hash: string): Route {
     if (filter) r.filter = filter;
     return r;
   }
-  if (parts[0] === "portfolio") {
-    const r: Route = { view: "portfolio" };
+  if (parts[0] === "team" || parts[0] === "portfolio") {
+    const r: Route = { view: "team" };
     if (filter) r.filter = filter;
     if (select) r.select = select;
     return r;
@@ -79,7 +77,7 @@ export function formatRoute(r: Route): string {
   if (r.view === "roadmap" && r.work) q.set("work", "1");
   appendOpen(q, r.select);
   const qs = q.toString();
-  const path = r.view === "portfolio" ? "#/portfolio" : "#/";
+  const path = r.view === "team" ? "#/team" : "#/";
   return qs ? `${path}?${qs}` : path;
 }
 
@@ -200,7 +198,7 @@ export function routeFromQuery(query: string): Route | undefined {
   const work = q.get("work") === "1" || view === "my-work";
   if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
   if (work) return { view: "roadmap", work: true };
-  if (view === "portfolio") return { view: "portfolio" };
+  if (view === "team" || view === "portfolio") return { view: "team" };
   return undefined;
 }
 

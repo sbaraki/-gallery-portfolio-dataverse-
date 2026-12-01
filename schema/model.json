@@ -1238,7 +1238,15 @@
         "schemaName": "muse_name",
         "displayName": "Person"
       },
-      "attributes": []
+      "attributes": [
+        {
+          "schemaName": "muse_role",
+          "displayName": "Role",
+          "type": "string",
+          "maxLength": 100,
+          "description": "The person's exhibition role on this project (e.g. Lead Curator, Exhibit Designer, Graphic Designer, Conservator)."
+        }
+      ]
     },
     {
       "schemaName": "muse_setting",

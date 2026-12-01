@@ -1,6 +1,6 @@
 /** Small shared pieces. */
 import { Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch, Tooltip } from "@fluentui/react-components";
-import { ChevronRight16Regular, Dismiss16Regular, Search20Regular } from "@fluentui/react-icons";
+import { ChevronRight16Regular, Dismiss12Regular, Dismiss16Regular, Search16Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { KeyDateType, keyDateKind } from "../domain/choices.ts";
@@ -202,8 +202,16 @@ export function useShowAll(...resetOn: unknown[]): [boolean, () => void] {
 /** The search box a long list gets (domain/list.ts SEARCH_FROM). */
 export function FindBox({ value, onChange, label }: { value: string; onChange(v: string): void; label: string }) {
   return (
-    <Input className="gp-findbox" size="small" contentBefore={<Search20Regular />} placeholder={label} aria-label={label}
-      value={value} onChange={(_, d) => onChange(d.value)} />
+    <Input className="gp-findbox" size="small"
+      contentBefore={<Search16Regular className="gp-findbox-icon" aria-hidden="true" />}
+      contentAfter={value ? (
+        <button type="button" className="gp-findbox-clear" aria-label="Clear search" onClick={() => onChange("")}>
+          <Dismiss12Regular aria-hidden="true" />
+        </button>
+      ) : undefined}
+      placeholder={label} aria-label={label} value={value}
+      onChange={(_, d) => onChange(d.value)}
+      onKeyDown={(e) => { if (e.key === "Escape" && value) { e.stopPropagation(); onChange(""); } }} />
   );
 }
 

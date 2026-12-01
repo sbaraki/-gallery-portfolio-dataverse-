@@ -1,10 +1,10 @@
 /** A project's Spending tab: the budget strip, spending requests with inline-expandable ExpenseGrid ledgers
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
-  Button, Dropdown, Option, Tab, TabList,
+  Button, Dropdown, Option,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add16Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -20,7 +20,7 @@ import { eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, approveEo, returnO
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { ExpenseGrid } from "./ExpenseGrid.tsx";
-import { BudgetMeter, EssenceLine, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -119,12 +119,22 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
       </section>
       <section className="gp-panel gp-panel-flush">
         <div className="gp-tabletools">
-          <TabList size="small" selectedValue={filter} onTabSelect={(_, d) => setFilter(d.value as SpendFilter)} aria-label="Show">
-            <Tab value="all">All ({counts.all})</Tab>
-            <Tab value="awaiting">Pending approval ({counts.awaiting})</Tab>
-            <Tab value="approved">Approved ({counts.approved})</Tab>
-            {counts.returned > 0 && <Tab value="returned">Returned ({counts.returned})</Tab>}
-          </TabList>
+          <div className="gp-seg" role="group" aria-label="Filter spending requests">
+            <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+              All <span className="gp-count">{counts.all}</span>
+            </button>
+            <button type="button" className="gp-seg-btn" aria-pressed={filter === "awaiting"} onClick={() => setFilter("awaiting")}>
+              Pending <span className="gp-count">{counts.awaiting}</span>
+            </button>
+            <button type="button" className="gp-seg-btn" aria-pressed={filter === "approved"} onClick={() => setFilter("approved")}>
+              Approved <span className="gp-count">{counts.approved}</span>
+            </button>
+            {counts.returned > 0 && (
+              <button type="button" className="gp-seg-btn" aria-pressed={filter === "returned"} onClick={() => setFilter("returned")}>
+                Returned <span className="gp-count">{counts.returned}</span>
+              </button>
+            )}
+          </div>
           <span className="gp-spacer" />
           {(years.length > 1 || year !== undefined) && (
             <Dropdown size="small" className="gp-filter" aria-label="Fiscal year" value={year === undefined ? "All years" : fiscalLabel(year)}
@@ -142,7 +152,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
               downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
             }}>Export CSV</Button>
           )}
-          <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => onEdit("new")} disabled={!isMember}>New request</Button>
+          <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")} disabled={!isMember}>New request</Button>
         </div>
         <div className="gp-lg-wrap">
         <Table size="small" aria-label="Spending requests" className="gp-table gp-table-spend">
@@ -301,7 +311,6 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
 }) {
   const st = stageOf(e);
   const isAdmin = ctx.can("admin");
-  // A returned request's Reopen is the one action with no dialog; every decision has its own.
   const [reopening, setReopening] = useState<Expense>();
   const actions = isAdmin ? approvalActions(e) : [];
   const days = waitingDays(e, ctx.today);
@@ -313,15 +322,129 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
   const lines = requestLines(e, ctx.data.expenseLines);
   const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const decided = st === "approved" || st === "returned";
+  const stripTone = st === "approved" ? "is-passed" : st === "returned" ? "is-hold" : st === "witheo" ? "is-due-soon" : "is-current";
+  const timingText = st === "witheo"
+    ? (days !== undefined ? `Waiting ${days}d` : "With EO")
+    : st === "approved" && e.decisionDate
+      ? fmtDay(e.decisionDate, true)
+      : st === "returned" && e.decisionDate
+        ? fmtDay(e.decisionDate, true)
+        : e.submittedOn ? fmtDay(e.submittedOn, true) : undefined;
+  const hasFoot = actions.length > 0 || editable || isAdmin;
+
   return (
     <>
-      <div className="gp-request">
-        <div className="gp-request-head">
-          <span className="gp-request-amount">{money(e.amount ?? 0, true)}</span>
-          <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+      <div className={"gp-details" + (hasFoot ? " has-foot" : "")}>
+        <div className={"gp-stage-strip " + stripTone}>
+          <div className="gp-stage-strip-row">
+            <span className="gp-request-strip-amt">{money(e.amount ?? 0, true)}</span>
+            <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+            {timingText && <span className="gp-stage-strip-when" style={{ marginLeft: "auto" }}>{timingText}</span>}
+          </div>
+          {st === "witheo" && (
+            <p className="gp-stage-strip-note">
+              Sent to {eoNameOf(ctx)}{e.sentToEoAt ? ` · ${recordMoment(e.sentToEoAt)}` : ""}. Attach their emailed approval when it arrives.
+            </p>
+          )}
         </div>
-        {(actions.length > 0 || editable || isAdmin) && (
-          <div className="gp-request-actions">
+
+        <dl className="gp-meta-grid">
+          {e.assignee && <div><dt>Owner</dt><dd>{e.assignee}</dd></div>}
+          {category(e) && <div><dt>Category</dt><dd>{category(e)}</dd></div>}
+          {e.vendor && <div><dt>Vendor</dt><dd>{e.vendor}</dd></div>}
+          {PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1] && <div><dt>Payment</dt><dd>{PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1]}</dd></div>}
+          {fundsLabel(e.sourceOfFunds) && <div><dt>Funds</dt><dd>{fundsLabel(e.sourceOfFunds)}</dd></div>}
+          <div><dt>Ref · FY</dt><dd>{[requestRef(e), fiscalLabel(requestYear(e, ctx.today))].filter(Boolean).join(" · ")}</dd></div>
+        </dl>
+
+        {st !== "approved" && e.justification && (
+          <section className="gp-sec">
+            <h3>Rationale</h3>
+            <p className="gp-request-why">{e.justification}</p>
+          </section>
+        )}
+
+        {(st === "approved" || lines.lines.length > 0) && (
+          <section className="gp-expzone gp-rail-expzone" aria-label={`Expenses for ${e.name}`}>
+            <div className="gp-expzone-head">
+              <h3 className="gp-expzone-title">Expenses{lines.lines.length ? ` (${lines.lines.length})` : ""}</h3>
+              <span className={lines.over ? "gp-expzone-total is-over" : "gp-expzone-total"}>
+                {money(lines.spent, true)} / {money(e.amount ?? 0, true)} · {lines.over ? `${money(-lines.left, true)} over` : `${money(lines.left, true)} left`}
+              </span>
+            </div>
+            <BudgetMeter ariaLabel={`${money(lines.spent, true)} of ${money(e.amount ?? 0, true)} spent`} pctCommitted={Math.min(100, (lines.spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={lines.over ? "off" : "ok"} />
+            {lines.lines.length > 0 ? (
+              <ul className="gp-rail-explist">
+                {lines.lines.map((l) => (
+                  <li key={l.id} className="gp-rail-exprow">
+                    <button
+                      type="button"
+                      className="gp-rail-expbtn"
+                      disabled={!logging}
+                      onClick={() => logging && onLog(l)}
+                    >
+                      <span className="gp-rail-expmain">
+                        <span className="gp-rail-expname">{l.name}</span>
+                        <span className="gp-rail-expmeta">
+                          {[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference].filter(Boolean).join(" · ") || "—"}
+                        </span>
+                      </span>
+                      <span className="gp-rail-expamt gp-num">{money(l.amount ?? 0, true)}</span>
+                    </button>
+                    {(logging || isAdmin) && (
+                      <span className="gp-rail-expacts">
+                        {logging && (
+                          <Tooltip relationship="label" content="Edit expense">
+                            <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name}`} onClick={() => onLog(l)} />
+                          </Tooltip>
+                        )}
+                        {isAdmin && (
+                          <Tooltip relationship="label" content={`Delete ${l.name}`}>
+                            <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
+                          </Tooltip>
+                        )}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="gp-expzone-empty">No expenses logged yet.</p>
+            )}
+            {logging && (
+              <div className="gp-rail-expadd">
+                <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onLog()}>Add expense</Button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {decided && (
+          <section className="gp-sec gp-sec-rule">
+            <h3>{st === "approved" ? "Approval" : "Decision"}</h3>
+            {st === "approved" && e.justification && <p className="gp-request-why">{e.justification}</p>}
+            <dl className="gp-meta-grid">
+              {e.decisionBy && <div><dt>{st === "approved" ? "Approved by" : "Returned by"}</dt><dd>{e.decisionBy}</dd></div>}
+              {e.decisionDate && <div><dt>Date</dt><dd>{fmtDay(e.decisionDate, true)}</dd></div>}
+              {e.recordedBy && <div><dt>Recorded by</dt><dd>{e.recordedBy}</dd></div>}
+              {e.budgetReference && <div><dt>Budget ref</dt><dd>{e.budgetReference}</dd></div>}
+              {cc.length > 0 && <div><dt>Cc</dt><dd>{cc.join(", ")}</dd></div>}
+            </dl>
+            {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
+            {st === "approved" && e.approvalFileName && (
+              <div>
+                <Tooltip relationship="description" content="The expenditure officer's (EO) emailed approval — kept as the decision record">
+                  <Button size="small" icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>
+                    EO's approval ({e.approvalFileName.endsWith(".eml") ? ".eml" : "PDF"})
+                  </Button>
+                </Tooltip>
+              </div>
+            )}
+          </section>
+        )}
+
+        {hasFoot && (
+          <div className="gp-panel-foot">
             {actions.map((a) => {
               if (a.key === "resubmit")
                 return <Button key={a.key} appearance="secondary" onClick={() => setReopening(e)}>{a.label}</Button>;
@@ -329,61 +452,12 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
               return <Button key={a.key} appearance={kind !== "return" ? "primary" : "secondary"}
                 onClick={() => onDecide(kind)}>{a.label}</Button>;
             })}
-            {editable && <Button appearance="subtle" onClick={onEdit}>Edit request</Button>}
-            {isAdmin && <Button appearance="subtle" icon={<Delete16Regular />} onClick={() => setConfirm(true)}>Delete request</Button>}
-          </div>
-        )}
-
-        <EssenceLine items={[
-          { label: "Reference", value: requestRef(e) },
-          { label: "Owner", value: e.assignee },
-          { label: "Category", value: category(e) },
-          { label: "Vendor", value: e.vendor },
-          { label: "Payment", value: PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1] },
-          { label: "Source of funds", value: fundsLabel(e.sourceOfFunds) },
-          { label: "Fiscal year", value: fiscalLabel(requestYear(e, ctx.today)) },
-          { label: "Raised", value: e.submittedOn ? fmtDay(e.submittedOn, true) : undefined }
-        ]} />
-
-        {st !== "approved" && e.justification && <p className="gp-request-why">{e.justification}</p>}
-
-        {st === "witheo" && (
-          <section className="gp-request-eo">
-            <h3 className="gp-request-h">With the EO</h3>
-            <EssenceLine items={[
-              { label: "Sent to", value: eoNameOf(ctx) },
-              { label: "Sent", value: e.sentToEoAt ? recordMoment(e.sentToEoAt) : undefined },
-              { label: "Waiting", value: days !== undefined ? `${days} day${days === 1 ? "" : "s"}` : undefined }
-            ]} />
-            <p className="gp-muted gp-small">The executive officer (EO) approves spending by email. Approve when their emailed approval arrives; attach it — it is kept as the record.</p>
-          </section>
-        )}
-
-        {(st === "approved" || lines.lines.length > 0) && (
-          <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={logging} isAdmin={isAdmin}
-            onFormEdit={(l) => onLog(l)} onRemove={(l) => setRemovingLine(l)} />
-        )}
-
-        {decided && (
-          <div className="gp-request-trail">
-            {st === "approved" && e.justification && <p className="gp-request-why">{e.justification}</p>}
-            <h3 className="gp-request-h">{st === "approved" ? "Approval" : "Decision"}</h3>
-            <EssenceLine items={[
-              { label: st === "approved" ? "Approved by" : "Returned by", value: e.decisionBy },
-              { label: "On", value: e.decisionDate ? fmtDay(e.decisionDate, true) : undefined },
-              { label: "Recorded by", value: e.recordedBy },
-              { label: "Budget reference", value: e.budgetReference },
-              { label: "Cc", value: cc.length ? cc.join(", ") : undefined }
-            ]} />
-            {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
-            {st === "approved" && (
-              <div className="gp-request-actions">
-                {e.approvalFileName && (
-                  <Tooltip relationship="description" content="The executive officer's (EO) emailed approval — the record kept for the decision">
-                    <Button icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>EO's approval ({e.approvalFileName.endsWith(".eml") ? ".eml" : "PDF"})</Button>
-                  </Tooltip>
-                )}
-              </div>
+            {editable && <Button icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>}
+            {isAdmin && (
+              <Tooltip content="Delete request" relationship="label">
+                <Button appearance="subtle" icon={<Delete16Regular />} aria-label="Delete request"
+                  style={{ marginLeft: "auto" }} onClick={() => setConfirm(true)} />
+              </Tooltip>
             )}
           </div>
         )}

@@ -85,7 +85,8 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
             {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
           </header>
           <div className="gp-page-filters gp-commandbar">
-            <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} compact />
+            <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} ariaLabel="Filter portfolio" />
+            <span className="gp-filter-sep" aria-hidden="true" />
             <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
           </div>
         </div>

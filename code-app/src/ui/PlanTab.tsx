@@ -240,7 +240,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
     if (pushed === 0 && slip === 0) return undefined;
     const parts: string[] = [];
     if (pushed > 0) parts.push(`Pushes ${pushed} later ${pushed === 1 ? "phase" : "phases"}`);
-    if (slip > 0) parts.push(`Opening +${slip}d late (ready ${fmtDay(ready!, true)})`);
+    if (slip > 0) parts.push(`Opening +${slip}d late`);
     else if (opening) parts.push("Opening on track");
     return { text: parts.join(" · "), risk: slip > 0 };
   }, [grid.edit?.row, grid.out, programme]);

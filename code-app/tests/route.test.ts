@@ -8,25 +8,25 @@ test("route: roadmap filters round-trip through the link, alongside a selection"
   assert.equal(formatRoute({ view: "roadmap" }), "#/");
   assert.deepEqual(parseRoute("#/?gate=x"), { view: "roadmap", select: { type: "gate", id: "x" } });
   assert.deepEqual(parseRoute("#/?f.project=p1"), { view: "roadmap", filter: { project: "p1" } }, "a filter alone opens nothing");
-  assert.deepEqual(parseRoute(formatRoute({ view: "portfolio", filter: { site: "s1" } })), { view: "portfolio", filter: { site: "s1" } }, "the portfolio carries the filter too");
-  assert.equal(formatRoute({ view: "portfolio" }), "#/portfolio");
+  assert.deepEqual(parseRoute(formatRoute({ view: "team", filter: { site: "s1" } })), { view: "team", filter: { site: "s1" } }, "the team view carries the filter too");
+  assert.equal(formatRoute({ view: "team" }), "#/team");
 });
 
 test("route: records open over the screen you were on, and older links still land", () => {
-  const onPortfolio = { view: "portfolio" as const, select: { type: "project" as const, id: "p1", tab: "spending" as const } };
-  assert.equal(formatRoute(onPortfolio), "#/portfolio?project=p1&tab=spending");
-  assert.deepEqual(parseRoute(formatRoute(onPortfolio)), onPortfolio);
+  const onTeam = { view: "team" as const, select: { type: "project" as const, id: "p1", tab: "spending" as const } };
+  assert.equal(formatRoute(onTeam), "#/team?project=p1&tab=spending");
+  assert.deepEqual(parseRoute(formatRoute(onTeam)), onTeam);
   assert.deepEqual(parseRoute("#/?project=p1"), { view: "roadmap", select: { type: "project", id: "p1" } }, "Overview is the default tab");
   assert.equal(formatRoute({ view: "roadmap", select: { type: "project", id: "p1", tab: "overview" } }), "#/?project=p1");
   assert.deepEqual(parseRoute("#/project/p1/plan"), { view: "roadmap", select: { type: "project", id: "p1", tab: "plan" } }, "an old project link opens it over the roadmap");
   assert.deepEqual(parseRoute("#/project/p1"), { view: "roadmap", select: { type: "project", id: "p1" } });
-  assert.deepEqual(parseRoute("#/portfolio/assignments?gate=g1"), { view: "portfolio", select: { type: "gate", id: "g1" } });
+  assert.deepEqual(parseRoute("#/portfolio/assignments?gate=g1"), { view: "team", select: { type: "gate", id: "g1" } });
   assert.deepEqual(parseRoute("#/?phase=ph1&f.site=s"), { view: "roadmap", filter: { site: "s" }, select: { type: "phase", id: "ph1" } });
   assert.deepEqual(parseRoute("#/?project=p1&tab=nonsense"), { view: "roadmap", select: { type: "project", id: "p1" } }, "an unknown tab falls back to Overview");
 });
 
 test("route: withOpen preserves the underlying screen and layers inspector drawers over an open project", () => {
-  const r = { view: "portfolio" as const, filter: { site: "s" } };
+  const r = { view: "team" as const, filter: { site: "s" } };
   assert.deepEqual(withOpen(r, { type: "gate", id: "g" }), { ...r, select: { type: "gate", id: "g" } });
   assert.deepEqual(withOpen({ ...r, select: { type: "gate", id: "g" } }, undefined), r);
   assert.deepEqual(withOpen({ view: "settings" }, { type: "project", id: "p" }), { view: "settings", select: { type: "project", id: "p" } }, "from Settings, a record opens over Settings so Back returns there");
@@ -38,10 +38,11 @@ test("route: withOpen preserves the underlying screen and layers inspector drawe
   assert.equal(formatRoute(layered), "#/?project=p1&tab=plan&gate=g1");
   assert.deepEqual(parseRoute("#/?project=p1&tab=plan&gate=g1"), layered);
 
-  // Switching to a Spending request or RAID inspector drawer over Portfolio:
-  const reqOnPortfolio = withOpen({ view: "portfolio" }, { type: "request", id: "ex-1" });
-  assert.equal(formatRoute(reqOnPortfolio), "#/portfolio?request=ex-1");
-  assert.deepEqual(parseRoute("#/portfolio?request=ex-1"), reqOnPortfolio);
+  // Switching to a Spending request or RAID inspector drawer over Team:
+  const reqOnTeam = withOpen({ view: "team" }, { type: "request", id: "ex-1" });
+  assert.equal(formatRoute(reqOnTeam), "#/team?request=ex-1");
+  assert.deepEqual(parseRoute("#/team?request=ex-1"), reqOnTeam);
+  assert.deepEqual(parseRoute("#/portfolio?request=ex-1"), reqOnTeam, "legacy #/portfolio links land on Team");
 
   const raidOnRoadmap = withOpen({ view: "roadmap", work: true }, { type: "raid", id: "r-9" });
   assert.equal(formatRoute(raidOnRoadmap), "#/?work=1&raid=r-9");
@@ -52,7 +53,8 @@ test("route: a deep link's query parameters open the record's modal (the emailed
   assert.deepEqual(routeFromQuery("?gate=g1"), { view: "roadmap", select: { type: "gate", id: "g1" } });
   assert.deepEqual(routeFromQuery("?phase=ph1"), { view: "roadmap", select: { type: "phase", id: "ph1" } });
   assert.deepEqual(routeFromQuery("?project=p1&tab=raid&item=x1"), { view: "roadmap", select: { type: "project", id: "p1", tab: "raid", item: "x1" } });
-  assert.deepEqual(routeFromQuery("?view=portfolio"), { view: "portfolio" });
+  assert.deepEqual(routeFromQuery("?view=team"), { view: "team" });
+  assert.deepEqual(routeFromQuery("?view=portfolio"), { view: "team" });
   assert.equal(routeFromQuery(""), undefined, "no parameters: nothing to open");
   assert.equal(routeFromQuery("?source=dataverse"), undefined, "the host's own parameters stay out of the route");
 });
@@ -94,8 +96,8 @@ test("route: withoutInspector closes only the drawer while preserving an open pr
   assert.equal(inspectorOfRoute(closedDrawer), undefined);
   assert.equal(projectOfRoute(closedDrawer)?.id, "p1");
 
-  const standalone = parseRoute("#/portfolio?request=ex-2");
-  assert.equal(formatRoute(withoutInspector(standalone)), "#/portfolio");
+  const standalone = parseRoute("#/team?request=ex-2");
+  assert.equal(formatRoute(withoutInspector(standalone)), "#/team");
 
   const onSettings = parseRoute("#/settings?gallery=gal-1");
   assert.deepEqual(onSettings, { view: "settings", select: { type: "gallery", id: "gal-1" } });

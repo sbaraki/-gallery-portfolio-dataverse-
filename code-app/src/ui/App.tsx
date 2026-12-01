@@ -15,16 +15,16 @@ import { saveText, type ApplyOptions, type ChartSpotType, type Ctx, type Need, t
 import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
-import { PortfolioScreen } from "./PortfolioScreen.tsx";
-import { ProjectWorkspace } from "./ProjectScreen.tsx";
-import { OpenRecord, useRecordTrail } from "./Records.tsx";
+import { TeamScreen } from "./TeamScreen.tsx";
+import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
+import { MyWorkSidebar, initialWorkOpen, rememberWorkOpen } from "./MyWorkSidebar.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
-import { inspectorOfRoute, projectOfRoute, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
+import { useRoute, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
-import { isFiltered } from "../domain/roadmap.ts";
+import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
 
@@ -59,45 +59,52 @@ export function App({ source }: { source: Source }) {
   const [creating, setCreating] = useState<{ galleryId?: string }>();
   const [spot, setSpot] = useState<Ctx["spot"]>();
   const [pendingRoute, setPendingRoute] = useState<Route>();
-  const projectOpen = projectOfRoute(route);
-  const inspectorOpen = inspectorOfRoute(route);
-  const trail = useRecordTrail(inspectorOpen, projectOpen?.id);
-  // The link carries the live filter (the screens keep it in the address without re-routing), so opening a record
-  // never brings back an older one.
+  // Every record across Roadmap, Team, and Settings opens cleanly in the docked right-side rail.
+  const railRecord: RailRecord | undefined = route.select?.type === "project"
+    ? (route.select.inspect ?? { type: "project", id: route.select.id, tab: route.select.tab })
+    : route.select;
+  const [fromMyWork, setFromMyWork] = useState(false);
+  const routeWork = route.view === "roadmap" && !!route.work;
+  const [workOpen, setWorkOpen] = useState(() => routeWork || initialWorkOpen(role));
+  useEffect(() => {
+    setWorkOpen(routeWork || initialWorkOpen(role));
+  }, [role, routeWork]);
   const here = useCallback((): Route => (route.view === "settings" ? route : { ...route, filter: isFiltered(filter) ? filter : undefined }), [route, filter]);
-  // Separate focus returners for the two overlay layers: closing an inspector drawer returns focus to the button
-  // inside the active screen/project, and closing a project workspace returns focus to the row that opened it.
-  const projectOpener = useRef<HTMLElement | null>(null);
   const inspectorOpener = useRef<HTMLElement | null>(null);
   const open = useCallback((o: Open | undefined) => {
+    const activeEl = document.activeElement as HTMLElement | null;
     if (!o) {
       inspectorOpener.current = null;
-    } else if (o.type === "project") {
-      if (!projectOpen) projectOpener.current = document.activeElement as HTMLElement | null;
-      inspectorOpener.current = null;
-    } else if (!inspectorOpen) {
-      inspectorOpener.current = document.activeElement as HTMLElement | null;
+      setFromMyWork(false);
+    } else if (!railRecord) {
+      inspectorOpener.current = activeEl;
+      setFromMyWork(!!activeEl?.closest(".gp-mywork, .is-mywork"));
     }
     go(withOpen(here(), o));
-  }, [go, here, projectOpen, inspectorOpen]);
+  }, [go, here, railRecord]);
   const closeInspector = useCallback(() => {
-    go(withoutInspector(here()));
+    setFromMyWork(false);
+    go(withOpen(here(), undefined));
+  }, [go, here]);
+  const toggleWork = useCallback((next: boolean) => {
+    if (next && railRecord) closeInspector();
+    setWorkOpen(next);
+    rememberWorkOpen(role, next);
+    if (!next && route.view === "roadmap" && route.work) go({ ...route, work: undefined });
+  }, [closeInspector, go, railRecord, role, route]);
+  const returnToMyWork = useCallback(() => {
+    setFromMyWork(false);
+    setWorkOpen(true);
+    go(withOpen(here(), undefined));
   }, [go, here]);
   useEffect(() => {
-    if (inspectorOpen || !inspectorOpener.current) return;
+    if (railRecord || !inspectorOpener.current) return;
     const el = inspectorOpener.current;
     inspectorOpener.current = null;
     setTimeout(() => { if (el.isConnected) el.focus(); }, 0);
-  }, [inspectorOpen]);
-  useEffect(() => {
-    if (projectOpen || !projectOpener.current) return;
-    const el = projectOpener.current;
-    projectOpener.current = null;
-    setTimeout(() => { if (el.isConnected) el.focus(); }, 0);
-  }, [projectOpen]);
+  }, [railRecord]);
   const showOnRoadmap = useCallback((o: { type: ChartSpotType; id: string }) => {
     // Focus goes to the record on the chart (RoadmapScreen), not back to whatever opened the modal.
-    projectOpener.current = null;
     inspectorOpener.current = null;
     setSpot({ ...o, at: Date.now() });
     const work = route.view === "roadmap" ? route.work : undefined;
@@ -120,10 +127,10 @@ export function App({ source }: { source: Source }) {
     }).catch(() => { setAccessLoaded(true); });
   }, [source]);
 
-  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings) once access resolves.
+  // Members stay in the Roadmap: redirect away from admin-only sections (Team, Settings) once access resolves.
   useEffect(() => {
     if (!accessLoaded || role !== "member") return;
-    if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
+    if (route.view === "team") go({ view: "roadmap", select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap", select: route.select });
   }, [accessLoaded, role, route, go]);
 
@@ -243,6 +250,12 @@ export function App({ source }: { source: Source }) {
     return h.hasIssues ? h.warningCount + h.dropped + h.skippedTables.length + missingCols : 0;
   }, [role, store.data, programmes, store.diagnostics]);
 
+  const shownProjectIds = useMemo(() => {
+    if (!store.data) return undefined;
+    const list = isFiltered(filter) ? filterPortfolio(store.data, filter, { me, today }).projects : store.data.projects;
+    return new Set(list.map((p) => p.id));
+  }, [store.data, filter, me, today]);
+
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, me, user, users, source, save: store.save, refreshing: store.refreshing,
     lastLoadedAt: store.lastLoadedAt, refresh, dismissError: store.dismissError, diagnostics: store.diagnostics,
@@ -278,7 +291,7 @@ export function App({ source }: { source: Source }) {
     : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
         .filter(Boolean)
         .join(" · ");
-  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Settings), utilities. */
+  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Team | Settings), utilities. */
   const header = (
     <header className="gp-header">
       {/* The brand is home: the roadmap. */}
@@ -289,16 +302,16 @@ export function App({ source }: { source: Source }) {
       {isDev && (
         <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
       )}
-      <TabList className="gp-nav" selectedValue={projectOpen ? "__project__" : section} aria-label="Sections"
+      <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
-          if (d.value === "portfolio" && role === "admin") guardedGo({ view: "portfolio", filter: f });
+          if (d.value === "team" && role === "admin") guardedGo({ view: "team", filter: f });
           else if (d.value === "settings" && role === "admin") guardedGo({ view: "settings" });
           else guardedGo({ view: "roadmap", filter: f });
         }}>
-        <Tab value="roadmap" className={projectOpen && section === "roadmap" ? "is-origin" : undefined}>Roadmap</Tab>
-        {role === "admin" && <Tab value="portfolio" className={projectOpen && section === "portfolio" ? "is-origin" : undefined}>Portfolio</Tab>}
-        {role === "admin" && <Tab value="settings" className={projectOpen && section === "settings" ? "is-origin" : undefined}>Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>}
+        <Tab value="roadmap">Roadmap</Tab>
+        {role === "admin" && <Tab value="team">Team</Tab>}
+        {role === "admin" && <Tab value="settings">Settings{dataHealthCount > 0 && <span className="gp-tabcount is-due">{dataHealthCount}</span>}</Tab>}
       </TabList>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
@@ -338,31 +351,28 @@ export function App({ source }: { source: Source }) {
   }
   if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
 
+  const roadmapActive = role !== "admin" || route.view === "roadmap";
+
   return (
     <div className="gp-app">
       {header}
       <Toaster toasterId={toasterId} position="bottom-end" />
-      {/* The roadmap stays mounted so its scroll, zoom and expansion survive a trip to a project. */}
-      {/* One main landmark around whichever screen is showing, so a screen reader can jump past the header. */}
-      <main className="gp-body">
-        <RoadmapScreen ctx={ctx} route={route} active={(role !== "admin" || route.view === "roadmap") && !projectOpen} />
-        {role === "admin" && route.view === "portfolio" && !projectOpen && <PortfolioScreen ctx={ctx} />}
-        {role === "admin" && route.view === "settings" && !projectOpen && <SetupScreen ctx={ctx} />}
-        {projectOpen && (
-          <ErrorBoundary scope="app" resetKey={`project:${projectOpen.id}`} recoverLabel="Back to roadmap" onRecover={() => open(undefined)}>
-            <ProjectWorkspace key={projectOpen.id} ctx={ctx} id={projectOpen.id} tab={projectOpen.tab ?? "overview"} item={projectOpen.item}
-              from={role === "admin" ? route.view : "roadmap"}
-              onBack={() => open(undefined)} />
+      <div className="gp-shell-split">
+        <main className="gp-body">
+          <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
+            railOpen={!!railRecord} workOpen={workOpen} onToggleWork={toggleWork} />
+          {role === "admin" && route.view === "team" && <TeamScreen ctx={ctx} />}
+          {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
+        </main>
+        {railRecord ? (
+          <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
+            <OpenRecord key={`${railRecord.type}:${railRecord.id}`} ctx={ctx} open={railRecord} onClose={closeInspector}
+              fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
           </ErrorBoundary>
-        )}
-      </main>
-      {/* Sub-project records (Gate, Phase, Gallery, Spending request, RAID item) open in a right-side Inspector drawer
-          over whichever screen or Project workspace is currently showing. */}
-      {inspectorOpen && (
-        <ErrorBoundary scope="modal" resetKey={`${inspectorOpen.type}:${inspectorOpen.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
-          <OpenRecord ctx={ctx} open={inspectorOpen} trail={trail} />
-        </ErrorBoundary>
-      )}
+        ) : roadmapActive && workOpen ? (
+          <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
+        ) : null}
+      </div>
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />

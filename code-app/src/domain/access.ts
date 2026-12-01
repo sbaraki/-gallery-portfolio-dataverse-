@@ -105,17 +105,45 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
   return !other && projects.size > 0 && [...projects].every((p) => canWorkOn(role, data, p, me));
 }
 
-/** Assign someone from the directory to a project (an admin's act). One row per person per project. */
+/** Canonical museum exhibition team roles offered when staffing a project (free-text/other roles are also accepted). */
+export const MUSEUM_ROLES: readonly string[] = [
+  "Project Manager",
+  "Lead Curator",
+  "Curator",
+  "Exhibit Designer",
+  "Graphic Designer",
+  "Conservator",
+  "Preparator",
+  "Registrar",
+  "Educator / Interpreter",
+  "AV & Media",
+  "Fabrication / Production",
+  "Operations"
+];
+
+/** Assign someone from the directory to a project (an admin's act), optionally with their exhibition role. One row per person per project. */
 export function assignPerson(data: Pick<Portfolio, "projectMembers" | "projects">, projectId: string, user: User | undefined,
-  newId: () => string): Outcome {
+  newId: () => string, role?: string): Outcome {
   if (!user) return { ok: false, reason: "Pick a person." };
   if (!data.projects.some((p) => p.id === projectId)) return { ok: false, reason: "That project no longer exists." };
   const dup = data.projectMembers.find((m) => m.projectId === projectId && (same(m.userId, user.id) || (!m.userId && same(m.name, user.name))));
   if (dup) return { ok: false, reason: `${user.name} is already on this project.` };
+  const cleanRole = role?.trim() || undefined;
   return {
     ok: true, patches: [],
-    creates: [{ collection: "projectMembers", record: { id: newId(), projectId, userId: user.id, name: user.name } }],
-    summary: [`${user.name} added to the team.`]
+    creates: [{ collection: "projectMembers", record: { id: newId(), projectId, userId: user.id, name: user.name, ...(cleanRole ? { role: cleanRole } : {}) } }],
+    summary: [cleanRole ? `${user.name} added as ${cleanRole}.` : `${user.name} added to the team.`]
+  };
+}
+
+/** Update a project team member's exhibition role (or clear it). */
+export function updateMemberRole(m: ProjectMember, role: string | undefined): Changes {
+  const clean = role?.trim() || undefined;
+  return {
+    ok: true,
+    patches: [{ collection: "projectMembers", id: m.id, set: { role: clean ?? null }, prev: { role: m.role } }],
+    creates: [],
+    summary: [clean ? `${m.name} set as ${clean}.` : `${m.name}'s role cleared.`]
   };
 }
 

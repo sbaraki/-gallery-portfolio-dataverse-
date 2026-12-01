@@ -1,6 +1,4 @@
-/** Settings → Assignment emails: the app's own address (its Play link), so the "you've been assigned" email's
- *  button opens the item in the app (domain/assignmentMail.ts). DEV and PROD have different addresses, so it's
- *  a setting, set once per environment. Without it, the email still sends — it just has no button. */
+/** Settings → Configuration → App link for assignment emails. */
 import { Button, Field, Input } from "@fluentui/react-components";
 import { useEffect, useState } from "react";
 import { saveSetting, SETTING, settingOf } from "../domain/emailApproval.ts";
@@ -15,31 +13,51 @@ export function NotificationSettings({ ctx }: { ctx: Ctx }) {
     const out = saveSetting(ctx.data.settings, SETTING.appUrl, url, () => tempId("setting"));
     if (!out.ok) { setError(out.reason); return; }
     setError(undefined);
-    if (out.patches.length || out.creates.length) ctx.apply(url ? "App address for assignment emails" : "No app address for assignment emails", out, "admin");
+    if (out.patches.length || out.creates.length) ctx.apply(url ? "App link saved" : "App link removed", out, "admin");
   };
+
   return (
-    <section className="gp-panel" aria-labelledby="assignment-emails">
-      <header><h2 id="assignment-emails">Assignment emails</h2></header>
-      {!admin ? (
-          <p className="gp-settings-line"><span className="gp-muted">The app's address</span> {saved || "Not set — assignment emails have no button"}</p>
+    <div className="gp-cfg-row">
+      <div className="gp-cfg-info">
+        <div className="gp-cfg-label">App link</div>
+      </div>
+      <div className="gp-cfg-control">
+        {!admin ? (
+          <span className="gp-cfg-roval">{saved || "Not set"}</span>
         ) : (
           <AppAddress saved={saved} error={error} onSave={store} />
         )}
-    </section>
+      </div>
+    </div>
   );
 }
 
-/** The app's Play address, typed (it differs per environment; `pa app push` prints it). */
+/** App web address input with optional one-click fill when running on a hosted HTTPS URL. */
 function AppAddress({ saved, error, onSave }: { saved: string; error?: string; onSave(url: string): void }) {
   const [value, setValue] = useState(saved);
   useEffect(() => setValue(saved), [saved]);
+  const hostedUrl = typeof window !== "undefined"
+    && window.location.protocol === "https:"
+    && !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname)
+    ? `${window.location.origin}${window.location.pathname}`
+    : undefined;
+  const canUseCurrent = !!hostedUrl && hostedUrl !== saved;
+
   return (
-    <form className="gp-settings-row" onSubmit={(e) => { e.preventDefault(); if (value.trim() !== saved) onSave(value); }}>
-      <Field label="The app's address" validationState={error ? "error" : undefined} validationMessage={error}>
-        <Input type="url" placeholder="https://apps.powerapps.com/play/e/…" value={value} onChange={(_, d) => setValue(d.value)} />
+    <form className="gp-settings-form" onSubmit={(e) => { e.preventDefault(); if (value.trim() !== saved) onSave(value); }}>
+      <Field validationState={error ? "error" : undefined} validationMessage={error}>
+        <div className="gp-settings-ctrl">
+          <Input type="url" aria-label="App link" placeholder="https://apps.powerapps.com/play/e/…"
+            value={value} onChange={(_, d) => setValue(d.value)} />
+          <Button appearance="primary" type="submit" disabled={value.trim() === saved}>Save</Button>
+          {saved && <Button appearance="subtle" onClick={() => onSave("")}>Clear</Button>}
+        </div>
       </Field>
-      <Button appearance="primary" type="submit" disabled={value.trim() === saved}>Save</Button>
-      {saved && <Button appearance="subtle" onClick={() => onSave("")}>Remove</Button>}
+      {canUseCurrent && (
+        <Button size="small" appearance="transparent" className="gp-cfg-useurl" onClick={() => setValue(hostedUrl!)}>
+          Use current URL
+        </Button>
+      )}
     </form>
   );
 }

@@ -85,7 +85,7 @@ test("every row carries its change stamp; assignments keep their user even thoug
   assert.equal(data.versions.locations?.l1, "2026-11-20T10:00:00Z");
   assert.equal(data.versions.galleries?.g1, "2026-11-20T10:01:00Z");
   assert.equal(data.projects[0].budget, 1250.5, "money keeps its cents");
-  assert.deepEqual(data.projectMembers, [{ id: "m1", name: "Avery Chen", projectId: "p1", userId: "u-1" }]);
+  assert.deepEqual(data.projectMembers, [{ id: "m1", name: "Avery Chen", role: undefined, projectId: "p1", userId: "u-1" }]);
   assert.equal(data.dropped, 1, "the assignment on a missing project is an orphan");
   assert.ok(QUERIES.projectMembers.select.includes("_muse_userid_value"));
 });

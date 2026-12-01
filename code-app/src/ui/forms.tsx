@@ -51,9 +51,9 @@ export function Choice({ label, value, options, onChange, required, order }: { l
   );
 }
 
-export function RaidForm({ item, projectId, projectName, users, me, onCancel, onSave, onOpenProject }: {
+export function RaidForm({ item, projectId, projectName, users, me, onCancel, onSave, onOpenProject, inline }: {
   item?: RaidItem; projectId: string; projectName?: string; today?: ISODay; users: User[]; me?: string;
-  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void;
+  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void; inline?: boolean;
 }) {
   const [name, setName] = useState(item?.name ?? "");
   const [type, setType] = useState<number>(item?.type ?? RaidType.Risk);
@@ -73,7 +73,7 @@ export function RaidForm({ item, projectId, projectName, users, me, onCancel, on
     [item, projectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
   return (
-    <FormModal title={item ? "Edit RAID item" : "New RAID item"}
+    <FormModal title={item ? "Edit RAID item" : "New RAID item"} inline={inline}
       kicker={projectName ? <>{projectName}{onOpenProject && <> · <button type="button" className="gp-link-btn" onClick={onOpenProject}>Open project</button></>}</> : undefined}
       onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{item ? "Save" : "Add"}</Button>}
@@ -103,11 +103,11 @@ export function RaidForm({ item, projectId, projectName, users, me, onCancel, on
 
 /** A spending request in the approval template's words and order: Title, Total cost, Payment method, Source of funds
  *  (optional, often known only after approval), Rationale, Owner, Category. Vendor is an optional extra after them. */
-export function ExpenseForm({ expense, projectId, today, remaining, users, me, meId, refFor, onCancel, onSave }: {
+export function ExpenseForm({ expense, projectId, today, remaining, users, me, meId, refFor, onCancel, onSave, inline }: {
   expense?: Expense; projectId: string; today: ISODay; remaining: number; users: User[]; me?: string; meId?: string;
   /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
   refFor?(fiscalYear: number): string;
-  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
+  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; inline?: boolean;
 }) {
   const [name, setName] = useState(expense?.name ?? "");
   const [amount, setAmount] = useState(expense?.amount ? String(expense.amount) : "");
@@ -138,7 +138,7 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   // A retired category stays visible on the request that already has it; new picks come from the current list.
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
   return (
-    <FormModal title={expense ? "Edit request" : "New request"} onCancel={onCancel} dirty={dirty} busy={saving}
+    <FormModal title={expense ? "Edit request" : "New request"} inline={inline} onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{expense ? "Save" : "Add request"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(expense ? "Request saved" : "Request added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
@@ -235,7 +235,7 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
               {eoMissing ? (
                 <MessageBar intent="warning">
                   <MessageBarBody>
-                    Set the executive officer's (EO) email address in Settings before drafting.{" "}
+                    Set the expenditure officer's (EO) email address in Settings before drafting.{" "}
                     {onOpenSettings && <button type="button" className="gp-link-btn" onClick={onOpenSettings}>Open Settings</button>}
                   </MessageBarBody>
                 </MessageBar>
@@ -251,7 +251,7 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
               <Field label="Note to the EO">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
-              <p className="gp-dialog-note">Downloads the draft — it opens in Outlook, addressed to the executive officer (EO). Check it and send it; the request then shows as With EO.</p>
+              <p className="gp-dialog-note">Downloads the draft — it opens in Outlook, addressed to the expenditure officer (EO). Check it and send it; the request then shows as With EO.</p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel} disabled={busy}>Cancel</Button>
@@ -395,9 +395,9 @@ export function FiscalYearField({ value, today, onChange }: { value: number; tod
 
 /** Record or correct an expense against an approved request. The rules (domain/project.ts)
  * explain refusals; the commitment context is measured in the spending table. */
-export function ExpenseLineForm({ expense, line, today, committed, spent, users, me, onCancel, onSave }: {
+export function ExpenseLineForm({ expense, line, today, committed, spent, users, me, onCancel, onSave, inline }: {
   expense: Expense; line?: ExpenseLine; today: ISODay; committed: number; spent: number; users: User[]; me?: string;
-  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
+  onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; inline?: boolean;
 }) {
   const [name, setName] = useState(line?.name ?? "");
   const [amount, setAmount] = useState(line?.amount ? String(line.amount) : "");
@@ -423,28 +423,30 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
   const over = n > 0 && remaining > 0 && n > remaining;
   const pastCommitment = committed > 0 && otherSpent + n > committed;
   return (
-    <FormModal title={line ? "Edit expense" : "New expense"} onCancel={onCancel} dirty={dirty} busy={saving}
+    <FormModal title={line ? "Edit expense" : "New expense"} inline={inline} onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{line ? "Save" : "Add expense"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(line ? "Expense updated" : "Expense added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
       <p className="gp-dialog-sub">{expense.name} · {money(spent, true)} of {money(committed, true)} spent</p>
       <Field label="Description" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-      <div className="gp-three">
+      <div className="gp-two">
         <Field label="Amount" required
           validationState={(over || pastCommitment) && !saving ? "warning" : undefined}
           validationMessage={saving ? undefined : over && remaining > 0 ? `Only ${money(remaining, true)} unspent` : pastCommitment ? "Over the approved amount" : undefined}>
           <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
         </Field>
         <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
-        <FiscalYearField value={fy} today={today} onChange={setFy} />
       </div>
       <div className="gp-two">
+        <FiscalYearField value={fy} today={today} onChange={setFy} />
         <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
+      </div>
+      <div className="gp-two">
         <Field label={<Tooltip relationship="description" content="The supplier's purchase order (PO) or invoice number"><span tabIndex={0}>Invoice / PO</span></Tooltip>}>
           <Input value={reference} onChange={(_, d) => setReference(d.value)} />
         </Field>
+        <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       </div>
-      <AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Recorded by" />
       <Field label="Notes"><Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={2} resize="vertical" /></Field>
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}

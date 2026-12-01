@@ -505,8 +505,8 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </div>
             {gap.days > 0 && (
               <div className={"gp-run-gap" + (gap.preview ? " is-preview" : "")} data-glide={"gap:" + project.id} style={{ left: x1, width: Math.max(6, gx2 - x1) }}
-                title={`Ready ${fmtDay(gap.ready!)}: ${gap.days} ${gap.days === 1 ? "day" : "days"} after opening`}>
-                <span className="gp-run-gap-label">{gap.preview ? "Projected ready " : "Ready "}{fmtDay(gap.ready!, true)} · {gap.days} {gap.days === 1 ? "day" : "days"} late</span>
+                title={`${gap.days} ${gap.days === 1 ? "day" : "days"} after opening`}>
+                <span className="gp-run-gap-label">{gap.days} {gap.days === 1 ? "day" : "days"} late</span>
               </div>
             )}
           </div>

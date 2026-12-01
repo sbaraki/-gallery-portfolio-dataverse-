@@ -3,7 +3,7 @@ import {
   Button, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add20Regular, ArrowUndo20Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options20Regular, Person16Regular, QuestionCircle20Regular, ZoomIn20Regular, ZoomOut20Regular
+  Add16Regular, ArrowUndo16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options16Regular, Person16Regular, QuestionCircle16Regular, ZoomIn16Regular, ZoomOut16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -22,10 +22,12 @@ import { scrollBehavior } from "./keys.ts";
 import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
-import { MyWorkSidebar, useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
+import { useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
-export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; active: boolean }) {
+export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggleWork }: {
+  ctx: Ctx; route: Route; active: boolean; railOpen?: boolean; workOpen: boolean; onToggleWork(next: boolean): void;
+}) {
   const { data, today } = ctx;
   const [zoom, setZoom] = useState<Zoom>(initialZoom);
   const changeZoom = useCallback((z: Zoom) => { setZoom(z); rememberZoom(z); }, []);
@@ -52,16 +54,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   // Under 900px (a tablet held upright, a phone) New project is its icon, so the toolbar keeps to one line.
   const compact = !useWide(900);
   const canEdit = ctx.can("admin");
-  const routeWork = route.view === "roadmap" && !!route.work;
-  const [workOpen, setWorkOpen] = useState(() => routeWork || initialWorkOpen(ctx.role));
-  useEffect(() => {
-    setWorkOpen(routeWork || initialWorkOpen(ctx.role));
-  }, [ctx.role, routeWork]);
-  const toggleWork = useCallback((next: boolean) => {
-    setWorkOpen(next);
-    rememberWorkOpen(ctx.role, next);
-    if (!next && route.view === "roadmap" && route.work) ctx.go({ ...route, work: undefined });
-  }, [ctx, route]);
+  const toggleWork = onToggleWork;
   const myWork = useMyAssignments(ctx);
   const memberAutoFiltered = useRef(false);
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
@@ -219,16 +212,21 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
     el.scrollLeft = Math.max(0, Math.round(next.x(centre) - half));
   }, [model.scale]);
 
-  // What the timeline highlights: the record open over it, or what "Locate on roadmap" pointed at (until the next click).
+  // What the timeline highlights: the record open in the docked rail, or what "Locate on roadmap" pointed at.
   const insp = route.view === "roadmap" ? inspectorOfRoute(route) : undefined;
   const opened: Selection = useMemo(() => {
-    if (!insp) return undefined;
-    if (insp.type === "gate" || insp.type === "phase" || insp.type === "gallery") return { type: insp.type, id: insp.id };
-    const projectId = insp.type === "request"
-      ? data.expenses.find((e) => e.id === insp.id)?.projectId
-      : data.raidItems.find((r) => r.id === insp.id)?.projectId;
-    return projectId ? { type: "project", id: projectId } : undefined;
-  }, [insp, data.expenses, data.raidItems]);
+    if (insp) {
+      if (insp.type === "gate" || insp.type === "phase" || insp.type === "gallery") return { type: insp.type, id: insp.id };
+      const projectId = insp.type === "request"
+        ? data.expenses.find((e) => e.id === insp.id)?.projectId
+        : data.raidItems.find((r) => r.id === insp.id)?.projectId;
+      return projectId ? { type: "project", id: projectId } : undefined;
+    }
+    if (route.view === "roadmap" && route.select?.type === "project") {
+      return { type: "project", id: route.select.id };
+    }
+    return undefined;
+  }, [insp, route, data.expenses, data.raidItems]);
   const [spot, setSpot] = useState<Selection>();
   useEffect(() => {
     if (!ctx.spot) return;
@@ -279,13 +277,23 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
   const showSaveChip = ctx.save.kind === "saving" || ctx.save.kind === "error" || savedShown;
 
 
-  /* Dedicated Roadmap command bar: Filters on the left, time/view & edit controls on the right. */
+  const workPressed = workOpen && !railOpen;
+  const workCount = myWork.counts.todo + adminQueue.total;
+
+  /* Dedicated Roadmap command bar: Filters & quiet New project on the left; timeline controls in the middle-right; My Work anchored at the far right beside its sidebar. */
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
-          <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} compact />
-          <span className="gp-spacer" />
-          {!canEdit && (
+          <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} ariaLabel="Filter roadmap" />
+          {canEdit ? (
+            <>
+              <span className="gp-filter-sep" aria-hidden="true" />
+              {compact
+                ? <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} aria-label="New project" onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
+                : <Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
+            </>
+          ) : (
             <span className="gp-readonly-group">
+              <span className="gp-filter-sep" aria-hidden="true" />
               {/* The member chip toggles the member's own projects right on the roadmap. */}
               {myCount > 0 ? (
                 <Tooltip content="Filter the roadmap to your assigned projects (where you can edit RAID, spending, and milestones)" relationship="description">
@@ -302,35 +310,42 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               )}
             </span>
           )}
-          {/* View: where the timeline looks (Today, zoom) in one framed control, then the quieter view popover. */}
+          <span className="gp-spacer" />
+          {/* Quiet save status and Undo appear only when relevant. */}
+          {(showSaveChip || ctx.canUndo) && (
+            <div className="gp-toolgroup" role="group" aria-label="History">
+              {showSaveChip && (
+                <span className={"gp-savechip" + (ctx.save.kind === "error" ? " is-bad" : "")} aria-hidden="true">
+                  {ctx.save.kind === "saving" && <Spinner size="tiny" />}
+                  {saveText(ctx.save)}
+                </span>
+              )}
+              {ctx.canUndo && (
+                <Tooltip content={`Undo ${ctx.undoLabel ?? ""} · Ctrl/⌘ Z`} relationship="label">
+                  <Button appearance="subtle" size="small" icon={<ArrowUndo16Regular />} aria-label="Undo" onClick={ctx.undo} />
+                </Tooltip>
+              )}
+            </div>
+          )}
+          {/* View: where the timeline looks (Today, zoom) in one framed control, then View and Legend/Shortcuts. */}
           <div className="gp-toolgroup" role="group" aria-label="View">
-            <Tooltip content={workOpen ? (canEdit ? "Hide My Work & Queue sidebar" : "Hide My Work sidebar") : (canEdit ? "Show My Work & Queue sidebar" : "Show My Work sidebar")} relationship="description">
-              <Button appearance={workOpen ? "primary" : "subtle"} size="small" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
-                aria-pressed={workOpen} onClick={() => toggleWork(!workOpen)}>
-                My Work{(myWork.counts.todo + adminQueue.total) > 0 && (
-                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 ? " is-bad" : "")}>
-                    {myWork.counts.todo + adminQueue.total}
-                  </span>
-                )}
-              </Button>
-            </Tooltip>
             <div className="gp-timenav" role="group" aria-label="Time">
               <Button appearance="subtle" size="small" onClick={goToday}>Today</Button>
               <span className="gp-timenav-rule" aria-hidden="true" />
               <Tooltip content="Zoom out" relationship="label">
-                <Button appearance="subtle" size="small" icon={<ZoomOut20Regular />} disabled={ZOOMS.indexOf(zoom) === ZOOMS.length - 1}
+                <Button appearance="subtle" size="small" icon={<ZoomOut16Regular />} disabled={ZOOMS.indexOf(zoom) === ZOOMS.length - 1}
                   onClick={() => changeZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])} />
               </Tooltip>
               <span className="gp-timenav-word" aria-live="polite">{ZOOM_LABEL[zoom]}</span>
               <Tooltip content="Zoom in" relationship="label">
-                <Button appearance="subtle" size="small" icon={<ZoomIn20Regular />} disabled={ZOOMS.indexOf(zoom) === 0}
+                <Button appearance="subtle" size="small" icon={<ZoomIn16Regular />} disabled={ZOOMS.indexOf(zoom) === 0}
                   onClick={() => changeZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
               </Tooltip>
             </div>
             {/* View popover: display preferences and expansion in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "timeline" ? " has-custom" : "")} icon={<Options20Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "timeline" ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -359,7 +374,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             {/* The "?" keeps the visual key and the keyboard nearby without weighing the View menu down. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" icon={<QuestionCircle20Regular />} aria-label="Legend and shortcuts" />
+                <Button appearance="subtle" size="small" icon={<QuestionCircle16Regular />} aria-label="Legend and shortcuts" />
               </PopoverTrigger>
               <PopoverSurface className="gp-viewpop" aria-label="Legend and shortcuts">
                 <div className="gp-viewpop-sec gp-viewpop-legend">
@@ -371,7 +386,7 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
                   <dl className="gp-keys">
                     <div><dt><kbd>T</kbd></dt><dd>Jump to today</dd></div>
                     <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom timeline</dd></div>
-                    <div><dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Prev / next project (while a project is open)</dd></div>
+                    <div><dt><kbd>Esc</kbd></dt><dd>Close inspector</dd></div>
                     <div><dt><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>[</kbd> <kbd>]</kbd></dt><dd>Nudge a focused bar by a workday; brackets resize its end (Shift: a week)</dd></div>
                     <div><dt><kbd>Ctrl/⌘ Z</kbd></dt><dd>Undo last change</dd></div>
                   </dl>
@@ -379,22 +394,18 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
               </PopoverSurface>
             </Popover>
           </div>
-          {/* Edit: changes to the plan. The save status sits beside them as quiet furniture; Undo appears only when there is something to undo. */}
-          <div className="gp-toolgroup" role="group" aria-label="Edit">
-            {showSaveChip && (
-              <span className={"gp-savechip" + (ctx.save.kind === "error" ? " is-bad" : "")} aria-hidden="true">
-                {ctx.save.kind === "saving" && <Spinner size="tiny" />}
-                {saveText(ctx.save)}
-              </span>
-            )}
-            {ctx.canUndo && (
-              <Tooltip content={`Undo ${ctx.undoLabel ?? ""} · Ctrl/⌘ Z`} relationship="label">
-                <Button appearance="subtle" size="small" icon={<ArrowUndo20Regular />} onClick={ctx.undo} />
-              </Tooltip>
-            )}
-            {canEdit && (compact
-              ? <Tooltip content="New project" relationship="label"><Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
-              : <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>)}
+          {/* Sidebar toggle: anchored at the far right, directly above the docked My Work sidebar. */}
+          <div className="gp-toolgroup" role="group" aria-label="Sidebar">
+            <Tooltip content={workPressed ? (canEdit ? "Hide My Work & Queue sidebar" : "Hide My Work sidebar") : (canEdit ? "Show My Work & Queue sidebar" : "Show My Work sidebar")} relationship="description">
+              <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
+                aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>
+                My Work{workCount > 0 && (
+                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 ? " is-bad" : "")}>
+                    {workCount}
+                  </span>
+                )}
+              </Button>
+            </Tooltip>
           </div>
         </div>
   );
@@ -416,14 +427,13 @@ export function RoadmapScreen({ ctx, route, active }: { ctx: Ctx; route: Route; 
             <div className="gp-empty-state" role="status">
               <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
               {isFiltered(filter) && <Button size="small" onClick={() => setFilter({})}>Clear filters</Button>}
-              {canEdit && <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
+              {canEdit && <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
             collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
-        {workOpen && <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />}
       </div>
     </div>
   );
@@ -502,19 +512,4 @@ function initialSort(): SortOrder {
 }
 function rememberSort(sort: SortOrder) {
   try { if (sort === "opening") localStorage.setItem(SORT_ORDER_KEY, sort); else localStorage.removeItem(SORT_ORDER_KEY); } catch { /* not remembered */ }
-}
-
-/* My Work sidebar: open by default for members, closed by default for admins; remembered per role. */
-function initialWorkOpen(role: Ctx["role"]): boolean {
-  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
-  try {
-    const v = localStorage.getItem(key);
-    if (v === "open") return true;
-    if (v === "closed") return false;
-  } catch { /* storage blocked */ }
-  return role === "member";
-}
-function rememberWorkOpen(role: Ctx["role"], open: boolean) {
-  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
-  try { localStorage.setItem(key, open ? "open" : "closed"); } catch { /* not remembered */ }
 }

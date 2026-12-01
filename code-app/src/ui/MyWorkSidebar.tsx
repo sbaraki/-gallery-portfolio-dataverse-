@@ -4,7 +4,7 @@
  *  "Locate on roadmap" scrolls to and highlights its row on the chart. */
 import { Button, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import {
-  ArrowRight12Regular, CheckmarkCircle16Regular, ClipboardTaskListLtrRegular, Dismiss20Regular,
+  ArrowRight12Regular, CheckmarkCircle16Regular, ClipboardTaskListLtrRegular,
   Flag16Regular, Location16Regular, Money16Regular, Warning16Filled, Warning16Regular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
@@ -24,9 +24,25 @@ import type { Expense, RaidItem } from "../domain/types.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { GateMark } from "./GateMark.tsx";
+import { InspectorDrawer } from "./Modal.tsx";
 import { myName } from "./Requirements.tsx";
 import { assignmentInspector, inspectorOfRoute, type InspectorOpen } from "./route.ts";
 import { DecisionDialogs, category } from "./SpendingTab.tsx";
+
+/* My Work rail: open by default for members, closed by default for admins; remembered per role. */
+export function initialWorkOpen(role: Ctx["role"]): boolean {
+  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
+  try {
+    const v = localStorage.getItem(key);
+    if (v === "open") return true;
+    if (v === "closed") return false;
+  } catch { /* storage blocked */ }
+  return role === "member";
+}
+export function rememberWorkOpen(role: Ctx["role"], open: boolean) {
+  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
+  try { localStorage.setItem(key, open ? "open" : "closed"); } catch { /* not remembered */ }
+}
 
 type WorkTab = "todo" | "review" | "done";
 type SidebarMode = "work" | "queue";
@@ -118,69 +134,57 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     ctx.showOnRoadmap(t.type === "project" ? { type: "project", id: t.id } : { type: t.type, id: t.id });
   };
 
+  const crumb = isAdmin ? (
+    <div className="gp-seg gp-mywork-modes" role="group" aria-label="Sidebar mode">
+      <button type="button" className="gp-seg-btn" aria-pressed={activeMode === "work"} onClick={() => setMode("work")}>
+        My Work{counts.todo > 0 && <span className={"gp-tabcount" + (counts.overdue > 0 ? " is-bad" : " is-due")}>{counts.todo}</span>}
+      </button>
+      <button type="button" className="gp-seg-btn" aria-pressed={activeMode === "queue"} onClick={() => setMode("queue")}>
+        Queue{queue.total > 0 && <span className={"gp-tabcount" + (queue.raids.length > 0 ? " is-bad" : " is-due")}>{queue.total}</span>}
+      </button>
+    </div>
+  ) : (
+    <div className="gp-mywork-titlewrap">
+      <h2 className="gp-mywork-title">My Work</h2>
+      {counts.todo > 0 && (
+        <span className={"gp-tabcount" + (counts.overdue > 0 ? " is-bad" : " is-due")} aria-label={`${counts.todo} open`}>
+          {counts.todo}
+        </span>
+      )}
+    </div>
+  );
+
+  const subtitle = activeMode === "work" && me ? (
+    <>
+      <span>{me}</span>
+      {counts.overdue > 0 && <span className="gp-mywork-overdue"> · {counts.overdue} overdue</span>}
+    </>
+  ) : undefined;
+
+  const tabs = activeMode === "work" ? (
+    <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as WorkTab)} aria-label="My Work status">
+      <Tab value="todo">To do{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}</Tab>
+      <Tab value="review">Waiting{counts.review > 0 && <span className="gp-tabcount">{counts.review}</span>}</Tab>
+      <Tab value="done">Done{counts.done > 0 && <span className="gp-tabcount">{counts.done}</span>}</Tab>
+    </TabList>
+  ) : (
+    <TabList size="small" selectedValue={queueTab} onTabSelect={(_, d) => setQueueTab(d.value as QueueTab)} aria-label="Admin queue">
+      <Tab value="approvals">Approvals{queue.approvals.length > 0 && <span className="gp-tabcount is-due">{queue.approvals.length}</span>}</Tab>
+      <Tab value="raid">RAID alerts{queue.raids.length > 0 && <span className="gp-tabcount is-bad">{queue.raids.length}</span>}</Tab>
+    </TabList>
+  );
+
   return (
     <>
-      <aside className="gp-mywork" aria-label={activeMode === "queue" ? "Admin Queue" : "My Work"}>
-        <div className="gp-mywork-head">
-          <div className="gp-mywork-titlebar">
-            {isAdmin ? (
-              <div className="gp-seg gp-mywork-modes" role="group" aria-label="Sidebar mode">
-                <button type="button" className="gp-seg-btn" aria-pressed={activeMode === "work"} onClick={() => setMode("work")}>
-                  My Work{counts.todo > 0 && <span className={"gp-tabcount" + (counts.overdue > 0 ? " is-bad" : " is-due")}>{counts.todo}</span>}
-                </button>
-                <button type="button" className="gp-seg-btn" aria-pressed={activeMode === "queue"} onClick={() => setMode("queue")}>
-                  Queue{queue.total > 0 && <span className={"gp-tabcount" + (queue.raids.length > 0 ? " is-bad" : " is-due")}>{queue.total}</span>}
-                </button>
-              </div>
-            ) : (
-              <div className="gp-mywork-titlewrap">
-                <h2 className="gp-mywork-title">My Work</h2>
-                {counts.todo > 0 && (
-                  <span className={"gp-tabcount" + (counts.overdue > 0 ? " is-bad" : " is-due")} aria-label={`${counts.todo} open`}>
-                    {counts.todo}
-                  </span>
-                )}
-              </div>
-            )}
-            <Tooltip content="Hide sidebar" relationship="label">
-              <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Hide sidebar" onClick={onClose} />
-            </Tooltip>
-          </div>
-
-          {activeMode === "work" ? (
-            <>
-              {me && (
-                <div className="gp-mywork-sub">
-                  <span>{me}</span>
-                  {counts.overdue > 0 && (
-                    <span className="gp-mywork-overdue">· {counts.overdue} overdue</span>
-                  )}
-                </div>
-              )}
-              <TabList className="gp-mywork-tabs" size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as WorkTab)} aria-label="My Work status">
-                <Tab value="todo">
-                  To do{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}
-                </Tab>
-                <Tab value="review">
-                  Waiting{counts.review > 0 && <span className="gp-tabcount">{counts.review}</span>}
-                </Tab>
-                <Tab value="done">
-                  Done{counts.done > 0 && <span className="gp-tabcount">{counts.done}</span>}
-                </Tab>
-              </TabList>
-            </>
-          ) : (
-            <TabList className="gp-mywork-tabs" size="small" selectedValue={queueTab} onTabSelect={(_, d) => setQueueTab(d.value as QueueTab)} aria-label="Admin queue">
-              <Tab value="approvals">
-                Approvals{queue.approvals.length > 0 && <span className="gp-tabcount is-due">{queue.approvals.length}</span>}
-              </Tab>
-              <Tab value="raid">
-                RAID alerts{queue.raids.length > 0 && <span className="gp-tabcount is-bad">{queue.raids.length}</span>}
-              </Tab>
-            </TabList>
-          )}
-        </div>
-
+      <InspectorDrawer
+        crumb={crumb}
+        subtitle={subtitle}
+        tabs={tabs}
+        className="is-mywork"
+        ariaLabel={activeMode === "queue" ? "Admin Queue" : "My Work"}
+        recordKey={`mywork:${activeMode}:${tab}:${queueTab}`}
+        onClose={onClose}
+      >
         <div className="gp-mywork-body">
           {activeMode === "work" ? (
             !me ? (
@@ -374,7 +378,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             </ul>
           )}
         </div>
-      </aside>
+      </InspectorDrawer>
 
       {deciding && activeView && (
         <DecisionDialogs ctx={ctx} view={activeView} d={deciding} budget={activeView.budget} onClose={() => setDeciding(undefined)} />

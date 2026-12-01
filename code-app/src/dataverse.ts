@@ -160,10 +160,11 @@ export const TABLES: Record<Collection, TableSpec> = {
     fields: { type: ["muse_keydatetype", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"] } },
   templates: { entity: "muse_plantemplate", set: "muse_plantemplates", order: ["muse_name asc"], unnamed: "(unnamed template)",
     fields: { body: ["muse_definition", "text"] } },
-  /** Who is assigned to which project: members edit only their projects' work. */
+  /** Who is assigned to which project (and in what exhibition role): members edit only their projects' work. */
   projectMembers: { entity: "muse_projectmember", set: "muse_projectmembers", order: ["muse_name asc"], unnamed: "(unnamed person)",
-    fields: {},
-    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], userId: ["muse_UserId", null, "keep"] } },
+    fields: { role: ["muse_role", "text"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"], userId: ["muse_UserId", null, "keep"] },
+    optional: ["role"] },
   /** App settings by key (muse_name), e.g. the EO's address for spending approvals (domain/emailApproval.ts). */
   settings: { entity: "muse_setting", set: "muse_settings", order: ["muse_name asc"], unnamed: "(unnamed setting)",
     fields: { value: ["muse_value", "text"] } }
