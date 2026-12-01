@@ -133,9 +133,10 @@ async function main() {
     await page.locator("header .gp-nav [role=tab]", { hasText: "Settings" }).click();
     await page.waitForURL(/#\/settings/, { timeout: 10000 });
     await page.getByRole("heading", { name: "Settings" }).waitFor({ state: "visible", timeout: 10000 });
-    for (const tab of ["Sites & galleries", "Templates", "Key dates", "Archive", "Configuration"]) {
+    for (const tab of ["Sites & galleries", "Templates", "Key dates", "Archive"]) {
       check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings: ${tab} tab`);
     }
+    check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
     await shot(page, "settings-1440");
 
     // 5. Member role boundaries (?role=member): stays on Roadmap, hides Team & Settings, scope pill, New project hidden, assigned vs unassigned RAID editing.

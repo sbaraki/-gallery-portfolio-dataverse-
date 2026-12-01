@@ -31,9 +31,20 @@ const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week
 type SettingsTab = "places" | "keydates" | "templates" | "archive" | "system";
 type Confirm = { title: string; body?: string; action: string; run(): void };
 
+const CUSTOMIZER_EMAIL = "spencer.baraki@gov.ab.ca";
+const CUSTOMIZER_NAME = "spencer baraki";
+function isCustomizer(ctx: Pick<Ctx, "user" | "me" | "users">): boolean {
+  const meEmail = ctx.me?.id ? ctx.users.find((u) => u.id === ctx.me?.id)?.email : undefined;
+  return [ctx.user, ctx.me?.name, meEmail].some((v) => {
+    const s = v?.trim().toLowerCase();
+    return s === CUSTOMIZER_EMAIL || s === CUSTOMIZER_NAME;
+  });
+}
+
 export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const { data, today } = ctx;
   const admin = ctx.can("admin");
+  const customizer = admin && isCustomizer(ctx);
   const [tab, setTab] = useState<SettingsTab>("places");
   const [loc, setLoc] = useState<Location | "new">();
   const [confirm, setConfirm] = useState<Confirm>();
@@ -79,7 +90,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
             <Tab value="keydates">Key dates</Tab>
             <Tab value="templates">Templates</Tab>
             <Tab value="archive">Archive</Tab>
-            <Tab value="system">Configuration</Tab>
+            {customizer && <Tab value="system">Configuration</Tab>}
           </TabList>
         </div>
       </div>
@@ -185,7 +196,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         <ArchiveSection ctx={ctx} admin={admin} />
       )}
 
-      {tab === "system" && (
+      {tab === "system" && customizer && (
         <div className="gp-config-stack">
           <section className="gp-panel gp-panel-flush" aria-labelledby="cfg-email-heading">
             <div className="gp-tabletools">
