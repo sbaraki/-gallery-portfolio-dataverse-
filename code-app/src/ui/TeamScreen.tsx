@@ -135,7 +135,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [data.projectMembers, activeProjectById]);
 
-  const { people, maxLoad, totalOpen, totalOverdue } = useMemo(() => {
+  const { people, maxLoad } = useMemo(() => {
     const map = new Map<string, PersonRow>();
     const ensure = (name: string): PersonRow => {
       const k = name.trim().toLowerCase();
@@ -165,9 +165,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
       row.staffing.push({ member: m, project: pr, role: m.role?.trim() || undefined });
     }
 
-    let openTotal = 0;
-    let overdueTotal = 0;
-
     for (const a of allWork) {
       if (a.approver || a.kind === "gate") continue;
       if (a.state === "done") continue;
@@ -179,11 +176,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
       } else {
         target.openItems.push(a);
         target.counts[a.kind]++;
-        openTotal++;
-        if (a.overdue) {
-          target.overdue++;
-          overdueTotal++;
-        }
+        if (a.overdue) target.overdue++;
       }
     }
 
@@ -206,30 +199,9 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
 
     return {
       people: list,
-      maxLoad: peak,
-      totalOpen: openTotal,
-      totalOverdue: overdueTotal
+      maxLoad: peak
     };
   }, [data.projectMembers, activeProjectById, allWork, userByName]);
-
-  const keyRoleStats = useMemo(() => {
-    let filledSlots = 0;
-    let fullyStaffed = 0;
-    const totalSlots = activeProjects.length * KEY_ROLES.length;
-    for (const pr of activeProjects) {
-      const roles = new Set(
-        data.projectMembers
-          .filter((m) => m.projectId === pr.id && m.role?.trim())
-          .map((m) => m.role!.trim().toLowerCase())
-      );
-      let hit = 0;
-      for (const kr of KEY_ROLES) {
-        if (roles.has(kr.role.toLowerCase())) { filledSlots++; hit++; }
-      }
-      if (hit === KEY_ROLES.length) fullyStaffed++;
-    }
-    return { filledSlots, totalSlots, fullyStaffed };
-  }, [activeProjects, data.projectMembers]);
 
   const filteredPeople = useMemo(() => {
     const matches = (r: PersonRow) => {
@@ -326,41 +298,11 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
       <div className="gp-page gp-page-wide">
         <SaveErrorBar ctx={ctx} />
 
-        {/* Quiet 3-stat capacity pulse */}
-        <section className="gp-team-stats" aria-label="Team workload summary">
-          <div className="gp-team-stat">
-            <span className="gp-team-stat-k">Active team</span>
-            <span className="gp-team-stat-v">{people.length}</span>
-            <span className="gp-team-stat-sub">across {activeProjects.length} active {activeProjects.length === 1 ? "exhibition" : "exhibitions"}</span>
-          </div>
-          <div className="gp-team-stat">
-            <span className="gp-team-stat-k">Open assigned work</span>
-            <span className={"gp-team-stat-v" + (totalOverdue > 0 ? " is-bad" : "")}>{totalOpen}</span>
-            <span className="gp-team-stat-sub">
-              {totalOverdue > 0 ? `${totalOverdue} overdue` : "Nothing overdue"}
-            </span>
-          </div>
-          <div className="gp-team-stat">
-            <span className="gp-team-stat-k">Key roles</span>
-            <span className="gp-team-stat-v">
-              {keyRoleStats.totalSlots > 0 ? `${keyRoleStats.filledSlots}/${keyRoleStats.totalSlots}` : "0"}
-            </span>
-            <span className="gp-team-stat-sub">
-              {activeProjects.length > 0
-                ? `${keyRoleStats.fullyStaffed} of ${activeProjects.length} ${activeProjects.length === 1 ? "exhibition" : "exhibitions"} with all 4 filled`
-                : "Curator · Exhibit · Graphic · Conservator"}
-            </span>
-          </div>
-        </section>
-
-        {/* 10-month delivery workload curve directly below KPIs */}
+        {/* 10-month delivery workload curve */}
         <section className="gp-panel gp-cap-panel" aria-label="Portfolio workload over time">
           <header className="gp-capacity-head">
             <div className="gp-cap-headtitle">
               <h2>Workload by month</h2>
-              <span className="gp-cap-tl-meta">
-                {timeline.totalInWindow} {timeline.totalInWindow === 1 ? "item" : "items"} in 10-mo window · peak {timeline.peak}/mo
-              </span>
             </div>
             <span className="gp-spacer" />
             <div className="gp-capacity-legend" aria-hidden="true">
@@ -424,8 +366,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
             <header className="gp-capacity-head">
               <h2>People &amp; roles</h2>
               <span className="gp-count">{filteredPeople.length}</span>
-              <span className="gp-spacer" />
-              <span className="gp-muted gp-small">Click a person to inspect their exhibitions and open items</span>
             </header>
 
             <div className="gp-cap-cols" aria-hidden="true">
@@ -864,9 +804,9 @@ function monotoneCubicSegments(pts: [number, number][], moveTo = true): string {
 function CapacityCurve({ months, peak }: { months: CapacityMonth[]; peak: number }) {
   const n = months.length;
   const W = 1000;
-  const H = 112;
-  const padTop = 24;
-  const padBot = 6;
+  const H = 168;
+  const padTop = 26;
+  const padBot = 8;
   const plotH = H - padTop - padBot;
   const xAt = (i: number) => ((i + 0.5) / n) * W;
   const yAt = (v: number) => H - padBot - (v / Math.max(1, peak)) * plotH;
