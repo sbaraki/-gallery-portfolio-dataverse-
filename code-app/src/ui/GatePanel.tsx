@@ -1,7 +1,7 @@
 /** Unified Stage inspector body (Phase + closing Gate in one calm, distilled view).
  *  Compact status strip, crisp 2–3 cell metadata bar, requirements, phase milestones, and decisions trail.
  *  Routine edits swap in-place inside the docked rail; Close gate stays a single-layer centered decision dialog. */
-import { Button } from "@fluentui/react-components";
+import { Button, Tooltip } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useEffect, useRef, useState } from "react";
 import { CommentTarget, DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
@@ -158,9 +158,17 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       {canEdit && (
         <div className="gp-panel-foot">
-          <Button appearance="primary" disabled={plan.locked} onClick={() => onDecide(plan, programme)}>
-            {a.open ? "Change decision" : "Close gate"}
-          </Button>
+          {plan.locked ? (
+            <Tooltip content={`Locked — waits on ${gateTitle(plan.waitsOn)}`} relationship="description">
+              <Button appearance="primary" disabledFocusable onClick={(e) => e.preventDefault()}>
+                {a.open ? "Change decision" : "Close gate"}
+              </Button>
+            </Tooltip>
+          ) : (
+            <Button appearance="primary" onClick={() => onDecide(plan, programme)}>
+              {a.open ? "Change decision" : "Close gate"}
+            </Button>
+          )}
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>
         </div>
       )}

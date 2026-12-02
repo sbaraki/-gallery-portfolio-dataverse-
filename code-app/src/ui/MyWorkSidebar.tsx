@@ -130,17 +130,11 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   };
 
   const todoTotal = counts.todo + queue.total;
-  const hasBad = counts.overdue > 0 || queue.raids.length > 0;
   const overdueTotal = counts.overdue + queue.raids.filter((r) => isOverdueRaid(r, today)).length;
 
   const crumb = (
     <div className="gp-mywork-titlewrap">
       <h2 className="gp-mywork-title">My work</h2>
-      {todoTotal > 0 && (
-        <span className={"gp-tabcount" + (hasBad ? " is-bad" : " is-due")} aria-label={`${todoTotal} open`}>
-          {todoTotal}
-        </span>
-      )}
     </div>
   );
 
@@ -307,7 +301,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                               <div className="gp-mywork-qacts">
                                 {acts.map((a) => (
                                   <Button key={a.key} size="small"
-                                    appearance={a.key === "return" ? "subtle" : a.key === acts[0].key ? "primary" : "secondary"}
+                                    appearance={a.key === "return" ? "subtle" : "secondary"}
                                     onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
                                     {a.key === "draft" ? "Draft EO" : a.label}
                                   </Button>

@@ -215,10 +215,23 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
     [dragging.store, dragging.begin, scale.pxPerDay, edit, announce]);
   const frameRef = useRef<HTMLDivElement>(null);
   // Bring the selected item into view (e.g. after picking a card in the decisions strip).
+  // Full-width rows (.gp-row) scroll vertically only so selecting a project or phase in the outline
+  // never jumps the horizontal timeline back to scrollLeft = 0.
   useEffect(() => {
     if (!selection) return;
-    const el = scrollRef.current?.querySelector(".is-selected");
-    el?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: scrollBehavior() });
+    const scroller = scrollRef.current;
+    const el = scroller?.querySelector<HTMLElement>(".is-selected");
+    if (!scroller || !el) return;
+    if (el.classList.contains("gp-row")) {
+      const sr = scroller.getBoundingClientRect();
+      const er = el.getBoundingClientRect();
+      const headH = scroller.querySelector<HTMLElement>(".gp-tl-head")?.offsetHeight ?? 0;
+      const topBound = sr.top + headH + 4;
+      if (er.top < topBound) scroller.scrollBy({ top: er.top - topBound, behavior: scrollBehavior() });
+      else if (er.bottom > sr.bottom - 4) scroller.scrollBy({ top: er.bottom - sr.bottom + 4, behavior: scrollBehavior() });
+    } else {
+      el.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: scrollBehavior() });
+    }
   }, [selection, scrollRef]);
   // Roving tabindex: the grid is one tab stop; arrows move between its marks row by row.
   useEffect(() => {

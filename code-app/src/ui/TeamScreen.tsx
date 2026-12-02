@@ -32,7 +32,7 @@ type WorkKind = Exclude<AssignmentKind, "gate">;
 const KIND_UNIT: Record<WorkKind, [string, string]> = {
   requirement: ["requirement", "requirements"],
   milestone: ["milestone", "milestones"],
-  raid: ["Log item", "Log items"],
+  raid: ["log item", "log items"],
   request: ["spending", "spending"]
 };
 
@@ -677,7 +677,7 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
                     {hasWork ? (
                       <>
                         <span className="gp-staff-worksum">{summarizeWork(items)}</span>
-                        {overdue > 0 && <span className="gp-staff-overdue">{overdue} overdue</span>}
+                        {overdue > 0 && <><span className="gp-muted" aria-hidden="true">·</span><span className="gp-staff-overdue">{overdue} overdue</span></>}
                       </>
                     ) : (
                       <span className="gp-staff-clear">No open items</span>
@@ -731,7 +731,7 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
 
                   <button type="button" className="gp-staff-workbtn" tabIndex={-1} aria-hidden="true" onClick={() => onToggle(rowKey)}>
                     <span className="gp-staff-worksum">{summarizeWork(ex.items)}</span>
-                    {overdue > 0 && <span className="gp-staff-overdue">{overdue} overdue</span>}
+                    {overdue > 0 && <><span className="gp-muted" aria-hidden="true">·</span><span className="gp-staff-overdue">{overdue} overdue</span></>}
                   </button>
 
                   {admin && <div className="gp-staff-rm" aria-hidden="true" />}
@@ -767,7 +767,7 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
 
                   <button type="button" className="gp-staff-workbtn" tabIndex={-1} aria-hidden="true" onClick={() => onToggle(rowKey)}>
                     <span className="gp-staff-worksum">{summarizeWork(unassignedWork)}</span>
-                    {overdue > 0 && <span className="gp-staff-overdue">{overdue} overdue</span>}
+                    {overdue > 0 && <><span className="gp-muted" aria-hidden="true">·</span><span className="gp-staff-overdue">{overdue} overdue</span></>}
                   </button>
 
                   {admin && <div className="gp-staff-rm" aria-hidden="true" />}

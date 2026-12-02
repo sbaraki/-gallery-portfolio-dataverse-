@@ -69,7 +69,10 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
             <DialogContent className="gp-dialog-body">
               <div className="gp-dialog-sub gp-dialog-crit">
                 {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />}
-                {a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}
+                <span>
+                  {a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}
+                  {a.blockers.length > 0 && <> · <b className="gp-dialog-open">{a.blockers.length} open</b></>}
+                </span>
               </div>
               <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
                 {/* Each choice wears the mark the gate will carry once it's recorded, and fills with that state's tone. */}

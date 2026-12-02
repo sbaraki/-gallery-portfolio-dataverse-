@@ -287,15 +287,21 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
                 if (grp.items.length === 1) {
                   const pl = grp.items[0];
                   const a = pl.assessment;
+                  const isNow = pl === programme.currentGate;
                   return (
                     <li key={pl.phase.id}>
                       <button
                         type="button"
-                        className="gp-attn-row"
+                        className={"gp-attn-row" + (isNow ? " is-current-stage" : "")}
                         onClick={() => onSelect(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id })}
                       >
-                        {a && <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />}
+                        {a
+                          ? <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
+                          : <span className={"gp-rail-stage-swatch " + phaseHue(pl)} aria-hidden="true" />}
                         <span className="gp-attn-name">{pl.phase.name}</span>
+                        {isNow && a && a.total > 0 && (
+                          <span className="gp-rail-stage-prog">{a.met + a.waived}/{a.total}</span>
+                        )}
                         <span className="gp-muted">{fmtDay(pl.forecastEnd, true)}</span>
                         <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
                       </button>
@@ -313,15 +319,21 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
                     <ul className="gp-rail-stagegrp-list">
                       {grp.items.map((pl) => {
                         const a = pl.assessment;
+                        const isNow = pl === programme.currentGate;
                         return (
                           <li key={pl.phase.id}>
                             <button
                               type="button"
-                              className="gp-attn-row"
+                              className={"gp-attn-row" + (isNow ? " is-current-stage" : "")}
                               onClick={() => onSelect(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id })}
                             >
-                              {a && <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />}
+                              {a
+                                ? <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
+                                : <span className={"gp-rail-stage-swatch " + phaseHue(pl)} aria-hidden="true" />}
                               <span className="gp-attn-name">{pl.phase.name}</span>
+                              {isNow && a && a.total > 0 && (
+                                <span className="gp-rail-stage-prog">{a.met + a.waived}/{a.total}</span>
+                              )}
                               <span className="gp-muted">{fmtDay(pl.forecastEnd, true)}</span>
                               <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
                             </button>

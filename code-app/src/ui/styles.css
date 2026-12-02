@@ -231,9 +231,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 }
 .gp-chip:hover { background: var(--gp-hover); }
 .gp-chip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-chip.is-selected { border-color: var(--gp-brand); background: var(--gp-selected); }
 .gp-chip.is-overdue, .gp-chip.is-hold, .gp-chip.is-failed { border-color: var(--colorStatusDangerBorder2, var(--colorStatusDangerBorder1)); background: var(--gp-bad-bg); }
 .gp-chip.is-due-soon { border-color: var(--colorStatusWarningBorder1); background: var(--gp-warn-bg); }
+.gp-chip.is-selected { border-color: var(--gp-brand); box-shadow: 0 0 0 1px var(--gp-brand); }
 .gp-chip-name { font-weight: 600; color: var(--gp-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .gp-chip .gp-card-when { margin-left: 0; }
 /* A wrapping row of chips inside a form (phase durations on Add phase). */
@@ -285,12 +285,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 }
 .gp-card:hover { background: var(--gp-hover); border-color: var(--colorNeutralStroke1Hover); box-shadow: var(--shadow4); transform: translateY(-1px); }
 .gp-card:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-card.is-selected { border-color: var(--gp-brand); background: var(--gp-selected); }
 /* A held or overdue gate tints the whole card, so it reads before any word does. */
 .gp-card.is-overdue, .gp-card.is-hold, .gp-card.is-failed { border-color: var(--colorStatusDangerBorder1); background: var(--gp-bad-bg); }
 .gp-card.is-due-soon { border-color: var(--colorStatusWarningBorder1); background: var(--gp-warn-bg); }
 .gp-card.is-overdue:hover, .gp-card.is-hold:hover, .gp-card.is-failed:hover { background: color-mix(in srgb, var(--gp-bad) 9%, var(--gp-surface)); }
 .gp-card.is-due-soon:hover { background: color-mix(in srgb, var(--gp-warn) 12%, var(--gp-surface)); }
+/* Selection sits above state borders so the currently open gate always reads clearly in the strip. */
+.gp-card.is-selected { border-color: var(--gp-brand); box-shadow: 0 0 0 1px var(--gp-brand), var(--shadow4); }
+.gp-card.is-selected:not(.is-overdue):not(.is-hold):not(.is-failed):not(.is-due-soon) { background: var(--gp-selected); }
 .gp-card-head { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; min-width: 0; }
 .gp-card-gate { flex: 1; min-width: 0; color: var(--gp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-card-gate b { color: var(--gp-text); font-weight: 600; }
@@ -819,6 +821,13 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-attn-row:hover { background: var(--gp-hover); }
 .gp-attn-row:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
 .gp-attn-row.is-selected { background: var(--gp-selected); }
+.gp-attn-row.is-current-stage { background: color-mix(in srgb, var(--gp-brand) 6%, var(--gp-surface)); }
+.gp-attn-row.is-current-stage:hover { background: color-mix(in srgb, var(--gp-brand) 10%, var(--gp-surface)); }
+.gp-attn-row.is-current-stage .gp-attn-name { font-weight: 600; color: var(--gp-text); }
+.gp-attn-row > .gp-pill, .gp-attn-row > .gp-stage { min-width: 62px; justify-content: center; flex: none; }
+.gp-rail-stage-swatch { width: 14px; height: 14px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.gp-rail-stage-swatch::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--gp-line); }
+.gp-rail-stage-prog { font-size: 11px; font-weight: 600; color: var(--gp-brand); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
 .gp-attn-name { font-weight: 500; color: var(--gp-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gp-attn-row:hover .gp-attn-name { color: var(--gp-brand); }
 .gp-attn .gp-muted { margin-left: auto; font-size: 12px; white-space: nowrap; }
@@ -1062,6 +1071,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-dialog-sub { margin: -4px 0 0; font-size: 12px; color: var(--gp-muted); }
 .gp-dialog-crit { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .gp-dialog-crit .gp-critbar { width: 120px; height: 8px; border-radius: 4px; }
+.gp-dialog-open { color: var(--gp-text); font-weight: 600; }
 /* Decision choices: a 2×2 of tiles, each carrying the gate mark it will leave. The chosen tile takes its state's wash
    and edge; the radio itself is Fluent's, untouched. */
 .gp-dtiles.fui-RadioGroup { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1443,7 +1453,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-req > * { max-width: 760px; }
 .gp-req + .gp-req { border-top: 1px solid var(--gp-line-soft); }
 .gp-req-row { display: flex; align-items: flex-start; gap: 10px; }
-.gp-req-row > .gp-pill { margin-top: 1px; min-width: 72px; justify-content: center; }
+.gp-req-row > .gp-pill { margin-top: 1px; min-width: 78px; justify-content: center; flex: none; }
 .gp-req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .gp-req-name { font-size: 14px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
 .gp-req.is-met .gp-req-name, .gp-req.is-waived .gp-req-name { font-weight: 400; }
@@ -1484,11 +1494,21 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-req-row .gp-more, .gp-checks li .gp-more { opacity: 0; transition: opacity .1s; }
 .gp-req-row:hover .gp-more, .gp-req-row:focus-within .gp-more, .gp-checks li:hover .gp-more, .gp-checks li:focus-within .gp-more,
 .gp-more[aria-expanded="true"] { opacity: 1; }
+.gp-req.is-met .gp-assign.is-empty, .gp-req.is-waived .gp-assign.is-empty { opacity: 0; }
 .gp-req-row:hover .gp-assign.is-empty, .gp-req-row:focus-within .gp-assign.is-empty { opacity: 1; }
-@media (hover: none) { .gp-req-row .gp-more, .gp-checks li .gp-more { opacity: 1; } }
+/* Empty comment buttons stay quiet until hover/focus so completed rows without comments don't dangle a lone icon. */
+.gp-req-row .gp-cmt-toggle:not(.has-count):not(.is-open),
+.gp-plan-ms li .gp-cmt-toggle:not(.has-count):not(.is-open) { opacity: 0; transition: opacity .1s; }
+.gp-req-row:hover .gp-cmt-toggle, .gp-req-row:focus-within .gp-cmt-toggle,
+.gp-plan-ms li:hover .gp-cmt-toggle, .gp-plan-ms li:focus-within .gp-cmt-toggle { opacity: 1; }
+@media (hover: none) {
+  .gp-req-row .gp-more, .gp-checks li .gp-more,
+  .gp-req-row .gp-cmt-toggle:not(.has-count):not(.is-open),
+  .gp-plan-ms li .gp-cmt-toggle:not(.has-count):not(.is-open) { opacity: 1; }
+}
 
-/* The checklist sits under the name, aligned with it (pill 72px + 10px gap). */
-.gp-checks { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0 82px; }
+/* The checklist sits under the name, aligned with it (pill 78px + 10px gap). */
+.gp-checks { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0 88px; }
 .gp-checks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .gp-checks li { display: flex; align-items: flex-start; gap: 10px; padding: 3px 0; min-height: 26px; }
 .gp-check-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 18px; padding-top: 3px; }
@@ -1782,8 +1802,12 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-crumb-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-crumb-back { font-weight: 600; flex: none; }
 .gp-stage-stepper {
-  display: inline-flex; align-items: center; gap: 1px;
+  display: inline-flex; align-items: center; gap: 1px; margin-right: 4px; position: relative;
   border: 1px solid var(--gp-line-soft); border-radius: 5px; background: var(--gp-surface); padding: 0 1px;
+}
+.gp-stage-stepper::after {
+  content: ""; position: absolute; right: -5px; top: 50%; transform: translateY(-50%);
+  width: 1px; height: 14px; background: var(--gp-line-soft);
 }
 .gp-stage-stepper .fui-Button { min-width: 24px; width: 24px; height: 24px; padding: 0; }
 .gp-rail-title {
@@ -2681,7 +2705,7 @@ button.gp-cap-work:hover .gp-cap-open { color: var(--gp-brand); transform: trans
 .gp-mywork-projects-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
 .gp-mywork-projects ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .gp-mywork-qcard { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.gp-mywork-qacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 18px 10px; }
+.gp-mywork-qacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 18px 8px; }
 .gp-mywork-qopen { margin-left: auto; }
 .gp-back-btn.fui-Button { font-weight: 500; color: var(--gp-text2); padding-inline: 6px 8px; }
 .gp-back-btn.fui-Button:hover { color: var(--gp-text); }
@@ -2710,8 +2734,8 @@ button.gp-cap-work:hover .gp-cap-open { color: var(--gp-brand); transform: trans
 .gp-mywork-item.is-selected, .gp-mywork-item.is-selected:hover { background: var(--gp-selected); }
 .gp-mywork-row {
   flex: 1; min-width: 0; text-align: left; background: none; border: 0;
-  padding: 10px 42px 10px 18px; cursor: pointer; font: inherit; color: inherit;
-  display: flex; flex-direction: column; gap: 3px;
+  padding: 8px 42px 8px 18px; cursor: pointer; font: inherit; color: inherit;
+  display: flex; flex-direction: column; gap: 2px;
 }
 .gp-mywork-row:focus-visible { outline: 2px solid var(--gp-brand); outline-offset: -2px; }
 .gp-mywork-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
@@ -2749,6 +2773,8 @@ button.gp-cap-work:hover .gp-cap-open { color: var(--gp-brand); transform: trans
 @media (max-width: 900px) {
   .gp-roadmap-split { flex-direction: column; }
   .gp-mywork-locate.fui-Button { opacity: 1; }
+  .gp-toolgroup + .gp-toolgroup { padding-left: 0; }
+  .gp-toolgroup + .gp-toolgroup::before { display: none; }
 }
 
 /* ---------------------------------------------------------- Team & Capacity screen */
@@ -2760,8 +2786,13 @@ button.gp-cap-work:hover .gp-cap-open { color: var(--gp-brand); transform: trans
   display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; border-radius: 10px;
   background: var(--gp-surface); border: 1px solid var(--gp-line-soft); box-shadow: var(--gp-shadow-card);
 }
-button.gp-team-stat.is-btn { cursor: pointer; transition: border-color 140ms, background-color 140ms; }
+button.gp-team-stat.is-btn { cursor: pointer; transition: border-color 140ms, background-color 140ms, box-shadow 140ms; }
 button.gp-team-stat.is-btn:hover { background: var(--gp-hover); border-color: var(--gp-line); }
+button.gp-team-stat.is-btn[aria-pressed="true"] {
+  border-color: var(--gp-brand);
+  background: color-mix(in srgb, var(--gp-brand) 4%, var(--gp-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gp-brand) 30%, transparent), var(--gp-shadow-card);
+}
 button.gp-team-stat.is-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-team-stat-k { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--gp-text2); }
 .gp-team-stat-v { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--gp-text); }
