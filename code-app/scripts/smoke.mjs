@@ -161,10 +161,10 @@ async function main() {
     check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
     await shot(page, "settings-1440");
 
-    // 4b. Consolidated Log tab (admin): shows all project log items across projects, and opens inspector with Delete.
+    // 4b. Portfolio log tab (admin): shows all log items across projects, and opens inspector with Delete.
     await page.getByRole("tab", { name: "Log" }).click();
-    await page.getByRole("heading", { name: "Project log" }).waitFor({ timeout: 15000 });
-    check(await page.getByRole("table", { name: "Consolidated project log" }).isVisible(), "admin Log tab renders consolidated project log table");
+    await page.getByRole("heading", { name: "Portfolio log" }).waitFor({ timeout: 15000 });
+    check(await page.getByRole("table", { name: "Portfolio log" }).isVisible(), "admin Log tab renders portfolio log table");
     await page.locator(".gp-explog-row").first().click();
     const logInspector = page.getByRole("complementary", { name: "Inspector" });
     await logInspector.waitFor({ state: "visible", timeout: 10000 });

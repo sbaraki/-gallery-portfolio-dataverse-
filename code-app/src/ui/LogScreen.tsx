@@ -1,4 +1,4 @@
-/** Consolidated Project Log (admin-only): every RAID item across all projects in scope.
+/** Portfolio Log (admin-only): every RAID item across all projects in scope.
  *  Supports column sorting, grouping (by project, site, type, or owner), and filtering.
  *  Clicking any row opens the item in the right-side Inspector rail; clicking a project name opens its Project log tab. */
 import {
@@ -232,7 +232,7 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
       <div className="gp-pageheader">
         <div className="gp-pageheader-inner">
           <header className="gp-page-head">
-            <h1 className="gp-page-title">Project log</h1>
+            <h1 className="gp-page-title">Portfolio log</h1>
             <div className="gp-seg" role="group" aria-label="Filter log items by status">
               <button type="button" className="gp-seg-btn" aria-pressed={status === "open"} onClick={() => setStatus("open")}>
                 Open <span className="gp-count">{counts.open}</span>
@@ -259,7 +259,7 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
               data={ctx.data}
               filter={ctx.filter}
               onChange={ctx.setFilter}
-              ariaLabel="Filter project log"
+              ariaLabel="Filter portfolio log"
               extraFields={
                 <>
                   <div className="gp-filterpop-field">
@@ -342,7 +342,7 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
 
         <section className="gp-panel gp-panel-flush">
           <div className="gp-lg-wrap">
-            <Table size="small" aria-label="Consolidated project log" className="gp-table gp-conlog-table">
+            <Table size="small" aria-label="Portfolio log" className="gp-table gp-conlog-table">
               <TableHeader><TableRow>
                 <SortHead col="type" sort={sort} dir={dir} onSort={sortBy("type")} className="gp-col-type">Type</SortHead>
                 <SortHead col="name" sort={sort} dir={dir} onSort={sortBy("name")} className="gp-conlog-item">Item</SortHead>
