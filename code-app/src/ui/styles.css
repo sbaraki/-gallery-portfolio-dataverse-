@@ -1958,9 +1958,10 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-table.gp-keydates-table.fui-Table { min-width: 640px; }
 .gp-empty-cell { padding: 24px 16px !important; text-align: center; color: var(--gp-muted); }
 .gp-lg-table th:first-child, .gp-lg-table td:first-child { min-width: 190px; }
-.gp-lg-table .gp-col-date { width: 140px; }
+.gp-lg-table th.gp-col-type, .gp-lg-table td.gp-col-type { width: 88px; min-width: 88px; }
+.gp-lg-table .gp-col-date { width: 140px; white-space: nowrap; }
 .gp-lg-table .gp-col-xs { width: 70px; }
-.gp-lg-table .gp-col-s { width: 96px; }
+.gp-lg-table .gp-col-s { width: 108px; white-space: nowrap; }
 .gp-lg-table .gp-col-gate { width: 210px; }
 .gp-lg-table .gp-lg-actions { width: 82px; }
 .gp-lg-table .fui-TableCell { vertical-align: middle; }

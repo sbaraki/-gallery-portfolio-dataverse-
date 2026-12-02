@@ -1,9 +1,9 @@
 /** Consolidated Project Log (admin-only): every RAID item across all projects in scope.
  *  Clicking any row opens the item in the right-side Inspector rail; clicking a project name opens its Project log tab. */
 import {
-  Button, Dropdown, Option, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
+  Button, Dropdown, Option, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow
 } from "@fluentui/react-components";
-import { Add16Regular, Delete16Regular, PanelRight16Regular } from "@fluentui/react-icons";
+import { Add16Regular, PanelRight16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import {
   CommentTarget, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
@@ -20,6 +20,7 @@ import { removeRaid } from "../domain/project.ts";
 import type { RaidItem } from "../domain/types.ts";
 import { FindBox, SaveErrorBar, ShowAll, SyncFooter, useShowAll } from "./bits.tsx";
 import { CommentCountBadge } from "./CommentThread.tsx";
+import { LiveRowActions } from "./LiveGrid.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Filters, type ExtraFilterChip } from "./Filters.tsx";
 import { RaidForm } from "./forms.tsx";
@@ -165,12 +166,12 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
         <SaveErrorBar ctx={ctx} />
 
         <section className="gp-team-stats" aria-label="Consolidated log summary">
-          <button type="button" className="gp-team-stat is-btn" onClick={() => setStatus("open")}>
+          <button type="button" className="gp-team-stat is-btn" aria-pressed={status === "open"} onClick={() => setStatus("open")}>
             <span className="gp-team-stat-k">Open items</span>
             <span className="gp-team-stat-v">{counts.open}</span>
             <span className="gp-team-stat-sub">{summarizeTypes(counts.byType)}</span>
           </button>
-          <button type="button" className="gp-team-stat is-btn" onClick={() => setStatus("alerts")}>
+          <button type="button" className="gp-team-stat is-btn" aria-pressed={status === "alerts"} onClick={() => setStatus("alerts")}>
             <span className="gp-team-stat-k">Alerts</span>
             <span className={"gp-team-stat-v" + (counts.alerts > 0 ? " is-bad" : "")}>{counts.alerts}</span>
             <span className="gp-team-stat-sub">
@@ -207,12 +208,19 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
                   return (
                     <TableRow
                       key={r.id}
+                      tabIndex={0}
                       className={"gp-explog-row is-editable" + (e.alert ? " is-alert" : "") + (e.open ? "" : " is-closed")
                         + (openRaidId === r.id ? " is-selected" : "")}
                       onClick={() => ctx.open({ type: "raid", id: r.id })}
+                      onKeyDown={(ev) => {
+                        if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
+                          ev.preventDefault();
+                          ctx.open({ type: "raid", id: r.id });
+                        }
+                      }}
                       aria-label={`${typeLabel}: ${r.name} (${e.project.name})${e.alert ? ", alert" : ""}`}
                     >
-                      <TableCell>{typeLabel}</TableCell>
+                      <TableCell className="gp-col-type">{typeLabel}</TableCell>
                       <TableCell>
                         <span className="gp-cell-main">
                           {r.name}
@@ -231,37 +239,22 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
                         {locationSub && <span className="gp-cell-sub">{locationSub}</span>}
                       </TableCell>
                       <TableCell>{r.assignee ? <span className="gp-assignee">{r.assignee}</span> : <span className="gp-muted">—</span>}</TableCell>
-                      <TableCell>
+                      <TableCell className="gp-col-s">
                         <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
                           {PRIORITY_LABEL[r.priority ?? 0] ?? "—"}
                         </span>
                       </TableCell>
-                      <TableCell>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
-                      <TableCell className={e.overdue ? "gp-cell-bad" : undefined}>
+                      <TableCell className="gp-col-s">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
+                      <TableCell className={"gp-col-date" + (e.overdue ? " gp-cell-bad" : "")}>
                         {r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}
                       </TableCell>
-                      <TableCell className="gp-lg-actions">
-                        <span className="gp-lg-rowacts">
-                          <Tooltip content={`Inspect ${r.name}`} relationship="label">
-                            <Button
-                              appearance="subtle"
-                              size="small"
-                              icon={<PanelRight16Regular />}
-                              aria-label={`Inspect ${r.name}`}
-                              onClick={(ev) => { ev.stopPropagation(); ctx.open({ type: "raid", id: r.id }); }}
-                            />
-                          </Tooltip>
-                          <Tooltip content={`Delete ${r.name}`} relationship="label">
-                            <Button
-                              appearance="subtle"
-                              size="small"
-                              icon={<Delete16Regular />}
-                              aria-label={`Delete ${r.name}`}
-                              onClick={(ev) => { ev.stopPropagation(); setRemoving(r); }}
-                            />
-                          </Tooltip>
-                        </span>
-                      </TableCell>
+                      <LiveRowActions
+                        onFormEdit={() => ctx.open({ type: "raid", id: r.id })}
+                        formIcon={<PanelRight16Regular />}
+                        formLabel={`Inspect ${r.name}`}
+                        onRemove={() => setRemoving(r)}
+                        removeLabel={`Delete ${r.name}`}
+                      />
                     </TableRow>
                   );
                 })}

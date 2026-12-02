@@ -722,7 +722,7 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
                   aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}>
                   {editing ? renderEditCells(grid.edit!.draft, () => grid.focusRow(i)) : (
                     <>
-                      <TableCell>{RAID_TYPE_LABEL[r.type ?? 100000000]}</TableCell>
+                      <TableCell className="gp-col-type">{RAID_TYPE_LABEL[r.type ?? 100000000]}</TableCell>
                       <TableCell>
                         <span className="gp-cell-main">{r.name}<CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.Raid).get(r.id) ?? 0} /></span>
                         {r.details && <span className="gp-cell-sub">{r.details}</span>}
