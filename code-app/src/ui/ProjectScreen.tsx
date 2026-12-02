@@ -16,7 +16,7 @@ import { commentCounts } from "../domain/comments.ts";
 import { CommentCountBadge } from "./CommentThread.tsx";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
-  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf, stageOf, STAGE_LABEL,
+  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, saveRaid, spentOf, stageOf, STAGE_LABEL,
   type ProjectView
 } from "../domain/project.ts";
 import { tempId } from "../data/store.ts";
@@ -38,7 +38,7 @@ import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { TeamTab } from "./TeamTab.tsx";
 import { phaseHue } from "./Timeline.tsx";
-import { ProjectDetailsForm } from "./setupForms.tsx";
+import { ConfirmDialog, ProjectDetailsForm } from "./setupForms.tsx";
 
 
 
@@ -568,6 +568,8 @@ type RaidDraft = { type: number; name: string; assignee: string; priority: numbe
 function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNew(): void; /** A RAID item to land on (a link from elsewhere): highlighted, not edited. */ spot?: string }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
+  const isAdmin = ctx.can("admin");
+  const [removing, setRemoving] = useState<RaidItem>();
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
   const [filter, setFilter] = useState<RaidFilter>("open");
@@ -729,7 +731,13 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
                       <TableCell><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[r.priority ?? 0] ?? "—"}</span></TableCell>
                       <TableCell>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
                       <TableCell className={isOverdueRaid(r, today) ? "gp-cell-bad" : undefined}>{r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}</TableCell>
-                      <LiveRowActions onFormEdit={() => ctx.open({ type: "raid", id: r.id })} formIcon={<PanelRight16Regular />} formLabel={`Inspect ${r.name}`} />
+                      <LiveRowActions
+                        onFormEdit={() => ctx.open({ type: "raid", id: r.id })}
+                        formIcon={<PanelRight16Regular />}
+                        formLabel={`Inspect ${r.name}`}
+                        onRemove={isAdmin ? () => setRemoving(r) : undefined}
+                        removeLabel={`Delete ${r.name}`}
+                      />
                     </>
                   )}
                 </TableRow>
@@ -749,6 +757,19 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
       </div>
       {!rows.length && !grid.edit && <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No alerts." : "Nothing here."}</p>}
       <ShowAll more={more} total={rows.length} onShow={onShowAll} />
+      {removing && (
+        <ConfirmDialog
+          title={`Delete ${removing.name}?`}
+          action="Delete item"
+          body="Can't be undone."
+          onCancel={() => setRemoving(undefined)}
+          onConfirm={() => {
+            const target = removing;
+            setRemoving(undefined);
+            ctx.apply("Log item deleted", removeRaid(target, ctx.data.comments), "admin");
+          }}
+        />
+      )}
     </section>
   );
 }

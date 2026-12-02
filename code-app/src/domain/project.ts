@@ -16,9 +16,9 @@
  *   Late items: the project's end has passed and it isn't complete.
  * - RAID alert: an open High risk or issue, or an open action or decision past its due date.
  */
-import { ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
+import { CommentTarget, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
 import type { Changes, Outcome, Patch, Removal } from "./stageGate.ts";
-import type { Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
+import type { Comment, Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
 import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
 
 /* ------------------------------------------------------------------ RAID */
@@ -400,6 +400,17 @@ export function removeExpense(e: Expense, lines: ExpenseLine[]): Outcome {
 /** Delete one logged expense line — an admin's act. Final. */
 export function removeExpenseLine(l: ExpenseLine): Outcome {
   return { ok: true, patches: [], creates: [], removes: [{ collection: "expenseLines" as const, id: l.id }], summary: [`${l.name} deleted.`] };
+}
+
+/** Delete a log item — an admin's act (the member role has no Delete). Comments on it go first. Final: deletes can't be undone. */
+export function removeRaid(r: RaidItem, comments: Comment[] = []): Changes {
+  const removes: Removal[] = [
+    ...comments
+      .filter((c) => c.targetType === CommentTarget.Raid && c.targetId === r.id)
+      .map((c) => ({ collection: "comments" as const, id: c.id })),
+    { collection: "raidItems" as const, id: r.id }
+  ];
+  return { ok: true, patches: [], creates: [], removes, summary: [`“${r.name}” deleted.`] };
 }
 
 /* ---------------------------------------------------------------- health */

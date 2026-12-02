@@ -6,7 +6,7 @@ import { ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "..
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
   fundsLabel, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
-  applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, removeExpense, removeExpenseLine, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
+  applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 import { rollup } from "../src/domain/portfolio.ts";
 
@@ -184,6 +184,20 @@ test("deleting requests and logged expenses (admin): lines go first, the request
   const bare = removeExpense(e, []);
   assert.ok(bare.ok);
   if (bare.ok) assert.deepEqual(bare.removes, [{ collection: "expenses", id: "a" }], "no lines: just the request");
+});
+
+test("removeRaid deletes a log item and its own comments", () => {
+  const item = { id: "r1", projectId: "p1", name: "Power outage risk" };
+  const comments = [
+    { id: "c1", name: "Comment", projectId: "p1", targetType: 100000003, targetId: "r1", body: "Following up", author: "Alice", createdOn: "2026-12-01" },
+    { id: "c2", name: "Comment", projectId: "p1", targetType: 100000003, targetId: "r2", body: "Other item", author: "Bob", createdOn: "2026-12-01" }
+  ];
+  const out = removeRaid(item, comments);
+  assert.deepEqual(out.removes, [
+    { collection: "comments", id: "c1" },
+    { collection: "raidItems", id: "r1" }
+  ]);
+  assert.match(out.summary[0], /deleted/);
 });
 
 test("spent: expenses measure what's used of each commitment, and roll up", () => {

@@ -1,7 +1,7 @@
 /** Hash routes, so the Power Apps player's own URL is never touched.
  *
  *  Surface model:
- *  1. Top-level screens (header tabs): Roadmap (#/) | Team (#/team) | Settings (#/settings)
+ *  1. Top-level screens (header tabs): Roadmap (#/) | Team (#/team) | Log (#/log) | Settings (#/settings)
  *  2. Right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports):
  *       …?project=<id>[&tab=overview|raid|spending] · ?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
  *  Older links still work: #/portfolio resolves to Team; #/project/<id>[/tab] opens the project over the roadmap; #/setup opens Settings.
@@ -29,6 +29,7 @@ export type Open =
 export type Route =
   | { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter }
   | { view: "team"; select?: Open; filter?: RouteFilter }
+  | { view: "log"; select?: Open; filter?: RouteFilter }
   | { view: "settings"; select?: Open };
 
 export function parseRoute(hash: string): Route {
@@ -58,6 +59,12 @@ export function parseRoute(hash: string): Route {
     if (select) r.select = select;
     return r;
   }
+  if (parts[0] === "log") {
+    const r: Route = { view: "log" };
+    if (filter) r.filter = filter;
+    if (select) r.select = select;
+    return r;
+  }
   const r: Route = { view: "roadmap" };
   const q = new URLSearchParams(query);
   if (parts[0] === "my-work" || q.get("work") === "1") r.work = true;
@@ -77,7 +84,7 @@ export function formatRoute(r: Route): string {
   if (r.view === "roadmap" && r.work) q.set("work", "1");
   appendOpen(q, r.select);
   const qs = q.toString();
-  const path = r.view === "team" ? "#/team" : "#/";
+  const path = r.view === "team" ? "#/team" : r.view === "log" ? "#/log" : "#/";
   return qs ? `${path}?${qs}` : path;
 }
 
@@ -197,6 +204,7 @@ export function routeFromQuery(query: string): Route | undefined {
   const view = q.get("view");
   const work = q.get("work") === "1" || view === "my-work";
   if (view === "team" || view === "portfolio") return { view: "team" };
+  if (view === "log") return { view: "log" };
   if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
   if (work) return { view: "roadmap", work: true };
   return undefined;

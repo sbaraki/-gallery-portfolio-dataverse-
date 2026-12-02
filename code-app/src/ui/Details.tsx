@@ -4,7 +4,7 @@
  *  - Project Inspector (Overview | RAID | Spending — keeps all Roadmap links inside the Roadmap)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
 import { Button } from "@fluentui/react-components";
-import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Edit16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
@@ -13,7 +13,7 @@ import {
 import { commentCounts } from "../domain/comments.ts";
 import { CommentCountBadge, CommentThread } from "./CommentThread.tsx";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, nextReference, projectView, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
+import { isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, nextReference, projectView, removeRaid, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
 import { gateName, openingGap, openGateConditions, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -27,6 +27,7 @@ import { ExpenseForm, RaidForm } from "./forms.tsx";
 import { InlineText } from "./InlineEdit.tsx";
 import { Milestones, runner } from "./PlanTab.tsx";
 import { GatePanel } from "./GatePanel.tsx";
+import { ConfirmDialog } from "./setupForms.tsx";
 import type { InspectorOpen } from "./route.ts";
 import { EditPhaseForm, GalleryForm, ProjectDetailsForm } from "./setupForms.tsx";
 
@@ -534,6 +535,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
 function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const r = data.raidItems.find((x) => x.id === selection.id);
   if (!r) return <p className="gp-muted">Log item not found.</p>;
 
@@ -553,6 +555,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   }
 
   const canWork = ctx.can("member", r.projectId);
+  const isAdmin = ctx.can("admin");
   const open = isOpenRaid(r);
   const overdue = isOverdueRaid(r, today);
   const alert = isRaidAlert(r, today);
@@ -591,7 +594,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   };
 
   return (
-    <div className={"gp-details" + (canWork ? " has-foot" : "")}>
+    <div className={"gp-details" + (canWork || isAdmin ? " has-foot" : "")}>
       <div className={"gp-stage-strip " + band}>
         <div className="gp-stage-strip-row">
           <span className="gp-pill is-neutral">{RAID_TYPE_LABEL[r.type ?? RaidType.Risk] ?? "Risk"}</span>
@@ -624,15 +627,34 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         <CommentThread ctx={ctx} targetType={CommentTarget.Raid} targetId={r.id} projectId={r.projectId} heading="Comments" />
       </section>
 
-      {canWork && (
+      {(canWork || isAdmin) && (
         <div className="gp-panel-foot">
-          {open ? (
+          {canWork && (open ? (
             <Button appearance="primary" icon={<Checkmark16Regular />} disabled={closing} onClick={() => setClosing(true)}>Resolve</Button>
           ) : (
             <Button appearance="secondary" icon={<ArrowUndo16Regular />} onClick={reopen}>Reopen</Button>
+          ))}
+          {canWork && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>}
+          {isAdmin && (
+            <Button appearance="subtle" icon={<Delete16Regular />} style={{ marginLeft: "auto" }} onClick={() => setConfirmDelete(true)}>
+              Delete
+            </Button>
           )}
-          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>
         </div>
+      )}
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete ${r.name}?`}
+          action="Delete item"
+          body="Can't be undone."
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            setConfirmDelete(false);
+            ctx.apply("Log item deleted", removeRaid(r, data.comments), "admin", {
+              onDone: (ok) => { if (ok) ctx.closeInspector(); }
+            });
+          }}
+        />
       )}
     </div>
   );

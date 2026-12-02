@@ -16,6 +16,7 @@ import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { TeamScreen } from "./TeamScreen.tsx";
+import { LogScreen } from "./LogScreen.tsx";
 import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
@@ -129,10 +130,10 @@ export function App({ source }: { source: Source }) {
     }).catch(() => { setAccessLoaded(true); });
   }, [source]);
 
-  // Members stay in the Roadmap: redirect away from admin-only sections (Team, Settings) once access resolves.
+  // Members stay in the Roadmap: redirect away from admin-only sections (Team, Log, Settings) once access resolves.
   useEffect(() => {
     if (!accessLoaded || role !== "member") return;
-    if (route.view === "team") go({ view: "roadmap", select: route.select, filter: route.filter });
+    if (route.view === "team" || route.view === "log") go({ view: "roadmap", select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap", select: route.select });
   }, [accessLoaded, role, route, go]);
 
@@ -295,11 +296,13 @@ export function App({ source }: { source: Source }) {
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
           if (d.value === "team" && role === "admin") guardedGo({ view: "team", filter: f });
+          else if (d.value === "log" && role === "admin") guardedGo({ view: "log", filter: f });
           else if (d.value === "settings" && role === "admin") guardedGo({ view: "settings" });
           else guardedGo({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
         {role === "admin" && <Tab value="team">Team</Tab>}
+        {role === "admin" && <Tab value="log">Log</Tab>}
         {role === "admin" && <Tab value="settings">Settings</Tab>}
       </TabList>
       <div className="gp-header-end">
@@ -352,6 +355,7 @@ export function App({ source }: { source: Source }) {
           <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
             railOpen={!!railRecord} workOpen={workOpen} onToggleWork={toggleWork} />
           {role === "admin" && route.view === "team" && <TeamScreen ctx={ctx} />}
+          {role === "admin" && route.view === "log" && <LogScreen ctx={ctx} />}
           {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
         </main>
         {railRecord ? (

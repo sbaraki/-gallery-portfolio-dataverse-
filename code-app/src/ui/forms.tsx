@@ -8,7 +8,7 @@ import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LA
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, ISODay, RaidItem, User } from "../domain/types.ts";
+import type { Expense, ExpenseLine, ISODay, Project, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
 import type { EoApprovalExtras } from "./approval.ts";
@@ -51,10 +51,12 @@ export function Choice({ label, value, options, onChange, required, order }: { l
   );
 }
 
-export function RaidForm({ item, projectId, projectName, users, me, onCancel, onSave, onOpenProject, inline }: {
-  item?: RaidItem; projectId: string; projectName?: string; today?: ISODay; users: User[]; me?: string;
+export function RaidForm({ item, projectId, projectName, projects, users, me, onCancel, onSave, onOpenProject, inline }: {
+  item?: RaidItem; projectId: string; projectName?: string; projects?: Project[]; today?: ISODay; users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void; inline?: boolean;
 }) {
+  const [pickedProjectId, setPickedProjectId] = useState(() => projectId || projects?.[0]?.id || "");
+  const targetProjectId = !item && projects?.length ? pickedProjectId : projectId;
   const [name, setName] = useState(item?.name ?? "");
   const [type, setType] = useState<number>(item?.type ?? RaidType.Risk);
   const [priority, setPriority] = useState<number>(item?.priority ?? Priority.Medium);
@@ -68,17 +70,27 @@ export function RaidForm({ item, projectId, projectName, users, me, onCancel, on
   const [failed, setFailed] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (item?.name ?? "") || type !== (item?.type ?? RaidType.Risk) || priority !== (item?.priority ?? Priority.Medium)
-    || status !== (item?.status ?? RaidStatus.Open) || due !== (item?.due ?? "") || details !== (item?.details ?? "") || assignee !== (item?.assignee ?? me ?? "");
-  const out = useMemo(() => saveRaid(item, projectId, { name, type, priority, status, due: due || undefined, details, assignee }, () => tempId("raid")),
-    [item, projectId, name, type, priority, status, due, details, assignee]);
+    || status !== (item?.status ?? RaidStatus.Open) || due !== (item?.due ?? "") || details !== (item?.details ?? "") || assignee !== (item?.assignee ?? me ?? "")
+    || (!item && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
+  const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee }, () => tempId("raid")),
+    [item, targetProjectId, name, type, priority, status, due, details, assignee]);
   const closing = status === RaidStatus.Closed;
+  const pickedProjectName = projects?.find((p) => p.id === pickedProjectId)?.name ?? "";
   return (
     <FormModal title={item ? "Edit log item" : "New log item"} inline={inline}
       kicker={projectName ? <>{projectName}{onOpenProject && <> · <button type="button" className="gp-link-btn" onClick={onOpenProject}>Open project</button></>}</> : undefined}
       onCancel={onCancel} dirty={dirty} busy={saving}
-      actions={<Button appearance="primary" type="submit" disabled={saving}>{item ? "Save" : "Add"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
+      actions={<Button appearance="primary" type="submit" disabled={saving || !targetProjectId}>{item ? "Save" : "Add"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok || !targetProjectId) return; setSaving(true); setFailed(false);
         onSave(item ? "Log item saved" : "Log item added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
+      {!item && projects && projects.length > 0 && (
+        <Field label="Project" required>
+          <Dropdown value={pickedProjectName} selectedOptions={pickedProjectId ? [pickedProjectId] : []}
+            onOptionSelect={(_, d) => d.optionValue && setPickedProjectId(d.optionValue)}>
+            {projects.map((p) => <Option key={p.id} value={p.id} text={p.name}>{p.name}</Option>)}
+          </Dropdown>
+        </Field>
+      )}
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Choice label="Type" value={type} options={RAID_TYPE_LABEL} onChange={(v) => setType(v ?? RaidType.Risk)} required />

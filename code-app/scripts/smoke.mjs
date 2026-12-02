@@ -106,14 +106,14 @@ async function main() {
     await reqRail.waitFor({ state: "visible", timeout: 20000 });
     check(await reqRail.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request inspector renders seeded logged expenses");
 
-    // 4. Three Doors navigation (Roadmap | Team | Settings).
+    // 4. Admin navigation (Roadmap | Team | Log | Settings).
     await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     const navTabs = page.locator("header .gp-nav [role=tab]");
-    check((await navTabs.count()) === 3, "top nav has exactly three tabs (Roadmap | Team | Settings)");
+    check((await navTabs.count()) === 4, "top nav has four admin tabs (Roadmap | Team | Log | Settings)");
     const navLabels = await navTabs.allInnerTexts();
-    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Team") && navLabels[2].startsWith("Settings"),
-      `top nav labels match Three Doors (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
+    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Team") && navLabels[2].startsWith("Log") && navLabels[3].startsWith("Settings"),
+      `top nav labels match admin sections (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
 
     // 4a. Live presence cluster in header: few (default 3), many (+N overflow), solo (hidden).
@@ -161,7 +161,18 @@ async function main() {
     check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
     await shot(page, "settings-1440");
 
-    // 5. Member role boundaries (?role=member): stays on Roadmap, hides Team & Settings, scope pill, New project hidden, assigned vs unassigned RAID editing.
+    // 4b. Consolidated Log tab (admin): shows all project log items across projects, and opens inspector with Delete.
+    await page.getByRole("tab", { name: "Log" }).click();
+    await page.getByRole("heading", { name: "Project log" }).waitFor({ timeout: 15000 });
+    check(await page.getByRole("table", { name: "Consolidated project log" }).isVisible(), "admin Log tab renders consolidated project log table");
+    await page.locator(".gp-explog-row").first().click();
+    const logInspector = page.getByRole("complementary", { name: "Inspector" });
+    await logInspector.waitFor({ state: "visible", timeout: 10000 });
+    check(await logInspector.getByRole("button", { name: "Delete" }).isVisible(), "admin sees Delete button in log item inspector");
+    await logInspector.getByRole("button", { name: "Close", exact: true }).click();
+    await logInspector.waitFor({ state: "hidden", timeout: 5000 });
+
+    // 5. Member role boundaries (?role=member): stays on Roadmap, hides Team, Log & Settings, scope pill, New project hidden, assigned vs unassigned RAID editing.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "member view shows only Roadmap tab (hides Team and Settings)");
@@ -185,6 +196,9 @@ async function main() {
     await page.goto(`${BASE}/?role=member#/team`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check(!page.url().includes("#/team"), "member visiting #/team is redirected to Roadmap");
+    await page.goto(`${BASE}/?role=member#/log`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check(!page.url().includes("#/log"), "member visiting #/log is redirected to Roadmap");
     await page.goto(`${BASE}/?role=member#/settings`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check(!page.url().includes("#/settings"), "member visiting #/settings is redirected to Roadmap");

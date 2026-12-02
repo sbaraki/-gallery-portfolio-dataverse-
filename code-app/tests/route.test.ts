@@ -115,3 +115,12 @@ test("route: assignmentInspector maps every assignment target to its inspector d
 test("routeFromQuery respects view=team even when a record param is present", () => {
   assert.deepEqual(routeFromQuery("?view=team&gate=g1"), { view: "team" });
 });
+
+test("route: log view round-trips with filters and inspector drawers", () => {
+  const r = { view: "log" as const, filter: { site: "s1" }, select: { type: "raid" as const, id: "r1" } };
+  assert.equal(formatRoute(r), "#/log?f.site=s1&raid=r1");
+  assert.deepEqual(parseRoute(formatRoute(r)), r);
+  assert.equal(formatRoute({ view: "log" }), "#/log");
+  assert.equal(formatRoute(withoutInspector(r)), "#/log?f.site=s1");
+  assert.deepEqual(routeFromQuery("?view=log"), { view: "log" });
+});
