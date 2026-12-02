@@ -1979,6 +1979,35 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-explog-row:focus-visible .gp-lg-actgroup.is-hover .fui-Button { opacity: 1; }
 @media (pointer: coarse) { .gp-lg-actgroup.is-hover .fui-Button { opacity: 1; } }
 
+/* Consolidated Project Log table: fits wide/split-inspector viewports without horizontal scroll; scrolls only on narrow screens. */
+.gp-table.gp-conlog-table.fui-Table { width: 100%; table-layout: fixed; min-width: 0; }
+.gp-conlog-table .gp-col-type { width: 74px; }
+.gp-conlog-table .gp-conlog-proj { width: 18%; }
+.gp-conlog-table .gp-conlog-owner { width: 12%; }
+.gp-conlog-table .gp-col-prio { width: 82px; }
+.gp-conlog-table .gp-col-status { width: 90px; white-space: nowrap; }
+.gp-conlog-table .gp-col-due { width: 72px; white-space: nowrap; }
+.gp-conlog-table .gp-lg-actions { width: 68px; }
+.gp-conlog-table .gp-conlog-item { min-width: 0; }
+.gp-conlog-table .gp-conlog-item .gp-cell-sub {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.gp-conlog-ellipsis {
+  display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
+}
+.gp-conlog-groupselect.fui-Dropdown { min-width: 132px; }
+.gp-conlog-grouprow > td { padding: 0 !important; }
+.gp-conlog-groupbtn {
+  all: unset; box-sizing: border-box; width: 100%; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+}
+.gp-conlog-groupbtn:hover { background: var(--gp-hover); }
+.gp-conlog-groupbtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -2px; }
+.gp-conlog-groupmeta { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 820px) {
+  .gp-table.gp-conlog-table.fui-Table { min-width: 720px; }
+}
+
 /* Plan Schedule Grid: clean 2-line gate cell & integrated violet Public Run row. */
 .gp-grid-gatecell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .gp-plan-runrow > td {

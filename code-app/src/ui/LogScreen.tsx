@@ -1,10 +1,13 @@
 /** Consolidated Project Log (admin-only): every RAID item across all projects in scope.
+ *  Supports column sorting, grouping (by project, site, type, or owner), and filtering.
  *  Clicking any row opens the item in the right-side Inspector rail; clicking a project name opens its Project log tab. */
 import {
   Button, Dropdown, Option, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow
 } from "@fluentui/react-components";
-import { Add16Regular, PanelRight16Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import {
+  Add16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronDown16Regular, ChevronRight16Regular, PanelRight16Regular
+} from "@fluentui/react-icons";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   CommentTarget, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
@@ -12,18 +15,18 @@ import { commentCounts } from "../domain/comments.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { pageOf, TABLE_PAGE } from "../domain/list.ts";
 import {
-  buildConsolidatedLog, consolidatedLogCounts, filterConsolidatedLog, logOwners,
-  type LogStatusFilter, type LogTypeFilter
+  buildConsolidatedLog, consolidatedLogCounts, filterConsolidatedLog, groupConsolidatedLog, logOwners, sortConsolidatedLog,
+  type LogGroupBy, type LogSort, type LogStatusFilter, type LogTypeFilter, type SortDir
 } from "../domain/log.ts";
 import { filterPortfolio } from "../domain/roadmap.ts";
 import { removeRaid } from "../domain/project.ts";
 import type { RaidItem } from "../domain/types.ts";
 import { FindBox, SaveErrorBar, ShowAll, SyncFooter, useShowAll } from "./bits.tsx";
 import { CommentCountBadge } from "./CommentThread.tsx";
-import { LiveRowActions } from "./LiveGrid.tsx";
 import type { Ctx } from "./ctx.ts";
 import { Filters, type ExtraFilterChip } from "./Filters.tsx";
 import { RaidForm } from "./forms.tsx";
+import { LiveRowActions } from "./LiveGrid.tsx";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
 
@@ -32,6 +35,25 @@ const TYPE_PLURAL: Record<number, [string, string]> = {
   [RaidType.Action]: ["action", "actions"],
   [RaidType.Issue]: ["issue", "issues"],
   [RaidType.Decision]: ["decision", "decisions"]
+};
+
+const GROUP_LABEL: Record<LogGroupBy, string> = {
+  none: "No grouping",
+  project: "By project",
+  site: "By site",
+  type: "By type",
+  owner: "By owner"
+};
+
+const DEFAULT_DIR: Record<LogSort, SortDir> = {
+  urgency: "asc",
+  type: "asc",
+  name: "asc",
+  project: "asc",
+  owner: "asc",
+  priority: "asc",
+  status: "asc",
+  due: "asc"
 };
 
 function summarizeTypes(byType: Record<number, number>): string {
@@ -46,12 +68,37 @@ function summarizeTypes(byType: Record<number, number>): string {
   return parts.length ? parts.join(" · ") : "No open items";
 }
 
+function SortHead({ col, sort, dir, onSort, children, className }: {
+  col: LogSort; sort: LogSort; dir: SortDir; onSort(): void; children: ReactNode; className?: string;
+}) {
+  const active = sort === col;
+  return (
+    <TableHeaderCell className={className} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+      <button
+        type="button"
+        className="gp-sortbtn"
+        onClick={onSort}
+        aria-label={active ? `Sorted by ${children}, ${dir === "asc" ? "ascending" : "descending"}. Select to reverse.` : `Sort by ${children}`}
+      >
+        {children}
+        <span className={"gp-sortcaret" + (active ? " is-active" : "")} aria-hidden="true">
+          {active && dir === "desc" ? <ArrowSortDown16Regular /> : <ArrowSortUp16Regular />}
+        </span>
+      </button>
+    </TableHeaderCell>
+  );
+}
+
 export function LogScreen({ ctx }: { ctx: Ctx }) {
   const { today } = ctx;
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
   const [status, setStatus] = useState<LogStatusFilter>("open");
   const [typeFilter, setTypeFilter] = useState<LogTypeFilter>("all");
   const [ownerFilter, setOwnerFilter] = useState<string>("all");
+  const [groupBy, setGroupBy] = useState<LogGroupBy>("none");
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [sort, setSort] = useState<LogSort>("urgency");
+  const [dir, setDir] = useState<SortDir>("asc");
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<RaidItem>();
@@ -61,13 +108,37 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
   const { owners, hasUnassigned } = useMemo(() => logOwners(entries), [entries]);
   const commentMap = useMemo(() => commentCounts(ctx.data.comments, CommentTarget.Raid), [ctx.data.comments]);
 
-  const rows = useMemo(
+  const filtered = useMemo(
     () => filterConsolidatedLog(entries, { status, type: typeFilter, owner: ownerFilter, search }),
     [entries, status, typeFilter, ownerFilter, search]
   );
 
-  const [showAll, onShowAll] = useShowAll(status, typeFilter, ownerFilter, search, ctx.filter);
-  const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
+  const sorted = useMemo(
+    () => (sort === "urgency" && dir === "asc" ? filtered : sortConsolidatedLog(filtered, sort, dir)),
+    [filtered, sort, dir]
+  );
+
+  const [showAll, onShowAll] = useShowAll(status, typeFilter, ownerFilter, search, sort, dir, groupBy, ctx.filter);
+  const { shown, more } = useMemo(
+    () => (groupBy === "none" ? pageOf(sorted, showAll, TABLE_PAGE) : { shown: sorted, more: 0 }),
+    [groupBy, sorted, showAll]
+  );
+
+  const groups = useMemo(() => groupConsolidatedLog(shown, groupBy), [shown, groupBy]);
+
+  const sortBy = (col: LogSort) => () => {
+    if (sort === col) setDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSort(col); setDir(DEFAULT_DIR[col]); }
+  };
+
+  const toggleGroup = (key: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
@@ -94,6 +165,67 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
     () => [...data.projects].sort((a, b) => a.name.localeCompare(b.name)),
     [data.projects]
   );
+
+  const renderRow = (e: (typeof shown)[number]) => {
+    const r = e.item;
+    const typeLabel = RAID_TYPE_LABEL[r.type ?? RaidType.Risk] ?? "Risk";
+    const locationSub = [e.galleryName, e.siteName].filter(Boolean).join(" · ");
+    return (
+      <TableRow
+        key={r.id}
+        tabIndex={0}
+        className={"gp-explog-row is-editable" + (e.alert ? " is-alert" : "") + (e.open ? "" : " is-closed")
+          + (openRaidId === r.id ? " is-selected" : "")}
+        onClick={() => ctx.open({ type: "raid", id: r.id })}
+        onKeyDown={(ev) => {
+          if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
+            ev.preventDefault();
+            ctx.open({ type: "raid", id: r.id });
+          }
+        }}
+        aria-label={`${typeLabel}: ${r.name} (${e.project.name})${e.alert ? ", alert" : ""}`}
+      >
+        <TableCell className="gp-col-type">{typeLabel}</TableCell>
+        <TableCell className="gp-conlog-item">
+          <span className="gp-cell-main">
+            {r.name}
+            <CommentCountBadge count={commentMap.get(r.id) ?? 0} />
+          </span>
+          {r.details && <span className="gp-cell-sub" title={r.details}>{r.details}</span>}
+        </TableCell>
+        <TableCell className="gp-conlog-proj">
+          <button
+            type="button"
+            className="gp-link-btn gp-cell-main gp-conlog-ellipsis"
+            title={e.project.name}
+            onClick={(ev) => { ev.stopPropagation(); ctx.open({ type: "project", id: e.project.id, tab: "raid", item: r.id }); }}
+          >
+            {e.project.name}
+          </button>
+          {locationSub && <span className="gp-cell-sub gp-conlog-ellipsis" title={locationSub}>{locationSub}</span>}
+        </TableCell>
+        <TableCell className="gp-conlog-owner">
+          {r.assignee ? <span className="gp-assignee gp-conlog-ellipsis" title={r.assignee}>{r.assignee}</span> : <span className="gp-muted">—</span>}
+        </TableCell>
+        <TableCell className="gp-col-prio">
+          <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
+            {PRIORITY_LABEL[r.priority ?? 0] ?? "—"}
+          </span>
+        </TableCell>
+        <TableCell className="gp-col-status">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
+        <TableCell className={"gp-col-due" + (e.overdue ? " gp-cell-bad" : "")}>
+          {r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}
+        </TableCell>
+        <LiveRowActions
+          onFormEdit={() => ctx.open({ type: "raid", id: r.id })}
+          formIcon={<PanelRight16Regular />}
+          formLabel={`Inspect ${r.name}`}
+          onRemove={() => setRemoving(r)}
+          removeLabel={`Delete ${r.name}`}
+        />
+      </TableRow>
+    );
+  };
 
   return (
     <div className="gp-shell-page">
@@ -156,6 +288,27 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
               extraChips={extraChips.length ? extraChips : undefined}
               onClearExtra={() => { setTypeFilter("all"); setOwnerFilter("all"); }}
             />
+            <span className="gp-filter-sep" aria-hidden="true" />
+            <Dropdown
+              size="small"
+              className="gp-filter gp-conlog-groupselect"
+              aria-label="Group log items"
+              value={GROUP_LABEL[groupBy]}
+              selectedOptions={[groupBy]}
+              onOptionSelect={(_, d) => {
+                setGroupBy((d.optionValue as LogGroupBy) ?? "none");
+                setCollapsed(new Set());
+              }}
+            >
+              {(Object.entries(GROUP_LABEL) as [LogGroupBy, string][]).map(([k, label]) => (
+                <Option key={k} value={k} text={label}>{label}</Option>
+              ))}
+            </Dropdown>
+            {(sort !== "urgency" || dir !== "asc") && (
+              <Button size="small" appearance="subtle" onClick={() => { setSort("urgency"); setDir("asc"); }}>
+                Reset sort
+              </Button>
+            )}
             <span className="gp-spacer" />
             <FindBox label="Find a log item, owner or project" value={search} onChange={setSearch} />
           </div>
@@ -189,84 +342,55 @@ export function LogScreen({ ctx }: { ctx: Ctx }) {
 
         <section className="gp-panel gp-panel-flush">
           <div className="gp-lg-wrap">
-            <Table size="small" aria-label="Consolidated project log" className="gp-table gp-lg-table">
+            <Table size="small" aria-label="Consolidated project log" className="gp-table gp-conlog-table">
               <TableHeader><TableRow>
-                <TableHeaderCell className="gp-col-type">Type</TableHeaderCell>
-                <TableHeaderCell>Item</TableHeaderCell>
-                <TableHeaderCell className="gp-col-m">Project</TableHeaderCell>
-                <TableHeaderCell className="gp-col-m">Owner</TableHeaderCell>
-                <TableHeaderCell className="gp-col-s">Priority</TableHeaderCell>
-                <TableHeaderCell className="gp-col-s">Status</TableHeaderCell>
-                <TableHeaderCell className="gp-col-date">Due</TableHeaderCell>
+                <SortHead col="type" sort={sort} dir={dir} onSort={sortBy("type")} className="gp-col-type">Type</SortHead>
+                <SortHead col="name" sort={sort} dir={dir} onSort={sortBy("name")} className="gp-conlog-item">Item</SortHead>
+                <SortHead col="project" sort={sort} dir={dir} onSort={sortBy("project")} className="gp-conlog-proj">Project</SortHead>
+                <SortHead col="owner" sort={sort} dir={dir} onSort={sortBy("owner")} className="gp-conlog-owner">Owner</SortHead>
+                <SortHead col="priority" sort={sort} dir={dir} onSort={sortBy("priority")} className="gp-col-prio">Priority</SortHead>
+                <SortHead col="status" sort={sort} dir={dir} onSort={sortBy("status")} className="gp-col-status">Status</SortHead>
+                <SortHead col="due" sort={sort} dir={dir} onSort={sortBy("due")} className="gp-col-due">Due</SortHead>
                 <TableHeaderCell className="gp-lg-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
               </TableRow></TableHeader>
               <TableBody>
-                {shown.map((e) => {
-                  const r = e.item;
-                  const typeLabel = RAID_TYPE_LABEL[r.type ?? RaidType.Risk] ?? "Risk";
-                  const locationSub = [e.galleryName, e.siteName].filter(Boolean).join(" · ");
-                  return (
-                    <TableRow
-                      key={r.id}
-                      tabIndex={0}
-                      className={"gp-explog-row is-editable" + (e.alert ? " is-alert" : "") + (e.open ? "" : " is-closed")
-                        + (openRaidId === r.id ? " is-selected" : "")}
-                      onClick={() => ctx.open({ type: "raid", id: r.id })}
-                      onKeyDown={(ev) => {
-                        if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) {
-                          ev.preventDefault();
-                          ctx.open({ type: "raid", id: r.id });
-                        }
-                      }}
-                      aria-label={`${typeLabel}: ${r.name} (${e.project.name})${e.alert ? ", alert" : ""}`}
-                    >
-                      <TableCell className="gp-col-type">{typeLabel}</TableCell>
-                      <TableCell>
-                        <span className="gp-cell-main">
-                          {r.name}
-                          <CommentCountBadge count={commentMap.get(r.id) ?? 0} />
-                        </span>
-                        {r.details && <span className="gp-cell-sub">{r.details}</span>}
-                      </TableCell>
-                      <TableCell>
-                        <button
-                          type="button"
-                          className="gp-link-btn gp-cell-main"
-                          onClick={(ev) => { ev.stopPropagation(); ctx.open({ type: "project", id: e.project.id, tab: "raid", item: r.id }); }}
-                        >
-                          {e.project.name}
-                        </button>
-                        {locationSub && <span className="gp-cell-sub">{locationSub}</span>}
-                      </TableCell>
-                      <TableCell>{r.assignee ? <span className="gp-assignee">{r.assignee}</span> : <span className="gp-muted">—</span>}</TableCell>
-                      <TableCell className="gp-col-s">
-                        <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
-                          {PRIORITY_LABEL[r.priority ?? 0] ?? "—"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="gp-col-s">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
-                      <TableCell className={"gp-col-date" + (e.overdue ? " gp-cell-bad" : "")}>
-                        {r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}
-                      </TableCell>
-                      <LiveRowActions
-                        onFormEdit={() => ctx.open({ type: "raid", id: r.id })}
-                        formIcon={<PanelRight16Regular />}
-                        formLabel={`Inspect ${r.name}`}
-                        onRemove={() => setRemoving(r)}
-                        removeLabel={`Delete ${r.name}`}
-                      />
-                    </TableRow>
-                  );
-                })}
+                {groupBy === "none"
+                  ? shown.map(renderRow)
+                  : groups.map((g) => {
+                      const isCollapsed = collapsed.has(g.key);
+                      return (
+                        <Fragment key={g.key}>
+                          <TableRow className="gp-site-row gp-conlog-grouprow">
+                            <TableCell colSpan={8}>
+                              <button
+                                type="button"
+                                className="gp-conlog-groupbtn"
+                                aria-expanded={!isCollapsed}
+                                onClick={() => toggleGroup(g.key)}
+                              >
+                                {isCollapsed ? <ChevronRight16Regular aria-hidden="true" /> : <ChevronDown16Regular aria-hidden="true" />}
+                                <span className="gp-cell-main">{g.label}</span>
+                                {g.subtitle && <span className="gp-muted gp-small">{g.subtitle}</span>}
+                                <span className="gp-conlog-groupmeta">
+                                  <span className="gp-muted gp-small">{g.entries.length} {g.entries.length === 1 ? "item" : "items"}</span>
+                                  {g.alerts > 0 && <span className="gp-pill is-bad">{g.alerts} {g.alerts === 1 ? "alert" : "alerts"}</span>}
+                                </span>
+                              </button>
+                            </TableCell>
+                          </TableRow>
+                          {!isCollapsed && g.entries.map(renderRow)}
+                        </Fragment>
+                      );
+                    })}
               </TableBody>
             </Table>
           </div>
-          {!rows.length && (
+          {!sorted.length && (
             <p className="gp-empty">
               {search || typeFilter !== "all" || ownerFilter !== "all" ? "Nothing matches." : status === "alerts" ? "No alerts." : "Nothing here."}
             </p>
           )}
-          <ShowAll more={more} total={rows.length} onShow={onShowAll} />
+          <ShowAll more={more} total={sorted.length} onShow={onShowAll} />
         </section>
 
         <SyncFooter ctx={ctx} />

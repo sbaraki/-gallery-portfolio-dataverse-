@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
-import { buildConsolidatedLog, consolidatedLogCounts, filterConsolidatedLog, logOwners } from "../src/domain/log.ts";
+import {
+  buildConsolidatedLog, consolidatedLogCounts, filterConsolidatedLog, groupConsolidatedLog, logOwners, sortConsolidatedLog
+} from "../src/domain/log.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
 const sampleData: Portfolio = normalizePortfolio({
@@ -71,4 +73,25 @@ test("log: filterConsolidatedLog filters by status, type, owner, and search acro
 test("log: logOwners lists distinct owners sorted and detects unassigned items", () => {
   const entries = buildConsolidatedLog(sampleData, "2026-12-02");
   assert.deepEqual(logOwners(entries), { owners: ["Alice", "Bob"], hasUnassigned: true });
+});
+
+test("log: sortConsolidatedLog sorts by due, priority, project, and owner", () => {
+  const entries = buildConsolidatedLog(sampleData, "2026-12-02");
+  assert.deepEqual(sortConsolidatedLog(entries, "due", "asc").map((e) => e.item.id), ["r4", "r2", "r3", "r1"]);
+  assert.deepEqual(sortConsolidatedLog(entries, "due", "desc").map((e) => e.item.id), ["r1", "r3", "r2", "r4"]);
+  assert.deepEqual(sortConsolidatedLog(entries, "project", "asc").map((e) => e.item.id), ["r3", "r1", "r2", "r4"]);
+  assert.deepEqual(sortConsolidatedLog(entries, "owner", "asc").map((e) => e.item.id), ["r3", "r1", "r2", "r4"]);
+});
+
+test("log: groupConsolidatedLog groups by project, site, type, and owner with alert counts", () => {
+  const entries = buildConsolidatedLog(sampleData, "2026-12-02");
+  const byProject = groupConsolidatedLog(entries, "project");
+  assert.deepEqual(byProject.map((g) => ({ label: g.label, count: g.entries.length, alerts: g.alerts })), [
+    { label: "Arctic Voices", count: 2, alerts: 1 },
+    { label: "Fossil Hall", count: 2, alerts: 1 }
+  ]);
+  const byOwner = groupConsolidatedLog(entries, "owner");
+  assert.deepEqual(byOwner.map((g) => g.label), ["Alice", "Bob", "Unassigned"]);
+  const bySite = groupConsolidatedLog(entries, "site");
+  assert.deepEqual(bySite.map((g) => g.label), ["Annex", "Main Museum"]);
 });
