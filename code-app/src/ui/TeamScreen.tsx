@@ -324,8 +324,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
                   <span className="gp-swatch" style={{ background: grp.color ?? "var(--gp-line)" }} aria-hidden="true" />
                   <h2>{grp.name}</h2>
                   <span className="gp-count">{grp.projects.length}</span>
-                  <span className="gp-spacer" />
-                  <span className="gp-muted gp-small">Click a person to inspect their open items</span>
                 </div>
                 <ul className="gp-staff-list">
                   {grp.projects.map((pr) => (
@@ -1041,7 +1039,7 @@ function PersonCapacityItem({ row, maxLoad, expanded, onToggle, ctx, today, acti
             )}
 
             {byProject.length === 0 ? (
-              <p className="gp-muted gp-small" style={{ margin: 0 }}>No open assigned requirements, milestones, or log items.</p>
+              <p className="gp-muted gp-small" style={{ margin: 0 }}>No open items.</p>
             ) : (
               byProject.map((grp) => (
                 <div key={grp.projectId} className="gp-cap-projgrp">

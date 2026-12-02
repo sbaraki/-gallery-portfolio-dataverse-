@@ -96,7 +96,6 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
 }
 
 export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
-  const isAdmin = ctx.can("admin");
   const { data, today } = ctx;
   const { me, all, counts } = useMyAssignments(ctx);
   const queue = useAdminQueue(ctx, projectIds);
@@ -226,16 +225,14 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
       >
         <div className="gp-mywork-body">
           {tab !== "todo" && !me ? (
-            <p className="gp-mywork-empty">Sign-in identity is unavailable. Open a project from the roadmap to work on it.</p>
+            <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
           ) : tab === "todo" && !me && queue.total === 0 ? (
-            <p className="gp-mywork-empty">Sign-in identity is unavailable. Open a project from the roadmap to work on it.</p>
+            <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
           ) : (tab !== "todo" && rows.length === 0) || todoEmpty ? (
             <div className="gp-mywork-empty">
               <p>
                 {tab === "todo"
-                  ? (!isAdmin && assignedProjects.length > 0
-                    ? "Nothing assigned right now — showing your projects on the roadmap."
-                    : "Nothing to do right now.")
+                  ? "Nothing to do right now."
                   : tab === "review"
                     ? "No requests waiting on approval."
                     : "No completed assignments yet."}
@@ -257,9 +254,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                     ))}
                   </ul>
                 </div>
-              )}
-              {tab === "todo" && (
-                <p className="gp-muted gp-small">Requirements, milestones, log items, and spending you own appear here.</p>
               )}
             </div>
           ) : (

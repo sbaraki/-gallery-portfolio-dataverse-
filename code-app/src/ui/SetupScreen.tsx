@@ -102,7 +102,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
         <div className="gp-settings-stack">
           {!data.locations.length && (
             <section className="gp-panel gp-empty-panel">
-              <p className="gp-muted">No sites yet. Add a museum site to organize galleries and exhibitions.</p>
+              <p className="gp-muted">No sites yet.</p>
               {admin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => setLoc("new")}>Add site</Button>}
             </section>
           )}
@@ -186,7 +186,7 @@ export function SetupScreen({ ctx }: { ctx: Ctx }) {
                 );
               })}
             </ul>
-          ) : <p className="gp-empty">No templates yet. Save any project's plan as a template from its Plan tab.</p>}
+          ) : <p className="gp-empty">No templates yet.</p>}
         </section>
       )}
 
@@ -400,10 +400,6 @@ function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
             Past <span className="gp-count">{past.length}</span>
           </button>
         </div>
-        <span className="gp-spacer" />
-        <span className="gp-muted gp-small">
-          {admin ? "Shown as background bands on the Roadmap · click a row to edit" : "Shown as background bands on the Roadmap"}
-        </span>
       </div>
       <div className="gp-lg-wrap">
         <Table size="small" className="gp-table gp-lg-table gp-keydates-table" aria-label="Key dates">
@@ -492,7 +488,7 @@ function ArchiveSection({ ctx, admin }: { ctx: Ctx; admin: boolean }) {
         )}
       </div>
       {archived.length === 0 ? (
-        <p className="gp-empty">No archived exhibitions yet. Projects marked Complete move here and off the live Roadmap.</p>
+        <p className="gp-empty">No archived exhibitions.</p>
       ) : shown.length === 0 ? (
         <p className="gp-empty">No archived exhibitions match "{search}".</p>
       ) : (

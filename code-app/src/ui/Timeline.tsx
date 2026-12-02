@@ -346,7 +346,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
               onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
           ))}
-          {!rows.length && <div className="gp-empty">{model.total ? "Every project is filtered out — clear the filters above to see them." : "No projects yet."}</div>}
+          {!rows.length && <div className="gp-empty">{model.total ? "No projects match these filters." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
           <div className="gp-row gp-row-fill" aria-hidden="true"><div className="gp-cell" /><div className="gp-chart" /></div>
         </div>
