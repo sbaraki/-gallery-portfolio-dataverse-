@@ -131,7 +131,7 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_phaseid | Lookup → muse_phase | The phase this gate closes (optional, remove-link on delete) |
 | muse_criterianote | Memo | Legacy free-text criteria; superseded by muse_gatecriterion rows (`code-app/scripts/from-seed.mjs` synthesizes the summary line for the sample data) |
 
-### muse_gatecriterion — a gate requirement (a deliverable)
+### muse_gatecriterion — a gate requirement
 Shown as **Gate requirement**; the table name predates requirements having criteria and is kept (renaming a deployed
 table is destructive). A requirement is something the team delivers to pass the gate — "Final design documentation
 delivered". Its status follows its checklist (`muse_requirementcriterion`); document links are references to
@@ -160,7 +160,7 @@ no checklist: an admin clicks Mark complete (or Mark incomplete)      Waive (adm
 | muse_gateid | Lookup → muse_gate | Required, cascade delete |
 | muse_sequence | Whole number | Display order |
 | muse_criterionstatus | Choice | Requirement status: Pending ("Open") / Met ("Complete") / Not met ("Incomplete") / Waived; Submitted is legacy and reads as Open |
-| muse_description | Memo | What the deliverable is |
+| muse_description | Memo | What the requirement is |
 | muse_documenturl | String (1000) | Reference link to an output of the work (normally in the project's SharePoint library); no approval tied to it |
 | muse_submittedon / muse_submittedby | Date only / String (200) | Legacy (the old submit step); cleared when such a row moves on |
 | muse_reviewedon / muse_reviewedby | Date only / String (200) | Who confirmed it met (or waived it), and when |

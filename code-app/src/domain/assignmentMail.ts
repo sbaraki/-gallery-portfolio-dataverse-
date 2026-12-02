@@ -164,7 +164,8 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     const rel = w.due ? dueText(w.due, opts.today) : "";
     const late = rel.includes("late");
     const due = w.due ? `<p style="margin:4px 0 0;color:${late ? BRAND.red : GREY};${late ? "font-weight:600;" : ""}">Due ${recordDay(w.due)} (${esc(rel)})</p>` : "";
-    const meta = [w.partOf, KIND_LABEL[w.kind], w.project].filter((x): x is string => !!x).map(esc).join(", ");
+    const kindLabel = w.kind === "requirement" ? "Work" : KIND_LABEL[w.kind];
+    const meta = [w.partOf, kindLabel, w.project].filter((x): x is string => !!x).map(esc).join(", ");
     return `<p style="margin:20px 0 0"><b>${esc(w.name)}</b></p>`
       + `<p style="margin:4px 0 0;color:${GREY}">${meta}</p>`
       + due;

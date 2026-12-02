@@ -1,4 +1,4 @@
-/** Comments on work items (Gate, Deliverable, Milestone, RAID, Spending request). Pure, unit-tested. */
+/** Comments on work items (Gate, Requirement, Milestone, RAID, Spending request). Pure, unit-tested. */
 import type { Me, Role } from "./access.ts";
 import type { Changes, Outcome } from "./stageGate.ts";
 import type { Comment } from "./types.ts";

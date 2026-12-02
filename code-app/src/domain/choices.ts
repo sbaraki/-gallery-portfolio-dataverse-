@@ -156,14 +156,14 @@ export function roleValueOf(label: string): number | undefined {
 /** What kind of work item a comment belongs to (muse_commenttarget). */
 export const CommentTarget = {
   Gate: 100000000,
-  Deliverable: 100000001,
+  Requirement: 100000001,
   Milestone: 100000002,
   Raid: 100000003,
   SpendingRequest: 100000004
 } as const;
 export const COMMENT_TARGET_LABEL: Record<number, string> = {
   [CommentTarget.Gate]: "Gate",
-  [CommentTarget.Deliverable]: "Deliverable",
+  [CommentTarget.Requirement]: "Requirement",
   [CommentTarget.Milestone]: "Milestone",
   [CommentTarget.Raid]: "Log item",
   [CommentTarget.SpendingRequest]: "Spending request"

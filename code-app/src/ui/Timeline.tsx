@@ -828,7 +828,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   );
 }
 
-/** Open deliverable assignees for a gate, shown inline on the Gantt chart. */
+/** Open requirement assignees for a gate, shown inline on the Gantt chart. */
 function gateAssignees(pl: PhasePlan): string | undefined {
   const names = [...new Set((pl.assessment?.blockers ?? []).map((b) => b.assignee).filter((x): x is string => !!x))];
   if (!names.length) return undefined;
@@ -874,7 +874,7 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
       {a.total ? (
         <>
           <div className="gp-gc-count">
-            <span>{a.met + a.waived} of {a.total} deliverables complete</span>
+            <span>{a.met + a.waived} of {a.total} requirements complete</span>
             <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
           </div>
           <ul className="gp-gc-list">
@@ -888,7 +888,7 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
           </ul>
           {more > 0 && <div className="gp-gc-muted">+{more} more</div>}
         </>
-      ) : <div className="gp-gc-muted">No deliverables yet.</div>}
+      ) : <div className="gp-gc-muted">No requirements yet.</div>}
       {a.latest?.decision !== undefined && (
         <div className="gp-gc-decision">
           Last decision: <b>{DECIDED_LABEL[a.latest.decision]}</b>{a.latest.date ? ` · ${fmtDay(a.latest.date)}` : ""}{a.latest.by ? ` · ${a.latest.by}` : ""}
@@ -903,7 +903,7 @@ function gateButtonName(pl: PhasePlan, today: ISODay): string {
   const a = pl.assessment!;
   const t = gateTiming(pl, today);
   return [`${gateTitle(pl.gate!)}: ${GATE_STATE_LABEL[a.state]}`, t?.date ? `${t.dateLabel.toLowerCase()} ${fmtDay(t.date)}` : undefined,
-    a.total ? `${a.met + a.waived} of ${a.total} deliverables complete` : undefined,
+    a.total ? `${a.met + a.waived} of ${a.total} requirements complete` : undefined,
     pl.locked ? `waits on ${gateTitle(pl.waitsOn)}` : undefined].filter(Boolean).join(", ");
 }
 

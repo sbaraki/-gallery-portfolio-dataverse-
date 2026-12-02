@@ -35,7 +35,7 @@ export interface Gate {
   decisionBy?: string; forum?: string; criteriaNote?: string;
 }
 
-/** A gate requirement (the `muse_gatecriterion` table; the name predates requirements having criteria): a deliverable
+/** A gate requirement (the `muse_gatecriterion` table; the name predates requirements having criteria)
  *  such as "Final design documentation", submitted by the team and reviewed against its acceptance criteria.
  *  Rules: domain/requirements.ts. */
 export interface GateCriterion {
@@ -44,7 +44,7 @@ export interface GateCriterion {
   evidence?: string;
   /** The project team member responsible for meeting it (display name from the environment directory). */
   assignee?: string;
-  /** What the deliverable is. */
+  /** What the requirement is. */
   description?: string;
   /** A reference document: an output of the work (normally in the project's SharePoint library). No approval is tied to it. */
   documentUrl?: string;
@@ -161,7 +161,7 @@ export interface Setting {
   id: string; name: string; value?: string;
 }
 
-/** A comment posted on a work item (Gate, Deliverable, Milestone, RAID item, or Spending request). */
+/** A comment posted on a work item (Gate, Requirement, Milestone, RAID item, or Spending request). */
 export interface Comment {
   id: string;
   name: string;

@@ -90,12 +90,12 @@ async function main() {
     await activeChip.click();
     await activeChip.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 2. A gate opens from a deep link: right-side Inspector rail with deliverables, decision trail, and actions.
+    // 2. A gate opens from a deep link: right-side Inspector rail with requirements, decision trail, and actions.
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
     const gate = page.getByRole("complementary", { name: "Inspector" });
     await gate.waitFor({ state: "visible", timeout: 20000 });
     const gateText = await gate.innerText();
-    check(/Deliverables/.test(gateText), "gate inspector shows its deliverables");
+    check(/Requirements/.test(gateText), "gate inspector shows its requirements");
     check(/Decisions/.test(gateText), "gate inspector shows the decision trail");
     check(/\bEdit\b/.test(gateText) && /Close gate|Change decision/.test(gateText), "gate inspector offers its actions");
     await shot(page, "gate-inspector-1440");

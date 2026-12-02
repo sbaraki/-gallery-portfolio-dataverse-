@@ -436,7 +436,7 @@
         ],
         [
           100000001,
-          "Deliverable"
+          "Requirement"
         ],
         [
           100000002,
@@ -1096,7 +1096,7 @@
       "displayName": "Gate requirement",
       "displayCollection": "Gate requirements",
       "entitySet": "muse_gatecriterions",
-      "description": "One requirement of a gate: a deliverable (e.g. final design documentation). Its status follows its checklist (muse_requirementcriterion); a document link is a reference, with no approval tied to it. The table name is historical.",
+      "description": "One requirement of a gate (e.g. final design documentation). Its status follows its checklist (muse_requirementcriterion); a document link is a reference, with no approval tied to it. The table name is historical.",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Requirement"
@@ -1133,7 +1133,7 @@
           "displayName": "Description",
           "type": "memo",
           "maxLength": 2000,
-          "description": "What the deliverable is, in a sentence or two."
+          "description": "What the requirement is, in a sentence or two."
         },
         {
           "schemaName": "muse_documenturl",
@@ -1364,7 +1364,7 @@
       "displayName": "Comment",
       "displayCollection": "Comments",
       "entitySet": "muse_comments",
-      "description": "Comments posted on work items (gates, deliverables, milestones, RAID items, and spending requests).",
+      "description": "Comments posted on work items (gates, requirements, milestones, RAID items, and spending requests).",
       "primaryName": {
         "schemaName": "muse_name",
         "displayName": "Summary"

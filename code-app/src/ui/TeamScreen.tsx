@@ -1,5 +1,5 @@
 /** Team: who is assigned to each active exhibition, their museum role, and what they are working on.
- *  - Top pulse: 3 summary KPIs + 10-month delivery workload curve across deliverables, milestones, RAID, and spending.
+ *  - Top pulse: 3 summary KPIs + 10-month delivery workload curve across requirements, milestones, RAID, and spending.
  *  - Default view ("By exhibition"): grouped by site, each exhibition lists its team members, inline museum role,
  *    live summary of open items on that exhibition, and expandable clickable work items (plus any unassigned work).
  *  - Secondary view ("By person"): cross-portfolio view of each person's exhibitions, roles, and stacked workload bar.
@@ -30,7 +30,7 @@ type TeamView = "projects" | "people";
 type WorkKind = Exclude<AssignmentKind, "gate">;
 
 const KIND_UNIT: Record<WorkKind, [string, string]> = {
-  requirement: ["deliverable", "deliverables"],
+  requirement: ["requirement", "requirements"],
   milestone: ["milestone", "milestones"],
   raid: ["Log item", "Log items"],
   request: ["spending", "spending"]
@@ -43,7 +43,7 @@ function initials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-/** Compact summary of open items for one person on one exhibition, e.g. "2 deliverables · 1 RAID". */
+/** Compact summary of open items for one person on one exhibition, e.g. "2 requirements · 1 RAID". */
 function summarizeWork(items: Assignment[]): string {
   if (!items.length) return "";
   const counts: Partial<Record<WorkKind, number>> = {};
@@ -353,7 +353,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
             </div>
             <span className="gp-spacer" />
             <div className="gp-capacity-legend" aria-hidden="true">
-              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-req" />Deliverables</span>
+              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-req" />Requirements</span>
               <span className="gp-cap-legitem"><i className="gp-cap-swatch is-ms" />Milestones</span>
               <span className="gp-cap-legitem"><i className="gp-cap-swatch is-raid" />Project log</span>
               <span className="gp-cap-legitem"><i className="gp-cap-swatch is-reqst" />Spending</span>
@@ -865,7 +865,7 @@ function monotoneCubicSegments(pts: [number, number][], moveTo = true): string {
   return path;
 }
 
-/** Smooth stacked 10-month workload area chart (Deliverables, Milestones, RAID, Spending) with polished tooltips. */
+/** Smooth stacked 10-month workload area chart (Requirements, Milestones, RAID, Spending) with polished tooltips. */
 function CapacityCurve({ months, peak }: { months: CapacityMonth[]; peak: number }) {
   const n = months.length;
   const W = 1000;
@@ -877,7 +877,7 @@ function CapacityCurve({ months, peak }: { months: CapacityMonth[]; peak: number
   const yAt = (v: number) => H - padBot - (v / Math.max(1, peak)) * plotH;
 
   const series: { key: WorkKind; cls: string; label: string; color: string; gradId: string }[] = [
-    { key: "requirement", cls: "is-req", label: "Deliverables", color: "#2c6b9e", gradId: "gp-grad-req" },
+    { key: "requirement", cls: "is-req", label: "Requirements", color: "#2c6b9e", gradId: "gp-grad-req" },
     { key: "milestone", cls: "is-ms", label: "Milestones", color: "#3a7a72", gradId: "gp-grad-ms" },
     { key: "raid", cls: "is-raid", label: "Project log", color: "#c4723c", gradId: "gp-grad-raid" },
     { key: "request", cls: "is-reqst", label: "Spending", color: "#5c7a58", gradId: "gp-grad-reqst" }
@@ -1110,7 +1110,7 @@ function PersonCapacityItem({ row, maxLoad, expanded, onToggle, ctx, today, acti
             )}
 
             {byProject.length === 0 ? (
-              <p className="gp-muted gp-small" style={{ margin: 0 }}>No open assigned deliverables, milestones, or log items.</p>
+              <p className="gp-muted gp-small" style={{ margin: 0 }}>No open assigned requirements, milestones, or log items.</p>
             ) : (
               byProject.map((grp) => (
                 <div key={grp.projectId} className="gp-cap-projgrp">

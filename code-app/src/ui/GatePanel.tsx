@@ -1,5 +1,5 @@
 /** Unified Stage inspector body (Phase + closing Gate in one calm, distilled view).
- *  Compact status strip, crisp 2–3 cell metadata bar, deliverables, phase milestones, and decisions trail.
+ *  Compact status strip, crisp 2–3 cell metadata bar, requirements, phase milestones, and decisions trail.
  *  Routine edits swap in-place inside the docked rail; Close gate stays a single-layer centered decision dialog. */
 import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
@@ -16,7 +16,7 @@ import { Milestones, runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { StageEditForm } from "./setupForms.tsx";
 
-/** Gentle two-note chime when the final deliverable on a gate is completed. */
+/** Gentle two-note chime when the final requirement on a gate is completed. */
 function playToneSequence(freqs: number[], step = 0.09, gainPeak = 0.055) {
   try {
     if (typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -118,7 +118,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
-          Deliverables
+          Requirements
           {a.notMet > 0 && <span className="gp-count is-bad">{a.notMet} not met</span>}
         </h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}

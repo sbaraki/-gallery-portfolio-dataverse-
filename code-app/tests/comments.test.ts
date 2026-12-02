@@ -24,7 +24,7 @@ test("commentsFor sorts oldest-first and filters by targetType + targetId", () =
 
 test("addComment, editComment, deleteComment validate and produce clean changes", () => {
   assert.equal(addComment(CommentTarget.Gate, "g1", "p1", "   ", avery, newId).ok, false);
-  const posted = addComment(CommentTarget.Deliverable, "d1", "p1", "  Needs final sign-off  ", avery, newId, "2026-12-01T10:00:00Z");
+  const posted = addComment(CommentTarget.Requirement, "d1", "p1", "  Needs final sign-off  ", avery, newId, "2026-12-01T10:00:00Z");
   assert.ok(posted.ok);
   assert.equal(posted.creates[0].collection, "comments");
   assert.equal(posted.creates[0].record.body, "Needs final sign-off");

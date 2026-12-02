@@ -99,7 +99,7 @@ export function DecisionsStrip({
                   <span className="gp-card-progress">
                     <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
                     {/* The bar's red segment says how many are not met; the count stays one figure. */}
-                    <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} complete` : "No deliverables"}</span>
+                    <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}</span>
                   </span>
                   <span className="gp-card-foot">
                     {t.date ? <>{t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}</> : null}

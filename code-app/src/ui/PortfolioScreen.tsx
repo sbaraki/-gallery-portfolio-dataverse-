@@ -210,7 +210,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
                     ? [
                         cgt ? (cga.state === "hold" ? `On hold ${cgt.short}` : cgt.short) : undefined,
                         cg.phase.name && gName && !gName.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? cg.phase.name : undefined,
-                        cga.total ? `${cga.met + cga.waived}/${cga.total} deliverables` : undefined,
+                        cga.total ? `${cga.met + cga.waived}/${cga.total} requirements` : undefined,
                       ].filter(Boolean).join(" · ")
                     : "Ready for opening";
                   return (

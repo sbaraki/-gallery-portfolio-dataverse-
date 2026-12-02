@@ -132,9 +132,9 @@ export const TABLES: Record<Collection, TableSpec> = {
       description: ["muse_description", "text"], documentUrl: ["muse_documenturl", "text"], submittedOn: ["muse_submittedon", "date"], submittedBy: ["muse_submittedby", "text"],
       reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] },
-    // Requirements as deliverables (2026-11-25): an environment whose schema predates them still loads.
+    // Gate requirements (2026-11-25): an environment whose schema predates them still loads.
     optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy"] },
-  /** What a requirement's deliverable must include: the reviewer checks each one (domain/requirements.ts). */
+  /** What a requirement must include: the reviewer checks each one (domain/requirements.ts). */
   acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"] },
     lookups: { requirementId: ["muse_RequirementId", "gateCriteria", "drop"] },
@@ -179,7 +179,7 @@ export const TABLES: Record<Collection, TableSpec> = {
   /** App settings by key (muse_name), e.g. the EO's address for spending approvals (domain/emailApproval.ts). */
   settings: { entity: "muse_setting", set: "muse_settings", order: ["muse_name asc"], unnamed: "(unnamed setting)",
     fields: { value: ["muse_value", "text"] } },
-  /** Comments on work items (gates, deliverables, milestones, RAID items, spending requests). */
+  /** Comments on work items (gates, requirements, milestones, RAID items, spending requests). */
   comments: { entity: "muse_comment", set: "muse_comments", order: ["createdon asc"], unnamed: "(comment)",
     fields: { body: ["muse_body", "text"], targetType: ["muse_targettype", "int"], targetId: ["muse_targetid", "text"],
       author: ["muse_author", "text"], authorId: ["muse_authorid", "text"], editedOn: ["muse_editedon", "datetime"] },

@@ -6,7 +6,7 @@
  * = a checklist item).
  *
  * The model (2026-11-25: no submit-and-review; the checklist is the confirmation):
- * - A gate has requirements: deliverables such as "Final design documentation delivered" (muse_gatecriterion).
+ * - A gate has requirements such as "Final design documentation delivered" (muse_gatecriterion).
  * - A requirement has a checklist: what the work must include ("Floor plan at 1:50") (muse_requirementcriterion).
  *   Admins confirm each item: Met, Not met or Not applicable.
  * - The requirement follows its checklist: every item Met or N/A → Met (stamped with who confirmed it and when); any
@@ -175,7 +175,7 @@ export function reopenRequirement(gate: Gate, r: GateRequirement, checks: Accept
   return p ? ok([p], [], [`${r.name} reopened.`]) : nothing();
 }
 
-/** Describe the deliverable (admins). */
+/** Describe the requirement (admins). */
 export function describeRequirement(gate: Gate, r: GateRequirement, description: string): Outcome {
   if (isDecided(gate)) return no(frozenGate(gate));
   const d = description.trim() || undefined;

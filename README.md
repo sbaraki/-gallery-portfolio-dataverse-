@@ -66,7 +66,7 @@ stage-and-upgrade, readback, ledger commit).
 | `muse_project` | Delivery project within a gallery (exhibition or permanent) | status, progress, approved budget |
 | `muse_phase` | Dated development phase of a project (sub-phases supported) | type, sequence, start/end, status |
 | `muse_gate` | Stage-gate review on a project (G1–G4) | label, decision due, readiness %, status, decision |
-| `muse_gatecriterion` | A gate requirement: a deliverable with a checklist and evidence | status, assignee, document, submitted/reviewed |
+| `muse_gatecriterion` | A gate requirement with a checklist and evidence | status, assignee, document, submitted/reviewed |
 | `muse_milestone` | Dated milestone in a phase | date, status, assignee |
 | `muse_raiditem` | RAID log entry on a project (Risk / Action / Issue / Decision) | type, priority, status, due |
 | `muse_expense` | Spend request against a project's budget | vendor, budget line, amount, status, EO approval (attached) |

@@ -308,7 +308,7 @@ function Overview({ ctx, view, setTab, programme }: {
                 onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
                 <span className="gp-pill is-warn">Condition</span>
                 <span className="gp-attn-name">{gateName(pl.gate!)}</span>
-                <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "deliverable" : "deliverables"}</span>
+                <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "requirement" : "requirements"}</span>
                 <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
               </button>
             </li>

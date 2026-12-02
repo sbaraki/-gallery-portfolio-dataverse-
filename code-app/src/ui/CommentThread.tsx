@@ -19,7 +19,7 @@ export function CommentCountBadge({ count }: { count: number }) {
   );
 }
 
-/** Inline toggle button for Deliverable and Milestone rows inside inspectors. */
+/** Inline toggle button for Requirement and Milestone rows inside inspectors. */
 export function CommentToggle({ count, open, onClick, what }: { count: number; open: boolean; onClick(): void; what: string }) {
   return (
     <Tooltip content={open ? "Hide comments" : count > 0 ? `Comments (${count})` : "Add comment"} relationship="label">
@@ -37,7 +37,7 @@ export function CommentToggle({ count, open, onClick, what }: { count: number; o
   );
 }
 
-/** Comment list + composer for a work item (Gate, Deliverable, Milestone, RAID, or Spending request). */
+/** Comment list + composer for a work item (Gate, Requirement, Milestone, RAID, or Spending request). */
 export function CommentThread({ ctx, targetType, targetId, projectId, compact = false, heading }: {
   ctx: Ctx;
   targetType: number;

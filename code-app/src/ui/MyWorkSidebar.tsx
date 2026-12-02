@@ -265,7 +265,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                 </div>
               )}
               {tab === "todo" && (
-                <p className="gp-muted gp-small">Deliverables, milestones, log items, and spending you own appear here.</p>
+                <p className="gp-muted gp-small">Requirements, milestones, log items, and spending you own appear here.</p>
               )}
             </div>
           ) : (
