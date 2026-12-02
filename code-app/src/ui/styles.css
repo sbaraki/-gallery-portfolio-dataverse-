@@ -2830,6 +2830,27 @@ button.gp-team-stat.is-btn:focus-visible { outline: 2px solid var(--colorStrokeF
 .gp-staff-overdue { color: var(--gp-bad); font-weight: 600; white-space: nowrap; }
 .gp-staff-empty { margin: 0; font-size: 12.5px; color: var(--gp-muted); }
 
+/* 4-column glanceable key-roles strip (Curator, Exhibit Designer, Graphic Designer, Conservator) */
+.gp-keyroles {
+  margin: 0; padding: 8px 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 14px;
+  border-radius: 8px; background: var(--gp-canvas); border: 1px solid var(--gp-line-soft);
+}
+.gp-keyrole { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gp-keyrole dt {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--gp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.gp-keyrole dd { margin: 0; font-size: 13px; line-height: 18px; min-width: 0; }
+.gp-keyrole-names {
+  display: block; font-weight: 600; color: var(--gp-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.gp-keyrole-assign.gp-link-btn { font-size: 12px; font-weight: 500; color: var(--gp-muted); }
+.gp-keyrole-assign.gp-link-btn:hover { color: var(--gp-brand); }
+@media (max-width: 720px) {
+  .gp-keyroles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Structured per-member rows inside each exhibition card */
 .gp-staff-rows {
   list-style: none; margin: 0; padding: 0;

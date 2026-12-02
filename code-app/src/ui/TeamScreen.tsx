@@ -6,11 +6,12 @@
  *  Clicking any exhibition or work item opens it in the docked right-side Inspector rail. */
 import { Button, Dropdown, Option, Tooltip } from "@fluentui/react-components";
 import {
-  Add16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular, Delete16Regular, Warning16Regular
+  Add16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular, Delete16Regular
 } from "@fluentui/react-icons";
 import { useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { assignPerson, MUSEUM_ROLES, unassign, updateMemberRole } from "../domain/access.ts";
+import { PROJECT_ROLE_LABEL, ProjectRole } from "../domain/choices.ts";
 import {
   assignments, capacityTimeline, dueText, KIND_LABEL, type Assignment, type AssignmentKind, type CapacityMonth
 } from "../domain/assignments.ts";
@@ -28,6 +29,15 @@ import { ConfirmDialog } from "./setupForms.tsx";
 
 type TeamView = "projects" | "people";
 type WorkKind = Exclude<AssignmentKind, "gate">;
+
+const KEY_ROLES = [
+  { role: PROJECT_ROLE_LABEL[ProjectRole.LeadCurator], label: "Curator" },
+  { role: PROJECT_ROLE_LABEL[ProjectRole.ExhibitDesigner], label: "Exhibit designer" },
+  { role: PROJECT_ROLE_LABEL[ProjectRole.GraphicDesigner], label: "Graphic designer" },
+  { role: PROJECT_ROLE_LABEL[ProjectRole.Conservator], label: "Conservator" }
+] as const;
+
+const KEY_ROLE_RANK = new Map(KEY_ROLES.map((k, i) => [k.role.toLowerCase(), i]));
 
 const KIND_UNIT: Record<WorkKind, [string, string]> = {
   requirement: ["requirement", "requirements"],
@@ -66,7 +76,6 @@ interface PersonRow {
   key: string;
   name: string;
   title?: string;
-  unassigned?: boolean;
   /** Active exhibitions this person is formally staffed on (with their role). */
   staffing: { member: ProjectMember; project: Project; role?: string }[];
   /** Distinct roles held across active exhibitions. */
@@ -103,11 +112,11 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
   const programmeById = useMemo(() => new Map(programmes.map((p) => [p.project.id, p])), [programmes]);
   const allWork = useMemo(() => assignments(data, programmes, today), [data, programmes, today]);
 
-  // Open actionable work grouped by project (excludes gate decisions, done, and waiting-for-approval items).
+  // Open assigned work grouped by project (excludes unassigned items, gate decisions, done, and waiting-for-approval).
   const openWorkByProject = useMemo(() => {
     const map = new Map<string, Assignment[]>();
     for (const a of allWork) {
-      if (a.approver || a.kind === "gate") continue;
+      if (a.approver || a.kind === "gate" || !a.owner?.trim()) continue;
       if (a.state === "done" || a.state === "review") continue;
       const list = map.get(a.projectId);
       if (list) list.push(a);
@@ -126,7 +135,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [data.projectMembers, activeProjectById]);
 
-  const { people, unassignedRow, maxLoad, totalOpen, totalOverdue } = useMemo(() => {
+  const { people, maxLoad, totalOpen, totalOverdue } = useMemo(() => {
     const map = new Map<string, PersonRow>();
     const ensure = (name: string): PersonRow => {
       const k = name.trim().toLowerCase();
@@ -156,18 +165,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
       row.staffing.push({ member: m, project: pr, role: m.role?.trim() || undefined });
     }
 
-    const unassigned: PersonRow = {
-      key: "__unassigned__",
-      name: "Unassigned",
-      unassigned: true,
-      staffing: [],
-      roles: [],
-      openItems: [],
-      overdue: 0,
-      waiting: 0,
-      counts: { requirement: 0, milestone: 0, raid: 0, request: 0 }
-    };
-
     let openTotal = 0;
     let overdueTotal = 0;
 
@@ -175,16 +172,17 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
       if (a.approver || a.kind === "gate") continue;
       if (a.state === "done") continue;
       const ownerName = a.owner?.trim();
-      const target = ownerName ? ensure(ownerName) : unassigned;
+      if (!ownerName) continue;
+      const target = ensure(ownerName);
       if (a.state === "review") {
         target.waiting++;
       } else {
         target.openItems.push(a);
         target.counts[a.kind]++;
-        if (ownerName) openTotal++;
+        openTotal++;
         if (a.overdue) {
           target.overdue++;
-          if (ownerName) overdueTotal++;
+          overdueTotal++;
         }
       }
     }
@@ -198,7 +196,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
       if (r.openItems.length > peak) peak = r.openItems.length;
       list.push(r);
     }
-    if (unassigned.openItems.length > peak) peak = unassigned.openItems.length;
 
     list.sort((a, b) =>
       b.overdue - a.overdue
@@ -209,12 +206,30 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
 
     return {
       people: list,
-      unassignedRow: unassigned.openItems.length > 0 ? unassigned : undefined,
       maxLoad: peak,
       totalOpen: openTotal,
       totalOverdue: overdueTotal
     };
   }, [data.projectMembers, activeProjectById, allWork, userByName]);
+
+  const keyRoleStats = useMemo(() => {
+    let filledSlots = 0;
+    let fullyStaffed = 0;
+    const totalSlots = activeProjects.length * KEY_ROLES.length;
+    for (const pr of activeProjects) {
+      const roles = new Set(
+        data.projectMembers
+          .filter((m) => m.projectId === pr.id && m.role?.trim())
+          .map((m) => m.role!.trim().toLowerCase())
+      );
+      let hit = 0;
+      for (const kr of KEY_ROLES) {
+        if (roles.has(kr.role.toLowerCase())) { filledSlots++; hit++; }
+      }
+      if (hit === KEY_ROLES.length) fullyStaffed++;
+    }
+    return { filledSlots, totalSlots, fullyStaffed };
+  }, [activeProjects, data.projectMembers]);
 
   const filteredPeople = useMemo(() => {
     const matches = (r: PersonRow) => {
@@ -325,21 +340,17 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
               {totalOverdue > 0 ? `${totalOverdue} overdue` : "Nothing overdue"}
             </span>
           </div>
-          {unassignedRow ? (
-            <button type="button" className="gp-team-stat is-btn" onClick={() => { setView("people"); setRoleFilter("all"); setSearch(""); setExpanded((p) => new Set(p).add("__unassigned__")); }}>
-              <span className="gp-team-stat-k">Unassigned work <ChevronRight12Regular aria-hidden="true" /></span>
-              <span className="gp-team-stat-v is-warn">{unassignedRow.openItems.length}</span>
-              <span className="gp-team-stat-sub">
-                {unassignedRow.overdue > 0 ? `${unassignedRow.overdue} overdue · needs an owner` : "Needs an owner"}
-              </span>
-            </button>
-          ) : (
-            <div className="gp-team-stat">
-              <span className="gp-team-stat-k">Unassigned work</span>
-              <span className="gp-team-stat-v">0</span>
-              <span className="gp-team-stat-sub">All open work has an owner</span>
-            </div>
-          )}
+          <div className="gp-team-stat">
+            <span className="gp-team-stat-k">Key roles</span>
+            <span className="gp-team-stat-v">
+              {keyRoleStats.totalSlots > 0 ? `${keyRoleStats.filledSlots}/${keyRoleStats.totalSlots}` : "0"}
+            </span>
+            <span className="gp-team-stat-sub">
+              {activeProjects.length > 0
+                ? `${keyRoleStats.fullyStaffed} of ${activeProjects.length} ${activeProjects.length === 1 ? "exhibition" : "exhibitions"} with all 4 filled`
+                : "Curator · Exhibit · Graphic · Conservator"}
+            </span>
+          </div>
         </section>
 
         {/* 10-month delivery workload curve directly below KPIs */}
@@ -424,17 +435,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
             </div>
 
             <ul className="gp-cap-list gp-team-list">
-              {unassignedRow && roleFilter === "all" && !search.trim() && (
-                <PersonCapacityItem
-                  row={unassignedRow}
-                  maxLoad={maxLoad}
-                  expanded={expanded.has(unassignedRow.key)}
-                  onToggle={() => toggleRow(unassignedRow.key)}
-                  ctx={ctx}
-                  today={today}
-                  activeInsp={activeInsp}
-                />
-              )}
               {filteredPeople.map((r) => (
                 <PersonCapacityItem
                   key={r.key}
@@ -448,7 +448,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
                 />
               ))}
             </ul>
-            {filteredPeople.length === 0 && !(unassignedRow && roleFilter === "all" && !search.trim()) && (
+            {filteredPeople.length === 0 && (
               <div className="gp-empty-work" style={{ padding: "24px 16px" }}>
                 <p className="gp-muted" style={{ margin: 0 }}>
                   {isFiltered(ctx.filter) || roleFilter !== "all" || search.trim()
@@ -528,21 +528,17 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
 
   const free = ctx.users.filter((u) => !members.some((m) => m.userId === u.id || (!m.userId && m.name.toLowerCase() === u.name.toLowerCase())));
 
-  // Bucket open work on this exhibition by owner name (case-insensitive) + unassigned.
-  const { workByOwner, unassignedWork, extraOwners, totalOverdue } = useMemo(() => {
+  // Bucket open assigned work on this exhibition by owner name (case-insensitive).
+  const { workByOwner, extraOwners, totalOverdue, sortedMembers } = useMemo(() => {
     const byOwner = new Map<string, Assignment[]>();
-    const unassigned: Assignment[] = [];
     let overdue = 0;
     for (const a of work) {
-      if (a.overdue) overdue++;
       const k = a.owner?.trim().toLowerCase();
-      if (!k) {
-        unassigned.push(a);
-      } else {
-        const list = byOwner.get(k);
-        if (list) list.push(a);
-        else byOwner.set(k, [a]);
-      }
+      if (!k) continue;
+      if (a.overdue) overdue++;
+      const list = byOwner.get(k);
+      if (list) list.push(a);
+      else byOwner.set(k, [a]);
     }
     const memberKeys = new Set(members.map((m) => m.name.trim().toLowerCase()));
     const extras: { key: string; name: string; items: Assignment[] }[] = [];
@@ -552,7 +548,12 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
       }
     }
     extras.sort((a, b) => a.name.localeCompare(b.name));
-    return { workByOwner: byOwner, unassignedWork: unassigned, extraOwners: extras, totalOverdue: overdue };
+    const ordered = [...members].sort((a, b) => {
+      const ra = KEY_ROLE_RANK.get((a.role ?? "").trim().toLowerCase()) ?? 99;
+      const rb = KEY_ROLE_RANK.get((b.role ?? "").trim().toLowerCase()) ?? 99;
+      return ra - rb || a.name.localeCompare(b.name);
+    });
+    return { workByOwner: byOwner, extraOwners: extras, totalOverdue: overdue, sortedMembers: ordered };
   }, [work, members]);
 
   const add = () => {
@@ -583,7 +584,7 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
     stageName
   ].filter(Boolean);
 
-  const hasAnyRows = members.length > 0 || extraOwners.length > 0 || unassignedWork.length > 0;
+  const hasAnyRows = members.length > 0 || extraOwners.length > 0;
 
   return (
     <li className="gp-staff-item">
@@ -600,8 +601,12 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
         <div className="gp-staff-headend">
           <span className="gp-staff-counts">
             <span>{members.length} {members.length === 1 ? "person" : "people"}</span>
-            <span aria-hidden="true">·</span>
-            <span>{work.length} open</span>
+            {work.length > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{work.length} open</span>
+              </>
+            )}
             {totalOverdue > 0 && (
               <>
                 <span aria-hidden="true">·</span>
@@ -615,11 +620,37 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
         </div>
       </div>
 
+      <dl className="gp-keyroles" aria-label={`Key roles for ${project.name}`}>
+        {KEY_ROLES.map((kr) => {
+          const holders = members.filter((m) => m.role?.trim().toLowerCase() === kr.role.toLowerCase());
+          const canQuickAssign = admin && holders.length === 0 && free.length > 0;
+          return (
+            <div key={kr.role} className={"gp-keyrole" + (holders.length === 0 ? " is-empty" : "")}>
+              <dt>{kr.label}</dt>
+              <dd>
+                {holders.length > 0 ? (
+                  <span className="gp-keyrole-names" title={holders.map((h) => h.name).join(", ")}>
+                    {holders.map((h) => h.name).join(", ")}
+                  </span>
+                ) : canQuickAssign ? (
+                  <button type="button" className="gp-link-btn gp-keyrole-assign"
+                    onClick={() => { setPickRole(kr.role); setAdding(true); }}>
+                    + Assign
+                  </button>
+                ) : (
+                  <span className="gp-muted">—</span>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+
       {!hasAnyRows && !adding ? (
         <p className="gp-staff-empty">No team members assigned yet.</p>
       ) : (
         <ul className="gp-staff-rows">
-          {members.map((m) => {
+          {sortedMembers.map((m) => {
             const items = workByOwner.get(m.name.trim().toLowerCase()) ?? [];
             const overdue = items.filter((a) => a.overdue).length;
             const rowKey = `proj:${project.id}:m:${m.id}`;
@@ -745,42 +776,6 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
               </li>
             );
           })}
-
-          {unassignedWork.length > 0 && (() => {
-            const overdue = unassignedWork.filter((a) => a.overdue).length;
-            const rowKey = `proj:${project.id}:unassigned`;
-            const isOpen = expanded.has(rowKey);
-            return (
-              <li className={"gp-staff-rowwrap is-unassigned" + (isOpen ? " is-expanded" : "")}>
-                <div className="gp-staff-row">
-                  <button type="button" className="gp-staff-rowmain" aria-expanded={isOpen} onClick={() => onToggle(rowKey)}>
-                    <span className="gp-staff-chev" aria-hidden="true">
-                      {isOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                    </span>
-                    <span className="gp-staff-avatar is-warn" aria-hidden="true"><Warning16Regular /></span>
-                    <span className="gp-staff-mname">Unassigned</span>
-                  </button>
-
-                  <div className="gp-staff-rolecell">
-                    <span className="gp-staff-norole">Needs an owner</span>
-                  </div>
-
-                  <button type="button" className="gp-staff-workbtn" tabIndex={-1} aria-hidden="true" onClick={() => onToggle(rowKey)}>
-                    <span className="gp-staff-worksum">{summarizeWork(unassignedWork)}</span>
-                    {overdue > 0 && <><span className="gp-muted" aria-hidden="true">·</span><span className="gp-staff-overdue">{overdue} overdue</span></>}
-                  </button>
-
-                  {admin && <div className="gp-staff-rm" aria-hidden="true" />}
-                </div>
-
-                {isOpen && (
-                  <div className="gp-staff-detail">
-                    <WorkItemList items={unassignedWork} ctx={ctx} today={today} activeInsp={activeInsp} />
-                  </div>
-                )}
-              </li>
-            );
-          })()}
         </ul>
       )}
 
@@ -1052,21 +1047,17 @@ function PersonCapacityItem({ row, maxLoad, expanded, onToggle, ctx, today, acti
     return [...map.values()].sort((a, b) => a.project.localeCompare(b.project));
   }, [row.openItems]);
 
-  const roleLine = row.unassigned
-    ? "Open items without an owner"
-    : [
-        row.roles.length ? row.roles.join(", ") : row.title,
-        row.staffing.length ? `${row.staffing.length} ${row.staffing.length === 1 ? "exhibition" : "exhibitions"}` : undefined
-      ].filter(Boolean).join(" · ");
+  const roleLine = [
+    row.roles.length ? row.roles.join(", ") : row.title,
+    row.staffing.length ? `${row.staffing.length} ${row.staffing.length === 1 ? "exhibition" : "exhibitions"}` : undefined
+  ].filter(Boolean).join(" · ");
 
   return (
-    <li className={"gp-cap-item" + (expanded ? " is-expanded" : "") + (row.unassigned ? " is-unassigned" : "")}>
+    <li className={"gp-cap-item" + (expanded ? " is-expanded" : "")}>
       <button type="button" className="gp-cap-row" aria-expanded={expanded} onClick={onToggle}>
         <div className="gp-cap-who">
           {expanded ? <ChevronDown16Regular className="gp-muted" aria-hidden="true" /> : <ChevronRight16Regular className="gp-muted" aria-hidden="true" />}
-          <span className={"gp-cap-avatar" + (row.unassigned ? " is-warn" : "")} aria-hidden="true">
-            {row.unassigned ? <Warning16Regular /> : initials(row.name)}
-          </span>
+          <span className="gp-cap-avatar" aria-hidden="true">{initials(row.name)}</span>
           <div className="gp-cap-id">
             <span className="gp-cap-name">{row.name}</span>
             {roleLine && <span className="gp-cap-proj" title={roleLine}>{roleLine}</span>}
