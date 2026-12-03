@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
 import {
-  decisionNotice, draftName, edmontonDay, eoChoices, emlOf, forApprovalEmail, isStale, markDrafted, recordEoApproval,
+  decisionNotice, draftName, edmontonDay, eoChoices, emlOf, forApprovalEmail, isStale, markDrafted, recallDraft, recordEoApproval,
   requestRef, returnRequest, saveSetting, SETTING, settingOf, waitingDays
 } from "../src/domain/emailApproval.ts";
 import { approvalActions, budgetOf, spendCounts, spendRows, stageOf } from "../src/domain/project.ts";
@@ -121,6 +121,10 @@ test("markDrafted: With EO, stamped, the reference stored; a stored reference st
   const again = markDrafted(sent, "2026-11-25T16:00:00Z");
   assert.equal(again.patches.length, 0, "already With EO: the draft is in hand, nothing to change");
   assert.equal(markDrafted({ ...req, status: ExpenseStatus.Approved }, "x").patches.length, 0, "only new intake drafts");
+  const pulled = recallDraft(sent);
+  assert.ok(pulled.ok);
+  assert.deepEqual(pulled.patches[0].set, { status: ExpenseStatus.Submitted, step: 1, sentToEoAt: undefined }, "pulling back clears sentToEoAt and returns to Submitted");
+  assert.equal(recallDraft(req).ok, false, "only With EO requests can be pulled back");
 });
 
 test("waiting: days since the send in Edmonton; 5 or more is stale; unsent isn't waiting", () => {

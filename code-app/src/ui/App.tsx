@@ -17,13 +17,15 @@ import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { TeamScreen } from "./TeamScreen.tsx";
 import { LogScreen } from "./LogScreen.tsx";
+import { PortfolioScreen } from "./PortfolioScreen.tsx";
+import { ProjectWorkspace } from "./ProjectScreen.tsx";
 import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { MyWorkSidebar, initialWorkOpen, rememberWorkOpen } from "./MyWorkSidebar.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
-import { useRoute, withOpen, type Open, type Route } from "./route.ts";
+import { isFullProject, projectOfRoute, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
@@ -62,10 +64,14 @@ export function App({ source }: { source: Source }) {
   const [creating, setCreating] = useState<{ galleryId?: string }>();
   const [spot, setSpot] = useState<Ctx["spot"]>();
   const [pendingRoute, setPendingRoute] = useState<Route>();
-  // Every record across Roadmap, Team, and Settings opens cleanly in the docked right-side rail.
-  const railRecord: RailRecord | undefined = route.select?.type === "project"
-    ? (route.select.inspect ?? { type: "project", id: route.select.id, tab: route.select.tab })
-    : route.select;
+  // Hybrid shell: projects open in the docked right-side rail for quick triage, or expand to the full-page
+  // ProjectWorkspace (with sub-record inspectors still layering cleanly in the right rail).
+  const fullProj = isFullProject(route) ? projectOfRoute(route) : undefined;
+  const railRecord: RailRecord | undefined = fullProj
+    ? fullProj.inspect
+    : route.select?.type === "project"
+      ? (route.select.inspect ?? { type: "project", id: route.select.id, tab: route.select.tab })
+      : route.select;
   const [fromMyWork, setFromMyWork] = useState(false);
   const routeWork = route.view === "roadmap" && !!route.work;
   const [workOpen, setWorkOpen] = useState(() => routeWork || initialWorkOpen(role));
@@ -87,8 +93,8 @@ export function App({ source }: { source: Source }) {
   }, [go, here, railRecord]);
   const closeInspector = useCallback(() => {
     setFromMyWork(false);
-    go(withOpen(here(), undefined));
-  }, [go, here]);
+    go(fullProj ? withoutInspector(here()) : withOpen(here(), undefined));
+  }, [fullProj, go, here]);
   const toggleWork = useCallback((next: boolean) => {
     if (next && railRecord) closeInspector();
     setWorkOpen(next);
@@ -130,10 +136,10 @@ export function App({ source }: { source: Source }) {
     }).catch(() => { setAccessLoaded(true); });
   }, [source]);
 
-  // Members stay in the Roadmap: redirect away from admin-only sections (Team, Log, Settings) once access resolves.
+  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Team, Log, Settings) once access resolves.
   useEffect(() => {
     if (!accessLoaded || role !== "member") return;
-    if (route.view === "team" || route.view === "log") go({ view: "roadmap", select: route.select, filter: route.filter });
+    if (route.view === "portfolio" || route.view === "team" || route.view === "log") go({ view: "roadmap", select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap", select: route.select });
   }, [accessLoaded, role, route, go]);
 
@@ -295,12 +301,14 @@ export function App({ source }: { source: Source }) {
       <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
-          if (d.value === "team" && role === "admin") guardedGo({ view: "team", filter: f });
+          if (d.value === "portfolio" && role === "admin") guardedGo({ view: "portfolio", filter: f });
+          else if (d.value === "team" && role === "admin") guardedGo({ view: "team", filter: f });
           else if (d.value === "log" && role === "admin") guardedGo({ view: "log", filter: f });
           else if (d.value === "settings" && role === "admin") guardedGo({ view: "settings" });
           else guardedGo({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
+        {role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
         {role === "admin" && <Tab value="team">Team</Tab>}
         {role === "admin" && <Tab value="log">Log</Tab>}
         {role === "admin" && <Tab value="settings">Settings</Tab>}
@@ -344,7 +352,8 @@ export function App({ source }: { source: Source }) {
   }
   if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
 
-  const roadmapActive = role !== "admin" || route.view === "roadmap";
+  const roadmapActive = (role !== "admin" || route.view === "roadmap") && !fullProj;
+  const projectOrigin = route.view === "portfolio" ? "portfolio" : route.view === "settings" ? "settings" : route.view === "team" ? "assignments" : "roadmap";
 
   return (
     <div className="gp-app">
@@ -354,9 +363,19 @@ export function App({ source }: { source: Source }) {
         <main className="gp-body">
           <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
             railOpen={!!railRecord} workOpen={workOpen} onToggleWork={toggleWork} />
-          {role === "admin" && route.view === "team" && <TeamScreen ctx={ctx} />}
-          {role === "admin" && route.view === "log" && <LogScreen ctx={ctx} />}
-          {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
+          {fullProj ? (
+            <ErrorBoundary scope="app" resetKey={fullProj.id} recoverLabel="Back" onRecover={() => go(withOpen(here(), undefined))}>
+              <ProjectWorkspace ctx={ctx} id={fullProj.id} tab={fullProj.tab ?? "overview"} item={fullProj.item}
+                from={projectOrigin} onBack={() => go(withOpen(here(), undefined))} />
+            </ErrorBoundary>
+          ) : (
+            <>
+              {role === "admin" && route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
+              {role === "admin" && route.view === "team" && <TeamScreen ctx={ctx} />}
+              {role === "admin" && route.view === "log" && <LogScreen ctx={ctx} />}
+              {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
+            </>
+          )}
         </main>
         {railRecord ? (
           <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
@@ -369,7 +388,7 @@ export function App({ source }: { source: Source }) {
       </div>
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
-          onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />
+          onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan", full: true }); }} />
       )}
       {pendingRoute && (
         <DiscardDialog

@@ -7,6 +7,7 @@ import {
 } from "@fluentui/react-icons";
 import { useState, type SyntheticEvent } from "react";
 import { approvalActions, canLogExpenses, nextReference, removeExpense, spentOf, stageOf, type ProjectView } from "../domain/project.ts";
+import { recallDraft } from "../domain/emailApproval.ts";
 import type { Expense } from "../domain/types.ts";
 import { quickAction, viewApproval } from "./approval.ts";
 import type { Ctx } from "./ctx.ts";
@@ -45,7 +46,13 @@ export function RequestMenu({ ctx, view, e, onOpen, onReturn }: { ctx: Ctx; view
                 EO's approval ({e.approvalFileName.toLowerCase().endsWith(".eml") ? ".eml" : "PDF"})
               </MenuItem>
             )}
-            {(canReturn || actions.length > 0) && <MenuDivider />}
+            {(canReturn || actions.length > 0 || (isAdmin && st === "witheo")) && <MenuDivider />}
+            {isAdmin && st === "witheo" && (
+              <MenuItem icon={<ArrowUndo16Regular />} onClick={() => {
+                const out = recallDraft(e);
+                if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");
+              }}>Pull back to triage</MenuItem>
+            )}
             {canReturn && (
               <MenuItem icon={<ArrowUndo16Regular />} onClick={onReturn}>Return</MenuItem>
             )}

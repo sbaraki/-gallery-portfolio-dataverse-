@@ -13,6 +13,7 @@ import {
 import { commentCounts } from "../domain/comments.ts";
 import { CommentCountBadge, CommentThread } from "./CommentThread.tsx";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
+import { teamOf } from "../domain/access.ts";
 import { isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, nextReference, projectView, removeRaid, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
@@ -137,7 +138,7 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
   }, [tab, projectId]);
   const project = data.projects.find((p) => p.id === projectId);
   const programme = programmes.find((p) => p.project.id === projectId);
-  const view = useMemo(() => (project ? projectView(data, project, today) : undefined), [data, project, today]);
+  const view = useMemo(() => (project ? projectView(data, project, today, programme?.end) : undefined), [data, project, today, programme?.end]);
 
   if (!project || !programme || !view) return <p className="gp-muted">Project not found.</p>;
 
@@ -346,6 +347,34 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
               })}
             </ul>
           </section>
+
+          {(() => {
+            const members = teamOf(data, project.id);
+            return (
+              <section className="gp-sec gp-sec-rule">
+                <div className="gp-sec-rowhead">
+                  <h3>Team</h3>
+                  <span className="gp-count">{members.length}</span>
+                  <span className="gp-spacer" />
+                  <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "project", id: project.id, tab: "team", full: true })}>
+                    {canAdmin ? "Manage" : "View all"}
+                  </button>
+                </div>
+                {members.length === 0 ? (
+                  <p className="gp-muted">No team assigned yet.</p>
+                ) : (
+                  <ul className="gp-attn">
+                    {members.slice(0, 6).map((m) => (
+                      <li key={m.id} className="gp-attn-static">
+                        <span className="gp-attn-name">{m.name}</span>
+                        {m.role && <span className="gp-muted">{m.role}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })()}
         </>
       )}
 

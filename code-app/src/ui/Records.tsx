@@ -4,7 +4,7 @@
  *  - Gallery, Spending request, and RAID item
  *  Zero cascading stacks; optional `← My Work` return link when opened from the shared My Work rail. */
 import { Button, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
+import { ArrowLeft16Regular, ArrowMaximize16Regular, ChevronLeft16Regular, ChevronRight16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { isOpenRaid, nextReference, projectView, spentOf } from "../domain/project.ts";
@@ -130,8 +130,12 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
         accent={site?.color}
         onClose={onClose}
         recordKey={`project:${project.id}`}
-        actions={project.libraryUrl || !roadmapVisible ? (
+        actions={
           <>
+            <Tooltip content="Open full workspace" relationship="label">
+              <Button appearance="subtle" size="small" icon={<ArrowMaximize16Regular />} aria-label="Open full workspace"
+                onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: projTab, full: true }))} />
+            </Tooltip>
             {project.libraryUrl && (
               <Tooltip content="Open SharePoint files" relationship="label">
                 <Button as="a" appearance="subtle" size="small" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
@@ -145,7 +149,7 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
               </Tooltip>
             )}
           </>
-        ) : undefined}
+        }
         foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}
       >
         <ProjectInspector

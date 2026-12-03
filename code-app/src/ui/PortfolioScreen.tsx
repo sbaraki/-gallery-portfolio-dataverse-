@@ -72,7 +72,7 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
     }
     return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [projectPage.shown, data.galleries, data.locations]);
-  const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
+  const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab, full: true });
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
   const pageRef = useRef<HTMLDivElement>(null);
 

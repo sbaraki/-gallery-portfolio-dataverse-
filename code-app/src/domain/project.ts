@@ -138,16 +138,18 @@ export function budgetOf(budget: number | undefined, expenses: Expense[], comple
   };
 }
 
+const roundCents = (n: number) => Math.round(n * 100) / 100;
+
 /** Money measured as expenses inside approved commitments (lines on approved requests). */
 export function spentWithin(expenses: Expense[], lines?: ExpenseLine[]): number {
   if (!lines?.length) return 0;
   const approved = new Set(expenses.filter((e) => e.status === ExpenseStatus.Approved).map((e) => e.id));
-  return lines.filter((l) => approved.has(l.expenseId)).reduce((s, l) => s + (l.amount ?? 0), 0);
+  return roundCents(lines.filter((l) => approved.has(l.expenseId)).reduce((s, l) => s + (l.amount ?? 0), 0));
 }
 
 /** Spent against one request's commitment (over-commitment shows in the UI as a warning). */
 export function spentOf(e: Expense, lines: ExpenseLine[]): { spent: number; over: boolean } {
-  const spent = lines.filter((l) => l.expenseId === e.id).reduce((s, l) => s + (l.amount ?? 0), 0);
+  const spent = roundCents(lines.filter((l) => l.expenseId === e.id).reduce((s, l) => s + (l.amount ?? 0), 0));
   return { spent, over: spent > (e.amount ?? 0) };
 }
 
@@ -362,11 +364,12 @@ export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => strin
   if (!input.name.trim()) return { ok: false, reason: "Describe the expense." };
   if (!input.assignee?.trim()) return { ok: false, reason: "Add who recorded it." };
   if (!input.date) return { ok: false, reason: "Enter the date the expense was incurred." };
-  if (!(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
-  if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
+  if (!Number.isFinite(input.amount) || !(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
+  if (Math.abs(input.amount * 100 - Math.round(input.amount * 100)) > 1e-6) return { ok: false, reason: "Enter dollars and cents (up to 2 decimal places)." };
+  const amount = roundCents(input.amount);
   if (!existing && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
   if (input.fiscalYear !== undefined && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
-  const fields = { name: input.name.trim(), amount: input.amount, date: input.date, assignee: input.assignee.trim(),
+  const fields = { name: input.name.trim(), amount, date: input.date, assignee: input.assignee.trim(),
     vendor: input.vendor?.trim() || undefined, reference: input.reference?.trim() || undefined, notes: input.notes?.trim() || undefined,
     fiscalYear: input.fiscalYear ?? existing?.fiscalYear };
   if (!existing) {
@@ -425,13 +428,14 @@ export interface ProjectView {
   schedule: Health;
 }
 
-export function projectView(data: Pick<Portfolio, "raidItems" | "expenses" | "expenseLines">, project: Project, today: ISODay): ProjectView {
+export function projectView(data: Pick<Portfolio, "raidItems" | "expenses" | "expenseLines">, project: Project, today: ISODay, programmeEnd?: ISODay): ProjectView {
   const raid = sortRaid(data.raidItems.filter((r) => r.projectId === project.id), today);
   const expenses = data.expenses.filter((e) => e.projectId === project.id)
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.name.localeCompare(b.name));
   const complete = project.status === RecordStatus.Complete;
   const counts = raidCounts(raid, today);
-  const late = !complete && !!project.end && project.end < today;
+  const endDay = programmeEnd ?? project.end;
+  const late = !complete && !!endDay && endDay < today;
   const worst = Math.max(late ? 1 : 0, counts.alerts);
   const schedule: Health = complete ? "done" : worst >= 3 ? "off" : worst >= 1 ? "risk" : "ok";
   return { project, raid, expenses, counts, budget: budgetOf(project.budget, expenses, complete, data.expenseLines), late, schedule };
@@ -472,6 +476,6 @@ export function spendRows(expenses: Expense[], filter: SpendFilter, search = "",
 /** A request's expenses, newest first, with what's left of its commitment. */
 export function requestLines(e: Expense, lines: ExpenseLine[]): { lines: ExpenseLine[]; spent: number; left: number; over: boolean } {
   const mine = lines.filter((l) => l.expenseId === e.id).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.name.localeCompare(b.name));
-  const spent = mine.reduce((s, l) => s + (l.amount ?? 0), 0);
-  return { lines: mine, spent, left: (e.amount ?? 0) - spent, over: spent > (e.amount ?? 0) };
+  const spent = roundCents(mine.reduce((s, l) => s + (l.amount ?? 0), 0));
+  return { lines: mine, spent, left: roundCents((e.amount ?? 0) - spent), over: spent > (e.amount ?? 0) };
 }

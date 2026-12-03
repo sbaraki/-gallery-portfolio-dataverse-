@@ -153,6 +153,15 @@ export function markDrafted(e: Expense, at: string): Changes {
   return { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [`${e.name}: EO approval email drafted.`] };
 }
 
+/** Pull a With EO request back to PM triage (Submitted) without returning it to the requester or emailing them —
+ *  for when the PM downloaded the .eml draft, spotted a fix, and hasn't sent it (or wants to re-draft). */
+export function recallDraft(e: Expense): Outcome {
+  if (e.status !== ExpenseStatus.InReview) return { ok: false, reason: "Only a request with the EO can be pulled back to triage." };
+  const set: Partial<Expense> = { status: ExpenseStatus.Submitted, step: 1, sentToEoAt: undefined };
+  const prev: Partial<Expense> = { status: e.status, step: e.step, sentToEoAt: e.sentToEoAt };
+  return { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [`${e.name}: pulled back to triage.`] };
+}
+
 /** Days the request has been with the EO, and whether that is too long (the PM chases it in their own mailbox). */
 export const STALE_DAYS = 5;
 export function waitingDays(e: Expense, today: ISODay): number | undefined {

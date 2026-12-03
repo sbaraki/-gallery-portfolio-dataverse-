@@ -38,12 +38,12 @@ Two things together, neither enough alone:
 
 ## Operating Context
 
-- Home is the **Roadmap** for admins (timeline: site → gallery → project lane → phase and run rows, gate diamonds,
-  key-date bands); a member opening the app lands on their work list (**Portfolio → Assignments**, Who = me), the
-  Roadmap one click away. The **Portfolio** holds the rollups and, on its Assignments tab, everyone's work across
-  projects. A project (Overview, Plan, RAID log, Spending, Team) opens as a full-page workspace with breadcrumbs; a
-  gate, a phase, a gallery or a spending record opens in a right-side inspector drawer over the active screen, so you
-  never lose your place. Settings holds sites, galleries and key dates.
+- Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date bands)
+  with a docked **My Work** sidebar open by default for members. Admins have five flat top-level sections: **Roadmap |
+  Portfolio | Team | Log | Settings**. Clicking a project opens a quick right-side Inspector rail over the active screen
+  with a one-click expand into the full-page **Project workspace** (Overview, Plan, Project log, Spending, Team) where
+  sub-records (gates, phases, galleries, spending requests, RAID items) still layer in the right-side drawer so you
+  never lose your place. Settings holds sites, galleries, templates, spending approvals, and key dates.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
 - Spending: the member's ask, then the PM's triage — draft the EO approval email at a button, send it from Outlook,

@@ -7,7 +7,7 @@ import { addMonths, daysBetween } from "./dates.ts";
 import { isStale, waitingDays } from "./emailApproval.ts";
 import { isFinished } from "./list.ts";
 import { budgetOf, isRaidAlert, stageOf, STAGE_LABEL } from "./project.ts";
-import { checksOf, isSettled, requirementProgress } from "./requirements.ts";
+import { checksOf, hasReferenceLink, isSettled, requirementProgress } from "./requirements.ts";
 import { isMilestoneDone } from "./setup.ts";
 import { gateName, gateTiming, type GateState, type Programme } from "./stageGate.ts";
 import type { Expense, ISODay, Portfolio } from "./types.ts";
@@ -103,9 +103,10 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     const s = r.status ?? CriterionStatus.Pending;
     const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
     const p = requirementProgress(checksOf(r, data.acceptanceCriteria));
+    const linkReady = hasReferenceLink(r);
     out.push({
       key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
-      due: g.due, state, status: CRITERION_LABEL[s] ?? "Open", overdue: late(g.due, state), gateId: g.id,
+      due: g.due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(g.due, state), gateId: g.id,
       progress: p.total ? `Checklist ${p.done} of ${p.total}` : undefined, target: { type: "gate", id: g.id }
     });
   }

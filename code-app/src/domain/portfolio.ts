@@ -2,7 +2,7 @@
 import { ExpenseStatus } from "./choices.ts";
 import { addDays } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, projectView, type Budget, type Health, type ProjectView } from "./project.ts";
-import { decisionsDue, indexPortfolio, planProject, programmeHealth, type GateAgendaItem, type Programme } from "./stageGate.ts";
+import { decisionsDue, indexPortfolio, isProgrammeOffTrack, planProject, programmeHealth, type GateAgendaItem, type Programme } from "./stageGate.ts";
 import type { Expense, ISODay, Portfolio, RaidItem } from "./types.ts";
 
 /** One room's programme: the projects (exhibitions, almost always) it hosts, each with its own stage-gate plan. */
@@ -41,12 +41,12 @@ export interface PortfolioRollup {
 const toHealth = (h: ReturnType<typeof programmeHealth>): Health => (h === "risk" ? "risk" : h === "watch" ? "risk" : h === "done" ? "done" : "ok");
 
 /** A project's schedule health: the worse of its stage-gate programme and its own schedule (late + RAID alerts).
- *  The programme never reads Off track by itself, so Off track comes from the schedule and must survive the merge.
+ *  An opening overrun or a held, failed, or overdue gate reads Off track; a slip or early start reads At risk.
  *  Every place that shows a project's schedule health uses this, so a gate on hold reads the same everywhere. */
 export const scheduleHealth = (schedule: Health, programme: Programme): Health => healthOf({ schedule, programme });
 const healthOf = (v: { programme: Programme; schedule: Health }): Health => {
+  if (v.schedule === "off" || isProgrammeOffTrack(v.programme)) return "off";
   const ph = toHealth(programmeHealth(v.programme));
-  if (v.schedule === "off") return "off";
   if (ph === "risk" || v.schedule === "risk") return "risk";
   return ph === "done" && v.schedule === "done" ? "done" : "ok";
 };
@@ -56,8 +56,9 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   const siteName = new Map(data.locations.map((l) => [l.id, l.name]));
   const galleryName = new Map(data.galleries.map((g) => [g.id, g.name]));
   // Each project's schedule health includes its gates (on hold, overdue, slipping, opening at risk), not only RAID.
-  const all = data.projects.map((p) => projectView(data, p, today)).map((v) => {
-    const programme = planProject(v.project, ix, today);
+  const all = data.projects.map((p) => {
+    const programme = planProject(p, ix, today);
+    const v = projectView(data, p, today, programme.end);
     return { ...v, programme, schedule: healthOf({ programme, schedule: v.schedule }) };
   });
   type Rolled = GalleryRollup["projects"];

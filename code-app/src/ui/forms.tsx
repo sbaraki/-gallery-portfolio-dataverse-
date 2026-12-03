@@ -445,7 +445,7 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
         <Field label="Amount" required
           validationState={(over || pastCommitment) && !saving ? "warning" : undefined}
           validationMessage={saving ? undefined : over && remaining > 0 ? `Only ${money(remaining, true)} unspent` : pastCommitment ? "Over the approved amount" : undefined}>
-          <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
+          <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="decimal" contentBefore="$" />
         </Field>
         <Field label="Date" required><Input type="date" value={date} onChange={(_, d) => setDate(d.value)} /></Field>
       </div>

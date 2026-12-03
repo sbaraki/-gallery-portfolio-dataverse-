@@ -16,7 +16,7 @@ import {
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
-import { isStale, requestRef, waitingDays } from "../domain/emailApproval.ts";
+import { isStale, recallDraft, requestRef, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import { eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
@@ -458,6 +458,14 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
               return <Button key={a.key} appearance={kind !== "return" ? "primary" : "secondary"}
                 onClick={() => onDecide(kind)}>{a.label}</Button>;
             })}
+            {isAdmin && st === "witheo" && (
+              <Tooltip content="Pull back to Submitted without emailing the requester (to edit or re-draft)" relationship="description">
+                <Button appearance="subtle" onClick={() => {
+                  const out = recallDraft(e);
+                  if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");
+                }}>Pull back</Button>
+              </Tooltip>
+            )}
             {editable && <Button icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>}
             {isAdmin && (
               <Tooltip content="Delete request" relationship="label">

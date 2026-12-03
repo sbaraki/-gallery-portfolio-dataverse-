@@ -1,10 +1,13 @@
 /** Hash routes, so the Power Apps player's own URL is never touched.
  *
  *  Surface model:
- *  1. Top-level screens (header tabs): Roadmap (#/) | Team (#/team) | Log (#/log) | Settings (#/settings)
- *  2. Right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports):
- *       …?project=<id>[&tab=overview|raid|spending] · ?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
- *  Older links still work: #/portfolio resolves to Team; #/project/<id>[/tab] opens the project over the roadmap; #/setup opens Settings.
+ *  1. Top-level screens (header tabs): Roadmap (#/) | Portfolio (#/portfolio) | Team (#/team) | Log (#/log) | Settings (#/settings)
+ *  2. Hybrid project model:
+ *       - Quick triage in the right-side Inspector rail: ?project=<id>[&tab=overview|raid|spending]
+ *       - Full-page ProjectWorkspace (Overview | Plan | Project log | Spending | Team): ?project=<id>&full=1[&tab=...] (or tab=plan|team)
+ *  3. Right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports):
+ *       …?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id> (layers cleanly over ProjectWorkspace too)
+ *  Older links still work: #/portfolio/assignments resolves to Team; #/project/<id>[/tab] opens the project; #/setup opens Settings.
  *  Shared filters ride along as f.site / f.gallery / f.project / f.mine / f.attention. */
 import { useCallback, useEffect, useState } from "react";
 import type { AssignmentTarget } from "../domain/assignments.ts";
@@ -20,14 +23,16 @@ export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
 export type InspectorOpen = { type: InspectorType; id: string };
 
-/** A record open over the active screen. A project opens as a full-page workspace and may also carry an inspector
- *  drawer layered over it (`inspect`), so inspecting a gate, phase, gallery, request or RAID item never exits the project. */
+/** A record open over the active screen. A project opens in the quick right-rail inspector by default, or as a
+ *  full-page workspace when `full` is true (or on Plan/Team tabs), and may also carry an inspector drawer layered
+ *  over it (`inspect`), so inspecting a gate, phase, gallery, request or RAID item never exits the project. */
 export type Open =
-  | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to highlight/expand on that tab. */ item?: string; inspect?: InspectorOpen }
+  | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to highlight/expand on that tab. */ item?: string; full?: boolean; inspect?: InspectorOpen }
   | InspectorOpen;
 
 export type Route =
   | { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter }
+  | { view: "portfolio"; select?: Open; filter?: RouteFilter }
   | { view: "team"; select?: Open; filter?: RouteFilter }
   | { view: "log"; select?: Open; filter?: RouteFilter }
   | { view: "settings"; select?: Open };
@@ -53,8 +58,14 @@ export function parseRoute(hash: string): Route {
     if (filter) r.filter = filter;
     return r;
   }
-  if (parts[0] === "team" || parts[0] === "portfolio") {
+  if (parts[0] === "team" || (parts[0] === "portfolio" && parts[1] === "assignments")) {
     const r: Route = { view: "team" };
+    if (filter) r.filter = filter;
+    if (select) r.select = select;
+    return r;
+  }
+  if (parts[0] === "portfolio") {
+    const r: Route = { view: "portfolio" };
     if (filter) r.filter = filter;
     if (select) r.select = select;
     return r;
@@ -84,7 +95,7 @@ export function formatRoute(r: Route): string {
   if (r.view === "roadmap" && r.work) q.set("work", "1");
   appendOpen(q, r.select);
   const qs = q.toString();
-  const path = r.view === "team" ? "#/team" : r.view === "log" ? "#/log" : "#/";
+  const path = r.view === "portfolio" ? "#/portfolio" : r.view === "team" ? "#/team" : r.view === "log" ? "#/log" : "#/";
   return qs ? `${path}?${qs}` : path;
 }
 
@@ -94,6 +105,7 @@ function appendOpen(q: URLSearchParams, select?: Open) {
     q.set("project", select.id);
     if (select.tab && select.tab !== "overview") q.set("tab", select.tab);
     if (select.item) q.set("item", select.item);
+    if (select.full) q.set("full", "1");
     if (select.inspect) q.set(select.inspect.type, select.inspect.id);
   } else {
     q.set(select.type, select.id);
@@ -115,11 +127,13 @@ function parseOpen(query: string): Open | undefined {
   if (project) {
     const tab = TABS.find((t) => t === q.get("tab"));
     const item = q.get("item") ?? undefined;
+    const full = q.get("full") === "1";
     return {
       type: "project",
       id: project,
       ...(tab ? { tab } : {}),
       ...(item ? { item } : {}),
+      ...(full ? { full: true } : {}),
       ...(inspect ? { inspect } : {})
     };
   }
@@ -153,8 +167,14 @@ function safeDecode(s: string): string {
   try { return decodeURIComponent(s); } catch { return s; }
 }
 
-/** Extract the open full-page project workspace, if any. */
+/** Extract the open project selection, if any. */
 export const projectOfRoute = (r: Route) => (r.select?.type === "project" ? r.select : undefined);
+
+/** Whether the open project should render as the full-page ProjectWorkspace (explicit `full`, or Plan/Team tabs). */
+export const isFullProject = (r: Route): boolean => {
+  const p = projectOfRoute(r);
+  return !!p && (!!p.full || p.tab === "plan" || p.tab === "team");
+};
 
 /** Extract the open right-side inspector drawer target, whether standalone or layered over a project workspace. */
 export const inspectorOfRoute = (r: Route): InspectorOpen | undefined =>
@@ -203,7 +223,8 @@ export function routeFromQuery(query: string): Route | undefined {
   const select = parseOpen(clean);
   const view = q.get("view");
   const work = q.get("work") === "1" || view === "my-work";
-  if (view === "team" || view === "portfolio") return { view: "team" };
+  if (view === "portfolio") return { view: "portfolio" };
+  if (view === "team") return { view: "team" };
   if (view === "log") return { view: "log" };
   if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
   if (work) return { view: "roadmap", work: true };

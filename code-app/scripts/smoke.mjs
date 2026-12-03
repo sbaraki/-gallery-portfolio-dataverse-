@@ -110,9 +110,9 @@ async function main() {
     await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     const navTabs = page.locator("header .gp-nav [role=tab]");
-    check((await navTabs.count()) === 4, "top nav has four admin tabs (Roadmap | Team | Log | Settings)");
+    check((await navTabs.count()) === 5, "top nav has five admin tabs (Roadmap | Portfolio | Team | Log | Settings)");
     const navLabels = await navTabs.allInnerTexts();
-    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Team") && navLabels[2].startsWith("Log") && navLabels[3].startsWith("Settings"),
+    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio") && navLabels[2].startsWith("Team") && navLabels[3].startsWith("Log") && navLabels[4].startsWith("Settings"),
       `top nav labels match admin sections (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
 

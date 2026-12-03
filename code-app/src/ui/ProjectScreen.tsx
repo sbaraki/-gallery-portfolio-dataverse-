@@ -49,10 +49,10 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
 }) {
   const { data, today } = ctx;
   const project = data.projects.find((p) => p.id === id);
-  const view = useMemo(() => project && projectView(data, project, today), [data, project, today]);
+  const programme = useMemo(() => project && planProject(project, indexPortfolio(data), today), [data, project, today]);
+  const view = useMemo(() => project && projectView(data, project, today, programme?.end), [data, project, today, programme?.end]);
   const gallery = project && data.galleries.find((g) => g.id === project.galleryId);
   const site = gallery && data.locations.find((l) => l.id === gallery.locationId);
-  const programme = useMemo(() => project && planProject(project, indexPortfolio(data), today), [data, project, today]);
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
@@ -73,7 +73,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
   const nextProject = projIdx >= 0 && projIdx < orderedProjects.length - 1 ? orderedProjects[projIdx + 1] : undefined;
   const switchProject = useCallback((targetId: string) => {
     if (hasDrafts() || hasFormDrafts()) { setPendingNav({ kind: "switch", id: targetId }); return; }
-    ctx.open({ type: "project", id: targetId, tab });
+    ctx.open({ type: "project", id: targetId, tab, full: true });
   }, [ctx, tab]);
   const handleBack = useCallback(() => {
     if (hasDrafts() || hasFormDrafts()) { setPendingNav({ kind: "back" }); return; }
@@ -110,7 +110,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
     );
   }
 
-  const setTab = (t: ProjectTab) => ctx.open({ type: "project", id, tab: t });
+  const setTab = (t: ProjectTab) => ctx.open({ type: "project", id, tab: t, full: true });
   const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [id, tab]);
 

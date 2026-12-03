@@ -149,9 +149,11 @@ test("expenses against a request: only approved ones accept lines; detail and ow
   assert.ok(out.ok);
   assert.deepEqual(out.creates[0], { collection: "expenseLines", record: { id: out.creates[0].record.id, expenseId: "a", name: "Bolts", amount: 25, date: "2026-11-16", assignee: "Marcus Webb", vendor: "Fastenal", reference: "INV-88231", fiscalYear: 2026 } });
   assert.equal(saveLine(approved, { name: "Bolts", amount: 25, date: TODAY, assignee: "Marcus Webb" }, id).ok, false, "a new expense needs its fiscal year");
-  assert.equal(saveLine(approved, { name: "", amount: 10, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
-  assert.equal(saveLine(approved, { name: "Bolts", amount: 0, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
-  assert.equal(saveLine(approved, { name: "Bolts", amount: 10.5, date: TODAY, assignee: "Marcus Webb" }, id).ok, false);
+  assert.equal(saveLine(approved, { name: "", amount: 10, date: TODAY, assignee: "Marcus Webb", fiscalYear: 2026 }, id).ok, false);
+  assert.equal(saveLine(approved, { name: "Bolts", amount: 0, date: TODAY, assignee: "Marcus Webb", fiscalYear: 2026 }, id).ok, false);
+  const cents = saveLine(approved, { name: "Bolts", amount: 10.55, date: TODAY, assignee: "Marcus Webb", fiscalYear: 2026 }, id);
+  assert.ok(cents.ok && cents.creates[0].record.amount === 10.55, "actual logged expenses accept dollars and cents");
+  assert.equal(saveLine(approved, { name: "Bolts", amount: 10.555, date: TODAY, assignee: "Marcus Webb", fiscalYear: 2026 }, id).ok, false, "more than 2 decimal places is refused");
   const partial = (input: Partial<import("../src/domain/project.ts").ExpenseLineInput>) => input as import("../src/domain/project.ts").ExpenseLineInput;
   assert.equal(saveLine(approved, partial({ name: "Bolts", amount: 10 }), id).ok, false, "no date, no record");
   assert.equal(saveLine(approved, partial({ name: "Bolts", amount: 10, date: TODAY }), id).ok, false, "no assignee, no record");
@@ -250,13 +252,13 @@ test("portfolio rollup: totals, galleries, queues", () => {
   assert.deepEqual([...dates].sort(), dates, "the queue is ordered by request date");
   assert.ok(r.raid[0].alert, "alerts lead the RAID list");
   const sga = r.galleries.find((g) => g.gallery.id === "gal-sga")!;
-  assert.equal(sga.health, "risk");
+  assert.equal(sga.health, "off", "a gallery with a held gate reads off track");
   assert.equal(sga.stage, "Design development", "the in-flight phase leads the room");
   const e214 = r.galleries.find((g) => g.gallery.id === "gal-e214")!;
   assert.equal(e214.health, "done", "the finished room reads done, not at risk");
   const g205 = r.galleries.find((g) => g.gallery.id === "gal-205")!;
   assert.equal(g205.health, "ok", "a gallery whose projects are holding steady reads on track");
-  assert.equal(r.galleries.filter((g) => g.health === "risk").length, 4, "one per room carrying real risk (408, e308, sga, vis)");
+  assert.equal(r.galleries.filter((g) => g.health === "off" || g.health === "risk").length, 4, "one per room carrying real risk or off-track gates (408, e308, sga, vis)");
   assert.equal(r.openings[0].programme.project.id, "prj-e308");
   assert.ok(r.decisionsSoon >= 2);
 });
@@ -264,7 +266,7 @@ test("portfolio rollup: totals, galleries, queues", () => {
 test("gallery rollup health is computed, not the literal-bug always-risk", () => {
   const r = rollup(data, TODAY);
   const healthCounts = r.galleries.reduce((m, g) => { m[g.health] = (m[g.health] ?? 0) + 1; return m; }, {} as Record<string, number>);
-  assert.deepEqual(healthCounts, { ok: 1, done: 1, risk: 4 }, "every health branch is reachable");
+  assert.deepEqual(healthCounts, { ok: 1, done: 1, risk: 3, off: 1 }, "every health branch is reachable (severe gates = off, minor risk = risk)");
 });
 
 test("gallery rollup keeps a project's Off track schedule (3+ RAID alerts) even when its gates are fine", () => {
@@ -339,17 +341,23 @@ test("project codes: short, and not another project's", () => {
 });
 
 test("project schedule health includes its gates, the same as its gallery's", () => {
-  // Study gallery rotation's design gate is on hold: its project reads At risk with no RAID alert needed,
+  // Study gallery rotation's design gate is on hold: its project reads Off track with no RAID alert needed,
   // and a project whose next gate is merely coming up reads as on track by its gates.
   const quiet = { ...data, raidItems: [] };
   const r = rollup(quiet, TODAY);
   const sga = r.projects.find((v) => v.project.id === "prj-sga")!;
   assert.equal(sga.programme.currentGate?.assessment?.state, "hold");
-  assert.equal(sga.schedule, "risk", "a gate on hold puts the project's schedule at risk");
+  assert.equal(sga.schedule, "off", "a gate on hold puts the project's schedule off track");
   const gallery = r.galleries.find((g) => g.projects.some((v) => v.project.id === "prj-sga"))!;
-  assert.equal(gallery.health, "risk");
+  assert.equal(gallery.health, "off");
   for (const v of r.projects) {
     const gateRisk = v.programme.phases.some((x) => x.slip > 0 || ["overdue", "hold", "failed"].includes(x.assessment?.state ?? "")) || v.programme.opening?.atRisk;
     if (!gateRisk && v.budget.health !== "risk" && v.budget.health !== "off" && !v.late) assert.notEqual(v.schedule, "risk", v.project.id + ": nothing at risk");
   }
+});
+
+test("projectView derives late from programmeEnd when given, ignoring stale project.end", () => {
+  const stale = { ...project("prj-205"), end: "2026-01-01" };
+  assert.equal(projectView(data, stale, TODAY).late, true, "fallback uses project.end");
+  assert.equal(projectView(data, stale, TODAY, "2027-06-01").late, false, "live programme.end overrides stale project.end");
 });

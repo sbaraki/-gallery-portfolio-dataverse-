@@ -46,6 +46,9 @@ export const statusOf = (r: Pick<GateRequirement, "status">): number =>
   r.status === undefined || r.status === CriterionStatus.Submitted ? CriterionStatus.Pending : r.status;
 /** Settled: met or waived. */
 export const isSettled = (r: Pick<GateRequirement, "status">): boolean => statusOf(r) === CriterionStatus.Met || statusOf(r) === CriterionStatus.Waived;
+/** Open requirement that already has a reference document link attached (ready for an admin to review/confirm). */
+export const hasReferenceLink = (r: Pick<GateRequirement, "status" | "documentUrl">): boolean =>
+  statusOf(r) === CriterionStatus.Pending && !!r.documentUrl?.trim();
 const isWaived = (r: Pick<GateRequirement, "status">) => statusOf(r) === CriterionStatus.Waived;
 
 /** Who is doing it, for the confirmation stamp. */
