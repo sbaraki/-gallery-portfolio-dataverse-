@@ -1,30 +1,40 @@
 /** Single docked right-rail Inspector host for Roadmap & Portfolio records:
- *  - Unified Stage (Phase + closing Gate) with header ‹ › stage stepper
- *  - Project Inspector (Overview | RAID | Spending — keeps all Roadmap links inside the Roadmap)
- *  - Gallery, Spending request, and RAID item
- *  Zero cascading stacks; optional `← My Work` return link when opened from the shared My Work rail. */
-import { Button, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { ArrowLeft16Regular, ArrowMaximize16Regular, ChevronLeft16Regular, ChevronRight16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
-import { useEffect, useMemo, useState } from "react";
+ *  - Wide Project Sidebar (Overview | Plan | Project log | Spending | Team via far-right vertical tab rail)
+ *    with in-place sub-record drill-in (Gate, Phase, Spending request, RAID item)
+ *  - Compact Inspector rail for standalone records (Gate, Phase, Gallery, Spending request, RAID item) */
+import { Button, Tooltip } from "@fluentui/react-components";
+import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
-import { isOpenRaid, nextReference, projectView, spentOf } from "../domain/project.ts";
+import { teamOf } from "../domain/access.ts";
+import { isAwaiting, nextReference, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
 import { saveText, type ChartSpotType, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
-import { Details, detailsTitle, findPlan, ProjectInspector, type ProjectRailTab } from "./Details.tsx";
+import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
 import { DiscardDialog, hasAnyDrafts, InspectorDrawer } from "./Modal.tsx";
-import { type InspectorOpen, type ProjectTab } from "./route.ts";
+import { OpeningCountdown, ProjectBody, ProjectMetaLine, ProjectTabRail, useOrderedProjects } from "./ProjectScreen.tsx";
+import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
-export type RailRecord = InspectorOpen | { type: "project"; id: string; tab?: ProjectTab };
+export type RailRecord = Open;
 
-export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
+const TAB_LABEL: Record<ProjectTab, string> = {
+  overview: "Overview",
+  plan: "Plan",
+  raid: "Project log",
+  spending: "Spending",
+  team: "Team"
+};
+
+export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, onReturnMyWork }: {
   ctx: Ctx;
   open: RailRecord;
   onClose(): void;
+  onBackToProject?(): void;
   fromMyWork?: boolean;
   onReturnMyWork?(): void;
 }) {
@@ -36,26 +46,26 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
   const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const [expEdit, setExpEdit] = useState<Expense>();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
+  const [editingProject, setEditingProject] = useState(false);
 
-  const initialProjTab: ProjectRailTab = open.type === "project" && (open.tab === "raid" || open.tab === "spending") ? open.tab : "overview";
-  const [projTab, setProjTab] = useState<ProjectRailTab>(initialProjTab);
   const [leaving, setLeaving] = useState<() => void>();
-  const guardNav = (go: () => void) => {
+  const guardNav = useCallback((go: () => void) => {
     if (hasAnyDrafts()) setLeaving(() => go);
     else go();
-  };
+  }, []);
   const discardDialog = leaving ? (
     <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />
   ) : null;
+
+  const inspectKey = open.type === "project" && open.inspect ? `${open.inspect.type}:${open.inspect.id}` : "";
+  const projTabKey = open.type === "project" ? open.tab : undefined;
   useEffect(() => {
     setDeciding(undefined);
     setReqDeciding(undefined);
     setExpEdit(undefined);
     setLineEdit(undefined);
-    if (open.type === "project") {
-      setProjTab(open.tab === "raid" || open.tab === "spending" ? open.tab : "overview");
-    }
-  }, [open.type, open.id, open.type === "project" ? open.tab : undefined]);
+    setEditingProject(false);
+  }, [open.type, open.id, projTabKey, inspectKey]);
 
   const canEdit = ctx.can("admin");
   const deciderSuggestions = useMemo(
@@ -63,27 +73,233 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
     [ctx.users, data.gates]
   );
 
-  const exists = open.type === "project" ? data.projects.some((x) => x.id === open.id)
-    : open.type === "gate" ? data.gates.some((x) => x.id === open.id)
-    : open.type === "phase" ? data.phases.some((x) => x.id === open.id)
-    : open.type === "gallery" ? data.galleries.some((x) => x.id === open.id)
-    : open.type === "request" ? data.expenses.some((x) => x.id === open.id)
-    : data.raidItems.some((x) => x.id === open.id);
-
-  if (!exists) {
-    return <InspectorDrawer title="Not found" onClose={onClose} recordKey={`${open.type}:${open.id}`}>{null}</InspectorDrawer>;
-  }
+  const activeSub: InspectorOpen | undefined = open.type === "project" ? open.inspect : open;
+  const recordExists = (rec: Open | InspectorOpen): boolean =>
+    rec.type === "project" ? data.projects.some((x) => x.id === rec.id)
+      : rec.type === "gate" ? data.gates.some((x) => x.id === rec.id)
+      : rec.type === "phase" ? data.phases.some((x) => x.id === rec.id)
+      : rec.type === "gallery" ? data.galleries.some((x) => x.id === rec.id)
+      : rec.type === "request" ? data.expenses.some((x) => x.id === rec.id)
+      : data.raidItems.some((x) => x.id === rec.id);
 
   const roadmapVisible = ctx.route.view === "roadmap";
 
-  // 1) Project Inspector (stays on Roadmap; admins still have full-page ProjectWorkspace on Portfolio)
+  const { orderedProjects, projIdx, prevProject, nextProject } = useOrderedProjects(
+    ctx,
+    open.type === "project" ? open.id : ""
+  );
+
+  const activeTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
+  const inProjectTop = open.type === "project" && !open.inspect && !editingProject && !deciding && !reqDeciding && !expEdit && !lineEdit && !leaving;
+  useEffect(() => {
+    if (!inProjectTop || open.type !== "project") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable
+        || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
+      if (e.key === "[" && prevProject) {
+        e.preventDefault();
+        guardNav(() => ctx.open({ type: "project", id: prevProject.id, tab: activeTab }));
+      } else if (e.key === "]" && nextProject) {
+        e.preventDefault();
+        guardNav(() => ctx.open({ type: "project", id: nextProject.id, tab: activeTab }));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [inProjectTop, open, prevProject, nextProject, activeTab, guardNav, ctx]);
+
+  // Shared renderer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item)
+  const renderInspectorBody = (sub: InspectorOpen) => {
+    const place = recordPlace(ctx, sub, programmes);
+    const parentProject = place.project;
+    const expense = sub.type === "request" ? data.expenses.find((e) => e.id === sub.id) : undefined;
+    const reqProjectView = parentProject && (sub.type === "request" || reqDeciding || expEdit)
+      ? projectView(data, parentProject, today)
+      : undefined;
+
+    return (
+      <>
+        {sub.type === "request" && expense && reqProjectView ? (
+          expEdit ? (
+            <ExpenseForm
+              expense={expEdit}
+              projectId={parentProject!.id}
+              today={today}
+              users={ctx.users}
+              me={ctx.user}
+              meId={ctx.me.id}
+              inline
+              remaining={reqProjectView.budget.remaining - reqProjectView.budget.inApproval}
+              refFor={(fy) => nextReference(parentProject!, fy, data.expenses)}
+              onCancel={() => setExpEdit(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })}
+            />
+          ) : lineEdit ? (
+            <ExpenseLineForm
+              expense={lineEdit.expense}
+              line={lineEdit.line}
+              today={today}
+              users={ctx.users}
+              me={ctx.user}
+              inline
+              committed={lineEdit.expense.amount ?? 0}
+              spent={spentOf(lineEdit.expense, data.expenseLines).spent}
+              onCancel={() => setLineEdit(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })}
+            />
+          ) : (
+            <RequestDetails ctx={ctx} view={reqProjectView} e={expense}
+              onDecide={(kind) => setReqDeciding({ expense, kind })}
+              onEdit={() => setExpEdit(expense)}
+              onLog={(line) => setLineEdit({ expense, line })} />
+          )
+        ) : (
+          <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={sub} today={today} canEdit={canEdit}
+            onSelect={(s) => guardNav(() => ctx.open(s))} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
+            onDecide={(plan, programme) => setDeciding({ plan, programme })}
+            onOpenProject={(id) => guardNav(() => ctx.open({ type: "project", id }))} />
+        )}
+        {deciding && (
+          <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
+            suggestions={deciderSuggestions}
+            onCancel={() => setDeciding(undefined)}
+            onSubmit={(out) => {
+              const g = deciding.plan.gate!;
+              out.creates.forEach((c) => { c.record.id = tempId("gd"); });
+              ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
+              setDeciding(undefined);
+            }} />
+        )}
+        {reqDeciding && reqProjectView && (
+          <DecisionDialogs ctx={ctx} view={reqProjectView} d={reqDeciding} budget={reqProjectView.budget} onClose={() => setReqDeciding(undefined)} />
+        )}
+      </>
+    );
+  };
+
+  // Stage stepper helper for Gate / Phase records
+  const stageMeta = (sub: InspectorOpen) => {
+    const stageFound = sub.type === "gate"
+      ? findPlan(programmes, (pl) => pl.gate?.id === sub.id)
+      : sub.type === "phase"
+        ? findPlan(programmes, (pl) => pl.phase.id === sub.id)
+        : undefined;
+    const stageList = stageFound?.programme.phases ?? [];
+    const stageIdx = stageFound ? stageFound.plan.index : -1;
+    const prevStage = stageIdx > 0 ? stageList[stageIdx - 1] : undefined;
+    const nextStage = stageIdx >= 0 && stageIdx < stageList.length - 1 ? stageList[stageIdx + 1] : undefined;
+    const openStage = (pl: PhasePlan) => guardNav(() => ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id }));
+    return { stageFound, stageList, stageIdx, prevStage, nextStage, openStage };
+  };
+
+  const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined;
+
+  // 1) Unified wide Project Sidebar (with optional in-place sub-record drill-in)
   if (open.type === "project") {
-    const project = data.projects.find((p) => p.id === open.id)!;
+    const project = data.projects.find((p) => p.id === open.id);
+    const programme = programmes.find((p) => p.project.id === open.id);
+    if (!project || !programme) {
+      return <InspectorDrawer size="project" title="Not found" onClose={onClose} recordKey={`project:${open.id}`}>{null}</InspectorDrawer>;
+    }
+    const view = projectView(data, project, today, programme.end);
     const gallery = data.galleries.find((g) => g.id === project.galleryId);
     const site = data.locations.find((l) => l.id === gallery?.locationId);
-    const openRaidCount = data.raidItems.filter((r) => r.projectId === project.id && isOpenRaid(r)).length;
-    const spendCount = data.expenses.filter((e) => e.projectId === project.id).length;
 
+    const counts = {
+      openRaid: view.counts.open,
+      raidAlerts: view.counts.alerts,
+      spending: view.expenses.length,
+      waitingSpend: view.expenses.filter(isAwaiting).length,
+      team: teamOf(data, project.id).length
+    };
+    const selectTab = (next: ProjectTab) => {
+      if (next === activeTab && !open.inspect) return;
+      guardNav(() => ctx.open({ type: "project", id: project.id, tab: next }));
+    };
+    const verticalTabs = (
+      <ProjectTabRail tab={activeTab} drilled={!!open.inspect} orientation="vertical" counts={counts} onSelect={selectTab} />
+    );
+    const horizontalTabs = (
+      <ProjectTabRail tab={activeTab} drilled={!!open.inspect} orientation="horizontal" counts={counts} onSelect={selectTab} />
+    );
+
+    // 1b) Drilled-in sub-record inside the Project Sidebar (keeps far-right tabs & sidebar width steady)
+    if (open.inspect) {
+      const sub = open.inspect;
+      const subExists = recordExists(sub);
+      const info = detailsTitle(sub, data, programmes);
+      const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(sub);
+      const spotTarget: { type: ChartSpotType; id: string } =
+        sub.type === "gate" || sub.type === "phase" || sub.type === "gallery"
+          ? { type: sub.type, id: sub.id }
+          : { type: "project", id: project.id };
+
+      const crumb = (
+        <>
+          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => onBackToProject?.())}>
+            <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
+          </button>
+          <span className="gp-crumb-sep" aria-hidden="true">·</span>
+          <span>{project.name}</span>
+          <span className="gp-crumb-sep" aria-hidden="true">›</span>
+          <span>{stageFound ? `Stage ${stageIdx + 1}/${stageList.length}` : info.kindLabel ?? "Item"}</span>
+        </>
+      );
+
+      const actions = (
+        <>
+          {stageFound && stageList.length > 1 && (
+            <div className="gp-stage-stepper" role="group" aria-label="Switch stage">
+              <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First stage"} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
+                  aria-label="Previous stage" onClick={() => prevStage && openStage(prevStage)} />
+              </Tooltip>
+              <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last stage"} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
+                  aria-label="Next stage" onClick={() => nextStage && openStage(nextStage)} />
+              </Tooltip>
+            </div>
+          )}
+          {!roadmapVisible && (
+            <Tooltip content="Locate on roadmap" relationship="label">
+              <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
+                onClick={() => ctx.showOnRoadmap(spotTarget)} />
+            </Tooltip>
+          )}
+        </>
+      );
+
+      return (
+        <InspectorDrawer
+          size="project"
+          title={subExists ? info.title : "Not found"}
+          subtitle={subExists ? info.subtitle : undefined}
+          crumb={crumb}
+          sideTabs={verticalTabs}
+          mobileTabs={horizontalTabs}
+          className="is-project is-drilled"
+          accent={site?.color}
+          onClose={onClose}
+          onEscape={onBackToProject ? () => guardNav(onBackToProject) : undefined}
+          recordKey={`project:${project.id}:inspect:${sub.type}:${sub.id}`}
+          actions={actions}
+          foot={foot}
+        >
+          {subExists ? (
+            <div className="gp-drilled-wrap">
+              {renderInspectorBody(sub)}
+            </div>
+          ) : (
+            <p className="gp-muted">This record isn't in the portfolio any more.</p>
+          )}
+          {discardDialog}
+        </InspectorDrawer>
+      );
+    }
+
+    // 1a) Project top-level tabs inside the wide Project Sidebar
     const crumb = (
       <>
         {fromMyWork && onReturnMyWork && (
@@ -102,85 +318,92 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
         {site && <span>{site.name}</span>}
         {site && gallery && <span className="gp-crumb-sep" aria-hidden="true">›</span>}
         {gallery && (
-          <button type="button" className="gp-crumb-btn" onClick={() => ctx.open({ type: "gallery", id: gallery.id })}>
+          <button type="button" className="gp-crumb-btn" onClick={() => guardNav(() => ctx.open({ type: "gallery", id: gallery.id }))}>
             {gallery.name}
           </button>
         )}
       </>
     );
 
-    const tabs = (
-      <TabList size="small" selectedValue={projTab} onTabSelect={(_, d) => {
-        const next = d.value as ProjectRailTab;
-        if (next === projTab) return;
-        guardNav(() => setProjTab(next));
-      }}>
-        <Tab value="overview">Overview</Tab>
-        <Tab value="raid">Project log{openRaidCount > 0 ? ` (${openRaidCount})` : ""}</Tab>
-        <Tab value="spending">Spending{spendCount > 0 ? ` (${spendCount})` : ""}</Tab>
-      </TabList>
+    const actions = (
+      <>
+        {orderedProjects.length > 1 && projIdx >= 0 && (
+          <div className="gp-queue-step" role="group" aria-label="Switch project">
+            <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
+            <Tooltip content={prevProject ? `Previous project ([): ${prevProject.name}` : "First project"} relationship="label">
+              <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
+                aria-label="Previous project"
+                onClick={() => prevProject && guardNav(() => ctx.open({ type: "project", id: prevProject.id, tab: activeTab }))} />
+            </Tooltip>
+            <Tooltip content={nextProject ? `Next project (]): ${nextProject.name}` : "Last project"} relationship="label">
+              <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
+                aria-label="Next project"
+                onClick={() => nextProject && guardNav(() => ctx.open({ type: "project", id: nextProject.id, tab: activeTab }))} />
+            </Tooltip>
+          </div>
+        )}
+        {!roadmapVisible && (
+          <Tooltip content="Locate on roadmap" relationship="label">
+            <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
+              onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })} />
+          </Tooltip>
+        )}
+        {project.libraryUrl && (
+          <Tooltip content="Open SharePoint files" relationship="label">
+            <Button as="a" appearance="subtle" size="small" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
+              icon={<Folder16Regular />} aria-label="Open SharePoint files" />
+          </Tooltip>
+        )}
+        {canEdit && (
+          <Tooltip content="Edit project details" relationship="label">
+            <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project"
+              onClick={() => setEditingProject(true)} />
+          </Tooltip>
+        )}
+      </>
     );
 
     return (
       <InspectorDrawer
+        size="project"
         title={project.name}
+        subtitle={<ProjectMetaLine project={project} programme={programme} view={view} today={today} />}
+        heroEnd={<OpeningCountdown programme={programme} today={today} />}
         crumb={crumb}
-        tabs={tabs}
+        sideTabs={verticalTabs}
+        mobileTabs={horizontalTabs}
         className="is-project"
         accent={site?.color}
         onClose={onClose}
-        recordKey={`project:${project.id}`}
-        actions={
-          <>
-            <Tooltip content="Open full workspace" relationship="label">
-              <Button appearance="subtle" size="small" icon={<ArrowMaximize16Regular />} aria-label="Open full workspace"
-                onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: projTab, full: true }))} />
-            </Tooltip>
-            {project.libraryUrl && (
-              <Tooltip content="Open SharePoint files" relationship="label">
-                <Button as="a" appearance="subtle" size="small" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
-                  icon={<Folder16Regular />} aria-label="Open SharePoint files" />
-              </Tooltip>
-            )}
-            {!roadmapVisible && (
-              <Tooltip content="Locate on roadmap" relationship="label">
-                <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
-                  onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })} />
-              </Tooltip>
-            )}
-          </>
-        }
-        foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}
+        recordKey={`project:${project.id}:${activeTab}`}
+        actions={actions}
+        foot={foot}
       >
-        <ProjectInspector
+        <ProjectBody
           ctx={ctx}
-          programmes={programmes}
-          projectId={project.id}
-          tab={projTab}
-          onSelect={(s) => ctx.open(s)}
-          onClose={onClose}
+          project={project}
+          programme={programme}
+          tab={activeTab}
+          item={open.item}
+          editingProject={editingProject}
+          onCloseEdit={() => setEditingProject(false)}
+          onDeleted={() => { setEditingProject(false); onClose(); }}
+          onTabChange={selectTab}
         />
         {discardDialog}
       </InspectorDrawer>
     );
   }
 
-  // 2) Sub-project records (Unified Stage, standalone Phase, Gallery, Spending request, RAID item)
-  const place = recordPlace(ctx, open, programmes);
-  const project = place.project;
-  const info = detailsTitle(open, data, programmes);
+  // 2) Standalone compact Inspector rail (Gate, Phase, Gallery, Spending request, RAID item)
+  if (!activeSub || !recordExists(activeSub)) {
+    return <InspectorDrawer title="Not found" onClose={onClose} recordKey={`${open.type}:${open.id}`}>{null}</InspectorDrawer>;
+  }
 
-  // Stage stepper for phases/gates within the same project
-  const stageFound = open.type === "gate"
-    ? findPlan(programmes, (pl) => pl.gate?.id === open.id)
-    : open.type === "phase"
-      ? findPlan(programmes, (pl) => pl.phase.id === open.id)
-      : undefined;
-  const stageList = stageFound?.programme.phases ?? [];
-  const stageIdx = stageFound ? stageFound.plan.index : -1;
-  const prevStage = stageIdx > 0 ? stageList[stageIdx - 1] : undefined;
-  const nextStage = stageIdx >= 0 && stageIdx < stageList.length - 1 ? stageList[stageIdx + 1] : undefined;
-  const openStage = (pl: PhasePlan) => guardNav(() => ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id }));
+  const place = recordPlace(ctx, activeSub, programmes);
+  const project = place.project;
+  const info = detailsTitle(activeSub, data, programmes);
+  const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(activeSub);
 
   const crumb = (
     <>
@@ -198,11 +421,11 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
             {project.name}
           </button>
           <span className="gp-crumb-sep" aria-hidden="true">›</span>
-          {open.type === "raid" ? (
+          {activeSub.type === "raid" ? (
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "raid" }))}>
               Project log
             </button>
-          ) : open.type === "request" ? (
+          ) : activeSub.type === "request" ? (
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "spending" }))}>
               Spending
             </button>
@@ -221,14 +444,9 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
   );
 
   const spotTarget: { type: ChartSpotType; id: string } | undefined =
-    open.type === "gate" || open.type === "phase" || open.type === "gallery"
-      ? { type: open.type, id: open.id }
+    activeSub.type === "gate" || activeSub.type === "phase" || activeSub.type === "gallery"
+      ? { type: activeSub.type, id: activeSub.id }
       : project ? { type: "project", id: project.id } : undefined;
-
-  const expense = open.type === "request" ? data.expenses.find((e) => e.id === open.id) : undefined;
-  const reqProjectView = project && (open.type === "request" || reqDeciding || expEdit)
-    ? projectView(data, project, today)
-    : undefined;
 
   const actions = (
     <>
@@ -255,68 +473,16 @@ export function OpenRecord({ ctx, open, onClose, fromMyWork, onReturnMyWork }: {
 
   return (
     <InspectorDrawer
+      size="compact"
       title={info.title}
-      subtitle={info.subtitle ?? (open.type === "gallery" ? place.where : undefined)}
+      subtitle={info.subtitle ?? (activeSub.type === "gallery" ? place.where : undefined)}
       crumb={crumb}
       onClose={onClose}
-      recordKey={`${open.type}:${open.id}`}
+      recordKey={`${activeSub.type}:${activeSub.id}`}
       actions={actions}
-      foot={saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined}
+      foot={foot}
     >
-      {open.type === "request" && expense && reqProjectView ? (
-        expEdit ? (
-          <ExpenseForm
-            expense={expEdit}
-            projectId={project!.id}
-            today={today}
-            users={ctx.users}
-            me={ctx.user}
-            meId={ctx.me.id}
-            inline
-            remaining={reqProjectView.budget.remaining - reqProjectView.budget.inApproval}
-            refFor={(fy) => nextReference(project!, fy, data.expenses)}
-            onCancel={() => setExpEdit(undefined)}
-            onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })}
-          />
-        ) : lineEdit ? (
-          <ExpenseLineForm
-            expense={lineEdit.expense}
-            line={lineEdit.line}
-            today={today}
-            users={ctx.users}
-            me={ctx.user}
-            inline
-            committed={lineEdit.expense.amount ?? 0}
-            spent={spentOf(lineEdit.expense, data.expenseLines).spent}
-            onCancel={() => setLineEdit(undefined)}
-            onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })}
-          />
-        ) : (
-          <RequestDetails ctx={ctx} view={reqProjectView} e={expense}
-            onDecide={(kind) => setReqDeciding({ expense, kind })}
-            onEdit={() => setExpEdit(expense)}
-            onLog={(line) => setLineEdit({ expense, line })} />
-        )
-      ) : (
-        <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={open} today={today} canEdit={canEdit}
-          onSelect={(s) => ctx.open(s)} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
-          onDecide={(plan, programme) => setDeciding({ plan, programme })}
-          onOpenProject={(id) => ctx.open({ type: "project", id })} />
-      )}
-      {deciding && (
-        <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
-          suggestions={deciderSuggestions}
-          onCancel={() => setDeciding(undefined)}
-          onSubmit={(out) => {
-            const g = deciding.plan.gate!;
-            out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-            ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
-            setDeciding(undefined);
-          }} />
-      )}
-      {reqDeciding && reqProjectView && (
-        <DecisionDialogs ctx={ctx} view={reqProjectView} d={reqDeciding} budget={reqProjectView.budget} onClose={() => setReqDeciding(undefined)} />
-      )}
+      {renderInspectorBody(activeSub)}
       {discardDialog}
     </InspectorDrawer>
   );

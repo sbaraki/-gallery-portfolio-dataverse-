@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentInspector, formatRoute, inspectorOfRoute, isFullProject, parseRoute, projectOfRoute, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
+import { assignmentInspector, formatRoute, inspectorOfRoute, parseRoute, projectOfRoute, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -45,10 +45,13 @@ test("route: withOpen preserves the underlying screen and layers inspector drawe
   const reqOnPortfolio = withOpen({ view: "portfolio" }, { type: "request", id: "ex-1" });
   assert.equal(formatRoute(reqOnPortfolio), "#/portfolio?request=ex-1");
   assert.deepEqual(parseRoute("#/portfolio?request=ex-1"), reqOnPortfolio);
-  assert.equal(isFullProject(parseRoute("#/?project=p1")), false, "default project opens in the quick rail");
-  assert.equal(isFullProject(parseRoute("#/?project=p1&full=1")), true, "full=1 opens the full-page workspace");
-  assert.equal(isFullProject(parseRoute("#/?project=p1&tab=plan")), true, "Plan tab opens the full-page workspace");
-  assert.equal(formatRoute({ view: "roadmap", select: { type: "project", id: "p1", full: true } }), "#/?project=p1&full=1");
+  // Legacy full=1 and /project/:id/:tab links resolve cleanly to the unified Project Sidebar without emitting full=1:
+  assert.deepEqual(parseRoute("#/?project=p1&full=1"), { view: "roadmap", select: { type: "project", id: "p1" } });
+  assert.deepEqual(parseRoute("#/project/p1/plan"), { view: "roadmap", select: { type: "project", id: "p1", tab: "plan" } });
+  assert.equal(formatRoute({ view: "roadmap", select: { type: "project", id: "p1", tab: "plan" } }), "#/?project=p1&tab=plan");
+
+  // Replacing an open project with a standalone inspector (e.g., clicking another project's gate on the live Roadmap):
+  assert.deepEqual(withOpen(inProj, { type: "gate", id: "g2" }, true), { view: "roadmap", select: { type: "gate", id: "g2" } });
 
   const raidOnRoadmap = withOpen({ view: "roadmap", work: true }, { type: "raid", id: "r-9" });
   assert.equal(formatRoute(raidOnRoadmap), "#/?work=1&raid=r-9");

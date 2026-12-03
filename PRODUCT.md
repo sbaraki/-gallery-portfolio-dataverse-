@@ -40,10 +40,10 @@ Two things together, neither enough alone:
 
 - Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date bands)
   with a docked **My Work** sidebar open by default for members. Admins have five flat top-level sections: **Roadmap |
-  Portfolio | Team | Log | Settings**. Clicking a project opens a quick right-side Inspector rail over the active screen
-  with a one-click expand into the full-page **Project workspace** (Overview, Plan, Project log, Spending, Team) where
-  sub-records (gates, phases, galleries, spending requests, RAID items) still layer in the right-side drawer so you
-  never lose your place. Settings holds sites, galleries, templates, spending approvals, and key dates.
+  Portfolio | Team | Log | Settings**. Clicking a project opens a wide, resizable docked **Project Sidebar** over the
+  active screen with a far-right vertical tab rail (Overview, Plan, Project log, Spending, Team) where sub-records
+  (gates, phases, spending requests, RAID items) drill in-place so you stay on the Roadmap and never lose your place.
+  Settings holds sites, galleries, templates, spending approvals, and key dates.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
 - Spending: the member's ask, then the PM's triage — draft the EO approval email at a button, send it from Outlook,

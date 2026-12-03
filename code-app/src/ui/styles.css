@@ -1709,8 +1709,11 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 }
 .gp-inspector-overlay.fui-OverlayDrawer {
   --gp-modal-x: 18px;
-  width: min(440px, 92vw); max-width: min(440px, 92vw);
+  width: min(460px, 92vw); max-width: min(460px, 92vw);
   background: var(--gp-surface); box-sizing: border-box;
+}
+.gp-inspector-overlay.is-wide.fui-OverlayDrawer {
+  width: min(720px, 96vw); max-width: min(720px, 96vw);
 }
 .gp-rail-head {
   flex: none; display: flex; flex-direction: column; gap: 5px;
@@ -1718,18 +1721,30 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
   border-bottom: 1px solid var(--gp-line-soft); box-sizing: border-box;
 }
 .gp-rail-head.has-tabs { padding-bottom: 0; }
-/* Subtle distinction for the parent Project-level inspector: site-coloured top accent bar,
-   whisper-soft accent wash fading cleanly into white (no grey-on-grey clash with the Roadmap),
-   and a crisp pill label. */
+/* Subtle distinction for the parent Project Sidebar: site-coloured top accent bar across the full cap,
+   whisper-soft accent wash fading cleanly into white, and a crisp pill label. */
+.gp-inspector.is-project {
+  border-top: 3px solid var(--gp-rail-accent, var(--gp-brand));
+}
 .gp-inspector.is-project .gp-rail-head {
   background: linear-gradient(180deg, color-mix(in srgb, var(--gp-rail-accent, var(--gp-brand)) 6%, var(--gp-surface)) 0%, var(--gp-surface) 100%);
-  border-top: 3px solid var(--gp-rail-accent, var(--gp-brand));
   border-bottom-color: var(--gp-line);
   padding-top: 9px;
 }
 .gp-inspector.is-project .gp-rail-title {
-  font-size: 19px; line-height: 25px; letter-spacing: -0.02em;
+  font-size: 20px; line-height: 26px; letter-spacing: -0.02em;
 }
+.gp-rail-hero {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+}
+.gp-rail-hero-main {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px;
+}
+.gp-rail-hero-end {
+  flex: none; display: flex; align-items: center;
+}
+.gp-rail-hero-end .gp-countdown { padding-right: 0; border-right: 0; gap: 8px; }
+.gp-rail-hero-end .gp-countdown-num { font-size: 26px; line-height: 30px; }
 .gp-rail-kind {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
   padding: 1px 7px 1px 5px; border-radius: 999px;
@@ -1817,12 +1832,109 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-inspector-meta {
   margin: 0; font-size: 12.5px; line-height: 18px; color: var(--gp-muted);
 }
-.gp-rail-tabs { margin: 2px -8px -1px; }
+.gp-rail-tabs { margin: 2px -8px -1px; overflow-x: auto; scrollbar-width: none; }
+.gp-rail-tabs::-webkit-scrollbar { display: none; }
+.gp-rail-tabs .fui-TabList { flex-wrap: nowrap; min-width: max-content; }
+.gp-rail-tabs .fui-Tab { flex: none; }
+.gp-rail-content {
+  flex: 1; min-height: 0; display: flex; flex-direction: row; overflow: hidden;
+}
+.gp-rail-content > .gp-rail-body { flex: 1; min-width: 0; }
 .gp-rail-body {
   flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;
   padding: 14px 18px 20px; background: var(--gp-surface);
 }
 .gp-rail-body:has(.gp-panel-foot) { padding-bottom: 0; }
+.gp-inspector.is-project .gp-rail-body {
+  container-type: inline-size;
+  background: var(--gp-page); padding: 14px 16px 20px;
+}
+.gp-inspector.is-project.is-drilled .gp-rail-body {
+  background: var(--gp-surface); padding: 14px 18px 20px;
+}
+.gp-inspector.is-project.is-drilled .gp-rail-body:has(.gp-panel-foot) { padding-bottom: 0; }
+.gp-drilled-wrap {
+  width: 100%; display: flex; flex-direction: column; flex: 1; min-height: 100%;
+}
+.gp-drilled-wrap > .gp-details > :not(.gp-panel-foot),
+.gp-drilled-wrap > .gp-inline-form > :not(.gp-panel-foot) {
+  max-width: 740px;
+}
+
+/* Far-right vertical tab rail inside the wide Project Sidebar */
+.gp-rail-vtabs {
+  flex: none; width: 96px; display: flex; flex-direction: column;
+  background: var(--gp-canvas); border-left: 1px solid var(--gp-line-soft);
+  padding: 8px 6px; overflow-y: auto; box-sizing: border-box;
+}
+.gp-vtablist.fui-TabList { gap: 4px; width: 100%; }
+.gp-vtab.fui-Tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; min-height: 58px; padding: 8px 4px; border-radius: 6px;
+  text-align: center; color: var(--gp-text2); box-sizing: border-box;
+  transition: background-color 120ms, color 120ms;
+}
+.gp-vtab.fui-Tab:hover { background: var(--gp-hover); color: var(--gp-text); }
+.gp-vtab.fui-Tab[aria-selected="true"] { background: var(--gp-brand-soft); color: var(--gp-brand); }
+.gp-vtab .fui-Tab__icon { margin-right: 0; }
+.gp-vtab .fui-Tab__content--reserved-space { display: none; }
+.gp-vtab .fui-Tab__content {
+  padding: 0; font-size: 11px; line-height: 14px; font-weight: 500; white-space: nowrap;
+}
+.gp-vtab.fui-Tab[aria-selected="true"] .fui-Tab__content { font-weight: 600; }
+.gp-vtab-icon {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px;
+}
+.gp-vtab-badge {
+  position: absolute; top: -4px; right: -12px; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 999px; font-size: 10px; line-height: 14px; font-weight: 600;
+  font-variant-numeric: tabular-nums; background: var(--gp-subtle); color: var(--gp-text2);
+  border: 1.5px solid var(--gp-canvas); text-align: center; box-sizing: border-box;
+}
+.gp-vtab.fui-Tab[aria-selected="true"] .gp-vtab-badge { border-color: var(--gp-brand-soft); }
+.gp-vtab-badge.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); }
+.gp-vtab-badge.is-due { background: var(--gp-brand); color: var(--gp-surface); }
+
+/* Overview Team chips inside the Project Sidebar */
+.gp-ov-team {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 8px;
+}
+.gp-ov-team-chip {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px;
+  border-radius: 999px; background: var(--gp-canvas); border: 1px solid var(--gp-line-soft);
+  font-size: 12.5px; line-height: 18px;
+}
+.gp-ov-team-name { font-weight: 500; color: var(--gp-text); }
+.gp-ov-team-role { font-size: 11.5px; color: var(--gp-muted); }
+
+/* Tuned table densities inside the wide Project Sidebar so tables fit cleanly around ~800px+ and scroll smoothly if dragged narrower */
+.gp-inspector.is-project .gp-table.gp-lg-table.fui-Table { min-width: 660px; }
+.gp-inspector.is-project .gp-lg-table th:first-child,
+.gp-inspector.is-project .gp-lg-table td:first-child { min-width: 145px; }
+.gp-inspector.is-project .gp-lg-table th.gp-col-type,
+.gp-inspector.is-project .gp-lg-table td.gp-col-type { width: 72px; min-width: 72px; }
+.gp-inspector.is-project .gp-lg-table .gp-col-m { width: 130px; }
+.gp-inspector.is-project .gp-lg-table .gp-col-date { width: 102px; }
+.gp-inspector.is-project .gp-lg-table .gp-col-s { width: 92px; }
+.gp-inspector.is-project .gp-lg-table .gp-col-gate { width: 165px; }
+.gp-inspector.is-project .gp-lg-table .gp-lg-actions { width: 68px; }
+.gp-inspector.is-project .gp-lg-table .gp-cell-sub { white-space: normal; }
+.gp-inspector.is-project .gp-table-spend { min-width: 600px; }
+.gp-inspector.is-project .gp-col-cat { width: 115px; }
+.gp-inspector.is-project .gp-col-dec { width: 120px; }
+.gp-inspector.is-project .gp-col-act { width: 116px; }
+.gp-inspector.is-project .gp-col-amt { width: 112px; }
+
+@container (max-width: 780px) {
+  .gp-cards-ov { grid-template-columns: 1fr; }
+  .gp-budgetstrip { gap: 14px; }
+}
+@container (max-width: 600px) {
+  .gp-figs-5 { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+  .gp-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gp-flow, .gp-flow-groupsub { grid-template-columns: 1fr; }
+}
 .gp-rail-foot {
   flex: none; display: flex; align-items: center; gap: 10px;
   padding: 8px 18px; font-size: 12px; color: var(--gp-muted);

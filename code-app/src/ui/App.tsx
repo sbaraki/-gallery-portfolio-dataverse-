@@ -18,14 +18,13 @@ import { hasDrafts } from "./InlineEdit.tsx";
 import { TeamScreen } from "./TeamScreen.tsx";
 import { LogScreen } from "./LogScreen.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
-import { ProjectWorkspace } from "./ProjectScreen.tsx";
 import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { MyWorkSidebar, initialWorkOpen, rememberWorkOpen } from "./MyWorkSidebar.tsx";
 import { SetupScreen } from "./SetupScreen.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
-import { isFullProject, projectOfRoute, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
+import { useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
@@ -35,7 +34,15 @@ import { PresenceBar } from "./PresenceBar.tsx";
 export type { Role } from "./ctx.ts";
 
 
-import type { User } from "../domain/types.ts";
+import type { Portfolio, User } from "../domain/types.ts";
+
+function recordProjectId(data: Portfolio, o: Open): string | undefined {
+  if (o.type === "gate") return data.gates.find((g) => g.id === o.id)?.projectId;
+  if (o.type === "phase") return data.phases.find((p) => p.id === o.id)?.projectId;
+  if (o.type === "request") return data.expenses.find((e) => e.id === o.id)?.projectId;
+  if (o.type === "raid") return data.raidItems.find((r) => r.id === o.id)?.projectId;
+  return undefined;
+}
 
 export function App({ source }: { source: Source }) {
   const store = useStore(source.adapter);
@@ -64,14 +71,8 @@ export function App({ source }: { source: Source }) {
   const [creating, setCreating] = useState<{ galleryId?: string }>();
   const [spot, setSpot] = useState<Ctx["spot"]>();
   const [pendingRoute, setPendingRoute] = useState<Route>();
-  // Hybrid shell: projects open in the docked right-side rail for quick triage, or expand to the full-page
-  // ProjectWorkspace (with sub-record inspectors still layering cleanly in the right rail).
-  const fullProj = isFullProject(route) ? projectOfRoute(route) : undefined;
-  const railRecord: RailRecord | undefined = fullProj
-    ? fullProj.inspect
-    : route.select?.type === "project"
-      ? (route.select.inspect ?? { type: "project", id: route.select.id, tab: route.select.tab })
-      : route.select;
+  // Unified Project Sidebar: projects and sub-records open in the docked right-side rail so the Roadmap stays live.
+  const railRecord: RailRecord | undefined = route.select;
   const [fromMyWork, setFromMyWork] = useState(false);
   const routeWork = route.view === "roadmap" && !!route.work;
   const [workOpen, setWorkOpen] = useState(() => routeWork || initialWorkOpen(role));
@@ -89,12 +90,20 @@ export function App({ source }: { source: Source }) {
       inspectorOpener.current = activeEl;
       setFromMyWork(!!activeEl?.closest(".gp-mywork, .is-mywork"));
     }
+    if (o && o.type !== "project" && route.select?.type === "project") {
+      const sameProject = o.type !== "gallery" && !!store.data && recordProjectId(store.data, o) === route.select.id;
+      go(withOpen(here(), o, !sameProject));
+      return;
+    }
     go(withOpen(here(), o));
-  }, [go, here, railRecord]);
+  }, [go, here, railRecord, route.select, store.data]);
   const closeInspector = useCallback(() => {
     setFromMyWork(false);
-    go(fullProj ? withoutInspector(here()) : withOpen(here(), undefined));
-  }, [fullProj, go, here]);
+    go(withOpen(here(), undefined));
+  }, [go, here]);
+  const backToProject = useCallback(() => {
+    go(withoutInspector(here()));
+  }, [go, here]);
   const toggleWork = useCallback((next: boolean) => {
     if (next && railRecord) closeInspector();
     setWorkOpen(next);
@@ -352,8 +361,7 @@ export function App({ source }: { source: Source }) {
   }
   if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
 
-  const roadmapActive = (role !== "admin" || route.view === "roadmap") && !fullProj;
-  const projectOrigin = route.view === "portfolio" ? "portfolio" : route.view === "settings" ? "settings" : route.view === "team" ? "assignments" : "roadmap";
+  const roadmapActive = role !== "admin" || route.view === "roadmap";
 
   return (
     <div className="gp-app">
@@ -363,24 +371,15 @@ export function App({ source }: { source: Source }) {
         <main className="gp-body">
           <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
             railOpen={!!railRecord} workOpen={workOpen} onToggleWork={toggleWork} />
-          {fullProj ? (
-            <ErrorBoundary scope="app" resetKey={fullProj.id} recoverLabel="Back" onRecover={() => go(withOpen(here(), undefined))}>
-              <ProjectWorkspace ctx={ctx} id={fullProj.id} tab={fullProj.tab ?? "overview"} item={fullProj.item}
-                from={projectOrigin} onBack={() => go(withOpen(here(), undefined))} />
-            </ErrorBoundary>
-          ) : (
-            <>
-              {role === "admin" && route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
-              {role === "admin" && route.view === "team" && <TeamScreen ctx={ctx} />}
-              {role === "admin" && route.view === "log" && <LogScreen ctx={ctx} />}
-              {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
-            </>
-          )}
+          {role === "admin" && route.view === "portfolio" && <PortfolioScreen ctx={ctx} />}
+          {role === "admin" && route.view === "team" && <TeamScreen ctx={ctx} />}
+          {role === "admin" && route.view === "log" && <LogScreen ctx={ctx} />}
+          {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
         </main>
         {railRecord ? (
           <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
             <OpenRecord key={`${railRecord.type}:${railRecord.id}`} ctx={ctx} open={railRecord} onClose={closeInspector}
-              fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
+              onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
           </ErrorBoundary>
         ) : roadmapActive && workOpen ? (
           <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
@@ -388,7 +387,7 @@ export function App({ source }: { source: Source }) {
       </div>
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
-          onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan", full: true }); }} />
+          onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />
       )}
       {pendingRoute && (
         <DiscardDialog

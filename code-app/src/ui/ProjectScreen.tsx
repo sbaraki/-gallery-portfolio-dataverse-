@@ -1,14 +1,22 @@
-/** A project: where its gallery stands in the stage-gates, its budget and requests, its RAID log. */
+/** Unified Project Sidebar body & tabs: Overview, Plan, Project log, Spending, Team — rendered inside the wide
+ *  docked InspectorDrawer so the user stays on the Roadmap while doing full project work. */
 import {
-  Breadcrumb, BreadcrumbButton, BreadcrumbDivider, BreadcrumbItem,
-  Button, Dropdown, Input, Link, MessageBar, MessageBarBody, Option, Tab, TabList,
+  Button, Dropdown, Input, Link, Option, Tab, TabList,
   Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular,
-  GanttChart16Regular, LockClosed12Regular, Open12Regular, PanelRight16Regular
+  Add16Regular,
+  Board20Filled, Board20Regular,
+  CalendarLtr20Filled, CalendarLtr20Regular,
+  ChevronRight16Regular,
+  ClipboardTextLtr20Filled, ClipboardTextLtr20Regular,
+  LockClosed12Regular,
+  Money20Filled, Money20Regular,
+  PanelRight16Regular,
+  People20Filled, People20Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { teamOf } from "../domain/access.ts";
 import {
   CommentTarget, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
@@ -21,13 +29,11 @@ import {
 } from "../domain/project.ts";
 import { tempId } from "../data/store.ts";
 import { gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance } from "../domain/stageGate.ts";
-import { filterPortfolio } from "../domain/roadmap.ts";
-import { hasDrafts } from "./InlineEdit.tsx";
+import { filterPortfolio, galleryCollisions } from "../domain/roadmap.ts";
 import { scrollBehavior } from "./keys.ts";
-import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
-import type { Expense, ISODay, RaidItem } from "../domain/types.ts";
+import type { Expense, ISODay, Project, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, EssenceLine, FindBox, MeterKey, PanelTitle, SaveErrorBar, ShowAll, SyncFooter, money, useShowAll } from "./bits.tsx";
+import { BudgetMeter, EssenceLine, FindBox, MeterKey, PanelTitle, SaveErrorBar, ShowAll, money, rowActivate, useShowAll } from "./bits.tsx";
 import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -40,190 +46,176 @@ import { TeamTab } from "./TeamTab.tsx";
 import { phaseHue } from "./Timeline.tsx";
 import { ConfirmDialog, ProjectDetailsForm } from "./setupForms.tsx";
 
-
-
-/** Full-page Project workspace: unified white PageHeader band (Breadcrumb, Title, Countdown, Health, Actions, Tabs)
- *  above the working canvas. */
-export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
-  ctx: Ctx; id: string; tab: ProjectTab; item?: string; from: "roadmap" | "portfolio" | "settings" | "assignments"; onBack(): void;
-}) {
-  const { data, today } = ctx;
-  const project = data.projects.find((p) => p.id === id);
-  const programme = useMemo(() => project && planProject(project, indexPortfolio(data), today), [data, project, today]);
-  const view = useMemo(() => project && projectView(data, project, today, programme?.end), [data, project, today, programme?.end]);
-  const gallery = project && data.galleries.find((g) => g.id === project.galleryId);
-  const site = gallery && data.locations.find((l) => l.id === gallery.locationId);
-  const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
-  const [expEdit, setExpEdit] = useState<Expense | "new">();
-  const [lineEdit, setLineEdit] = useState<LineEdit>();
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [pendingNav, setPendingNav] = useState<{ kind: "switch"; id: string } | { kind: "back" }>();
-
-  // Ordered project list for stepping across projects in ProjectWorkspace without returning to Roadmap.
+/** Ordered project list for stepping across projects inside the Project Sidebar without returning to Roadmap. */
+export function useOrderedProjects(ctx: Ctx, id: string) {
   const orderedProjects = useMemo(() => {
-    const filtered = filterPortfolio(data, ctx.filter).projects;
-    const list = filtered.some((p) => p.id === id) ? filtered : data.projects;
+    const filtered = filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today: ctx.today }).projects;
+    const list = filtered.some((p) => p.id === id) ? filtered : ctx.data.projects;
     let sortByOpening = true;
     try { sortByOpening = localStorage.getItem("gp.roadmapSort") !== "timeline"; } catch { /* ignore */ }
     const key = sortByOpening ? (p: typeof list[number]) => p.opening ?? "9999" : (p: typeof list[number]) => p.start ?? "";
     return [...list].sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name));
-  }, [data, ctx.filter, id]);
+  }, [ctx.data, ctx.filter, ctx.me, ctx.today, id]);
+
   const projIdx = orderedProjects.findIndex((p) => p.id === id);
   const prevProject = projIdx > 0 ? orderedProjects[projIdx - 1] : undefined;
   const nextProject = projIdx >= 0 && projIdx < orderedProjects.length - 1 ? orderedProjects[projIdx + 1] : undefined;
-  const switchProject = useCallback((targetId: string) => {
-    if (hasDrafts() || hasFormDrafts()) { setPendingNav({ kind: "switch", id: targetId }); return; }
-    ctx.open({ type: "project", id: targetId, tab, full: true });
-  }, [ctx, tab]);
-  const handleBack = useCallback(() => {
-    if (hasDrafts() || hasFormDrafts()) { setPendingNav({ kind: "back" }); return; }
-    onBack();
-  }, [onBack]);
+  return { orderedProjects, projIdx, prevProject, nextProject };
+}
 
-  const hasInspector = !!inspectorOfRoute(ctx.route);
+/** Concise subtitle for the Project Sidebar header: type, schedule span, run dates, and late flag. */
+export function ProjectMetaLine({ project, programme, view, today }: {
+  project: Project; programme: Programme; view: ProjectView; today: ISODay;
+}) {
+  return (
+    <>
+      {PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"} · {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"}
+      {project.opening && !countsDown(programme.project, today) && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
+        : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
+      {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
+    </>
+  );
+}
 
-  // Keyboard shortcuts in ProjectWorkspace: [ / ] steps across projects; Escape returns to origin when no overlay is open.
+export interface ProjectTabCounts {
+  openRaid: number;
+  raidAlerts: number;
+  spending: number;
+  waitingSpend: number;
+  team: number;
+}
+
+const TAB_ITEMS: {
+  value: ProjectTab;
+  label: string;
+  regular: typeof Board20Regular;
+  filled: typeof Board20Filled;
+}[] = [
+  { value: "overview", label: "Overview", regular: Board20Regular, filled: Board20Filled },
+  { value: "plan", label: "Plan", regular: CalendarLtr20Regular, filled: CalendarLtr20Filled },
+  { value: "raid", label: "Project log", regular: ClipboardTextLtr20Regular, filled: ClipboardTextLtr20Filled },
+  { value: "spending", label: "Spending", regular: Money20Regular, filled: Money20Filled },
+  { value: "team", label: "Team", regular: People20Regular, filled: People20Filled }
+];
+
+/** Far-right vertical tab rail (desktop) or horizontal header tab bar (narrow viewports).
+ *  Clicking the already-selected tab while viewing a drilled-in sub-record pops back out to that tab. */
+export function ProjectTabRail({ tab, drilled, orientation, counts, onSelect }: {
+  tab: ProjectTab;
+  drilled?: boolean;
+  orientation: "vertical" | "horizontal";
+  counts: ProjectTabCounts;
+  onSelect(t: ProjectTab): void;
+}) {
+  const badgeFor = (v: ProjectTab): { count: number; tone: "bad" | "due" | "muted" } | undefined => {
+    if (v === "raid" && counts.openRaid > 0) {
+      return { count: counts.openRaid, tone: counts.raidAlerts > 0 ? "bad" : "muted" };
+    }
+    if (v === "spending") {
+      if (counts.waitingSpend > 0) return { count: counts.waitingSpend, tone: "due" };
+      if (counts.spending > 0) return { count: counts.spending, tone: "muted" };
+    }
+    if (v === "team" && counts.team > 0) {
+      return { count: counts.team, tone: "muted" };
+    }
+    return undefined;
+  };
+
+  const vertical = orientation === "vertical";
+  return (
+    <TabList
+      vertical={vertical}
+      size={vertical ? "medium" : "small"}
+      selectedValue={tab}
+      onTabSelect={(_, d) => onSelect(d.value as ProjectTab)}
+      className={vertical ? "gp-vtablist" : undefined}
+    >
+      {TAB_ITEMS.map(({ value, label, regular: RegularIcon, filled: FilledIcon }) => {
+        const selected = tab === value;
+        const badge = badgeFor(value);
+        const iconEl = selected ? <FilledIcon /> : <RegularIcon />;
+        if (vertical) {
+          return (
+            <Tab
+              key={value}
+              value={value}
+              className="gp-vtab"
+              aria-label={badge ? `${label} (${badge.count})` : label}
+              onClick={() => { if (drilled && selected) onSelect(value); }}
+              icon={
+                <span className="gp-vtab-icon">
+                  {iconEl}
+                  {badge && (
+                    <span className={"gp-vtab-badge" + (badge.tone !== "muted" ? ` is-${badge.tone}` : "")} aria-hidden="true">
+                      {badge.count}
+                    </span>
+                  )}
+                </span>
+              }
+            >
+              {label}
+            </Tab>
+          );
+        }
+        return (
+          <Tab
+            key={value}
+            value={value}
+            onClick={() => { if (drilled && selected) onSelect(value); }}
+          >
+            {label}
+            {badge && (
+              <span className={"gp-tabcount" + (badge.tone !== "muted" ? ` is-${badge.tone}` : "")}>
+                {badge.count}
+              </span>
+            )}
+          </Tab>
+        );
+      })}
+    </TabList>
+  );
+}
+
+/** Main body for the wide Project Sidebar across all 5 tabs + edit/create dialogs. */
+export function ProjectBody({ ctx, project, programme, tab, item, editingProject, onCloseEdit, onDeleted, onTabChange }: {
+  ctx: Ctx;
+  project: Project;
+  programme: Programme;
+  tab: ProjectTab;
+  item?: string;
+  editingProject: boolean;
+  onCloseEdit(): void;
+  onDeleted(): void;
+  onTabChange(t: ProjectTab): void;
+}) {
+  const { data, today } = ctx;
+  const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
+  const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
+  const [expEdit, setExpEdit] = useState<Expense | "new">();
+  const [lineEdit, setLineEdit] = useState<LineEdit>();
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
-      if (hasInspector || detailsOpen || raidEdit || expEdit || lineEdit || pendingNav) return;
-      if (e.key === "[" && prevProject) { e.preventDefault(); switchProject(prevProject.id); }
-      else if (e.key === "]" && nextProject) { e.preventDefault(); switchProject(nextProject.id); }
-      else if (e.key === "Escape") { e.preventDefault(); handleBack(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hasInspector, detailsOpen, raidEdit, expEdit, lineEdit, pendingNav, prevProject, nextProject, switchProject, handleBack]);
-
-  // A deep link or a row click elsewhere (Assignments, an emailed link) lands on tab + item: the RAID tab opens
-  // with the item highlighted, not in edit mode — editing stays a deliberate click on the row (RaidTab spot).
-
-  const backLabel = from === "settings" ? "Settings" : from === "assignments" ? "Assignments" : from === "portfolio" ? "Portfolio" : "Roadmap";
-
-  if (!project || !view || !gallery || !programme) {
-    return (
-      <div className="gp-page gp-page-wide">
-        <MessageBar intent="warning"><MessageBarBody>This project isn't in the portfolio any more.</MessageBarBody></MessageBar>
-      </div>
-    );
-  }
-
-  const setTab = (t: ProjectTab) => ctx.open({ type: "project", id, tab: t, full: true });
-  const pageRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (pageRef.current) pageRef.current.scrollTop = 0; }, [id, tab]);
+    setRaidEdit(undefined);
+    setExpEdit(undefined);
+    setLineEdit(undefined);
+  }, [project.id]);
 
   return (
-    <div className="gp-shell-page" ref={pageRef}>
-      <div className="gp-pageheader gp-pageheader-tabs">
-        <div className="gp-pageheader-inner">
-          <div className="gp-project-topbar">
-            <Breadcrumb aria-label="Breadcrumb" size="small" className="gp-project-crumbs">
-              <BreadcrumbItem>
-                <Tooltip content={`Back to ${backLabel} (Esc)`} relationship="description">
-                  <BreadcrumbButton icon={<ArrowLeft16Regular />} onClick={handleBack}>{backLabel}</BreadcrumbButton>
-                </Tooltip>
-              </BreadcrumbItem>
-              <BreadcrumbDivider />
-              <BreadcrumbItem>
-                <Tooltip content={`Inspect ${gallery.name} (drawer)`} relationship="description">
-                  <BreadcrumbButton onClick={() => ctx.open({ type: "gallery", id: gallery.id })}>
-                    {site ? `${site.name} · ${gallery.name}` : gallery.name}
-                  </BreadcrumbButton>
-                </Tooltip>
-              </BreadcrumbItem>
-              <BreadcrumbDivider />
-              <BreadcrumbItem>
-                <BreadcrumbButton current>{project.name}</BreadcrumbButton>
-              </BreadcrumbItem>
-            </Breadcrumb>
-          </div>
-
-          <div className="gp-project-hero">
-            <div className="gp-project-titleblock">
-              <h1 className="gp-page-title">{project.name}</h1>
-              <p className="gp-page-meta">
-                {PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"} · {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"}
-                {project.opening && !countsDown(programme.project, today) && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
-                  : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
-                {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
-              </p>
-            </div>
-            <div className="gp-project-statusgroup">
-              <OpeningCountdown programme={programme} today={today} />
-            </div>
-          </div>
-
-          <div className="gp-project-tabrow">
-            <TabList selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as ProjectTab)} className="gp-page-tabs">
-              <Tab value="overview">Overview</Tab>
-              <Tab value="plan">Plan</Tab>
-              <Tab value="raid">Project log</Tab>
-              <Tab value="spending">Spending</Tab>
-              <Tab value="team">Team</Tab>
-            </TabList>
-            <span className="gp-spacer" />
-            {/* The utilities, quiet on the tab row's right: the project stepper, then icon-only tools (tooltips carry the labels). */}
-            <div className="gp-project-tabtools">
-              {orderedProjects.length > 1 && projIdx >= 0 && (
-                <div className="gp-queue-step" role="group" aria-label="Switch project">
-                  <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
-                  <Tooltip content={prevProject ? `Previous project ([): ${prevProject.name}` : "First project"} relationship="label">
-                    <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
-                      onClick={() => prevProject && switchProject(prevProject.id)} />
-                  </Tooltip>
-                  <Tooltip content={nextProject ? `Next project (]): ${nextProject.name}` : "Last project"} relationship="label">
-                    <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
-                      onClick={() => nextProject && switchProject(nextProject.id)} />
-                  </Tooltip>
-                </div>
-              )}
-              <Tooltip content="Locate on roadmap" relationship="description">
-                <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
-                  onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })}>
-                  <span className="gp-hide-narrow">On roadmap</span>
-                </Button>
-              </Tooltip>
-              {project.libraryUrl && (
-                <Tooltip content="Open SharePoint files in a new tab" relationship="description">
-                  <Button as="a" size="small" appearance="subtle" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
-                    icon={<Folder16Regular />} aria-label="Open project files (new tab)">
-                    <span className="gp-hide-narrow">Files</span>
-                    <Open12Regular className="gp-ext-icon" aria-hidden="true" />
-                  </Button>
-                </Tooltip>
-              )}
-              {ctx.can("admin") && (
-                <Tooltip content="Edit project details" relationship="description">
-                  <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project" onClick={() => setDetailsOpen(true)}>
-                    <span className="gp-hide-narrow">Edit</span>
-                  </Button>
-                </Tooltip>
-              )}
-            </div>
-          </div>
-        </div>
+    <>
+      <SaveErrorBar ctx={ctx} />
+      <div className="gp-project-tab">
+        {tab === "overview" && <Overview ctx={ctx} view={view} setTab={onTabChange} programme={programme} />}
+        {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
+        {(tab === "raid" || tab === "spending" || tab === "team") && (
+          <h2 className="gp-sr-only">{tab === "raid" ? "Project log" : tab === "spending" ? "Spending" : "Team"}</h2>
+        )}
+        {tab === "raid" && <RaidTab ctx={ctx} view={view} onNew={() => setRaidEdit("new")} spot={item} />}
+        {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
+        {tab === "team" && <TeamTab ctx={ctx} project={project} />}
       </div>
 
-      <div className="gp-page gp-page-wide gp-project-page">
-        <SaveErrorBar ctx={ctx} />
-
-        <div className="gp-project-tab">
-          {tab === "overview" && <Overview ctx={ctx} view={view} setTab={setTab} programme={programme} />}
-          {tab === "plan" && <PlanTab ctx={ctx} project={project} programme={programme} />}
-          {(tab === "raid" || tab === "spending" || tab === "team") && <h2 className="gp-sr-only">{tab === "raid" ? "Project log" : tab === "spending" ? "Spending" : "Team"}</h2>}
-          {tab === "raid" && <RaidTab ctx={ctx} view={view} onNew={() => setRaidEdit("new")} spot={item} />}
-          {tab === "team" && <TeamTab ctx={ctx} project={project} />}
-          {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
-        </div>
-
-        <SyncFooter ctx={ctx} />
-      </div>
-
-      {detailsOpen && (
-        <ProjectDetailsForm ctx={ctx} project={project} onCancel={() => setDetailsOpen(false)}
-          onDeleted={() => { setDetailsOpen(false); ctx.open(undefined); }} />
+      {editingProject && (
+        <ProjectDetailsForm ctx={ctx} project={project} onCancel={onCloseEdit} onDeleted={onDeleted} />
       )}
       {raidEdit && (
         <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
@@ -242,17 +234,7 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
           onCancel={() => setLineEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
       )}
-      {pendingNav && (
-        <DiscardDialog
-          onDiscard={() => {
-            const next = pendingNav;
-            setPendingNav(undefined);
-            if (next.kind === "back") onBack();
-            else ctx.open({ type: "project", id: next.id, tab });
-          }}
-          onKeep={() => setPendingNav(undefined)} />
-      )}
-    </div>
+    </>
   );
 }
 
@@ -261,13 +243,25 @@ export function ProjectWorkspace({ ctx, id, tab, item, from, onBack }: {
 function Overview({ ctx, view, setTab, programme }: {
   ctx: Ctx; view: ProjectView; setTab(t: ProjectTab): void; programme: Programme;
 }) {
-  const { today } = ctx;
+  const { data, today } = ctx;
   const b = view.budget;
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
   const openConditions = openGateConditions(programme);
-  const attnTotal = alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
+  const roomConflicts = useMemo(() => {
+    const gid = view.project.galleryId;
+    if (!gid) return [];
+    const ix = indexPortfolio(data);
+    const siblings = data.projects
+      .filter((p) => p.galleryId === gid)
+      .map((p) => (p.id === view.project.id ? programme : planProject(p, ix, today)));
+    return (galleryCollisions(siblings).get(gid) ?? [])
+      .filter((c) => c.a.id === view.project.id || c.b.id === view.project.id);
+  }, [data, programme, today, view.project.galleryId, view.project.id]);
+  const attnTotal = roomConflicts.length + alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
   const activeInsp = inspectorOfRoute(ctx.route);
+  const members = useMemo(() => teamOf(data, view.project.id), [data, view.project.id]);
+
   return (
     <div className="gp-cards gp-cards-ov">
       <section className="gp-panel-bare gp-panel-wide">
@@ -291,15 +285,28 @@ function Overview({ ctx, view, setTab, programme }: {
         <StageSteps ctx={ctx} programme={programme} />
       </section>
 
-      {/* What to act on comes straight after where the project stands; every item opens in the right-side Inspector drawer. */}
+      {/* What to act on comes straight after where the project stands; every item drills in-place inside the sidebar. */}
       <section className="gp-panel gp-panel-wide">
         <header><h2>Needs attention</h2><span className="gp-count">{attnTotal}</span></header>
         {attnTotal === 0 && <p className="gp-muted">All clear.</p>}
         <ul className="gp-attn">
+          {roomConflicts.map((c) => {
+            const other = c.a.id === view.project.id ? c.b : c.a;
+            return (
+              <li key={`rc:${c.a.id}:${c.b.id}`}>
+                <button type="button" className="gp-attn-row" onClick={() => ctx.open({ type: "project", id: other.id })}>
+                  <span className="gp-pill is-warn">Room conflict</span>
+                  <span className="gp-attn-name">{other.name}</span>
+                  <span className="gp-muted">{fmtRange(c.start, c.end)} ({c.days}d)</span>
+                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
           {view.late && (
             <li className="gp-attn-static">
               <span className="gp-pill is-bad">Late</span>
-              <span>Past its end date ({fmtDay(view.project.end)})</span>
+              <span>Past its end date ({fmtDay(programme.end ?? view.project.end)})</span>
             </li>
           )}
           {openConditions.map((pl) => (
@@ -344,7 +351,6 @@ function Overview({ ctx, view, setTab, programme }: {
         )}
       </section>
 
-      {/* The header's Schedule and Budget pills carry health; each card's title opens its tab. */}
       <section className="gp-panel">
         <header><PanelTitle level={2} onClick={() => setTab("spending")}>Budget</PanelTitle></header>
         {b.budget > 0 ? (
@@ -371,6 +377,24 @@ function Overview({ ctx, view, setTab, programme }: {
         </dl>
       </section>
 
+      <section className="gp-panel gp-panel-wide">
+        <header>
+          <PanelTitle level={2} onClick={() => setTab("team")}>Team</PanelTitle>
+          <span className="gp-count">{members.length}</span>
+        </header>
+        {members.length === 0 ? (
+          <p className="gp-muted">No team assigned yet.</p>
+        ) : (
+          <ul className="gp-ov-team">
+            {members.map((m) => (
+              <li key={m.id} className="gp-ov-team-chip">
+                <span className="gp-ov-team-name">{m.name}</span>
+                {m.role && <span className="gp-ov-team-role">{m.role}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -709,14 +733,15 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
             {shown.map((r, i) => {
               const alert = isRaidAlert(r, today);
               const editing = grid.edit?.row?.id === r.id;
+              const openDetail = () => ctx.open({ type: "raid", id: r.id });
               return (
                 <TableRow key={r.id} ref={(el) => { grid.rowRefs.current[i] = el; }}
                   tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
                   className={"gp-explog-row" + (alert ? " is-alert" : "") + (isOpenRaid(r) ? "" : " is-closed")
-                    + (canEdit ? " is-editable" : "") + (editing ? " is-editing" : "") + (grid.savedId === r.id ? " is-saved" : "")
+                    + (canEdit ? " is-editable" : " gp-row-link") + (editing ? " is-editing" : "") + (grid.savedId === r.id ? " is-saved" : "")
                     + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
-                  onClick={() => { if (canEdit && !grid.edit) grid.open(r); }}
-                  onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : grid.onRowKey(e, i, r))}
+                  onClick={() => { if (canEdit && !grid.edit) grid.open(r); else if (!canEdit) openDetail(); }}
+                  onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : canEdit ? grid.onRowKey(e, i, r) : rowActivate(openDetail)(e))}
                   onFocus={() => grid.setAnchor(i)}
                   aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}>
                   {editing ? renderEditCells(grid.edit!.draft, () => grid.focusRow(i)) : (
@@ -731,7 +756,7 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
                       <TableCell>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
                       <TableCell className={isOverdueRaid(r, today) ? "gp-cell-bad" : undefined}>{r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}</TableCell>
                       <LiveRowActions
-                        onFormEdit={() => ctx.open({ type: "raid", id: r.id })}
+                        onFormEdit={openDetail}
                         formIcon={<PanelRight16Regular />}
                         formLabel={`Inspect ${r.name}`}
                         onRemove={isAdmin ? () => setRemoving(r) : undefined}

@@ -2,12 +2,12 @@
  *
  *  Surface model:
  *  1. Top-level screens (header tabs): Roadmap (#/) | Portfolio (#/portfolio) | Team (#/team) | Log (#/log) | Settings (#/settings)
- *  2. Hybrid project model:
- *       - Quick triage in the right-side Inspector rail: ?project=<id>[&tab=overview|raid|spending]
- *       - Full-page ProjectWorkspace (Overview | Plan | Project log | Spending | Team): ?project=<id>&full=1[&tab=...] (or tab=plan|team)
- *  3. Right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports):
- *       …?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id> (layers cleanly over ProjectWorkspace too)
- *  Older links still work: #/portfolio/assignments resolves to Team; #/project/<id>[/tab] opens the project; #/setup opens Settings.
+ *  2. Unified docked Project Sidebar (wide right-side drawer with far-right vertical tabs: Overview | Plan | Project log | Spending | Team):
+ *       ?project=<id>[&tab=overview|plan|raid|spending|team][&item=<id>][&gate|phase|request|raid=<id>]
+ *     Sub-records (gate, phase, request, raid) drill in-place inside the Project Sidebar (`inspect`).
+ *  3. Compact right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports) for standalone records:
+ *       …?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
+ *  Older links still work: #/portfolio/assignments resolves to Team; #/project/<id>[/tab] or ?project=<id>&full=1 opens the Project Sidebar; #/setup opens Settings.
  *  Shared filters ride along as f.site / f.gallery / f.project / f.mine / f.attention. */
 import { useCallback, useEffect, useState } from "react";
 import type { AssignmentTarget } from "../domain/assignments.ts";
@@ -23,11 +23,11 @@ export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
 export type InspectorOpen = { type: InspectorType; id: string };
 
-/** A record open over the active screen. A project opens in the quick right-rail inspector by default, or as a
- *  full-page workspace when `full` is true (or on Plan/Team tabs), and may also carry an inspector drawer layered
- *  over it (`inspect`), so inspecting a gate, phase, gallery, request or RAID item never exits the project. */
+/** A record open over the active screen. A project opens in the docked Project Sidebar and may carry a
+ *  drilled-in sub-record (`inspect`), so inspecting a gate, phase, request or RAID item never exits the project
+ *  or the active screen behind it. */
 export type Open =
-  | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to highlight/expand on that tab. */ item?: string; full?: boolean; inspect?: InspectorOpen }
+  | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to highlight/expand on that tab. */ item?: string; inspect?: InspectorOpen }
   | InspectorOpen;
 
 export type Route =
@@ -105,7 +105,6 @@ function appendOpen(q: URLSearchParams, select?: Open) {
     q.set("project", select.id);
     if (select.tab && select.tab !== "overview") q.set("tab", select.tab);
     if (select.item) q.set("item", select.item);
-    if (select.full) q.set("full", "1");
     if (select.inspect) q.set(select.inspect.type, select.inspect.id);
   } else {
     q.set(select.type, select.id);
@@ -127,17 +126,15 @@ function parseOpen(query: string): Open | undefined {
   if (project) {
     const tab = TABS.find((t) => t === q.get("tab"));
     const item = q.get("item") ?? undefined;
-    const full = q.get("full") === "1";
     return {
       type: "project",
       id: project,
       ...(tab ? { tab } : {}),
       ...(item ? { item } : {}),
-      ...(full ? { full: true } : {}),
       ...(inspect ? { inspect } : {})
     };
   }
-  // Legacy peek links from older emails resolve directly to the full-page project workspace.
+  // Legacy peek links from older emails resolve directly to the Project Sidebar.
   const peek = q.get("peek");
   if (peek) {
     const focus = q.get("focus");
@@ -170,13 +167,7 @@ function safeDecode(s: string): string {
 /** Extract the open project selection, if any. */
 export const projectOfRoute = (r: Route) => (r.select?.type === "project" ? r.select : undefined);
 
-/** Whether the open project should render as the full-page ProjectWorkspace (explicit `full`, or Plan/Team tabs). */
-export const isFullProject = (r: Route): boolean => {
-  const p = projectOfRoute(r);
-  return !!p && (!!p.full || p.tab === "plan" || p.tab === "team");
-};
-
-/** Extract the open right-side inspector drawer target, whether standalone or layered over a project workspace. */
+/** Extract the open right-side inspector target, whether standalone or drilled inside an open Project Sidebar. */
 export const inspectorOfRoute = (r: Route): InspectorOpen | undefined =>
   r.select ? (r.select.type === "project" ? r.select.inspect : r.select) : undefined;
 
@@ -189,20 +180,20 @@ export function assignmentInspector(t: AssignmentTarget): InspectorOpen {
 }
 
 /** Open or replace a record without changing the underlying screen.
- *  - Opening an inspector target (`gate`, `phase`, `gallery`, `request`, `raid`) while a project is open layers the
- *    drawer on top of that project (`inspect`), so the project workspace stays mounted underneath.
- *  - Opening a project transitions cleanly to that project workspace (closing any open drawer).
+ *  - Opening an inspector target (`gate`, `phase`, `gallery`, `request`, `raid`) while a project is open drills
+ *    in-place inside that project (`inspect`), unless `replace` is true (e.g., selecting a record on another project).
+ *  - Opening a project transitions cleanly to that Project Sidebar (closing any open sub-inspector).
  *  - Passing `undefined` clears any open project and inspector. */
-export function withOpen(r: Route, select: Open | undefined): Route {
+export function withOpen(r: Route, select: Open | undefined, replace = false): Route {
   const { select: prev, ...rest } = r;
   if (!select) return rest as Route;
-  if (select.type !== "project" && prev?.type === "project") {
+  if (!replace && select.type !== "project" && prev?.type === "project") {
     return { ...rest, select: { ...prev, inspect: select } } as Route;
   }
   return { ...rest, select } as Route;
 }
 
-/** Close only the right-side inspector drawer, preserving any full-page project workspace behind it. */
+/** Close only the drilled-in sub-inspector, preserving the open Project Sidebar behind it. */
 export function withoutInspector(r: Route): Route {
   if (!r.select) return r;
   if (r.select.type === "project") {

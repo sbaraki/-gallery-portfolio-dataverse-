@@ -56,13 +56,25 @@ async function main() {
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
     await shot(page, "roadmap-1440");
 
-    // 1b. Clicking a project row on the Roadmap opens the docked Project Inspector rail while keeping the Roadmap live.
+    // 1b. Clicking a project row on the Roadmap opens the wide docked Project Sidebar with far-right tabs while keeping the Roadmap live.
     await page.locator(".gp-row-project .gp-namebtn").first().click();
     const inspector = page.getByRole("complementary", { name: "Inspector" });
     await inspector.waitFor({ state: "visible", timeout: 15000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the docked Project Inspector");
-    for (const tab of ["Overview", "Project log", "Spending"]) {
-      check(await inspector.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `project inspector: ${tab} tab`);
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the docked Project Sidebar");
+    for (const tab of ["Overview", "Plan", "Project log", "Spending", "Team"]) {
+      check(await inspector.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `project sidebar: ${tab} tab`);
+    }
+    await inspector.getByRole("tab", { name: /^Plan/ }).click();
+    await inspector.getByRole("table", { name: "Phase schedule grid" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live while viewing Plan inside the Project Sidebar");
+    const gateBtn = inspector.locator(".gp-inline-gate").first();
+    if (await gateBtn.count()) {
+      await gateBtn.click();
+      const backBtn = inspector.getByRole("button", { name: /Plan$/ });
+      await backBtn.waitFor({ state: "visible", timeout: 10000 });
+      check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live when drilling into a gate inside the Project Sidebar");
+      await backBtn.click();
+      await inspector.getByRole("table", { name: "Phase schedule grid" }).waitFor({ state: "visible", timeout: 10000 });
     }
     await shot(page, "project-inspector-1440");
     await inspector.getByRole("button", { name: "Close", exact: true }).click();
@@ -202,16 +214,16 @@ async function main() {
     await page.goto(`${BASE}/?role=member#/settings`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check(!page.url().includes("#/settings"), "member visiting #/settings is redirected to Roadmap");
-    // Assigned project (prj-408 for Sana Iqbal): Add log item is available in the Project Inspector.
+    // Assigned project (prj-408 for Sana Iqbal): New item is available in the Project Sidebar's Project log tab.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
     const assignedRail = page.getByRole("complementary", { name: "Inspector" });
     await assignedRail.waitFor({ state: "visible", timeout: 15000 });
-    check(await assignedRail.getByRole("button", { name: "Add log item" }).isVisible(), "member can add log item on an assigned project");
-    // Unassigned project (prj-sga for Sana Iqbal): Add log item is hidden.
+    check(await assignedRail.getByRole("button", { name: "New item" }).isVisible(), "member can add log item on an assigned project");
+    // Unassigned project (prj-sga for Sana Iqbal): New item is hidden.
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
     const unassignedRail = page.getByRole("complementary", { name: "Inspector" });
     await unassignedRail.waitFor({ state: "visible", timeout: 15000 });
-    check((await unassignedRail.getByRole("button", { name: "Add log item" }).count()) === 0, "member cannot add log item on an unassigned project");
+    check((await unassignedRail.getByRole("button", { name: "New item" }).count()) === 0, "member cannot add log item on an unassigned project");
 
     // 6. Nothing threw while the app ran.
     check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));
