@@ -8,11 +8,11 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { myProjectIds } from "../domain/access.ts";
-import { addDays, daysBetween, fmtDay, fmtRange } from "../domain/dates.ts";
+import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
-import { gateName, decisionsDue, indexPortfolio, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
+import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
-import { GateStatus, PhaseType } from "../domain/choices.ts";
+import { GateStatus } from "../domain/choices.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
@@ -102,29 +102,8 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
       if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, "admin");
     };
     const phasesOf = (p: Programme) => latest.current.ix.phasesByProject.get(p.project.id) ?? [];
-    const summarizePreview = (p: Programme, out: Outcome, movedPhaseId?: string): DragPreview => {
-      if (!out.ok) return { ok: false, reason: out.reason, pushedPhases: 0, openingSlipDays: 0 };
-      const phasePatch = new Map<string, { start?: ISODay; end?: ISODay }>();
-      const gatePatch = new Map<string, { due?: ISODay }>();
-      for (const pt of out.patches) {
-        if (pt.collection === "phases") phasePatch.set(pt.id, pt.set as { start?: ISODay; end?: ISODay });
-        if (pt.collection === "gates") gatePatch.set(pt.id, pt.set as { due?: ISODay });
-      }
-      let pushedPhases = 0;
-      for (const id of phasePatch.keys()) if (id !== movedPhaseId) pushedPhases++;
-      let ready: ISODay | undefined;
-      for (const pl of p.phases) {
-        if (pl.phase.type === PhaseType.Deinstall) continue;
-        const g = pl.gate;
-        const gDue = g ? (gatePatch.get(g.id)?.due ?? g.due) : undefined;
-        const pEnd = phasePatch.get(pl.phase.id)?.end ?? pl.phase.end;
-        const cand = (g && !pl.assessment?.open ? gDue : undefined) ?? pEnd;
-        if (cand && (!ready || cand > ready)) ready = cand;
-      }
-      const opening = p.project.opening;
-      const openingSlipDays = opening && ready && ready > opening ? daysBetween(opening, ready) : 0;
-      return { ok: true, pushedPhases, ready, openingSlipDays };
-    };
+    const summarizePreview = (p: Programme, out: Outcome, movedPhaseId?: string): DragPreview =>
+      previewScheduleChange(p, latest.current.ix, out, latest.current.ctx.today, movedPhaseId);
     return {
       phase: (pl, p, start, end) => { const { ix } = latest.current; run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
         reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones)); },

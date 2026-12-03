@@ -8,7 +8,7 @@
  * with the project they came from. The plan is stored as JSON in the template row's `body` (muse_definition).
  */
 import { PHASE_ORDER, PHASE_TYPE_LABEL } from "./choices.ts";
-import { isISODay, workdaysBetween } from "./dates.ts";
+import { inclusiveWorkdays, isISODay } from "./dates.ts";
 import { DEFAULT_WORKDAYS, draftPlan, isGated, type PlanRow } from "./setup.ts";
 import { byPhaseOrder, sortCriteria, type Outcome } from "./stageGate.ts";
 import { checksOf, readRequirementSpec, type RequirementSpec } from "./requirements.ts";
@@ -73,7 +73,7 @@ export function templateFromProject(project: Project, data: Pick<Portfolio, "pha
   return {
     phases: phases.map((p) => {
       const gate = data.gates.find((g) => g.phaseId === p.id);
-      const days = p.start && p.end && p.end >= p.start ? workdaysBetween(p.start, p.end) + 1 : DEFAULT_WORKDAYS[p.type!] ?? 20;
+      const days = p.start && p.end && p.end >= p.start ? inclusiveWorkdays(p.start, p.end) : DEFAULT_WORKDAYS[p.type!] ?? 20;
       return {
         type: p.type!, name: p.name, days: Math.max(1, days),
         approver: gate?.forum?.trim() || undefined,

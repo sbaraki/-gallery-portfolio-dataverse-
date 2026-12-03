@@ -54,6 +54,12 @@ export function workdaysBetween(a: ISODay, b: ISODay): number {
   return n;
 }
 
+/** Working days in [a, b] inclusive (0 when b < a or the range contains only weekend days). */
+export function inclusiveWorkdays(a: ISODay, b: ISODay): number {
+  if (b < a) return 0;
+  return workdaysBetween(a, b) + (isWorkday(a) ? 1 : 0);
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "Nov 18, 2026" (en-CA style); "Nov 18" when `short`. */
 export function fmtDay(d: ISODay | undefined, short = false): string {

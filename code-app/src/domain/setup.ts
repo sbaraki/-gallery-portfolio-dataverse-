@@ -19,7 +19,7 @@
  */
 import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
 import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
-import { byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
+import { boundaryOf, byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
 import { checkRemovals, requirementRecords, type RequirementSpec } from "./requirements.ts";
@@ -149,8 +149,14 @@ export function durationEnd(start: ISODay, d: Duration): ISODay {
 /** The gate (or end) of the last phase at or before this type that has dates: where a new phase of the type may start after. */
 function prevPhaseEnd(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number): ISODay | undefined {
   const pos = typeRank(type);
-  const before = data.phases.filter((p) => p.projectId === project.id && typeRank(p.type) <= pos && p.end).sort(byPhaseOrder).pop();
-  return before ? (data.gates.find((g) => g.phaseId === before.id)?.due ?? before.end) : undefined;
+  const candidates = data.phases.filter((p) => p.projectId === project.id && typeRank(p.type) <= pos).sort(byPhaseOrder);
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    const p = candidates[i];
+    const g = data.gates.find((x) => x.phaseId === p.id && x.projectId === project.id);
+    const b = boundaryOf(p, g);
+    if (b) return b;
+  }
+  return undefined;
 }
 
 /** The first working day a new phase of this type can start on when no day is picked: after the previous phase's
@@ -205,7 +211,9 @@ export function draftPlan(input: DraftInput): PlanRow[] {
       let cursor = start;
       let used = 0;
       pre.forEach((i, k) => {
-        const days = k === pre.length - 1 ? available - used : Math.max(1, Math.round((len(i) / total) * available));
+        const remaining = pre.length - 1 - k;
+        const maxForThis = available - used - remaining;
+        const days = k === pre.length - 1 ? available - used : Math.min(maxForThis, Math.max(1, Math.round((len(i) / total) * available)));
         used += days;
         const end = addWorkdays(cursor, days - 1);
         rows[i] = { ...rows[i], start: cursor, end };
@@ -258,6 +266,8 @@ export function checkPlan(rows: PlanRow[], run: { type: number; opening?: ISODay
     if (seen.has(key)) return { reason: `Two ${kindOf(r, rows)}s are called ${r.name.trim()}.`, warnings };
     seen.add(key);
     if (!!r.start !== !!r.end) return { reason: `${r.name} needs a start and end, or neither.`, warnings };
+    if (r.start && !isISODay(r.start)) return { reason: `${r.name} needs a valid start date.`, warnings };
+    if (r.end && !isISODay(r.end)) return { reason: `${r.name} needs a valid end date.`, warnings };
     if (r.start && r.end && r.end < r.start) return { reason: `${r.name} ends before it starts.`, warnings };
     if (r.start && prev?.end && r.start <= prev.end) {
       return { reason: `${r.name} must start after ${prev.name} ends (${fmtDay(prev.end)}).`, warnings };
@@ -300,6 +310,8 @@ function checkProjectFields(input: Pick<ProjectInput, "name" | "galleryId" | "ty
   if (!data.galleries.some((g) => g.id === input.galleryId)) return "Choose the gallery it happens in.";
   if (data.projects.some((p) => p.id !== self?.id && p.name.trim().toLowerCase() === name.toLowerCase())) return `There is already a project called ${name}.`;
   if (input.budget !== undefined && (!Number.isFinite(input.budget) || input.budget < 0)) return "The budget must be zero or more.";
+  if (input.opening !== undefined && !isISODay(input.opening)) return "Pick a valid opening date.";
+  if (input.closing !== undefined && !isISODay(input.closing)) return "Pick a valid closing date.";
   if (input.type === ProjectType.Permanent && input.closing) return "Permanent projects don't close.";
   if (input.opening && input.closing && input.closing < input.opening) return `Closes before it opens.`;
   return undefined;
@@ -518,18 +530,24 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
   const taken = mine.find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
   if (taken) return no(typed ? `${project.name} already has a ${kindOf(taken, mine)} called ${taken.name}.` : `${project.name} already has the ${name} phase. Name this sub-phase.`);
   if (!!input.start !== !!input.end) return no("Add a start and end, or neither.");
+  if (input.start && !isISODay(input.start)) return no("Pick a valid start date.");
+  if (input.end && !isISODay(input.end)) return no("Pick a valid end date.");
   if (input.start && input.end && input.end < input.start) return no("The end date is before the start date.");
   const pos = typeRank(input.type);
   // Insert before the first phase of a later type, or of the same type starting after this one.
   let at = mine.findIndex((p) => typeRank(p.type) > pos ||
     (typeRank(p.type) === pos && !!input.start && !!p.start && p.start > input.start));
   if (at < 0) at = mine.length;
-  const before = mine.slice(0, at).filter((p) => p.end).pop();
   const after = mine.slice(at);
-  const gateOf = (ph: Phase) => data.gates.find((g) => g.phaseId === ph.id);
+  const gateOf = (ph: Phase) => data.gates.find((g) => g.phaseId === ph.id && g.projectId === project.id);
   const busy = after.find((p) => isStartedStatus(p.status) || (gateOf(p) && decided(gateOf(p)!)));
   if (busy) return no(`${busy.name} has started.`);
-  const prevEnd = before ? (gateOf(before)?.due ?? before.end) : undefined;
+  let before: Phase | undefined;
+  let prevEnd: ISODay | undefined;
+  for (let k = at - 1; k >= 0; k--) {
+    const b = boundaryOf(mine[k], gateOf(mine[k]));
+    if (b) { before = mine[k]; prevEnd = b; break; }
+  }
   if (input.start && prevEnd && input.start <= prevEnd) return no(`${name} must start after ${before!.name} ends (${fmtDay(prevEnd)}).`);
   const next = after.filter((p) => p.start).sort((a, b) => a.start!.localeCompare(b.start!))[0];
   if (input.end && next?.start && input.end >= next.start) {

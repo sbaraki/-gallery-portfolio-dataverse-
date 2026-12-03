@@ -719,7 +719,8 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
     const ph = pl.phase;
     return <DrawSurface scale={scale} onDraw={(a, b) => {
       const s0 = rollForward(a);
-      api.edit.phase(pl, programme, s0, b ?? addWorkdays(s0, (DEFAULT_WORKDAYS[ph.type ?? 0] ?? 20) - 1));
+      const e0 = b ? (b < s0 ? s0 : b) : addWorkdays(s0, (DEFAULT_WORKDAYS[ph.type ?? 0] ?? 20) - 1);
+      api.edit.phase(pl, programme, s0, e0);
     }} />;
   }
   const ph = pl.phase;
@@ -740,7 +741,8 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   const gateShift = gateFollows ? dr : shift(gateId).dl;
   const gateMovable = !!api && !!pl.gate && !pl.assessment?.open && !!(pl.gate.due ?? ph.end);
   // The label's date is where the mark sits: the committed day, plus whatever the drag in flight has moved it to.
-  const gateDate = pl.gate && (pl.gate.due ?? ph.end) ? fmtDay(addDays(pl.gate.due ?? ph.end!, Math.round(gateShift / scale.pxPerDay)), true) : undefined;
+  const markDay = gateMarkDay(pl);
+  const gateDate = markDay ? fmtDay(addDays(markDay, Math.round(gateShift / scale.pxPerDay)), true) : undefined;
   const px1 = pl.phase.start ? scale.x(pl.phase.start) : x1, px2 = pl.phase.end ? scale.x(pl.phase.end) : x2;
   const prevGateX = prev?.gateForecast ? scale.x(prev.gateForecast) : undefined;
   const bx = pl.phase.baselineEnd ? scale.x(pl.phase.baselineEnd) : undefined;

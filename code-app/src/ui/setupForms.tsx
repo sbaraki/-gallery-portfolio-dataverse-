@@ -14,7 +14,7 @@ import {
 import {
   addPhase, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, removeProject, renamePhase, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
 } from "../domain/setup.ts";
-import { fmtRange } from "../domain/dates.ts";
+import { fmtRange, isISODay } from "../domain/dates.ts";
 import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
@@ -392,11 +392,11 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
         <span className="gp-field-label">Duration</span>
         <div className="gp-chiprow" role="group" aria-label="Phase duration">
           {DURATION_PRESETS.map((p) => {
-            const on = !!start && !!end && end === durationEnd(start, p);
+            const on = isISODay(start) && !!end && end === durationEnd(start, p);
             return (
               <button key={p.label} type="button" className={"gp-chip" + (on ? " is-selected" : "")} aria-pressed={on}
                 onClick={() => {
-                  const s = start || nextPhaseStart(project, data, type ?? initialType, ctx.today);
+                  const s = isISODay(start) ? start : nextPhaseStart(project, data, type ?? initialType, ctx.today);
                   setStart(s);
                   setEnd(durationEnd(s, p));
                 }}>{p.label}</button>

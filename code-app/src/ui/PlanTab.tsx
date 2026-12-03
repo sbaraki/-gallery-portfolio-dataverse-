@@ -11,12 +11,12 @@ import { Fragment, useCallback, useMemo, useState } from "react";
 import { CommentTarget, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { commentCounts } from "../domain/comments.ts";
 import { CommentThread, CommentToggle } from "./CommentThread.tsx";
-import { fmtDay, fmtRange, workdaysBetween, daysBetween } from "../domain/dates.ts";
+import { fmtDay, fmtRange, inclusiveWorkdays, isISODay } from "../domain/dates.ts";
 import {
   addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
   removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline, subPhaseOf
 } from "../domain/setup.ts";
-import { gateName, indexPortfolio, isGateOverride, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, indexPortfolio, isGateOpen, isGateOverride, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
 import type { Gate, ISODay, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
@@ -193,19 +193,17 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
     const outs: Outcome[] = [];
     if (d.name.trim() !== ph.name) outs.push(renamePhase(ph, d.name));
     const datesChanged = d.start !== (ph.start ?? "") || d.end !== (ph.end ?? "");
-    const gateChanged = !!r.gate && !!d.gateDue && d.gateDue !== (r.gate.due ?? "");
+    const gateChanged = !!r.gate && d.gateDue !== (r.gate.due ?? "");
     if (datesChanged) {
       if (!d.start || !d.end) return { ok: false, reason: "Enter both start and end dates." };
-      const resched = reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones);
-      if (!resched.ok) return resched;
-      // When the user also explicitly moved this phase's gate in the same edit, let setGateDate own the gate patch.
-      outs.push(gateChanged ? { ...resched, patches: resched.patches.filter((pt) => !(pt.collection === "gates" && pt.id === r.gate!.id)) } : resched);
+      if (gateChanged && !d.gateDue) return { ok: false, reason: "Pick a gate date." };
+      outs.push(reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones, gateChanged ? d.gateDue as ISODay : undefined));
+    } else if (gateChanged) {
+      if (!d.gateDue) return { ok: false, reason: "Pick a gate date." };
+      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue === ph.end ? undefined : d.gateDue as ISODay, ix.milestones));
     }
     if (d.status !== (ph.status ?? RecordStatus.NotStarted)) {
       outs.push(setPhaseStatus(r, d.status));
-    }
-    if (gateChanged) {
-      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue as ISODay, ix.milestones));
     }
     return combine(...outs);
   }, [projectPhases, ix.gateByPhase, ix.milestones]);
@@ -218,34 +216,15 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
   // Live pre-save consequence summary when editing phase/gate dates inline (mirrors Roadmap drag preview).
   const editPreview = useMemo(() => {
     if (!grid.edit?.row || !grid.out?.ok || !grid.out.patches.length) return undefined;
-    const editedId = grid.edit.row.id;
-    const phasePatch = new Map<string, { start?: ISODay; end?: ISODay }>();
-    const gatePatch = new Map<string, { due?: ISODay }>();
-    for (const pt of grid.out.patches) {
-      if (pt.collection === "phases") phasePatch.set(pt.id, pt.set as { start?: ISODay; end?: ISODay });
-      if (pt.collection === "gates") gatePatch.set(pt.id, pt.set as { due?: ISODay });
-    }
-    if (!phasePatch.size && !gatePatch.size) return undefined;
-    let pushed = 0;
-    for (const id of phasePatch.keys()) if (id !== editedId) pushed++;
-    let ready: ISODay | undefined;
-    for (const pl of programme.phases) {
-      if (pl.phase.type === PhaseType.Deinstall) continue;
-      const g = pl.gate;
-      const gDue = g ? (gatePatch.get(g.id)?.due ?? g.due) : undefined;
-      const pEnd = phasePatch.get(pl.phase.id)?.end ?? pl.phase.end;
-      const cand = (g && !pl.assessment?.open ? gDue : undefined) ?? pEnd;
-      if (cand && (!ready || cand > ready)) ready = cand;
-    }
-    const opening = programme.project.opening;
-    const slip = opening && ready && ready > opening ? daysBetween(opening, ready) : 0;
-    if (pushed === 0 && slip === 0) return undefined;
+    if (!grid.out.patches.some((pt) => pt.collection === "phases" || pt.collection === "gates")) return undefined;
+    const pv = previewScheduleChange(programme, ix, grid.out, ctx.today, grid.edit.row.id);
+    if (!pv.ok || (pv.pushedPhases === 0 && pv.openingSlipDays === 0)) return undefined;
     const parts: string[] = [];
-    if (pushed > 0) parts.push(`Pushes ${pushed} later ${pushed === 1 ? "phase" : "phases"}`);
-    if (slip > 0) parts.push(`Opening +${slip}d late`);
-    else if (opening) parts.push("Opening on track");
-    return { text: parts.join(" · "), risk: slip > 0 };
-  }, [grid.edit?.row, grid.out, programme]);
+    if (pv.pushedPhases > 0) parts.push(`Pushes ${pv.pushedPhases} later ${pv.pushedPhases === 1 ? "phase" : "phases"}`);
+    if (pv.openingSlipDays > 0) parts.push(`Opening +${pv.openingSlipDays}d late`);
+    else if (programme.project.opening) parts.push("Opening on track");
+    return { text: parts.join(" · "), risk: pv.openingSlipDays > 0 };
+  }, [grid.edit?.row, grid.out, programme, ix, ctx.today]);
 
   return (
     <div className="gp-lg-wrap">
@@ -264,10 +243,10 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
           {(() => {
             const pr = programme.project;
             const permanent = pr.type === ProjectType.Permanent;
-            const after = (pl: PhaseRow) => !!pr.opening && !!pl.forecastStart && pl.forecastStart >= pr.opening;
+            const after = (pl: PhaseRow) => pl.phase.type === PhaseType.Deinstall;
             const beforeRows = rows.filter((r) => !after(r));
             const afterRows = rows.filter(after);
-            const daysText = (s?: string, e?: string) => (s && e && e >= s ? `${workdaysBetween(s as ISODay, e as ISODay)}d` : "—");
+            const daysText = (s?: string, e?: string) => (s && e && isISODay(s) && isISODay(e) && e >= s ? `${inclusiveWorkdays(s, e)}d` : "—");
             const renderRow = (pl: PhaseRow, i: number) => {
               const ph = pl.phase;
               const of = subPhaseOf(ph, projectPhases);
@@ -295,11 +274,11 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                           value={grid.edit!.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
                       </TableCell>
                       <TableCell className="gp-col-date">
-                        <Input size="small" type="date" className="gp-lg-input" aria-label="Start date"
+                        <Input size="small" type="date" className="gp-lg-input" aria-label="Start date" disabled={!!g && isGateOpen(g)}
                           value={grid.edit!.draft.start} onChange={(_, x) => grid.patch({ start: x.value })} />
                       </TableCell>
                       <TableCell className="gp-col-date">
-                        <Input size="small" type="date" className="gp-lg-input" aria-label="End date"
+                        <Input size="small" type="date" className="gp-lg-input" aria-label="End date" disabled={!!g && isGateOpen(g)}
                           value={grid.edit!.draft.end} onChange={(_, x) => grid.patch({ end: x.value })} />
                       </TableCell>
                       <TableCell className="gp-col-xs gp-num gp-muted">{daysText(grid.edit!.draft.start, grid.edit!.draft.end)}</TableCell>
@@ -313,7 +292,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                       </TableCell>
                       <TableCell className="gp-col-gate">
                         {g ? (
-                          <Input size="small" type="date" className="gp-lg-input" aria-label="Gate date"
+                          <Input size="small" type="date" className="gp-lg-input" aria-label="Gate date" disabled={isGateOpen(g)}
                             value={grid.edit!.draft.gateDue} onChange={(_, x) => grid.patch({ gateDue: x.value })} />
                         ) : <span className="gp-muted">No gate</span>}
                       </TableCell>

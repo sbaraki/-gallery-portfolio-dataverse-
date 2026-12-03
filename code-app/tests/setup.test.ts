@@ -44,6 +44,21 @@ test("draft plan: with start and opening, the phases fit between them", () => {
   assert.equal(rows[0].start, "2027-01-04");
   assert.ok(rows[3].end! < "2027-06-01");
   assert.equal(workdaysBetween(rows[3].end!, "2027-06-01"), OPENING_FLOAT + 1);
+  // Tight proportional fit with skewed durations never produces end < start or overlaps
+  const tight = draftPlan({
+    phases: [
+      { type: PhaseType.IdeaDevelopment, days: 20 },
+      { type: PhaseType.ContentDevelopment, days: 30 },
+      { type: PhaseType.DesignDevelopment, days: 50 },
+      { type: PhaseType.Implementation, days: 1 }
+    ],
+    start: "2027-01-04", opening: "2027-01-20", today: TODAY // 6 workdays available between Jan 4 and Jan 11
+  });
+  for (let i = 0; i < tight.length; i++) {
+    assert.ok(tight[i].start && tight[i].end && tight[i].end! >= tight[i].start!, `${tight[i].name} has valid non-inverted dates`);
+    if (i > 0) assert.ok(tight[i].start! > tight[i - 1].end!, `${tight[i].name} starts after previous`);
+  }
+  assert.equal(checkPlan(tight, { type: ProjectType.Permanent, opening: "2027-01-20" }).reason, undefined);
 });
 
 test("draft plan: forward from the next working day without an opening; deinstall undated without closing", () => {
@@ -114,6 +129,8 @@ test("project details: diff only what changed; permanent clears closing; closing
   assert.equal(perm.patches[0].set.closing, undefined);
   assert.ok("closing" in perm.patches[0].set);
   refused(saveProjectDetails(p, { ...base, closing: "2020-01-01" }, data), /before it opens/);
+  refused(saveProjectDetails(p, { ...base, opening: "20270-02-05" as never }, data), /valid opening date/);
+  refused(saveProjectDetails(p, { ...base, closing: "2027-02-30" as never }, data), /valid closing date/);
   refused(saveProjectDetails(p, { ...base, progress: 120 }, data), /0 to 100/);
 });
 
@@ -142,6 +159,7 @@ test("add phase: missing type in canonical place with its gate; must fit; not be
   const idea = base.phases.find((p) => p.projectId === prj.id && p.type === PhaseType.IdeaDevelopment)!;
   const design = base.phases.find((p) => p.projectId === prj.id && p.type === PhaseType.DesignDevelopment)!;
   refused(addPhase(prj, base, { type: PhaseType.ContentDevelopment, start: idea.end, end: idea.end }, newId), /must start after Idea/);
+  refused(addPhase(prj, base, { type: PhaseType.ContentDevelopment, start: "2027-02-30" as never, end: "2027-03-05" }, newId), /valid start date/);
   refused(addPhase(prj, base, { type: PhaseType.ContentDevelopment, start: nextWorkday(idea.end!), end: design.start }, newId), /must end before Design/);
   // Make room by moving Design later? Here: a short content phase squeezed in would need room; use an undated insert instead.
   const added = must(addPhase(prj, base, { type: PhaseType.ContentDevelopment }, newId));

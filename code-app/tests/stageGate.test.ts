@@ -5,10 +5,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType, RecordStatus } from "../src/domain/choices.ts";
-import { addWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
-import { normalizePortfolio, type Gate, type ISODay, type Phase } from "../src/domain/types.ts";
+import { addWorkdays, inclusiveWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
+import { normalizePortfolio, type Gate, type ISODay, type Milestone, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, isGateOverride, planProject, programmeHealth, recordDecision, reschedulePhase, scheduleVariance, setCriterion, setGateDate,
+  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, isGateOverride, planProject, previewScheduleChange, programmeHealth, recordDecision, reschedulePhase, scheduleVariance, setCriterion, setGateDate,
   setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
@@ -589,4 +589,167 @@ test("reschedulePhase with explicit gateDue updates both phase and gate without 
   assert.equal(gatePatches[0].set.due, "2027-02-12");
   const nextPhasePatch = out.patches.find((p) => p.collection === "phases" && p.id === "b");
   assert.equal(nextPhasePatch?.set.start, "2027-02-15", "next phase pushes from explicit gateDue (Monday after Fri 12)");
+});
+
+test("inclusiveWorkdays counts working days inclusively and handles weekends cleanly", () => {
+  assert.equal(inclusiveWorkdays("2027-01-04", "2027-01-04"), 1, "single Monday");
+  assert.equal(inclusiveWorkdays("2027-01-04", "2027-01-08"), 5, "Mon–Fri");
+  assert.equal(inclusiveWorkdays("2027-01-02", "2027-01-08"), 5, "Sat–Fri has 5 workdays, not 6");
+  assert.equal(inclusiveWorkdays("2027-01-02", "2027-01-03"), 0, "Sat–Sun has 0 workdays");
+  assert.equal(inclusiveWorkdays("2027-01-08", "2027-01-04"), 0, "inverted range");
+});
+
+test("passed phases are history: a late earlier decision never pushes an already-passed phase or marks a done project as watch", () => {
+  const pf = normalizePortfolio({
+    projects: [{ id: "P", name: "Done", galleryId: "G", type: ProjectType.Traveller, opening: "2026-04-01", closing: "2026-09-01" }],
+    phases: [
+      { id: "p1", name: "Idea development", projectId: "P", type: PhaseType.IdeaDevelopment, sequence: 1, start: "2026-01-05", end: "2026-01-30" },
+      { id: "p2", name: "Content development", projectId: "P", type: PhaseType.ContentDevelopment, sequence: 2, start: "2026-02-02", end: "2026-02-27" }
+    ],
+    gates: [
+      { id: "g1", name: "Gate 1", label: "Gate 1", projectId: "P", phaseId: "p1", due: "2026-01-30", status: GateStatus.Passed, decision: GateDecisionValue.Approved, decisionDate: "2026-02-02" },
+      { id: "g2", name: "Gate 2", label: "Gate 2", projectId: "P", phaseId: "p2", due: "2026-02-27", status: GateStatus.Passed, decision: GateDecisionValue.Approved, decisionDate: "2026-02-27" }
+    ]
+  });
+  const prog = planProject(pf.projects[0], indexPortfolio(pf), "2026-03-10");
+  assert.equal(prog.phases[1].forecastStart, "2026-02-02", "passed phase is not shifted forward");
+  assert.equal(prog.phases[1].forecastEnd, "2026-02-27", "passed phase end does not extend past its passed gate");
+  assert.equal(prog.phases[1].slip, 0);
+  assert.equal(programmeHealth(prog), "done");
+});
+
+test("weekend phase.start: no spurious slip and no duration inflation in planProject or pushLater", () => {
+  const make = (g1Due: ISODay, p2End: ISODay = "2026-10-09") => {
+    const pf = normalizePortfolio({
+      projects: [{ id: "P", name: "Wknd", galleryId: "G", type: ProjectType.Permanent, opening: "2027-01-15" }],
+      phases: [
+        { id: "p1", name: "Idea", projectId: "P", type: PhaseType.IdeaDevelopment, sequence: 1, start: "2026-09-07", end: "2026-10-02" },
+        { id: "p2", name: "Content", projectId: "P", type: PhaseType.ContentDevelopment, sequence: 2, start: "2026-10-03", end: p2End }
+      ],
+      gates: [
+        { id: "g1", name: "G1", label: "Gate 1", projectId: "P", phaseId: "p1", due: g1Due, status: GateStatus.Upcoming },
+        { id: "g2", name: "G2", label: "Gate 2", projectId: "P", phaseId: "p2", due: p2End, status: GateStatus.Upcoming }
+      ],
+      milestones: [{ id: "m2", name: "Check", phaseId: "p2", date: "2026-10-07" }]
+    });
+    return { pf, ix: indexPortfolio(pf) };
+  };
+  // Gate 1 on Fri Oct 2 → earliest is Mon Oct 5, same first workday as Sat Oct 3: zero slip!
+  const noSlip = make("2026-10-02");
+  const prog0 = planProject(noSlip.pf.projects[0], noSlip.ix, "2026-09-01");
+  assert.equal(prog0.phases[1].slip, 0);
+  assert.equal(prog0.phases[1].forecastEnd, "2026-10-09");
+  // Gate 1 on Mon Oct 5 → earliest is Tue Oct 6 (+1 workday): forecast and pushLater both preserve 5 workdays (Tue 6 – Mon 12)
+  const oneDay = make("2026-10-05");
+  const prog1 = planProject(oneDay.pf.projects[0], oneDay.ix, "2026-09-01");
+  assert.equal(prog1.phases[1].forecastStart, "2026-10-06");
+  assert.equal(prog1.phases[1].forecastEnd, "2026-10-12");
+  assert.equal(inclusiveWorkdays(prog1.phases[1].forecastStart!, prog1.phases[1].forecastEnd!), 5);
+  assert.equal(prog1.phases[1].slip, 1);
+  const pushed = setGateDate(noSlip.pf.phases, noSlip.ix.gateByPhase, "g1", "2026-10-05", noSlip.pf.milestones);
+  assert.ok(pushed.ok);
+  const p2Patch = pushed.patches.find((p) => p.collection === "phases" && p.id === "p2");
+  assert.deepEqual(p2Patch?.set, { start: "2026-10-06", end: "2026-10-12" });
+  const m2Patch = pushed.patches.find((p) => p.collection === "milestones" && p.id === "m2");
+  assert.deepEqual(m2Patch?.set, { date: "2026-10-08" }, "milestone shifted by 1 workday, not 2");
+  // Weekend-only phase (Sat Oct 3 – Sun Oct 4) pushed forward never inverts forecastEnd < forecastStart
+  const wkndOnly = make("2026-10-05", "2026-10-04");
+  const progW = planProject(wkndOnly.pf.projects[0], wkndOnly.ix, "2026-09-01");
+  assert.ok(progW.phases[1].forecastEnd! >= progW.phases[1].forecastStart!);
+});
+
+test("undated or ungated middle phase preserves causal chain, waitsOn, opening risk, and overlap refusal", () => {
+  const pf = normalizePortfolio({
+    projects: [{ id: "P", name: "Gap", galleryId: "G", type: ProjectType.Traveller, opening: "2027-02-01", closing: "2027-06-01" }],
+    phases: [
+      { id: "p1", name: "Idea", projectId: "P", type: PhaseType.IdeaDevelopment, sequence: 1, start: "2027-01-04", end: "2027-02-12" },
+      { id: "p2", name: "Content", projectId: "P", type: PhaseType.ContentDevelopment, sequence: 2 },
+      { id: "p3", name: "Design", projectId: "P", type: PhaseType.DesignDevelopment, sequence: 3, start: "2027-01-18", end: "2027-02-19" }
+    ],
+    gates: [
+      { id: "g1", name: "Idea gate", label: "Gate 1", projectId: "P", phaseId: "p1", due: "2027-02-12", status: GateStatus.Upcoming },
+      { id: "g3", name: "Design gate", label: "Gate 3", projectId: "P", phaseId: "p3", due: "2027-02-19", status: GateStatus.Upcoming }
+    ]
+  });
+  const ixLocal = indexPortfolio(pf);
+  const prog = planProject(pf.projects[0], ixLocal, "2026-12-01");
+  assert.equal(prog.phases[2].locked, true);
+  assert.equal(prog.phases[2].waitsOn?.id, "g1", "waitsOn survives ungated middle phase");
+  assert.equal(prog.phases[2].forecastStart, "2027-02-15", "prevGateForecast survives undated middle phase");
+  const overlap = reschedulePhase(pf.phases, ixLocal.gateByPhase, "p3", "2027-02-10", "2027-03-05");
+  assert.equal(overlap.ok, false, "cannot schedule phase 3 overlapping phase 1 across undated phase 2");
+  // Undated last pre-run phase does not hide opening risk from an earlier dated gate
+  const pf2 = normalizePortfolio({
+    projects: [{ id: "P", name: "Gap2", galleryId: "G", type: ProjectType.Traveller, opening: "2027-02-01", closing: "2027-06-01" }],
+    phases: [
+      { id: "p1", name: "Idea", projectId: "P", type: PhaseType.IdeaDevelopment, sequence: 1, start: "2027-01-04", end: "2027-02-12" },
+      { id: "p2", name: "Content", projectId: "P", type: PhaseType.ContentDevelopment, sequence: 2 }
+    ],
+    gates: [
+      { id: "g1", name: "Idea gate", label: "Gate 1", projectId: "P", phaseId: "p1", due: "2027-02-12", status: GateStatus.Upcoming },
+      { id: "g2", name: "Content gate", label: "Gate 2", projectId: "P", phaseId: "p2", status: GateStatus.Upcoming }
+    ]
+  });
+  const prog2 = planProject(pf2.projects[0], indexPortfolio(pf2), "2026-12-01");
+  assert.equal(prog2.opening?.atRisk, true);
+  assert.equal(prog2.opening?.lastGateForecast, "2027-02-12");
+});
+
+test("milestones stay inside rescheduled phase/gate bounds and completed milestones never move", () => {
+  const { phases, milestones, ix } = smallProject();
+  const both: Milestone[] = [
+    ...milestones, // m1 on phase b: 2027-02-12 (open)
+    { id: "m2", name: "Already done", phaseId: "b", date: "2027-02-05", status: RecordStatus.Complete }
+  ];
+  // Pushing phase b via gate a moves open m1, leaves completed m2 alone
+  const pushed = setGateDate(phases, ix.gateByPhase, "ga", "2027-02-05", both);
+  assert.ok(pushed.ok);
+  assert.equal(pushed.patches.find((p) => p.id === "m1")?.set.date, "2027-02-19");
+  assert.equal(pushed.patches.find((p) => p.id === "m2"), undefined, "completed milestone stays put");
+  // Moving phase b directly forward shifts open m1 with it, leaves completed m2 alone
+  const moved = reschedulePhase(phases, ix.gateByPhase, "b", "2027-02-08", "2027-03-05", both);
+  assert.ok(moved.ok);
+  assert.equal(moved.patches.find((p) => p.id === "m1")?.set.date, "2027-02-19");
+  assert.equal(moved.patches.find((p) => p.id === "m2"), undefined);
+  // Shortening phase b clamps open m1 to the new end
+  const shortened = reschedulePhase(phases, ix.gateByPhase, "b", "2027-02-01", "2027-02-10", both);
+  assert.ok(shortened.ok);
+  assert.equal(shortened.patches.find((p) => p.id === "m1")?.set.date, "2027-02-10");
+  // Moving gate b earlier clamps open m1 to the new gate date
+  const earlierGate = setGateDate(phases, ix.gateByPhase, "gb", "2027-02-09", both);
+  assert.ok(earlierGate.ok);
+  assert.equal(earlierGate.patches.find((p) => p.id === "m1")?.set.date, "2027-02-09");
+});
+
+test("pushLater refuses to overwrite a later phase whose gate has already passed", () => {
+  const { phases, gates } = smallProject();
+  const passedB = gates.map((g) => g.id === "gb" ? { ...g, status: GateStatus.Passed, decision: GateDecisionValue.Approved, decisionDate: "2027-02-26" } : g);
+  const ix2 = indexPortfolio({ phases, gates: passedB, gateCriteria: [], gateDecisions: [] });
+  const out = reschedulePhase(phases, ix2.gateByPhase, "a", "2027-01-04", "2027-02-05");
+  assert.equal(out.ok, false);
+  assert.match((out as { reason: string }).reason, /has passed.*can't be pushed/i);
+});
+
+test("recordDecision refuses invalid decision values and un-passing under a later held gate", () => {
+  const p = plan("prj-408");
+  const bad = recordDecision(p.phases[3], p, { decision: 999, date: TODAY, by: "Committee", rationale: "Test" }, () => "n");
+  assert.equal(bad.ok, false);
+  // prj-sga: Gate 2 passed, Gate 3 is on hold → un-passing Gate 2 must be refused
+  const sga = plan("prj-sga");
+  assert.equal(sga.phases[1].assessment?.open, true);
+  assert.equal(sga.phases[2].assessment?.state, "hold");
+  const unpass = recordDecision(sga.phases[1], sga, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, () => "n");
+  assert.equal(unpass.ok, false);
+  assert.match((unpass as { reason: string }).reason, /has been decided since/);
+});
+
+test("previewScheduleChange matches planProject + openingGap even under an overdue hold", () => {
+  const sga = plan("prj-sga");
+  const phases = ix.phasesByProject.get("prj-sga")!;
+  const impl = phases[3];
+  const out = reschedulePhase(phases, ix.gateByPhase, impl.id, impl.start!, "2027-01-22", ix.milestones);
+  assert.ok(out.ok);
+  const pv = previewScheduleChange(sga, ix, out, TODAY, impl.id);
+  assert.equal(pv.ok, true);
+  assert.ok(pv.openingSlipDays > 0, "accounts for the held Design gate rolling forward to today");
 });
