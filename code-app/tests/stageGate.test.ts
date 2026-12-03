@@ -753,3 +753,31 @@ test("previewScheduleChange matches planProject + openingGap even under an overd
   assert.equal(pv.ok, true);
   assert.ok(pv.openingSlipDays > 0, "accounts for the held Design gate rolling forward to today");
 });
+
+test("deliberate fast-tracking: allowOverlap permits overlapping dates with visible warning and watch health", () => {
+  const { phases, ix: smallIx } = smallProject();
+  // Default still refuses overlap
+  const refused = reschedulePhase(phases, smallIx.gateByPhase, "b", "2027-01-20", "2027-02-20");
+  assert.equal(refused.ok, false);
+  // Explicit allowOverlap succeeds with a warning summary
+  const allowed = reschedulePhase(phases, smallIx.gateByPhase, "b", "2027-01-20", "2027-02-20", [], undefined, { allowOverlap: true });
+  assert.ok(allowed.ok);
+  assert.ok(allowed.summary.some((s) => /fast-tracks/i.test(s)));
+  // Planning the fast-tracked schedule preserves the intentional overlap while flagging fastTracked + warning + watch health
+  const pf = normalizePortfolio({
+    projects: [{ id: "P", name: "FastShow", galleryId: "G", type: ProjectType.Traveller, opening: "2027-06-01", closing: "2027-09-01" }],
+    phases: [
+      { id: "a", name: "Design", projectId: "P", type: PhaseType.DesignDevelopment, sequence: 1, start: "2027-01-04", end: "2027-01-29" },
+      { id: "b", name: "Implementation", projectId: "P", type: PhaseType.Implementation, sequence: 2, start: "2027-01-20", end: "2027-02-19" }
+    ],
+    gates: [
+      { id: "ga", name: "Design gate", label: "Gate 3", projectId: "P", phaseId: "a", due: "2027-01-29", status: GateStatus.Upcoming },
+      { id: "gb", name: "Impl gate", label: "Gate 4", projectId: "P", phaseId: "b", due: "2027-02-19", status: GateStatus.Upcoming }
+    ]
+  });
+  const prog = planProject(pf.projects[0], indexPortfolio(pf), "2027-01-10");
+  assert.equal(prog.phases[1].fastTracked, true);
+  assert.equal(prog.phases[1].phase.start, "2027-01-20", "planned fast-track start is preserved on the record");
+  assert.ok(prog.warnings.some((w) => /fast-tracks/i.test(w)));
+  assert.equal(programmeHealth(prog), "watch", "active fast-tracked phase surfaces as watch/at-risk");
+});

@@ -2,7 +2,7 @@
  *  The rules (domain/setup.ts, domain/stageGate.ts) decide; these dialogs show their refusals and warnings live. */
 import { suggestCode, cleanCode } from "../domain/project.ts";
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
+  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar,
   MessageBarBody, Option, OptionGroup, Textarea
 } from "@fluentui/react-components";
 import { useId, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -337,13 +337,14 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [allowOverlap, setAllowOverlap] = useState(false);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const isSub = kind === "subphase";
   const effectiveName = isSub ? name.trim() : "";
   const out = type === undefined ? { ok: false as const, reason: isSub ? "Choose a parent phase." : "Choose a phase." }
     : isSub && !effectiveName ? { ok: false as const, reason: "Enter a sub-phase name." }
-    : addPhase(project, data, { type, name: effectiveName, start: start || undefined, end: end || undefined }, tempId);
+    : addPhase(project, data, { type, name: effectiveName, start: start || undefined, end: end || undefined, allowOverlap }, tempId);
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   const save = useFormSave(onCancel);
   const dirty = kind !== defaultKind || type !== initialType || (isSub && !!name.trim()) || !!start || !!end;
@@ -405,6 +406,7 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
         </div>
         <span className="gp-field-hint">{start && end ? fmtRange(start, end) : "Sets the start and end above; the days can still be picked by hand."}</span>
       </div>
+      <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
       {save.failed && <SaveRefusedNote />}
     </FormModal>
@@ -419,6 +421,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [start, setStart] = useState(ph.start ?? "");
   const [end, setEnd] = useState(ph.end ?? "");
   const [status, setStatus] = useState<number | undefined>(ph.status);
+  const [allowOverlap, setAllowOverlap] = useState(plan.fastTracked);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -428,7 +431,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const out = combine(
     renamePhase(ph, name),
     datesChanged
-      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones) : { ok: false, reason: "Add a start and end." })
+      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, undefined, { allowOverlap }) : { ok: false, reason: "Add a start and end." })
       : { ok: true, patches: [], creates: [], summary: [] },
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] }
   );
@@ -452,6 +455,9 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
         <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       </div>
+      {plan.index > 0 && (
+        <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
+      )}
       {((plan.forecastStart && plan.forecastStart !== ph.start) || (plan.forecastEnd && plan.forecastEnd !== ph.end)) && !datesChanged && (
         <p className="gp-small gp-muted">Currently forecast {fmtRange(plan.forecastStart, plan.forecastEnd)} (planned dates are shown above).</p>
       )}
@@ -477,6 +483,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [due, setDue] = useState(g?.due ?? "");
   const [forum, setForum] = useState(g?.forum ?? "");
   const [note, setNote] = useState(g?.criteriaNote ?? "");
+  const [allowOverlap, setAllowOverlap] = useState(plan.fastTracked);
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
@@ -486,7 +493,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
     if (datesChanged) {
       if (!start || !end) return { ok: false, reason: "Add a start and end date." };
       if (gateDateChanged && !due) return { ok: false, reason: "Pick a gate date." };
-      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined);
+      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap });
     }
     if (g && gateDateChanged) {
       return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due === end ? undefined : due, ix.milestones) : { ok: false, reason: "Pick a gate date." };
@@ -517,6 +524,9 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
         <Field label="Start"><Input type="date" value={start} disabled={decided} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} disabled={decided} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
+      {plan.index > 0 && !decided && (
+        <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
+      )}
       <Choice label="Phase status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       {g && (
         <>

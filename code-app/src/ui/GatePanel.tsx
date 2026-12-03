@@ -96,6 +96,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
           <dd>
             {fmtRange(plan.forecastStart, phaseEnd)}
             {plan.slip > 0 && <span className="gp-rel is-overdue"> +{plan.slip}d</span>}
+            {plan.fastTracked && <span className="gp-pill is-warn" style={{ marginLeft: 6 }}>Fast-tracked</span>}
           </dd>
         </div>
         {g.forum && (

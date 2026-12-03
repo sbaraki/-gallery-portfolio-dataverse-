@@ -3,7 +3,7 @@
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Project Inspector (Overview | RAID | Spending — keeps all Roadmap links inside the Roadmap)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
-import { Button } from "@fluentui/react-components";
+import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
 import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -15,7 +15,7 @@ import { CommentCountBadge, CommentThread } from "./CommentThread.tsx";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { teamOf } from "../domain/access.ts";
 import { isAwaiting, isOpenRaid, isOverdueRaid, isRaidAlert, nextReference, projectView, removeRaid, saveRaid, stageOf, STAGE_LABEL } from "../domain/project.ts";
-import { summarizeProjects } from "../domain/roadmap.ts";
+import { galleryCollisions, summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
 import { gateName, openingGap, openGateConditions, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio } from "../domain/types.ts";
@@ -191,7 +191,9 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
   const openConditions = openGateConditions(programme);
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
   const waiting = view.expenses.filter(isAwaiting);
-  const attnCount = openConditions.length + alerts.length + waiting.length;
+  const roomConflicts = (project.galleryId ? galleryCollisions(programmes).get(project.galleryId) : undefined)
+    ?.filter((c) => c.a.id === project.id || c.b.id === project.id) ?? [];
+  const attnCount = openConditions.length + alerts.length + waiting.length + roomConflicts.length;
   const openRaids = view.raid.filter(isOpenRaid);
   const closedRaids = view.raid.filter((r) => !isOpenRaid(r));
   const shownRaids = showClosedRaid ? view.raid : openRaids;
@@ -244,6 +246,19 @@ export function ProjectInspector({ ctx, programmes, projectId, tab, onSelect, on
                 <span className="gp-count">{attnCount}</span>
               </div>
               <ul className="gp-attn">
+                {roomConflicts.map((c) => {
+                  const other = c.a.id === project.id ? c.b : c.a;
+                  return (
+                    <li key={`rc:${c.a.id}:${c.b.id}`}>
+                      <button type="button" className="gp-attn-row" onClick={() => ctx.open({ type: "project", id: other.id })}>
+                        <span className="gp-pill is-warn">Room conflict</span>
+                        <span className="gp-attn-name">{other.name}</span>
+                        <span className="gp-muted">{fmtRange(c.start, c.end)} ({c.days}d)</span>
+                        <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
                 {openConditions.map((pl) => (
                   <li key={"c:" + pl.gate!.id}>
                     <button type="button" className="gp-attn-row" onClick={() => onSelect({ type: "gate", id: pl.gate!.id })}>
@@ -534,9 +549,22 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
     .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
   const finished = all.filter(isFinished);
   const projects = showFinished ? all : all.filter((x) => !isFinished(x));
+  const conflicts = galleryCollisions(programmes).get(g.id) ?? [];
 
   return (
     <div className={"gp-details" + (canEdit ? " has-foot" : "")}>
+      {conflicts.length > 0 && (
+        <MessageBar intent="warning" layout="multiline">
+          <MessageBarBody>
+            <b>Gallery occupancy conflict</b>
+            {conflicts.map((c) => (
+              <div key={`${c.a.id}:${c.b.id}`}>
+                {c.a.name} &amp; {c.b.name} overlap {fmtRange(c.start, c.end)} ({c.days}d).
+              </div>
+            ))}
+          </MessageBarBody>
+        </MessageBar>
+      )}
       <section className="gp-sec">
         <h3>Projects <span className="gp-count">{projects.length}</span></h3>
         <ul className="gp-projlist">

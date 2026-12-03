@@ -514,7 +514,7 @@ export function clearBaseline(project: Project, phases: Phase[]): Outcome {
 
 /* ----------------------------------------------------------------- phases */
 
-export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; requirements?: (RequirementSpec | string)[] }
+export interface PhaseInput { type: number; name?: string; start?: ISODay; end?: ISODay; forum?: string; requirements?: (RequirementSpec | string)[]; allowOverlap?: boolean }
 
 /**
  * Add a phase to a project, with its gate (and starting criteria). Any number of phases of a type may be added, each
@@ -548,7 +548,8 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
     const b = boundaryOf(mine[k], gateOf(mine[k]));
     if (b) { before = mine[k]; prevEnd = b; break; }
   }
-  if (input.start && prevEnd && input.start <= prevEnd) return no(`${name} must start after ${before!.name} ends (${fmtDay(prevEnd)}).`);
+  const fastTracked = !!input.start && !!prevEnd && input.start <= prevEnd;
+  if (fastTracked && !input.allowOverlap) return no(`${name} must start after ${before!.name} ends (${fmtDay(prevEnd)}).`);
   const next = after.filter((p) => p.start).sort((a, b) => a.start!.localeCompare(b.start!))[0];
   if (input.end && next?.start && input.end >= next.start) {
     return no(`${name} must end before ${next.name} starts (${fmtDay(next.start)}).`);

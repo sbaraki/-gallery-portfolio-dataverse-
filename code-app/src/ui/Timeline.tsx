@@ -449,7 +449,8 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               {/* Shown on hover only; the words ride in the button's name for the keyboard and screen readers. */}
               {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="inaccessible"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Started early" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
-              {(pl.locked || pl.startedEarly) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}</span>}
+              {pl.fastTracked && !pl.startedEarly && <Tooltip content="Fast-tracked (overlaps previous phase)" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
+              {(pl.locked || pl.startedEarly || pl.fastTracked) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}{pl.fastTracked ? ", fast-tracked overlap" : ""}</span>}
             </button>
           </div>
           <div className="gp-chart" role="gridcell">
@@ -579,6 +580,17 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                   <span className="gp-gal-name">{pr.name}</span>
                   <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
                   <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
+                  {row.roomConflicts && row.roomConflicts.length > 0 && (
+                    <Tooltip
+                      content={row.roomConflicts.map((c) => {
+                        const other = c.a.id === pr.id ? c.b.name : c.a.name;
+                        return `Room conflict with ${other} (${fmtRange(c.start, c.end)}, ${c.days}d)`;
+                      }).join(" · ")}
+                      relationship="description"
+                    >
+                      <span className="gp-pill is-warn" style={{ marginLeft: 6 }}>Room conflict</span>
+                    </Tooltip>
+                  )}
                 </span>
               </button>
             </div>

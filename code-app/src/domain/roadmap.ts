@@ -253,9 +253,79 @@ export function projectRowSignals(s: ProjectSummary): RowSignal[] {
   return out.slice(0, 2);
 }
 
+/** Two active projects occupying the same physical gallery concurrently (Implementation through Deinstall). */
+export interface GalleryCollision {
+  galleryId: string;
+  a: Project;
+  b: Project;
+  start: ISODay;
+  end: ISODay;
+  days: number;
+}
+
+/** The physical room occupancy window of a project: Implementation through Public Run through Deinstall.
+ *  Finished projects and projects with no physical-room dates yet return undefined. */
+export function occupancyWindow(p: Programme): { start: ISODay; end: ISODay } | undefined {
+  if (p.project.status === RecordStatus.Complete) return undefined;
+  const starts: ISODay[] = [];
+  const ends: ISODay[] = [];
+  for (const pl of p.phases) {
+    if (pl.phase.type !== PhaseType.Implementation && pl.phase.type !== PhaseType.Deinstall) continue;
+    const s = pl.forecastStart ?? pl.phase.start;
+    const e = pl.forecastEnd ?? pl.phase.end;
+    if (s) starts.push(s);
+    if (e) ends.push(e);
+  }
+  if (p.project.opening) {
+    starts.push(p.project.opening);
+    if (p.project.type !== ProjectType.Permanent && p.project.closing && p.project.closing >= p.project.opening) {
+      ends.push(p.project.closing);
+    } else {
+      ends.push(p.project.opening);
+    }
+  }
+  if (!starts.length || !ends.length) return undefined;
+  starts.sort();
+  ends.sort();
+  const start = starts[0];
+  const end = ends[ends.length - 1] < start ? start : ends[ends.length - 1];
+  return { start, end };
+}
+
+/** Non-blocking gallery occupancy collisions across all active projects in the same gallery. */
+export function galleryCollisions(programmes: Programme[]): Map<string, GalleryCollision[]> {
+  const byGallery = new Map<string, { p: Programme; win: { start: ISODay; end: ISODay } }[]>();
+  for (const p of programmes) {
+    const gid = p.project.galleryId;
+    if (!gid) continue;
+    const win = occupancyWindow(p);
+    if (!win) continue;
+    const list = byGallery.get(gid);
+    if (list) list.push({ p, win });
+    else byGallery.set(gid, [{ p, win }]);
+  }
+  const out = new Map<string, GalleryCollision[]>();
+  for (const [galleryId, items] of byGallery) {
+    if (items.length < 2) continue;
+    const hits: GalleryCollision[] = [];
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const A = items[i], B = items[j];
+        if (A.win.start <= B.win.end && B.win.start <= A.win.end) {
+          const start = A.win.start > B.win.start ? A.win.start : B.win.start;
+          const end = A.win.end < B.win.end ? A.win.end : B.win.end;
+          hits.push({ galleryId, a: A.p.project, b: B.p.project, start, end, days: daysBetween(start, end) + 1 });
+        }
+      }
+    }
+    if (hits.length) out.set(galleryId, hits);
+  }
+  return out;
+}
+
 export type Row =
   | { kind: "location"; key: string; location: Location; projects: number }
-  | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean; sharedGallery?: "start" | "cont" }
+  | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean; sharedGallery?: "start" | "cont"; roomConflicts?: GalleryCollision[] }
   | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
   /** A phase the project doesn't have yet: an empty row an admin draws it on. */
   | { kind: "run"; key: string; programme: Programme }
@@ -357,6 +427,7 @@ export interface Model {
   keyDates: KeyDateMark[];
   rows: Row[];
   programmes: Programme[];
+  collisionsByGallery: Map<string, GalleryCollision[]>;
   scale: Scale;
   total: number;
   shown: number;
@@ -403,6 +474,7 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   const ix = indexPortfolio(data);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
   const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
+  const collisionsByGallery = galleryCollisions(programmes);
   const byProject = new Map(programmes.map((p) => [p.project.id, p]));
   const summaries = summarizeProjects(data, opts.today);
   const f = opts.filter ?? {};
@@ -452,7 +524,8 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
         const project = programme.project;
         const expanded = opts.expanded.has(project.id);
         const sharedGallery = entry.projects.length > 1 ? (pi === 0 ? "start" : "cont") : undefined;
-        rows.push({ kind: "project", key: "prj:" + project.id, summary: summaries.get(project.id)!, programme, gallery: g, expanded, sharedGallery });
+        const galHits = collisionsByGallery.get(g.id)?.filter((c) => c.a.id === project.id || c.b.id === project.id);
+        rows.push({ kind: "project", key: "prj:" + project.id, summary: summaries.get(project.id)!, programme, gallery: g, expanded, sharedGallery, ...(galHits?.length ? { roomConflicts: galHits } : {}) });
         for (const d of [project.start, project.end]) if (d) dates.push(d);
         if (!expanded) continue;
         const permanent = project.type === ProjectType.Permanent;
@@ -483,7 +556,7 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   }
   for (const p of programmes) for (const d of [p.start, p.end]) if (d) dates.push(d);
   const scale = makeScale(dates, opts.zoom, opts.minWidth);
-  return { rows, programmes, scale, keyDates: keyDateMarks(data.keyDates, scale), total: programmes.length, shown };
+  return { rows, programmes, collisionsByGallery, scale, keyDates: keyDateMarks(data.keyDates, scale), total: programmes.length, shown };
 }
 
 /** The run bar's end: the exhibition's closing day — unless it is missing or inverted (before the

@@ -189,6 +189,8 @@ export interface PhasePlan {
   baselineSlip?: number;
   /** Work marked started in a locked phase. */
   startedEarly: boolean;
+  /** Deliberately planned to start on or before the previous phase's boundary (fast-tracked overlap). */
+  fastTracked: boolean;
   /** The phase's milestones by date, each forecast with the phase (an open milestone moves when the phase is pushed). */
   milestones: { milestone: Milestone; forecast?: ISODay; done: boolean }[];
 }
@@ -296,6 +298,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     warnings.push(`Closes before it opens.`);
   }
   let prevGateForecast: ISODay | undefined;
+  let prevPhaseEnd: ISODay | undefined;
   let prevGate: Gate | undefined;
   let prevOpen = true;
 
@@ -304,6 +307,8 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     const assessment = gate ? assessGate(gate, ix.criteriaByGate.get(gate.id) ?? [], ix.decisionsByGate.get(gate.id) ?? [], today) : undefined;
     const locked = index > 0 && !prevOpen;
     const phaseDone = !!assessment?.open || (!gate && phase.status === RecordStatus.Complete);
+    // Deliberate fast-track: planned to start on or before the previous phase's own work end.
+    const fastTracked = !phaseDone && !!phase.start && !!prevPhaseEnd && phase.start <= prevPhaseEnd;
 
     let forecastStart = phase.start;
     let forecastEnd = phase.end;
@@ -338,6 +343,7 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
     const baselineSlip = phase.baselineEnd && phase.end ? daysBetween(phase.baselineEnd, phase.end) : undefined;
     const startedEarly = locked && isStartedStatus(phase.status);
     if (startedEarly) warnings.push(`${phase.name} started before ${prevGate ? gateName(prevGate) : "the previous gate"} passed.`);
+    if (fastTracked) warnings.push(`${phase.name} fast-tracks ahead of ${prevGate ? gateName(prevGate) : "the previous phase"} (overlap).`);
     if (gate && phase.start && gate.due && gate.due < phase.start) warnings.push(`${gateName(gate)} is before ${phase.name} starts.`);
     if (gate && ix.reseat.has(gate.id)) warnings.push(`${gateName(gate)} is shown on ${phase.name} but isn't linked to it.`);
     if (gate && gate.status === GateStatus.Passed && gate.decision === undefined) {
@@ -349,9 +355,10 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
       return { milestone: m, done, forecast: m.date && shift && !done ? shiftAfter(m.date, shift) : m.date };
     });
     out.push({ phase, gate, assessment, index, locked, waitsOn: locked ? prevGate : undefined,
-      forecastStart, forecastEnd, workEnd, gateForecast, slip, baselineSlip: baselineSlip || undefined, startedEarly, milestones });
+      forecastStart, forecastEnd, workEnd, gateForecast, slip, baselineSlip: baselineSlip || undefined, startedEarly, fastTracked, milestones });
 
     prevGateForecast = gateForecast ?? forecastEnd ?? prevGateForecast;
+    prevPhaseEnd = phase.end ?? prevPhaseEnd;
     if (gate) prevGate = gate;
     prevOpen = !!assessment?.open || (!gate && prevOpen);
   });
@@ -460,7 +467,7 @@ function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined,
  * after the gate before them, each keeping its duration.
  */
 export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>, phaseId: string, start: ISODay, end: ISODay,
-  milestones: Milestone[] = [], gateDue?: ISODay): Outcome {
+  milestones: Milestone[] = [], gateDue?: ISODay, opts?: { allowOverlap?: boolean }): Outcome {
   if (!isISODay(start) || !isISODay(end)) return { ok: false, reason: "Pick a valid date." };
   if (end < start) return { ok: false, reason: "End is before start." };
   if (gateDue !== undefined && !isISODay(gateDue)) return { ok: false, reason: "Pick a valid gate date." };
@@ -480,11 +487,13 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
     const b = boundaryOf(ordered[k], g);
     if (b) { prevPhase = ordered[k]; prevGate = g; prevEnd = b; break; }
   }
-  if (prevEnd && start <= prevEnd) {
+  const fastTracked = !!prevEnd && start <= prevEnd;
+  if (fastTracked && !opts?.allowOverlap) {
     return { ok: false, reason: `${ph.name} must start after ${prevGate ? gateName(prevGate) : prevPhase!.name} (${fmtDay(prevEnd)}).` };
   }
   const patches: Patch[] = [];
   const summary: string[] = [];
+  if (fastTracked) summary.push(`${ph.name} fast-tracks ahead of ${prevGate ? gateName(prevGate) : prevPhase!.name} (overlap).`);
   if (ph.start !== start || ph.end !== end) patches.push({ collection: "phases", id: ph.id, set: { start, end }, prev: pick(ph, ["start", "end"]) });
   let boundary: ISODay = end;
   if (own) {
@@ -683,8 +692,8 @@ export const isProgrammeOffTrack = (p: Programme): boolean =>
 
 export const programmeHealth = (p: Programme): "done" | "risk" | "watch" | "ok" => {
   if (p.opening?.atRisk || p.phases.some((x) => x.startedEarly || x.assessment?.state === "overdue" || x.assessment?.state === "hold" || x.assessment?.state === "failed")) return "risk";
-  // A gate coming up is the plan working, not a risk: only a slip (work pushed later than planned) is worth watching.
-  if (p.phases.some((x) => x.slip > 0)) return "watch";
+  // A gate coming up is the plan working, not a risk: only a slip or deliberate fast-track overlap is worth watching.
+  if (p.phases.some((x) => x.slip > 0 || (x.fastTracked && x.locked))) return "watch";
   const gated = p.phases.some((x) => x.gate);
   // "Done" needs every gate to have passed; phases without gates to close them read as watch,
   // not complete — an ungated programme is unfinished business, not a finished one.

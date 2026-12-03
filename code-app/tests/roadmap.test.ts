@@ -3,9 +3,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, projectRowSignals, PX_PER_DAY, runEnd, splitGalleryName, summarizeProjects, type Zoom } from "../src/domain/roadmap.ts";
+import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, galleryCollisions, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, occupancyWindow, projectRowSignals, PX_PER_DAY, runEnd, splitGalleryName, summarizeProjects, type Zoom } from "../src/domain/roadmap.ts";
+import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { stepWorkdayRange, timelineKeyStep } from "../src/domain/dates.ts";
-import { ExpenseStatus, PhaseType, Priority, ProjectType, RaidStatus, RaidType } from "../src/domain/choices.ts";
+import { ExpenseStatus, PhaseType, Priority, ProjectType, RaidStatus, RaidType, RecordStatus } from "../src/domain/choices.ts";
 import { normalizePortfolio } from "../src/domain/types.ts";
 
 const TODAY = "2026-11-18";
@@ -427,4 +428,39 @@ test("timelineKeyStep & stepWorkdayRange: keyboard nudge and resize math", () =>
   assert.deepEqual(stepWorkdayRange("2026-11-16", "2026-11-20", { mode: "move", workdays: 1 }), { start: "2026-11-17", end: "2026-11-23" });
   assert.deepEqual(stepWorkdayRange("2026-11-16", "2026-11-20", { mode: "end", workdays: 1 }), { start: "2026-11-16", end: "2026-11-23" });
   assert.deepEqual(stepWorkdayRange("2026-11-16", "2026-11-16", { mode: "end", workdays: -5 }), { start: "2026-11-16", end: "2026-11-16" }, "end never precedes start");
+});
+
+test("galleryCollisions: detects Implementation-through-Deinstall room overlaps in the same gallery", () => {
+  const pf = normalizePortfolio({
+    locations: [{ id: "L", name: "RAM" }],
+    galleries: [
+      { id: "G1", name: "Feature Gallery", locationId: "L" },
+      { id: "G2", name: "Other Gallery", locationId: "L" }
+    ],
+    projects: [
+      { id: "pA", name: "Show A", galleryId: "G1", type: ProjectType.Traveller, opening: "2027-03-01", closing: "2027-06-01" },
+      { id: "pB", name: "Show B", galleryId: "G1", type: ProjectType.Traveller, opening: "2027-06-20", closing: "2027-09-01" },
+      { id: "pC", name: "Show C", galleryId: "G2", type: ProjectType.Traveller, opening: "2027-03-01", closing: "2027-06-01" },
+      { id: "pDone", name: "Old Show", galleryId: "G1", type: ProjectType.Traveller, status: RecordStatus.Complete, opening: "2027-03-01", closing: "2027-06-01" }
+    ],
+    phases: [
+      { id: "a-imp", name: "Implementation", projectId: "pA", type: PhaseType.Implementation, sequence: 1, start: "2027-02-01", end: "2027-02-26" },
+      { id: "a-de", name: "Deinstall", projectId: "pA", type: PhaseType.Deinstall, sequence: 2, start: "2027-06-02", end: "2027-06-15" },
+      { id: "b-imp", name: "Implementation", projectId: "pB", type: PhaseType.Implementation, sequence: 1, start: "2027-06-10", end: "2027-06-18" }
+    ],
+    gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
+  } as never);
+  const ix = indexPortfolio(pf);
+  const progs = pf.projects.map((p) => planProject(p, ix, "2027-01-01"));
+  assert.deepEqual(occupancyWindow(progs[0]), { start: "2027-02-01", end: "2027-06-15" });
+  assert.equal(occupancyWindow(progs[3]), undefined, "completed shows do not hold the room");
+  const hits = galleryCollisions(progs);
+  assert.equal(hits.size, 1, "only G1 collides; G2 is a separate room");
+  const g1 = hits.get("G1")!;
+  assert.equal(g1.length, 1);
+  assert.equal(g1[0].a.id, "pA");
+  assert.equal(g1[0].b.id, "pB");
+  assert.equal(g1[0].start, "2027-06-10");
+  assert.equal(g1[0].end, "2027-06-15");
+  assert.equal(g1[0].days, 6, "Jun 10..Jun 15 inclusive = 6 days of room conflict during deinstall/install");
 });
