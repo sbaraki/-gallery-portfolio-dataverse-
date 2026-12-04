@@ -188,7 +188,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
         <ProjectDetailsForm ctx={ctx} project={project} onCancel={onCloseEdit} onDeleted={onDeleted} />
       )}
       {raidEdit && (
-        <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+        <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} inline
           onCancel={() => setRaidEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
       )}
@@ -251,6 +251,7 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
 
   return (
     <div className="gp-sb-overview">
+      <OpeningCountdown programme={programme} today={today} />
       {cur && curGate && curAss && (
         <section className={"gp-ov-gatecard is-" + curAss.state} aria-label="Next gate">
           <div className="gp-ov-gatecard-head">
@@ -521,14 +522,14 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
           + (phaseSelected || gateSelected ? " is-selected" : "")
         }
       >
-        <button type="button" className="gp-ov-ph-main" onClick={() => ctx.open({ type: "phase", id: pl.phase.id })}>
+        <div className="gp-ov-ph-main">
           <span className="gp-ov-ph-pip" aria-hidden="true" />
           <span className="gp-ov-ph-name">{pl.phase.name}</span>
           {pl.locked && <LockClosed12Regular className="gp-ov-ph-lock" aria-label="Locked" />}
           {!pl.locked && isNow && <span className="gp-ov-ph-tag is-now">Current</span>}
           {pl.slip > 0 && !done && !(!pl.locked && isNow) && <span className="gp-ov-ph-tag is-risk">+{pl.slip}d</span>}
           <span className="gp-ov-ph-dates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
-        </button>
+        </div>
         {g && a ? (
           <Tooltip content={`${gateName(g)} · ${statusText}`} relationship="label">
             <button

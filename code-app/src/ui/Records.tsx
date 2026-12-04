@@ -17,7 +17,7 @@ import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
 import { DiscardDialog, hasAnyDrafts, InspectorDrawer } from "./Modal.tsx";
-import { OpeningCountdown, ProjectBody, ProjectMetaLine, ProjectTabRail, useOrderedProjects } from "./ProjectScreen.tsx";
+import { ProjectBody, ProjectTabRail } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
@@ -85,32 +85,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
   const roadmapVisible = ctx.route.view === "roadmap";
 
-  const { orderedProjects, projIdx, prevProject, nextProject } = useOrderedProjects(
-    ctx,
-    open.type === "project" ? open.id : ""
-  );
-
   const rawTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
   const activeTab: "overview" | "plan" | "spending" | "raid" = rawTab === "team" ? "overview" : rawTab;
-  const inProjectTop = open.type === "project" && !open.inspect && !editingProject && !deciding && !reqDeciding && !expEdit && !lineEdit && !leaving;
-  useEffect(() => {
-    if (!inProjectTop || open.type !== "project") return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable
-        || t.closest("[role=dialog], [role=alertdialog], [role=listbox], [role=menu]"))) return;
-      if (e.key === "[" && prevProject) {
-        e.preventDefault();
-        guardNav(() => ctx.open({ type: "project", id: prevProject.id, tab: activeTab }));
-      } else if (e.key === "]" && nextProject) {
-        e.preventDefault();
-        guardNav(() => ctx.open({ type: "project", id: nextProject.id, tab: activeTab }));
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [inProjectTop, open, prevProject, nextProject, activeTab, guardNav, ctx]);
 
   // Shared renderer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item)
   const renderInspectorBody = (sub: InspectorOpen) => {
@@ -325,21 +301,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const actions = (
       <>
-        {orderedProjects.length > 1 && projIdx >= 0 && (
-          <div className="gp-queue-step" role="group" aria-label="Switch project">
-            <span className="gp-queue-pos">{projIdx + 1}/{orderedProjects.length}</span>
-            <Tooltip content={prevProject ? `Previous project ([): ${prevProject.name}` : "First project"} relationship="label">
-              <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevProject}
-                aria-label="Previous project"
-                onClick={() => prevProject && guardNav(() => ctx.open({ type: "project", id: prevProject.id, tab: activeTab }))} />
-            </Tooltip>
-            <Tooltip content={nextProject ? `Next project (]): ${nextProject.name}` : "Last project"} relationship="label">
-              <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextProject}
-                aria-label="Next project"
-                onClick={() => nextProject && guardNav(() => ctx.open({ type: "project", id: nextProject.id, tab: activeTab }))} />
-            </Tooltip>
-          </div>
-        )}
         {!roadmapVisible && (
           <Tooltip content="Locate on roadmap" relationship="label">
             <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
@@ -366,8 +327,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         size="project"
         ariaLabel="Inspector"
         title={project.name}
-        subtitle={<ProjectMetaLine project={project} programme={programme} view={view} today={today} />}
-        heroEnd={<OpeningCountdown programme={programme} today={today} />}
         crumb={crumb}
         tabs={projectTabs}
         className="is-project"

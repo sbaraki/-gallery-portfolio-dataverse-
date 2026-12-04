@@ -321,20 +321,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                   </label>
                 </div>
                 <details className="gp-viewpop-details">
-                  <summary>Legend &amp; shortcuts</summary>
+                  <summary>Legend</summary>
                   <div className="gp-viewpop-sec gp-viewpop-legend">
-                    <div className="gp-viewpop-label">Legend</div>
                     <LegendContent />
-                  </div>
-                  <div className="gp-viewpop-sec">
-                    <div className="gp-viewpop-label">Shortcuts</div>
-                    <dl className="gp-keys">
-                      <div><dt><kbd>T</kbd></dt><dd>Jump to today</dd></div>
-                      <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom timeline</dd></div>
-                      <div><dt><kbd>Esc</kbd></dt><dd>Close inspector</dd></div>
-                      <div><dt><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>[</kbd> <kbd>]</kbd></dt><dd>Nudge a focused bar by a workday; brackets resize its end (Shift: a week)</dd></div>
-                      <div><dt><kbd>Ctrl/⌘ Z</kbd></dt><dd>Undo last change</dd></div>
-                    </dl>
                   </div>
                 </details>
               </PopoverSurface>

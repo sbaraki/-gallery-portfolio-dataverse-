@@ -428,7 +428,6 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
                     </Tooltip>
                   )}
                 </div>
-                <p className="gp-plan-sec-sub">What must be complete before the gate decision</p>
                 <Requirements ctx={ctx} gate={g} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
               </div>
             ) : (
