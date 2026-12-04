@@ -1,7 +1,7 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
-import { Button, Dropdown, Input, Link, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, LockClosed12Regular } from "@fluentui/react-icons";
+import { Button, Checkbox, Dropdown, Input, Link, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
+import { Add16Regular, ChevronRight16Regular, Delete16Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
@@ -14,7 +14,7 @@ import {
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
-  checksOf, isSettled, markRequirement, requirementActions, requirementProgress, setRequirementLink, statusOf, type Actor
+  isSettled, markRequirement, requirementActions, setRequirementLink, statusOf, type Actor
 } from "../domain/requirements.ts";
 import {
   gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance, sortCriteria,
@@ -295,34 +295,35 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
 
           {curCriteria.length > 0 && (
             shownReqs.length > 0 ? (
-              <ul className="gp-ov-reqs" aria-label="Open gate requirements">
+              <ul className="gp-ov-reqs" aria-label="Open gate checklist">
                 {shownReqs.map((r) => {
-                  const checks = checksOf(r, data.acceptanceCriteria);
-                  const p = requirementProgress(checks);
                   const status = statusOf(r);
-                  const act = requirementActions(curGate, r, checks, { admin: canApprove, member: isMember });
+                  const act = requirementActions(curGate, r, [], { admin: canApprove, member: isMember });
+                  const late = !!r.due && r.due < today;
                   return (
                     <li key={r.id} className="gp-ov-req">
                       <div className="gp-ov-req-main">
+                        {act.mark ? (
+                          <Checkbox
+                            className="gp-req-check"
+                            checked={status === CriterionStatus.Met}
+                            aria-label={`Mark ${r.name} complete`}
+                            onChange={(_, d) => run(d.checked ? `${r.name} complete` : `${r.name} reopened`, markRequirement(curGate, r, [], !!d.checked, who))}
+                          />
+                        ) : (
+                          <span className="gp-ov-req-dot" aria-hidden="true" />
+                        )}
                         <span className="gp-ov-req-name">
                           {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
                           {r.name}
+                          {r.category && <span className="gp-req-cat">{r.category}</span>}
                           {r.assignee && <span className="gp-ov-req-who"> · {r.assignee}</span>}
                         </span>
                         <span className="gp-ov-req-acts">
                           <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
                             onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(curGate, r, url), "member")} />
-                          {act.mark && status !== CriterionStatus.Met && (
-                            <Button size="small" appearance="transparent" className="gp-req-cta" icon={<Checkmark16Regular />}
-                              aria-label={`Mark ${r.name} complete`}
-                              onClick={() => run(`${r.name} complete`, markRequirement(curGate, r, checks, true, who))}>
-                              Mark complete
-                            </Button>
-                          )}
-                          {p.total > 0 && (
-                            <button type="button" className="gp-link-btn gp-req-checkcount" onClick={() => ctx.open({ type: "gate", id: curGate.id })}>
-                              Checklist {p.done}/{p.total}
-                            </button>
+                          {r.due && (
+                            <span className={"gp-muted gp-small gp-num" + (late ? " is-late" : "")}>{fmtDay(r.due, true)}</span>
                           )}
                         </span>
                       </div>
@@ -338,7 +339,7 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
                 )}
               </ul>
             ) : (
-              <p className="gp-muted gp-small gp-ov-allmet">All requirements complete — ready for decision.</p>
+              <p className="gp-muted gp-small gp-ov-allmet">All checklist items complete — ready for decision.</p>
             )
           )}
 
