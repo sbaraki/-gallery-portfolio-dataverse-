@@ -485,7 +485,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <span className="gp-indent gp-run-label">
-              <span className="gp-run-swatch" />Open
+              Open
               <span className="gp-meta">{project.closing && project.closing >= project.opening! ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening!, true)}`}</span>
             </span>
           </div>
@@ -541,7 +541,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
         <div className="gp-row gp-row-run" style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
             <span className="gp-indent gp-run-label">
-              <span className="gp-run-swatch" />Opens
+              Opens
               <span className="gp-meta">{fmtDay(project.opening)}</span>
             </span>
           </div>

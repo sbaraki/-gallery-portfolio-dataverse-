@@ -417,6 +417,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-namebtn { flex: 1; height: 100%; padding-right: 4px; }
 .gp-namelabel { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 100%; padding-right: 4px; }
 .gp-meta { margin-left: auto; font-size: 12px; color: var(--gp-muted); white-space: nowrap; padding-left: 8px; }
+.gp-run-label .gp-meta { color: var(--gp-run-strong); }
 .gp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
 .gp-row-location { background: var(--gp-band); border-bottom-color: var(--gp-line); }
@@ -1097,12 +1098,15 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 /* Milestones inside a phase: the name as a checkbox label, assignee, date. */
 .gp-plan-ms { margin-left: 34px; display: flex; flex-direction: column; gap: 2px; }
 .gp-plan-ms ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
-.gp-plan-ms li { display: flex; align-items: center; gap: 8px; min-height: 30px; width: 100%; }
+.gp-plan-ms li { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 0; width: 100%; border-bottom: 1px solid var(--gp-line-soft); }
+.gp-plan-ms li:last-child { border-bottom: 0; }
 .gp-plan-ms li:hover .gp-crit-tools, .gp-plan-ms li:focus-within .gp-crit-tools { opacity: 1; }
 /* The assignee sits on the milestone's line, centred like the check, date and tools (it rode high at flex-start). */
 .gp-plan-ms li > .gp-assign.fui-Button, .gp-plan-ms li > .gp-assign.is-ro { align-self: center; }
 
-.gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); }
+.gp-ms-check label { font-size: 13.5px; font-weight: 600; color: var(--gp-text); }
+.gp-ms-check .fui-Checkbox__indicator { margin-left: 0; }
+.gp-plan-ms li.is-done .gp-ms-check label { color: var(--gp-muted); font-weight: 400; }
 .gp-ms-check { flex: 1 1 auto !important; min-width: 0; margin-right: auto; }
 .gp-ms-check.fui-Checkbox { display: flex !important; flex: 1 1 auto !important; min-width: 0; }
 .gp-plan-ms li > .gp-assign { margin-left: auto; }
