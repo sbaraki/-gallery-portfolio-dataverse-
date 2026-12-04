@@ -3600,6 +3600,11 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-log-quick-input.fui-Input { flex: 1; min-width: 0; }
 .gp-log-snip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
 .gp-log-composer { padding: 10px 12px; margin-bottom: 8px; border-radius: 6px; border: 1px solid var(--gp-line); background: var(--gp-canvas); }
+.gp-req-check.fui-Checkbox { flex: none; margin: -4px -2px -4px -6px; }
+.gp-req-glyph { flex: none; display: inline-flex; align-items: center; margin-top: 2px; color: var(--gp-muted); }
+.gp-req-glyph.is-met { color: var(--gp-ok); }
+.gp-req-glyph.is-notmet { color: var(--gp-bad); }
+.gp-req-glyph.is-waived { color: var(--gp-warn-strong); }
 
 /* Docked & overlay My Work panel */
 .gp-mywork-dock {

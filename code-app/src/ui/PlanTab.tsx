@@ -4,12 +4,10 @@ import {
   Button, Checkbox, Dropdown, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, Person16Regular
+  Add16Regular, Add20Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useMemo, useState } from "react";
-import { CommentTarget, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
-import { commentCounts } from "../domain/comments.ts";
-import { CommentThread, CommentToggle } from "./CommentThread.tsx";
+import { PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, inclusiveWorkdays, isISODay } from "../domain/dates.ts";
 import {
   addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
@@ -69,7 +67,6 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
-  const allExpanded = phases.length > 0 && phases.every((p) => expanded.has(p.phase.id));
   const toggleExpand = (id: string) => setExpanded((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -105,18 +102,14 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         {/* Stacked phase list with expandable checklists (gate requirements + milestones). */}
         <h3 className="gp-sr-only">Plan</h3>
         <div className="gp-tabletools">
-          {phases.length > 0 && (
-            <Button size="small" appearance="subtle" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-              onClick={() => setExpanded(allExpanded ? new Set() : new Set(phases.map((p) => p.phase.id)))}>
-              {allExpanded ? "Collapse checklists" : "Expand all checklists"}
-            </Button>
-          )}
           <span className="gp-spacer" />
           {admin && (
             <>
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
-                  <Button size="small" icon={<ChevronDown16Regular />} iconPosition="after" disabled={!phases.length}>Plan actions</Button>
+                  <Tooltip content="Plan actions" relationship="label">
+                    <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label="Plan actions" disabled={!phases.length} />
+                  </Tooltip>
                 </MenuTrigger>
                 <MenuPopover><MenuList>
                   <MenuItem onClick={() => setSavingTemplate(true)}>Save as template</MenuItem>
@@ -420,7 +413,6 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
       {pr.opening && (
         <div className="gp-plan-runcard" role="listitem">
           <span className="gp-plan-runlabel">
-            <span className="gp-run-swatch" aria-hidden="true" />
             {permanent ? "Opens to public" : "Open to public"}
           </span>
           <span className="gp-plan-rundates">
@@ -450,8 +442,6 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<{ id: string; name: string; date: string }>();
   const [removing, setRemoving] = useState<Milestone>();
-  const [openComments, setOpenComments] = useState<string>();
-  const cmtCounts = commentCounts(ctx.data.comments, CommentTarget.Milestone);
   const canTick = ctx.can("member", phase.projectId);
   const team = assignableNames(ctx.data, phase.projectId);
   if (!list.length && !admin) return null;
@@ -492,18 +482,11 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
               const late = !isMilestoneDone(m) && !!m.date && m.date < ctx.today;
               return <span className={"gp-muted gp-small gp-ms-date" + (late ? " is-late" : "")}>{m.date ? fmtDay(m.date, true) : "No date"}{late && " · late"}</span>;
             })()}
-            <CommentToggle count={cmtCounts.get(m.id) ?? 0} open={openComments === m.id}
-              onClick={() => setOpenComments((cur) => (cur === m.id ? undefined : m.id))} what={m.name} />
             {admin && (
               <span className="gp-crit-tools">
                 <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })} /></Tooltip>
                 <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => setRemoving(m)} /></Tooltip>
               </span>
-            )}
-            {openComments === m.id && (
-              <div className="gp-ms-cmt">
-                <CommentThread ctx={ctx} targetType={CommentTarget.Milestone} targetId={m.id} projectId={phase.projectId} compact />
-              </div>
             )}
           </li>
         ))}

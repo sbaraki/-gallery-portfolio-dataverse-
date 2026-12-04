@@ -211,20 +211,20 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           ? { type: sub.type, id: sub.id }
           : { type: "project", id: project.id };
 
-      if (sub.type === "request") {
-        const closeReq = () => guardNav(() => onBackToProject ? onBackToProject() : onClose());
+      if (sub.type === "request" || sub.type === "raid") {
+        const closeModal = () => guardNav(() => onBackToProject ? onBackToProject() : onClose());
         return (
           <>
-            <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) closeReq(); }}>
+            <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) closeModal(); }}>
               <DialogSurface className="gp-modal is-medium" aria-label="Inspector">
                 <header className="gp-modal-head">
                   <div className="gp-modal-titles">
-                    <div className="gp-modal-sub">{project.name} · Spending</div>
+                    <div className="gp-modal-sub">{project.name} · {sub.type === "request" ? "Spending" : "Log"}</div>
                     <DialogTitle as="h2" className="gp-modal-title">{subExists ? info.title : "Not found"}</DialogTitle>
                   </div>
                   <div className="gp-modal-tools">
                     <Tooltip content="Close (Esc)" relationship="label">
-                      <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={closeReq} />
+                      <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={closeModal} />
                     </Tooltip>
                   </div>
                 </header>
@@ -473,7 +473,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     </>
   );
 
-  if (activeSub.type === "request") {
+  if (activeSub.type === "request" || activeSub.type === "raid") {
     return (
       <>
         <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) guardNav(onClose); }}>

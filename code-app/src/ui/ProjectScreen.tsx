@@ -4,12 +4,10 @@ import { Button, Dropdown, Input, Link, Option, Tab, TabList, Tooltip } from "@f
 import { Add16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CommentTarget, CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
+  CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
   ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
 import { tempId } from "../data/store.ts";
-import { commentCounts } from "../domain/comments.ts";
-import { CommentCountBadge } from "./CommentThread.tsx";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
   isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, saveRaid, spentOf, stageOf, STAGE_LABEL,
@@ -180,19 +178,18 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
           <>
             <h2 className="gp-sr-only">Project log</h2>
             <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
-              search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item}
-              adding={raidEdit === "new"}
-              composer={raidEdit ? (
-                <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} inline
-                  onCancel={() => setRaidEdit(undefined)}
-                  onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
-              ) : undefined} />
+              search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
           </>
         )}
       </div>
 
       {editingProject && (
         <ProjectDetailsForm ctx={ctx} project={project} onCancel={onCloseEdit} onDeleted={onDeleted} />
+      )}
+      {raidEdit && (
+        <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+          onCancel={() => setRaidEdit(undefined)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
       )}
       {expEdit && (
         <ExpenseForm expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
@@ -575,7 +572,6 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
       )}
       {pr.opening && (
         <div className={"gp-ov-runbar" + (risk > 0 ? " is-risk" : "")}>
-          <span className="gp-ov-runmark" aria-hidden="true" />
           <span className="gp-ov-runtitle">{permanent ? "Opens to public" : "Open to public"}</span>
           <span className="gp-ov-rundates">
             {permanent ? fmtDay(pr.opening, true) : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – TBC`}
@@ -694,7 +690,7 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
   return (
     <p className="gp-countdown is-open">
       <span className="gp-countdown-num">{toClose}</span>
-      <span className="gp-countdown-label"><b>{toClose === 1 ? "day" : "days"} left in the run</b></span>
+      <span className="gp-countdown-label"><b>{toClose === 1 ? "day" : "days"} to close</b></span>
     </p>
   );
 }
@@ -703,10 +699,9 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
 
-function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, adding, composer }: {
+function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }: {
   ctx: Ctx; view: ProjectView; filter: RaidFilter; onFilter(f: RaidFilter): void;
   search: string; onSearch(s: string): void; onNew(): void; /** A RAID item to land on (a link from elsewhere). */ spot?: string;
-  adding?: boolean; composer?: React.ReactNode;
 }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
@@ -736,7 +731,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
   const [showAll, onShowAll] = useShowAll(filter, search);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const cmtCounts = useMemo(() => commentCounts(ctx.data.comments, CommentTarget.Raid), [ctx.data.comments]);
 
   const [spotted, setSpotted] = useState<string>();
   const spottedOnce = useRef<string | undefined>(undefined);
@@ -779,10 +773,10 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
         </div>
         <span className="gp-spacer" />
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={onSearch} />}
-        {canEdit && !adding && <Button appearance="subtle" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
+        {canEdit && <Button appearance="subtle" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
 
-      {canEdit && !adding && (
+      {canEdit && (
         <form className="gp-log-quick" onSubmit={(e) => { e.preventDefault(); quickAdd(); }}>
           <Dropdown size="small" className="gp-log-quick-type" aria-label="Log item type"
             value={RAID_TYPE_LABEL[quickType]} selectedOptions={[String(quickType)]}
@@ -796,8 +790,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
           <Button size="small" appearance="primary" type="submit" disabled={!quickTitle.trim()}>Add</Button>
         </form>
       )}
-
-      {composer && <div className="gp-log-composer">{composer}</div>}
 
       {shown.length > 0 ? (
         <ul className="gp-sb-list" aria-label="Project log">
@@ -821,7 +813,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
                     <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
                       <span className="gp-sb-title">
                         {r.name}
-                        <CommentCountBadge count={cmtCounts.get(r.id) ?? 0} />
                       </span>
                     </button>
                     <span className="gp-sb-end">

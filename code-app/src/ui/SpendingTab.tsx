@@ -5,9 +5,7 @@ import {
 } from "@fluentui/react-components";
 import { Add16Regular, ArrowDownload16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
-import { commentCounts } from "../domain/comments.ts";
-import { CommentCountBadge, CommentThread } from "./CommentThread.tsx";
+import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectSpendingCsv } from "../domain/exportCsv.ts";
 import {
@@ -188,7 +186,6 @@ export function SpendingTab({
                         <button type="button" className="gp-sb-rowbtn" onClick={onRowClick} aria-label={rowLabel}>
                           <span className="gp-sb-title">
                             {e.name}
-                            <CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.SpendingRequest).get(e.id) ?? 0} />
                           </span>
                         </button>
                         <span className="gp-sb-end">
@@ -428,10 +425,6 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
             )}
           </section>
         )}
-
-        <section className="gp-sec gp-sec-rule" aria-label="Comments">
-          <CommentThread ctx={ctx} targetType={CommentTarget.SpendingRequest} targetId={e.id} projectId={e.projectId} heading="Comments" />
-        </section>
 
         {hasFoot && (
           <div className="gp-panel-foot">

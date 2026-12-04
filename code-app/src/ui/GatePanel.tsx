@@ -4,11 +4,10 @@
 import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { CommentTarget, DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
+import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { gateTitle } from "./bits.tsx";
-import { CommentThread } from "./CommentThread.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
 import { findPlan } from "./Details.tsx";
@@ -29,7 +28,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const { plan, programme } = found;
 
   if (editing) {
-    return <StageEditForm ctx={ctx} plan={plan} inline onCancel={() => setEditing(false)} />;
+    return <StageEditForm ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />;
   }
 
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
@@ -113,10 +112,6 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
           </ol>
         </section>
       )}
-
-      <section className="gp-sec gp-sec-rule" aria-label="Comments">
-        <CommentThread ctx={ctx} targetType={CommentTarget.Gate} targetId={g.id} projectId={g.projectId} heading="Comments" />
-      </section>
 
       {canEdit && (
         <div className="gp-panel-foot">

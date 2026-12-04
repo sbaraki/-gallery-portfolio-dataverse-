@@ -7,9 +7,8 @@ import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Reg
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  CommentTarget, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL, RecordStatus
+  PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL, RecordStatus
 } from "../domain/choices.ts";
-import { CommentThread } from "./CommentThread.tsx";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { isOpenRaid, isOverdueRaid, isRaidAlert, removeRaid, saveRaid } from "../domain/project.ts";
 import { summarizeProjects, galleryCollisions } from "../domain/roadmap.ts";
@@ -107,7 +106,7 @@ function PhaseDetails({ ctx, programmes, selection, canEdit }: DetailsProps) {
   const { plan, programme } = found;
 
   if (editing) {
-    return <EditPhaseForm ctx={ctx} plan={plan} inline onCancel={() => setEditing(false)} />;
+    return <EditPhaseForm ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />;
   }
 
   const prevPlan = programme.phases[plan.index - 1];
@@ -164,7 +163,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
   if (!g) return <p className="gp-muted">Gallery not found.</p>;
 
   if (editing) {
-    return <GalleryForm ctx={ctx} gallery={g} inline onCancel={() => setEditing(false)} />;
+    return <GalleryForm ctx={ctx} gallery={g} onCancel={() => setEditing(false)} />;
   }
 
   const sums = summarizeProjects(data);
@@ -314,10 +313,6 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         ) : (
           <p className="gp-muted">No details yet.</p>
         )}
-      </section>
-
-      <section className="gp-sec gp-sec-rule" aria-label="Comments">
-        <CommentThread ctx={ctx} targetType={CommentTarget.Raid} targetId={r.id} projectId={r.projectId} heading="Comments" />
       </section>
 
       {(canWork || isAdmin) && (

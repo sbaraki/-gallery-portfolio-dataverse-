@@ -6,16 +6,14 @@
  *  Add link, for the team), who confirmed it and when, and the checklist count. Each checklist item carries its own
  *  link. Everything rarer (waive, reopen, describe, checklist items, rename, remove; order on the Plan tab) sits in
  *  the row's ⋯ menu. */
-import { Button, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
+import { Button, Checkbox, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, Checkmark12Filled, Checkmark16Regular, CheckmarkCircle16Filled,
+  Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, Checkmark12Filled, CheckmarkCircle16Filled,
   ChevronDown12Regular, ChevronRight12Regular, Circle16Regular, Delete16Regular, Dismiss12Filled, DismissCircle16Filled, Document16Regular,
   Edit16Regular, Link16Regular, MoreHorizontal16Regular, Note16Regular, Open12Regular, Subtract12Filled, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { CHECK_LABEL, CheckStatus, CommentTarget, CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
-import { commentCounts } from "../domain/comments.ts";
-import { CommentThread, CommentToggle } from "./CommentThread.tsx";
+import { CHECK_LABEL, CheckStatus, CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
   addCheck, checkCriterion, checksOf, describeRequirement, isSettled, markRequirement, moveCheck, removeCheck, renameCheck, reopenRequirement,
@@ -81,9 +79,7 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
   const status = statusOf(r);
   const act = requirementActions(gate, r, checks, { admin, member: ctx.can("member", gate.projectId) });
   const [showChecks, setShowChecks] = useState(false);
-  const [showComments, setShowComments] = useState(false);
   const [addingCheck, setAddingCheck] = useState(false);
-  const cmtCount = commentCounts(ctx.data.comments, CommentTarget.Requirement).get(r.id) ?? 0;
   const [mode, setMode] = useState<Mode>();
   // A removal asks first, like its siblings: it cascades to the checklist and can't be undone.
   const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -112,23 +108,36 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
   return (
     <li className={"gp-req is-" + reqClass(status)}>
       <div className="gp-req-row">
-        <span className={"gp-pill " + reqPill(status)}>
-          {CRITERION_LABEL[status]}
-        </span>
+        {act.mark ? (
+          <Checkbox
+            className="gp-req-check"
+            checked={status === CriterionStatus.Met}
+            aria-label={status === CriterionStatus.Met ? `Mark ${r.name} incomplete` : `Mark ${r.name} complete`}
+            onChange={(_, d) => run(d.checked ? `${r.name} complete` : `${r.name} reopened`, markRequirement(gate, r, checks, !!d.checked, who))}
+          />
+        ) : (
+          <span className={"gp-req-glyph is-" + reqClass(status)} role="img" aria-label={CRITERION_LABEL[status]} title={CRITERION_LABEL[status]}>
+            {status === CriterionStatus.Met ? <CheckmarkCircle16Filled />
+              : status === CriterionStatus.NotMet ? <DismissCircle16Filled />
+                : status === CriterionStatus.Waived ? <SubtractCircle16Filled />
+                  : <Circle16Regular />}
+          </span>
+        )}
         <div className="gp-req-main">
           {mode?.kind === "rename" ? (
             <InlineText initial={mode.text} label="Requirement name" onSave={save} onCancel={() => setMode(undefined)} />
-          ) : <span className="gp-req-name">{r.name}</span>}
+          ) : (
+            <span className="gp-req-name">
+              {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
+              {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
+              {r.name}
+            </span>
+          )}
           {note && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{note}</span>}
           {form || (
             <span className="gp-req-line">
               <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
                 onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
-              {act.mark && status !== CriterionStatus.Met && (
-                <Button size="small" appearance="transparent" className="gp-req-cta" icon={<Checkmark16Regular />}
-                  aria-label={`Mark ${r.name} complete`}
-                  onClick={() => run(`${r.name} complete`, markRequirement(gate, r, checks, true, who))}>Mark complete</Button>
-              )}
               {when && <span className="gp-muted">{when}</span>}
               {checks.length > 0 && (
                 <button type="button" className="gp-link-btn gp-req-checkcount" aria-expanded={showChecks} onClick={() => setShowChecks((v) => !v)}>
@@ -136,7 +145,6 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
                   Checklist {p.done} of {p.total}
                 </button>
               )}
-              <CommentToggle count={cmtCount} open={showComments} onClick={() => setShowComments((v) => !v)} what={r.name} />
             </span>
           )}
         </div>
@@ -170,9 +178,6 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
       {showChecks && (checks.length > 0 || addingCheck) && (
         <Checklist gate={gate} r={r} checks={checks} canCheck={act.check} canShape={act.shape} canLink={act.link} who={who} run={run}
           adding={addingCheck} onAdding={setAddingCheck} />
-      )}
-      {showComments && (
-        <CommentThread ctx={ctx} targetType={CommentTarget.Requirement} targetId={r.id} projectId={gate.projectId} compact />
       )}
       {confirmingRemove && (
         <ConfirmDialog title={`Remove ${r.name}?`} action="Remove requirement"
