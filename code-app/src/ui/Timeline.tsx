@@ -442,16 +442,14 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       return (
         <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
           <div className="gp-cell" role="rowheader">
-            <button className={"gp-namebtn gp-indent" + (of ? " is-sub" : "")} onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
-              title={of ? `Part of ${of}` : undefined}>
+            <div className={"gp-namelabel gp-indent" + (of ? " is-sub" : "")} title={of ? `Part of ${of}` : undefined}>
               {of && <span className="gp-sr-only">{`Part of ${of}: `}</span>}
               <span className="gp-phase-name">{pl.phase.name}</span>
-              {/* Shown on hover only; the words ride in the button's name for the keyboard and screen readers. */}
               {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="inaccessible"><LockClosed12Regular className="gp-lock" /></Tooltip>}
               {pl.startedEarly && <Tooltip content="Started early" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               {pl.fastTracked && !pl.startedEarly && <Tooltip content="Fast-tracked (overlaps previous phase)" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
               {(pl.locked || pl.startedEarly || pl.fastTracked) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}{pl.fastTracked ? ", fast-tracked overlap" : ""}</span>}
-            </button>
+            </div>
           </div>
           <div className="gp-chart" role="gridcell">
             <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection}
