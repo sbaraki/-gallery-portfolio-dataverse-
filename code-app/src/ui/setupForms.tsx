@@ -360,20 +360,6 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
       onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>{isSub ? "Add sub-phase" : "Add phase"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; save.run((onDone) => ctx.apply(`Added ${effectiveName || PHASE_TYPE_LABEL[type!]}`, out, "admin", { onDone })); }}>
-      <div className="gp-field-group">
-        <span className="gp-field-label">Level</span>
-        <div className="gp-chiprow" role="group" aria-label="Phase level">
-          <button type="button" className={"gp-chip" + (!isSub ? " is-selected" : "")} aria-pressed={!isSub}
-            onClick={() => pickKind("phase")}>Full phase</button>
-          <button type="button" className={"gp-chip" + (isSub ? " is-selected" : "")} aria-pressed={isSub}
-            onClick={() => pickKind("subphase")}>Sub-phase</button>
-        </div>
-        <span className="gp-field-hint">
-          {isSub
-            ? "A stage within a full phase (e.g. Story Direction or Content Research within Content development)."
-            : "A top-level stage (e.g. Content development, Implementation)."}
-        </span>
-      </div>
       {isSub ? (
         <div className="gp-two">
           <Choice label="Parent phase" value={type} options={options} onChange={setType} required />
@@ -382,7 +368,7 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
           </Field>
         </div>
       ) : (
-        <Choice label="Full phase" value={type} options={options} onChange={setType} required />
+        <Choice label="Phase" value={type} options={options} onChange={setType} required />
       )}
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
@@ -406,6 +392,10 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
         </div>
         <span className="gp-field-hint">{start && end ? fmtRange(start, end) : "Sets the start and end above; the days can still be picked by hand."}</span>
       </div>
+      {unusedTypes.length > 0 && !initialKind && (
+        <Checkbox checked={isSub} onChange={(_, d) => pickKind(d.checked ? "subphase" : "phase")}
+          label="Add as a sub-phase inside an existing phase" />
+      )}
       <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried || (!!start && !!end)} />
       {save.failed && <SaveRefusedNote />}

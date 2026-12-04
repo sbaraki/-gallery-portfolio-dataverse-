@@ -1,7 +1,7 @@
-/** Centered WorkspaceModal host for Roadmap & Portfolio records:
- *  - Project WorkspaceModal (Schedule & Gates | Spending | Log & Team via top horizontal tabs)
+/** Single docked right-rail Inspector host for Roadmap & Portfolio records:
+ *  - Project Sidebar (Overview | Schedule | Spending | Log & Team via top horizontal tabs)
  *    with in-place sub-record drill-in (Gate, Phase, Spending request, RAID item)
- *  - Compact "record" WorkspaceModal for standalone records (Gate, Phase, Gallery, Spending request, RAID item) */
+ *  - Compact Inspector rail for standalone records (Gate, Phase, Gallery, Spending request, RAID item) */
 import { Button, Tooltip } from "@fluentui/react-components";
 import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,7 +15,7 @@ import { saveText, type ChartSpotType, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
-import { DiscardDialog, hasAnyDrafts, WorkspaceModal } from "./Modal.tsx";
+import { DiscardDialog, hasAnyDrafts, InspectorDrawer } from "./Modal.tsx";
 import { OpeningCountdown, ProjectBody, ProjectMetaLine, ProjectTabRail, useOrderedProjects } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
@@ -23,8 +23,8 @@ import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.ts
 export type RailRecord = Open;
 
 const TAB_LABEL: Record<ProjectTab, string> = {
-  overview: "Schedule & Gates",
-  plan: "Schedule & Gates",
+  overview: "Overview",
+  plan: "Schedule",
   raid: "Log & Team",
   spending: "Spending",
   team: "Log & Team"
@@ -89,9 +89,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     open.type === "project" ? open.id : ""
   );
 
-  const rawTab: ProjectTab = open.type === "project" ? (open.tab ?? "plan") : "plan";
-  const activeTab: "plan" | "spending" | "raid" =
-    rawTab === "overview" ? "plan" : rawTab === "team" ? "raid" : rawTab;
+  const rawTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
+  const activeTab: "overview" | "plan" | "spending" | "raid" = rawTab === "team" ? "raid" : rawTab;
   const inProjectTop = open.type === "project" && !open.inspect && !editingProject && !deciding && !reqDeciding && !expEdit && !lineEdit && !leaving;
   useEffect(() => {
     if (!inProjectTop || open.type !== "project") return;
@@ -198,12 +197,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
   const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined;
 
-  // 1) Unified wide Project WorkspaceModal (with optional in-place sub-record drill-in)
+  // 1) Unified Project Sidebar (with optional in-place sub-record drill-in)
   if (open.type === "project") {
     const project = data.projects.find((p) => p.id === open.id);
     const programme = programmes.find((p) => p.project.id === open.id);
     if (!project || !programme) {
-      return <WorkspaceModal size="project" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`project:${open.id}`}>{null}</WorkspaceModal>;
+      return <InspectorDrawer size="project" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`project:${open.id}`}>{null}</InspectorDrawer>;
     }
     const view = projectView(data, project, today, programme.end);
     const gallery = data.galleries.find((g) => g.id === project.galleryId);
@@ -271,7 +270,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       );
 
       return (
-        <WorkspaceModal
+        <InspectorDrawer
           size="project"
           ariaLabel="Inspector"
           title={subExists ? info.title : "Not found"}
@@ -293,7 +292,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             <p className="gp-muted">This record isn't in the portfolio any more.</p>
           )}
           {discardDialog}
-        </WorkspaceModal>
+        </InspectorDrawer>
       );
     }
 
@@ -358,7 +357,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     );
 
     return (
-      <WorkspaceModal
+      <InspectorDrawer
         size="project"
         ariaLabel="Inspector"
         title={project.name}
@@ -383,15 +382,32 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           onCloseEdit={() => setEditingProject(false)}
           onDeleted={() => { setEditingProject(false); onClose(); }}
           onTabChange={selectTab}
+          onDecide={(plan, prog) => setDeciding({ plan, programme: prog })}
         />
+        {deciding && (
+          <DecisionDialog
+            plan={deciding.plan}
+            programme={deciding.programme}
+            today={today}
+            defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
+            suggestions={deciderSuggestions}
+            onCancel={() => setDeciding(undefined)}
+            onSubmit={(out) => {
+              const g = deciding.plan.gate!;
+              out.creates.forEach((c) => { c.record.id = tempId("gd"); });
+              ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
+              setDeciding(undefined);
+            }}
+          />
+        )}
         {discardDialog}
-      </WorkspaceModal>
+      </InspectorDrawer>
     );
   }
 
-  // 2) Standalone record WorkspaceModal (Gate, Phase, Gallery, Spending request, RAID item)
+  // 2) Compact standalone Inspector rail (Gate, Phase, Gallery, Spending request, RAID item)
   if (!activeSub || !recordExists(activeSub)) {
-    return <WorkspaceModal size="record" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`${open.type}:${open.id}`}>{null}</WorkspaceModal>;
+    return <InspectorDrawer size="compact" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`${open.type}:${open.id}`}>{null}</InspectorDrawer>;
   }
 
   const place = recordPlace(ctx, activeSub, programmes);
@@ -466,8 +482,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   );
 
   return (
-    <WorkspaceModal
-      size="record"
+    <InspectorDrawer
+      size="compact"
       ariaLabel="Inspector"
       title={info.title}
       subtitle={info.subtitle ?? (activeSub.type === "gallery" ? place.where : undefined)}
@@ -479,7 +495,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     >
       {renderInspectorBody(activeSub)}
       {discardDialog}
-    </WorkspaceModal>
+    </InspectorDrawer>
   );
 }
 

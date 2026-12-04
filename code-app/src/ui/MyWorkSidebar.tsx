@@ -1,35 +1,37 @@
-/** Floating My Work drawer: non-modal right drawer so every user sees their work in one place
- *  (personal assignments, plus pending EO approvals and log alerts for admins) without squishing
- *  or leaving the Roadmap. Clicking any item opens its Centered Workspace Modal;
- *  "Locate on roadmap" scrolls to and highlights its row on the chart. */
+/** My Work panel: open by default and docked alongside the Roadmap on desktop for Members; closed by default
+ *  for Admins (with PM queue triage + Assigned to me). Members see one flat due-date list ("What I owe") plus
+ *  direct quick actions to log a risk/issue or raise a spending request, and quiet disclosures for Waiting / Completed. */
 import { Button, DrawerBody, DrawerHeader, DrawerHeaderTitle, OverlayDrawer, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { ArrowRight12Regular, Dismiss20Regular, Location16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add16Regular, ArrowRight12Regular, Dismiss20Regular, Location16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
 import {
-  assignmentCounts, assignments, dueText, filterAssignments, KIND_LABEL, type Assignment
+  assignmentCounts, assignments, dueText, filterAssignments, type Assignment
 } from "../domain/assignments.ts";
 import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
-  approvalActions, isAwaiting, isOverdueRaid, isRaidAlert, projectView, stageOf, STAGE_LABEL
+  approvalActions, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, stageOf, STAGE_LABEL
 } from "../domain/project.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
+import { ExpenseForm, RaidForm } from "./forms.tsx";
+import { useDesktopDock } from "./Modal.tsx";
 import { myName } from "./Requirements.tsx";
 import { assignmentInspector, inspectorOfRoute, type InspectorOpen } from "./route.ts";
 import { DecisionDialogs, category } from "./SpendingTab.tsx";
 
-/* My Work rail: closed by default for both members and admins; remembered per role. */
+/* My Work rail: open by default for members (until dismissed), closed by default for admins. */
 export function initialWorkOpen(role: Ctx["role"]): boolean {
   const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
   try {
-    return localStorage.getItem(key) === "open";
+    const saved = localStorage.getItem(key);
+    return role === "member" ? saved !== "closed" : saved === "open";
   } catch { /* storage blocked */ }
-  return false;
+  return role === "member";
 }
 export function rememberWorkOpen(role: Ctx["role"], open: boolean) {
   const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
@@ -79,9 +81,10 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
   }, [isAdmin, data.expenses, data.raidItems, projectIds, today]);
 }
 
-export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; open: boolean; projectIds?: Set<string>; onClose(): void }) {
+export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
   const { data, today } = ctx;
   const isAdmin = ctx.can("admin");
+  const desktopDock = useDesktopDock();
   const { me, all, counts } = useMyAssignments(ctx);
   const queue = useAdminQueue(ctx, projectIds);
 
@@ -90,6 +93,8 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
   const [tab, setTab] = useState<WorkTab>("todo");
 
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
+  const [addingSpend, setAddingSpend] = useState(false);
+  const [addingRaid, setAddingRaid] = useState(false);
 
   const projectById = useMemo(() => new Map(data.projects.map((p) => [p.id, p])), [data.projects]);
   const assignedProjects = useMemo(() => {
@@ -97,9 +102,12 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
     return data.projects.filter((p) => ids.has(p.id));
   }, [data, ctx.me]);
 
-  const rows = useMemo(
-    () => filterAssignments(all, { status: tab, owner: { kind: "all" } }),
-    [all, tab]
+  const todoRows = useMemo(() => filterAssignments(all, { status: "todo", owner: { kind: "all" } }), [all]);
+  const waitingRows = useMemo(() => filterAssignments(all, { status: "review", owner: { kind: "all" } }), [all]);
+  const doneRows = useMemo(() => filterAssignments(all, { status: "done", owner: { kind: "all" } }), [all]);
+  const adminRows = useMemo(
+    () => (tab === "todo" ? todoRows : tab === "review" ? waitingRows : doneRows),
+    [tab, todoRows, waitingRows, doneRows]
   );
 
   const activeProject = deciding ? projectById.get(deciding.expense.projectId) : undefined;
@@ -107,6 +115,12 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
     () => (activeProject ? projectView(data, activeProject, today) : undefined),
     [data, activeProject, today]
   );
+  const remainingFor = (pid: string) => {
+    const pr = projectById.get(pid);
+    if (!pr) return 0;
+    const v = projectView(data, pr, today);
+    return v.budget.remaining - v.budget.inApproval;
+  };
 
   const activeInsp = inspectorOfRoute(ctx.route);
 
@@ -133,20 +147,18 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
     </>
   ) : undefined;
 
-  const tabs = isAdmin || activeScope === "mine" ? (
+  const headerControls = isAdmin ? (
     <>
-      {isAdmin && (
-        <div className="gp-mywork-scope">
-          <div className="gp-seg gp-viewpop-seg" role="group" aria-label="Work view">
-            <button type="button" className="gp-seg-btn" aria-pressed={activeScope === "queue"} onClick={() => setScope("queue")}>
-              PM queue{queue.total > 0 && <span className="gp-tabcount">{queue.total}</span>}
-            </button>
-            <button type="button" className="gp-seg-btn" aria-pressed={activeScope === "mine"} onClick={() => setScope("mine")}>
-              Assigned to me{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}
-            </button>
-          </div>
+      <div className="gp-mywork-scope">
+        <div className="gp-seg gp-viewpop-seg" role="group" aria-label="Work view">
+          <button type="button" className="gp-seg-btn" aria-pressed={activeScope === "queue"} onClick={() => setScope("queue")}>
+            PM queue{queue.total > 0 && <span className="gp-tabcount">{queue.total}</span>}
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={activeScope === "mine"} onClick={() => setScope("mine")}>
+            Assigned to me{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}
+          </button>
         </div>
-      )}
+      </div>
       {activeScope === "mine" && (
         <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as WorkTab)} aria-label="My work status">
           <Tab value="todo">To do{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}</Tab>
@@ -155,13 +167,22 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
         </TabList>
       )}
     </>
+  ) : assignedProjects.length > 0 ? (
+    <div className="gp-mywork-quick" role="group" aria-label="Quick actions">
+      <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setAddingSpend(true)}>
+        Spend request
+      </Button>
+      <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setAddingRaid(true)}>
+        Log risk/issue
+      </Button>
+    </div>
   ) : undefined;
 
   const renderAssignment = (a: Assignment) => {
     const isSelected = matchesInspector(a, activeInsp);
     const due = a.when ?? (a.due ? dueText(a.due, today) : undefined);
     const dueSoon = !a.overdue && a.due && due === "today";
-    const meta = [a.project, KIND_LABEL[a.kind]];
+    const meta = [a.project, a.partOf].filter(Boolean);
     if (a.amount !== undefined) meta.push(money(a.amount));
     return (
       <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
@@ -199,32 +220,7 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
     );
   };
 
-  return (
-    <>
-      <OverlayDrawer
-        open={open}
-        position="end"
-        modalType="non-modal"
-        className="gp-mywork-drawer"
-        aria-label="My work"
-        onOpenChange={(_, d) => { if (!d.open) onClose(); }}
-      >
-        <DrawerHeader className="gp-mywork-head">
-          <div className="gp-mywork-head-top">
-            <div className="gp-mywork-titlewrap">
-              <DrawerHeaderTitle heading={{ as: "h2", className: "gp-mywork-title" }}>
-                My work
-              </DrawerHeaderTitle>
-              {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
-            </div>
-            <Tooltip content="Close" relationship="label">
-              <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close My work" onClick={onClose} />
-            </Tooltip>
-          </div>
-          {tabs && <div className="gp-mywork-tabs">{tabs}</div>}
-        </DrawerHeader>
-        <DrawerBody className="gp-mywork-body">
-          {activeScope === "queue" ? (
+  const bodyContent = activeScope === "queue" ? (
             queue.total === 0 ? (
               <div className="gp-mywork-empty">
                 <p>Nothing in the PM queue right now.</p>
@@ -333,7 +329,50 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
             )
           ) : !me ? (
             <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
-          ) : rows.length === 0 ? (
+          ) : !isAdmin ? (
+            <>
+              {todoRows.length === 0 ? (
+                <div className="gp-mywork-empty">
+                  <p>Nothing due right now.</p>
+                  {assignedProjects.length > 0 && (
+                    <div className="gp-mywork-projects">
+                      <div className="gp-mywork-projects-label">Your projects</div>
+                      <ul>
+                        {assignedProjects.map((p) => (
+                          <li key={p.id}>
+                            <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => ctx.open({ type: "project", id: p.id })}>
+                              <span>{p.name}</span>
+                              <ArrowRight12Regular aria-hidden="true" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <ul className="gp-mywork-list" aria-label="What I owe">{todoRows.map(renderAssignment)}</ul>
+              )}
+              {waitingRows.length > 0 && (
+                <details className="gp-mywork-fold">
+                  <summary>
+                    <span>Waiting on approval</span>
+                    <span className="gp-count">{waitingRows.length}</span>
+                  </summary>
+                  <ul className="gp-mywork-list">{waitingRows.map(renderAssignment)}</ul>
+                </details>
+              )}
+              {doneRows.length > 0 && (
+                <details className="gp-mywork-fold">
+                  <summary>
+                    <span>Completed</span>
+                    <span className="gp-count">{doneRows.length}</span>
+                  </summary>
+                  <ul className="gp-mywork-list">{doneRows.map(renderAssignment)}</ul>
+                </details>
+              )}
+            </>
+          ) : adminRows.length === 0 ? (
             <div className="gp-mywork-empty">
               <p>
                 {tab === "todo"
@@ -362,13 +401,82 @@ export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; op
               )}
             </div>
           ) : (
-            <ul className="gp-mywork-list">{rows.map(renderAssignment)}</ul>
-          )}
-        </DrawerBody>
-      </OverlayDrawer>
+            <ul className="gp-mywork-list">{adminRows.map(renderAssignment)}</ul>
+          );
+
+  return (
+    <>
+      {desktopDock ? (
+        <aside className="gp-mywork gp-mywork-dock" aria-label="My work">
+          <header className="gp-mywork-head">
+            <div className="gp-mywork-head-top">
+              <div className="gp-mywork-titlewrap">
+                <h2 className="gp-mywork-title">My work</h2>
+                {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
+              </div>
+              <Tooltip content="Hide My work" relationship="label">
+                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close My work" onClick={onClose} />
+              </Tooltip>
+            </div>
+            {headerControls && <div className="gp-mywork-tabs">{headerControls}</div>}
+          </header>
+          <div className="gp-mywork-body">{bodyContent}</div>
+        </aside>
+      ) : (
+        <OverlayDrawer
+          open
+          position="end"
+          modalType="non-modal"
+          className="gp-mywork gp-mywork-drawer"
+          aria-label="My work"
+          onOpenChange={(_, d) => { if (!d.open) onClose(); }}
+        >
+          <DrawerHeader className="gp-mywork-head">
+            <div className="gp-mywork-head-top">
+              <div className="gp-mywork-titlewrap">
+                <DrawerHeaderTitle heading={{ as: "h2", className: "gp-mywork-title" }}>
+                  My work
+                </DrawerHeaderTitle>
+                {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
+              </div>
+              <Tooltip content="Close" relationship="label">
+                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close My work" onClick={onClose} />
+              </Tooltip>
+            </div>
+            {headerControls && <div className="gp-mywork-tabs">{headerControls}</div>}
+          </DrawerHeader>
+          <DrawerBody className="gp-mywork-body">{bodyContent}</DrawerBody>
+        </OverlayDrawer>
+      )}
 
       {deciding && activeView && (
         <DecisionDialogs ctx={ctx} view={activeView} d={deciding} budget={activeView.budget} onClose={() => setDeciding(undefined)} />
+      )}
+      {addingSpend && assignedProjects.length > 0 && (
+        <ExpenseForm
+          projectId={assignedProjects[0].id}
+          projects={assignedProjects}
+          today={today}
+          users={ctx.users}
+          me={ctx.user}
+          meId={ctx.me.id}
+          remaining={remainingFor(assignedProjects[0].id)}
+          remainingFor={remainingFor}
+          refFor={(fy, pid) => nextReference(projectById.get(pid ?? "") ?? assignedProjects[0], fy, data.expenses)}
+          onCancel={() => setAddingSpend(false)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setAddingSpend(false); } })}
+        />
+      )}
+      {addingRaid && assignedProjects.length > 0 && (
+        <RaidForm
+          projectId={assignedProjects[0].id}
+          projects={assignedProjects}
+          today={today}
+          users={ctx.users}
+          me={ctx.user}
+          onCancel={() => setAddingRaid(false)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setAddingRaid(false); } })}
+        />
       )}
     </>
   );

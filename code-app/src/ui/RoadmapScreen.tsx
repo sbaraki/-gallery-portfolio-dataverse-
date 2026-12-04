@@ -1,4 +1,4 @@
-/** Home: the stage-gated roadmap and the next-gates agenda bar. Clicking a record opens QuickPeek; full details open in the modal (Records.tsx). */
+/** Home: the stage-gated roadmap and the next-gates agenda bar. Clicking a record opens it in the docked right rail (Records.tsx). */
 import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, ToggleButton, Tooltip
 } from "@fluentui/react-components";
@@ -10,20 +10,18 @@ import { tempId } from "../data/store.ts";
 import { myProjectIds } from "../domain/access.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
-import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
-import { DecisionDialog } from "./DecisionDialog.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { scrollBehavior } from "./keys.ts";
 import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
 import { useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
-import { QuickPeek, type PeekState } from "./QuickPeek.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggleWork }: {
@@ -50,8 +48,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const canEdit = ctx.can("admin");
   const toggleWork = onToggleWork;
   const myWork = useMyAssignments(ctx);
-  const [peek, setPeek] = useState<PeekState>();
-  const [peekDeciding, setPeekDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
   const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
   const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
@@ -84,11 +80,8 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
   // re-renders only when what it draws changes: not on every route change or toast.
-  const latest = useRef({ ctx, ix, peek });
-  latest.current = { ctx, ix, peek };
-  useEffect(() => {
-    if (railOpen || workOpen || !active) setPeek(undefined);
-  }, [railOpen, workOpen, active]);
+  const latest = useRef({ ctx, ix });
+  latest.current = { ctx, ix };
   // Dragging on the chart runs the same rules as the record modals: refusals explain themselves, cascades preview live before drop.
   const edit = useMemo<TimelineEdit | undefined>(() => {
     if (!canEdit || !editingDates) return undefined;
@@ -208,40 +201,20 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     }, 60);
     return () => clearTimeout(t);
   }, [ctx.spot]);
-  const picked: Selection = opened ?? spot ?? peek?.sel;
+  const picked: Selection = opened ?? spot;
   // One object per selected record, so the memoised chart isn't redrawn for an equal selection.
   const selection = useMemo<Selection>(() => picked && { type: picked.type, id: picked.id }, [picked?.type, picked?.id]);
   const expandTarget: Selection = opened ?? spot;
-  // Whatever is opened in the modal or located on the chart shows its project's phases.
+  // Whatever is opened in the inspector or located on the chart shows its project's phases.
   useEffect(() => {
     if (!expandTarget) return;
     const projectId = projectOf(data, expandTarget);
     if (projectId) setExpanded((e) => (e.has(projectId) ? e : new Set([...e, projectId])));
   }, [expandTarget?.type, expandTarget?.id]);
-  const select = useCallback((s: Selection, anchor?: HTMLElement | null) => {
+  const select = useCallback((s: Selection) => {
     setSpot(undefined);
-    if (!s) { setPeek(undefined); return; }
-    if (s.type === "gallery") { latest.current.ctx.open(s); return; }
-    const activeInRoadmap = document.activeElement instanceof HTMLElement && roadmapRef.current?.contains(document.activeElement)
-      ? document.activeElement
-      : null;
-    const el = anchor ?? activeInRoadmap;
-    const r = el?.getBoundingClientRect();
-    const cur = latest.current.peek;
-    if (cur && cur.sel.type === s.type && cur.sel.id === s.id) {
-      setPeek(undefined);
-      return;
-    }
-    if (r && r.width > 0) {
-      setPeek({ sel: s, rect: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } });
-    } else {
-      latest.current.ctx.open(s);
-    }
+    latest.current.ctx.open(s);
   }, []);
-  const deciderSuggestions = useMemo(
-    () => [...new Set([...ctx.users.map((u) => u.name), ...data.gates.flatMap((g) => (g.forum?.trim() ? [g.forum.trim()] : []))])],
-    [ctx.users, data.gates]
-  );
   const toggleLocation = useCallback((id: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const toggleProject = useCallback((id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
 
@@ -273,23 +246,16 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
           <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} ariaLabel="Filter roadmap" />
-          {!canEdit && (
+          {!canEdit && myCount > 0 && (
             <span className="gp-readonly-group">
               <span className="gp-filter-sep" aria-hidden="true" />
-              {/* The member chip toggles the member's own projects right on the roadmap. */}
-              {myCount > 0 ? (
-                <Tooltip content="Filter the roadmap to your assigned projects (where you can edit the project log, spending, and milestones)" relationship="description">
-                  <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle" icon={<Person16Regular />}
-                    aria-label="Filter to my projects" checked={!!filter.mine}
-                    onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
-                    My projects ({myCount})
-                  </ToggleButton>
-                </Tooltip>
-              ) : (
-                <Tooltip content="Ask an admin to assign you to a project on its Team tab to edit work there" relationship="description">
-                  <Button appearance="subtle" size="small" disabled>Read-only</Button>
-                </Tooltip>
-              )}
+              <Tooltip content="Filter the roadmap to your assigned projects (where you can attach gate evidence, log risks/issues, and submit spend requests)" relationship="description">
+                <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle" icon={<Person16Regular />}
+                  aria-label="Filter to my projects" checked={!!filter.mine}
+                  onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
+                  My projects ({myCount})
+                </ToggleButton>
+              </Tooltip>
             </span>
           )}
           <span className="gp-spacer" />
@@ -437,34 +403,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>
-      <QuickPeek
-        ctx={ctx}
-        peek={peek}
-        expanded={expanded}
-        onToggleExpand={toggleProject}
-        onSwitch={(sel) => setPeek((p) => (p ? { ...p, sel } : undefined))}
-        onClose={() => setPeek(undefined)}
-        onRecordDecision={(plan, programme) => {
-          setPeek(undefined);
-          setPeekDeciding({ plan, programme });
-        }}
-      />
-      {peekDeciding && (
-        <DecisionDialog
-          plan={peekDeciding.plan}
-          programme={peekDeciding.programme}
-          today={today}
-          defaultBy={peekDeciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
-          suggestions={deciderSuggestions}
-          onCancel={() => setPeekDeciding(undefined)}
-          onSubmit={(out) => {
-            const g = peekDeciding.plan.gate!;
-            out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-            ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
-            setPeekDeciding(undefined);
-          }}
-        />
-      )}
     </div>
   );
 }

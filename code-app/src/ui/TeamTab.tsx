@@ -11,11 +11,8 @@ import type { Ctx } from "./ctx.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
 
 export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
-  const admin = ctx.can("admin");
-  const onTeam = teamOf(ctx.data, project.id).some((m) => isMe(m, ctx.me));
   return (
     <section className="gp-panel gp-panel-flush">
-      {!admin && !onTeam && <p className="gp-muted gp-team-note">Read-only</p>}
       <TeamMembers ctx={ctx} project={project} empty={<p className="gp-empty">No team members.</p>} />
     </section>
   );

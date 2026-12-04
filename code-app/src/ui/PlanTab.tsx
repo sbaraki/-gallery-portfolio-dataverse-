@@ -172,6 +172,7 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
+  const [milestoneShown, setMilestoneShown] = useState<Set<string>>(() => new Set());
   const rows: PhaseRow[] = useMemo(() => programme.phases.map((pl) => ({ ...pl, id: pl.phase.id })), [programme.phases]);
   const projectPhases = useMemo(() => programme.phases.map((p) => p.phase), [programme.phases]);
 
@@ -435,13 +436,19 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
                 </div>
               )
             )}
-            {(rawMilestones.length > 0 || admin) && (
+            {(rawMilestones.length > 0 || milestoneShown.has(pl.id)) ? (
               <div className="gp-plan-expanded-sec">
                 <div className="gp-plan-expanded-k">Milestones {rawMilestones.length > 0 && <span>({msDone}/{rawMilestones.length})</span>}</div>
-                <p className="gp-plan-sec-sub">Internal phase checkpoints</p>
                 <Milestones ctx={ctx} phase={ph} gate={g} list={rawMilestones} admin={admin} run={run} />
               </div>
-            )}
+            ) : admin && ph.status !== RecordStatus.Complete ? (
+              <div className="gp-plan-expanded-sec">
+                <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />}
+                  onClick={() => setMilestoneShown((prev) => new Set([...prev, pl.id]))}>
+                  Milestone
+                </Button>
+              </div>
+            ) : null}
           </div>
         )}
       </div>

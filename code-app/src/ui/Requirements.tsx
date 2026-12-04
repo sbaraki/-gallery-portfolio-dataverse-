@@ -194,7 +194,7 @@ const FORM = {
 
 /** A reference link: the document's name (opens in a new tab), and for the team a way to add, change or clear it.
  *  `label`: the requirement's roomier "Add link" button; a checklist item gets the icon alone. */
-function RefLink({ url, what, canEdit, label, onSave }: { url?: string; what: string; canEdit: boolean; label?: boolean; onSave(url: string): void }) {
+export function RefLink({ url, what, canEdit, label, onSave }: { url?: string; what: string; canEdit: boolean; label?: boolean; onSave(url: string): void }) {
   const [draft, setDraft] = useState<string>();
   if (draft !== undefined) return <LinkForm initial={draft} what={what} onSave={(u) => { onSave(u); setDraft(undefined); }} onCancel={() => setDraft(undefined)} />;
   return (

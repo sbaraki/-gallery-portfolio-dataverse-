@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, Eye16Regular, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -27,10 +27,7 @@ import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
 import { Logo } from "./Logo.tsx";
 
-export type { Role } from "./ctx.ts";
-
-/** Hide Portfolio tab & route while keeping PortfolioScreen intact for future re-enablement. */
-const SHOW_PORTFOLIO = false;
+/** Docked right-side inspector and My Work rail host; Portfolio & Roadmap stay live beside the rail. */
 
 import type { Portfolio, User } from "../domain/types.ts";
 
@@ -50,8 +47,13 @@ export function App({ source }: { source: Source }) {
   const go = useCallback((r: Route) => { routed.current = true; goRoute(r); }, [goRoute]);
   const [filter, setFilter] = useSharedFilter(store.data, route);
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
-  // security roles; it is never the boundary itself.
-  const [role, setRole] = useState<Role>("member");
+  // security roles; it is never the boundary itself. Admins can also toggle "View as member" to preview member UX.
+  const [actualRole, setActualRole] = useState<Role>("member");
+  const [previewMember, setPreviewMember] = useState(false);
+  const [sampleRole, setSampleRole] = useState<Role>();
+  const role: Role = source.kind === "sample"
+    ? (sampleRole ?? actualRole)
+    : (actualRole === "admin" && !previewMember ? "admin" : "member");
   const [accessLoaded, setAccessLoaded] = useState(false);
   const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
@@ -138,16 +140,12 @@ export function App({ source }: { source: Source }) {
     source.user().then(setUser).catch(() => undefined);
     source.users().then(setUsers).catch(() => undefined);
     source.access().then((a) => {
-      setRole(a.role); setMe(a.me); setAccessLoaded(true);
+      setActualRole(a.role); setMe(a.me); setAccessLoaded(true);
     }).catch(() => { setAccessLoaded(true); });
   }, [source]);
 
-  // Redirect hidden Portfolio route to Roadmap, and keep members out of admin-only sections once access resolves.
+  // Keep members out of admin-only sections once access resolves.
   useEffect(() => {
-    if (!SHOW_PORTFOLIO && route.view === "portfolio") {
-      go({ view: "roadmap", select: route.select, filter: route.filter });
-      return;
-    }
     if (!accessLoaded || role !== "member") return;
     if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap", select: route.select });
@@ -291,13 +289,13 @@ export function App({ source }: { source: Source }) {
     }
   }, [route, store.data, store.resolveId, go]);
 
-  const section = role === "admin" && (SHOW_PORTFOLIO || route.view !== "portfolio") ? route.view : "roadmap";
+  const section = role === "admin" ? route.view : "roadmap";
   const syncTip = store.refreshing
     ? "Refreshing…"
     : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
         .filter(Boolean)
         .join(" · ");
-  /* Clean M365-native top bar: brand mark, primary section tabs, utilities (including Settings gear). */
+  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio), utilities (including Settings gear). */
   const header = (
     <header className="gp-header">
       {/* The brand is home: the roadmap. */}
@@ -311,21 +309,30 @@ export function App({ source }: { source: Source }) {
       <TabList className="gp-nav" selectedValue={section === "settings" ? "" : section} aria-label="Sections"
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
-          if (d.value === "portfolio" && SHOW_PORTFOLIO && role === "admin") guardedGo({ view: "portfolio", filter: f });
+          if (d.value === "portfolio" && role === "admin") guardedGo({ view: "portfolio", filter: f });
           else guardedGo({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
-        {SHOW_PORTFOLIO && role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
+        {role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
       </TabList>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
           <>
             <Badge appearance="tint" color="informative" title={source.badge.title}>{source.badge.label}</Badge>
-            <ToggleButton size="small" appearance="subtle" checked={role === "member"} onClick={() => setRole(role === "admin" ? "member" : "admin")}>
+            <ToggleButton size="small" appearance="subtle" className="gp-preview-toggle" checked={role === "member"}
+              onClick={() => setSampleRole(role === "admin" ? "member" : "admin")}>
               {role === "admin" ? "Admin" : "Member"}<span className="gp-hide-xs">&nbsp;view</span>
             </ToggleButton>
           </>
-        ) : role === "admin" ? <Badge appearance="tint" color="brand" title={user}>Admin</Badge> : null}
+        ) : actualRole === "admin" ? (
+          <Tooltip content={previewMember ? "Return to Admin view" : "Preview how a Member sees the app"} relationship="description">
+            <ToggleButton size="small" appearance="subtle" className="gp-preview-toggle"
+              icon={<Eye16Regular />} checked={previewMember}
+              onClick={() => setPreviewMember((v) => !v)}>
+              {previewMember ? "Member view" : "View as member"}
+            </ToggleButton>
+          </Tooltip>
+        ) : null}
         {store.data && (
           <span className="gp-sr-only" role="status" aria-live="polite">
             {store.save.kind === "saving" || store.save.kind === "saved" ? saveText(store.save) : ""}
@@ -371,7 +378,7 @@ export function App({ source }: { source: Source }) {
   }
   if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
 
-  const roadmapActive = role !== "admin" || route.view === "roadmap" || (!SHOW_PORTFOLIO && route.view === "portfolio");
+  const roadmapActive = role !== "admin" || route.view === "roadmap";
 
   return (
     <div className="gp-app">
@@ -381,7 +388,7 @@ export function App({ source }: { source: Source }) {
         <main className="gp-body">
           <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
             railOpen={!!railRecord} workOpen={workOpen} onToggleWork={toggleWork} />
-          {SHOW_PORTFOLIO && role === "admin" && route.view === "portfolio" && (
+          {role === "admin" && route.view === "portfolio" && (
             <PortfolioScreen
               ctx={ctx}
               tab={route.tab ?? "overview"}
@@ -390,14 +397,15 @@ export function App({ source }: { source: Source }) {
           )}
           {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
         </main>
+        {railRecord ? (
+          <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
+            <OpenRecord key={`${railRecord.type}:${railRecord.id}`} ctx={ctx} open={railRecord} onClose={closeInspector}
+              onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
+          </ErrorBoundary>
+        ) : roadmapActive && workOpen ? (
+          <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
+        ) : null}
       </div>
-      {railRecord && (
-        <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
-          <OpenRecord key={`${railRecord.type}:${railRecord.id}`} ctx={ctx} open={railRecord} onClose={closeInspector}
-            onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
-        </ErrorBoundary>
-      )}
-      <MyWorkSidebar ctx={ctx} open={roadmapActive && workOpen && !railRecord} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />

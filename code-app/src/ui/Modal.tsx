@@ -1,8 +1,6 @@
 /** The app's overlay & docked inspector shells:
- *  - WorkspaceModal: spacious centered Dialog modal in two sizes:
- *    - "project" (~940px) for Project Workspace with top horizontal tabs or drilled-in sub-record
- *    - "record" (~660px) for standalone Gate, Phase, Gallery, Spending request, or RAID item
- *  - InspectorDrawer: docked right-side rail (>=1024px, no backdrop) used by MyWorkSidebar.
+ *  - InspectorDrawer: docked right-side rail (>=1024px, no backdrop) in two sizes ("project" or "compact"),
+ *    falling back to a Fluent OverlayDrawer on smaller viewports.
  *  - FormModal: action forms — supports both centered Dialog mode and `inline` mode inside the inspector
  *    (so routine edits never stack a modal on top of the inspector).
  *  - DiscardDialog: small centered alert dialog when leaving unsaved typing. */
@@ -197,7 +195,7 @@ function saveRailWidth(key: string, w: number | undefined) {
   } catch { /* ignore */ }
 }
 
-function useDesktopDock(): boolean {
+export function useDesktopDock(): boolean {
   const [dock, setDock] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
   );
@@ -395,90 +393,6 @@ export function InspectorDrawer({
         <DrawerBody className="gp-rail-body" ref={bodyRef}>{children}</DrawerBody>
         {foot && <DrawerFooter className="gp-rail-foot">{foot}</DrawerFooter>}
       </OverlayDrawer>
-      {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />}
-    </>
-  );
-}
-
-export type WorkspaceSize = "project" | "record";
-
-/** Spacious centered workspace modal for Project records ("project") and standalone records ("record").
- *  Supports Escape / backdrop dismiss guarded by unsaved drafts and optional drilled-in `onEscape` back navigation. */
-export function WorkspaceModal({
-  title, subtitle, heroEnd, crumb, tabs, size = "record",
-  onClose, onEscape, actions, foot, children, className, accent, recordKey, ariaLabel = "Workspace"
-}: {
-  title?: ReactNode;
-  subtitle?: ReactNode;
-  heroEnd?: ReactNode;
-  crumb?: ReactNode;
-  tabs?: ReactNode;
-  size?: WorkspaceSize;
-  recordKey?: string;
-  onClose(): void;
-  onEscape?: () => void;
-  actions?: ReactNode;
-  foot?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  /** Optional accent colour for the top hairline (e.g., site colour on Project workspaces). */
-  accent?: string;
-  /** Accessible dialog label. */
-  ariaLabel?: string;
-}) {
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const surfaceRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey]);
-  useEffect(() => {
-    const id = setTimeout(() => surfaceRef.current?.focus({ preventScroll: true }), 0);
-    return () => clearTimeout(id);
-  }, []);
-
-  const [leaving, setLeaving] = useState<() => void>();
-  const guard = useCallback((go: () => void) => () => {
-    if (hasDrafts() || hasFormDrafts()) setLeaving(() => go);
-    else go();
-  }, []);
-  const close = useCallback(() => { guard(onClose)(); }, [guard, onClose]);
-  const handleEscapeOrClose = useCallback(() => {
-    guard(onEscape ?? onClose)();
-  }, [guard, onEscape, onClose]);
-
-  return (
-    <>
-      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) handleEscapeOrClose(); }}>
-        <DialogSurface
-          ref={surfaceRef}
-          tabIndex={-1}
-          className={"gp-ws-surface is-" + size + (className ? " " + className : "")}
-          style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
-          aria-label={ariaLabel}
-        >
-          <header className={"gp-ws-head" + (tabs ? " has-tabs" : "")}>
-            <div className="gp-inspector-bar">
-              <div className="gp-inspector-crumb">{crumb}</div>
-              <div className="gp-modal-tools">
-                {actions}
-                <Tooltip content={onEscape ? "Close modal" : "Close (Esc)"} relationship="label">
-                  <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
-                </Tooltip>
-              </div>
-            </div>
-            {(title || subtitle || heroEnd) && (
-              <div className="gp-rail-hero">
-                <div className="gp-rail-hero-main">
-                  {title && <h2 className="gp-rail-title gp-ws-title">{title}</h2>}
-                  {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
-                </div>
-                {heroEnd && <div className="gp-rail-hero-end">{heroEnd}</div>}
-              </div>
-            )}
-            {tabs && <div className="gp-rail-tabs gp-ws-tabs">{tabs}</div>}
-          </header>
-          <div className="gp-ws-body" ref={bodyRef}>{children}</div>
-          {foot && <footer className="gp-ws-foot">{foot}</footer>}
-        </DialogSurface>
-      </Dialog>
       {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />}
     </>
   );

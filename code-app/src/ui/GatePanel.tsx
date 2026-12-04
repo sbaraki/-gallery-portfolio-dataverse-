@@ -1,7 +1,7 @@
 /** Unified Stage inspector body (Phase + closing Gate in one calm, distilled view).
  *  Compact status strip, crisp 2–3 cell metadata bar, requirements, phase milestones, and decisions trail.
  *  Routine edits swap in-place inside the docked rail; Record decision stays a single-layer centered decision dialog. */
-import { Button, Tooltip } from "@fluentui/react-components";
+import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { CommentTarget, DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
@@ -18,6 +18,7 @@ import { StageEditForm } from "./setupForms.tsx";
 
 export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
+  const [showEmptyMilestones, setShowEmptyMilestones] = useState(false);
   const found = selection.type === "gate"
     ? findPlan(programmes, (pl) => pl.gate?.id === selection.id)
     : findPlan(programmes, (pl) => pl.phase.id === selection.id);
@@ -39,7 +40,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const run = runner(ctx);
   const milestones = plan.milestones;
   const msDone = milestones.filter((m) => m.done).length;
-  const showMilestones = milestones.length > 0 || (canEdit && plan.phase.status !== RecordStatus.Complete);
+  const showMilestones = milestones.length > 0 || showEmptyMilestones;
   const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
   const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet
     ? trail[0]?.rationale?.trim() || undefined
@@ -119,18 +120,15 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       {canEdit && (
         <div className="gp-panel-foot">
-          {plan.locked ? (
-            <Tooltip content={`Locked — waits on ${gateTitle(plan.waitsOn)}`} relationship="description">
-              <Button appearance="primary" disabledFocusable onClick={(e) => e.preventDefault()}>
-                {a.open ? "Change decision" : "Record decision"}
-              </Button>
-            </Tooltip>
-          ) : (
+          {!plan.locked && (
             <Button appearance="primary" onClick={() => onDecide(plan, programme)}>
               {a.open ? "Change decision" : "Record decision"}
             </Button>
           )}
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>
+          {milestones.length === 0 && plan.phase.status !== RecordStatus.Complete && !showEmptyMilestones && (
+            <Button appearance="subtle" onClick={() => setShowEmptyMilestones(true)}>Add milestone</Button>
+          )}
         </div>
       )}
     </div>

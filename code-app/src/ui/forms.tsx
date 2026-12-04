@@ -92,9 +92,12 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
           </Dropdown>
         </Field>
       )}
+      {!item && <p className="gp-field-hint gp-raid-hint">Log risks, issues, and decisions — put planned deliverables on a gate.</p>}
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
-        <Choice label="Type" value={type} options={RAID_TYPE_LABEL} onChange={(v) => setType(v ?? RaidType.Risk)} required />
+        <Choice label="Type" value={type} options={RAID_TYPE_LABEL}
+          order={[RaidType.Risk, RaidType.Issue, RaidType.Decision, RaidType.Action]}
+          onChange={(v) => setType(v ?? RaidType.Risk)} required />
         <Choice label="Priority" value={priority} options={PRIORITY_LABEL} onChange={(v) => setPriority(v ?? Priority.Medium)} required />
         <Choice label="Status" value={status} options={RAID_STATUS_LABEL} onChange={(v) => setStatus(v ?? RaidStatus.Open)} required />
       </div>
@@ -116,12 +119,16 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
 
 /** A spending request grouped as the core ask first (Title, Total cost, Rationale), followed by Finance details
  *  (Payment method, Source of funds, Owner, Category, Vendor, Fiscal year). */
-export function ExpenseForm({ expense, projectId, today, remaining, users, me, meId, refFor, onCancel, onSave, inline }: {
-  expense?: Expense; projectId: string; today: ISODay; remaining: number; users: User[]; me?: string; meId?: string;
+export function ExpenseForm({ expense, projectId, projects, today, remaining, remainingFor, users, me, meId, refFor, onCancel, onSave, inline }: {
+  expense?: Expense; projectId: string; projects?: Project[]; today: ISODay; remaining: number;
+  remainingFor?(projectId: string): number;
+  users: User[]; me?: string; meId?: string;
   /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
-  refFor?(fiscalYear: number): string;
+  refFor?(fiscalYear: number, projectId?: string): string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; inline?: boolean;
 }) {
+  const [pickedProjectId, setPickedProjectId] = useState(() => projectId || projects?.[0]?.id || "");
+  const targetProjectId = !expense && projects?.length ? pickedProjectId : projectId;
   const [name, setName] = useState(expense?.name ?? "");
   const [amount, setAmount] = useState(expense?.amount ? String(expense.amount) : "");
   const [method, setMethod] = useState<number | undefined>(expense?.paymentMethod);
@@ -140,24 +147,35 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (expense?.name ?? "") || amount !== (expense?.amount ? String(expense.amount) : "") || method !== expense?.paymentMethod
     || io !== (expense?.sourceOfFunds ?? "") || why !== (expense?.justification ?? "") || owner !== (expense?.assignee ?? me ?? "")
-    || line !== expense?.budgetLine || vendor !== (expense?.vendor ?? "") || fy !== (expense?.fiscalYear ?? fiscalYearOf(date ?? today));
+    || line !== expense?.budgetLine || vendor !== (expense?.vendor ?? "") || fy !== (expense?.fiscalYear ?? fiscalYearOf(date ?? today))
+    || (!expense && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const ownerId = users.find((u) => u.name === owner)?.id ?? (owner === expense?.assignee ? expense?.ownerId : undefined);
-  const out = useMemo(() => saveExpense(expense, projectId, {
+  const out = useMemo(() => saveExpense(expense, targetProjectId, {
     name, amount: n, paymentMethod: method, sourceOfFunds: io, justification: why, assignee: owner, ownerId, budgetLine: line, vendor, date,
-    fiscalYear: fy, requestedById: meId, reference: expense ? undefined : refFor?.(fy)
-  }, () => tempId("exp")), [expense, projectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId, refFor]);
-  const over = n > 0 && n > remaining;
+    fiscalYear: fy, requestedById: meId, reference: expense ? undefined : refFor?.(fy, targetProjectId)
+  }, () => tempId("exp")), [expense, targetProjectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId, refFor]);
+  const projRemaining = remainingFor && targetProjectId ? remainingFor(targetProjectId) : remaining;
+  const over = n > 0 && n > projRemaining;
   // A retired category stays visible on the request that already has it; new picks come from the current list.
   const categories = line !== undefined && !BUDGET_LINE_ORDER.includes(line) ? [...BUDGET_LINE_ORDER, line] : BUDGET_LINE_ORDER;
+  const pickedProjectName = projects?.find((p) => p.id === pickedProjectId)?.name ?? "";
   return (
     <FormModal title={expense ? "Edit request" : "New request"} inline={inline} onCancel={onCancel} dirty={dirty} busy={saving}
-      actions={<Button appearance="primary" type="submit" disabled={saving}>{expense ? "Save" : "Add request"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
+      actions={<Button appearance="primary" type="submit" disabled={saving || !targetProjectId}>{expense ? "Save" : "Add request"}</Button>}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok || !targetProjectId) return; setSaving(true); setFailed(false);
         onSave(expense ? "Request saved" : "Request added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
+      {!expense && projects && projects.length > 0 && (
+        <Field label="Project" required>
+          <Dropdown value={pickedProjectName} selectedOptions={pickedProjectId ? [pickedProjectId] : []}
+            onOptionSelect={(_, d) => d.optionValue && setPickedProjectId(d.optionValue)}>
+            {projects.map((p) => <Option key={p.id} value={p.id} text={p.name}>{p.name}</Option>)}
+          </Dropdown>
+        </Field>
+      )}
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <Field label="Total cost" required
-        validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(remaining)} remaining` : undefined}>
+        validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(projRemaining)} remaining` : undefined}>
         <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
       </Field>
       <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
