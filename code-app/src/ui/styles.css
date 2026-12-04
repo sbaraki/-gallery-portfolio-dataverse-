@@ -3104,9 +3104,40 @@ button.gp-team-stat.is-btn:focus-visible { outline: 2px solid var(--colorStrokeF
   border-radius: 8px;
   border-color: var(--gp-line);
 }
-.gp-plan-card.is-sub {
-  margin-left: 14px;
+.gp-plan-group {
+  border: 1px solid var(--gp-line);
+  border-radius: 10px;
   background: var(--gp-canvas);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gp-plan-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 0;
+}
+.gp-plan-group-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gp-text);
+}
+.gp-plan-group-dates {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--gp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.gp-plan-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gp-plan-card.is-sub {
+  margin-left: 0;
+  background: var(--gp-surface);
 }
 .gp-plan-card.is-locked { opacity: 0.85; }
 .gp-plan-card.is-editing {

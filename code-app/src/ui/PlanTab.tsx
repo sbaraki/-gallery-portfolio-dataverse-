@@ -61,13 +61,13 @@ export function AssignMenu({ value, team, canAssign, what, onAssign }: {
 export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Project; programme: Programme }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
-  const toggleExpand = (id: string) => setExpanded((prev) => {
+  const toggleExpand = (id: string) => setCollapsed((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
@@ -136,7 +136,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         )}
         {phases.length > 0 && (
           <PhaseList ctx={ctx} programme={programme} admin={admin} run={run}
-            expanded={expanded} onToggleExpand={toggleExpand}
+            collapsed={collapsed} onToggleExpand={toggleExpand}
             onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
         )}
@@ -154,9 +154,9 @@ type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
 /** Stacked phase cards for the project workspace: read-only headers expand/collapse checklists, while explicit Edit opens an inline form. */
-function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEditGate, onRemove, onAddGate }: {
+function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEditGate, onRemove, onAddGate }: {
   ctx: Ctx; programme: Programme; admin: boolean; run: Run;
-  expanded: Set<string>; onToggleExpand(id: string): void;
+  collapsed: Set<string>; onToggleExpand(id: string): void;
   onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void;
 }) {
   const { data } = ctx;
@@ -226,7 +226,7 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
     const a = pl.assessment;
     const hue = phaseHue(pl);
     const editing = grid.edit?.row?.id === pl.id;
-    const isExp = expanded.has(pl.id);
+    const isExp = !collapsed.has(pl.id);
     const ms = pl.milestones;
     const msDone = ms.filter((m) => m.done).length;
     const criteria = g ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === g.id)) : [];
@@ -407,9 +407,45 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
     );
   };
 
+  const renderGrouped = (list: PhaseRow[]) => {
+    const out: ReturnType<typeof renderCard>[] = [];
+    let i = 0;
+    while (i < list.length) {
+      const parent = subPhaseOf(list[i].phase, projectPhases);
+      if (!parent) {
+        out.push(renderCard(list[i]));
+        i++;
+        continue;
+      }
+      const group: PhaseRow[] = [];
+      while (i < list.length && subPhaseOf(list[i].phase, projectPhases) === parent) {
+        group.push(list[i]);
+        i++;
+      }
+      const firstStart = group.map((r) => r.phase.start).filter(Boolean).sort()[0];
+      const lastEnd = group.map((r) => r.phase.end).filter(Boolean).sort().at(-1);
+      const groupHue = phaseHue(group[0]);
+      out.push(
+        <div key={`group-${parent}-${group[0].id}`} className="gp-plan-group">
+          <div className="gp-plan-group-head">
+            <span className={"gp-plan-dot " + groupHue} aria-hidden="true" />
+            <span className="gp-plan-group-name">{parent}</span>
+            {firstStart && lastEnd && (
+              <span className="gp-plan-group-dates">{fmtRange(firstStart, lastEnd)}</span>
+            )}
+          </div>
+          <div className="gp-plan-group-items">
+            {group.map(renderCard)}
+          </div>
+        </div>
+      );
+    }
+    return out;
+  };
+
   return (
     <div className="gp-plan-list" role="list" aria-label="Project phases">
-      {beforeRows.map(renderCard)}
+      {renderGrouped(beforeRows)}
       {pr.opening && (
         <div className="gp-plan-runcard" role="listitem">
           <span className="gp-plan-runlabel">
@@ -424,7 +460,7 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
           <span className="gp-pill is-run">{permanent ? "Permanent" : "Exhibition run"}</span>
         </div>
       )}
-      {afterRows.map(renderCard)}
+      {renderGrouped(afterRows)}
     </div>
   );
 }
