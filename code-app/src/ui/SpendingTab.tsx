@@ -21,7 +21,7 @@ import { eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, approveEo, returnO
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { ExpenseGrid } from "./ExpenseGrid.tsx";
-import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -173,32 +173,29 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                 : st === "witheo" ? (stale ? `Waiting ${waitingDays(e, ctx.today)}d` : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : "Awaiting EO")
                 : e.decisionDate ? fmtDay(e.decisionDate, true) : undefined;
               const metaParts = [cat, e.vendor, e.assignee, dateNote, n ? plural(n, "expense") : undefined].filter(Boolean);
+              const rowLabel = [`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
+                st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
+                stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ");
               return (
                 <li key={e.id} className={"gp-sb-spend-item" + (isExp ? " is-expanded" : "")}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    className={"gp-sb-row gp-sb-spend-row is-" + st + (e.id === openReqId || isExp ? " is-selected" : "")}
-                    onClick={onRowClick}
-                    onKeyDown={rowActivate(onRowClick)}
-                    aria-label={[`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
-                      st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
-                      stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}
-                  >
+                  <div className={"gp-sb-row gp-sb-spend-row is-" + st + (e.id === openReqId || isExp ? " is-selected" : "")}>
                     <div className="gp-sb-main">
                       <div className="gp-sb-top">
-                        {canExpand && (
-                          <button type="button" className="gp-expand-btn" aria-expanded={isExp}
-                            aria-label={`${isExp ? "Collapse" : "Expand"} expenses for ${e.name}`}
-                            onClick={(ev) => { ev.stopPropagation(); toggleExpand(e.id); }}
-                            onKeyDown={(ev) => ev.stopPropagation()}>
-                            {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                          </button>
-                        )}
-                        <span className="gp-sb-title">
-                          {e.name}
-                          <CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.SpendingRequest).get(e.id) ?? 0} />
+                        <span className="gp-expand-slot">
+                          {canExpand ? (
+                            <button type="button" className="gp-expand-btn" aria-expanded={isExp}
+                              aria-label={`${isExp ? "Collapse" : "Expand"} expenses for ${e.name}`}
+                              onClick={() => toggleExpand(e.id)}>
+                              {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+                            </button>
+                          ) : null}
                         </span>
+                        <button type="button" className="gp-sb-rowbtn" onClick={onRowClick} aria-label={rowLabel}>
+                          <span className="gp-sb-title">
+                            {e.name}
+                            <CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.SpendingRequest).get(e.id) ?? 0} />
+                          </span>
+                        </button>
                         <span className="gp-sb-end">
                           <span className="gp-sb-amount gp-num">{money(e.amount ?? 0, true)}</span>
                           <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
@@ -222,7 +219,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
                             </div>
                           )}
                         </div>
-                        <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()}>
+                        <span className="gp-queue-acts">
                           {act && (
                             <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
                           )}

@@ -315,7 +315,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                       </TableCell>
                       <TableCell className="gp-col-dates">
                         <span className="gp-nowrap">{ph.start || ph.end ? fmtRange(ph.start, ph.end) : <span className="gp-muted">—</span>}</span>
-                        {ph.start && ph.end && <span className="gp-cell-sub gp-num">{daysText(ph.start, ph.end)}</span>}
+                        {ph.start && ph.end && <span className="gp-cell-sub">{daysText(ph.start, ph.end)}</span>}
                       </TableCell>
                       <TableCell className="gp-col-s">
                         <span className={"gp-pill " + (ph.status === RecordStatus.AtRisk ? "is-warn" : ph.status === RecordStatus.Complete ? "is-ok" : "is-neutral")}>
@@ -395,7 +395,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                     </TableCell>
                     <TableCell className="gp-col-dates">
                       <span className="gp-nowrap">{!permanent && pr.closing ? fmtRange(pr.opening, pr.closing) : fmtDay(pr.opening, true)}</span>
-                      {!permanent && pr.closing && <span className="gp-cell-sub gp-num">{daysText(pr.opening, pr.closing)}</span>}
+                      {!permanent && pr.closing && <span className="gp-cell-sub">{daysText(pr.opening, pr.closing)}</span>}
                     </TableCell>
                     <TableCell><span className="gp-pill is-run">{permanent ? "Permanent" : "Exhibition run"}</span></TableCell>
                     <TableCell colSpan={2} />

@@ -19,7 +19,7 @@ import { filterPortfolio, galleryCollisions } from "../domain/roadmap.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, ISODay, Project, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, EssenceLine, FindBox, MeterKey, PanelTitle, SaveErrorBar, ShowAll, money, rowActivate, useShowAll } from "./bits.tsx";
+import { BudgetMeter, EssenceLine, FindBox, MeterKey, PanelTitle, SaveErrorBar, ShowAll, money, useShowAll } from "./bits.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
@@ -606,32 +606,32 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
             const alert = isRaidAlert(r, today);
             const overdue = isOverdueRaid(r, today);
             const openDetail = () => ctx.open({ type: "raid", id: r.id });
+            const label = `${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`;
             return (
               <li
                 key={r.id}
                 ref={(el) => { itemRefs.current[i] = el; }}
-                tabIndex={0}
+                tabIndex={-1}
                 className={"gp-sb-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
                   + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
-                onClick={openDetail}
-                onKeyDown={rowActivate(openDetail)}
-                aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}
               >
                 <div className="gp-sb-main">
                   <div className="gp-sb-top">
                     <span className={"gp-pill " + (!open ? "is-neutral" : r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
                       {RAID_TYPE_LABEL[r.type ?? 100000000]}
                     </span>
-                    <span className="gp-sb-title">
-                      {r.name}
-                      <CommentCountBadge count={cmtCounts.get(r.id) ?? 0} />
-                    </span>
+                    <button type="button" className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
+                      <span className="gp-sb-title">
+                        {r.name}
+                        <CommentCountBadge count={cmtCounts.get(r.id) ?? 0} />
+                      </span>
+                    </button>
                     <span className="gp-sb-end">
                       <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
                         {PRIORITY_LABEL[r.priority ?? 0] ?? "—"}
                       </span>
                       {isAdmin && (
-                        <span className="gp-sb-hoveracts" onClick={(ev) => ev.stopPropagation()}>
+                        <span className="gp-sb-hoveracts">
                           <Tooltip content={`Delete ${r.name}`} relationship="label">
                             <Button size="small" appearance="subtle" icon={<Delete16Regular />}
                               aria-label={`Delete ${r.name}`} onClick={() => setRemoving(r)} />
