@@ -75,9 +75,10 @@ async function main() {
     const sidebar = page.getByRole("complementary", { name: "Inspector" });
     await sidebar.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the docked Project Sidebar");
-    for (const tab of ["Overview", "Schedule", "Spending", "Log & Team"]) {
+    for (const tab of ["Overview", "Schedule", "Spending", "Log"]) {
       check(await sidebar.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `project sidebar: ${tab} tab`);
     }
+    check((await sidebar.getByRole("tab", { name: /Team/ }).count()) === 0, "project sidebar omits Team tab (Portfolio only)");
     const nextGateCard = sidebar.getByRole("region", { name: "Next gate" });
     await nextGateCard.waitFor({ state: "visible", timeout: 10000 });
     check(await nextGateCard.isVisible(), "Overview shows executive Next gate card");
@@ -109,11 +110,11 @@ async function main() {
     await dlg.getByRole("button", { name: "Cancel" }).click();
     await confirmApprove.waitFor({ state: "hidden", timeout: 5000 });
 
-    // Log & Team tab
-    await sidebar.getByRole("tab", { name: /^Log & Team/ }).click();
-    await sidebar.getByRole("heading", { name: "Project log" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await sidebar.getByRole("heading", { name: "Project log" }).isVisible(), "Log & Team tab shows Project log");
-    check(await sidebar.getByRole("heading", { name: "Project team" }).isVisible(), "Log & Team tab shows Project team");
+    // Log tab (Team lives in Portfolio only)
+    await sidebar.getByRole("tab", { name: /^Log/ }).click();
+    await sidebar.getByRole("list", { name: "Project log" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await sidebar.getByRole("list", { name: "Project log" }).isVisible(), "Log tab shows Project log");
+    check((await sidebar.getByRole("heading", { name: "Project team" }).count()) === 0, "Log tab omits Project team");
     await sidebar.getByRole("button", { name: "Close", exact: true }).click();
     await sidebar.waitFor({ state: "hidden", timeout: 5000 });
 

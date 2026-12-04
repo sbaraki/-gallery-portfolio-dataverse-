@@ -266,7 +266,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                                     <Button key={a.key} size="small"
                                       appearance={a.key === "return" ? "subtle" : "secondary"}
                                       onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
-                                      {a.key === "draft" ? "Draft EO" : a.label}
+                                      {a.label}
                                     </Button>
                                   ))}
                                 </div>

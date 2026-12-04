@@ -1,7 +1,7 @@
 /** Single docked right-rail Inspector host for Roadmap & Portfolio records:
- *  - Project Sidebar (Overview | Schedule | Spending | Log & Team via top horizontal tabs)
+ *  - Project Sidebar (Overview | Schedule | Spending | Log via top horizontal tabs)
  *    with in-place sub-record drill-in (Gate, Phase, Spending request, RAID item)
- *  - Compact Inspector rail for standalone records (Gate, Phase, Gallery, Spending request, RAID item) */
+ *  - Standalone records (Gate, Phase, Gallery, Spending request, RAID item) at the same fixed width */
 import { Button, Tooltip } from "@fluentui/react-components";
 import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -11,6 +11,7 @@ import { isAwaiting, nextReference, projectView, spentOf } from "../domain/proje
 import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
+import { shortName } from "./DecisionsStrip.tsx";
 import { saveText, type ChartSpotType, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
@@ -25,9 +26,9 @@ export type RailRecord = Open;
 const TAB_LABEL: Record<ProjectTab, string> = {
   overview: "Overview",
   plan: "Schedule",
-  raid: "Log & Team",
+  raid: "Log",
   spending: "Spending",
-  team: "Log & Team"
+  team: "Overview"
 };
 
 export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, onReturnMyWork }: {
@@ -90,7 +91,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   );
 
   const rawTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
-  const activeTab: "overview" | "plan" | "spending" | "raid" = rawTab === "team" ? "raid" : rawTab;
+  const activeTab: "overview" | "plan" | "spending" | "raid" = rawTab === "team" ? "overview" : rawTab;
   const inProjectTop = open.type === "project" && !open.inspect && !editingProject && !deciding && !reqDeciding && !expEdit && !lineEdit && !leaving;
   useEffect(() => {
     if (!inProjectTop || open.type !== "project") return;
@@ -296,23 +297,27 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       );
     }
 
-    // 1a) Project top-level tabs inside the wide Project WorkspaceModal
+    // 1a) Project top-level tabs inside the Project Sidebar
+    const galLabel = gallery ? shortName(gallery.name) : undefined;
     const crumb = (
       <>
-        {fromMyWork && onReturnMyWork && (
+        {fromMyWork && onReturnMyWork ? (
           <>
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
               <ArrowLeft16Regular aria-hidden="true" /> My Work
             </button>
-            <span className="gp-crumb-sep" aria-hidden="true">·</span>
+            {galLabel && <span className="gp-crumb-sep" aria-hidden="true">·</span>}
+          </>
+        ) : (
+          <>
+            {site?.color && <span className="gp-dot" style={{ background: site.color }} aria-hidden="true" />}
+            {site && <span>{site.name}</span>}
+            {site && galLabel && <span className="gp-crumb-sep" aria-hidden="true">›</span>}
           </>
         )}
-        {site?.color && <span className="gp-dot" style={{ background: site.color }} aria-hidden="true" />}
-        {site && <span>{site.name}</span>}
-        {site && gallery && <span className="gp-crumb-sep" aria-hidden="true">›</span>}
-        {gallery && (
+        {gallery && galLabel && (
           <button type="button" className="gp-crumb-btn" onClick={() => guardNav(() => ctx.open({ type: "gallery", id: gallery.id }))}>
-            {gallery.name}
+            {galLabel}
           </button>
         )}
       </>
@@ -433,7 +438,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           <span className="gp-crumb-sep" aria-hidden="true">›</span>
           {activeSub.type === "raid" ? (
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "raid" }))}>
-              Log &amp; Team
+              Log
             </button>
           ) : activeSub.type === "request" ? (
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "spending" }))}>

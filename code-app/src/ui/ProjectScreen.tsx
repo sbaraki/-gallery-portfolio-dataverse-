@@ -1,10 +1,10 @@
-/** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log & Team — rendered inside the
- *  docked Project Sidebar (620–720px default) on clean hairline-separated surfaces so the Roadmap stays live. */
+/** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
+ *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
 import { Button, Link, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CommentTarget, CRITERION_LABEL, CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
+  CommentTarget, CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
   ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus
 } from "../domain/choices.ts";
 import { commentCounts } from "../domain/comments.ts";
@@ -31,9 +31,8 @@ import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab, runner } from "./PlanTab.tsx";
-import { myName, RefLink, reqPill } from "./Requirements.tsx";
+import { myName, RefLink } from "./Requirements.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
-import { TeamTab } from "./TeamTab.tsx";
 import { phaseHue } from "./Timeline.tsx";
 import { ConfirmDialog, ProjectDetailsForm } from "./setupForms.tsx";
 
@@ -80,7 +79,7 @@ const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "plan", label: "Schedule" },
   { value: "spending", label: "Spending" },
-  { value: "raid", label: "Log & Team" }
+  { value: "raid", label: "Log" }
 ];
 
 /** Top horizontal tab bar inside the Project Sidebar header. */
@@ -89,7 +88,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
   counts: ProjectTabCounts;
   onSelect(t: ProjectTab): void;
 }) {
-  const selectedTab: ProjectTab = tab === "team" ? "raid" : tab;
+  const selectedTab: ProjectTab = tab === "team" ? "overview" : tab;
   const badgeFor = (v: ProjectTab): { count: number; tone: "bad" | "due" | "muted" } | undefined => {
     if (v === "raid" && counts.openRaid > 0) {
       return { count: counts.openRaid, tone: counts.raidAlerts > 0 ? "bad" : "muted" };
@@ -144,7 +143,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
   const [spendSearch, setSpendSearch] = useState("");
   const [spendYear, setSpendYear] = useState<number>();
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
-  const activeTab: "overview" | "plan" | "spending" | "raid" = tab === "team" ? "raid" : tab;
+  const activeTab: "overview" | "plan" | "spending" | "raid" = tab === "team" ? "overview" : tab;
 
   useEffect(() => {
     setRaidEdit(undefined);
@@ -178,18 +177,9 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
         )}
         {activeTab === "raid" && (
           <>
-            <h2 className="gp-sr-only">Log &amp; Team</h2>
-            <div className="gp-logteam-stack">
-              <div className="gp-logteam-col">
-                <h3 className="gp-logteam-heading">Project log</h3>
-                <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
-                  search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
-              </div>
-              <div className="gp-logteam-col">
-                <h3 className="gp-logteam-heading">Project team</h3>
-                <TeamTab ctx={ctx} project={project} />
-              </div>
-            </div>
+            <h2 className="gp-sr-only">Project log</h2>
+            <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
+              search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
           </>
         )}
       </div>
@@ -313,11 +303,13 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
                   const act = requirementActions(curGate, r, checks, { admin: canApprove, member: isMember });
                   return (
                     <li key={r.id} className="gp-ov-req">
-                      <span className={"gp-pill " + reqPill(status)}>{CRITERION_LABEL[status]}</span>
                       <div className="gp-ov-req-main">
-                        <span className="gp-ov-req-name">{r.name}</span>
-                        <span className="gp-ov-req-sub">
-                          {r.assignee && <span>{r.assignee}</span>}
+                        <span className="gp-ov-req-name">
+                          {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
+                          {r.name}
+                          {r.assignee && <span className="gp-ov-req-who"> · {r.assignee}</span>}
+                        </span>
+                        <span className="gp-ov-req-acts">
                           <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
                             onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(curGate, r, url), "member")} />
                           {act.mark && status !== CriterionStatus.Met && (
@@ -375,7 +367,7 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
               return (
                 <li key={`rc:${c.a.id}:${c.b.id}`}>
                   <button type="button" className="gp-attn-row" onClick={() => ctx.open({ type: "project", id: other.id })}>
-                    <span className="gp-pill is-warn">Gallery conflict</span>
+                    <span className="gp-attn-kind is-warn">Conflict</span>
                     <span className="gp-attn-name">{other.name}</span>
                     <span className="gp-muted">{fmtRange(c.start, c.end)} ({c.days}d)</span>
                     <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
@@ -385,15 +377,15 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
             })}
             {view.late && (
               <li className="gp-attn-static">
-                <span className="gp-pill is-bad">Late</span>
-                <span>Past its end date ({fmtDay(programme.end ?? view.project.end)})</span>
+                <span className="gp-attn-kind is-bad">Late</span>
+                <span>Past end date ({fmtDay(programme.end ?? view.project.end, true)})</span>
               </li>
             )}
             {openConditions.map((pl) => (
               <li key={"cond:" + pl.gate!.id}>
                 <button type="button" className={"gp-attn-row" + (activeInsp?.type === "gate" && activeInsp.id === pl.gate!.id ? " is-selected" : "")}
                   onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
-                  <span className="gp-pill is-warn">Open condition</span>
+                  <span className="gp-attn-kind is-warn">Condition</span>
                   <span className="gp-attn-name">{gateName(pl.gate!)}</span>
                   <span className="gp-muted">{pl.assessment!.blockers.length} open</span>
                   <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
@@ -404,7 +396,7 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
               <li key={r.id}>
                 <button type="button" className={"gp-attn-row" + (activeInsp?.type === "raid" && activeInsp.id === r.id ? " is-selected" : "")}
                   onClick={() => ctx.open({ type: "raid", id: r.id })}>
-                  <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
+                  <span className={"gp-attn-kind " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
                   <span className="gp-attn-name">{r.name}</span>
                   <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0]}</span>
                   <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
@@ -415,7 +407,7 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
               <li key={e.id}>
                 <button type="button" className={"gp-attn-row" + (activeInsp?.type === "request" && activeInsp.id === e.id ? " is-selected" : "")}
                   onClick={() => ctx.open({ type: "request", id: e.id })}>
-                  <span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
+                  <span className="gp-attn-kind">{STAGE_LABEL[stageOf(e)]}</span>
                   <span className="gp-attn-name">{e.name}</span>
                   <span className="gp-muted gp-num">{money(e.amount ?? 0)}</span>
                   <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
@@ -441,16 +433,14 @@ function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
           {b.budget > 0 ? (
             <>
               <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-              <dl className="gp-meta-grid gp-meta-grid-3">
-                <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
+              <dl className="gp-ov-figs">
                 <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
+                <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
+                {b.inApproval > 0 && <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>}
                 <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
               </dl>
-              {(b.spent > 0 || b.inApproval > 0) && (
-                <p className="gp-ov-budget-meta">{money(b.spent)} spent · {money(b.inApproval)} pending</p>
-              )}
             </>
-          ) : <p className="gp-muted">No budget.</p>}
+          ) : <p className="gp-muted gp-small">No budget recorded.</p>}
         </section>
       )}
 
@@ -799,9 +789,9 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                       </span>
                     </button>
                     <span className="gp-sb-end">
-                      {overdue && <span className="gp-pill is-bad">Overdue</span>}
+                      {overdue && <span className="gp-cell-bad gp-small">Overdue</span>}
                       {r.priority === Priority.High ? (
-                        <span className="gp-pill is-bad">{PRIORITY_LABEL[r.priority]}</span>
+                        <span className="gp-cell-bad gp-small">{PRIORITY_LABEL[r.priority]}</span>
                       ) : (
                         <span className="gp-muted gp-small">{PRIORITY_LABEL[r.priority ?? 0] ?? "—"}</span>
                       )}

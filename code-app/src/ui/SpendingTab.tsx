@@ -129,10 +129,10 @@ export function SpendingTab({
       <section className="gp-sec gp-sb-budget">
         <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
         {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}
-        <dl className="gp-meta-grid gp-meta-grid-5">
+        <dl className="gp-ov-figs">
           <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
           <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-          <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>
+          {b.inApproval > 0 && <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>}
           <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}{b.unspentCommitted < 0 && (
             <em className="gp-figs-note is-bad"> +{money(-b.unspentCommitted)}</em>
           )}</dd></div>
@@ -186,7 +186,7 @@ export function SpendingTab({
               }} />
             </Tooltip>
           )}
-          <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")} disabled={!isMember}>New request</Button>
+          {isMember && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")}>New request</Button>}
         </div>
 
         {shown.length > 0 ? (

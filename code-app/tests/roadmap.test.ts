@@ -234,10 +234,35 @@ test("sort: within a gallery, opening follows the public date; a project without
     ],
     phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
   } as never);
-  const ids = (sort?: "timeline" | "opening") => buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
+  const ids = (sort?: "timeline" | "opening" | "gate" | "risk" | "name") => buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
     .rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
   assert.deepEqual(ids(), ["early", "late", "undated"], "default (opening): by public date, the undated project last");
   assert.deepEqual(ids("timeline"), ["late", "undated", "early"], "timeline: by planned start");
+  assert.deepEqual(ids("name"), ["undated", "late", "early"], "name: alphabetical by project name");
+});
+
+test("sort: next gate and at-risk-first order projects by urgency", () => {
+  const pf = normalizePortfolio({
+    locations: [{ id: "L", name: "Main" }],
+    galleries: [{ id: "G", name: "Gallery", locationId: "L" }],
+    projects: [
+      { id: "safe", name: "Alpha safe", galleryId: "G", type: ProjectType.Traveller, start: "2026-01-01", opening: "2026-06-01" },
+      { id: "late", name: "Zeta at risk", galleryId: "G", type: ProjectType.Traveller, start: "2026-01-01", opening: "2026-08-01" }
+    ],
+    phases: [
+      { id: "p-safe", projectId: "safe", name: "Content", start: "2026-01-01", end: "2026-05-01" },
+      { id: "p-late", projectId: "late", name: "Content", start: "2026-01-01", end: "2026-09-01" }
+    ],
+    gates: [
+      { id: "g-safe", projectId: "safe", phaseId: "p-safe", name: "G1", due: "2026-05-01" },
+      { id: "g-late", projectId: "late", name: "G1", due: "2026-03-01" }
+    ],
+    gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
+  } as never);
+  const ids = (sort: "gate" | "risk") => buildModel(pf, { today: "2026-04-01", zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
+    .rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
+  assert.deepEqual(ids("gate"), ["late", "safe"], "gate: soonest open gate first");
+  assert.deepEqual(ids("risk"), ["late", "safe"], "risk: at-risk project first");
 });
 
 test("sort: Royal Alberta Museum is always first, with Feature Gallery always first under it", () => {

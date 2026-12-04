@@ -306,10 +306,13 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               <PopoverSurface className="gp-viewpop" aria-label="Roadmap view options">
                 <div className="gp-viewpop-sec">
                   <div className="gp-viewpop-label">Sort projects</div>
-                  <div className="gp-seg gp-viewpop-seg" role="group" aria-label="Sort projects by">
-                    <button type="button" className="gp-seg-btn" aria-pressed={sortOrder === "opening"} onClick={() => changeSort("opening")}>Opening date</button>
-                    <button type="button" className="gp-seg-btn" aria-pressed={sortOrder === "timeline"} onClick={() => changeSort("timeline")}>Timeline</button>
-                  </div>
+                  <Dropdown size="small" className="gp-viewpop-select" aria-label="Sort projects by"
+                    value={SORT_LABEL[sortOrder]} selectedOptions={[sortOrder]}
+                    onOptionSelect={(_, d) => d.optionValue && changeSort(d.optionValue as SortOrder)}>
+                    {SORTS.map((s) => (
+                      <Option key={s} value={s}>{SORT_LABEL[s]}</Option>
+                    ))}
+                  </Dropdown>
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
                   <label className="gp-viewpop-row">
@@ -459,10 +462,22 @@ function rememberKeyDates(show: boolean) {
 }
 
 /* The projects' order inside their galleries, remembered per browser once the viewer chooses; Opening date is the default. */
+const SORTS: SortOrder[] = ["opening", "timeline", "gate", "risk", "name"];
+const SORT_LABEL: Record<SortOrder, string> = {
+  opening: "Opening date",
+  timeline: "Start date",
+  gate: "Next gate",
+  risk: "At risk first",
+  name: "Name (A\u2013Z)"
+};
 const SORT_ORDER_KEY = "gp.roadmapSort";
 function initialSort(): SortOrder {
-  try { return localStorage.getItem(SORT_ORDER_KEY) === "timeline" ? "timeline" : "opening"; } catch { return "opening"; }
+  try {
+    const v = localStorage.getItem(SORT_ORDER_KEY) as SortOrder | null;
+    if (v && SORTS.includes(v)) return v;
+  } catch { /* storage off */ }
+  return "opening";
 }
 function rememberSort(sort: SortOrder) {
-  try { if (sort === "timeline") localStorage.setItem(SORT_ORDER_KEY, sort); else localStorage.removeItem(SORT_ORDER_KEY); } catch { /* not remembered */ }
+  try { if (sort !== "opening") localStorage.setItem(SORT_ORDER_KEY, sort); else localStorage.removeItem(SORT_ORDER_KEY); } catch { /* not remembered */ }
 }

@@ -346,14 +346,18 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
               </button>
               <div className="gp-plan-card-headend">
                 {pl.locked && (
-                  <span className="gp-pill is-neutral gp-plan-badge" title={pl.waitsOn ? `Waits on ${gateName(pl.waitsOn)}` : "Locked"}>
+                  <span className="gp-plan-stat" title={pl.waitsOn ? `Waits on ${gateName(pl.waitsOn)}` : "Locked"}>
                     <LockClosed16Regular aria-hidden="true" /> Locked
                   </span>
                 )}
-                {pl.fastTracked && <span className="gp-pill is-info gp-plan-badge">Fast-track</span>}
-                <span className={"gp-pill " + (ph.status === RecordStatus.AtRisk ? "is-warn" : ph.status === RecordStatus.Complete ? "is-ok" : "is-neutral")}>
-                  {RECORD_STATUS_LABEL[ph.status ?? 0] ?? "Not started"}
-                </span>
+                {pl.fastTracked && <span className="gp-plan-stat is-info">Fast-track</span>}
+                {ph.status === RecordStatus.AtRisk ? (
+                  <span className="gp-pill is-warn">{RECORD_STATUS_LABEL[ph.status]}</span>
+                ) : (
+                  <span className={"gp-plan-stat" + (ph.status === RecordStatus.Complete ? " is-ok" : "")}>
+                    {RECORD_STATUS_LABEL[ph.status ?? 0] ?? "Not started"}
+                  </span>
+                )}
                 {admin && (
                   <Tooltip content={`Edit ${ph.name}`} relationship="label">
                     <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${ph.name}`} onClick={() => grid.open(pl)} />
