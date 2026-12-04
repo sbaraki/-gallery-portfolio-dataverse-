@@ -15,7 +15,6 @@ import { saveText, type ApplyOptions, type ChartSpotType, type Ctx, type Need, t
 import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
-import { TeamScreen } from "./TeamScreen.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
 import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
@@ -144,10 +143,10 @@ export function App({ source }: { source: Source }) {
     }).catch(() => { setAccessLoaded(true); });
   }, [source]);
 
-  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Team, Settings) once access resolves.
+  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings) once access resolves.
   useEffect(() => {
     if (!accessLoaded || role !== "member") return;
-    if (route.view === "portfolio" || route.view === "team") go({ view: "roadmap", select: route.select, filter: route.filter });
+    if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap", select: route.select });
   }, [accessLoaded, role, route, go]);
 
@@ -295,7 +294,7 @@ export function App({ source }: { source: Source }) {
     : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
         .filter(Boolean)
         .join(" · ");
-  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Team | Settings), utilities. */
+  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Settings), utilities. */
   const header = (
     <header className="gp-header">
       {/* The brand is home: the roadmap. */}
@@ -310,13 +309,11 @@ export function App({ source }: { source: Source }) {
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
           if (d.value === "portfolio" && role === "admin") guardedGo({ view: "portfolio", filter: f });
-          else if (d.value === "team" && role === "admin") guardedGo({ view: "team", filter: f });
           else if (d.value === "settings" && role === "admin") guardedGo({ view: "settings" });
           else guardedGo({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
         {role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
-        {role === "admin" && <Tab value="team">Team</Tab>}
         {role === "admin" && <Tab value="settings">Settings</Tab>}
       </TabList>
       <div className="gp-header-end">
@@ -372,10 +369,9 @@ export function App({ source }: { source: Source }) {
             <PortfolioScreen
               ctx={ctx}
               tab={route.tab ?? "overview"}
-              onTabChange={(tab) => guardedGo({ view: "portfolio", ...(tab === "log" ? { tab } : {}), filter: isFiltered(filter) ? filter : undefined })}
+              onTabChange={(tab) => guardedGo({ view: "portfolio", ...(tab !== "overview" ? { tab } : {}), filter: isFiltered(filter) ? filter : undefined })}
             />
           )}
-          {role === "admin" && route.view === "team" && <TeamScreen ctx={ctx} />}
           {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
         </main>
         {railRecord ? (

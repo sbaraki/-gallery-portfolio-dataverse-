@@ -2372,6 +2372,39 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-pill-btn:hover { filter: brightness(0.95); }
 .gp-pill-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 .gp-proj-alertpill { font-size: 11px; padding: 0 6px; margin-left: 2px; }
+.gp-port-nextopen {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--gp-run) 10%, var(--gp-surface));
+  border: 1px solid color-mix(in srgb, var(--gp-run) 34%, transparent);
+  font-size: 12px; color: var(--gp-text);
+  transition: background-color 120ms, border-color 120ms;
+}
+.gp-port-nextopen:hover { background: color-mix(in srgb, var(--gp-run) 16%, var(--gp-surface)); }
+.gp-port-nextopen:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
+.gp-port-nextopen-k { font-size: 11px; font-weight: 600; color: var(--gp-run-strong); text-transform: uppercase; letter-spacing: 0.04em; }
+.gp-port-nextopen-date { font-weight: 700; color: var(--gp-run-strong); font-variant-numeric: tabular-nums; }
+.gp-port-nextopen-name { font-weight: 500; color: var(--gp-text); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-port-nextopen-rel { color: var(--gp-text2); font-variant-numeric: tabular-nums; }
+.gp-col-team { width: 190px; }
+.gp-proj-teambtn {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 2px 4px; margin: -2px -4px; border-radius: 4px;
+  transition: background-color 120ms;
+}
+.gp-proj-teambtn:hover { background: var(--gp-hover); }
+.gp-proj-teambtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-proj-teambtn:hover .gp-cell-main { color: var(--colorBrandForegroundLink); }
+.gp-kpis.gp-kpis-4 { grid-template-columns: 1.35fr 1.05fr 0.9fr 0.95fr; }
+@media (max-width: 1100px) {
+  .gp-kpis.gp-kpis-4 { grid-template-columns: repeat(2, 1fr); }
+  .gp-kpis.gp-kpis-4 .gp-kpi-money { grid-column: auto; }
+}
+@media (max-width: 640px) {
+  .gp-kpis.gp-kpis-4 { grid-template-columns: 1fr; }
+}
 
 /* Explicit Portfolio scope indicators, standardized expand chevrons, and unified PlanTab expandable rows. */
 .gp-scope-banner {

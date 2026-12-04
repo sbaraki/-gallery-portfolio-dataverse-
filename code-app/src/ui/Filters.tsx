@@ -141,7 +141,7 @@ export function useWide(min = 900) {
 
 /** The shell's filter state: from the link first, else this browser's last one; the link follows it. */
 export function useSharedFilter(data: Portfolio | undefined, route: Route): [RoadmapFilter, (f: RoadmapFilter) => void] {
-  const routeFilter = route.view === "roadmap" || route.view === "team" ? route.filter : undefined;
+  const routeFilter = route.view === "roadmap" || route.view === "portfolio" ? route.filter : undefined;
   const [raw, setRaw] = useState<RoadmapFilter>(() => routeFilter ?? initialFilter());
   const filter = useMemo(() => (data ? cleanFilter(data, raw) : raw), [data, raw]);
   const setFilter = useCallback((f: RoadmapFilter) => {
@@ -156,7 +156,7 @@ export function useSharedFilter(data: Portfolio | undefined, route: Route): [Roa
   }, [routeFilter]);
   // The link follows the filter on the screens that use it, without adding history entries or re-running the route.
   useEffect(() => {
-    if (route.view !== "roadmap" && route.view !== "team") return;
+    if (route.view !== "roadmap" && route.view !== "portfolio") return;
     const h = formatRoute({ ...route, filter: isFiltered(filter) ? filter : undefined });
     if (location.hash !== h && (location.hash || h !== "#/")) history.replaceState(history.state, "", h);
   }, [filter, route]);

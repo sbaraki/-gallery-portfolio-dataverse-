@@ -1,5 +1,5 @@
-/** Team: who is assigned to each active exhibition, their museum role, and what they are working on.
- *  - Top pulse: 3 summary KPIs + 10-month delivery workload curve across requirements, milestones, RAID, and spending.
+/** Portfolio Team tab (admin-only): who is assigned to each active exhibition, their museum role, and what they are working on.
+ *  - Top pulse: 10-month delivery workload curve across requirements, milestones, RAID, and spending.
  *  - Default view ("By exhibition"): grouped by site, each exhibition lists its team members, inline museum role,
  *    live summary of open items on that exhibition, and expandable clickable work items (plus any unassigned work).
  *  - Secondary view ("By person"): cross-portfolio view of each person's exhibitions, roles, and stacked workload bar.
@@ -8,7 +8,7 @@ import { Button, Dropdown, Option, Tooltip } from "@fluentui/react-components";
 import {
   Add16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular, Delete16Regular
 } from "@fluentui/react-icons";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { assignPerson, MUSEUM_ROLES, unassign, updateMemberRole } from "../domain/access.ts";
 import { PROJECT_ROLE_LABEL, ProjectRole } from "../domain/choices.ts";
@@ -20,7 +20,7 @@ import { isFinished, matchesSearch } from "../domain/list.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { indexPortfolio, planProject, type Programme } from "../domain/stageGate.ts";
 import type { Project, ProjectMember } from "../domain/types.ts";
-import { FindBox, SaveErrorBar, SyncFooter } from "./bits.tsx";
+import { FindBox } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { Filters } from "./Filters.tsx";
@@ -87,7 +87,7 @@ interface PersonRow {
   counts: Record<WorkKind, number>;
 }
 
-export function TeamScreen({ ctx }: { ctx: Ctx }) {
+export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
   const { today } = ctx;
   const admin = ctx.can("admin");
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
@@ -96,7 +96,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [removing, setRemoving] = useState<ProjectMember>();
-  const pageRef = useRef<HTMLDivElement>(null);
 
   const activeProjects = useMemo(() => data.projects.filter((p) => !isFinished(p)), [data.projects]);
   const activeProjectById = useMemo(() => new Map(activeProjects.map((p) => [p.id, p])), [activeProjects]);
@@ -254,49 +253,40 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
   }, [activeProjects, data.projectMembers, openWorkByProject, galleryById, siteById, roleFilter, search]);
 
   return (
-    <div className="gp-shell-page" ref={pageRef}>
-      <div className="gp-pageheader">
-        <div className="gp-pageheader-inner">
-          <header className="gp-page-head">
-            <h1 className="gp-page-title">Team</h1>
-            <div className="gp-seg" role="group" aria-label="Team view">
-              <button type="button" className="gp-seg-btn" aria-pressed={view === "projects"} onClick={() => setView("projects")}>
-                By exhibition
-              </button>
-              <button type="button" className="gp-seg-btn" aria-pressed={view === "people"} onClick={() => setView("people")}>
-                By person
-              </button>
-            </div>
-          </header>
-          <div className="gp-page-filters gp-commandbar">
-            <Filters
-              data={ctx.data}
-              filter={ctx.filter}
-              onChange={ctx.setFilter}
-              ariaLabel="Filter team"
-              extraFields={
-                <div className="gp-filterpop-field">
-                  <span className="gp-viewpop-label" id="gp-role-filter-label">Role</span>
-                  <Dropdown size="small" className="gp-filter" aria-labelledby="gp-role-filter-label"
-                    value={roleFilter === "all" ? "All roles" : roleFilter}
-                    selectedOptions={[roleFilter]}
-                    onOptionSelect={(_, d) => setRoleFilter(d.optionValue ?? "all")}>
-                    <Option value="all" text="All roles">All roles</Option>
-                    {availableRoles.map((r) => <Option key={r} value={r} text={r}>{r}</Option>)}
-                  </Dropdown>
-                </div>
-              }
-              extraChips={roleFilter !== "all" ? [{ key: "role", k: "Role", v: roleFilter, clear: () => setRoleFilter("all") }] : undefined}
-              onClearExtra={() => setRoleFilter("all")}
-            />
-            <span className="gp-spacer" />
-            <FindBox label="Find a person, role or exhibition" value={search} onChange={setSearch} />
-          </div>
+    <>
+      <div className="gp-port-toolbar" role="toolbar" aria-label="Portfolio team controls">
+        <div className="gp-seg" role="group" aria-label="Team view">
+          <button type="button" className="gp-seg-btn" aria-pressed={view === "projects"} onClick={() => setView("projects")}>
+            By exhibition
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={view === "people"} onClick={() => setView("people")}>
+            By person
+          </button>
         </div>
+        <span className="gp-filter-sep" aria-hidden="true" />
+        <Filters
+          data={ctx.data}
+          filter={ctx.filter}
+          onChange={ctx.setFilter}
+          ariaLabel="Filter team"
+          extraFields={
+            <div className="gp-filterpop-field">
+              <span className="gp-viewpop-label" id="gp-role-filter-label">Role</span>
+              <Dropdown size="small" className="gp-filter" aria-labelledby="gp-role-filter-label"
+                value={roleFilter === "all" ? "All roles" : roleFilter}
+                selectedOptions={[roleFilter]}
+                onOptionSelect={(_, d) => setRoleFilter(d.optionValue ?? "all")}>
+                <Option value="all" text="All roles">All roles</Option>
+                {availableRoles.map((r) => <Option key={r} value={r} text={r}>{r}</Option>)}
+              </Dropdown>
+            </div>
+          }
+          extraChips={roleFilter !== "all" ? [{ key: "role", k: "Role", v: roleFilter, clear: () => setRoleFilter("all") }] : undefined}
+          onClearExtra={() => setRoleFilter("all")}
+        />
+        <span className="gp-spacer" />
+        <FindBox label="Find a person, role or exhibition" value={search} onChange={setSearch} />
       </div>
-
-      <div className="gp-page gp-page-wide">
-        <SaveErrorBar ctx={ctx} />
 
         {/* 10-month delivery workload curve */}
         <section className="gp-panel gp-cap-panel" aria-label="Portfolio workload over time">
@@ -401,9 +391,6 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
           </section>
         )}
 
-        <SyncFooter ctx={ctx} />
-      </div>
-
       {removing && (
         <ConfirmDialog
           title={`Remove ${removing.name}?`}
@@ -417,7 +404,7 @@ export function TeamScreen({ ctx }: { ctx: Ctx }) {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 

@@ -1,17 +1,18 @@
-/** Portfolio (admin-only): tabbed portfolio workspace — Overview (budget, gate status, next opening, projects by site)
- *  and Log (consolidated RAID items across all projects in scope).
- *  Detail is a click away: a project row opens the docked Project Sidebar; a log row opens the right-side Inspector rail.
+/** Portfolio (admin-only): unified portfolio hub — Overview (budget, gates, log & team pulse, projects by site),
+ *  Log (consolidated RAID items across all projects), and Team (staffing by exhibition, by person, and monthly workload).
+ *  Detail is a click away: a project row opens the docked Project Sidebar; log or team items open the Inspector rail.
  *  The scope (current projects, a fiscal year, or all) sets what Overview counts. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ArrowRight12Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronRight12Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { assignments } from "../domain/assignments.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
 import { buildConsolidatedLog, consolidatedLogCounts, type LogStatusFilter } from "../domain/log.ts";
 import { rollup, type PortfolioRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
-import { gateName, gateTiming } from "../domain/stageGate.ts";
+import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
 import {
   BudgetMeter, FindBox, SaveErrorBar, ShowAll, SyncFooter, money, rowActivate, useShowAll
 } from "./bits.tsx";
@@ -22,6 +23,7 @@ import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark } from "./GateMark.tsx";
 import { downloadBytes } from "./files.ts";
 import { PortfolioLogTab } from "./LogScreen.tsx";
+import { PortfolioTeamTab } from "./TeamScreen.tsx";
 import type { PortfolioTab } from "./route.ts";
 
 /** Every column of the projects table sorts. */
@@ -44,6 +46,47 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
   const r = useMemo(() => rollup(scoped, today), [scoped, today]);
   const w = useMemo(() => rollup(ctx.data, today), [ctx.data, today]);
   const logCounts = useMemo(() => consolidatedLogCounts(buildConsolidatedLog(data, today)), [data, today]);
+  const teamPulse = useMemo(() => {
+    const active = data.projects.filter((p) => !isFinished(p));
+    const activeIds = new Set(active.map((p) => p.id));
+    const ix = indexPortfolio(data);
+    const progs = active.map((p) => planProject(p, ix, today));
+    const work = assignments(data, progs, today);
+    const peopleSet = new Set<string>();
+    const staffedProjects = new Set<string>();
+    for (const m of data.projectMembers) {
+      if (!activeIds.has(m.projectId) || !m.name?.trim()) continue;
+      peopleSet.add(m.name.trim().toLowerCase());
+      staffedProjects.add(m.projectId);
+    }
+    let openWork = 0;
+    let overdueWork = 0;
+    for (const a of work) {
+      if (a.approver || a.kind === "gate" || a.state === "done" || a.state === "review") continue;
+      const owner = a.owner?.trim();
+      if (!owner) continue;
+      peopleSet.add(owner.toLowerCase());
+      openWork++;
+      if (a.overdue) overdueWork++;
+    }
+    return {
+      people: peopleSet.size,
+      activeProjects: active.length,
+      staffedProjects: staffedProjects.size,
+      unstaffedProjects: Math.max(0, active.length - staffedProjects.size),
+      openWork,
+      overdueWork
+    };
+  }, [data, today]);
+  const membersByProject = useMemo(() => {
+    const map = new Map<string, typeof data.projectMembers>();
+    for (const m of data.projectMembers) {
+      const list = map.get(m.projectId);
+      if (list) list.push(m);
+      else map.set(m.projectId, [m]);
+    }
+    return map;
+  }, [data.projectMembers]);
   const [logStatus, setLogStatus] = useState<LogStatusFilter>("open");
   const [creatingLog, setCreatingLog] = useState(false);
   const [sort, setSort] = useState<Sort>("gate");
@@ -83,18 +126,13 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
     }
     return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [projectPage.shown, data.galleries, data.locations]);
-  const openProject = (id: string, pTab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab: pTab });
+  const openProject = (id: string, pTab: "overview" | "spending" | "raid" | "team" = "overview") => ctx.open({ type: "project", id, tab: pTab });
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
   const pageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (pageRef.current) pageRef.current.scrollTop = 0;
   }, [tab]);
-
-  const jumpToLogAlerts = () => {
-    setLogStatus("alerts");
-    onTabChange("log");
-  };
 
   return (
     <div className="gp-shell-page" ref={pageRef}>
@@ -118,6 +156,10 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                 <span className={"gp-tabcount" + (logCounts.alerts > 0 ? " is-bad" : "")}>{logCounts.open}</span>
               )}
             </Tab>
+            <Tab value="team">
+              Team
+              {teamPulse.people > 0 && <span className="gp-tabcount">{teamPulse.people}</span>}
+            </Tab>
           </TabList>
         </div>
       </div>
@@ -133,15 +175,27 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
             creating={creatingLog}
             onCloseCreate={() => setCreatingLog(false)}
           />
+        ) : tab === "team" ? (
+          <PortfolioTeamTab ctx={ctx} />
         ) : (
           <>
             <div className="gp-port-toolbar" role="toolbar" aria-label="Portfolio overview controls">
               <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} ariaLabel="Filter portfolio" />
               <span className="gp-filter-sep" aria-hidden="true" />
               <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
+              <span className="gp-spacer" />
+              {nextOpening && (
+                <button type="button" className="gp-port-nextopen" onClick={() => openProject(nextOpening.programme.project.id)}>
+                  <span className="gp-port-nextopen-k">Next opening</span>
+                  <span className="gp-port-nextopen-date">{fmtDay(nextOpening.date, true)}</span>
+                  <span className="gp-port-nextopen-name">{nextOpening.programme.project.name}</span>
+                  <span className="gp-port-nextopen-rel">{relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
+                  <ChevronRight12Regular aria-hidden="true" />
+                </button>
+              )}
             </div>
 
-            <section className="gp-kpis" aria-label="Portfolio totals">
+            <section className="gp-kpis gp-kpis-4" aria-label="Portfolio totals">
               {fyMoney ? (
                 <div className="gp-kpi gp-kpi-money">
                   <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
@@ -170,7 +224,6 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                   else upcoming++;
                 }
                 const totalP = Math.max(1, r.projects.length);
-                const raidAlerts = r.projects.reduce((s, v) => s + v.counts.alerts, 0);
                 return (
                   <div className="gp-kpi">
                     <span className="gp-kpi-label">Gate status</span>
@@ -178,12 +231,6 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                       <span className={"gp-kpi-value" + (pastDue > 0 ? " is-bad" : "")}>
                         {pastDue > 0 ? `${pastDue} past due` : r.projects.length > 0 ? `${r.projects.length} ${r.projects.length === 1 ? "project" : "projects"}` : "No projects"}
                       </span>
-                      {raidAlerts > 0 && (
-                        <button type="button" className="gp-pill is-bad gp-pill-btn" onClick={jumpToLogAlerts} title="View log alerts">
-                          {raidAlerts} log {raidAlerts === 1 ? "alert" : "alerts"}
-                          <ChevronRight12Regular aria-hidden="true" />
-                        </button>
-                      )}
                     </div>
                     <div className="gp-kpi-hbar" aria-hidden="true">
                       {upcoming > 0 && <span className="gp-kpi-hseg is-ok" style={{ width: `${(upcoming / totalP) * 100}%` }} title={`${upcoming} upcoming`} />}
@@ -196,20 +243,37 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                   </div>
                 );
               })()}
-              {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
-              {nextOpening ? (
-                <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
-                  <span className="gp-kpi-label">Next opening <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
-                  <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
-                  <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
-                </button>
-              ) : (
-                <div className="gp-kpi">
-                  <span className="gp-kpi-label">Next opening</span>
-                  <span className="gp-kpi-value gp-kpi-text">—</span>
-                  <span className="gp-kpi-sub">None scheduled</span>
+              <button
+                type="button"
+                className="gp-kpi"
+                onClick={() => {
+                  setLogStatus(logCounts.alerts > 0 ? "alerts" : "open");
+                  onTabChange("log");
+                }}
+              >
+                <span className="gp-kpi-label">Portfolio log <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
+                <div className="gp-kpi-healthrow">
+                  <span className="gp-kpi-value">{logCounts.open} <small>open</small></span>
+                  {logCounts.alerts > 0 && (
+                    <span className="gp-pill is-bad">{logCounts.alerts} {logCounts.alerts === 1 ? "alert" : "alerts"}</span>
+                  )}
                 </div>
-              )}
+                <span className="gp-kpi-sub">
+                  {logCounts.overdue > 0 ? `${logCounts.overdue} overdue across ${logCounts.projectsWithAlerts} projects` : "No overdue log items"}
+                </span>
+              </button>
+              <button type="button" className="gp-kpi" onClick={() => onTabChange("team")}>
+                <span className="gp-kpi-label">Active team <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
+                <div className="gp-kpi-healthrow">
+                  <span className="gp-kpi-value">{teamPulse.people} <small>{teamPulse.people === 1 ? "person" : "people"}</small></span>
+                  {teamPulse.overdueWork > 0 && (
+                    <span className="gp-pill is-warn">{teamPulse.overdueWork} overdue</span>
+                  )}
+                </div>
+                <span className="gp-kpi-sub">
+                  {teamPulse.openWork} open work items · {teamPulse.staffedProjects}/{teamPulse.activeProjects} exhibitions staffed
+                </span>
+              </button>
             </section>
 
             <section className="gp-panel gp-panel-flush gp-proj-panel" aria-label="Projects">
@@ -229,6 +293,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                 <TableHeader><TableRow>
                   {head("name", "Project")}
                   {head("gate", "Stage & gate", "gp-col-gate")}
+                  <TableHeaderCell className="gp-col-team">Team</TableHeaderCell>
                   {head("budget", "Budget & spending", "gp-col-spend")}
                 </TableRow></TableHeader>
                 <TableBody>
@@ -236,7 +301,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                     <Fragment key={grp.key}>
                       {siteGroups.length > 1 && (
                         <TableRow className="gp-proj-sitehead">
-                          <TableCell colSpan={3}>
+                          <TableCell colSpan={4}>
                             <div className="gp-proj-sitebar">
                               <span className="gp-proj-sitename">{grp.name}</span>
                               <span className="gp-proj-sitemeta">
@@ -265,6 +330,8 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                               cga.total ? `${cga.met + cga.waived}/${cga.total} requirements` : undefined,
                             ].filter(Boolean).join(" · ")
                           : "Ready for opening";
+                        const members = membersByProject.get(pr.id) ?? [];
+                        const leadNames = members.slice(0, 2).map((m) => m.name).join(", ") + (members.length > 2 ? ` +${members.length - 2}` : "");
                         return (
                           <TableRow key={pr.id} className="gp-row-link gp-proj-row" tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
                             <TableCell>
@@ -298,6 +365,28 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                                   <span className="gp-muted">All passed</span>
                                   <span className="gp-cell-sub">{gateSub}</span>
                                 </>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {members.length > 0 ? (
+                                <button
+                                  type="button"
+                                  className="gp-proj-teambtn"
+                                  title={`Open ${pr.name} team`}
+                                  onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "team"); }}
+                                >
+                                  <span className="gp-cell-main">{members.length} {members.length === 1 ? "person" : "people"}</span>
+                                  <span className="gp-cell-sub">{leadNames}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="gp-proj-teambtn"
+                                  title={`Assign team to ${pr.name}`}
+                                  onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "team"); }}
+                                >
+                                  <span className="gp-muted">Unstaffed</span>
+                                </button>
                               )}
                             </TableCell>
                             <TableCell>

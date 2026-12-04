@@ -118,13 +118,13 @@ async function main() {
     await reqRail.waitFor({ state: "visible", timeout: 20000 });
     check(await reqRail.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request inspector renders seeded logged expenses");
 
-    // 4. Admin navigation (Roadmap | Portfolio | Team | Settings).
+    // 4. Admin navigation (Roadmap | Portfolio | Settings).
     await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     const navTabs = page.locator("header .gp-nav [role=tab]");
-    check((await navTabs.count()) === 4, "top nav has four admin tabs (Roadmap | Portfolio | Team | Settings)");
+    check((await navTabs.count()) === 3, "top nav has three admin tabs (Roadmap | Portfolio | Settings)");
     const navLabels = await navTabs.allInnerTexts();
-    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio") && navLabels[2].startsWith("Team") && navLabels[3].startsWith("Settings"),
+    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio") && navLabels[2].startsWith("Settings"),
       `top nav labels match admin sections (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
 
@@ -147,37 +147,26 @@ async function main() {
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header .gp-presence").count()) === 0, "presence=solo hides the header cluster");
 
-    // 4b. Team screen: renders By exhibition, By person, Workload by month, and fits 390px without horizontal overflow.
-    await page.locator("header .gp-nav [role=tab]", { hasText: "Team" }).click();
-    await page.waitForURL(/#\/team/, { timeout: 10000 });
+    // 4b. Portfolio screen (Overview + Log + Team): Overview renders Projects table, Team tab renders Workload by month & fits 390px, Log tab opens inspector with Delete.
+    await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
+    await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
+    await page.getByRole("heading", { name: "Portfolio" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("table", { name: "Projects" }).isVisible(), "Portfolio Overview renders Projects table");
+    await page.getByRole("tab", { name: /^Team/ }).click();
+    await page.waitForURL(/#\/portfolio\/team/, { timeout: 10000 });
     await page.getByRole("heading", { name: "Workload by month" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("heading", { name: "Workload by month" }).isVisible(), "Team screen renders Workload by month chart");
-    check(await page.getByRole("button", { name: "By exhibition" }).getAttribute("aria-pressed") === "true", "Team defaults to By exhibition view");
+    check(await page.getByRole("heading", { name: "Workload by month" }).isVisible(), "Portfolio Team tab renders Workload by month chart");
+    check(await page.getByRole("button", { name: "By exhibition" }).getAttribute("aria-pressed") === "true", "Portfolio Team defaults to By exhibition view");
     await page.getByRole("button", { name: "By person" }).click();
-    check(await page.getByRole("heading", { name: "People & roles" }).isVisible(), "Team By person view renders People & roles");
+    check(await page.getByRole("heading", { name: "People & roles" }).isVisible(), "Portfolio Team By person view renders People & roles");
     await shot(page, "team-1440");
 
     await page.setViewportSize({ width: 390, height: 844 });
     await shot(page, "team-390");
     check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      "Team screen fits 390px viewport without horizontal page overflow");
+      "Portfolio Team tab fits 390px viewport without horizontal page overflow");
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 4c. Settings screen: all tabs render cleanly.
-    await page.locator("header .gp-nav [role=tab]", { hasText: "Settings" }).click();
-    await page.waitForURL(/#\/settings/, { timeout: 10000 });
-    await page.getByRole("heading", { name: "Settings" }).waitFor({ state: "visible", timeout: 10000 });
-    for (const tab of ["Sites & galleries", "Templates", "Key dates", "Archive"]) {
-      check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings: ${tab} tab`);
-    }
-    check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
-    await shot(page, "settings-1440");
-
-    // 4d. Portfolio screen (Overview + consolidated Log tab): shows Projects table, switches to Log tab, opens inspector with Delete.
-    await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
-    await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
-    await page.getByRole("heading", { name: "Portfolio" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("table", { name: "Projects" }).isVisible(), "Portfolio Overview renders Projects table");
     await page.getByRole("tab", { name: /^Log/ }).click();
     await page.waitForURL(/#\/portfolio\/log/, { timeout: 10000 });
     await page.getByRole("table", { name: "Portfolio log" }).waitFor({ state: "visible", timeout: 10000 });
@@ -188,6 +177,16 @@ async function main() {
     check(await logInspector.getByRole("button", { name: "Delete" }).isVisible(), "admin sees Delete button in log item inspector");
     await logInspector.getByRole("button", { name: "Close", exact: true }).click();
     await logInspector.waitFor({ state: "hidden", timeout: 5000 });
+
+    // 4c. Settings screen: all tabs render cleanly.
+    await page.locator("header .gp-nav [role=tab]", { hasText: "Settings" }).click();
+    await page.waitForURL(/#\/settings/, { timeout: 10000 });
+    await page.getByRole("heading", { name: "Settings" }).waitFor({ state: "visible", timeout: 10000 });
+    for (const tab of ["Sites & galleries", "Templates", "Key dates", "Archive"]) {
+      check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings: ${tab} tab`);
+    }
+    check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
+    await shot(page, "settings-1440");
 
     // 5. Member role boundaries (?role=member): stays on Roadmap, hides Team, Log & Settings, scope pill, New project hidden, assigned vs unassigned RAID editing.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });

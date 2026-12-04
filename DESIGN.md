@@ -219,7 +219,7 @@ Do:
 - Do pair every status colour with a glyph or a word, and give custom marks an `aria-label`.
 - Do draw a gate with the Gate Mark component, never an ad-hoc icon.
 - Do keep tooltips Fluent everywhere except dense timeline marks, which keep native `title` attributes for performance — never both on one element.
-- Do keep top-level admin navigation to four flat tabs (**Roadmap | Portfolio | Team | Settings**), with secondary views as page-level tabs (`gp-page-tabs`) on Portfolio (Overview, Log) and Settings, and secondary filters inside a quiet filter popover surfaced as removable chips.
+- Do keep top-level admin navigation to three flat tabs (**Roadmap | Portfolio | Settings**), with secondary views as page-level tabs (`gp-page-tabs`) on Portfolio (Overview, Log, Team) and Settings, and secondary filters inside a quiet filter popover surfaced as removable chips.
 - (+4 more)
 Map: code-app/src/ui/styles.css
 Map: code-app/src/main.tsx
