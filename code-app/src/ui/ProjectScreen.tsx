@@ -1,40 +1,25 @@
-/** Unified Project Sidebar body & tabs: Overview, Plan, Project log, Spending, Team — rendered inside the wide
- *  docked InspectorDrawer so the user stays on the Roadmap while doing full project work. */
-import {
-  Button, Dropdown, Input, Link, Option, Tab, TabList,
-  Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
-} from "@fluentui/react-components";
-import {
-  Add16Regular,
-  Board20Filled, Board20Regular,
-  CalendarLtr20Filled, CalendarLtr20Regular,
-  ChevronRight16Regular,
-  ClipboardTextLtr20Filled, ClipboardTextLtr20Regular,
-  LockClosed12Regular,
-  Money20Filled, Money20Regular,
-  PanelRight16Regular,
-  People20Filled, People20Regular
-} from "@fluentui/react-icons";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+/** Unified Project Sidebar body & tabs: Overview, Plan, Project log, Spending, Team — rendered inside the docked
+ *  Project Sidebar (620–720px default) on clean hairline-separated surfaces so the user stays on the live Roadmap. */
+import { Button, Link, Tab, TabList, Tooltip } from "@fluentui/react-components";
+import { Add16Regular, ChevronRight16Regular, Delete16Regular, LockClosed12Regular } from "@fluentui/react-icons";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { teamOf } from "../domain/access.ts";
 import {
-  CommentTarget, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
+  CommentTarget, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus
 } from "../domain/choices.ts";
 import { commentCounts } from "../domain/comments.ts";
 import { CommentCountBadge } from "./CommentThread.tsx";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
-  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, saveRaid, spentOf, stageOf, STAGE_LABEL,
+  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, spentOf, stageOf, STAGE_LABEL,
   type ProjectView
 } from "../domain/project.ts";
-import { tempId } from "../data/store.ts";
 import { gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance } from "../domain/stageGate.ts";
 import { filterPortfolio, galleryCollisions } from "../domain/roadmap.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, ISODay, Project, RaidItem } from "../domain/types.ts";
 import type { PhasePlan, Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, EssenceLine, FindBox, MeterKey, PanelTitle, SaveErrorBar, ShowAll, money, rowActivate, useShowAll } from "./bits.tsx";
-import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
 import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
@@ -85,25 +70,17 @@ export interface ProjectTabCounts {
   team: number;
 }
 
-const TAB_ITEMS: {
-  value: ProjectTab;
-  label: string;
-  regular: typeof Board20Regular;
-  filled: typeof Board20Filled;
-}[] = [
-  { value: "overview", label: "Overview", regular: Board20Regular, filled: Board20Filled },
-  { value: "plan", label: "Plan", regular: CalendarLtr20Regular, filled: CalendarLtr20Filled },
-  { value: "raid", label: "Project log", regular: ClipboardTextLtr20Regular, filled: ClipboardTextLtr20Filled },
-  { value: "spending", label: "Spending", regular: Money20Regular, filled: Money20Filled },
-  { value: "team", label: "Team", regular: People20Regular, filled: People20Filled }
+const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
+  { value: "overview", label: "Overview" },
+  { value: "plan", label: "Plan" },
+  { value: "raid", label: "Project log" },
+  { value: "spending", label: "Spending" },
+  { value: "team", label: "Team" }
 ];
 
-/** Far-right vertical tab rail (desktop) or horizontal header tab bar (narrow viewports).
- *  Clicking the already-selected tab while viewing a drilled-in sub-record pops back out to that tab. */
-export function ProjectTabRail({ tab, drilled, orientation, counts, onSelect }: {
+/** Top horizontal tab bar inside the Project Sidebar header (matches Roadmap, Settings, and My Work). */
+export function ProjectTabRail({ tab, counts, onSelect }: {
   tab: ProjectTab;
-  drilled?: boolean;
-  orientation: "vertical" | "horizontal";
   counts: ProjectTabCounts;
   onSelect(t: ProjectTab): void;
 }) {
@@ -121,48 +98,12 @@ export function ProjectTabRail({ tab, drilled, orientation, counts, onSelect }: 
     return undefined;
   };
 
-  const vertical = orientation === "vertical";
   return (
-    <TabList
-      vertical={vertical}
-      size={vertical ? "medium" : "small"}
-      selectedValue={tab}
-      onTabSelect={(_, d) => onSelect(d.value as ProjectTab)}
-      className={vertical ? "gp-vtablist" : undefined}
-    >
-      {TAB_ITEMS.map(({ value, label, regular: RegularIcon, filled: FilledIcon }) => {
-        const selected = tab === value;
+    <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => onSelect(d.value as ProjectTab)}>
+      {TAB_ITEMS.map(({ value, label }) => {
         const badge = badgeFor(value);
-        const iconEl = selected ? <FilledIcon /> : <RegularIcon />;
-        if (vertical) {
-          return (
-            <Tab
-              key={value}
-              value={value}
-              className="gp-vtab"
-              aria-label={badge ? `${label} (${badge.count})` : label}
-              onClick={() => { if (drilled && selected) onSelect(value); }}
-              icon={
-                <span className="gp-vtab-icon">
-                  {iconEl}
-                  {badge && (
-                    <span className={"gp-vtab-badge" + (badge.tone !== "muted" ? ` is-${badge.tone}` : "")} aria-hidden="true">
-                      {badge.count}
-                    </span>
-                  )}
-                </span>
-              }
-            >
-              {label}
-            </Tab>
-          );
-        }
         return (
-          <Tab
-            key={value}
-            value={value}
-            onClick={() => { if (drilled && selected) onSelect(value); }}
-          >
+          <Tab key={value} value={value}>
             {label}
             {badge && (
               <span className={"gp-tabcount" + (badge.tone !== "muted" ? ` is-${badge.tone}` : "")}>
@@ -176,7 +117,7 @@ export function ProjectTabRail({ tab, drilled, orientation, counts, onSelect }: 
   );
 }
 
-/** Main body for the wide Project Sidebar across all 5 tabs + edit/create dialogs. */
+/** Main body for the Project Sidebar across all 5 tabs + edit/create dialogs. */
 export function ProjectBody({ ctx, project, programme, tab, item, editingProject, onCloseEdit, onDeleted, onTabChange }: {
   ctx: Ctx;
   project: Project;
@@ -263,10 +204,79 @@ function Overview({ ctx, view, setTab, programme }: {
   const members = useMemo(() => teamOf(data, view.project.id), [data, view.project.id]);
 
   return (
-    <div className="gp-cards gp-cards-ov">
-      <section className="gp-panel-bare gp-panel-wide">
-        <header className="gp-ov-phaseshead">
-          <PanelTitle level={2} onClick={() => setTab("plan")}>Phases</PanelTitle>
+    <div className="gp-sb-overview">
+      {attnTotal > 0 && (
+        <section className="gp-sec">
+          <div className="gp-sec-rowhead">
+            <h3>Needs attention</h3>
+            <span className="gp-count">{attnTotal}</span>
+          </div>
+          <ul className="gp-attn">
+            {roomConflicts.map((c) => {
+              const other = c.a.id === view.project.id ? c.b : c.a;
+              return (
+                <li key={`rc:${c.a.id}:${c.b.id}`}>
+                  <button type="button" className="gp-attn-row" onClick={() => ctx.open({ type: "project", id: other.id })}>
+                    <span className="gp-pill is-warn">Room conflict</span>
+                    <span className="gp-attn-name">{other.name}</span>
+                    <span className="gp-muted">{fmtRange(c.start, c.end)} ({c.days}d)</span>
+                    <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+            {view.late && (
+              <li className="gp-attn-static">
+                <span className="gp-pill is-bad">Late</span>
+                <span>Past its end date ({fmtDay(programme.end ?? view.project.end)})</span>
+              </li>
+            )}
+            {openConditions.map((pl) => (
+              <li key={"cond:" + pl.gate!.id}>
+                <button type="button" className={"gp-attn-row" + (activeInsp?.type === "gate" && activeInsp.id === pl.gate!.id ? " is-selected" : "")}
+                  onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
+                  <span className="gp-pill is-warn">Condition</span>
+                  <span className="gp-attn-name">{gateName(pl.gate!)}</span>
+                  <span className="gp-muted">{pl.assessment!.blockers.length} open</span>
+                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+            {alerts.slice(0, QUEUE_PAGE).map((r) => (
+              <li key={r.id}>
+                <button type="button" className={"gp-attn-row" + (activeInsp?.type === "raid" && activeInsp.id === r.id ? " is-selected" : "")}
+                  onClick={() => ctx.open({ type: "raid", id: r.id })}>
+                  <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
+                  <span className="gp-attn-name">{r.name}</span>
+                  <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0]}</span>
+                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+            {waiting.slice(0, QUEUE_PAGE).map((e) => (
+              <li key={e.id}>
+                <button type="button" className={"gp-attn-row" + (activeInsp?.type === "request" && activeInsp.id === e.id ? " is-selected" : "")}
+                  onClick={() => ctx.open({ type: "request", id: e.id })}>
+                  <span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
+                  <span className="gp-attn-name">{e.name}</span>
+                  <span className="gp-muted gp-num">{money(e.amount ?? 0)}</span>
+                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+          {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
+            <p className="gp-attn-more">
+              {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more log alerts</Link>}
+              {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more pending approval</Link>}
+            </p>
+          )}
+        </section>
+      )}
+
+      <section className={"gp-sec" + (attnTotal > 0 ? " gp-sec-rule" : "")}>
+        <div className="gp-sec-rowhead gp-ov-phaseshead">
+          <PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle>
           <span className="gp-spacer" />
           {(() => {
             const sv = scheduleVariance(programme);
@@ -277,89 +287,26 @@ function Overview({ ctx, view, setTab, programme }: {
             return (
               <EssenceLine className="gp-ov-variance" items={[
                 { label: "Baseline", value: baseText },
-                { label: "Slipped phases", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
+                { label: "Slipped", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
               ]} />
             );
           })()}
-        </header>
+        </div>
         <StageSteps ctx={ctx} programme={programme} />
       </section>
 
-      {/* What to act on comes straight after where the project stands; every item drills in-place inside the sidebar. */}
-      <section className="gp-panel gp-panel-wide">
-        <header><h2>Needs attention</h2><span className="gp-count">{attnTotal}</span></header>
-        {attnTotal === 0 && <p className="gp-muted">All clear.</p>}
-        <ul className="gp-attn">
-          {roomConflicts.map((c) => {
-            const other = c.a.id === view.project.id ? c.b : c.a;
-            return (
-              <li key={`rc:${c.a.id}:${c.b.id}`}>
-                <button type="button" className="gp-attn-row" onClick={() => ctx.open({ type: "project", id: other.id })}>
-                  <span className="gp-pill is-warn">Room conflict</span>
-                  <span className="gp-attn-name">{other.name}</span>
-                  <span className="gp-muted">{fmtRange(c.start, c.end)} ({c.days}d)</span>
-                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-                </button>
-              </li>
-            );
-          })}
-          {view.late && (
-            <li className="gp-attn-static">
-              <span className="gp-pill is-bad">Late</span>
-              <span>Past its end date ({fmtDay(programme.end ?? view.project.end)})</span>
-            </li>
-          )}
-          {openConditions.map((pl) => (
-            <li key={"cond:" + pl.gate!.id}>
-              <button type="button" className={"gp-attn-row" + (activeInsp?.type === "gate" && activeInsp.id === pl.gate!.id ? " is-selected" : "")}
-                onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
-                <span className="gp-pill is-warn">Condition</span>
-                <span className="gp-attn-name">{gateName(pl.gate!)}</span>
-                <span className="gp-muted">{pl.assessment!.blockers.length} open {pl.assessment!.blockers.length === 1 ? "requirement" : "requirements"}</span>
-                <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-          {alerts.slice(0, QUEUE_PAGE).map((r) => (
-            <li key={r.id}>
-              <button type="button" className={"gp-attn-row" + (activeInsp?.type === "raid" && activeInsp.id === r.id ? " is-selected" : "")}
-                onClick={() => ctx.open({ type: "raid", id: r.id })}>
-                <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
-                <span className="gp-attn-name">{r.name}</span>
-                <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0] + " priority"}</span>
-                <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-          {waiting.slice(0, QUEUE_PAGE).map((e) => (
-            <li key={e.id}>
-              <button type="button" className={"gp-attn-row" + (activeInsp?.type === "request" && activeInsp.id === e.id ? " is-selected" : "")}
-                onClick={() => ctx.open({ type: "request", id: e.id })}>
-                <span className="gp-pill is-neutral">{STAGE_LABEL[stageOf(e)]}</span>
-                <span className="gp-attn-name">{e.name}</span>
-                <span className="gp-muted gp-num">{money(e.amount ?? 0)}</span>
-                <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-        {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
-          <p className="gp-attn-more">
-            {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more log alerts</Link>}
-            {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more pending approval</Link>}
-          </p>
-        )}
-      </section>
-
-      <section className="gp-panel">
-        <header><PanelTitle level={2} onClick={() => setTab("spending")}>Budget</PanelTitle></header>
+      <section className="gp-sec gp-sec-rule">
+        <div className="gp-sec-rowhead">
+          <PanelTitle level={3} onClick={() => setTab("spending")}>Budget</PanelTitle>
+          {b.budget > 0 && <span className="gp-count">{money(b.committed)} / {money(b.budget)}</span>}
+        </div>
         {b.budget > 0 ? (
           <>
             <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-            <dl className="gp-figs gp-figs-5">
+            <dl className="gp-meta-grid gp-meta-grid-5">
               <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
               <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-              <div><dt><MeterKey kind="pending" />Pending approval</dt><dd>{money(b.inApproval)}</dd></div>
+              <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>
               <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
               <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
             </dl>
@@ -367,9 +314,11 @@ function Overview({ ctx, view, setTab, programme }: {
         ) : <p className="gp-muted">No budget.</p>}
       </section>
 
-      <section className="gp-panel">
-        <header><PanelTitle level={2} onClick={() => setTab("raid")}>Project log</PanelTitle></header>
-        <dl className="gp-figs">
+      <section className="gp-sec gp-sec-rule">
+        <div className="gp-sec-rowhead">
+          <PanelTitle level={3} onClick={() => setTab("raid")}>Project log</PanelTitle>
+        </div>
+        <dl className="gp-meta-grid">
           <div><dt>Open</dt><dd>{view.counts.open}</dd></div>
           <div><dt>Alerts</dt><dd className={view.counts.alerts ? "is-bad" : undefined}>{view.counts.alerts}</dd></div>
           <div><dt>Overdue</dt><dd className={view.counts.overdue ? "is-bad" : undefined}>{view.counts.overdue}</dd></div>
@@ -377,11 +326,11 @@ function Overview({ ctx, view, setTab, programme }: {
         </dl>
       </section>
 
-      <section className="gp-panel gp-panel-wide">
-        <header>
-          <PanelTitle level={2} onClick={() => setTab("team")}>Team</PanelTitle>
+      <section className="gp-sec gp-sec-rule">
+        <div className="gp-sec-rowhead">
+          <PanelTitle level={3} onClick={() => setTab("team")}>Team</PanelTitle>
           <span className="gp-count">{members.length}</span>
-        </header>
+        </div>
         {members.length === 0 ? (
           <p className="gp-muted">No team assigned yet.</p>
         ) : (
@@ -477,7 +426,7 @@ function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
               {pl.locked && <LockClosed12Regular className="gp-flow-lock" aria-label="Locked" />}
             </span>
             {!pl.locked && isNow && <span className="gp-flow-tag is-now">Current</span>}
-            {pl.slip > 0 && !a?.open && !( !pl.locked && isNow ) && <span className="gp-flow-tag is-risk">+{pl.slip}d</span>}
+            {pl.slip > 0 && !a?.open && !(!pl.locked && isNow) && <span className="gp-flow-tag is-risk">+{pl.slip}d</span>}
           </span>
           <span className="gp-flow-name">{pl.phase.name}</span>
           <span className="gp-flow-dates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
@@ -587,9 +536,8 @@ function gateStatus(pl: PhasePlan, today: string, programme: Programme): string 
 /* -------------------------------------------------------------------- RAID */
 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
-type RaidDraft = { type: number; name: string; assignee: string; priority: number; status: number; due: string; details: string };
 
-function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNew(): void; /** A RAID item to land on (a link from elsewhere): highlighted, not edited. */ spot?: string }) {
+function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNew(): void; /** A RAID item to land on (a link from elsewhere). */ spot?: string }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
   const isAdmin = ctx.can("admin");
@@ -604,31 +552,9 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
   [view.raid, filter, search, today]);
   const [showAll, onShowAll] = useShowAll(filter, search);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
+  const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const cmtCounts = useMemo(() => commentCounts(ctx.data.comments, CommentTarget.Raid), [ctx.data.comments]);
 
-  const makeDraft = useCallback((r?: RaidItem): RaidDraft => ({
-    type: r?.type ?? RaidType.Risk,
-    name: r?.name ?? "",
-    assignee: r?.assignee ?? ctx.user ?? "",
-    priority: r?.priority ?? Priority.Medium,
-    status: r?.status ?? RaidStatus.Open,
-    due: r?.due ?? "",
-    details: r?.details ?? ""
-  }), [ctx.user]);
-
-  const validate = useCallback((d: RaidDraft, r?: RaidItem) =>
-    saveRaid(r, view.project.id, {
-      name: d.name, type: d.type, priority: d.priority, status: d.status,
-      due: (d.due || undefined) as ISODay | undefined, details: d.details, assignee: d.assignee
-    }, () => tempId("raid")),
-  [view.project.id]);
-
-  const grid = useLiveGrid<RaidItem, RaidDraft>({
-    ctx, rows: shown, canEdit, need: "member", makeDraft, validate,
-    label: (_, r) => (r ? "Log item updated" : "Log item added")
-  });
-
-  // The spot lands as the saved-row flash: the row scrolls into view, flashes and takes focus (the roadmap spot
-  // treatment). Editing stays a deliberate click on the row. Once per spot — later data changes don't re-flash.
   const [spotted, setSpotted] = useState<string>();
   const spottedOnce = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -639,67 +565,21 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
       const t = setTimeout(() => setSpotted(undefined), 1800);
       return () => clearTimeout(t);
     }
-    // The item exists but this view holds it back: widen filter and paging until the row lands on screen.
     if (rows.some((r) => r.id === spot)) onShowAll();
     else if (view.raid.some((r) => r.id === spot)) setFilter("all");
   }, [spot, shown, rows, view.raid]);
   useEffect(() => {
     if (!spotted) return;
     const i = shown.findIndex((r) => r.id === spotted);
-    const el = i >= 0 ? grid.rowRefs.current[i] : undefined;
+    const el = i >= 0 ? itemRefs.current[i] : undefined;
     if (!el) return;
-    grid.setAnchor(i);
     el.scrollIntoView?.({ block: "center", inline: "nearest", behavior: scrollBehavior() });
     el.focus({ preventScroll: true });
   }, [spotted, shown]);
 
-  const renderEditCells = (d: RaidDraft, cancelFocus?: () => void) => (
-    <>
-      <TableCell className="gp-col-type">
-        <Dropdown size="small" className="gp-lg-select" aria-label="Type" value={RAID_TYPE_LABEL[d.type] ?? ""}
-          selectedOptions={[String(d.type)]} onOptionSelect={(_, x) => x.optionValue && grid.patch({ type: Number(x.optionValue) })}>
-          {Object.entries(RAID_TYPE_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
-        </Dropdown>
-      </TableCell>
-      <TableCell>
-        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Item title" placeholder="Risk, action, issue or decision…"
-          value={d.name} onChange={(_, x) => grid.patch({ name: x.value })} />
-      </TableCell>
-      <TableCell className="gp-col-m">
-        {ctx.users.length ? (
-          <Dropdown size="small" className="gp-lg-select" aria-label="Owner" value={d.assignee}
-            selectedOptions={ctx.users.some((u) => u.name === d.assignee) ? [d.assignee] : []}
-            onOptionSelect={(_, x) => grid.patch({ assignee: x.optionText ?? "" })}>
-            {ctx.users.map((u) => <Option key={u.id} value={u.name} text={u.name}>{u.name}</Option>)}
-          </Dropdown>
-        ) : (
-          <Input size="small" className="gp-lg-input" aria-label="Owner" placeholder="Owner"
-            value={d.assignee} onChange={(_, x) => grid.patch({ assignee: x.value })} />
-        )}
-      </TableCell>
-      <TableCell className="gp-col-s">
-        <Dropdown size="small" className="gp-lg-select" aria-label="Priority" value={PRIORITY_LABEL[d.priority] ?? ""}
-          selectedOptions={[String(d.priority)]} onOptionSelect={(_, x) => x.optionValue && grid.patch({ priority: Number(x.optionValue) })}>
-          {Object.entries(PRIORITY_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
-        </Dropdown>
-      </TableCell>
-      <TableCell className="gp-col-s">
-        <Dropdown size="small" className="gp-lg-select" aria-label="Status" value={RAID_STATUS_LABEL[d.status] ?? ""}
-          selectedOptions={[String(d.status)]} onOptionSelect={(_, x) => x.optionValue && grid.patch({ status: Number(x.optionValue) })}>
-          {Object.entries(RAID_STATUS_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
-        </Dropdown>
-      </TableCell>
-      <TableCell className="gp-col-date">
-        <Input size="small" type="date" className="gp-lg-input" aria-label="Due date" value={d.due}
-          onChange={(_, x) => grid.patch({ due: x.value })} />
-      </TableCell>
-      <LiveEditActions valid={!!grid.out?.ok} onSave={grid.save} onCancel={() => grid.close(cancelFocus)} />
-    </>
-  );
-
   return (
-    <section className="gp-panel gp-panel-flush">
-      <div className="gp-tabletools">
+    <section className="gp-sb-section">
+      <div className="gp-tabletools gp-sb-tools">
         <div className="gp-seg" role="group" aria-label="Filter log items">
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => setFilter("open")}>
             Open <span className="gp-count">{view.counts.open}</span>
@@ -718,69 +598,73 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
         {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
-      <div className="gp-lg-wrap">
-        <Table size="small" aria-label="Project log" className="gp-table gp-lg-table">
-          <TableHeader><TableRow>
-            <TableHeaderCell className="gp-col-type">Type</TableHeaderCell>
-            <TableHeaderCell>Item</TableHeaderCell>
-            <TableHeaderCell className="gp-col-m">Owner</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s">Priority</TableHeaderCell>
-            <TableHeaderCell className="gp-col-s">Status</TableHeaderCell>
-            <TableHeaderCell className="gp-col-date">Due</TableHeaderCell>
-            <TableHeaderCell className="gp-lg-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
-          </TableRow></TableHeader>
-          <TableBody>
-            {shown.map((r, i) => {
-              const alert = isRaidAlert(r, today);
-              const editing = grid.edit?.row?.id === r.id;
-              const openDetail = () => ctx.open({ type: "raid", id: r.id });
-              return (
-                <TableRow key={r.id} ref={(el) => { grid.rowRefs.current[i] = el; }}
-                  tabIndex={i === grid.anchor && !grid.edit ? 0 : -1}
-                  className={"gp-explog-row" + (alert ? " is-alert" : "") + (isOpenRaid(r) ? "" : " is-closed")
-                    + (canEdit ? " is-editable" : " gp-row-link") + (editing ? " is-editing" : "") + (grid.savedId === r.id ? " is-saved" : "")
-                    + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
-                  onClick={() => { if (canEdit && !grid.edit) grid.open(r); else if (!canEdit) openDetail(); }}
-                  onKeyDown={(e) => (editing ? grid.onEditKey(e, () => grid.focusRow(i)) : canEdit ? grid.onRowKey(e, i, r) : rowActivate(openDetail)(e))}
-                  onFocus={() => grid.setAnchor(i)}
-                  aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}>
-                  {editing ? renderEditCells(grid.edit!.draft, () => grid.focusRow(i)) : (
-                    <>
-                      <TableCell className="gp-col-type">{RAID_TYPE_LABEL[r.type ?? 100000000]}</TableCell>
-                      <TableCell>
-                        <span className="gp-cell-main">{r.name}<CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.Raid).get(r.id) ?? 0} /></span>
-                        {r.details && <span className="gp-cell-sub">{r.details}</span>}
-                      </TableCell>
-                      <TableCell>{r.assignee ? <span className="gp-assignee">{r.assignee}</span> : <span className="gp-muted">—</span>}</TableCell>
-                      <TableCell><span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>{PRIORITY_LABEL[r.priority ?? 0] ?? "—"}</span></TableCell>
-                      <TableCell>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
-                      <TableCell className={isOverdueRaid(r, today) ? "gp-cell-bad" : undefined}>{r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}</TableCell>
-                      <LiveRowActions
-                        onFormEdit={openDetail}
-                        formIcon={<PanelRight16Regular />}
-                        formLabel={`Inspect ${r.name}`}
-                        onRemove={isAdmin ? () => setRemoving(r) : undefined}
-                        removeLabel={`Delete ${r.name}`}
-                      />
-                    </>
-                  )}
-                </TableRow>
-              );
-            })}
-            {grid.edit?.fresh && (
-              <TableRow className="gp-explog-row is-editing" onKeyDown={(e) => grid.onEditKey(e, () => grid.addBtnRef.current?.focus())}>
-                {renderEditCells(grid.edit.draft, () => grid.addBtnRef.current?.focus())}
-              </TableRow>
-            )}
-            <LiveNoteRow reason={grid.reason} colSpan={7} noteRef={grid.noteRef} />
-            {canEdit && !grid.edit && (
-              <LiveAddRow label="Add risk, action, issue, or decision" colSpan={7} btnRef={grid.addBtnRef} onAdd={() => grid.open()} />
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      {!rows.length && !grid.edit && <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No alerts." : "Nothing here."}</p>}
+
+      {shown.length > 0 ? (
+        <ul className="gp-sb-list" aria-label="Project log">
+          {shown.map((r, i) => {
+            const open = isOpenRaid(r);
+            const alert = isRaidAlert(r, today);
+            const overdue = isOverdueRaid(r, today);
+            const openDetail = () => ctx.open({ type: "raid", id: r.id });
+            return (
+              <li
+                key={r.id}
+                ref={(el) => { itemRefs.current[i] = el; }}
+                tabIndex={0}
+                className={"gp-sb-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
+                  + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
+                onClick={openDetail}
+                onKeyDown={rowActivate(openDetail)}
+                aria-label={`${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`}
+              >
+                <div className="gp-sb-main">
+                  <div className="gp-sb-top">
+                    <span className={"gp-pill " + (!open ? "is-neutral" : r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
+                      {RAID_TYPE_LABEL[r.type ?? 100000000]}
+                    </span>
+                    <span className="gp-sb-title">
+                      {r.name}
+                      <CommentCountBadge count={cmtCounts.get(r.id) ?? 0} />
+                    </span>
+                    <span className="gp-sb-end">
+                      <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
+                        {PRIORITY_LABEL[r.priority ?? 0] ?? "—"}
+                      </span>
+                      {isAdmin && (
+                        <span className="gp-sb-hoveracts" onClick={(ev) => ev.stopPropagation()}>
+                          <Tooltip content={`Delete ${r.name}`} relationship="label">
+                            <Button size="small" appearance="subtle" icon={<Delete16Regular />}
+                              aria-label={`Delete ${r.name}`} onClick={() => setRemoving(r)} />
+                          </Tooltip>
+                        </span>
+                      )}
+                      <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <div className="gp-sb-meta">
+                    <span>{r.assignee || "Unassigned"}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</span>
+                    {r.due && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className={overdue ? "gp-cell-bad" : undefined}>
+                          {overdue ? relDays(daysBetween(today, r.due)) : `Due ${fmtDay(r.due, true)}`}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {r.details && <p className="gp-sb-desc">{r.details}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No alerts." : "Nothing here."}</p>
+      )}
       <ShowAll more={more} total={rows.length} onShow={onShowAll} />
+
       {removing && (
         <ConfirmDialog
           title={`Delete ${removing.name}?`}

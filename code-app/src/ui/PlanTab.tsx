@@ -228,15 +228,12 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
 
   return (
     <div className="gp-lg-wrap">
-      <Table size="small" aria-label="Phase schedule grid" className="gp-table gp-lg-table">
+      <Table size="small" aria-label="Phase schedule grid" className="gp-table gp-lg-table gp-plan-table">
         <TableHeader><TableRow>
           <TableHeaderCell>Phase</TableHeaderCell>
-          <TableHeaderCell className="gp-col-date">Start</TableHeaderCell>
-          <TableHeaderCell className="gp-col-date">End</TableHeaderCell>
-          <TableHeaderCell className="gp-col-xs gp-num">Duration</TableHeaderCell>
+          <TableHeaderCell className="gp-col-dates">Dates</TableHeaderCell>
           <TableHeaderCell className="gp-col-s">Status</TableHeaderCell>
           <TableHeaderCell className="gp-col-gate">Gate</TableHeaderCell>
-          <TableHeaderCell className="gp-col-xs gp-num">Milestones</TableHeaderCell>
           <TableHeaderCell className="gp-lg-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>
         </TableRow></TableHeader>
         <TableBody>
@@ -273,15 +270,14 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                         <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label={of ? "Sub-phase name" : "Phase name"}
                           value={grid.edit!.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
                       </TableCell>
-                      <TableCell className="gp-col-date">
-                        <Input size="small" type="date" className="gp-lg-input" aria-label="Start date" disabled={!!g && isGateOpen(g)}
-                          value={grid.edit!.draft.start} onChange={(_, x) => grid.patch({ start: x.value })} />
+                      <TableCell className="gp-col-dates">
+                        <div className="gp-plan-datepair">
+                          <Input size="small" type="date" className="gp-lg-input" aria-label="Start date" disabled={!!g && isGateOpen(g)}
+                            value={grid.edit!.draft.start} onChange={(_, x) => grid.patch({ start: x.value })} />
+                          <Input size="small" type="date" className="gp-lg-input" aria-label="End date" disabled={!!g && isGateOpen(g)}
+                            value={grid.edit!.draft.end} onChange={(_, x) => grid.patch({ end: x.value })} />
+                        </div>
                       </TableCell>
-                      <TableCell className="gp-col-date">
-                        <Input size="small" type="date" className="gp-lg-input" aria-label="End date" disabled={!!g && isGateOpen(g)}
-                          value={grid.edit!.draft.end} onChange={(_, x) => grid.patch({ end: x.value })} />
-                      </TableCell>
-                      <TableCell className="gp-col-xs gp-num gp-muted">{daysText(grid.edit!.draft.start, grid.edit!.draft.end)}</TableCell>
                       <TableCell className="gp-col-s">
                         <Dropdown size="small" className="gp-lg-select" aria-label="Status"
                           value={RECORD_STATUS_LABEL[grid.edit!.draft.status] ?? ""}
@@ -296,7 +292,6 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                             value={grid.edit!.draft.gateDue} onChange={(_, x) => grid.patch({ gateDue: x.value })} />
                         ) : <span className="gp-muted">No gate</span>}
                       </TableCell>
-                      <TableCell className="gp-col-xs gp-num gp-muted">{ms.length ? `${msDone}/${ms.length}` : "—"}</TableCell>
                       <LiveEditActions valid={!!grid.out?.ok} onSave={grid.save} onCancel={() => grid.close(() => grid.focusRow(i))} />
                     </>
                   ) : (
@@ -315,17 +310,19 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                           {pl.locked && <LockClosed16Regular aria-label="Locked" className="gp-plan-lock" />}
                         </span>
                         {of && <span className="gp-cell-sub">Sub-phase of {of}</span>}
+                        {ms.length > 0 && !isExp && <span className="gp-cell-sub">{msDone}/{ms.length} milestones</span>}
                         {pl.slip > 0 && <span className="gp-cell-sub gp-spend-sub is-overdue">Forecast {fmtRange(pl.forecastStart, pl.forecastEnd)} (+{pl.slip}d)</span>}
                       </TableCell>
-                      <TableCell className="gp-nowrap">{ph.start ? fmtDay(ph.start, true) : <span className="gp-muted">—</span>}</TableCell>
-                      <TableCell className="gp-nowrap">{ph.end ? fmtDay(ph.end, true) : <span className="gp-muted">—</span>}</TableCell>
-                      <TableCell className="gp-num gp-muted">{daysText(ph.start, ph.end)}</TableCell>
-                      <TableCell>
+                      <TableCell className="gp-col-dates">
+                        <span className="gp-nowrap">{ph.start || ph.end ? fmtRange(ph.start, ph.end) : <span className="gp-muted">—</span>}</span>
+                        {ph.start && ph.end && <span className="gp-cell-sub gp-num">{daysText(ph.start, ph.end)}</span>}
+                      </TableCell>
+                      <TableCell className="gp-col-s">
                         <span className={"gp-pill " + (ph.status === RecordStatus.AtRisk ? "is-warn" : ph.status === RecordStatus.Complete ? "is-ok" : "is-neutral")}>
                           {RECORD_STATUS_LABEL[ph.status ?? 0] ?? "Not started"}
                         </span>
                       </TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
+                      <TableCell className="gp-col-gate" onClick={(e) => e.stopPropagation()}>
                         {g && a ? (
                           <div className="gp-grid-gatecell">
                             <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => ctx.open({ type: "gate", id: g.id })}>
@@ -342,7 +339,6 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                           ) : <span className="gp-muted">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="gp-num">{ms.length ? `${msDone}/${ms.length}` : <span className="gp-muted">—</span>}</TableCell>
                       <LiveRowActions
                         onRemove={admin ? () => onRemove(pl) : undefined} removeLabel={of ? `Remove sub-phase ${ph.name}` : `Remove phase ${ph.name}`} />
                     </>
@@ -350,7 +346,7 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                 </TableRow>
                 {isExp && (
                   <TableRow className="gp-plan-expanded-row">
-                    <TableCell colSpan={8} className="gp-plan-expanded-cell">
+                    <TableCell colSpan={5} className="gp-plan-expanded-cell">
                       <div className="gp-plan-expanded-grid">
                         <div className="gp-plan-expanded-sec">
                           <div className="gp-plan-expanded-k">Milestones {rawMilestones.length > 0 && <span>({msDone}/{rawMilestones.length})</span>}</div>
@@ -397,11 +393,12 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
                         {permanent ? "Opens to public" : "Open to public"}
                       </span>
                     </TableCell>
-                    <TableCell className="gp-nowrap">{fmtDay(pr.opening, true)}</TableCell>
-                    <TableCell className="gp-nowrap">{!permanent && pr.closing ? fmtDay(pr.closing, true) : <span className="gp-muted">—</span>}</TableCell>
-                    <TableCell className="gp-num gp-muted">{!permanent && pr.closing ? daysText(pr.opening, pr.closing) : "—"}</TableCell>
-                    <TableCell><span className="gp-pill is-run">{permanent ? "Permanent" : "Open to public"}</span></TableCell>
-                    <TableCell colSpan={3} />
+                    <TableCell className="gp-col-dates">
+                      <span className="gp-nowrap">{!permanent && pr.closing ? fmtRange(pr.opening, pr.closing) : fmtDay(pr.opening, true)}</span>
+                      {!permanent && pr.closing && <span className="gp-cell-sub gp-num">{daysText(pr.opening, pr.closing)}</span>}
+                    </TableCell>
+                    <TableCell><span className="gp-pill is-run">{permanent ? "Permanent" : "Exhibition run"}</span></TableCell>
+                    <TableCell colSpan={2} />
                   </TableRow>
                 )}
                 {afterRows.map((pl) => renderRow(pl, rows.indexOf(pl)))}
@@ -410,14 +407,14 @@ function ScheduleGrid({ ctx, programme, admin, run, expanded, onToggleExpand, on
           })()}
           {editPreview && !grid.reason && (
             <TableRow className="gp-plan-preview-row">
-              <TableCell colSpan={8}>
+              <TableCell colSpan={5}>
                 <div className={"gp-plan-preview" + (editPreview.risk ? " is-risk" : "")} role="status" aria-live="polite">
                   {editPreview.text} — press Enter to save or Esc to cancel.
                 </div>
               </TableCell>
             </TableRow>
           )}
-          <LiveNoteRow reason={grid.reason} colSpan={8} noteRef={grid.noteRef} />
+          <LiveNoteRow reason={grid.reason} colSpan={5} noteRef={grid.noteRef} />
         </TableBody>
       </Table>
     </div>

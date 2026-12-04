@@ -1,5 +1,5 @@
 /** Single docked right-rail Inspector host for Roadmap & Portfolio records:
- *  - Wide Project Sidebar (Overview | Plan | Project log | Spending | Team via far-right vertical tab rail)
+ *  - Project Sidebar (Overview | Plan | Project log | Spending | Team via top horizontal tabs)
  *    with in-place sub-record drill-in (Gate, Phase, Spending request, RAID item)
  *  - Compact Inspector rail for standalone records (Gate, Phase, Gallery, Spending request, RAID item) */
 import { Button, Tooltip } from "@fluentui/react-components";
@@ -218,14 +218,11 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       if (next === activeTab && !open.inspect) return;
       guardNav(() => ctx.open({ type: "project", id: project.id, tab: next }));
     };
-    const verticalTabs = (
-      <ProjectTabRail tab={activeTab} drilled={!!open.inspect} orientation="vertical" counts={counts} onSelect={selectTab} />
-    );
-    const horizontalTabs = (
-      <ProjectTabRail tab={activeTab} drilled={!!open.inspect} orientation="horizontal" counts={counts} onSelect={selectTab} />
+    const projectTabs = (
+      <ProjectTabRail tab={activeTab} counts={counts} onSelect={selectTab} />
     );
 
-    // 1b) Drilled-in sub-record inside the Project Sidebar (keeps far-right tabs & sidebar width steady)
+    // 1b) Drilled-in sub-record inside the Project Sidebar (keeps sidebar width steady, header belongs to the sub-record)
     if (open.inspect) {
       const sub = open.inspect;
       const subExists = recordExists(sub);
@@ -277,8 +274,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           title={subExists ? info.title : "Not found"}
           subtitle={subExists ? info.subtitle : undefined}
           crumb={crumb}
-          sideTabs={verticalTabs}
-          mobileTabs={horizontalTabs}
           className="is-project is-drilled"
           accent={site?.color}
           onClose={onClose}
@@ -370,8 +365,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         subtitle={<ProjectMetaLine project={project} programme={programme} view={view} today={today} />}
         heroEnd={<OpeningCountdown programme={programme} today={today} />}
         crumb={crumb}
-        sideTabs={verticalTabs}
-        mobileTabs={horizontalTabs}
+        tabs={projectTabs}
         className="is-project"
         accent={site?.color}
         onClose={onClose}

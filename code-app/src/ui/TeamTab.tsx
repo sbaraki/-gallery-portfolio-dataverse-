@@ -1,7 +1,7 @@
 /** A project's team: who is on it and which museum role they hold (Lead Curator, Exhibit Designer, Conservator, etc.).
  *  Admins add, update roles, and remove people; the team can change the project's work (RAID, spending requests,
  *  expenses, milestones); everyone else sees it read-only. */
-import { Button, Dropdown, Option, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+import { Button, Dropdown, Option, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip } from "@fluentui/react-components";
 import { Add20Regular, Delete16Regular } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
 import { tempId } from "../data/store.ts";
@@ -97,8 +97,10 @@ export function TeamMembers({ ctx, project, empty }: {
                 )}
               </TableCell>
               {admin && (
-                <TableCell>
-                  <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => setRemoving(m)}>Remove</Button>
+                <TableCell className="gp-col-team-act">
+                  <Tooltip content={`Remove ${m.name}`} relationship="label">
+                    <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Remove ${m.name}`} onClick={() => setRemoving(m)} />
+                  </Tooltip>
                 </TableCell>
               )}
             </TableRow>

@@ -1,7 +1,7 @@
 /** The app's overlay & docked inspector shells:
  *  - InspectorDrawer: docked right-side rail (>=1024px, no backdrop) in two sizes:
  *    - "compact" (standalone Gate, Phase, Gallery, Spending request, RAID item)
- *    - "project" (wide Project Sidebar with optional far-right vertical tab rail, viewport-aware defaults up to 4K)
+ *    - "project" (Project Sidebar with top horizontal tabs, viewport-aware defaults 620–720px, resizable 480–960px)
  *    Falls back to a single-layer OverlayDrawer under 1024px.
  *  - FormModal: action forms — supports both centered Dialog mode and `inline` mode inside the docked inspector rail
  *    (so routine edits never stack a modal on top of the inspector).
@@ -173,16 +173,14 @@ const PROJECT_WIDTH_KEY = "gp.projectRailWidth";
 
 function railBounds(size: DrawerSize, viewportW: number): { min: number; max: number; def: number; key: string } {
   if (size === "project") {
-    const def = viewportW >= 2200 ? 1040
-      : viewportW >= 1700 ? 900
-      : viewportW >= 1360 ? 800
-      : Math.min(720, Math.round(viewportW * 0.6));
-    const min = 520;
-    const max = Math.max(760, Math.min(1440, Math.round(viewportW * 0.78)));
-    return { min, max, def: Math.max(min, Math.min(max, def)), key: PROJECT_WIDTH_KEY };
+    const rawDef = viewportW >= 2200 ? 720 : viewportW >= 1600 ? 660 : 620;
+    const min = 480;
+    const max = Math.max(660, Math.min(960, Math.round(viewportW * 0.68)));
+    const def = Math.max(min, Math.min(max, Math.min(rawDef, Math.round(viewportW * 0.58))));
+    return { min, max, def, key: PROJECT_WIDTH_KEY };
   }
   const min = 380;
-  const max = Math.max(460, Math.min(720, Math.round(viewportW * 0.65)));
+  const max = Math.max(460, Math.min(640, Math.round(viewportW * 0.55)));
   return { min, max, def: 460, key: COMPACT_WIDTH_KEY };
 }
 
@@ -221,7 +219,7 @@ function useDesktopDock(): boolean {
  *  Docks inline on desktop (>=1024px) with no dark backdrop so the Roadmap stays live and interactive;
  *  falls back to a single-layer OverlayDrawer on narrower viewports. */
 export function InspectorDrawer({
-  title, subtitle, heroEnd, crumb, tabs, sideTabs, mobileTabs, size = "compact",
+  title, subtitle, heroEnd, crumb, tabs, size = "compact",
   onClose, onEscape, actions, foot, children, className, accent, recordKey, ariaLabel = "Inspector"
 }: {
   title?: ReactNode;
@@ -229,8 +227,6 @@ export function InspectorDrawer({
   heroEnd?: ReactNode;
   crumb?: ReactNode;
   tabs?: ReactNode;
-  sideTabs?: ReactNode;
-  mobileTabs?: ReactNode;
   size?: DrawerSize;
   recordKey?: string;
   onClose(): void;
@@ -318,7 +314,6 @@ export function InspectorDrawer({
     saveRailWidth(b.key, undefined);
   };
 
-  const narrowTabs = mobileTabs ?? tabs;
   const wideCls = size === "project" ? " is-wide" : "";
 
   if (desktopDock) {
@@ -340,7 +335,7 @@ export function InspectorDrawer({
           style={{ width: `${clampedWidth}px`, ...(accent ? { "--gp-rail-accent": accent } as CSSProperties : {}) }}
           aria-label={ariaLabel}
         >
-          <header className={"gp-rail-head" + (tabs && !sideTabs ? " has-tabs" : "")}>
+          <header className={"gp-rail-head" + (tabs ? " has-tabs" : "")}>
             <div className="gp-inspector-bar">
               <div className="gp-inspector-crumb">{crumb}</div>
               <div className="gp-modal-tools">
@@ -359,12 +354,9 @@ export function InspectorDrawer({
                 {heroEnd && <div className="gp-rail-hero-end">{heroEnd}</div>}
               </div>
             )}
-            {tabs && !sideTabs && <div className="gp-rail-tabs">{tabs}</div>}
+            {tabs && <div className="gp-rail-tabs">{tabs}</div>}
           </header>
-          <div className={"gp-rail-content" + (sideTabs ? " has-vtabs" : "")}>
-            <div className="gp-rail-body" ref={bodyRef}>{children}</div>
-            {sideTabs && <nav className="gp-rail-vtabs" aria-label="Project sections">{sideTabs}</nav>}
-          </div>
+          <div className="gp-rail-body" ref={bodyRef}>{children}</div>
           {foot && <footer className="gp-rail-foot">{foot}</footer>}
         </aside>
         {leaving && <DiscardDialog onDiscard={() => { const go = leaving; setLeaving(undefined); go(); }} onKeep={() => setLeaving(undefined)} />}
@@ -378,7 +370,7 @@ export function InspectorDrawer({
         style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
         aria-label={ariaLabel}
         onOpenChange={(_, d) => { if (!d.open) close(); }}>
-        <DrawerHeader className={"gp-rail-head" + (narrowTabs ? " has-tabs" : "")}>
+        <DrawerHeader className={"gp-rail-head" + (tabs ? " has-tabs" : "")}>
           <div className="gp-inspector-bar">
             <div className="gp-inspector-crumb">{crumb}</div>
             <div className="gp-modal-tools">
@@ -401,7 +393,7 @@ export function InspectorDrawer({
               {heroEnd && <div className="gp-rail-hero-end">{heroEnd}</div>}
             </div>
           )}
-          {narrowTabs && <div className="gp-rail-tabs">{narrowTabs}</div>}
+          {tabs && <div className="gp-rail-tabs">{tabs}</div>}
         </DrawerHeader>
         <DrawerBody className="gp-rail-body" ref={bodyRef}>{children}</DrawerBody>
         {foot && <DrawerFooter className="gp-rail-foot">{foot}</DrawerFooter>}

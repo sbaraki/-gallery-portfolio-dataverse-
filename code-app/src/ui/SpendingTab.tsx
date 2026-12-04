@@ -1,11 +1,10 @@
 /** A project's Spending tab: the budget strip, spending requests with inline-expandable ExpenseGrid ledgers
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
-  Button, Dropdown, Option,
-  Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow, Tooltip
+  Button, Dropdown, Option, Tooltip
 } from "@fluentui/react-components";
 import { Add16Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { commentCounts } from "../domain/comments.ts";
 import { CommentCountBadge, CommentThread } from "./CommentThread.tsx";
@@ -102,25 +101,23 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
   const start = (e: Expense, kind: "draft" | "approve" | "return") => setDeciding({ expense: e, kind });
 
   return (
-    <>
-      <section className="gp-panel gp-budgetstrip">
-        {/* The figures' swatches are the meter's legend; health is the header's Budget pill. */}
-        <div className="gp-budgetstrip-meter">
-          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-          {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}
-        </div>
-        <dl className="gp-figs gp-figs-5">
+    <div className="gp-sb-spend">
+      <section className="gp-sec gp-sb-budget">
+        <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
+        {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}
+        <dl className="gp-meta-grid gp-meta-grid-5">
           <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
           <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-          <div><dt><MeterKey kind="pending" />Pending approval</dt><dd>{money(b.inApproval)}</dd></div>
+          <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>
           <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}{b.unspentCommitted < 0 && (
-            <em className="gp-figs-note is-bad"> · {money(-b.unspentCommitted)} over commitments</em>
+            <em className="gp-figs-note is-bad"> +{money(-b.unspentCommitted)}</em>
           )}</dd></div>
           <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
         </dl>
       </section>
-      <section className="gp-panel gp-panel-flush">
-        <div className="gp-tabletools">
+
+      <section className="gp-sb-section">
+        <div className="gp-tabletools gp-sb-tools">
           <div className="gp-seg" role="group" aria-label="Filter spending requests">
             <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               All <span className="gp-count">{counts.all}</span>
@@ -149,27 +146,21 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
             <FindBox label="Find a request" value={search} onChange={setSearch} />
           )}
           {rows.length > 0 && (
-            <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
-              const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
-              downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
-            }}>Export CSV</Button>
+            <Tooltip content="Export CSV" relationship="label">
+              <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} aria-label="Export CSV" onClick={() => {
+                const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
+                downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
+              }} />
+            </Tooltip>
           )}
           <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")} disabled={!isMember}>New request</Button>
         </div>
-        <div className="gp-lg-wrap">
-        <Table size="small" aria-label="Spending requests" className="gp-table gp-table-spend">
-          <TableHeader><TableRow>
-            <TableHeaderCell>Request</TableHeaderCell>
-            <TableHeaderCell className="gp-col-cat">Category</TableHeaderCell>
-            <TableHeaderCell className="gp-col-amt gp-num">Commitment</TableHeaderCell>
-            <TableHeaderCell className="gp-col-dec">Status</TableHeaderCell>
-            <TableHeaderCell className="gp-col-act"><span className="gp-sr-only">Actions</span></TableHeaderCell>
-          </TableRow></TableHeader>
-          <TableBody>
+
+        {shown.length > 0 ? (
+          <ul className="gp-sb-list gp-sb-spend-list" aria-label="Spending requests">
             {shown.map((e) => {
               const st = stageOf(e);
               const { spent, over } = spentOf(e, ctx.data.expenseLines);
-              // The row's one button: Draft EO email (new intake), or Approve (the EO's approval is in hand).
               const act = isAdmin ? approvalActions(e).find((a) => a.key === "draft" || a.key === "approve") : undefined;
               const stale = st === "witheo" && isStale(e, ctx.today);
               const lines = requestLines(e, ctx.data.expenseLines);
@@ -177,73 +168,83 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
               const canExpand = st === "approved" || n > 0;
               const isExp = canExpand && expanded.has(e.id);
               const onRowClick = () => ctx.open({ type: "request", id: e.id });
+              const cat = category(e);
+              const dateNote = st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : undefined)
+                : st === "witheo" ? (stale ? `Waiting ${waitingDays(e, ctx.today)}d` : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : "Awaiting EO")
+                : e.decisionDate ? fmtDay(e.decisionDate, true) : undefined;
+              const metaParts = [cat, e.vendor, e.assignee, dateNote, n ? plural(n, "expense") : undefined].filter(Boolean);
               return (
-                <Fragment key={e.id}>
-                <TableRow
-                  className={"gp-row-link is-" + st + (e.id === openReqId || isExp ? " is-selected" : "")} tabIndex={0}
-                  onClick={onRowClick} onKeyDown={rowActivate(onRowClick)}
-                  aria-label={[`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
-                    st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
-                    stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}>
-                  <TableCell>
-                    <span className="gp-cell-main">
-                      <span className="gp-expand-slot">
-                        {canExpand ? (
+                <li key={e.id} className={"gp-sb-spend-item" + (isExp ? " is-expanded" : "")}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    className={"gp-sb-row gp-sb-spend-row is-" + st + (e.id === openReqId || isExp ? " is-selected" : "")}
+                    onClick={onRowClick}
+                    onKeyDown={rowActivate(onRowClick)}
+                    aria-label={[`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
+                      st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
+                      stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ")}
+                  >
+                    <div className="gp-sb-main">
+                      <div className="gp-sb-top">
+                        {canExpand && (
                           <button type="button" className="gp-expand-btn" aria-expanded={isExp}
                             aria-label={`${isExp ? "Collapse" : "Expand"} expenses for ${e.name}`}
                             onClick={(ev) => { ev.stopPropagation(); toggleExpand(e.id); }}
                             onKeyDown={(ev) => ev.stopPropagation()}>
                             {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
                           </button>
-                        ) : null}
-                      </span>
-                      <span className="gp-spend-name">{e.name}<CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.SpendingRequest).get(e.id) ?? 0} /></span>
-                    </span>
-                    <span className="gp-cell-sub gp-spend-sub">{[e.vendor, e.assignee, n ? plural(n, "expense") : undefined].filter(Boolean).join(" \u00b7 ") || "\u00a0"}</span>
-                  </TableCell>
-                  <TableCell>{category(e) || "\u2014"}</TableCell>
-                  <TableCell className="gp-num">
-                    {money(e.amount ?? 0, true)}
-                    {st === "approved" && (
-                      <>
-                        <Tooltip relationship="description" content={`${money(spent, true)} spent`}>
-                          <span><BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent, true)} of ${money(e.amount ?? 0, true)} spent`} pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} /></span>
-                        </Tooltip>
-                        <span className={"gp-spend-spent" + (over ? " is-over" : "")}>
-                          {money(spent, true)} spent{over ? ` · ${money(spent - (e.amount ?? 0), true)} over` : ""}
+                        )}
+                        <span className="gp-sb-title">
+                          {e.name}
+                          <CommentCountBadge count={commentCounts(ctx.data.comments, CommentTarget.SpendingRequest).get(e.id) ?? 0} />
                         </span>
-                      </>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <StageCell e={e} today={ctx.today} />
-                  </TableCell>
-                  <TableCell className="gp-actions-cell-wrap">
-                    <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()}>
-                      {act && (
-                        <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
-                      )}
-                      <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => ctx.open({ type: "request", id: e.id })}
-                        onReturn={approvalActions(e).some((a) => a.key === "return") ? () => start(e, "return") : undefined} />
-                    </span>
-                  </TableCell>
-                </TableRow>
-                {isExp && (
-                  <TableRow className="gp-spend-expanded-row">
-                    <TableCell colSpan={5} className="gp-spend-expanded-cell">
+                        <span className="gp-sb-end">
+                          <span className="gp-sb-amount gp-num">{money(e.amount ?? 0, true)}</span>
+                          <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+                          {stale && (
+                            <Tooltip relationship="description" content={`Waiting ${waitingDays(e, ctx.today)} days`}>
+                              <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={`Waiting ${waitingDays(e, ctx.today)} days`} />
+                            </Tooltip>
+                          )}
+                        </span>
+                      </div>
+                      <div className="gp-sb-bottom">
+                        <div className="gp-sb-meta-col">
+                          {metaParts.length > 0 && <div className="gp-sb-meta">{metaParts.join(" · ")}</div>}
+                          {st === "approved" && (
+                            <div className="gp-sb-spentline">
+                              <BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent, true)} of ${money(e.amount ?? 0, true)} spent`}
+                                pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} />
+                              <span className={"gp-spend-spent" + (over ? " is-over" : "")}>
+                                {money(spent, true)} spent{over ? ` · ${money(spent - (e.amount ?? 0), true)} over` : ""}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <span className="gp-queue-acts" onClick={(ev) => ev.stopPropagation()}>
+                          {act && (
+                            <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
+                          )}
+                          <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => ctx.open({ type: "request", id: e.id })}
+                            onReturn={approvalActions(e).some((a) => a.key === "return") ? () => start(e, "return") : undefined} />
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  {isExp && (
+                    <div className="gp-sb-expanded">
                       <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={canLogExpenses(e) && isMember} isAdmin={isAdmin}
                         onFormEdit={(l) => onLog({ expense: e, line: l })} onRemove={(l) => setRemovingLine(l)} />
-                    </TableCell>
-                  </TableRow>
-                )}
-                </Fragment>
+                    </div>
+                  )}
+                </li>
               );
             })}
-          </TableBody>
-        </Table>
-        </div>
-        {!view.expenses.length && <p className="gp-empty">No requests yet.</p>}
-        {view.expenses.length > 0 && !rows.length && <p className="gp-empty">{search ? "No request matches." : "Nothing here."}</p>}
+          </ul>
+        ) : (
+          <p className="gp-empty">{!view.expenses.length ? "No requests yet." : search ? "No request matches." : "Nothing here."}</p>
+        )}
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
       {deciding && <DecisionDialogs ctx={ctx} view={view} d={deciding} budget={b} onClose={() => setDeciding(undefined)} />}
@@ -256,7 +257,7 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
             if (out.ok) ctx.apply(`${l.name} deleted`, out, "admin");
           }} />
       )}
-    </>
+    </div>
   );
 }
 
