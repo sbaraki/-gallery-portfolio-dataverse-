@@ -104,6 +104,7 @@ body { background: var(--gp-page, #f6f5f2); }
   background: var(--colorStatusWarningBackground3, #f7630c); color: var(--colorNeutralForeground1Static, #242424);
 }
 .gp-header-end > * { white-space: nowrap; flex: none; }
+.gp-header-end .gp-icon-active.fui-Button { color: var(--gp-brand); background: var(--gp-hover); }
 /* The smallest phones (under 400px): the header keeps every control on one line by dropping the toggle's "view". */
 @media (max-width: 400px) { .gp-hide-xs { display: none; } .gp-header-end { gap: 4px; } }
 

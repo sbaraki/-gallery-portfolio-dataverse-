@@ -47,14 +47,16 @@ async function main() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
 
-    // 1. Admin Roadmap loads collapsed, read-only by default, with Roadmap | Settings nav (Portfolio hidden).
+    // 1. Admin Roadmap loads collapsed, read-only by default, with Roadmap nav tab and corner Settings gear (Portfolio hidden).
     await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 20000 });
     const navTabs = page.locator("header .gp-nav [role=tab]");
-    check((await navTabs.count()) === 2, "top nav has two admin tabs (Roadmap | Settings; Portfolio hidden)");
+    check((await navTabs.count()) === 1, "top nav has one primary tab (Roadmap; Portfolio hidden, Settings in corner)");
     const navLabels = await navTabs.allInnerTexts();
-    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Settings"),
-      `top nav labels match admin sections (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
+    check(navLabels[0].startsWith("Roadmap"),
+      `top nav label is Roadmap (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
+    check(await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).isVisible(),
+      "admin header shows Settings gear icon in right corner");
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
     check((await page.locator("header .gp-presence").count()) === 0, "header omits PresenceBar");
 
@@ -166,8 +168,10 @@ async function main() {
     await reqModal.waitFor({ state: "visible", timeout: 20000 });
     check(await reqModal.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request modal renders seeded logged expenses");
 
-    // 4. Settings screen: all tabs render cleanly.
-    await page.goto(BASE + "/#/settings", { waitUntil: "networkidle" });
+    // 4. Settings screen: opens via corner Settings gear icon and all tabs render cleanly.
+    await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).click();
     await page.getByRole("heading", { name: "Settings" }).waitFor({ state: "visible", timeout: 10000 });
     for (const tab of ["Sites & galleries", "Templates", "Key dates", "Archive"]) {
       check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings: ${tab} tab`);
@@ -179,6 +183,8 @@ async function main() {
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "member view shows only Roadmap tab");
+    check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
+      "member view hides Settings gear icon");
     check((await page.getByRole("button", { name: /^My work/i }).getAttribute("aria-pressed")) === "false", "My work drawer starts closed for member");
     check(await page.getByText(/My projects \(\d+\)/).isVisible(), "member view renders clear My projects toggle");
     const mineChip = page.getByRole("button", { name: "Remove filter: My projects" });

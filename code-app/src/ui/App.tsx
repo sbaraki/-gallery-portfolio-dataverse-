@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -297,7 +297,7 @@ export function App({ source }: { source: Source }) {
     : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
         .filter(Boolean)
         .join(" · ");
-  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Settings), utilities. */
+  /* Clean M365-native top bar: brand mark, primary section tabs, utilities (including Settings gear). */
   const header = (
     <header className="gp-header">
       {/* The brand is home: the roadmap. */}
@@ -308,16 +308,14 @@ export function App({ source }: { source: Source }) {
       {isDev && (
         <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
       )}
-      <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
+      <TabList className="gp-nav" selectedValue={section === "settings" ? "" : section} aria-label="Sections"
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
           if (d.value === "portfolio" && SHOW_PORTFOLIO && role === "admin") guardedGo({ view: "portfolio", filter: f });
-          else if (d.value === "settings" && role === "admin") guardedGo({ view: "settings" });
           else guardedGo({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
         {SHOW_PORTFOLIO && role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
-        {role === "admin" && <Tab value="settings">Settings</Tab>}
       </TabList>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
@@ -337,6 +335,22 @@ export function App({ source }: { source: Source }) {
           <Tooltip content={syncTip} relationship="label">
             <Button appearance="subtle" icon={<ArrowSync20Regular className={store.refreshing ? "gp-spin" : undefined} />}
               disabled={store.refreshing || store.save.kind === "saving"} onClick={() => void refresh()} />
+          </Tooltip>
+        )}
+        {role === "admin" && (
+          <Tooltip content="Settings" relationship="label">
+            <Button
+              appearance="subtle"
+              className={route.view === "settings" ? "gp-icon-active" : undefined}
+              aria-label="Settings"
+              aria-current={route.view === "settings" ? "page" : undefined}
+              icon={route.view === "settings" ? <Settings20Filled /> : <Settings20Regular />}
+              onClick={() => guardedGo(
+                route.view === "settings"
+                  ? { view: "roadmap", filter: isFiltered(filter) ? filter : undefined }
+                  : { view: "settings" }
+              )}
+            />
           </Tooltip>
         )}
       </div>
