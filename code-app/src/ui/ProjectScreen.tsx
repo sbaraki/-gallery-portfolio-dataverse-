@@ -572,7 +572,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
   [view.raid, filter, search, today]);
   const [showAll, onShowAll] = useShowAll(filter, search);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
-  const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const cmtCounts = useMemo(() => commentCounts(ctx.data.comments, CommentTarget.Raid), [ctx.data.comments]);
 
   const [spotted, setSpotted] = useState<string>();
@@ -630,8 +630,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             return (
               <li
                 key={r.id}
-                ref={(el) => { itemRefs.current[i] = el; }}
-                tabIndex={-1}
                 className={"gp-sb-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
                   + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
               >
@@ -640,7 +638,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     <span className={"gp-pill " + (!open ? "is-neutral" : r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
                       {RAID_TYPE_LABEL[r.type ?? 100000000]}
                     </span>
-                    <button type="button" className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
+                    <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
                       <span className="gp-sb-title">
                         {r.name}
                         <CommentCountBadge count={cmtCounts.get(r.id) ?? 0} />

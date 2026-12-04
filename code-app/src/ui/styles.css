@@ -1946,6 +1946,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
   overflow-x: auto;
 }
 .gp-sb-expanded .gp-expzone { padding: 0; background: transparent; border: 0; }
+.gp-sb-expanded .gp-explog-table { min-width: 0; width: 100%; }
 
 /* Compact 5-column Plan schedule grid & Team table inside the 620–720px Project Sidebar */
 .gp-inspector.is-project .gp-plan-table.gp-lg-table.fui-Table { min-width: 0; width: 100%; table-layout: auto; }
@@ -1958,6 +1959,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-inspector.is-project .gp-plan-table .gp-cell-sub { white-space: normal; }
 .gp-plan-datepair { display: flex; flex-direction: column; gap: 4px; }
 .gp-col-team-act { width: 40px; text-align: right; }
+.gp-inspector.is-project .gp-role-select.fui-Dropdown { width: 100%; max-width: 240px; min-width: 150px; }
 
 /* Compact StageSteps tuning inside the 620–720px Project Sidebar */
 .gp-inspector.is-project .gp-flow { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
