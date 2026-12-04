@@ -519,10 +519,15 @@ export function Milestones({ ctx, phase, gate, list, admin, run }: {
               return <span className={"gp-muted gp-small gp-ms-date" + (late ? " is-late" : "")}>{m.date ? fmtDay(m.date, true) : "No date"}{late && " · late"}</span>;
             })()}
             {admin && (
-              <span className="gp-crit-tools">
-                <Tooltip content="Edit" relationship="label"><Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })} /></Tooltip>
-                <Tooltip content="Remove" relationship="label"><Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => setRemoving(m)} /></Tooltip>
-              </span>
+              <Menu positioning="below-end">
+                <MenuTrigger disableButtonEnhancement>
+                  <Button size="small" appearance="subtle" className="gp-more" icon={<MoreHorizontal16Regular />} aria-label={`More actions for ${m.name}`} />
+                </MenuTrigger>
+                <MenuPopover><MenuList>
+                  <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })}>Edit</MenuItem>
+                  <MenuItem icon={<Delete16Regular />} onClick={() => setRemoving(m)}>Remove</MenuItem>
+                </MenuList></MenuPopover>
+              </Menu>
             )}
           </li>
         ))}
