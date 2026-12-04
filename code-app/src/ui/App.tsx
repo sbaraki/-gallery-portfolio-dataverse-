@@ -15,6 +15,7 @@ import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
 import { PortfolioScreen } from "./PortfolioScreen.tsx";
+import { ProjectWorkbench } from "./ProjectWorkbench.tsx";
 import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
@@ -382,6 +383,10 @@ export function App({ source }: { source: Source }) {
   if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
 
   const roadmapActive = role !== "admin" || route.view === "roadmap";
+  const portfolioWorkbench = role === "admin" && route.view === "portfolio" && route.select?.type === "project"
+    ? route.select
+    : undefined;
+  const overlayRecord: RailRecord | undefined = portfolioWorkbench ? portfolioWorkbench.inspect : railRecord;
 
   return (
     <div className="gp-app">
@@ -390,19 +395,32 @@ export function App({ source }: { source: Source }) {
       <div className="gp-shell-split">
         <main className="gp-body">
           <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
-            railOpen={!!railRecord} workOpen={workOpen} onToggleWork={toggleWork} />
+            railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} />
           {role === "admin" && route.view === "portfolio" && (
-            <PortfolioScreen
-              ctx={ctx}
-              tab={route.tab ?? "overview"}
-              onTabChange={(tab) => guardedGo({ view: "portfolio", ...(tab !== "overview" ? { tab } : {}), filter: isFiltered(filter) ? filter : undefined })}
-            />
+            portfolioWorkbench ? (
+              <ProjectWorkbench
+                ctx={ctx}
+                projectId={portfolioWorkbench.id}
+                tab={portfolioWorkbench.tab}
+                onTab={(t) => go({ ...route, select: { type: "project", id: portfolioWorkbench.id, tab: t } })}
+                onBack={closeInspector}
+                onSwitchProject={(id) => go({ ...route, select: { type: "project", id, tab: portfolioWorkbench.tab } })}
+              />
+            ) : (
+              <PortfolioScreen
+                ctx={ctx}
+                tab={route.tab ?? "overview"}
+                onTabChange={(tab) => guardedGo({ view: "portfolio", ...(tab !== "overview" ? { tab } : {}), filter: isFiltered(filter) ? filter : undefined })}
+              />
+            )
           )}
           {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
         </main>
-        {railRecord ? (
-          <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
-            <OpenRecord key={`${railRecord.type}:${railRecord.id}`} ctx={ctx} open={railRecord} onClose={closeInspector}
+        {overlayRecord ? (
+          <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close inspector"
+            onRecover={portfolioWorkbench ? backToProject : closeInspector}>
+            <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
+              onClose={portfolioWorkbench ? backToProject : closeInspector}
               onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
           </ErrorBoundary>
         ) : roadmapActive && workOpen ? (

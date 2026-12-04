@@ -158,12 +158,20 @@ async function main() {
     await activeChip.click();
     await activeChip.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 2. Portfolio route works cleanly for Admins.
+    // 2. Portfolio route works cleanly for Admins + opens full-screen spreadsheet Project Workbench.
     await page.getByRole("tab", { name: /^Portfolio/ }).click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor({ state: "visible", timeout: 15000 });
     for (const tab of ["Overview", "Log", "Team"]) {
       check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Portfolio: ${tab} tab`);
     }
+    await page.locator(".gp-proj-row").first().click();
+    await page.getByRole("heading", { name: "Budget breakdown by category" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("table", { name: "Spending requests ledger" }).isVisible(), "Portfolio full-screen workbench renders spreadsheet spending ledger");
+    for (const tab of ["Budget & Spending", "Schedule & Checklist", "Project Log", "Team"]) {
+      check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Project workbench: ${tab} tab`);
+    }
+    await page.getByRole("button", { name: "Portfolio", exact: true }).click();
+    await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor({ state: "visible", timeout: 10000 });
 
     // 2b. Header role preview switcher switches Admin into Member view cleanly and back.
     await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
