@@ -1,9 +1,9 @@
-/** Portfolio Team tab (admin-only): who is assigned to each active exhibition, their museum role, and what they are working on.
- *  - Top pulse: 10-month delivery workload curve across requirements, milestones, RAID, and spending.
- *  - Default view ("By exhibition"): grouped by site, each exhibition lists its team members, inline museum role,
- *    live summary of open items on that exhibition, and expandable clickable work items (plus any unassigned work).
- *  - Secondary view ("By person"): cross-portfolio view of each person's exhibitions, roles, and stacked workload bar.
- *  Clicking any exhibition or work item opens it in the docked right-side Inspector rail. */
+/** Portfolio Team tab (admin-only): who is assigned to each active project, their museum role, and what they are working on.
+ *  - Top collapsible summary: upcoming open dated items by month across requirements, milestones, project log, and spending.
+ *  - Default view ("By project"): grouped by site, each project lists its team members, inline museum role,
+ *    live summary of open items on that project, and expandable clickable work items (plus any unassigned work).
+ *  - Secondary view ("By person"): cross-portfolio view of each person's projects, roles, and stacked workload bar.
+ *  Clicking any project or work item opens it in the docked right-side Inspector rail. */
 import { Button, Dropdown, Option, Tooltip } from "@fluentui/react-components";
 import {
   Add16Regular, ChevronDown16Regular, ChevronRight12Regular, ChevronRight16Regular, Delete16Regular
@@ -94,6 +94,7 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
   const [view, setView] = useState<TeamView>("projects");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [showMonthly, setShowMonthly] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [removing, setRemoving] = useState<ProjectMember>();
 
@@ -211,11 +212,16 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
     return people.filter(matches);
   }, [people, roleFilter, search]);
 
-  const timeline = useMemo(() => {
-    if (roleFilter === "all" && !search.trim()) return capacityTimeline(allWork, today);
-    const allowedNames = new Set(filteredPeople.map((p) => p.key));
-    const scopedWork = allWork.filter((a) => a.owner && allowedNames.has(a.owner.trim().toLowerCase()));
-    return capacityTimeline(scopedWork, today);
+  const upcoming = useMemo(() => {
+    const allowedNames = roleFilter === "all" && !search.trim()
+      ? undefined
+      : new Set(filteredPeople.map((p) => p.key));
+    const scopedWork = allowedNames
+      ? allWork.filter((a) => a.owner && allowedNames.has(a.owner.trim().toLowerCase()))
+      : allWork;
+    const openDated = scopedWork.filter((a) => !a.approver && a.kind !== "gate" && a.state !== "done" && a.state !== "review");
+    const tl = capacityTimeline(openDated, today, 0, 6);
+    return { months: tl.months, peak: tl.peak, total: tl.totalInWindow };
   }, [allWork, today, roleFilter, search, filteredPeople]);
 
   const activeInsp = inspectorOfRoute(ctx.route);
@@ -257,7 +263,7 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
       <div className="gp-port-toolbar" role="toolbar" aria-label="Portfolio team controls">
         <div className="gp-seg" role="group" aria-label="Team view">
           <button type="button" className="gp-seg-btn" aria-pressed={view === "projects"} onClick={() => setView("projects")}>
-            By exhibition
+            By project
           </button>
           <button type="button" className="gp-seg-btn" aria-pressed={view === "people"} onClick={() => setView("people")}>
             By person
@@ -285,29 +291,43 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
           onClearExtra={() => setRoleFilter("all")}
         />
         <span className="gp-spacer" />
-        <FindBox label="Find a person, role or exhibition" value={search} onChange={setSearch} />
+        <FindBox label="Find a person, role or project" value={search} onChange={setSearch} />
       </div>
 
-        {/* 10-month delivery workload curve */}
-        <section className="gp-panel gp-cap-panel" aria-label="Portfolio workload over time">
-          <header className="gp-capacity-head">
-            <div className="gp-cap-headtitle">
-              <h2>Workload by month</h2>
+        {/* Collapsible monthly summary of open dated work items */}
+        <section className="gp-panel gp-cap-panel" aria-label="Upcoming items by month">
+          <h2 className="gp-cap-collapsehead">
+            <button
+              type="button"
+              className="gp-cap-collapsebtn"
+              aria-expanded={showMonthly}
+              aria-controls="gp-team-monthly-body"
+              onClick={() => setShowMonthly((v) => !v)}
+            >
+              {showMonthly ? <ChevronDown16Regular aria-hidden="true" /> : <ChevronRight16Regular aria-hidden="true" />}
+              <span>Upcoming items by month</span>
+              <span className="gp-muted gp-small gp-cap-collapsesum">· {upcoming.total} scheduled</span>
+            </button>
+          </h2>
+          {showMonthly && (
+            <div id="gp-team-monthly-body" className="gp-cap-monthbody">
+              <UpcomingMonthsList months={upcoming.months} peak={upcoming.peak} />
+              <div className="gp-cap-monthfoot">
+                <span className="gp-muted gp-small">Counts open dated items (not hours)</span>
+                <div className="gp-capacity-legend" aria-hidden="true">
+                  <span className="gp-cap-legitem"><i className="gp-cap-swatch is-req" />Requirements</span>
+                  <span className="gp-cap-legitem"><i className="gp-cap-swatch is-ms" />Milestones</span>
+                  <span className="gp-cap-legitem"><i className="gp-cap-swatch is-raid" />Project log</span>
+                  <span className="gp-cap-legitem"><i className="gp-cap-swatch is-reqst" />Spending</span>
+                </div>
+              </div>
             </div>
-            <span className="gp-spacer" />
-            <div className="gp-capacity-legend" aria-hidden="true">
-              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-req" />Requirements</span>
-              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-ms" />Milestones</span>
-              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-raid" />Project log</span>
-              <span className="gp-cap-legitem"><i className="gp-cap-swatch is-reqst" />Spending</span>
-            </div>
-          </header>
-          <CapacityCurve months={timeline.months} peak={timeline.peak} />
+          )}
         </section>
 
-        {/* Primary read: who is assigned to each exhibition & what they are working on (or pivoted by person) */}
+        {/* Primary read: who is assigned to each project & what they are working on (or pivoted by person) */}
         {view === "projects" ? (
-          <section className="gp-team-projgrid" aria-label="Team by exhibition">
+          <section className="gp-team-projgrid" aria-label="Team by project">
             {siteGroups.map((grp) => (
               <div key={grp.key} className="gp-panel gp-panel-flush">
                 <div className="gp-tabletools">
@@ -340,8 +360,8 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
               <section className="gp-panel gp-empty-panel">
                 <p className="gp-muted">
                   {isFiltered(ctx.filter) || roleFilter !== "all" || search.trim()
-                    ? "No active exhibitions match these filters."
-                    : "No active exhibitions yet."}
+                    ? "No active projects match these filters."
+                    : "No active projects yet."}
                 </p>
                 {(isFiltered(ctx.filter) || roleFilter !== "all" || search.trim()) && (
                   <Button size="small" onClick={() => { ctx.setFilter({}); setRoleFilter("all"); setSearch(""); }}>Clear filters</Button>
@@ -354,9 +374,16 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
             <header className="gp-capacity-head">
               <h2>People &amp; roles</h2>
               <span className="gp-count">{filteredPeople.length}</span>
+              <span className="gp-spacer" />
+              <div className="gp-capacity-legend" aria-hidden="true">
+                <span className="gp-cap-legitem"><i className="gp-cap-swatch is-req" />Requirements</span>
+                <span className="gp-cap-legitem"><i className="gp-cap-swatch is-ms" />Milestones</span>
+                <span className="gp-cap-legitem"><i className="gp-cap-swatch is-raid" />Project log</span>
+                <span className="gp-cap-legitem"><i className="gp-cap-swatch is-reqst" />Spending</span>
+              </div>
             </header>
 
-            <div className="gp-cap-cols" aria-hidden="true">
+            <div className="gp-cap-cols gp-team-person-cols" aria-hidden="true">
               <span>Person &amp; roles</span>
               <span>Open workload</span>
               <span className="gp-num">Items</span>
@@ -381,7 +408,7 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
                 <p className="gp-muted" style={{ margin: 0 }}>
                   {isFiltered(ctx.filter) || roleFilter !== "all" || search.trim()
                     ? "No team members match these filters."
-                    : "No team members assigned to active exhibitions yet."}
+                    : "No team members assigned to active projects yet."}
                 </p>
                 {(isFiltered(ctx.filter) || roleFilter !== "all" || search.trim()) && (
                   <Button size="small" onClick={() => { ctx.setFilter({}); setRoleFilter("all"); setSearch(""); }}>Clear filters</Button>
@@ -395,7 +422,7 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
         <ConfirmDialog
           title={`Remove ${removing.name}?`}
           action="Remove"
-          body="They come off this exhibition's team; their past work stays."
+          body="They come off this project's team; their past work stays."
           onCancel={() => setRemoving(undefined)}
           onConfirm={() => {
             const m = removing;
@@ -741,212 +768,90 @@ function fullMonthName(ym: string): string {
   return `${MONTH_FULL[mIdx] ?? ym} ${ym.slice(0, 4)}`;
 }
 
-/** Fritsch–Carlson monotone cubic Bezier path through sorted (x, y) points (never overshoots 0 or peaks). */
-function monotoneCubicSegments(pts: [number, number][], moveTo = true): string {
-  const n = pts.length;
-  if (!n) return "";
-  const f = (v: number) => v.toFixed(1);
-  if (n === 1) return `${moveTo ? "M" : "L"}${f(pts[0][0])},${f(pts[0][1])}`;
-  const d: number[] = [];
-  const h: number[] = [];
-  for (let i = 0; i < n - 1; i++) {
-    const dx = pts[i + 1][0] - pts[i][0];
-    h.push(dx);
-    d.push(dx === 0 ? 0 : (pts[i + 1][1] - pts[i][1]) / dx);
-  }
-  const m: number[] = new Array(n).fill(0);
-  m[0] = d[0];
-  m[n - 1] = d[n - 2];
-  for (let i = 1; i < n - 1; i++) {
-    m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
-  }
-  for (let i = 0; i < n - 1; i++) {
-    if (d[i] === 0) {
-      m[i] = 0;
-      m[i + 1] = 0;
-    } else {
-      const a = m[i] / d[i];
-      const b = m[i + 1] / d[i];
-      const sq = a * a + b * b;
-      if (sq > 9) {
-        const tau = 3 / Math.sqrt(sq);
-        m[i] = tau * a * d[i];
-        m[i + 1] = tau * b * d[i];
-      }
-    }
-  }
-  let path = `${moveTo ? "M" : "L"}${f(pts[0][0])},${f(pts[0][1])}`;
-  for (let i = 0; i < n - 1; i++) {
-    const [x0, y0] = pts[i];
-    const [x1, y1] = pts[i + 1];
-    const dx3 = h[i] / 3;
-    path += ` C${f(x0 + dx3)},${f(y0 + m[i] * dx3)} ${f(x1 - dx3)},${f(y1 - m[i + 1] * dx3)} ${f(x1)},${f(y1)}`;
-  }
-  return path;
-}
+const WORK_SERIES: { key: WorkKind; cls: string; label: string }[] = [
+  { key: "requirement", cls: "is-req", label: "Requirements" },
+  { key: "milestone", cls: "is-ms", label: "Milestones" },
+  { key: "raid", cls: "is-raid", label: "Project log" },
+  { key: "request", cls: "is-reqst", label: "Spending" }
+];
 
-/** Smooth stacked 10-month workload area chart (Requirements, Milestones, RAID, Spending) with polished tooltips. */
-function CapacityCurve({ months, peak }: { months: CapacityMonth[]; peak: number }) {
-  const n = months.length;
-  const W = 1000;
-  const H = 168;
-  const padTop = 26;
-  const padBot = 8;
-  const plotH = H - padTop - padBot;
-  const xAt = (i: number) => ((i + 0.5) / n) * W;
-  const yAt = (v: number) => H - padBot - (v / Math.max(1, peak)) * plotH;
-
-  const series: { key: WorkKind; cls: string; label: string; color: string; gradId: string }[] = [
-    { key: "requirement", cls: "is-req", label: "Requirements", color: "#2c6b9e", gradId: "gp-grad-req" },
-    { key: "milestone", cls: "is-ms", label: "Milestones", color: "#3a7a72", gradId: "gp-grad-ms" },
-    { key: "raid", cls: "is-raid", label: "Project log", color: "#c4723c", gradId: "gp-grad-raid" },
-    { key: "request", cls: "is-reqst", label: "Spending", color: "#5c7a58", gradId: "gp-grad-reqst" }
-  ];
-
-  const bands = useMemo(() => {
-    const base = months.map(() => 0);
-    return series.map((s) => {
-      const top = months.map((m, i) => base[i] + (m.counts[s.key] ?? 0));
-      const upperPts: [number, number][] = top.map((v, i) => [xAt(i), yAt(v)]);
-      const lowerPts: [number, number][] = [...base].reverse().map((v, ri) => [xAt(n - 1 - ri), yAt(v)]);
-      for (let i = 0; i < n; i++) base[i] = top[i];
-      const d = `${monotoneCubicSegments(upperPts, true)} ${monotoneCubicSegments(lowerPts, false)} Z`;
-      return { ...s, d };
-    });
-  }, [months, peak]);
-
-  const totalPath = useMemo(
-    () => monotoneCubicSegments(months.map((m, i) => [xAt(i), yAt(m.total)] as [number, number]), true),
-    [months, peak]
-  );
-  const curIdx = months.findIndex((m) => m.isCurrent);
-  const midVal = Math.round(peak / 2);
-
+/** Honest stacked horizontal bar breakdown of upcoming open dated items by month. */
+function UpcomingMonthsList({ months, peak }: { months: CapacityMonth[]; peak: number }) {
   return (
-    <div className="gp-cap-area-wrap">
-      <svg className="gp-cap-area-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          {series.map((s) => (
-            <linearGradient key={s.gradId} id={s.gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity="0.68" />
-              <stop offset="100%" stopColor={s.color} stopOpacity="0.24" />
-            </linearGradient>
-          ))}
-        </defs>
-        {curIdx > 0 && <rect className="gp-cap-pastwash" x={0} y={0} width={(curIdx / n) * W} height={H - padBot} />}
-        <line className="gp-cap-gridline" x1={0} y1={yAt(peak)} x2={W} y2={yAt(peak)} />
-        {midVal > 0 && midVal < peak && (
-          <line className="gp-cap-gridline" x1={0} y1={yAt(midVal)} x2={W} y2={yAt(midVal)} />
-        )}
-        <line className="gp-cap-baseline" x1={0} y1={H - padBot} x2={W} y2={H - padBot} />
-        {bands.map((b) => (
-          <path key={b.key} className="gp-cap-areaband" fill={`url(#${b.gradId})`} d={b.d} />
-        ))}
-        <path className="gp-cap-totalline" d={totalPath} />
-        {curIdx >= 0 && <line className="gp-cap-nowline" x1={xAt(curIdx)} y1={8} x2={xAt(curIdx)} y2={H - padBot} />}
-      </svg>
-
-      {/* Quiet Y-axis scale references */}
-      <div className="gp-cap-yaxis" aria-hidden="true">
-        <span style={{ top: `${yAt(peak)}px` }}>{peak}</span>
-        {midVal > 0 && midVal < peak && <span style={{ top: `${yAt(midVal)}px` }}>{midVal}</span>}
-      </div>
-
-      <div className="gp-cap-area-cols">
-        {months.map((m) => {
-          const statusText = m.total === 0
-            ? "No dated items due"
-            : m.open === 0
-              ? `All ${m.done} done`
-              : m.done === 0
-                ? `All ${m.open} open`
-                : `${m.open} open · ${m.done} done`;
-
-          return (
-            <Tooltip
-              key={m.month}
-              withArrow
-              positioning="above"
-              relationship="description"
-              content={{
-                className: "gp-cap-tooltip",
-                children: (
-                  <div className="gp-cap-tip">
-                    <div className="gp-cap-tip-head">
-                      <div className="gp-cap-tip-title">
-                        <b>{fullMonthName(m.month)}</b>
-                        {m.isCurrent && <span className="gp-cap-tip-badge">This month</span>}
-                      </div>
-                      <span className="gp-cap-tip-total">{m.total} {m.total === 1 ? "item" : "items"}</span>
+    <ul className="gp-cap-monthlist">
+      {months.map((m) => {
+        const widthPct = m.total > 0 ? Math.max(4, (m.total / Math.max(1, peak)) * 100) : 0;
+        const bar = (
+          <li key={m.month} className={"gp-cap-monthrow" + (m.isCurrent ? " is-current" : "")}>
+            <span className="gp-cap-monthlabel">{m.label}</span>
+            <div className="gp-cap-track" aria-hidden="true">
+              {m.total > 0 && (
+                <div className="gp-cap-bar" style={{ width: `${widthPct}%` }}>
+                  {WORK_SERIES.map((s) =>
+                    m.counts[s.key] > 0
+                      ? <span key={s.key} className={`gp-cap-seg ${s.cls}`} style={{ flex: m.counts[s.key] }} />
+                      : null
+                  )}
+                </div>
+              )}
+            </div>
+            <span className={"gp-num gp-cap-monthcount" + (m.total === 0 ? " gp-muted" : "")}>
+              {m.total}
+            </span>
+          </li>
+        );
+        if (m.total === 0) return bar;
+        return (
+          <Tooltip
+            key={m.month}
+            withArrow
+            positioning="above"
+            relationship="description"
+            content={{
+              className: "gp-cap-tooltip",
+              children: (
+                <div className="gp-cap-tip">
+                  <div className="gp-cap-tip-head">
+                    <div className="gp-cap-tip-title">
+                      <b>{fullMonthName(m.month)}</b>
+                      {m.isCurrent && <span className="gp-cap-tip-badge">This month</span>}
                     </div>
-
-                    {m.total > 0 && (
-                      <div className="gp-cap-tip-bar" aria-hidden="true">
-                        {series.map((s) =>
-                          m.counts[s.key] > 0
-                            ? <span key={s.key} className={`gp-cap-seg ${s.cls}`} style={{ flex: m.counts[s.key] }} />
-                            : null
-                        )}
-                      </div>
-                    )}
-
-                    <span className={m.total === 0 ? "gp-cap-tip-empty" : "gp-cap-tip-status"}>{statusText}</span>
-
-                    {m.total > 0 && (
-                      <>
-                        <div className="gp-cap-tip-kinds">
-                          {series.map((s) =>
-                            m.counts[s.key] > 0 ? (
-                              <span key={s.key} className="gp-cap-tip-kitem">
-                                <i className={`gp-cap-swatch ${s.cls}`} />
-                                <span>{s.label}</span>
-                                <b>{m.counts[s.key]}</b>
-                              </span>
-                            ) : null
-                          )}
-                        </div>
-                        {m.owners.length > 0 && (
-                          <div className="gp-cap-tip-sec">
-                            <span className="gp-cap-tip-label">Assigned to</span>
-                            <ul className="gp-cap-tip-owners">
-                              {m.owners.slice(0, 5).map((o) => (
-                                <li key={o.name}>
-                                  <span className="gp-cap-tip-oname">{o.name}</span>
-                                  <b>{o.count}</b>
-                                </li>
-                              ))}
-                              {m.owners.length > 5 && <li className="gp-cap-tip-more">+{m.owners.length - 5} more</li>}
-                            </ul>
-                          </div>
-                        )}
-                      </>
+                    <span className="gp-cap-tip-total">{m.total} {m.total === 1 ? "item" : "items"}</span>
+                  </div>
+                  <div className="gp-cap-tip-kinds">
+                    {WORK_SERIES.map((s) =>
+                      m.counts[s.key] > 0 ? (
+                        <span key={s.key} className="gp-cap-tip-kitem">
+                          <i className={`gp-cap-swatch ${s.cls}`} />
+                          <span>{s.label}</span>
+                          <b>{m.counts[s.key]}</b>
+                        </span>
+                      ) : null
                     )}
                   </div>
-                )
-              }}
-            >
-              <div
-                className={"gp-cap-acol" + (m.isCurrent ? " is-current" : "") + (m.isPast ? " is-past" : "")}
-                tabIndex={0}
-                role="group"
-                aria-label={`${m.label}: ${m.total} ${m.total === 1 ? "item" : "items"}`}
-              >
-                <div className="gp-cap-aplot">
-                  <span className="gp-cap-crosshair" aria-hidden="true" />
-                  {m.total > 0 && (
-                    <div className="gp-cap-apoint" style={{ top: `${yAt(m.total)}px` }}>
-                      <span className="gp-cap-apcount">{m.total}</span>
-                      <span className="gp-cap-adot" />
+                  {m.owners.length > 0 && (
+                    <div className="gp-cap-tip-sec">
+                      <span className="gp-cap-tip-label">Assigned to</span>
+                      <ul className="gp-cap-tip-owners">
+                        {m.owners.slice(0, 5).map((o) => (
+                          <li key={o.name}>
+                            <span className="gp-cap-tip-oname">{o.name}</span>
+                            <b>{o.count}</b>
+                          </li>
+                        ))}
+                        {m.owners.length > 5 && <li className="gp-cap-tip-more">+{m.owners.length - 5} more</li>}
+                      </ul>
                     </div>
                   )}
                 </div>
-                <span className="gp-cap-mlabel">{m.label}</span>
-              </div>
-            </Tooltip>
-          );
-        })}
-      </div>
-    </div>
+              )
+            }}
+          >
+            {bar}
+          </Tooltip>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -974,18 +879,18 @@ function PersonCapacityItem({ row, maxLoad, expanded, onToggle, ctx, today, acti
 
   const roleLine = [
     row.roles.length ? row.roles.join(", ") : row.title,
-    row.staffing.length ? `${row.staffing.length} ${row.staffing.length === 1 ? "exhibition" : "exhibitions"}` : undefined
+    row.staffing.length ? `${row.staffing.length} ${row.staffing.length === 1 ? "project" : "projects"}` : undefined
   ].filter(Boolean).join(" · ");
 
   return (
     <li className={"gp-cap-item" + (expanded ? " is-expanded" : "")}>
-      <button type="button" className="gp-cap-row" aria-expanded={expanded} onClick={onToggle}>
-        <div className="gp-cap-who">
+      <button type="button" className="gp-cap-row gp-team-person-row" aria-expanded={expanded} onClick={onToggle}>
+        <div className="gp-cap-who gp-team-person-who">
           {expanded ? <ChevronDown16Regular className="gp-muted" aria-hidden="true" /> : <ChevronRight16Regular className="gp-muted" aria-hidden="true" />}
           <span className="gp-cap-avatar" aria-hidden="true">{initials(row.name)}</span>
           <div className="gp-cap-id">
             <span className="gp-cap-name">{row.name}</span>
-            {roleLine && <span className="gp-cap-proj" title={roleLine}>{roleLine}</span>}
+            {roleLine && <span className="gp-cap-proj gp-team-person-role" title={roleLine}>{roleLine}</span>}
           </div>
         </div>
         <div className="gp-cap-track" aria-hidden="true">
@@ -998,9 +903,9 @@ function PersonCapacityItem({ row, maxLoad, expanded, onToggle, ctx, today, acti
             </div>
           )}
         </div>
-        <span className={"gp-num gp-cap-total" + (total === 0 ? " is-idle" : "")}>
-          {total > 0 ? total : "Clear"}
-          {row.overdue > 0 && <span className="gp-cap-overdue-dot" title={`${row.overdue} overdue`}> · {row.overdue}!</span>}
+        <span className={"gp-num gp-cap-total gp-team-person-total" + (total === 0 ? " is-idle" : "")}>
+          {total > 0 ? `${total} open` : "Clear"}
+          {row.overdue > 0 && <span className="gp-cap-overdue-dot"> · {row.overdue} overdue</span>}
         </span>
       </button>
 

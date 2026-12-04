@@ -48,12 +48,17 @@ async function main() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
 
-    // 1. The roadmap loads with the sample portfolio: the grid and its gallery lanes.
+    // 1. The roadmap loads with the sample portfolio: projects collapsed to summary rows by default, Edit dates locked.
     await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 20000 });
     const rows = await page.locator("[role=row]").count();
-    check(rows > 10, `roadmap grid renders (${rows} rows)`);
+    check(rows >= 9, `roadmap grid renders collapsed summary rows (${rows} rows)`);
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
+    const editDatesBtn = page.getByRole("button", { name: "Edit timeline dates" });
+    check((await editDatesBtn.getAttribute("aria-pressed")) === "false", "admin Roadmap starts read-only (Edit dates off)");
+    await editDatesBtn.click();
+    check((await editDatesBtn.getAttribute("aria-pressed")) === "true", "Edit dates toggles timeline editing on");
+    await editDatesBtn.click();
     await shot(page, "roadmap-1440");
 
     // 1b. Clicking a project row on the Roadmap opens the wide docked Project Sidebar with far-right tabs while keeping the Roadmap live.
@@ -65,7 +70,7 @@ async function main() {
       check(await inspector.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `project sidebar: ${tab} tab`);
     }
     await inspector.getByRole("tab", { name: /^Plan/ }).click();
-    await inspector.getByRole("table", { name: "Phase schedule grid" }).waitFor({ state: "visible", timeout: 10000 });
+    await inspector.getByRole("list", { name: "Project phases" }).waitFor({ state: "visible", timeout: 10000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live while viewing Plan inside the Project Sidebar");
     const gateBtn = inspector.locator(".gp-inline-gate").first();
     if (await gateBtn.count()) {
@@ -74,22 +79,35 @@ async function main() {
       await backBtn.waitFor({ state: "visible", timeout: 10000 });
       check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live when drilling into a gate inside the Project Sidebar");
       await backBtn.click();
-      await inspector.getByRole("table", { name: "Phase schedule grid" }).waitFor({ state: "visible", timeout: 10000 });
+      await inspector.getByRole("list", { name: "Project phases" }).waitFor({ state: "visible", timeout: 10000 });
+    }
+    await inspector.getByRole("tab", { name: /^Spending/ }).click();
+    const approveBtn = inspector.getByRole("button", { name: "Approve" }).first();
+    if (await approveBtn.count()) {
+      await approveBtn.click();
+      const dlg = page.getByRole("dialog");
+      await dlg.waitFor({ state: "visible", timeout: 5000 });
+      const confirmApprove = dlg.getByRole("button", { name: /^Approve / });
+      check(!(await confirmApprove.isDisabled()), "Approve EO dialog does not block on file attachment");
+      await dlg.getByRole("button", { name: "Cancel" }).click();
+      await dlg.waitFor({ state: "hidden", timeout: 5000 });
     }
     await shot(page, "project-inspector-1440");
     await inspector.getByRole("button", { name: "Close", exact: true }).click();
     await inspector.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1c. Admin My work sidebar opens with unified To do / Waiting / Done tabs and Needs approval / Log alerts sections.
+    // 1c. Admin My work sidebar starts closed, opens to PM queue (Needs approval / Log alerts) and switches to personal Assigned to me tabs.
     const myWorkBtn = page.getByRole("button", { name: /^My work/i });
-    if ((await myWorkBtn.getAttribute("aria-pressed")) !== "true") await myWorkBtn.click();
+    check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "My work sidebar starts closed for admin");
+    await myWorkBtn.click();
     const myWorkRail = page.getByRole("complementary", { name: "My work" });
     await myWorkRail.waitFor({ state: "visible", timeout: 10000 });
+    check(await myWorkRail.getByRole("region", { name: "Needs approval" }).isVisible(), "admin PM queue shows Needs approval section");
+    check(await myWorkRail.getByRole("region", { name: "Log alerts" }).isVisible(), "admin PM queue shows Log alerts section");
+    await myWorkRail.getByRole("button", { name: /^Assigned to me/ }).click();
     for (const tab of ["To do", "Waiting", "Done"]) {
-      check(await myWorkRail.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `admin My work sidebar shows ${tab} tab`);
+      check(await myWorkRail.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `admin Assigned to me shows ${tab} tab`);
     }
-    check(await myWorkRail.getByRole("region", { name: "Needs approval" }).isVisible(), "admin My work sidebar shows Needs approval section");
-    check(await myWorkRail.getByRole("region", { name: "Log alerts" }).isVisible(), "admin My work sidebar shows Log alerts section");
 
     // 1d. Unified Filter popover on Roadmap filters by Site, renders a removable active chip, and clears cleanly.
     const filterBtn = page.locator(".gp-filter-trigger").first();
@@ -109,7 +127,7 @@ async function main() {
     const gateText = await gate.innerText();
     check(/Requirements/.test(gateText), "gate inspector shows its requirements");
     check(/Decisions/.test(gateText), "gate inspector shows the decision trail");
-    check(/\bEdit\b/.test(gateText) && /Close gate|Change decision/.test(gateText), "gate inspector offers its actions");
+    check(/\bEdit\b/.test(gateText) && /Record decision|Change decision/.test(gateText), "gate inspector offers its actions");
     await shot(page, "gate-inspector-1440");
 
     // 3. A spending request deep link opens in the Inspector rail with its logged expenses.
@@ -128,35 +146,23 @@ async function main() {
       `top nav labels match admin sections (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
 
-    // 4a. Live presence cluster in header: few (default 3), many (+N overflow), solo (hidden).
-    const presenceRegion = page.locator("header .gp-presence");
-    await presenceRegion.waitFor({ state: "visible", timeout: 10000 });
-    check((await presenceRegion.getAttribute("aria-label")) === "Active now: 3 colleagues", "presence region shows 3 active colleagues in default sample mode");
-    await presenceRegion.locator(".gp-presence-avatar").first().click();
-    const presencePopover = page.locator(".gp-presence-popover");
-    await presencePopover.waitFor({ state: "visible", timeout: 5000 });
-    check(/Active now/.test(await presencePopover.innerText()), "presence popover lists colleague recency");
-    await page.keyboard.press("Escape");
+    // 4a. Presence bar was deliberately removed from the global header.
+    check((await page.locator("header .gp-presence").count()) === 0, "header omits PresenceBar");
 
-    await page.goto(`${BASE}/?presence=many#/`, { waitUntil: "networkidle" });
-    await page.locator("header .gp-presence").waitFor({ state: "visible", timeout: 10000 });
-    check((await page.locator("header .gp-presence").getAttribute("aria-label")) === "Active now: 8 colleagues", "presence=many shows 8 active colleagues");
-    check(await page.locator("header .gp-presence").getByRole("button", { name: /more active colleagues/ }).isVisible(), "presence=many renders +N overflow trigger");
-
-    await page.goto(`${BASE}/?presence=solo#/`, { waitUntil: "networkidle" });
-    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
-    check((await page.locator("header .gp-presence").count()) === 0, "presence=solo hides the header cluster");
-
-    // 4b. Portfolio screen (Overview + Log + Team): Overview renders Projects table, Team tab renders Workload by month & fits 390px, Log tab opens inspector with Delete.
+    // 4b. Portfolio screen (Overview + Log + Team): Overview renders committed budget + Projects table, Team tab renders collapsible monthly summary & fits 390px, Log tab opens inspector with Delete.
     await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
     await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
     await page.getByRole("heading", { name: "Portfolio" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByText(/committed of \$/i).first().isVisible(), "Portfolio Overview labels headline figure as committed");
     check(await page.getByRole("table", { name: "Projects" }).isVisible(), "Portfolio Overview renders Projects table");
     await page.getByRole("tab", { name: /^Team/ }).click();
     await page.waitForURL(/#\/portfolio\/team/, { timeout: 10000 });
-    await page.getByRole("heading", { name: "Workload by month" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("heading", { name: "Workload by month" }).isVisible(), "Portfolio Team tab renders Workload by month chart");
-    check(await page.getByRole("button", { name: "By exhibition" }).getAttribute("aria-pressed") === "true", "Portfolio Team defaults to By exhibition view");
+    const monthlyBtn = page.getByRole("button", { name: /Upcoming items by month/i });
+    await monthlyBtn.waitFor({ state: "visible", timeout: 10000 });
+    check((await monthlyBtn.getAttribute("aria-expanded")) === "false", "Portfolio Team Upcoming items by month starts collapsed");
+    await monthlyBtn.click();
+    check((await monthlyBtn.getAttribute("aria-expanded")) === "true", "Portfolio Team Upcoming items by month expands on click");
+    check(await page.getByRole("button", { name: "By project" }).getAttribute("aria-pressed") === "true", "Portfolio Team defaults to By project view");
     await page.getByRole("button", { name: "By person" }).click();
     check(await page.getByRole("heading", { name: "People & roles" }).isVisible(), "Portfolio Team By person view renders People & roles");
     await shot(page, "team-1440");
@@ -188,14 +194,15 @@ async function main() {
     check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
     await shot(page, "settings-1440");
 
-    // 5. Member role boundaries (?role=member): stays on Roadmap, hides Team, Log & Settings, scope pill, New project hidden, assigned vs unassigned RAID editing.
+    // 5. Member role boundaries (?role=member): stays on Roadmap, My work closed by default, hides Portfolio & Settings, My projects toggle, New project hidden, assigned vs unassigned RAID editing.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
-    check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "member view shows only Roadmap tab (hides Team and Settings)");
-    check(await page.getByText(/Member · \d+ project/).isVisible(), "member view renders accurate assigned project scope indicator");
-    // Member pill toggles My projects filter on and off cleanly.
+    check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "member view shows only Roadmap tab (hides Portfolio and Settings)");
+    check((await page.getByRole("button", { name: /^My work/i }).getAttribute("aria-pressed")) === "false", "My work sidebar starts closed for member");
+    check(await page.getByText(/My projects \(\d+\)/).isVisible(), "member view renders clear My projects toggle");
+    // My projects toggle turns My projects filter on and off cleanly.
     const mineChip = page.getByRole("button", { name: "Remove filter: My projects" });
-    const memberPill = page.getByRole("button", { name: "Show my projects on the roadmap" });
+    const memberPill = page.getByRole("button", { name: "Filter to my projects" });
     if (!(await mineChip.isVisible())) {
       await memberPill.click();
       await mineChip.waitFor({ state: "visible", timeout: 5000 });

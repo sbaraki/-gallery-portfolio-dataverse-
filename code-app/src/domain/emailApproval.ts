@@ -2,8 +2,9 @@
  *  a member submits; the PM vets the request against the project budget and drafts the standard "FOR APPROVAL" email
  *  at the push of a button — the app downloads it as an .eml that opens in Outlook, addressed to the EO, and the PM
  *  sends it themselves. The EO's reply lands in the PM's mailbox; nothing is parsed. When the approval arrives, the
- *  PM approves the request in the app and attaches the EO's email PDF: that attachment is the record. The requester
- *  is emailed the decision (approve or return) as the signed-in PM. Pure, unit-tested (tests/emailApproval.test.ts). */
+ *  When the approval arrives, the PM approves the request in the app and optionally attaches the EO's email
+ *  (PDF, .eml, or .msg). The requester is emailed the decision (approve or return) as the signed-in PM.
+ *  Pure, unit-tested (tests/emailApproval.test.ts). */
 import { ExpenseStatus } from "./choices.ts";
 import {
   CLASSIFICATION, escapeHtml as esc, isEmail, paragraphHtml as para,
@@ -234,7 +235,7 @@ export function decisionNotice(e: Expense, project: string, requester: { name: s
     + `<p>${d.approved ? "<b>Approved.</b>" : "<b>Returned.</b>"} ${esc(e.name)} (${esc(project)}) \u00b7 ${cad(e.amount ?? 0)}.</p>`
     + (d.approved && d.budgetReference ? `<p>Budget reference: ${esc(d.budgetReference)}</p>` : "")
     + (d.note?.trim() ? `<p>${para(d.note.trim())}</p>` : "")
-    + (d.approved ? "<p>The EO's approval is saved with the request; log expenses against it as they're incurred.</p>"
+    + (d.approved ? "<p>This request is approved; log expenses against it as they're incurred.</p>"
       : "<p>Open the request in the app to see what to change, then edit and resubmit it when it's ready.</p>")
     + (d.appUrl ? `<p><a href="${esc(openLink(d.appUrl, `#/?work=1&project=${encodeURIComponent(e.projectId)}&tab=spending&item=${encodeURIComponent(e.id)}`))}">Open the request</a></p>` : "")
     + `<p>${esc(d.by)}</p></div>`;

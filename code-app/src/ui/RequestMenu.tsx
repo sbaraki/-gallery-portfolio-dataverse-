@@ -9,7 +9,7 @@ import { useState, type SyntheticEvent } from "react";
 import { approvalActions, canLogExpenses, nextReference, removeExpense, spentOf, stageOf, type ProjectView } from "../domain/project.ts";
 import { recallDraft } from "../domain/emailApproval.ts";
 import type { Expense } from "../domain/types.ts";
-import { quickAction, viewApproval } from "./approval.ts";
+import { approvalFileExt, quickAction, viewApproval } from "./approval.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, FundsDialog } from "./forms.tsx";
 import { ConfirmDialog } from "./setupForms.tsx";
@@ -43,7 +43,7 @@ export function RequestMenu({ ctx, view, e, onOpen, onReturn }: { ctx: Ctx; view
             {member && canLogExpenses(e) && <MenuItem icon={<Add16Regular />} onClick={() => setDialog("line")}>Add expense</MenuItem>}
             {e.approvalFileName && (
               <MenuItem icon={<DocumentPdf16Regular />} onClick={() => void viewApproval(ctx, e)}>
-                EO's approval ({e.approvalFileName.toLowerCase().endsWith(".eml") ? ".eml" : "PDF"})
+                EO's approval ({approvalFileExt(e.approvalFileName)})
               </MenuItem>
             )}
             {(canReturn || actions.length > 0 || (isAdmin && st === "witheo")) && <MenuDivider />}

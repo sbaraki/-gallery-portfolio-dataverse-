@@ -2,12 +2,13 @@
  *  (docs/app-strategy.md, "Spending approval: PM drafts the email, EO approves by email"):
  *
  *  1. A member submits a request (Submitted — new intake).
- *  2. The PM vets it against the project budget, then drafts the standard "FOR APPROVAL" email at the push of a
- *     button: the app downloads it as an .eml that opens in Outlook, addressed to the EO, and the PM sends it
- *     themselves. The request is With EO from that moment.
+ *  2. The PM vets it against the project budget, then prepares the standard "FOR APPROVAL" email at the push of a
+ *     button (copy to clipboard or download as an .eml for Outlook), addressed to the EO, and the PM sends it
+ *     themselves. When marked sent, the request is With EO from that moment.
  *  3. The EO's reply arrives in the PM's mailbox; nothing is parsed. When the approval arrives, the PM approves the
- *     request in the app, attaching the EO's email (PDF): that attachment is the record, kept on the request.
+ *     request in the app, optionally attaching the EO's email (PDF, .eml, or .msg) as the record.
  *  4. Either way — approve or return — the requester is emailed the decision as the signed-in PM. */
+import { ExpenseStatus } from "../domain/choices.ts";
 import { SETTING, decisionNotice, draftName, emlOf, forApprovalEmail, eoUser, markDrafted, recordEoApproval, returnRequest, settingOf } from "../domain/emailApproval.ts";
 import { applyApproval, type ApprovalAction, type Budget, type DecisionLog } from "../domain/project.ts";
 import type { Expense } from "../domain/types.ts";
@@ -40,9 +41,34 @@ export async function forApprovalDraft(ctx: Ctx, e: Expense, note?: string) {
   });
 }
 
-/** Draft the EO email: download the .eml (it opens in Outlook, ready to send), then mark the request With EO.
+/** Mark a request With EO after the PM copies or downloads the draft, when requested. */
+async function finishEoDraft(
+  ctx: Ctx,
+  e: Expense,
+  markWithEo: boolean,
+  markedToast: string,
+  keptSubmittedToast: string,
+  otherToast: string
+): Promise<boolean> {
+  if (!markWithEo) {
+    ctx.toast(e.status === ExpenseStatus.Submitted ? keptSubmittedToast : otherToast, "success");
+    return true;
+  }
+  const out = markDrafted(e, new Date().toISOString());
+  if (!out.patches.length) {
+    ctx.toast(markedToast, "success");
+    return true;
+  }
+  const ok = await new Promise<boolean>((resolve) =>
+    ctx.apply(`${e.name}: EO approval email drafted`, out, "admin", { onDone: resolve }));
+  if (ok) ctx.toast(markedToast, "success");
+  else ctx.toast(`${e.name} wasn't marked With EO: it couldn't be saved. Try again once it saves.`, "error");
+  return ok;
+}
+
+/** Draft the EO email: download the .eml (it opens in Outlook, ready to send), and optionally mark the request With EO.
  *  The download can't half-fail; if the mark doesn't save, the draft is in hand and the button can be pressed again. */
-export async function draftEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
+export async function draftEoEmail(ctx: Ctx, e: Expense, note?: string, markWithEo = true): Promise<boolean> {
   let m: Awaited<ReturnType<typeof forApprovalDraft>>;
   try {
     m = await forApprovalDraft(ctx, e, note);
@@ -51,36 +77,67 @@ export async function draftEoEmail(ctx: Ctx, e: Expense, note?: string): Promise
     return false;
   }
   downloadBytes(emlOf(m), draftName(e, projectName(ctx, e)), "message/rfc822");
-  const out = markDrafted(e, new Date().toISOString());
-  if (!out.patches.length) return true; // already With EO: the draft is in hand
-  const done = new Promise<boolean>((resolve) =>
-    ctx.apply(`${e.name}: EO approval email drafted`, out, "admin", { onDone: resolve }));
-  const ok = await done;
-  if (ok) ctx.toast(`Draft downloaded — send it to ${eoNameOf(ctx)} from Outlook.`, "success");
-  else ctx.toast(`${e.name} wasn't marked With EO: it couldn't be saved. Draft again once it saves.`, "error");
-  return ok;
+  return finishEoDraft(
+    ctx,
+    e,
+    markWithEo,
+    `Draft downloaded — send it to ${eoNameOf(ctx)} from Outlook.`,
+    "Draft downloaded (status kept as Submitted).",
+    "Draft downloaded."
+  );
+}
+
+/** Copy the EO approval email as formatted plain text to the clipboard (works reliably in New Outlook & Outlook Web),
+ *  and optionally mark the request With EO. */
+export async function copyEoEmail(ctx: Ctx, e: Expense, note?: string, markWithEo = true): Promise<boolean> {
+  let m: Awaited<ReturnType<typeof forApprovalDraft>>;
+  try {
+    m = await forApprovalDraft(ctx, e, note);
+  } catch (err) {
+    ctx.toast(`${e.name} wasn't copied. ${(err as Error).message}`, "error");
+    return false;
+  }
+  const text = `To: ${m.to}\nSubject: ${m.subject}\n\n${m.text}`;
+  try {
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+      throw new Error("Clipboard unavailable");
+    }
+    await navigator.clipboard.writeText(text);
+  } catch {
+    ctx.toast("Couldn't copy to clipboard — download the .eml file instead.", "error");
+    return false;
+  }
+  return finishEoDraft(
+    ctx,
+    e,
+    markWithEo,
+    `Copied EO email to clipboard — paste and send it to ${eoNameOf(ctx)} in Outlook.`,
+    "Copied EO email to clipboard (status kept as Submitted).",
+    "Copied EO email to clipboard."
+  );
 }
 
 /* ------------------------------------------- step 4: the PM records the EO's decision */
 
-/** What the PM adds when approving: the EO's approval email attached (required — it is the record), and its
+/** What the PM adds when approving: the EO's approval email attached (optional — PDF, .eml, or .msg), and its
  *  budget coding and a note when the EO gave them. */
 export interface EoApprovalExtras { budgetReference?: string; note?: string; file?: File }
 
-/** Approve, recording the EO's emailed approval: the attachment is saved on the request first, then the decision
- *  (approved, by the EO, recorded by the PM), then the requester is emailed. The email failing never unravels the
- *  decision — it is said out loud instead. */
+/** Approve, recording the EO's emailed approval: when an attachment is provided it is saved on the request first, then
+ *  the decision (approved, by the EO, recorded by the PM), then the requester is emailed. The email failing never
+ *  unravels the decision — it is said out loud instead. */
 export async function approveEo(ctx: Ctx, e: Expense, budget: Budget, extras: EoApprovalExtras): Promise<boolean> {
   const name = extras.file?.name;
-  if (!extras.file || !name) { ctx.toast("Attach the EO's approval email (PDF) first.", "warning"); return false; }
-  const bytes = new Uint8Array(await extras.file.arrayBuffer());
-  const files = ctx.source.adapter.saveFile;
-  if (!files) { ctx.toast("This app can't keep files: the EO's approval can't be attached.", "error"); return false; }
-  try {
-    await files("expenses", e.id, APPROVAL_FILE_COLUMN, name, bytes);
-  } catch (err) {
-    ctx.toast(`${e.name}: the EO's approval wasn't attached. ${(err as Error).message}`, "error");
-    return false;
+  if (extras.file && name) {
+    const files = ctx.source.adapter.saveFile;
+    if (!files) { ctx.toast("This app can't keep files: the EO's approval can't be attached.", "error"); return false; }
+    const bytes = new Uint8Array(await extras.file.arrayBuffer());
+    try {
+      await files("expenses", e.id, APPROVAL_FILE_COLUMN, name, bytes);
+    } catch (err) {
+      ctx.toast(`${e.name}: the EO's approval wasn't attached. ${(err as Error).message}`, "error");
+      return false;
+    }
   }
   const out = recordEoApproval(e, budget, {
     eo: eoUser(ctx.users, eoEmailOf(ctx)), recordedBy: ctx.user ?? "PM", now: new Date().toISOString(),
@@ -103,6 +160,12 @@ export async function returnOf(ctx: Ctx, e: Expense, budget: Budget, note?: stri
   return true;
 }
 
+/** Short file-format label for the attached EO approval button/menu item. */
+export function approvalFileExt(name: string): ".eml" | ".msg" | "PDF" {
+  const lower = name.toLowerCase();
+  return lower.endsWith(".eml") ? ".eml" : lower.endsWith(".msg") ? ".msg" : "PDF";
+}
+
 /** The EO's approval the PM attached, as the request's record: shown in a tab, or handed over if the tab was blocked. */
 export async function viewApproval(ctx: Ctx, e: Expense): Promise<void> {
   const name = e.approvalFileName ?? `EO approval - ${e.name}.pdf`;
@@ -110,7 +173,11 @@ export async function viewApproval(ctx: Ctx, e: Expense): Promise<void> {
   try {
     const bytes = await ctx.source.adapter.readFile?.("expenses", e.id, APPROVAL_FILE_COLUMN);
     if (!bytes?.length) throw new Error("The EO's approval isn't saved on this request.");
-    showBytes(win, bytes, name, name.toLowerCase().endsWith(".eml") ? "message/rfc822" : "application/pdf");
+    const lower = name.toLowerCase();
+    const mime = lower.endsWith(".eml") ? "message/rfc822"
+      : lower.endsWith(".msg") ? "application/vnd.ms-outlook"
+      : "application/pdf";
+    showBytes(win, bytes, name, mime);
   } catch (err) {
     win?.close();
     ctx.toast(`Couldn't open the EO's approval: ${err instanceof Error ? err.message : String(err)}`, "error");

@@ -1,5 +1,5 @@
 /** Portfolio (admin-only): unified portfolio hub — Overview (budget, gates, log & team pulse, projects by site),
- *  Log (consolidated RAID items across all projects), and Team (staffing by exhibition, by person, and monthly workload).
+ *  Log (consolidated RAID items across all projects), and Team (staffing by project, by person, and monthly workload).
  *  Detail is a click away: a project row opens the docked Project Sidebar; log or team items open the Inspector rail.
  *  The scope (current projects, a fiscal year, or all) sets what Overview counts. Rules: domain/scope.ts. */
 import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
@@ -205,7 +205,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
               ) : (
                 <div className="gp-kpi gp-kpi-money">
                   <span className="gp-kpi-label">Portfolio budget</span>
-                  <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
+                  <span className="gp-kpi-value">{money(t.committed)} <small>committed of {money(t.budget)}</small></span>
                   <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
                     pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
                   <span className="gp-kpi-sub">
@@ -286,7 +286,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                   )}
                 </div>
                 <span className="gp-kpi-sub">
-                  {teamPulse.openWork} open work items · {teamPulse.staffedProjects}/{teamPulse.activeProjects} exhibitions staffed
+                  {teamPulse.openWork} open work items · {teamPulse.staffedProjects}/{teamPulse.activeProjects} projects staffed
                 </span>
               </button>
             </section>
@@ -307,7 +307,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
               <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
                 <TableHeader><TableRow>
                   {head("name", "Project")}
-                  {head("gate", "Stage & gate", "gp-col-gate")}
+                  {head("gate", "Phase & gate", "gp-col-gate")}
                   {head("team", "Team", "gp-col-team")}
                   {head("budget", "Budget & spending", "gp-col-spend")}
                 </TableRow></TableHeader>

@@ -29,15 +29,13 @@ import { myName } from "./Requirements.tsx";
 import { assignmentInspector, inspectorOfRoute, type InspectorOpen } from "./route.ts";
 import { DecisionDialogs, category } from "./SpendingTab.tsx";
 
-/* My Work rail: open by default for members, closed by default for admins; remembered per role. */
+/* My Work rail: closed by default for both members and admins; remembered per role. */
 export function initialWorkOpen(role: Ctx["role"]): boolean {
   const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
   try {
-    const v = localStorage.getItem(key);
-    if (v === "open") return true;
-    if (v === "closed") return false;
+    return localStorage.getItem(key) === "open";
   } catch { /* storage blocked */ }
-  return role === "member";
+  return false;
 }
 export function rememberWorkOpen(role: Ctx["role"], open: boolean) {
   const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
@@ -97,9 +95,12 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
 
 export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
   const { data, today } = ctx;
+  const isAdmin = ctx.can("admin");
   const { me, all, counts } = useMyAssignments(ctx);
   const queue = useAdminQueue(ctx, projectIds);
 
+  const [scope, setScope] = useState<"queue" | "mine">(() => (queue.total > 0 ? "queue" : "mine"));
+  const activeScope = isAdmin ? scope : "mine";
   const [tab, setTab] = useState<WorkTab>("todo");
 
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
@@ -128,8 +129,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     ctx.showOnRoadmap(t.type === "project" ? { type: "project", id: t.id } : { type: t.type, id: t.id });
   };
 
-  const todoTotal = counts.todo + queue.total;
-  const overdueTotal = counts.overdue + queue.raids.filter((r) => isOverdueRaid(r, today)).length;
+  const queueOverdue = queue.raids.filter((r) => isOverdueRaid(r, today)).length;
 
   const crumb = (
     <div className="gp-mywork-titlewrap">
@@ -137,20 +137,45 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     </div>
   );
 
-  const subtitle = me ? (
+  const subtitle = activeScope === "queue" ? (
+    queueOverdue > 0 ? (
+      <>
+        <span>PM queue</span>
+        <span className="gp-mywork-overdue"> · {queueOverdue} overdue</span>
+      </>
+    ) : (
+      <span>Portfolio triage</span>
+    )
+  ) : me ? (
     <>
       <span>{me}</span>
-      {overdueTotal > 0 && <span className="gp-mywork-overdue"> · {overdueTotal} overdue</span>}
+      {counts.overdue > 0 && <span className="gp-mywork-overdue"> · {counts.overdue} overdue</span>}
     </>
   ) : undefined;
 
-  const tabs = (
-    <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as WorkTab)} aria-label="My work status">
-      <Tab value="todo">To do{todoTotal > 0 && <span className="gp-tabcount">{todoTotal}</span>}</Tab>
-      <Tab value="review">Waiting{counts.review > 0 && <span className="gp-tabcount">{counts.review}</span>}</Tab>
-      <Tab value="done">Done{counts.done > 0 && <span className="gp-tabcount">{counts.done}</span>}</Tab>
-    </TabList>
-  );
+  const tabs = isAdmin || activeScope === "mine" ? (
+    <>
+      {isAdmin && (
+        <div className="gp-mywork-scope">
+          <div className="gp-seg gp-viewpop-seg" role="group" aria-label="Work view">
+            <button type="button" className="gp-seg-btn" aria-pressed={activeScope === "queue"} onClick={() => setScope("queue")}>
+              PM queue{queue.total > 0 && <span className="gp-tabcount">{queue.total}</span>}
+            </button>
+            <button type="button" className="gp-seg-btn" aria-pressed={activeScope === "mine"} onClick={() => setScope("mine")}>
+              Assigned to me{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}
+            </button>
+          </div>
+        </div>
+      )}
+      {activeScope === "mine" && (
+        <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as WorkTab)} aria-label="My work status">
+          <Tab value="todo">To do{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}</Tab>
+          <Tab value="review">Waiting{counts.review > 0 && <span className="gp-tabcount">{counts.review}</span>}</Tab>
+          <Tab value="done">Done{counts.done > 0 && <span className="gp-tabcount">{counts.done}</span>}</Tab>
+        </TabList>
+      )}
+    </>
+  ) : undefined;
 
   const renderAssignment = (a: Assignment) => {
     const isSelected = matchesInspector(a, activeInsp);
@@ -209,9 +234,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     );
   };
 
-  const hasQueueInTodo = tab === "todo" && queue.total > 0;
-  const todoEmpty = tab === "todo" && rows.length === 0 && queue.total === 0;
-
   return (
     <>
       <InspectorDrawer
@@ -220,15 +242,120 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         tabs={tabs}
         className="is-mywork"
         ariaLabel="My work"
-        recordKey={`mywork:${tab}`}
+        recordKey={`mywork:${activeScope}:${tab}`}
         onClose={onClose}
       >
         <div className="gp-mywork-body">
-          {tab !== "todo" && !me ? (
+          {activeScope === "queue" ? (
+            queue.total === 0 ? (
+              <div className="gp-mywork-empty">
+                <p>Nothing in the PM queue right now.</p>
+              </div>
+            ) : (
+              <>
+                {queue.approvals.length > 0 && (
+                  <section aria-label="Needs approval">
+                    <div className="gp-mywork-sechead">
+                      <span>Needs approval</span>
+                      <span className="gp-tabcount is-due">{queue.approvals.length}</span>
+                    </div>
+                    <ul className="gp-mywork-list">
+                      {queue.approvals.map((e) => {
+                        const pr = projectById.get(e.projectId);
+                        const st = stageOf(e);
+                        const stale = st === "witheo" && isStale(e, today);
+                        const isSelected = activeInsp?.type === "request" && activeInsp.id === e.id;
+                        const acts = approvalActions(e).filter((a) => a.key === "draft" || a.key === "approve" || a.key === "return");
+                        return (
+                          <li key={e.id} className={"gp-mywork-item" + (stale ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
+                            <div className="gp-mywork-qcard">
+                              <button type="button" className="gp-mywork-row" onClick={() => ctx.open({ type: "request", id: e.id })}>
+                                <div className="gp-mywork-row-top">
+                                  <span className="gp-mywork-kind">
+                                    <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
+                                    {stale && (
+                                      <Tooltip relationship="description" content={`Waiting ${waitingDays(e, today)} days`}>
+                                        <Warning16Filled className="gp-record-flag" aria-label={`Waiting ${waitingDays(e, today)} days`} />
+                                      </Tooltip>
+                                    )}
+                                  </span>
+                                  <span className="gp-mywork-due gp-num">{money(e.amount ?? 0)}</span>
+                                </div>
+                                <div className="gp-mywork-name">{e.name}</div>
+                                <div className="gp-mywork-meta">
+                                  {[pr?.name, e.reference, category(e)].filter(Boolean).join(" · ")}
+                                </div>
+                              </button>
+                              {acts.length > 0 && (
+                                <div className="gp-mywork-qacts">
+                                  {acts.map((a) => (
+                                    <Button key={a.key} size="small"
+                                      appearance={a.key === "return" ? "subtle" : "secondary"}
+                                      onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
+                                      {a.key === "draft" ? "Draft EO" : a.label}
+                                    </Button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            {pr && (
+                              <Tooltip content="Locate on roadmap" relationship="label">
+                                <Button appearance="subtle" size="small" className="gp-mywork-locate"
+                                  icon={<Location16Regular />} aria-label={`Locate ${pr.name} on roadmap`}
+                                  onClick={() => ctx.showOnRoadmap({ type: "project", id: pr.id })} />
+                              </Tooltip>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+                {queue.raids.length > 0 && (
+                  <section aria-label="Log alerts">
+                    <div className="gp-mywork-sechead">
+                      <span>Log alerts</span>
+                      <span className="gp-tabcount is-bad">{queue.raids.length}</span>
+                    </div>
+                    <ul className="gp-mywork-list">
+                      {queue.raids.map((r) => {
+                        const pr = projectById.get(r.projectId);
+                        const overdue = isOverdueRaid(r, today);
+                        const isSelected = activeInsp?.type === "raid" && activeInsp.id === r.id;
+                        return (
+                          <li key={r.id} className={"gp-mywork-item" + (overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
+                            <button type="button" className="gp-mywork-row" onClick={() => ctx.open({ type: "raid", id: r.id })}>
+                              <div className="gp-mywork-row-top">
+                                <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>
+                                  {RAID_TYPE_LABEL[r.type ?? 100000000]}
+                                </span>
+                                <span className={"gp-mywork-due" + (overdue ? " is-bad" : "")}>
+                                  {overdue ? relDays(daysBetween(today, r.due!)) : r.due ? fmtDay(r.due, true) : `${PRIORITY_LABEL[r.priority ?? 0] ?? ""} priority`}
+                                </span>
+                              </div>
+                              <div className="gp-mywork-name">{r.name}</div>
+                              <div className="gp-mywork-meta">
+                                {[pr?.name, r.assignee].filter(Boolean).join(" · ")}
+                              </div>
+                            </button>
+                            {pr && (
+                              <Tooltip content="Locate on roadmap" relationship="label">
+                                <Button appearance="subtle" size="small" className="gp-mywork-locate"
+                                  icon={<Location16Regular />} aria-label={`Locate ${pr.name} on roadmap`}
+                                  onClick={() => ctx.showOnRoadmap({ type: "project", id: pr.id })} />
+                              </Tooltip>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+              </>
+            )
+          ) : !me ? (
             <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
-          ) : tab === "todo" && !me && queue.total === 0 ? (
-            <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
-          ) : (tab !== "todo" && rows.length === 0) || todoEmpty ? (
+          ) : rows.length === 0 ? (
             <div className="gp-mywork-empty">
               <p>
                 {tab === "todo"
@@ -257,119 +384,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               )}
             </div>
           ) : (
-            <>
-              {hasQueueInTodo && queue.approvals.length > 0 && (
-                <section aria-label="Needs approval">
-                  <div className="gp-mywork-sechead">
-                    <span>Needs approval</span>
-                    <span className="gp-tabcount is-due">{queue.approvals.length}</span>
-                  </div>
-                  <ul className="gp-mywork-list">
-                    {queue.approvals.map((e) => {
-                      const pr = projectById.get(e.projectId);
-                      const st = stageOf(e);
-                      const stale = st === "witheo" && isStale(e, today);
-                      const isSelected = activeInsp?.type === "request" && activeInsp.id === e.id;
-                      const acts = approvalActions(e).filter((a) => a.key === "draft" || a.key === "approve" || a.key === "return");
-                      return (
-                        <li key={e.id} className={"gp-mywork-item" + (stale ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-                          <div className="gp-mywork-qcard">
-                            <button type="button" className="gp-mywork-row" onClick={() => ctx.open({ type: "request", id: e.id })}>
-                              <div className="gp-mywork-row-top">
-                                <span className="gp-mywork-kind">
-                                  <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
-                                  {stale && (
-                                    <Tooltip relationship="description" content={`Waiting ${waitingDays(e, today)} days`}>
-                                      <Warning16Filled className="gp-record-flag" aria-label={`Waiting ${waitingDays(e, today)} days`} />
-                                    </Tooltip>
-                                  )}
-                                </span>
-                                <span className="gp-mywork-due gp-num">{money(e.amount ?? 0)}</span>
-                              </div>
-                              <div className="gp-mywork-name">{e.name}</div>
-                              <div className="gp-mywork-meta">
-                                {[pr?.name, e.reference, category(e)].filter(Boolean).join(" · ")}
-                              </div>
-                            </button>
-                            {acts.length > 0 && (
-                              <div className="gp-mywork-qacts">
-                                {acts.map((a) => (
-                                  <Button key={a.key} size="small"
-                                    appearance={a.key === "return" ? "subtle" : "secondary"}
-                                    onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
-                                    {a.key === "draft" ? "Draft EO" : a.label}
-                                  </Button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                          {pr && (
-                            <Tooltip content="Locate on roadmap" relationship="label">
-                              <Button appearance="subtle" size="small" className="gp-mywork-locate"
-                                icon={<Location16Regular />} aria-label={`Locate ${pr.name} on roadmap`}
-                                onClick={() => ctx.showOnRoadmap({ type: "project", id: pr.id })} />
-                            </Tooltip>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-              {hasQueueInTodo && queue.raids.length > 0 && (
-                <section aria-label="Log alerts">
-                  <div className="gp-mywork-sechead">
-                    <span>Log alerts</span>
-                    <span className="gp-tabcount is-bad">{queue.raids.length}</span>
-                  </div>
-                  <ul className="gp-mywork-list">
-                    {queue.raids.map((r) => {
-                      const pr = projectById.get(r.projectId);
-                      const overdue = isOverdueRaid(r, today);
-                      const isSelected = activeInsp?.type === "raid" && activeInsp.id === r.id;
-                      return (
-                        <li key={r.id} className={"gp-mywork-item" + (overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-                          <button type="button" className="gp-mywork-row" onClick={() => ctx.open({ type: "raid", id: r.id })}>
-                            <div className="gp-mywork-row-top">
-                              <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>
-                                {RAID_TYPE_LABEL[r.type ?? 100000000]}
-                              </span>
-                              <span className={"gp-mywork-due" + (overdue ? " is-bad" : "")}>
-                                {overdue ? relDays(daysBetween(today, r.due!)) : r.due ? fmtDay(r.due, true) : `${PRIORITY_LABEL[r.priority ?? 0] ?? ""} priority`}
-                              </span>
-                            </div>
-                            <div className="gp-mywork-name">{r.name}</div>
-                            <div className="gp-mywork-meta">
-                              {[pr?.name, r.assignee].filter(Boolean).join(" · ")}
-                            </div>
-                          </button>
-                          {pr && (
-                            <Tooltip content="Locate on roadmap" relationship="label">
-                              <Button appearance="subtle" size="small" className="gp-mywork-locate"
-                                icon={<Location16Regular />} aria-label={`Locate ${pr.name} on roadmap`}
-                                onClick={() => ctx.showOnRoadmap({ type: "project", id: pr.id })} />
-                            </Tooltip>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              )}
-              {rows.length > 0 && (
-                hasQueueInTodo ? (
-                  <section aria-label="Assigned to you">
-                    <div className="gp-mywork-sechead">
-                      <span>Assigned to you</span>
-                      <span className="gp-tabcount">{rows.length}</span>
-                    </div>
-                    <ul className="gp-mywork-list">{rows.map(renderAssignment)}</ul>
-                  </section>
-                ) : (
-                  <ul className="gp-mywork-list">{rows.map(renderAssignment)}</ul>
-                )
-              )}
-            </>
+            <ul className="gp-mywork-list">{rows.map(renderAssignment)}</ul>
           )}
         </div>
       </InspectorDrawer>

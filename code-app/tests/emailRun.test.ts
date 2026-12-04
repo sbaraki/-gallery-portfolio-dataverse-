@@ -7,7 +7,7 @@ import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
 import { SETTING } from "../src/domain/emailApproval.ts";
 import { budgetOf } from "../src/domain/project.ts";
 import type { Expense } from "../src/domain/types.ts";
-import { approveEo, draftEoEmail, returnOf, type EoApprovalExtras } from "../src/ui/approval.ts";
+import { approveEo, copyEoEmail, draftEoEmail, returnOf, type EoApprovalExtras } from "../src/ui/approval.ts";
 import type { ApplyOptions, Ctx } from "../src/ui/ctx.ts";
 
 const waiting: Expense = {
@@ -105,13 +105,47 @@ test("approve: the EO's approval is attached and kept, the decision is final, an
   assert.ok(sent[0].html.includes("Budget reference: VE27-03"));
 });
 
-test("approve without the EO's approval attached: refused, nothing changes", async () => {
-  const { ctx, applied, files, sent, toasts } = fakeCtx();
-  assert.equal(await approveEo(ctx, { ...waiting, status: ExpenseStatus.InReview }, budgetOf(10000, []), { budgetReference: "VE27-03" }), false);
-  assert.equal(files.size, 0);
-  assert.equal(applied.length, 0);
-  assert.equal(sent.length, 0);
-  assert.ok(toasts.some((t) => t.includes("Attach the EO's approval")));
+test("approve without an EO attachment: still records approval cleanly and emails the requester", async () => {
+  const { ctx, applied, files, sent } = fakeCtx();
+  const withEo: Expense = { ...waiting, status: ExpenseStatus.InReview, sentToEoAt: "2026-11-18T16:00:00Z" };
+  assert.equal(await approveEo(ctx, withEo, budgetOf(10000, [withEo]), { budgetReference: "VE27-03" }), true);
+  assert.equal(files.size, 0, "no file uploaded when omitted");
+  assert.equal(applied.length, 1);
+  const set = applied[0].set;
+  assert.equal(set.status, ExpenseStatus.Approved);
+  assert.equal(set.decisionBy, "Michael Thome");
+  assert.equal(set.recordedBy, "Sana Iqbal");
+  assert.equal(set.approvalFileName, undefined);
+  assert.equal(sent.length, 1, "the requester is emailed");
+  assert.ok(sent[0].html.includes("Budget reference: VE27-03"));
+});
+
+test("draft with markWithEo=false: downloads .eml without flipping status to With EO", async () => {
+  const { ctx, applied, toasts } = fakeCtx();
+  downloads.length = 0;
+  assert.equal(await draftEoEmail(ctx, waiting, "Checking copy", false), true);
+  assert.equal(downloads.length, 1);
+  assert.equal(applied.length, 0, "request stays Submitted");
+  assert.ok(toasts.some((t) => t.includes("status kept as Submitted")));
+});
+
+test("copyEoEmail: copies formatted To/Subject/body to clipboard and respects markWithEo", async () => {
+  const { ctx, applied, toasts } = fakeCtx();
+  let copied = "";
+  const prevNav = globalThis.navigator;
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { clipboard: { writeText: async (s: string) => { copied = s; } } }
+  });
+  try {
+    assert.equal(await copyEoEmail(ctx, waiting, "Vetted.", true), true);
+    assert.match(copied, /^To: michael\.thome@gov\.ab\.ca\nSubject: FOR APPROVAL - Hockey - Smudging Honorarium \[EXP-3F2A9C1B\]/);
+    assert.equal(applied.length, 1);
+    assert.equal(applied[0].set.status, ExpenseStatus.InReview);
+    assert.ok(toasts.some((t) => t.includes("Copied EO email")));
+  } finally {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: prevNav });
+  }
 });
 
 test("approve when the attachment won't save: the decision never happens half-way", async () => {

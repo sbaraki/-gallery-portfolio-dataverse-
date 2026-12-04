@@ -3,7 +3,7 @@ import {
   Button, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowUndo16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options16Regular, Person16Regular, QuestionCircle16Regular, ZoomIn16Regular, ZoomOut16Regular
+  Add16Regular, ArrowUndo16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Edit16Regular, LockClosed16Regular, Options16Regular, Person16Regular, QuestionCircle16Regular, ZoomIn16Regular, ZoomOut16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -12,7 +12,6 @@ import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone } from "../domain/setup.ts";
-import { GateStatus } from "../domain/choices.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
@@ -34,16 +33,8 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   // The filter is the shell's (shared with the portfolio, kept in the link and per browser).
   const { filter, setFilter } = ctx;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [expanded, setExpanded] = useState<Set<string>>(() => {
-    // Projects with an undecided gate start expanded: the work in flight is what the roadmap is for.
-    const ix = indexPortfolio(data);
-    const open = new Set<string>();
-    for (const pr of data.projects) {
-      const phases = ix.phasesByProject.get(pr.id) ?? [];
-      if (phases.some((ph) => { const gate = ix.gateByPhase.get(ph.id); return gate && gate.status !== GateStatus.Passed; })) open.add(pr.id);
-    }
-    return open;
-  });
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set<string>());
+  const [editingDates, setEditingDates] = useState(false);
   // Picking one project means looking at its phases.
   useEffect(() => {
     const id = filter.project;
@@ -56,7 +47,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const canEdit = ctx.can("admin");
   const toggleWork = onToggleWork;
   const myWork = useMyAssignments(ctx);
-  const memberAutoFiltered = useRef(false);
   const [stripCollapsed, setStripCollapsed] = useState(initialStripCollapsed);
   const toggleStrip = () => setStripCollapsed((c) => { rememberStrip(!c); return !c; });
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
@@ -95,7 +85,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   latest.current = { ctx, ix };
   // Dragging on the chart runs the same rules as the record modals: refusals explain themselves, cascades preview live before drop.
   const edit = useMemo<TimelineEdit | undefined>(() => {
-    if (!canEdit) return undefined;
+    if (!canEdit || !editingDates) return undefined;
     const run = (label: string, out: Outcome) => {
       const { ctx } = latest.current;
       if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
@@ -123,7 +113,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
         });
       }
     };
-  }, [canEdit]);
+  }, [canEdit, editingDates]);
   // The cards follow the filters: only the projects the timeline shows.
   const shownProgrammes = useMemo(() => {
     if (!isFiltered(filter)) return model.programmes;
@@ -133,16 +123,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const shownProjectIds = useMemo(() => new Set(shownProgrammes.map((p) => p.project.id)), [shownProgrammes]);
   const adminQueue = useAdminQueue(ctx, shownProjectIds);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
-
-  // Member landing: if a member has 0 open tasks in My Work, auto-filter the roadmap to their projects once.
-  useEffect(() => {
-    if (ctx.role !== "member") { memberAutoFiltered.current = false; return; }
-    if (memberAutoFiltered.current || !myWork.me) return;
-    memberAutoFiltered.current = true;
-    if (myWork.counts.todo === 0 && myCount > 0 && !isFiltered(filter)) {
-      setFilter({ mine: true });
-    }
-  }, [ctx.role, myWork.me, myWork.counts.todo, myCount, filter, setFilter]);
 
   const scrolled = useRef(false);
   useEffect(() => {
@@ -257,7 +237,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
 
 
   const workPressed = workOpen && !railOpen;
-  const workCount = myWork.counts.todo + adminQueue.total;
+  const workCount = canEdit ? myWork.counts.todo + adminQueue.total : myWork.counts.todo;
 
   /* Dedicated Roadmap command bar: Filters & quiet New project on the left; timeline controls in the middle-right; My Work anchored at the far right beside its sidebar. */
   const tools = (
@@ -269,6 +249,18 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               {compact
                 ? <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} aria-label="New project" onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
                 : <Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
+              <Tooltip
+                content={editingDates ? "Lock timeline dates (read-only)" : "Unlock dragging phase bars, gates, and opening dates on the timeline"}
+                relationship="description">
+                <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle gp-editdates-toggle"
+                  icon={editingDates ? <Edit16Regular /> : <LockClosed16Regular />}
+                  checked={editingDates}
+                  aria-pressed={editingDates}
+                  aria-label="Edit timeline dates"
+                  onClick={() => setEditingDates((v) => !v)}>
+                  {!compact && "Edit dates"}
+                </ToggleButton>
+              </Tooltip>
             </>
           ) : (
             <span className="gp-readonly-group">
@@ -277,9 +269,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               {myCount > 0 ? (
                 <Tooltip content="Filter the roadmap to your assigned projects (where you can edit the project log, spending, and milestones)" relationship="description">
                   <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle" icon={<Person16Regular />}
-                    aria-label="Show my projects on the roadmap" checked={!!filter.mine}
+                    aria-label="Filter to my projects" checked={!!filter.mine}
                     onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
-                    Member · {myCount} {myCount === 1 ? "project" : "projects"}
+                    My projects ({myCount})
                   </ToggleButton>
                 </Tooltip>
               ) : (
@@ -321,7 +313,15 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                   onClick={() => changeZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])} />
               </Tooltip>
             </div>
-            {/* View popover: display preferences and expansion in one calm menu. */}
+            <Tooltip content={allExpanded ? "Collapse all projects" : "Expand all projects"} relationship={compact ? "label" : "description"}>
+              <Button appearance="subtle" size="small" className="gp-expand-toggle"
+                icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
+                aria-label={compact ? (allExpanded ? "Collapse all projects" : "Expand all projects") : undefined}
+                onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))}>
+                {!compact && (allExpanded ? "Collapse all" : "Expand all")}
+              </Button>
+            </Tooltip>
+            {/* View popover: display preferences in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
                 <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "opening" ? " has-custom" : "")} icon={<Options16Regular />}>
@@ -341,12 +341,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                     <span>Key dates</span>
                     <Switch checked={showKeyDates} onChange={toggleKeyDates} aria-label="Show key dates" />
                   </label>
-                </div>
-                <div className="gp-viewpop-sec">
-                  <Button appearance="subtle" size="small" className="gp-viewpop-btn" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-                    onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))}>
-                    {allExpanded ? "Collapse all projects" : "Expand all projects"}
-                  </Button>
                 </div>
               </PopoverSurface>
             </Popover>
@@ -375,7 +369,13 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           </div>
           {/* Sidebar toggle: anchored at the far right, directly above the docked My Work sidebar. */}
           <div className="gp-toolgroup" role="group" aria-label="Sidebar">
-            <Tooltip content={workPressed ? "Hide My work sidebar" : "Show My work sidebar"} relationship="description">
+            <Tooltip
+              content={workPressed
+                ? "Hide My work sidebar"
+                : canEdit
+                  ? `${myWork.counts.todo} assigned to you · ${adminQueue.total} in PM queue`
+                  : "Show My work sidebar"}
+              relationship="description">
               <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>
                 My work{workCount > 0 && (
@@ -448,16 +448,14 @@ function rememberZoom(z: Zoom) {
   try { localStorage.setItem(ZOOM_KEY, z); } catch { /* not remembered */ }
 }
 
-/* The decisions strip remembers being collapsed per browser (a viewer convenience, not shared state). Until the
-   viewer chooses, it starts collapsed on short screens, where the cards would leave the timeline a few rows. */
+/* The decisions strip remembers being opened per browser (a viewer convenience, not shared state). It starts
+   collapsed as a compact chip strip by default. */
 const STRIP_KEY = "gp.decisionsStrip";
 function initialStripCollapsed(): boolean {
   try {
-    const v = localStorage.getItem(STRIP_KEY);
-    if (v === "collapsed") return true;
-    if (v === "open") return false;
-  } catch { /* storage blocked: fall back to the screen-height default */ }
-  return typeof window !== "undefined" && window.innerHeight < 820;
+    return localStorage.getItem(STRIP_KEY) === "open" ? false : true;
+  } catch { /* storage blocked */ }
+  return true;
 }
 function rememberStrip(collapsed: boolean) {
   try { localStorage.setItem(STRIP_KEY, collapsed ? "collapsed" : "open"); } catch { /* not remembered; still works */ }

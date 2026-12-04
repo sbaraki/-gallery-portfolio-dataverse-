@@ -30,13 +30,6 @@ import { LiveRowActions } from "./LiveGrid.tsx";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
 
-const TYPE_PLURAL: Record<number, [string, string]> = {
-  [RaidType.Risk]: ["risk", "risks"],
-  [RaidType.Action]: ["action", "actions"],
-  [RaidType.Issue]: ["issue", "issues"],
-  [RaidType.Decision]: ["decision", "decisions"]
-};
-
 const GROUP_LABEL: Record<LogGroupBy, string> = {
   none: "No grouping",
   project: "By project",
@@ -55,18 +48,6 @@ const DEFAULT_DIR: Record<LogSort, SortDir> = {
   status: "asc",
   due: "asc"
 };
-
-function summarizeTypes(byType: Record<number, number>): string {
-  const order = [RaidType.Risk, RaidType.Action, RaidType.Issue, RaidType.Decision];
-  const parts: string[] = [];
-  for (const t of order) {
-    const n = byType[t];
-    if (!n) continue;
-    const [sg, pl] = TYPE_PLURAL[t];
-    parts.push(`${n} ${n === 1 ? sg : pl}`);
-  }
-  return parts.length ? parts.join(" · ") : "No open items";
-}
 
 function SortHead({ col, sort, dir, onSort, children, className }: {
   col: LogSort; sort: LogSort; dir: SortDir; onSort(): void; children: ReactNode; className?: string;
@@ -238,7 +219,8 @@ export function PortfolioLogTab({ ctx, status, onStatus, creating, onCloseCreate
           <button type="button" className="gp-seg-btn" aria-pressed={status === "open"} onClick={() => onStatus("open")}>
             Open <span className="gp-count">{counts.open}</span>
           </button>
-          <button type="button" className="gp-seg-btn" aria-pressed={status === "alerts"} onClick={() => onStatus("alerts")}>
+          <button type="button" className="gp-seg-btn" aria-pressed={status === "alerts"}
+            title="High-priority risks & issues, or overdue items" onClick={() => onStatus("alerts")}>
             Alerts <span className="gp-count">{counts.alerts}</span>
           </button>
           <button type="button" className="gp-seg-btn" aria-pressed={status === "closed"} onClick={() => onStatus("closed")}>
@@ -303,41 +285,14 @@ export function PortfolioLogTab({ ctx, status, onStatus, creating, onCloseCreate
             Reset sort
           </Button>
         )}
+        <span className="gp-conlog-status">
+          {counts.overdue > 0 && <span className="gp-conlog-overdue">{counts.overdue} overdue</span>}
+          {counts.overdue > 0 && <span className="gp-muted" aria-hidden="true">·</span>}
+          <span className="gp-muted">Alerts: high risks/issues or overdue</span>
+        </span>
         <span className="gp-spacer" />
         <FindBox label="Find a log item, owner or project" value={search} onChange={setSearch} />
       </div>
-
-      <section className="gp-team-stats" aria-label="Consolidated log summary">
-        <div className="gp-team-stat">
-          <span className="gp-team-stat-k">Open items</span>
-          <span className="gp-team-stat-v">{counts.open}</span>
-          <span className="gp-team-stat-sub">{summarizeTypes(counts.byType)}</span>
-        </div>
-        {counts.alerts > 0 && status !== "alerts" ? (
-          <button type="button" className="gp-team-stat is-btn" onClick={() => onStatus("alerts")}>
-            <span className="gp-team-stat-k">Alerts <ChevronRight16Regular aria-hidden="true" /></span>
-            <span className="gp-team-stat-v is-bad">{counts.alerts}</span>
-            <span className="gp-team-stat-sub">
-              {`${counts.projectsWithAlerts} ${counts.projectsWithAlerts === 1 ? "project" : "projects"} with alerts`}
-            </span>
-          </button>
-        ) : (
-          <div className="gp-team-stat">
-            <span className="gp-team-stat-k">Alerts</span>
-            <span className={"gp-team-stat-v" + (counts.alerts > 0 ? " is-bad" : "")}>{counts.alerts}</span>
-            <span className="gp-team-stat-sub">
-              {counts.alerts > 0
-                ? `${counts.projectsWithAlerts} ${counts.projectsWithAlerts === 1 ? "project" : "projects"} with alerts`
-                : "No high risks/issues or overdue actions"}
-            </span>
-          </div>
-        )}
-        <div className="gp-team-stat">
-          <span className="gp-team-stat-k">Overdue</span>
-          <span className={"gp-team-stat-v" + (counts.overdue > 0 ? " is-warn" : "")}>{counts.overdue}</span>
-          <span className="gp-team-stat-sub">{counts.overdue > 0 ? "Past due date" : "Nothing overdue"}</span>
-        </div>
-      </section>
 
       <section className="gp-panel gp-panel-flush">
         <div className="gp-lg-wrap">

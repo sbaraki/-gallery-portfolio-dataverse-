@@ -1,11 +1,12 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
+  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
   Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
+import { ArrowDownload16Regular, Copy16Regular } from "@fluentui/react-icons";
 import { useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
-import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds } from "../domain/project.ts";
+import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, Project, RaidItem, User } from "../domain/types.ts";
@@ -113,8 +114,8 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
   );
 }
 
-/** A spending request in the approval template's words and order: Title, Total cost, Payment method, Source of funds
- *  (optional, often known only after approval), Rationale, Owner, Category. Vendor is an optional extra after them. */
+/** A spending request grouped as the core ask first (Title, Total cost, Rationale), followed by Finance details
+ *  (Payment method, Source of funds, Owner, Category, Vendor, Fiscal year). */
 export function ExpenseForm({ expense, projectId, today, remaining, users, me, meId, refFor, onCancel, onSave, inline }: {
   expense?: Expense; projectId: string; today: ISODay; remaining: number; users: User[]; me?: string; meId?: string;
   /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
@@ -155,24 +156,27 @@ export function ExpenseForm({ expense, projectId, today, remaining, users, me, m
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(expense ? "Request saved" : "Request added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-      <div className="gp-two">
-        <Field label="Total cost" required
-          validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(remaining)} remaining` : undefined}>
-          <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
-        </Field>
-        <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
-      </div>
-      <Field label={<Tooltip relationship="description" content="Where the money comes from: an internal order (IO) is its financial coding reference"><span tabIndex={0}>Source of funds</span></Tooltip>}>
-        <Input value={io} onChange={(_, d) => setIo(d.value)} />
+      <Field label="Total cost" required
+        validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(remaining)} remaining` : undefined}>
+        <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
       </Field>
       <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
-      <div className="gp-two">
-        <AssigneeField users={users} me={me} value={owner} onChange={setOwner} label="Owner" />
-        <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} order={categories} onChange={setLine} required />
-      </div>
-      <div className="gp-two">
-        <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
-        <FiscalYearField value={fy} today={today} onChange={setFy} />
+      <div className="gp-form-sec">
+        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Finance details</div>
+        <div className="gp-two">
+          <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
+          <Field label="Source of funds" hint="IO or cost centre">
+            <Input value={io} onChange={(_, d) => setIo(d.value)} />
+          </Field>
+        </div>
+        <div className="gp-two">
+          <AssigneeField users={users} me={me} value={owner} onChange={setOwner} label="Owner" />
+          <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} order={categories} onChange={setLine} required />
+        </div>
+        <div className="gp-two">
+          <Field label="Vendor"><Input value={vendor} onChange={(_, d) => setVendor(d.value)} /></Field>
+          <FiscalYearField value={fy} today={today} onChange={setFy} />
+        </div>
       </div>
       {!out.ok && (tried || !!expense) && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
@@ -221,22 +225,31 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
 
 /* --------------------------------- the emailed route: draft the email, record the decision */
 
-/** The EO approval email draft: one button composes it and hands it over (it opens in Outlook, ready to send),
- *  and the PM adds their note to the EO when they have one. The app never sends: the PM does, from Outlook. */
-export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, from, subject, impact, over, ready = true, onCancel, onDraft }: {
+/** The EO approval email draft: copy to clipboard (works reliably in New Outlook & Outlook Web) or download
+ *  an .eml draft addressed to the EO, with an optional PM note. The app never sends: the PM does, from Outlook. */
+export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, from, subject, impact, over, ready = true, onCancel, onDraft, onCopy }: {
   expense: Expense; eo: string; eoMissing?: boolean; onOpenSettings?(): void; from: string; subject: string; impact: string; over: boolean;
-  /** The .eml draft generates a beat later (the environment's DEV flag rides in its subject): until it lands,
-   *  the preview stays covered by a quiet pending state and the download waits. */
+  /** The draft generates a beat later (the environment's DEV flag rides in its subject): until it lands,
+   *  the preview stays covered by a quiet pending state and the actions wait. */
   ready?: boolean;
-  onCancel(): void; onDraft(note: string): Promise<boolean>;
+  onCancel(): void; onDraft(note: string, markWithEo: boolean): Promise<boolean>; onCopy?(note: string, markWithEo: boolean): Promise<boolean>;
 }) {
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
+  const alreadyWithEo = stageOf(expense) === "witheo";
+  const [markWithEo, setMarkWithEo] = useState(true);
+  const [busy, setBusy] = useState<"copy" | "draft" | false>(false);
   useReturnFocus();
+  const markFlag = alreadyWithEo ? false : markWithEo;
+  const run = async (kind: "copy" | "draft") => {
+    if (eoMissing || !ready || busy) return;
+    setBusy(kind);
+    const fn = kind === "copy" && onCopy ? onCopy : onDraft;
+    if (!(await fn(note, markFlag))) setBusy(false);
+  };
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={async (e) => { e.preventDefault(); if (eoMissing) return; setBusy(true); if (!(await onDraft(note))) setBusy(false); }}>
+        <form onSubmit={(e) => { e.preventDefault(); void run(onCopy ? "copy" : "draft"); }}>
           <DialogBody>
             <DialogTitle>Draft the EO email for {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -263,11 +276,27 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
               <Field label="Note to the EO">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
-              <p className="gp-dialog-note">Downloads the draft — it opens in Outlook, addressed to the expenditure officer (EO). Check it and send it; the request then shows as With EO.</p>
+              {alreadyWithEo ? (
+                <Checkbox checked disabled label="Already marked With EO" />
+              ) : (
+                <Checkbox checked={markWithEo} disabled={!!busy} onChange={(_, d) => setMarkWithEo(!!d.checked)} label="Mark request as With EO" />
+              )}
+              <p className="gp-dialog-note">Copy into Outlook or download an .eml draft addressed to the expenditure officer (EO). Check it and send it yourself.</p>
             </DialogContent>
             <DialogActions>
-              <Button onClick={onCancel} disabled={busy}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={busy || !ready || eoMissing} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Drafting\u2026" : "Draft email"}</Button>
+              <Button onClick={onCancel} disabled={!!busy}>Cancel</Button>
+              <Button appearance={onCopy ? "secondary" : "primary"} type={onCopy ? "button" : "submit"}
+                disabled={!!busy || !ready || eoMissing}
+                icon={busy === "draft" ? <Spinner size="tiny" /> : <ArrowDownload16Regular />}
+                onClick={onCopy ? () => { void run("draft"); } : undefined}>
+                {busy === "draft" ? "Downloading\u2026" : "Download .eml"}
+              </Button>
+              {onCopy && (
+                <Button appearance="primary" type="submit" disabled={!!busy || !ready || eoMissing}
+                  icon={busy === "copy" ? <Spinner size="tiny" /> : <Copy16Regular />}>
+                  {busy === "copy" ? "Copying\u2026" : "Copy email"}
+                </Button>
+              )}
             </DialogActions>
           </DialogBody>
         </form>
@@ -277,28 +306,36 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
 }
 
 /** Approve one request, recording the EO's emailed approval. The amount and its effect on the budget are the
- *  decision; the EO's approval is attached and kept on the request. */
+ *  decision; the EO's approval email can be attached now (PDF, .eml, or .msg) or skipped. */
 export function ApproveEoDialog({ expense, project, eoName, impact, over, onCancel, onApprove }: {
   expense: Expense; project: string; eoName: string; impact: string; over: boolean;
-  onCancel(): void; onApprove(x: EoApprovalExtras): void;
+  onCancel(): void; onApprove(x: EoApprovalExtras): Promise<boolean> | void;
 }) {
   const [file, setFile] = useState<File>();
   const [fileErr, setFileErr] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   useReturnFocus();
   const pickFile = (f?: File) => {
     if (!f) { setFile(undefined); setFileErr(undefined); return; }
-    const ok = /\.(pdf|eml)$/i.test(f.name) || f.type === "application/pdf" || f.type === "message/rfc822";
-    if (!ok) { setFile(undefined); setFileErr("Attach a PDF or Outlook email (.eml) file."); return; }
+    const ok = /\.(pdf|eml|msg)$/i.test(f.name)
+      || f.type === "application/pdf" || f.type === "message/rfc822" || f.type === "application/vnd.ms-outlook";
+    if (!ok) { setFile(undefined); setFileErr("Attach a PDF, .eml, or Outlook .msg file."); return; }
     setFile(f); setFileErr(undefined);
   };
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); if (file) onApprove({ file, budgetReference: ref, note }); }}>
+        <form onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          setBusy(true);
+          const ok = await onApprove({ file, budgetReference: ref, note });
+          if (ok !== true) setBusy(false);
+        }}>
           <DialogBody>
             <DialogTitle>Approve {expense.name}?</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -307,7 +344,7 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
-              <Field label={`${eoName}'s approval (PDF or email)`} required
+              <Field label={`${eoName}'s approval (optional \u2014 PDF, .eml, or .msg)`}
                 validationState={fileErr ? "error" : undefined} validationMessage={fileErr}>
                 {(fieldProps) => (
                   <div
@@ -317,17 +354,17 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                     onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
                   >
                     <input {...fieldProps} ref={fileRef} type="file" name="approval-email" className="gp-file-native"
-                      accept=".pdf,.eml,application/pdf,message/rfc822"
+                      accept=".pdf,.eml,.msg,application/pdf,message/rfc822,application/vnd.ms-outlook"
                       onChange={(e) => pickFile(e.target.files?.[0])} />
                     {file ? (
                       <div className="gp-file-picked">
                         <span className="gp-file-name" title={file.name}>{file.name}</span>
-                        <Button size="small" appearance="subtle" onClick={() => { pickFile(undefined); if (fileRef.current) fileRef.current.value = ""; }}>Remove</Button>
+                        <Button size="small" appearance="subtle" disabled={busy} onClick={() => { pickFile(undefined); if (fileRef.current) fileRef.current.value = ""; }}>Remove</Button>
                       </div>
                     ) : (
                       <div className="gp-file-prompt">
-                        <Button size="small" appearance="secondary" onClick={() => fileRef.current?.click()}>Choose file</Button>
-                        <span className="gp-muted gp-small">or drop PDF / .eml here</span>
+                        <Button size="small" appearance="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>Choose file</Button>
+                        <span className="gp-muted gp-small">or drop PDF, .eml, or .msg here</span>
                       </div>
                     )}
                   </div>
@@ -337,11 +374,15 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                 <Input value={ref} onChange={(_, d) => setRef(d.value)} />
               </Field>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
-              <p className="gp-dialog-note">The requester is emailed the decision. This records the permanent approval and cannot be undone.</p>
+              <p className="gp-dialog-note">
+                {file ? "Saves the attachment and emails the requester." : "Records the approval and emails the requester. You can attach the EO's email later if needed."}
+              </p>
             </DialogContent>
             <DialogActions>
-              <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={!file}>Approve {money(expense.amount ?? 0, true)}</Button>
+              <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>
+                {busy ? "Approving\u2026" : `Approve ${money(expense.amount ?? 0, true)}`}
+              </Button>
             </DialogActions>
           </DialogBody>
         </form>

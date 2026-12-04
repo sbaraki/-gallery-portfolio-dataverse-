@@ -17,7 +17,7 @@ import {
 import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, recallDraft, requestRef, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
-import { eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
+import { approvalFileExt, eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, copyEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { RequestMenu } from "./RequestMenu.tsx";
 import { ExpenseGrid } from "./ExpenseGrid.tsx";
@@ -41,7 +41,7 @@ export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
   const st = stageOf(e);
   const stale = st === "witheo" && isStale(e, today);
   const base = st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : " ")
-    : st === "witheo" ? (e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : "Awaiting EO reply")
+    : st === "witheo" ? (e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : "Waiting for reply")
     : e.decisionDate ? fmtDay(e.decisionDate, true) : " ";
   const note = [base.trim() ? base : undefined,
     stale ? `waiting ${waitingDays(e, today)} days` : undefined].filter(Boolean).join(" \u00b7 ");
@@ -203,7 +203,7 @@ export function SpendingTab({
               const onRowClick = () => ctx.open({ type: "request", id: e.id });
               const cat = category(e);
               const dateNote = st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : undefined)
-                : st === "witheo" ? (stale ? `Waiting ${waitingDays(e, ctx.today)}d` : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : "Awaiting EO")
+                : st === "witheo" ? (stale ? `Waiting ${waitingDays(e, ctx.today)}d` : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : "Waiting for reply")
                 : e.decisionDate ? fmtDay(e.decisionDate, true) : undefined;
               const metaParts = [cat, e.vendor, e.assignee, dateNote, n ? plural(n, "expense") : undefined].filter(Boolean);
               const rowLabel = [`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
@@ -319,14 +319,16 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
       <DraftEoDialog expense={e} eo={eoAddr ? `${eoNameOf(ctx)} <${eoAddr}>` : ""} eoMissing={!eoAddr}
         onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.go({ view: "settings" }); } : undefined}
         from={from} subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
-        onCancel={onClose} onDraft={(note) => draftEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />
+        onCancel={onClose}
+        onCopy={(note, markWithEo) => copyEoEmail(ctx, e, note, markWithEo).then((ok) => { if (ok) onClose(); return ok; })}
+        onDraft={(note, markWithEo) => draftEoEmail(ctx, e, note, markWithEo).then((ok) => { if (ok) onClose(); return ok; })} />
     );
   }
   if (d.kind === "approve") {
     return (
       <ApproveEoDialog expense={e} project={view.project.name} eoName={eoNameOf(ctx) ?? "the EO"} impact={impact} over={over}
         onCancel={onClose}
-        onApprove={(x: EoApprovalExtras) => { void approveEo(ctx, e, budget, x).then((ok) => { if (ok) onClose(); }); }} />
+        onApprove={(x: EoApprovalExtras) => approveEo(ctx, e, budget, x).then((ok) => { if (ok) onClose(); return ok; })} />
     );
   }
   return (
@@ -376,7 +378,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
           </div>
           {st === "witheo" && (
             <p className="gp-stage-strip-note">
-              Sent to {eoNameOf(ctx)}{e.sentToEoAt ? ` · ${recordMoment(e.sentToEoAt)}` : ""}. Attach their emailed approval when it arrives.
+              Sent to {eoNameOf(ctx)}{e.sentToEoAt ? ` · ${recordMoment(e.sentToEoAt)}` : ""}. Record their approval when it arrives.
             </p>
           )}
         </div>
@@ -468,7 +470,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
               <div>
                 <Tooltip relationship="description" content="The expenditure officer's (EO) emailed approval — kept as the decision record">
                   <Button size="small" icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>
-                    EO's approval ({e.approvalFileName.endsWith(".eml") ? ".eml" : "PDF"})
+                    EO's approval ({approvalFileExt(e.approvalFileName)})
                   </Button>
                 </Tooltip>
               </div>

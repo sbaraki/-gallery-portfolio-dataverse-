@@ -241,21 +241,21 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           <span className="gp-crumb-sep" aria-hidden="true">·</span>
           <span>{project.name}</span>
           <span className="gp-crumb-sep" aria-hidden="true">›</span>
-          <span>{stageFound ? `Stage ${stageIdx + 1}/${stageList.length}` : info.kindLabel ?? "Item"}</span>
+          <span>{stageFound ? `Phase ${stageIdx + 1}/${stageList.length}` : info.kindLabel ?? "Item"}</span>
         </>
       );
 
       const actions = (
         <>
           {stageFound && stageList.length > 1 && (
-            <div className="gp-stage-stepper" role="group" aria-label="Switch stage">
-              <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First stage"} relationship="label">
+            <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
+              <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
                 <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
-                  aria-label="Previous stage" onClick={() => prevStage && openStage(prevStage)} />
+                  aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
               </Tooltip>
-              <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last stage"} relationship="label">
+              <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
                 <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
-                  aria-label="Next stage" onClick={() => nextStage && openStage(nextStage)} />
+                  aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
               </Tooltip>
             </div>
           )}
@@ -426,7 +426,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           ) : (
             <span>
               {stageFound
-                ? `Stage ${stageIdx + 1}/${stageList.length}`
+                ? `Phase ${stageIdx + 1}/${stageList.length}`
                 : info.kindLabel ?? "Item"}
             </span>
           )}
@@ -445,14 +445,14 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const actions = (
     <>
       {stageFound && stageList.length > 1 && (
-        <div className="gp-stage-stepper" role="group" aria-label="Switch stage">
-          <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First stage"} relationship="label">
+        <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
+          <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
             <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
-              aria-label="Previous stage" onClick={() => prevStage && openStage(prevStage)} />
+              aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
           </Tooltip>
-          <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last stage"} relationship="label">
+          <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
             <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
-              aria-label="Next stage" onClick={() => nextStage && openStage(nextStage)} />
+              aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
           </Tooltip>
         </div>
       )}

@@ -70,11 +70,11 @@ export function detailsTitle(sel: InspectorOpen, data: Portfolio, programmes: Pr
   }
   if (sel.type === "gallery") {
     const g = data.galleries.find((x) => x.id === sel.id);
-    return { title: g?.name ?? "Gallery" };
+    return { title: g?.name ?? "Gallery", kindLabel: "Gallery" };
   }
   if (sel.type === "request") {
     const e = data.expenses.find((x) => x.id === sel.id);
-    return { title: e?.name ?? "Spending request" };
+    return { title: e?.name ?? "Spending request", kindLabel: "Spending request" };
   }
   const r = data.raidItems.find((x) => x.id === sel.id);
   return {
@@ -180,7 +180,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
       {conflicts.length > 0 && (
         <MessageBar intent="warning" layout="multiline">
           <MessageBarBody>
-            <b>Gallery occupancy conflict</b>
+            <b>Gallery conflict</b>
             {conflicts.map((c) => (
               <div key={`${c.a.id}:${c.b.id}`}>
                 {c.a.name} &amp; {c.b.name} overlap {fmtRange(c.start, c.end)} ({c.days}d).
@@ -307,7 +307,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       <section className="gp-sec">
         <h3>{open ? "Details" : "Resolution"}</h3>
         {closing ? (
-          <InlineText initial={r.details ?? ""} label="Resolution" showLabel multiline saveLabel="Resolve"
+          <InlineText initial={r.details ?? ""} label="Resolution" showLabel multiline saveLabel="Close"
             onSave={closeWithResolution} onCancel={() => setClosing(false)} />
         ) : r.details ? (
           <p className="gp-request-why">{r.details}</p>
@@ -323,7 +323,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       {(canWork || isAdmin) && (
         <div className="gp-panel-foot">
           {canWork && (open ? (
-            <Button appearance="primary" icon={<Checkmark16Regular />} disabled={closing} onClick={() => setClosing(true)}>Resolve</Button>
+            <Button appearance="primary" icon={<Checkmark16Regular />} disabled={closing} onClick={() => setClosing(true)}>Close item</Button>
           ) : (
             <Button appearance="secondary" icon={<ArrowUndo16Regular />} onClick={reopen}>Reopen</Button>
           ))}

@@ -205,8 +205,10 @@ function Overview({ ctx, view, setTab, programme }: {
 }) {
   const { data, today } = ctx;
   const b = view.budget;
+  const canApprove = ctx.can("admin");
   const alerts = view.raid.filter((r) => isRaidAlert(r, today));
-  const waiting = view.expenses.filter(isAwaiting);
+  // Members cannot approve spending, so keep awaiting-approval requests out of their Needs attention queue.
+  const waiting = canApprove ? view.expenses.filter(isAwaiting) : [];
   const openConditions = openGateConditions(programme);
   const roomConflicts = useMemo(() => {
     const gid = view.project.galleryId;
@@ -224,8 +226,29 @@ function Overview({ ctx, view, setTab, programme }: {
 
   return (
     <div className="gp-sb-overview">
+      <section className="gp-sec">
+        <div className="gp-sec-rowhead gp-ov-phaseshead">
+          <PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle>
+          <span className="gp-spacer" />
+          {(() => {
+            const sv = scheduleVariance(programme);
+            const baseText = sv.maxBaselineSlip === undefined ? undefined
+              : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind</span>
+              : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead`
+              : "On track";
+            return (
+              <EssenceLine className="gp-ov-variance" items={[
+                { label: "Baseline", value: baseText },
+                { label: "Slipped", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
+              ]} />
+            );
+          })()}
+        </div>
+        <StageSteps ctx={ctx} programme={programme} />
+      </section>
+
       {attnTotal > 0 && (
-        <section className="gp-sec">
+        <section className="gp-sec gp-sec-rule">
           <div className="gp-sec-rowhead">
             <h3>Needs attention</h3>
             <span className="gp-count">{attnTotal}</span>
@@ -236,7 +259,7 @@ function Overview({ ctx, view, setTab, programme }: {
               return (
                 <li key={`rc:${c.a.id}:${c.b.id}`}>
                   <button type="button" className="gp-attn-row" onClick={() => ctx.open({ type: "project", id: other.id })}>
-                    <span className="gp-pill is-warn">Room conflict</span>
+                    <span className="gp-pill is-warn">Gallery conflict</span>
                     <span className="gp-attn-name">{other.name}</span>
                     <span className="gp-muted">{fmtRange(c.start, c.end)} ({c.days}d)</span>
                     <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
@@ -254,7 +277,7 @@ function Overview({ ctx, view, setTab, programme }: {
               <li key={"cond:" + pl.gate!.id}>
                 <button type="button" className={"gp-attn-row" + (activeInsp?.type === "gate" && activeInsp.id === pl.gate!.id ? " is-selected" : "")}
                   onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
-                  <span className="gp-pill is-warn">Condition</span>
+                  <span className="gp-pill is-warn">Open condition</span>
                   <span className="gp-attn-name">{gateName(pl.gate!)}</span>
                   <span className="gp-muted">{pl.assessment!.blockers.length} open</span>
                   <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
@@ -293,27 +316,6 @@ function Overview({ ctx, view, setTab, programme }: {
         </section>
       )}
 
-      <section className={"gp-sec" + (attnTotal > 0 ? " gp-sec-rule" : "")}>
-        <div className="gp-sec-rowhead gp-ov-phaseshead">
-          <PanelTitle level={3} onClick={() => setTab("plan")}>Phases</PanelTitle>
-          <span className="gp-spacer" />
-          {(() => {
-            const sv = scheduleVariance(programme);
-            const baseText = sv.maxBaselineSlip === undefined ? undefined
-              : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind</span>
-              : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead`
-              : "On track";
-            return (
-              <EssenceLine className="gp-ov-variance" items={[
-                { label: "Baseline", value: baseText },
-                { label: "Slipped", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
-              ]} />
-            );
-          })()}
-        </div>
-        <StageSteps ctx={ctx} programme={programme} />
-      </section>
-
       <section className="gp-sec gp-sec-rule">
         <div className="gp-sec-rowhead">
           <PanelTitle level={3} onClick={() => setTab("spending")}>Budget</PanelTitle>
@@ -322,13 +324,12 @@ function Overview({ ctx, view, setTab, programme }: {
         {b.budget > 0 ? (
           <>
             <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-            <dl className="gp-meta-grid gp-meta-grid-5">
+            <dl className="gp-meta-grid gp-meta-grid-3">
               <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
               <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-              <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>
-              <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
               <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
             </dl>
+            <p className="gp-ov-budget-meta">{money(b.spent)} spent · {money(b.inApproval)} pending</p>
           </>
         ) : <p className="gp-muted">No budget.</p>}
       </section>

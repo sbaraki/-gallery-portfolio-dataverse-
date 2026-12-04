@@ -18,7 +18,7 @@ import { commentCounts } from "../domain/comments.ts";
 import { CommentThread, CommentToggle } from "./CommentThread.tsx";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  addCheck, checkCriterion, checksOf, describeRequirement, hasReferenceLink, isSettled, markRequirement, moveCheck, removeCheck, renameCheck, reopenRequirement,
+  addCheck, checkCriterion, checksOf, describeRequirement, isSettled, markRequirement, moveCheck, removeCheck, renameCheck, reopenRequirement,
   requirementActions, requirementProgress, setCheckLink, setRequirementLink, statusOf, waiveRequirement, type Actor
 } from "../domain/requirements.ts";
 import { addCriterion, assignableNames, assignCriterion, moveCriterion, removeCriterion, renameCriterion } from "../domain/setup.ts";
@@ -112,8 +112,8 @@ function RequirementRow({ ctx, gate, r, first, last, all, admin, editable, reord
   return (
     <li className={"gp-req is-" + reqClass(status)}>
       <div className="gp-req-row">
-        <span className={"gp-pill " + (hasReferenceLink(r) ? "is-info" : reqPill(status))}>
-          {hasReferenceLink(r) ? "Link added" : CRITERION_LABEL[status]}
+        <span className={"gp-pill " + reqPill(status)}>
+          {CRITERION_LABEL[status]}
         </span>
         <div className="gp-req-main">
           {mode?.kind === "rename" ? (

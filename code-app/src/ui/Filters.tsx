@@ -64,6 +64,7 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
     chips.push({ key: "project", k: "Project", v: name, clear: () => onChange({ ...filter, project: undefined }) });
   }
   if (filter.mine) chips.push({ key: "mine", v: "My projects", clear: () => onChange({ ...filter, mine: undefined }) });
+  if (filter.attention) chips.push({ key: "attention", v: "Past-due gates", clear: () => onChange({ ...filter, attention: undefined }) });
   if (extraChips?.length) chips.push(...extraChips);
 
   const clearAll = () => {

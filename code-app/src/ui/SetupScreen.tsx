@@ -452,7 +452,7 @@ function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
   );
 }
 
-/** Archived (completed / deinstalled) exhibitions kept off the live Roadmap, with search, inspect, restore, and CSV export. */
+/** Archived (completed / deinstalled) projects kept off the live Roadmap, with search, inspect, restore, and CSV export. */
 function ArchiveSection({ ctx, admin }: { ctx: Ctx; admin: boolean }) {
   const { data, today } = ctx;
   const [search, setSearch] = useState("");
@@ -472,14 +472,14 @@ function ArchiveSection({ ctx, admin }: { ctx: Ctx; admin: boolean }) {
   );
 
   return (
-    <section className="gp-panel gp-panel-flush" aria-label="Archived exhibitions">
+    <section className="gp-panel gp-panel-flush" aria-label="Archived projects">
       <div className="gp-tabletools">
-        <h2>Archived exhibitions</h2>
+        <h2>Archived projects</h2>
         <span className="gp-count">{shown.length}{search.trim() ? ` of ${archived.length}` : ""}</span>
         <span className="gp-spacer" />
         {archived.length > 0 && (
           <>
-            <FindBox label="Find an archived exhibition" value={search} onChange={setSearch} />
+            <FindBox label="Find an archived project" value={search} onChange={setSearch} />
             <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
               const csv = portfolioProjectsCsv(shown, { galleryOf, siteOf }, today);
               downloadBytes(new TextEncoder().encode(csv), `exhibitions-archive-${today}.csv`, "text/csv;charset=utf-8");
@@ -488,13 +488,13 @@ function ArchiveSection({ ctx, admin }: { ctx: Ctx; admin: boolean }) {
         )}
       </div>
       {archived.length === 0 ? (
-        <p className="gp-empty">No archived exhibitions.</p>
+        <p className="gp-empty">No archived projects.</p>
       ) : shown.length === 0 ? (
-        <p className="gp-empty">No archived exhibitions match "{search}".</p>
+        <p className="gp-empty">No archived projects match "{search}".</p>
       ) : (
-        <Table size="small" className="gp-table gp-table-flat gp-archive-table" aria-label="Archived exhibitions">
+        <Table size="small" className="gp-table gp-table-flat gp-archive-table" aria-label="Archived projects">
           <TableHeader><TableRow>
-            <TableHeaderCell>Exhibition</TableHeaderCell>
+            <TableHeaderCell>Project</TableHeaderCell>
             <TableHeaderCell className="gp-col-l">Public run</TableHeaderCell>
             <TableHeaderCell className="gp-col-m gp-num">Final spend</TableHeaderCell>
             {admin && <TableHeaderCell className="gp-col-actions"><span className="gp-sr-only">Actions</span></TableHeaderCell>}
@@ -569,7 +569,7 @@ function DataHealthSection({ ctx, report, projectCount }: { ctx: Ctx; report: Da
         {!report.hasIssues ? (
           <p className="gp-health-ok">
             <ShieldCheckmark16Regular aria-hidden="true" />
-            All checks passed across {projectCount} {projectCount === 1 ? "exhibition" : "exhibitions"}.
+            All checks passed across {projectCount} {projectCount === 1 ? "project" : "projects"}.
           </p>
         ) : (
           <>
@@ -650,7 +650,7 @@ function SystemInfoSection({ ctx }: { ctx: Ctx }) {
         </div>
         <div>
           <dt>Loaded records</dt>
-          <dd>{data.projects.length} exhibitions · {data.galleries.length} galleries · {data.phases.length} phases · {users.length} people</dd>
+          <dd>{data.projects.length} projects · {data.galleries.length} galleries · {data.phases.length} phases · {users.length} people</dd>
         </div>
       </dl>
     </section>
