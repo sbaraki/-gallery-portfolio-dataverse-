@@ -1,25 +1,20 @@
-/** Roadmap upcoming gates strip: stays expandable in place above the timeline. */
-import { ArrowRight12Regular, ChevronDown16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
-import { useEffect, useId, useRef, useState } from "react";
-import { fmtDay } from "../domain/dates.ts";
+/** Roadmap next-gates agenda strip: a flat, hairline-separated single-line bar above the timeline. */
+import { useEffect, useRef, useState } from "react";
 import { splitGalleryName } from "../domain/roadmap.ts";
-import { gateTiming, gateUnlocks, type GateAgendaItem } from "../domain/stageGate.ts";
+import { gateTiming, type GateAgendaItem } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { gateTitle } from "./bits.tsx";
-import { CriteriaBar, GateMark } from "./GateMark.tsx";
+import { GateMark } from "./GateMark.tsx";
 import type { Selection } from "./Timeline.tsx";
 
 export function DecisionsStrip({
-  items, selection, today, collapsed, onToggle, onSelect
+  items, selection, today, onSelect
 }: {
   items: GateAgendaItem[];
   selection: Selection;
   today: ISODay;
-  collapsed: boolean;
-  onToggle(): void;
-  onSelect(s: Selection): void;
+  onSelect(s: Selection, anchor?: HTMLElement | null): void;
 }) {
-  const listId = useId();
   const railRef = useRef<HTMLOListElement>(null);
   const [fadeRight, setFadeRight] = useState(false);
 
@@ -32,85 +27,39 @@ export function DecisionsStrip({
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : undefined;
     ro?.observe(el);
     return () => { el.removeEventListener("scroll", check); ro?.disconnect(); };
-  }, [items.length, collapsed]);
+  }, [items.length]);
 
   if (!items.length) return null;
 
   const isSel = (id: string) => selection?.type === "gate" && selection.id === id;
 
-  const title = (
-    <h2 className="gp-strip-title">
-      <button type="button" className="gp-strip-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={onToggle}>
-        {collapsed ? <ChevronRight16Regular /> : <ChevronDown16Regular />}
-        Upcoming gates <span>{items.length}</span>
-      </button>
-    </h2>
-  );
-
   return (
-    <section className={"gp-strip" + (collapsed ? " is-collapsed" : "")} aria-label="Upcoming gates">
-      {collapsed ? (
-        <div className="gp-strip-head-collapsed">
-          {title}
-        </div>
-      ) : (
-        <div className="gp-strip-head">
-          {title}
-        </div>
-      )}
-
-      {items.length > 0 && (collapsed ? (
-        <ol ref={railRef} className={"gp-strip-chips" + (fadeRight ? " has-fade-right" : "")} id={listId}>
-          {items.map(({ project, plan, programme }) => {
-            const g = plan.gate!;
-            const a = plan.assessment!;
-            const t = gateTiming(plan, today, programme)!;
-            return (
-              <li key={g.id}>
-                <button type="button" className={"gp-chip is-" + a.state + (isSel(g.id) ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}
-                  aria-label={`${project.name}, ${gateTitle(g)}: ${t.phrase}`}>
-                  <GateMark state={a.state} readiness={a.readiness} size={14} />
-                  <span className="gp-chip-name">{project.name}</span>
-                  <span className={"gp-card-when is-" + a.state}>{t.phrase}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      ) : (
-        <ol ref={railRef} className={"gp-strip-list" + (fadeRight ? " has-fade-right" : "")} id={listId}>
-          {items.map(({ project, plan, programme }) => {
-            const g = plan.gate!;
-            const a = plan.assessment!;
-            const t = gateTiming(plan, today, programme)!;
-            const u = gateUnlocks(plan, programme);
-            const unlocks = u?.kind === "phase" ? u.plan.phase.name : u ? `opening ${fmtDay(u.date, true)}` : undefined;
-            return (
-              <li key={g.id}>
-                {/* The exhibition is the title: gate names repeat across projects, so they sit in the meta line. */}
-                <button type="button" className={"gp-card is-" + a.state + (isSel(g.id) ? " is-selected" : "")} onClick={() => onSelect({ type: "gate", id: g.id })}>
-                  <span className="gp-card-head">
-                    <GateMark state={a.state} readiness={a.readiness} size={16} />
-                    <span className="gp-card-gate" title={gateTitle(g)}><b>{gateTitle(g)}</b></span>
-                    <span className={"gp-card-when is-" + a.state}>{t.phrase}</span>
-                  </span>
-                  <span className="gp-card-name" title={project.name}>{project.name}</span>
-                  {/* The bar and its count share a line, to keep the cards short. */}
-                  <span className="gp-card-progress">
-                    <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
-                    {/* The bar's red segment says how many are not met; the count stays one figure. */}
-                    <span className="gp-card-verdict">{a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}</span>
-                  </span>
-                  <span className="gp-card-foot">
-                    {t.date ? <>{t.dateLabel.toLowerCase()} {fmtDay(t.date, true)}</> : null}
-                    {unlocks ? <><ArrowRight12Regular className="gp-card-arrow" aria-hidden="true" /><span className="gp-sr-only">unlocks </span><b>{unlocks}</b></> : null}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      ))}
+    <section className="gp-agenda-bar" aria-label="Next gates">
+      <div className="gp-agenda-head">
+        <span className="gp-agenda-label">Next gates</span>
+        <span className="gp-count">{items.length}</span>
+      </div>
+      <ol ref={railRef} className={"gp-agenda-list" + (fadeRight ? " has-fade-right" : "")}>
+        {items.map(({ project, plan, programme }) => {
+          const g = plan.gate!;
+          const a = plan.assessment!;
+          const t = gateTiming(plan, today, programme)!;
+          return (
+            <li key={g.id}>
+              <button
+                type="button"
+                className={"gp-agenda-item is-" + a.state + (isSel(g.id) ? " is-selected" : "")}
+                onClick={(e) => onSelect({ type: "gate", id: g.id }, e.currentTarget)}
+                aria-label={`${project.name}, ${gateTitle(g)}: ${t.phrase}`}
+              >
+                <GateMark state={a.state} readiness={a.readiness} size={13} />
+                <span className="gp-agenda-proj">{project.name}</span>
+                <span className={"gp-agenda-when is-" + a.state}>{t.phrase}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }

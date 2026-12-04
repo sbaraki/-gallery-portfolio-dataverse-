@@ -29,6 +29,8 @@ import { Logo } from "./Logo.tsx";
 
 export type { Role } from "./ctx.ts";
 
+/** Hide Portfolio tab & route while keeping PortfolioScreen intact for future re-enablement. */
+const SHOW_PORTFOLIO = false;
 
 import type { Portfolio, User } from "../domain/types.ts";
 
@@ -83,7 +85,7 @@ export function App({ source }: { source: Source }) {
       setFromMyWork(false);
     } else if (!railRecord) {
       inspectorOpener.current = activeEl;
-      setFromMyWork(!!activeEl?.closest(".gp-mywork, .is-mywork"));
+      setFromMyWork(!!activeEl?.closest(".gp-mywork, .is-mywork, .gp-mywork-drawer"));
     }
     if (o && o.type !== "project" && route.select?.type === "project") {
       const sameProject = o.type !== "gallery" && !!store.data && recordProjectId(store.data, o) === route.select.id;
@@ -140,8 +142,12 @@ export function App({ source }: { source: Source }) {
     }).catch(() => { setAccessLoaded(true); });
   }, [source]);
 
-  // Members stay in the Roadmap: redirect away from admin-only sections (Portfolio, Settings) once access resolves.
+  // Redirect hidden Portfolio route to Roadmap, and keep members out of admin-only sections once access resolves.
   useEffect(() => {
+    if (!SHOW_PORTFOLIO && route.view === "portfolio") {
+      go({ view: "roadmap", select: route.select, filter: route.filter });
+      return;
+    }
     if (!accessLoaded || role !== "member") return;
     if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
     else if (route.view === "settings") go({ view: "roadmap", select: route.select });
@@ -285,13 +291,13 @@ export function App({ source }: { source: Source }) {
     }
   }, [route, store.data, store.resolveId, go]);
 
-  const section = role === "admin" ? route.view : "roadmap";
+  const section = role === "admin" && (SHOW_PORTFOLIO || route.view !== "portfolio") ? route.view : "roadmap";
   const syncTip = store.refreshing
     ? "Refreshing…"
     : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
         .filter(Boolean)
         .join(" · ");
-  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio | Settings), utilities. */
+  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Settings), utilities. */
   const header = (
     <header className="gp-header">
       {/* The brand is home: the roadmap. */}
@@ -305,12 +311,12 @@ export function App({ source }: { source: Source }) {
       <TabList className="gp-nav" selectedValue={section} aria-label="Sections"
         onTabSelect={(_, d) => {
           const f = isFiltered(filter) ? filter : undefined;
-          if (d.value === "portfolio" && role === "admin") guardedGo({ view: "portfolio", filter: f });
+          if (d.value === "portfolio" && SHOW_PORTFOLIO && role === "admin") guardedGo({ view: "portfolio", filter: f });
           else if (d.value === "settings" && role === "admin") guardedGo({ view: "settings" });
           else guardedGo({ view: "roadmap", filter: f });
         }}>
         <Tab value="roadmap">Roadmap</Tab>
-        {role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
+        {SHOW_PORTFOLIO && role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
         {role === "admin" && <Tab value="settings">Settings</Tab>}
       </TabList>
       <div className="gp-header-end">
@@ -351,7 +357,7 @@ export function App({ source }: { source: Source }) {
   }
   if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
 
-  const roadmapActive = role !== "admin" || route.view === "roadmap";
+  const roadmapActive = role !== "admin" || route.view === "roadmap" || (!SHOW_PORTFOLIO && route.view === "portfolio");
 
   return (
     <div className="gp-app">
@@ -361,7 +367,7 @@ export function App({ source }: { source: Source }) {
         <main className="gp-body">
           <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
             railOpen={!!railRecord} workOpen={workOpen} onToggleWork={toggleWork} />
-          {role === "admin" && route.view === "portfolio" && (
+          {SHOW_PORTFOLIO && role === "admin" && route.view === "portfolio" && (
             <PortfolioScreen
               ctx={ctx}
               tab={route.tab ?? "overview"}
@@ -370,15 +376,14 @@ export function App({ source }: { source: Source }) {
           )}
           {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
         </main>
-        {railRecord ? (
-          <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
-            <OpenRecord key={`${railRecord.type}:${railRecord.id}`} ctx={ctx} open={railRecord} onClose={closeInspector}
-              onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
-          </ErrorBoundary>
-        ) : roadmapActive && workOpen ? (
-          <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
-        ) : null}
       </div>
+      {railRecord && (
+        <ErrorBoundary scope="modal" resetKey={`${railRecord.type}:${railRecord.id}`} recoverLabel="Close inspector" onRecover={closeInspector}>
+          <OpenRecord key={`${railRecord.type}:${railRecord.id}`} ctx={ctx} open={railRecord} onClose={closeInspector}
+            onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
+        </ErrorBoundary>
+      )}
+      <MyWorkSidebar ctx={ctx} open={roadmapActive && workOpen && !railRecord} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />

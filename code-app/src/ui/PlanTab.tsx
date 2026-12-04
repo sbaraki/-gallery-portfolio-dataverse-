@@ -106,7 +106,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
   return (
     <div className="gp-plan">
       <section className="gp-panel gp-panel-flush">
-        {/* Stacked phase list with expandable checklists (gate requirements + milestones) sized for the 620px sidebar. */}
+        {/* Stacked phase list with expandable checklists (gate requirements + milestones). */}
         <h3 className="gp-sr-only">Plan</h3>
         <div className="gp-tabletools">
           {phases.length > 0 && (
@@ -164,7 +164,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
 type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
-/** Stacked phase cards for the 620px sidebar: read-only headers expand/collapse checklists, while explicit Edit opens an inline form. */
+/** Stacked phase cards for the project workspace: read-only headers expand/collapse checklists, while explicit Edit opens an inline form. */
 function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEditGate, onRemove, onAddGate }: {
   ctx: Ctx; programme: Programme; admin: boolean; run: Run;
   expanded: Set<string>; onToggleExpand(id: string): void;

@@ -1,17 +1,13 @@
-/** Roadmap sidebar: docked beside the timeline so every user sees their work in one place
- *  (personal assignments, plus pending EO approvals and log alerts for admins) without leaving
- *  the chart. Clicking any item opens its right-side Inspector drawer over the Roadmap;
+/** Floating My Work drawer: non-modal right drawer so every user sees their work in one place
+ *  (personal assignments, plus pending EO approvals and log alerts for admins) without squishing
+ *  or leaving the Roadmap. Clicking any item opens its Centered Workspace Modal;
  *  "Locate on roadmap" scrolls to and highlights its row on the chart. */
-import { Button, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import {
-  ArrowRight12Regular, CheckmarkCircle16Regular, ClipboardTaskListLtrRegular,
-  Flag16Regular, Location16Regular, Money16Regular, Warning16Filled, Warning16Regular
-} from "@fluentui/react-icons";
-import { useMemo, useState, type ReactNode } from "react";
+import { Button, DrawerBody, DrawerHeader, DrawerHeaderTitle, OverlayDrawer, Tab, TabList, Tooltip } from "@fluentui/react-components";
+import { ArrowRight12Regular, Dismiss20Regular, Location16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { useMemo, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
 import {
-  assignmentCounts, assignments, dueText, filterAssignments, KIND_LABEL,
-  type Assignment, type AssignmentKind
+  assignmentCounts, assignments, dueText, filterAssignments, KIND_LABEL, type Assignment
 } from "../domain/assignments.ts";
 import { PRIORITY_LABEL, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
@@ -23,8 +19,6 @@ import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
-import { GateMark } from "./GateMark.tsx";
-import { InspectorDrawer } from "./Modal.tsx";
 import { myName } from "./Requirements.tsx";
 import { assignmentInspector, inspectorOfRoute, type InspectorOpen } from "./route.ts";
 import { DecisionDialogs, category } from "./SpendingTab.tsx";
@@ -43,14 +37,6 @@ export function rememberWorkOpen(role: Ctx["role"], open: boolean) {
 }
 
 type WorkTab = "todo" | "review" | "done";
-
-const KIND_ICON: Record<AssignmentKind, ReactNode> = {
-  gate: <CheckmarkCircle16Regular />,
-  requirement: <ClipboardTaskListLtrRegular fontSize={16} />,
-  milestone: <Flag16Regular />,
-  raid: <Warning16Regular />,
-  request: <Money16Regular />
-};
 
 function matchesInspector(a: Assignment, insp?: InspectorOpen): boolean {
   if (!insp) return false;
@@ -93,7 +79,7 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
   }, [isAdmin, data.expenses, data.raidItems, projectIds, today]);
 }
 
-export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
+export function MyWorkSidebar({ ctx, open, projectIds, onClose }: { ctx: Ctx; open: boolean; projectIds?: Set<string>; onClose(): void }) {
   const { data, today } = ctx;
   const isAdmin = ctx.can("admin");
   const { me, all, counts } = useMyAssignments(ctx);
@@ -130,12 +116,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   };
 
   const queueOverdue = queue.raids.filter((r) => isOverdueRaid(r, today)).length;
-
-  const crumb = (
-    <div className="gp-mywork-titlewrap">
-      <h2 className="gp-mywork-title">My work</h2>
-    </div>
-  );
 
   const subtitle = activeScope === "queue" ? (
     queueOverdue > 0 ? (
@@ -181,14 +161,13 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     const isSelected = matchesInspector(a, activeInsp);
     const due = a.when ?? (a.due ? dueText(a.due, today) : undefined);
     const dueSoon = !a.overdue && a.due && due === "today";
+    const meta = [a.project, KIND_LABEL[a.kind]];
+    if (a.amount !== undefined) meta.push(money(a.amount));
     return (
       <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
         <button type="button" className="gp-mywork-row" onClick={() => ctx.open(assignmentInspector(a.target))}>
           <div className="gp-mywork-row-top">
-            <span className="gp-mywork-kind">
-              {a.gateState ? <GateMark state={a.gateState} /> : KIND_ICON[a.kind]}
-              <span>{KIND_LABEL[a.kind]}</span>
-            </span>
+            <span className="gp-mywork-name">{a.name}</span>
             {due ? (
               <Tooltip content={a.due ? fmtDay(a.due) : due} relationship="label">
                 <span className={"gp-mywork-due" + (a.overdue ? " is-bad" : dueSoon ? " is-soon" : "")}>
@@ -201,24 +180,10 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               </span>
             )}
           </div>
-          <div className="gp-mywork-name">{a.name}</div>
           <div className="gp-mywork-meta">
-            {a.project}{a.partOf ? ` · ${a.partOf}` : ""}
+            {meta.join(" · ")}
+            {a.overBudget && <span className="gp-mywork-overbudget"> · Over budget</span>}
           </div>
-          {(a.progress || a.amount !== undefined || a.state === "returned") && (
-            <div className="gp-mywork-extra">
-              {a.progress && <span>{a.progress}</span>}
-              {a.amount !== undefined && (
-                <span className="gp-num">
-                  {money(a.amount)}
-                  {a.overBudget && <span className="gp-mywork-overbudget"> · Over budget</span>}
-                </span>
-              )}
-              {a.state === "returned" && a.kind !== "request" && (
-                <span className="gp-mywork-returned">{a.status}</span>
-              )}
-            </div>
-          )}
         </button>
         <Tooltip content="Locate on roadmap" relationship="label">
           <Button
@@ -236,16 +201,29 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
   return (
     <>
-      <InspectorDrawer
-        crumb={crumb}
-        subtitle={subtitle}
-        tabs={tabs}
-        className="is-mywork"
-        ariaLabel="My work"
-        recordKey={`mywork:${activeScope}:${tab}`}
-        onClose={onClose}
+      <OverlayDrawer
+        open={open}
+        position="end"
+        modalType="non-modal"
+        className="gp-mywork-drawer"
+        aria-label="My work"
+        onOpenChange={(_, d) => { if (!d.open) onClose(); }}
       >
-        <div className="gp-mywork-body">
+        <DrawerHeader className="gp-mywork-head">
+          <div className="gp-mywork-head-top">
+            <div className="gp-mywork-titlewrap">
+              <DrawerHeaderTitle heading={{ as: "h2", className: "gp-mywork-title" }}>
+                My work
+              </DrawerHeaderTitle>
+              {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
+            </div>
+            <Tooltip content="Close" relationship="label">
+              <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close My work" onClick={onClose} />
+            </Tooltip>
+          </div>
+          {tabs && <div className="gp-mywork-tabs">{tabs}</div>}
+        </DrawerHeader>
+        <DrawerBody className="gp-mywork-body">
           {activeScope === "queue" ? (
             queue.total === 0 ? (
               <div className="gp-mywork-empty">
@@ -386,8 +364,8 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           ) : (
             <ul className="gp-mywork-list">{rows.map(renderAssignment)}</ul>
           )}
-        </div>
-      </InspectorDrawer>
+        </DrawerBody>
+      </OverlayDrawer>
 
       {deciding && activeView && (
         <DecisionDialogs ctx={ctx} view={activeView} d={deciding} budget={activeView.budget} onClose={() => setDeciding(undefined)} />
