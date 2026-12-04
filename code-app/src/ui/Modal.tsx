@@ -163,38 +163,6 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
 
 export type DrawerSize = "compact" | "project";
 
-const COMPACT_WIDTH_KEY = "gp.inspectorRailWidth";
-const PROJECT_WIDTH_KEY = "gp.projectRailWidth";
-
-function railBounds(size: DrawerSize, viewportW: number): { min: number; max: number; def: number; key: string } {
-  if (size === "project") {
-    const rawDef = viewportW >= 2200 ? 720 : viewportW >= 1600 ? 660 : 620;
-    const min = 480;
-    const max = Math.max(660, Math.min(960, Math.round(viewportW * 0.68)));
-    const def = Math.max(min, Math.min(max, Math.min(rawDef, Math.round(viewportW * 0.58))));
-    return { min, max, def, key: PROJECT_WIDTH_KEY };
-  }
-  const min = 380;
-  const max = Math.max(460, Math.min(640, Math.round(viewportW * 0.55)));
-  return { min, max, def: 460, key: COMPACT_WIDTH_KEY };
-}
-
-function readRailWidth(size: DrawerSize, viewportW: number): number {
-  const { min, max, def, key } = railBounds(size, viewportW);
-  try {
-    const v = Number(localStorage.getItem(key));
-    if (v >= min && v <= max) return v;
-  } catch { /* ignore */ }
-  return def;
-}
-
-function saveRailWidth(key: string, w: number | undefined) {
-  try {
-    if (w === undefined) localStorage.removeItem(key);
-    else localStorage.setItem(key, String(w));
-  } catch { /* ignore */ }
-}
-
 export function useDesktopDock(): boolean {
   const [dock, setDock] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
@@ -211,10 +179,10 @@ export function useDesktopDock(): boolean {
 }
 
 /** Right-side inspector rail for Roadmap & Portfolio records (Unified Stage, Project Sidebar, Gallery, Spending, RAID).
- *  Docks inline on desktop (>=1024px) with no dark backdrop so the Roadmap stays live and interactive;
- *  falls back to a single-layer OverlayDrawer on narrower viewports. */
+ *  Docks inline on desktop (>=1024px) at one consistent width (--gp-rail-w) with no dark backdrop so the Roadmap
+ *  stays live and steady; falls back to a single-layer OverlayDrawer on narrower viewports. */
 export function InspectorDrawer({
-  title, subtitle, heroEnd, crumb, tabs, size = "compact",
+  title, subtitle, heroEnd, crumb, tabs,
   onClose, onEscape, actions, foot, children, className, accent, recordKey, ariaLabel = "Inspector"
 }: {
   title?: ReactNode;
@@ -236,24 +204,8 @@ export function InspectorDrawer({
   ariaLabel?: string;
 }) {
   const desktopDock = useDesktopDock();
-  const [viewportW, setViewportW] = useState(() => (typeof window !== "undefined" ? window.innerWidth : 1440));
-  const [railWidth, setRailWidth] = useState<number>(() => readRailWidth(size, typeof window !== "undefined" ? window.innerWidth : 1440));
-  const [dragging, setDragging] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey]);
-
-  useEffect(() => {
-    setRailWidth(readRailWidth(size, window.innerWidth));
-  }, [size]);
-
-  useEffect(() => {
-    const onResize = () => setViewportW(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  const bounds = railBounds(size, viewportW);
-  const clampedWidth = Math.max(bounds.min, Math.min(bounds.max, railWidth));
 
   const [leaving, setLeaving] = useState<() => void>();
   const guard = useCallback((go: () => void) => () => {
@@ -279,55 +231,12 @@ export function InspectorDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [desktopDock, close, onEscape]);
 
-  useEffect(() => () => { document.body.classList.remove("gp-resizing"); }, []);
-
-  const startResize = (e: React.MouseEvent) => {
-    e.preventDefault();
-    setDragging(true);
-    document.body.classList.add("gp-resizing");
-    const onMove = (ev: MouseEvent) => {
-      const b = railBounds(size, window.innerWidth);
-      const next = Math.max(b.min, Math.min(b.max, Math.round(window.innerWidth - ev.clientX)));
-      setRailWidth(next);
-    };
-    const onUp = (ev: MouseEvent) => {
-      setDragging(false);
-      document.body.classList.remove("gp-resizing");
-      const b = railBounds(size, window.innerWidth);
-      const finalW = Math.max(b.min, Math.min(b.max, Math.round(window.innerWidth - ev.clientX)));
-      saveRailWidth(b.key, finalW);
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-  };
-
-  const resetWidth = () => {
-    const b = railBounds(size, window.innerWidth);
-    setRailWidth(b.def);
-    saveRailWidth(b.key, undefined);
-  };
-
-  const wideCls = size === "project" ? " is-wide" : "";
-
   if (desktopDock) {
     return (
       <>
-        <div
-          className={"gp-rail-splitter" + (dragging ? " is-dragging" : "")}
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize inspector panel"
-          title="Drag to resize (double-click to reset)"
-          onMouseDown={startResize}
-          onDoubleClick={resetWidth}
-        >
-          <span className="gp-rail-splitter-grip" aria-hidden="true" />
-        </div>
         <aside
-          className={"gp-rail gp-inspector" + wideCls + (className ? " " + className : "")}
-          style={{ width: `${clampedWidth}px`, ...(accent ? { "--gp-rail-accent": accent } as CSSProperties : {}) }}
+          className={"gp-rail gp-inspector" + (className ? " " + className : "")}
+          style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
           aria-label={ariaLabel}
         >
           <header className={"gp-rail-head" + (tabs ? " has-tabs" : "")}>
@@ -361,7 +270,7 @@ export function InspectorDrawer({
 
   return (
     <>
-      <OverlayDrawer open position="end" className={"gp-inspector gp-inspector-overlay" + wideCls + (className ? " " + className : "")}
+      <OverlayDrawer open position="end" className={"gp-inspector gp-inspector-overlay" + (className ? " " + className : "")}
         style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
         aria-label={ariaLabel}
         onOpenChange={(_, d) => { if (!d.open) close(); }}>

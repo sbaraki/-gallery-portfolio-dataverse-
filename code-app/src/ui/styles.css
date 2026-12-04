@@ -54,6 +54,7 @@ body { background: var(--gp-page, #f6f5f2); }
   --gp-mammoth: #D22630;
   --gp-passed-green: #0e700e;
   --gp-outline: 368px;
+  --gp-rail-w: min(540px, 46vw);
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
   --gp-form-col: 12px;
@@ -1598,45 +1599,23 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 }
 .gp-tl-corner { padding-right: 12px; }
 
-/* Shell split: main screen on the left, docked 440px right-side Inspector rail on desktop (>=1024px). */
+/* Shell split: main screen on the left, unified fixed-width right-side sidebar on desktop (>=1024px). */
 .gp-shell-split { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 .gp-shell-split > .gp-body { flex: 1; min-width: 0; }
-
-/* Draggable left-edge splitter for the docked right rail (380px–560px, double-click resets to 440px). */
-.gp-rail-splitter {
-  width: 6px; flex: none; cursor: col-resize; position: relative; z-index: 6;
-  margin-left: -3px; margin-right: -3px; background: transparent;
-}
-.gp-rail-splitter::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 2.5px; width: 1px;
-  background: var(--gp-line); transition: background-color 120ms, width 120ms;
-}
-.gp-rail-splitter:hover::after, .gp-rail-splitter.is-dragging::after {
-  width: 3px; left: 1.5px; background: var(--gp-brand);
-}
-.gp-rail-splitter-grip {
-  position: absolute; top: 50%; left: 1px; transform: translateY(-50%);
-  width: 4px; height: 34px; border-radius: 3px; background: var(--gp-line);
-  opacity: 0; transition: opacity 120ms;
-}
-.gp-rail-splitter:hover .gp-rail-splitter-grip, .gp-rail-splitter.is-dragging .gp-rail-splitter-grip {
-  opacity: 1; background: var(--gp-brand);
-}
 
 /* Docked Right-Side Inspector Rail (Unified Stage, Project, Gallery, Spending, RAID). */
 .gp-rail {
   --gp-modal-x: 18px;
+  width: var(--gp-rail-w);
   flex: none; min-height: 0; display: flex; flex-direction: column;
-  background: var(--gp-surface); overflow: hidden; box-sizing: border-box;
+  background: var(--gp-surface); border-left: 1px solid var(--gp-line);
+  overflow: hidden; box-sizing: border-box;
   box-shadow: -2px 0 10px rgba(36, 33, 28, 0.04);
 }
 .gp-inspector-overlay.fui-OverlayDrawer {
   --gp-modal-x: 18px;
-  width: min(460px, 92vw); max-width: min(460px, 92vw);
+  width: min(540px, 94vw); max-width: min(540px, 94vw);
   background: var(--gp-surface); box-sizing: border-box;
-}
-.gp-inspector-overlay.is-wide.fui-OverlayDrawer {
-  width: min(620px, 96vw); max-width: min(620px, 96vw);
 }
 .gp-rail-head {
   flex: none; display: flex; flex-direction: column; gap: 5px;
@@ -3532,7 +3511,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 /* Docked & overlay My Work panel */
 .gp-mywork-dock {
-  width: clamp(320px, 28vw, 390px);
+  width: var(--gp-rail-w);
   flex: none;
   min-height: 0;
   display: flex;
@@ -3552,7 +3531,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   background: var(--gp-surface);
 }
 .gp-mywork-drawer.fui-Drawer {
-  width: min(400px, 100vw);
+  width: min(540px, 94vw);
+  max-width: min(540px, 94vw);
   border-left: 1px solid var(--gp-line);
   box-shadow: var(--shadow16);
 }
