@@ -931,6 +931,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.65.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-12-04",
+      "solution": "dataversepmo",
+      "version": "1.0.66.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "7e8c0bf",
+      "package": "alm/out/dataversepmo_1_0_66_0_managed.zip",
+      "sha256": "b06b6a74671a954f0e2e7f4013619ce72c8a734eefaaac845f9e7d18b1275c5f",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.66.0 True",
+      "notes": "Docked Project Sidebar, compact Overview phases, Portfolio Log consolidation, and polish pass"
     }
   ]
 }
