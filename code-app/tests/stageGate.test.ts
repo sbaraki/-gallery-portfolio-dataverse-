@@ -62,14 +62,14 @@ test("seed: permanents open at a milestone, exhibitions run between opening and 
 test("gate assessment: criteria drive readiness, blockers and the verdict", () => {
   const g = data.gates.find((x) => x.id === "gate-408-g4")!;
   const a = assessGate(g, ix.criteriaByGate.get(g.id)!, [], TODAY);
-  assert.equal(a.total, 3);
-  assert.equal(a.met, 1);
+  assert.equal(a.total, 8);
+  assert.equal(a.met, 3);
   assert.equal(a.notMet, 1);
-  assert.equal(a.pending, 1);
-  assert.equal(a.readiness, 33);
-  assert.equal(a.blockers[0].name, "Operations & maintenance manual", "not-met criteria lead");
+  assert.equal(a.pending, 4);
+  assert.equal(a.readiness, 38);
+  assert.equal(a.blockers[0].name, "Spare parts list", "not-met criteria lead");
   assert.equal(a.state, "in-review");
-  assert.match(a.verdict, /Blocked: 1 incomplete, 1 open/);
+  assert.match(a.verdict, /Blocked: 1 incomplete, 4 open/);
   const e308 = data.gates.find((x) => x.id === "gate-e308-g4")!;
   assert.equal(assessGate(e308, ix.criteriaByGate.get(e308.id)!, [], TODAY).state, "due-soon", "Dec 8 is 20 days out");
 });
@@ -77,14 +77,14 @@ test("gate assessment: criteria drive readiness, blockers and the verdict", () =
 test("gate hover card: open requirements first, then settled ones, capped with a count", () => {
   const g = data.gates.find((x) => x.id === "gate-408-g4")!;
   const a = assessGate(g, ix.criteriaByGate.get(g.id)!, [], TODAY);
-  assert.equal(a.criteria.length, 3, "the assessment keeps every requirement");
-  const all = gateCardLines(a);
+  assert.equal(a.criteria.length, 8, "the assessment keeps every checklist item");
+  const all = gateCardLines(a, 10);
   assert.deepEqual(all.lines.map((c) => c.id), [...a.blockers, ...a.criteria.filter((c) => !a.blockers.includes(c))].map((c) => c.id));
   assert.equal(all.more, 0);
   const two = gateCardLines(a, 2);
   assert.equal(two.lines.length, 2);
-  assert.equal(two.more, 1);
-  assert.equal(two.lines[0].name, "Operations & maintenance manual", "not met leads");
+  assert.equal(two.more, 6);
+  assert.equal(two.lines[0].name, "Spare parts list", "not met leads");
 });
 
 test("a conditional go passes the gate but reads as conditional", () => {
@@ -271,7 +271,7 @@ test("decisions: a refused approval says not met and pending apart", () => {
   const out = recordDecision(impl, p, { decision: GateDecisionValue.Approved, date: TODAY, by: "Committee" }, () => "n");
   assert.equal(out.ok, false);
   const reason = (out as { reason: string }).reason;
-  assert.match(reason, /1 incomplete, 1 open/);
+  assert.match(reason, /1 incomplete, 4 open/);
   if (a.pending) assert.match(reason, new RegExp(`${a.pending} open`));
   if (a.notMet) assert.match(reason, new RegExp(`${a.notMet} incomplete`));
   if (!a.notMet) assert.doesNotMatch(reason, /incomplete/);

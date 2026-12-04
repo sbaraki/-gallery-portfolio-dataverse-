@@ -1,244 +1,3037 @@
 [
-  {"tag": "loc-main", "table": "muse_locations", "data": {"muse_name": "Main Building", "muse_code": "MB", "muse_colorhex": "#3E85D6", "muse_status": 100000001, "muse_start": "2026-01-05", "muse_end": "2027-06-11", "muse_progress": 62}},
-  {"tag": "loc-east", "table": "muse_locations", "data": {"muse_name": "East Wing", "muse_code": "EW", "muse_colorhex": "#5FA53C", "muse_status": 100000001, "muse_start": "2026-01-05", "muse_end": "2027-01-08", "muse_progress": 85}},
-  {"tag": "loc-annex", "table": "muse_locations", "data": {"muse_name": "North Annex", "muse_code": "NA", "muse_colorhex": "#E0695A", "muse_status": 100000002, "muse_start": "2026-03-02", "muse_end": "2027-05-28", "muse_progress": 38}},
-  {"tag": "gal-205", "table": "muse_galleries", "data": {"muse_name": "Gallery 205 · Modern & Contemporary", "muse_LocationId@odata.bind": "/muse_locations(@loc-main@)", "muse_status": 100000003, "muse_start": "2026-03-02", "muse_end": "2026-05-29", "muse_progress": 100}},
-  {"tag": "gal-408", "table": "muse_galleries", "data": {"muse_name": "Gallery 408 · Special Exhibitions", "muse_LocationId@odata.bind": "/muse_locations(@loc-main@)", "muse_status": 100000001, "muse_start": "2026-09-28", "muse_end": "2027-01-29", "muse_baselineend": "2026-12-18", "muse_progress": 64}},
-  {"tag": "gal-e214", "table": "muse_galleries", "data": {"muse_name": "Gallery E2-14 · Sculpture Court", "muse_LocationId@odata.bind": "/muse_locations(@loc-east@)", "muse_status": 100000003, "muse_start": "2026-04-06", "muse_end": "2026-08-14", "muse_progress": 100}},
-  {"tag": "gal-e308", "table": "muse_galleries", "data": {"muse_name": "Gallery E3-08 · New Media", "muse_LocationId@odata.bind": "/muse_locations(@loc-east@)", "muse_status": 100000001, "muse_start": "2026-08-17", "muse_end": "2026-11-27", "muse_progress": 82}},
-  {"tag": "gal-sga", "table": "muse_galleries", "data": {"muse_name": "Study Gallery A", "muse_LocationId@odata.bind": "/muse_locations(@loc-annex@)", "muse_status": 100000003, "muse_start": "2026-04-20", "muse_end": "2026-07-31", "muse_progress": 100}},
-  {"tag": "gal-vis", "table": "muse_galleries", "data": {"muse_name": "Visible Storage Gallery", "muse_LocationId@odata.bind": "/muse_locations(@loc-annex@)", "muse_status": 100000001, "muse_start": "2026-08-03", "muse_end": "2027-02-26", "muse_baselineend": "2026-12-24", "muse_progress": 45}},
-  {"tag": "prj-205", "table": "muse_projects", "data": {"muse_name": "Gallery 205 rehang", "muse_GalleryId@odata.bind": "/muse_galleries(@gal-205@)", "muse_projecttype": 100000000, "muse_status": 100000001, "muse_start": "2026-01-05", "muse_end": "2027-05-07", "muse_progress": 85, "muse_budgetapproved": 82000, "muse_opening": "2026-10-17", "muse_closing": "2027-04-25"}},
-  {"tag": "prj-408", "table": "muse_projects", "data": {"muse_name": "408 special exhibition", "muse_GalleryId@odata.bind": "/muse_galleries(@gal-408@)", "muse_projecttype": 100000000, "muse_status": 100000002, "muse_start": "2026-03-02", "muse_end": "2027-09-10", "muse_progress": 64, "muse_budgetapproved": 238000, "muse_opening": "2027-02-12", "muse_baselinestart": "2026-03-02", "muse_baselineend": "2027-01-15", "muse_closing": "2027-08-29"}},
-  {"tag": "prj-e214", "table": "muse_projects", "data": {"muse_name": "Sculpture court reopening", "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e214@)", "muse_projecttype": 100000001, "muse_status": 100000003, "muse_start": "2026-01-05", "muse_end": "2026-09-25", "muse_progress": 100, "muse_budgetapproved": 85000, "muse_opening": "2026-10-03"}},
-  {"tag": "prj-e308", "table": "muse_projects", "data": {"muse_name": "New media exhibition", "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e308@)", "muse_projecttype": 100000000, "muse_status": 100000001, "muse_start": "2026-02-02", "muse_end": "2027-06-25", "muse_progress": 82, "muse_budgetapproved": 163000, "muse_opening": "2026-12-12", "muse_closing": "2027-06-13"}},
-  {"tag": "prj-sga", "table": "muse_projects", "data": {"muse_name": "Study gallery rotation", "muse_GalleryId@odata.bind": "/muse_galleries(@gal-sga@)", "muse_projecttype": 100000000, "muse_status": 100000001, "muse_start": "2026-04-20", "muse_end": "2027-07-23", "muse_progress": 55, "muse_budgetapproved": 31000, "muse_opening": "2027-01-23", "muse_closing": "2027-07-11"}},
-  {"tag": "prj-vis", "table": "muse_projects", "data": {"muse_name": "Visible storage renewal", "muse_GalleryId@odata.bind": "/muse_galleries(@gal-vis@)", "muse_projecttype": 100000001, "muse_status": 100000001, "muse_start": "2026-05-04", "muse_end": "2027-05-28", "muse_progress": 45, "muse_budgetapproved": 264000, "muse_opening": "2027-06-12", "muse_baselinestart": "2026-05-04", "muse_baselineend": "2026-12-24"}},
-  {"tag": "ph-205-1", "table": "muse_phases", "data": {"muse_name": "Idea development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_phasetype": 100000000, "muse_sequence": 1, "muse_start": "2026-01-05", "muse_end": "2026-02-27", "muse_status": 100000003}},
-  {"tag": "ph-205-2", "table": "muse_phases", "data": {"muse_name": "Content development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_phasetype": 100000001, "muse_sequence": 2, "muse_start": "2026-03-02", "muse_end": "2026-04-10", "muse_status": 100000003}},
-  {"tag": "ph-205-3", "table": "muse_phases", "data": {"muse_name": "Design development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_phasetype": 100000002, "muse_sequence": 3, "muse_start": "2026-04-13", "muse_end": "2026-05-29", "muse_status": 100000003}},
-  {"tag": "ph-205-4", "table": "muse_phases", "data": {"muse_name": "Implementation", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_phasetype": 100000003, "muse_sequence": 4, "muse_start": "2026-06-01", "muse_end": "2026-10-09", "muse_status": 100000003}},
-  {"tag": "ph-205-5", "table": "muse_phases", "data": {"muse_name": "Deinstall", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_phasetype": 100000004, "muse_sequence": 5, "muse_start": "2027-04-26", "muse_end": "2027-05-07", "muse_status": 100000004}},
-  {"tag": "ph-408-1", "table": "muse_phases", "data": {"muse_name": "Idea development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_phasetype": 100000000, "muse_sequence": 1, "muse_start": "2026-03-02", "muse_end": "2026-04-24", "muse_status": 100000003}},
-  {"tag": "ph-408-2", "table": "muse_phases", "data": {"muse_name": "Content development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_phasetype": 100000001, "muse_sequence": 2, "muse_start": "2026-04-27", "muse_end": "2026-06-26", "muse_status": 100000003}},
-  {"tag": "ph-408-3", "table": "muse_phases", "data": {"muse_name": "Design development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_phasetype": 100000002, "muse_sequence": 3, "muse_start": "2026-06-29", "muse_end": "2026-09-25", "muse_status": 100000003}},
-  {"tag": "ph-408-4", "table": "muse_phases", "data": {"muse_name": "Implementation", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_phasetype": 100000003, "muse_sequence": 4, "muse_start": "2026-09-28", "muse_end": "2027-01-29", "muse_status": 100000001, "muse_baselinestart": "2026-09-28", "muse_baselineend": "2026-12-18"}},
-  {"tag": "ph-408-5", "table": "muse_phases", "data": {"muse_name": "Deinstall", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_phasetype": 100000004, "muse_sequence": 5, "muse_start": "2027-08-30", "muse_end": "2027-09-10", "muse_status": 100000004}},
-  {"tag": "ph-e214-1", "table": "muse_phases", "data": {"muse_name": "Idea development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_phasetype": 100000000, "muse_sequence": 1, "muse_start": "2026-01-05", "muse_end": "2026-02-13", "muse_status": 100000003}},
-  {"tag": "ph-e214-2", "table": "muse_phases", "data": {"muse_name": "Content development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_phasetype": 100000001, "muse_sequence": 2, "muse_start": "2026-02-16", "muse_end": "2026-04-03", "muse_status": 100000003}},
-  {"tag": "ph-e214-3", "table": "muse_phases", "data": {"muse_name": "Design development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_phasetype": 100000002, "muse_sequence": 3, "muse_start": "2026-04-06", "muse_end": "2026-07-24", "muse_status": 100000003}},
-  {"tag": "ph-e214-4", "table": "muse_phases", "data": {"muse_name": "Implementation", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_phasetype": 100000003, "muse_sequence": 4, "muse_start": "2026-07-27", "muse_end": "2026-09-25", "muse_status": 100000003}},
-  {"tag": "ph-e308-1", "table": "muse_phases", "data": {"muse_name": "Idea development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_phasetype": 100000000, "muse_sequence": 1, "muse_start": "2026-02-02", "muse_end": "2026-03-27", "muse_status": 100000003}},
-  {"tag": "ph-e308-2", "table": "muse_phases", "data": {"muse_name": "Content development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_phasetype": 100000001, "muse_sequence": 2, "muse_start": "2026-03-30", "muse_end": "2026-05-01", "muse_status": 100000003}},
-  {"tag": "ph-e308-3", "table": "muse_phases", "data": {"muse_name": "Design development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_phasetype": 100000002, "muse_sequence": 3, "muse_start": "2026-05-04", "muse_end": "2026-08-14", "muse_status": 100000003}},
-  {"tag": "ph-e308-4", "table": "muse_phases", "data": {"muse_name": "Implementation", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_phasetype": 100000003, "muse_sequence": 4, "muse_start": "2026-08-17", "muse_end": "2026-12-08", "muse_status": 100000001}},
-  {"tag": "ph-e308-5", "table": "muse_phases", "data": {"muse_name": "Deinstall", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_phasetype": 100000004, "muse_sequence": 5, "muse_start": "2027-06-14", "muse_end": "2027-06-25", "muse_status": 100000004}},
-  {"tag": "ph-sga-1", "table": "muse_phases", "data": {"muse_name": "Idea development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_phasetype": 100000000, "muse_sequence": 1, "muse_start": "2026-04-20", "muse_end": "2026-06-05", "muse_status": 100000003}},
-  {"tag": "ph-sga-2", "table": "muse_phases", "data": {"muse_name": "Content development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_phasetype": 100000001, "muse_sequence": 2, "muse_start": "2026-06-08", "muse_end": "2026-08-14", "muse_status": 100000003}},
-  {"tag": "ph-sga-3", "table": "muse_phases", "data": {"muse_name": "Design development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_phasetype": 100000002, "muse_sequence": 3, "muse_start": "2026-08-17", "muse_end": "2026-10-30", "muse_status": 100000002}},
-  {"tag": "ph-sga-4", "table": "muse_phases", "data": {"muse_name": "Implementation", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_phasetype": 100000003, "muse_sequence": 4, "muse_start": "2026-11-02", "muse_end": "2027-01-15", "muse_status": 100000000}},
-  {"tag": "ph-sga-5", "table": "muse_phases", "data": {"muse_name": "Deinstall", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_phasetype": 100000004, "muse_sequence": 5, "muse_start": "2027-07-12", "muse_end": "2027-07-23", "muse_status": 100000004}},
-  {"tag": "ph-vis-1", "table": "muse_phases", "data": {"muse_name": "Idea development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_phasetype": 100000000, "muse_sequence": 1, "muse_start": "2026-05-04", "muse_end": "2026-08-14", "muse_status": 100000003}},
-  {"tag": "ph-vis-2", "table": "muse_phases", "data": {"muse_name": "Content development", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_phasetype": 100000001, "muse_sequence": 2, "muse_start": "2026-08-17", "muse_end": "2026-10-30", "muse_status": 100000003}},
-  {"tag": "ph-vis-3a", "table": "muse_phases", "data": {"muse_name": "Concept", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_phasetype": 100000002, "muse_sequence": 3, "muse_start": "2026-11-02", "muse_end": "2026-12-04", "muse_status": 100000001, "muse_baselinestart": "2026-11-02", "muse_baselineend": "2026-12-04"}},
-  {"tag": "ph-vis-3b", "table": "muse_phases", "data": {"muse_name": "Refinement", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_phasetype": 100000002, "muse_sequence": 4, "muse_start": "2026-12-07", "muse_end": "2027-01-15", "muse_status": 100000000, "muse_baselinestart": "2026-12-07", "muse_baselineend": "2027-01-15"}},
-  {"tag": "ph-vis-3", "table": "muse_phases", "data": {"muse_name": "Final design", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_phasetype": 100000002, "muse_sequence": 5, "muse_start": "2027-01-18", "muse_end": "2027-02-26", "muse_status": 100000000, "muse_baselinestart": "2027-01-18", "muse_baselineend": "2027-02-26"}},
-  {"tag": "ph-vis-4", "table": "muse_phases", "data": {"muse_name": "Implementation", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_phasetype": 100000003, "muse_sequence": 6, "muse_start": "2027-03-01", "muse_end": "2027-05-28", "muse_status": 100000000}},
-  {"tag": "ms-205-case", "table": "muse_milestones", "data": {"muse_name": "Casework installed", "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-4@)", "muse_date": "2026-08-28", "muse_status": 100000003}},
-  {"tag": "ms-205-light", "table": "muse_milestones", "data": {"muse_name": "Lighting focused", "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-4@)", "muse_date": "2026-09-25", "muse_status": 100000003}},
-  {"tag": "ms-408-mock", "table": "muse_milestones", "data": {"muse_name": "Mock-up signed off", "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)", "muse_date": "2026-10-30", "muse_status": 100000003}},
-  {"tag": "ms-408-av", "table": "muse_milestones", "data": {"muse_name": "AV installed", "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)", "muse_date": "2026-12-11", "muse_status": 100000000}},
-  {"tag": "ms-408-install", "table": "muse_milestones", "data": {"muse_name": "Objects installed", "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)", "muse_date": "2027-01-15", "muse_status": 100000000}},
-  {"tag": "ms-e214-plinth", "table": "muse_milestones", "data": {"muse_name": "Plinths set", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-4@)", "muse_date": "2026-08-21", "muse_status": 100000003}},
-  {"tag": "ms-e308-kiosk", "table": "muse_milestones", "data": {"muse_name": "Kiosks installed", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-4@)", "muse_date": "2026-11-06", "muse_status": 100000003}},
-  {"tag": "ms-e308-soak", "table": "muse_milestones", "data": {"muse_name": "Soak test done", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-4@)", "muse_date": "2026-11-27", "muse_status": 100000000}},
-  {"tag": "ms-sga-case", "table": "muse_milestones", "data": {"muse_name": "Casework delivered", "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-3@)", "muse_date": "2026-10-16", "muse_status": 100000000}},
-  {"tag": "ms-sga-hang", "table": "muse_milestones", "data": {"muse_name": "Works on paper hung", "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-4@)", "muse_date": "2027-01-08", "muse_status": 100000000}},
-  {"tag": "ms-vis-fit", "table": "muse_milestones", "data": {"muse_name": "Fit-out stage 1", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-3b@)", "muse_date": "2026-12-18", "muse_status": 100000000}},
-  {"tag": "ms-vis-cases", "table": "muse_milestones", "data": {"muse_name": "Cases loaded", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-4@)", "muse_date": "2027-04-30", "muse_status": 100000000}},
-  {"tag": "gate-205-g1", "table": "muse_gates", "data": {"muse_name": "Idea development gate", "muse_label": "Gate 1", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-1@)", "muse_scheduledate": "2026-02-27", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-02-26", "muse_decisionby": "2026-02-26 · Exhibitions committee"}},
-  {"tag": "gate-205-g2", "table": "muse_gates", "data": {"muse_name": "Content development gate", "muse_label": "Gate 2", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-2@)", "muse_scheduledate": "2026-04-10", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-04-09", "muse_decisionby": "2026-04-09 · Exhibitions committee"}},
-  {"tag": "gate-205-g3", "table": "muse_gates", "data": {"muse_name": "Design development gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-3@)", "muse_scheduledate": "2026-05-29", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-05-28", "muse_decisionby": "2026-05-28 · Exhibitions committee"}},
-  {"tag": "gate-205-g4", "table": "muse_gates", "data": {"muse_name": "Opening readiness gate", "muse_label": "Gate 4", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-4@)", "muse_scheduledate": "2026-10-09", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-10-08", "muse_decisionby": "2026-10-08 · Director"}},
-  {"tag": "gate-408-g1", "table": "muse_gates", "data": {"muse_name": "Idea development gate", "muse_label": "Gate 1", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-1@)", "muse_scheduledate": "2026-04-24", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-04-23", "muse_decisionby": "2026-04-23 · Exhibitions committee"}},
-  {"tag": "gate-408-g2", "table": "muse_gates", "data": {"muse_name": "Content development gate", "muse_label": "Gate 2", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-2@)", "muse_scheduledate": "2026-06-26", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-06-25", "muse_decisionby": "2026-06-25 · Exhibitions committee"}},
-  {"tag": "gate-408-g3", "table": "muse_gates", "data": {"muse_name": "Design development gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-3@)", "muse_scheduledate": "2026-09-25", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000001, "muse_decisiondate": "2026-09-24", "muse_decisionby": "2026-09-24 · Exhibitions committee"}},
-  {"tag": "gate-408-g4", "table": "muse_gates", "data": {"muse_name": "Opening readiness gate", "muse_label": "Gate 4", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)", "muse_scheduledate": "2027-01-29", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000001}},
-  {"tag": "gate-e214-g1", "table": "muse_gates", "data": {"muse_name": "Idea development gate", "muse_label": "Gate 1", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-1@)", "muse_scheduledate": "2026-02-13", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-02-12", "muse_decisionby": "2026-02-12 · Exhibitions committee"}},
-  {"tag": "gate-e214-g2", "table": "muse_gates", "data": {"muse_name": "Content development gate", "muse_label": "Gate 2", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-2@)", "muse_scheduledate": "2026-04-03", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-04-02", "muse_decisionby": "2026-04-02 · Exhibitions committee"}},
-  {"tag": "gate-e214-g3", "table": "muse_gates", "data": {"muse_name": "Design development gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-3@)", "muse_scheduledate": "2026-07-24", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-07-23", "muse_decisionby": "2026-07-23 · Exhibitions committee"}},
-  {"tag": "gate-e214-g4", "table": "muse_gates", "data": {"muse_name": "Opening", "muse_label": "Gate 4", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-4@)", "muse_scheduledate": "2026-09-25", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-09-24", "muse_decisionby": "2026-09-24 · Director"}},
-  {"tag": "gate-e308-g1", "table": "muse_gates", "data": {"muse_name": "Idea development gate", "muse_label": "Gate 1", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-1@)", "muse_scheduledate": "2026-03-27", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-03-26", "muse_decisionby": "2026-03-26 · Exhibitions committee"}},
-  {"tag": "gate-e308-g2", "table": "muse_gates", "data": {"muse_name": "Content development gate", "muse_label": "Gate 2", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-2@)", "muse_scheduledate": "2026-05-01", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-04-30", "muse_decisionby": "2026-04-30 · Exhibitions committee"}},
-  {"tag": "gate-e308-g3", "table": "muse_gates", "data": {"muse_name": "Design development gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-3@)", "muse_scheduledate": "2026-08-14", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-08-13", "muse_decisionby": "2026-08-13 · Exhibitions committee"}},
-  {"tag": "gate-e308-g4", "table": "muse_gates", "data": {"muse_name": "Opening readiness gate", "muse_label": "Gate 4", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-4@)", "muse_scheduledate": "2026-12-08", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000001}},
-  {"tag": "gate-sga-g1", "table": "muse_gates", "data": {"muse_name": "Idea development gate", "muse_label": "Gate 1", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-1@)", "muse_scheduledate": "2026-06-05", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-06-04", "muse_decisionby": "2026-06-04 · Exhibitions committee"}},
-  {"tag": "gate-sga-g2", "table": "muse_gates", "data": {"muse_name": "Content development gate", "muse_label": "Gate 2", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-2@)", "muse_scheduledate": "2026-08-14", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-08-14", "muse_decisionby": "2026-08-14 · Exhibitions committee"}},
-  {"tag": "gate-sga-g3", "table": "muse_gates", "data": {"muse_name": "Design development gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-3@)", "muse_scheduledate": "2026-10-30", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000001}},
-  {"tag": "gate-sga-g4", "table": "muse_gates", "data": {"muse_name": "Opening readiness gate", "muse_label": "Gate 4", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-4@)", "muse_scheduledate": "2027-01-20", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000000}},
-  {"tag": "gate-vis-g1", "table": "muse_gates", "data": {"muse_name": "Idea development gate", "muse_label": "Gate 1", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-1@)", "muse_scheduledate": "2026-08-14", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000000, "muse_decisiondate": "2026-08-14", "muse_decisionby": "2026-08-14 · Exhibitions committee"}},
-  {"tag": "gate-vis-g2", "table": "muse_gates", "data": {"muse_name": "Content development gate", "muse_label": "Gate 2", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-2@)", "muse_scheduledate": "2026-10-30", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000002, "muse_gatedecision": 100000001, "muse_decisiondate": "2026-10-29", "muse_decisionby": "2026-10-29 · Exhibitions committee"}},
-  {"tag": "gate-vis-g3a", "table": "muse_gates", "data": {"muse_name": "Concept gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-3a@)", "muse_scheduledate": "2026-12-04", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000000}},
-  {"tag": "gate-vis-g3b", "table": "muse_gates", "data": {"muse_name": "Refinement gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-3b@)", "muse_scheduledate": "2027-01-15", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000000}},
-  {"tag": "gate-vis-g3", "table": "muse_gates", "data": {"muse_name": "Final design gate", "muse_label": "Gate 3", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-3@)", "muse_scheduledate": "2027-02-26", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000000}},
-  {"tag": "gate-vis-g4", "table": "muse_gates", "data": {"muse_name": "Opening", "muse_label": "Gate 4", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-4@)", "muse_scheduledate": "2027-05-28", "muse_forum": "Exhibitions committee", "muse_gatestatus": 100000000}},
-  {"tag": "cr-205-g1-1", "table": "muse_gatecriterions", "data": {"muse_name": "Concept direction approved by curatorial panel", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g1@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g1-2", "table": "muse_gatecriterions", "data": {"muse_name": "Interpretation themes agreed", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g1@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g2-1", "table": "muse_gatecriterions", "data": {"muse_name": "Content development complete", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g2@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g2-2", "table": "muse_gatecriterions", "data": {"muse_name": "Loans list confirmed", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g2@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g3-1", "table": "muse_gatecriterions", "data": {"muse_name": "Concept design approved by curatorial panel", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g3-2", "table": "muse_gatecriterions", "data": {"muse_name": "Interpretation plan signed off", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g3-3", "table": "muse_gatecriterions", "data": {"muse_name": "Budget confirmed at $82,000", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)", "muse_sequence": 3, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g4-1", "table": "muse_gatecriterions", "data": {"muse_name": "Casework fabricated and inspected", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g4-2", "table": "muse_gatecriterions", "data": {"muse_name": "Mounts signed off by registrar", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-205-g4-3", "table": "muse_gatecriterions", "data": {"muse_name": "Snag list: zero critical items", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)", "muse_sequence": 3, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g1-1", "table": "muse_gatecriterions", "data": {"muse_name": "Concept design approved by curatorial panel", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g1@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g1-2", "table": "muse_gatecriterions", "data": {"muse_name": "Loans list confirmed", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g1@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g2-1", "table": "muse_gatecriterions", "data": {"muse_name": "Content development complete", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g2@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g2-2", "table": "muse_gatecriterions", "data": {"muse_name": "Object list finalised", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g2@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g3-1", "table": "muse_gatecriterions", "data": {"muse_name": "Casework fabricated", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g3-2", "table": "muse_gatecriterions", "data": {"muse_name": "AV hardware ordered", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)", "muse_sequence": 2, "muse_criterionstatus": 100000003, "muse_evidence": "On order; delivery to site during installation."}},
-  {"tag": "cr-408-g3-3", "table": "muse_gatecriterions", "data": {"muse_name": "Design frozen for fabrication", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)", "muse_sequence": 3, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g4-1", "table": "muse_gatecriterions", "data": {"muse_name": "Visitor pilot NPS of 45 or higher", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-408-g4-2", "table": "muse_gatecriterions", "data": {"muse_name": "Snag list: zero critical items", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)", "muse_sequence": 2, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-408-g4-3", "table": "muse_gatecriterions", "data": {"muse_name": "Operations & maintenance manual", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)", "muse_sequence": 3, "muse_criterionstatus": 100000002, "muse_evidence": "Draft with AV integrator; sections 3–4 outstanding."}},
-  {"tag": "cr-e214-g1-1", "table": "muse_gatecriterions", "data": {"muse_name": "Court layout approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g1@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e214-g2-1", "table": "muse_gatecriterions", "data": {"muse_name": "Mounts plan signed off by registrar", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g2@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e214-g3-1", "table": "muse_gatecriterions", "data": {"muse_name": "All mounts fabricated and signed off by registrar", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g3@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e214-g3-2", "table": "muse_gatecriterions", "data": {"muse_name": "Courtyard environmental checks passed", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g3@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e214-g4-1", "table": "muse_gatecriterions", "data": {"muse_name": "Plinths installed and levelled", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e214-g4-2", "table": "muse_gatecriterions", "data": {"muse_name": "Visitor route signed off", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e214-g4-3", "table": "muse_gatecriterions", "data": {"muse_name": "Lighting plot signed off", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)", "muse_sequence": 3, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g1-1", "table": "muse_gatecriterions", "data": {"muse_name": "Interactive concepts tested", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g1@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g2-1", "table": "muse_gatecriterions", "data": {"muse_name": "Prototype kiosks built", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g2@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g2-2", "table": "muse_gatecriterions", "data": {"muse_name": "Content scripts approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g2@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g3-1", "table": "muse_gatecriterions", "data": {"muse_name": "Media hardware delivered", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g3@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g3-2", "table": "muse_gatecriterions", "data": {"muse_name": "Gallery environmental checks passed", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g3@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g4-1", "table": "muse_gatecriterions", "data": {"muse_name": "Interactive uptime 99.5% in soak tests", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g4-2", "table": "muse_gatecriterions", "data": {"muse_name": "Front-of-house walkthrough complete", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-e308-g4-4", "table": "muse_gatecriterions", "data": {"muse_name": "Gallery readiness 80%", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)", "muse_sequence": 3, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-sga-g1-1", "table": "muse_gatecriterions", "data": {"muse_name": "Light levels certified for works on paper", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g1@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-sga-g1-2", "table": "muse_gatecriterions", "data": {"muse_name": "Layout approved by collections committee", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g1@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-sga-g2-1", "table": "muse_gatecriterions", "data": {"muse_name": "Rotations schedule agreed with registrar", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g2@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-sga-g3-1", "table": "muse_gatecriterions", "data": {"muse_name": "Casework fabricated", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)", "muse_sequence": 1, "muse_criterionstatus": 100000002, "muse_evidence": "Fabricator slipped two weeks; motifs in production."}},
-  {"tag": "cr-sga-g3-2", "table": "muse_gatecriterions", "data": {"muse_name": "Lighting fixtures delivered", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-sga-g3-3", "table": "muse_gatecriterions", "data": {"muse_name": "Environmental readings in range", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)", "muse_sequence": 3, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-sga-g4-1", "table": "muse_gatecriterions", "data": {"muse_name": "Works on paper installed", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g4@)", "muse_sequence": 1, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-sga-g4-2", "table": "muse_gatecriterions", "data": {"muse_name": "Light levels certified", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g4@)", "muse_sequence": 2, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-vis-g1-1", "table": "muse_gatecriterions", "data": {"muse_name": "Storage layout approved", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g1@)", "muse_sequence": 1, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-vis-g2-1", "table": "muse_gatecriterions", "data": {"muse_name": "Handling route surveyed", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g2@)", "muse_sequence": 1, "muse_criterionstatus": 100000003, "muse_evidence": "Survey to complete during fit-out, per the conditional go."}},
-  {"tag": "cr-vis-g2-2", "table": "muse_gatecriterions", "data": {"muse_name": "Display layout approved", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g2@)", "muse_sequence": 2, "muse_criterionstatus": 100000001}},
-  {"tag": "cr-vis-g3a-1", "table": "muse_gatecriterions", "data": {"muse_name": "Concept layout signed off", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3a@)", "muse_sequence": 1, "muse_criterionstatus": 100000001, "muse_assignee": "Tom Nakamura"}},
-  {"tag": "cr-vis-g3a-2", "table": "muse_gatecriterions", "data": {"muse_name": "Casework elevation study", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3a@)", "muse_sequence": 2, "muse_criterionstatus": 100000000, "muse_assignee": "Sana Iqbal"}},
-  {"tag": "cr-vis-g3b-1", "table": "muse_gatecriterions", "data": {"muse_name": "Lighting & HVAC coordinated", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3b@)", "muse_sequence": 1, "muse_criterionstatus": 100000000, "muse_assignee": "Tom Nakamura"}},
-  {"tag": "cr-vis-g3b-2", "table": "muse_gatecriterions", "data": {"muse_name": "Fit-out stage 1 reviewed", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3b@)", "muse_sequence": 2, "muse_criterionstatus": 100000000, "muse_assignee": "Sana Iqbal"}},
-  {"tag": "cr-vis-g3-1", "table": "muse_gatecriterions", "data": {"muse_name": "Fit-out phase 1 complete", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)", "muse_sequence": 1, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-vis-g3-2", "table": "muse_gatecriterions", "data": {"muse_name": "Visible storage cases loaded", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)", "muse_sequence": 2, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-vis-g3-3", "table": "muse_gatecriterions", "data": {"muse_name": "Visitor route signed off", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)", "muse_sequence": 3, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-sga-g3-4", "table": "muse_gatecriterions", "data": {"muse_name": "Final design documentation delivered", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)", "muse_sequence": 4, "muse_criterionstatus": 100000000, "muse_description": "The design package the fabricator and installers build from.", "muse_documenturl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/Final-design-package.pdf", "muse_assignee": "Elena Ortiz"}},
-  {"tag": "cr-vis-g3-4", "table": "muse_gatecriterions", "data": {"muse_name": "Final design documentation delivered", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)", "muse_sequence": 4, "muse_criterionstatus": 100000000, "muse_description": "The design package the fabricator and installers build from.", "muse_assignee": "Tom Nakamura"}},
-  {"tag": "ac-sga-g3-4-1", "table": "muse_requirementcriterions", "data": {"muse_name": "Floor plan and elevations at 1:50", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-sga-g3-4@)", "muse_sequence": 1, "muse_checkstatus": 100000001, "muse_documenturl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/SGA-floor-plan-and-elevations.pdf"}},
-  {"tag": "ac-sga-g3-4-2", "table": "muse_requirementcriterions", "data": {"muse_name": "Case layouts with object numbers", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-sga-g3-4@)", "muse_sequence": 2, "muse_checkstatus": 100000001}},
-  {"tag": "ac-sga-g3-4-3", "table": "muse_requirementcriterions", "data": {"muse_name": "Graphics and label schedule", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-sga-g3-4@)", "muse_sequence": 3, "muse_checkstatus": 100000000}},
-  {"tag": "ac-sga-g3-4-4", "table": "muse_requirementcriterions", "data": {"muse_name": "Lighting design with lux levels for works on paper", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-sga-g3-4@)", "muse_sequence": 4, "muse_checkstatus": 100000000}},
-  {"tag": "ac-sga-g3-4-5", "table": "muse_requirementcriterions", "data": {"muse_name": "Barrier-free design review", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-sga-g3-4@)", "muse_sequence": 5, "muse_checkstatus": 100000000}},
-  {"tag": "ac-vis-g3-4-1", "table": "muse_requirementcriterions", "data": {"muse_name": "Floor plan and elevations at 1:50", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-vis-g3-4@)", "muse_sequence": 1, "muse_checkstatus": 100000000}},
-  {"tag": "ac-vis-g3-4-2", "table": "muse_requirementcriterions", "data": {"muse_name": "Case layouts with object numbers", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-vis-g3-4@)", "muse_sequence": 2, "muse_checkstatus": 100000000}},
-  {"tag": "ac-vis-g3-4-3", "table": "muse_requirementcriterions", "data": {"muse_name": "Graphics and label schedule", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-vis-g3-4@)", "muse_sequence": 3, "muse_checkstatus": 100000000}},
-  {"tag": "ac-vis-g3-4-4", "table": "muse_requirementcriterions", "data": {"muse_name": "Barrier-free design review", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-vis-g3-4@)", "muse_sequence": 4, "muse_checkstatus": 100000000}},
-  {"tag": "ac-408-g4-3-1", "table": "muse_requirementcriterions", "data": {"muse_name": "Maintenance schedule for every AV unit", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-408-g4-3@)", "muse_sequence": 1, "muse_checkstatus": 100000001}},
-  {"tag": "ac-408-g4-3-2", "table": "muse_requirementcriterions", "data": {"muse_name": "Spare parts list", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-408-g4-3@)", "muse_sequence": 2, "muse_checkstatus": 100000002, "muse_note": "Sections 3–4 outstanding."}},
-  {"tag": "ac-408-g4-3-3", "table": "muse_requirementcriterions", "data": {"muse_name": "Supplier contacts and warranties", "muse_RequirementId@odata.bind": "/muse_gatecriterions(@cr-408-g4-3@)", "muse_sequence": 3, "muse_checkstatus": 100000001}},
-  {"tag": "cr-vis-g4-1", "table": "muse_gatecriterions", "data": {"muse_name": "Environmental plant commissioned", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g4@)", "muse_sequence": 1, "muse_criterionstatus": 100000000}},
-  {"tag": "cr-vis-g4-2", "table": "muse_gatecriterions", "data": {"muse_name": "Object handling route signed off", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g4@)", "muse_sequence": 2, "muse_criterionstatus": 100000000}},
-  {"tag": "log-205-g1", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G1 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g1@)", "muse_decision": 100000000, "muse_decisiondate": "2026-02-26", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-205-g2", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G2 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g2@)", "muse_decision": 100000000, "muse_decisiondate": "2026-04-09", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-205-g3", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G3 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)", "muse_decision": 100000000, "muse_decisiondate": "2026-05-28", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-205-g4", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G4 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)", "muse_decision": 100000000, "muse_decisiondate": "2026-10-08", "muse_decidedby": "Director", "muse_rationale": "All exit criteria met; the gallery opens on time."}},
-  {"tag": "log-408-g1", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G1 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g1@)", "muse_decision": 100000000, "muse_decisiondate": "2026-04-23", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Concept and loans list signed off."}},
-  {"tag": "log-408-g2", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G2 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g2@)", "muse_decision": 100000000, "muse_decisiondate": "2026-06-25", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-408-g3", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G3 conditional go", "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)", "muse_decision": 100000001, "muse_decisiondate": "2026-09-24", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Conditional: AV hardware to be on site by 15 Nov with delivery tracking weekly."}},
-  {"tag": "log-e214-g1", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G1 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g1@)", "muse_decision": 100000000, "muse_decisiondate": "2026-02-12", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Court layout approved."}},
-  {"tag": "log-e214-g2", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G2 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g2@)", "muse_decision": 100000000, "muse_decisiondate": "2026-04-02", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-e214-g3", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G3 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g3@)", "muse_decision": 100000000, "muse_decisiondate": "2026-07-23", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-e214-g4", "table": "muse_gatedecisionlogs", "data": {"muse_name": "Opening approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)", "muse_decision": 100000000, "muse_decisiondate": "2026-09-24", "muse_decidedby": "Director", "muse_rationale": "The permanent installation opens to the public."}},
-  {"tag": "log-e308-g1", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G1 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g1@)", "muse_decision": 100000000, "muse_decisiondate": "2026-03-26", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Interactive concepts tested with visitors."}},
-  {"tag": "log-e308-g2", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G2 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g2@)", "muse_decision": 100000000, "muse_decisiondate": "2026-04-30", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-e308-g3", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G3 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g3@)", "muse_decision": 100000000, "muse_decisiondate": "2026-08-13", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-sga-g1", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G1 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g1@)", "muse_decision": 100000000, "muse_decisiondate": "2026-06-04", "muse_decidedby": "Exhibitions committee", "muse_rationale": "All exit criteria met."}},
-  {"tag": "log-sga-g2", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G2 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g2@)", "muse_decision": 100000000, "muse_decisiondate": "2026-08-14", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Content and rotation schedule agreed."}},
-  {"tag": "log-sga-g3", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G3 hold", "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)", "muse_decision": 100000002, "muse_decisiondate": "2026-10-30", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Hold: casework not met (fabricator slipped); design development extends two weeks."}},
-  {"tag": "log-vis-g1", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G1 approved", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g1@)", "muse_decision": 100000000, "muse_decisiondate": "2026-08-14", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Storage layout approved."}},
-  {"tag": "log-vis-g2", "table": "muse_gatedecisionlogs", "data": {"muse_name": "G2 conditional go", "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g2@)", "muse_decision": 100000001, "muse_decisiondate": "2026-10-29", "muse_decidedby": "Exhibitions committee", "muse_rationale": "Conditional: handling route survey to complete during fit-out."}},
-  {"tag": "rd-205-mount", "table": "muse_raiditems", "data": {"muse_name": "Mount style switched to concealed bracket", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_raidtype": 100000003, "muse_priority": 100000002, "muse_raidstatus": 100000002, "muse_duedate": "2026-04-10", "muse_assignee": "Marcus Webb"}},
-  {"tag": "rd-205-rotate", "table": "muse_raiditems", "data": {"muse_name": "Rotate light-sensitive works at mid-run", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_raidtype": 100000001, "muse_priority": 100000001, "muse_raidstatus": 100000000, "muse_duedate": "2027-01-29", "muse_details": "Three works on paper reach their annual light budget in late January.", "muse_assignee": "Elena Ortiz"}},
-  {"tag": "rd-205-loan", "table": "muse_raiditems", "data": {"muse_name": "Lender may recall a key loan before closing", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_raidtype": 100000000, "muse_priority": 100000002, "muse_raidstatus": 100000000, "muse_duedate": "2027-02-26", "muse_assignee": "Priya Raghavan"}},
-  {"tag": "rd-408i-av", "table": "muse_raiditems", "data": {"muse_name": "AV hardware lead times exceed the install window", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_raidtype": 100000000, "muse_priority": 100000000, "muse_raidstatus": 100000000, "muse_duedate": "2026-11-30", "muse_details": "Projector order confirmed for Dec 4 delivery; install window closes Nov 27.", "muse_assignee": "Marcus Webb"}},
-  {"tag": "rd-408i-walk", "table": "muse_raiditems", "data": {"muse_name": "Pre-install walkthrough with operations", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_raidtype": 100000001, "muse_priority": 100000001, "muse_raidstatus": 100000001, "muse_duedate": "2026-11-20", "muse_assignee": "Marcus Webb"}},
-  {"tag": "rd-408i-fire", "table": "muse_raiditems", "data": {"muse_name": "Lighting plot conflicts with fire-safety clearance", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_raidtype": 100000002, "muse_priority": 100000001, "muse_raidstatus": 100000000, "muse_duedate": "2026-11-25", "muse_assignee": "Tom Nakamura"}},
-  {"tag": "rd-408i-proj", "table": "muse_raiditems", "data": {"muse_name": "Projection moved to rear-screen configuration", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_raidtype": 100000003, "muse_priority": 100000002, "muse_raidstatus": 100000002, "muse_duedate": "2026-10-30", "muse_assignee": "Avery Chen"}},
-  {"tag": "rd-e214-plinth", "table": "muse_raiditems", "data": {"muse_name": "Plinth finish changed to honed limestone", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_raidtype": 100000003, "muse_priority": 100000002, "muse_raidstatus": 100000002, "muse_duedate": "2026-06-12", "muse_assignee": "Avery Chen"}},
-  {"tag": "rd-e214-drain", "table": "muse_raiditems", "data": {"muse_name": "Courtyard drainage pooled near two plinths", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_raidtype": 100000002, "muse_priority": 100000001, "muse_raidstatus": 100000002, "muse_duedate": "2026-09-04", "muse_details": "Regraded by facilities before opening.", "muse_assignee": "Tom Nakamura"}},
-  {"tag": "rd-e214-hand", "table": "muse_raiditems", "data": {"muse_name": "Hand over cleaning schedule to facilities", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_raidtype": 100000001, "muse_priority": 100000002, "muse_raidstatus": 100000002, "muse_duedate": "2026-10-09", "muse_assignee": "Tom Nakamura"}},
-  {"tag": "rd-e308-up", "table": "muse_raiditems", "data": {"muse_name": "Interactive uptime below 99.5% in soak tests", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_raidtype": 100000000, "muse_priority": 100000000, "muse_raidstatus": 100000000, "muse_duedate": "2026-12-01", "muse_assignee": "Jules Moreau"}},
-  {"tag": "rd-e308-a11y", "table": "muse_raiditems", "data": {"muse_name": "Submit accessibility audit (expedited)", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_raidtype": 100000001, "muse_priority": 100000001, "muse_raidstatus": 100000001, "muse_duedate": "2026-11-24", "muse_assignee": "Avery Chen"}},
-  {"tag": "rd-e308-date", "table": "muse_raiditems", "data": {"muse_name": "Opening date confirmed with marketing", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_raidtype": 100000003, "muse_priority": 100000002, "muse_raidstatus": 100000002, "muse_duedate": "2026-10-23", "muse_assignee": "Avery Chen"}},
-  {"tag": "rd-sga-case", "table": "muse_raiditems", "data": {"muse_name": "Casework fabricator two weeks late", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_raidtype": 100000002, "muse_priority": 100000000, "muse_raidstatus": 100000000, "muse_duedate": "2026-11-27", "muse_details": "Held at G3 until casework is delivered and inspected.", "muse_assignee": "Marcus Webb"}},
-  {"tag": "rd-sga-rebase", "table": "muse_raiditems", "data": {"muse_name": "Agree a revised install date with the registrar", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_raidtype": 100000001, "muse_priority": 100000001, "muse_raidstatus": 100000001, "muse_duedate": "2026-11-13", "muse_assignee": "Priya Raghavan"}},
-  {"tag": "rd-sga-lux", "table": "muse_raiditems", "data": {"muse_name": "New fixtures may exceed 50 lux on works on paper", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_raidtype": 100000000, "muse_priority": 100000001, "muse_raidstatus": 100000000, "muse_duedate": "2026-12-11", "muse_assignee": "Elena Ortiz"}},
-  {"tag": "rd-vis-plant", "table": "muse_raiditems", "data": {"muse_name": "Late delivery of chilled-water plant components", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_raidtype": 100000002, "muse_priority": 100000000, "muse_raidstatus": 100000000, "muse_duedate": "2026-11-28", "muse_assignee": "Tom Nakamura"}},
-  {"tag": "rd-vis-comm", "table": "muse_raiditems", "data": {"muse_name": "Confirm commissioning window with facilities", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_raidtype": 100000001, "muse_priority": 100000001, "muse_raidstatus": 100000001, "muse_duedate": "2026-12-05", "muse_assignee": "Avery Chen"}},
-  {"tag": "rd-vis-fund", "table": "muse_raiditems", "data": {"muse_name": "Fundraising shortfall against approved budget", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_raidtype": 100000000, "muse_priority": 100000001, "muse_raidstatus": 100000000, "muse_duedate": "2027-01-15", "muse_assignee": "Avery Chen"}},
-{"tag": "ex-205-case", "table": "muse_expenses", "data": {"muse_name": "Custom casework · vitrines", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_vendor": "Muirhead & Co.", "muse_budgetline": 100000000, "muse_amount": 38000, "muse_expensedate": "2026-03-12", "muse_fiscalyear": 2025, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-03-16", "muse_decisionby": "Exhibitions committee", "muse_assignee": "Marcus Webb", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009093"}},
-{"tag": "ex-205-graphics", "table": "muse_expenses", "data": {"muse_name": "Interpretive graphics & labels", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_vendor": "Northern Print Studio", "muse_budgetline": 100000003, "muse_amount": 9600, "muse_expensedate": "2026-07-08", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-07-10", "muse_decisionby": "N. Kapoor", "muse_assignee": "Avery Chen", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009093"}},
-{"tag": "ex-205-rotate", "table": "muse_expenses", "data": {"muse_name": "Mid-run rotation · art handling", "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)", "muse_vendor": "Pace Installation Ltd", "muse_budgetline": 100000009, "muse_amount": 3400, "muse_expensedate": "2026-11-16", "muse_fiscalyear": 2026, "muse_expensestatus": 100000000, "muse_approvalstep": 1, "muse_justification": "Swap three works on paper at the end of January.", "muse_assignee": "Marcus Webb", "muse_paymentmethod": 100000001, "muse_sourceoffunds": "1009093"}},
-{"tag": "ex-408i-av", "table": "muse_expenses", "data": {"muse_name": "AV equipment · projection & audio", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_vendor": "Brightsignal AV", "muse_budgetline": 100000001, "muse_amount": 48600, "muse_expensedate": "2026-10-02", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_justification": "Four laser projectors and a distributed audio system for the special exhibition.", "muse_decisiondate": "2026-10-05", "muse_decisionby": "Exhibitions committee", "muse_assignee": "Jules Moreau", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009117"}},
-{"tag": "ex-408m-case", "table": "muse_expenses", "data": {"muse_name": "Casework · vitrines", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_vendor": "Muirhead & Co.", "muse_budgetline": 100000000, "muse_amount": 28500, "muse_expensedate": "2026-10-21", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-10-23", "muse_decisionby": "N. Kapoor", "muse_assignee": "Marcus Webb", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009117"}},
-{"tag": "ex-408m-cons", "table": "muse_expenses", "data": {"muse_name": "Conservation treatment · three works", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_vendor": "In-house conservation lab", "muse_budgetline": 100000006, "muse_amount": 8900, "muse_expensedate": "2026-11-03", "muse_fiscalyear": 2026, "muse_expensestatus": 100000001, "muse_approvalstep": 3, "muse_assignee": "Elena Ortiz", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009117"}},
-{"tag": "ex-408m-dehum", "table": "muse_expenses", "data": {"muse_name": "Dehumidifier hire", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_vendor": "ClimateCare Rentals", "muse_budgetline": 100000006, "muse_amount": 2400, "muse_expensedate": "2026-11-15", "muse_fiscalyear": 2026, "muse_expensestatus": 100000000, "muse_approvalstep": 1, "muse_assignee": "Tom Nakamura", "muse_paymentmethod": 100000001, "muse_sourceoffunds": "1009117"}},
-{"tag": "ex-408m-glass", "table": "muse_expenses", "data": {"muse_name": "Vitrine glass re-order", "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)", "muse_vendor": "Muirhead & Co.", "muse_budgetline": 100000000, "muse_amount": 6800, "muse_expensedate": "2026-11-05", "muse_fiscalyear": 2026, "muse_expensestatus": 100000003, "muse_approvalstep": 0, "muse_justification": "Returned: needs a second quote.", "muse_assignee": "Priya Raghavan", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009117"}},
-{"tag": "ex-e214-plinth", "table": "muse_expenses", "data": {"muse_name": "Limestone plinths (8)", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_vendor": "Granite & Grain", "muse_budgetline": 100000000, "muse_amount": 46000, "muse_expensedate": "2026-05-20", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-05-25", "muse_decisionby": "Exhibitions committee", "muse_assignee": "Marcus Webb", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1008862"}},
-{"tag": "ex-e214-light", "table": "muse_expenses", "data": {"muse_name": "Courtyard lighting", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)", "muse_vendor": "LuxStage", "muse_budgetline": 100000001, "muse_amount": 18500, "muse_expensedate": "2026-07-02", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-07-06", "muse_decisionby": "N. Kapoor", "muse_assignee": "Jules Moreau", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1008862"}},
-{"tag": "ex-e308-hw", "table": "muse_expenses", "data": {"muse_name": "Interactive hardware & kiosks", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_vendor": "Brightsignal AV", "muse_budgetline": 100000001, "muse_amount": 54000, "muse_expensedate": "2026-10-22", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-10-26", "muse_decisionby": "Exhibitions committee", "muse_assignee": "Jules Moreau", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009140"}},
-{"tag": "ex-e308-content", "table": "muse_expenses", "data": {"muse_name": "Media content production", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_vendor": "Studio Meridian", "muse_budgetline": 100000008, "muse_amount": 31500, "muse_expensedate": "2026-10-29", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-11-02", "muse_decisionby": "N. Kapoor", "muse_assignee": "Avery Chen", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009140"}},
-{"tag": "ex-e308-a11y", "table": "muse_expenses", "data": {"muse_name": "Accessibility audit (expedited)", "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)", "muse_vendor": "Inclusive Design Lab", "muse_budgetline": 100000006, "muse_amount": 4800, "muse_expensedate": "2026-11-13", "muse_fiscalyear": 2026, "muse_expensestatus": 100000001, "muse_approvalstep": 2, "muse_assignee": "Avery Chen", "muse_paymentmethod": 100000001, "muse_sourceoffunds": "1009140"}},
-{"tag": "ex-sga-case", "table": "muse_expenses", "data": {"muse_name": "Study gallery casework", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_vendor": "Muirhead & Co.", "muse_budgetline": 100000000, "muse_amount": 14500, "muse_expensedate": "2026-09-01", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-09-03", "muse_decisionby": "N. Kapoor", "muse_assignee": "Marcus Webb", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009021"}},
-{"tag": "ex-sga-light", "table": "muse_expenses", "data": {"muse_name": "Low-UV lighting fixtures", "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)", "muse_vendor": "LuxStage", "muse_budgetline": 100000001, "muse_amount": 6200, "muse_expensedate": "2026-11-10", "muse_fiscalyear": 2026, "muse_expensestatus": 100000001, "muse_approvalstep": 2, "muse_assignee": "Jules Moreau", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1009021"}},
-{"tag": "ex-vis-plant", "table": "muse_expenses", "data": {"muse_name": "Chilled-water plant & controls", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_vendor": "Arcadia Mechanical", "muse_budgetline": 100000007, "muse_amount": 112000, "muse_expensedate": "2026-08-20", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-08-24", "muse_decisionby": "Exhibitions committee", "muse_assignee": "Tom Nakamura", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1007755"}},
-{"tag": "ex-vis-elec", "table": "muse_expenses", "data": {"muse_name": "Electrical distribution upgrade", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_vendor": "Volta Electrical", "muse_budgetline": 100000007, "muse_amount": 41500, "muse_expensedate": "2026-09-14", "muse_fiscalyear": 2026, "muse_expensestatus": 100000002, "muse_approvalstep": 4, "muse_decisiondate": "2026-09-16", "muse_decisionby": "N. Kapoor", "muse_assignee": "Tom Nakamura", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1007755"}},
-{"tag": "ex-vis-comm", "table": "muse_expenses", "data": {"muse_name": "Commissioning engineer", "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)", "muse_vendor": "Arcadia Mechanical", "muse_budgetline": 100000007, "muse_amount": 14200, "muse_expensedate": "2026-11-10", "muse_fiscalyear": 2026, "muse_expensestatus": 100000000, "muse_approvalstep": 1, "muse_assignee": "Tom Nakamura", "muse_paymentmethod": 100000000, "muse_sourceoffunds": "1007755"}},
-  {"tag": "ex-205-case-l1", "table": "muse_expenselines", "data": {"muse_name": "Vitrines (4)", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-205-case@)", "muse_lineamount": 34200, "muse_expensedate": "2026-04-20", "muse_fiscalyear": 2026, "muse_vendor": "Muirhead & Co.", "muse_assignee": "Marcus Webb", "muse_reference": "PO-2108"}},
-  {"tag": "ex-205-case-l2", "table": "muse_expenselines", "data": {"muse_name": "Delivery & install", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-205-case@)", "muse_lineamount": 3800, "muse_expensedate": "2026-05-04", "muse_fiscalyear": 2026, "muse_vendor": "Muirhead & Co.", "muse_assignee": "Marcus Webb"}},
-  {"tag": "ex-205-graphics-l1", "table": "muse_expenselines", "data": {"muse_name": "Wall text & labels", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-205-graphics@)", "muse_lineamount": 7900, "muse_expensedate": "2026-09-02", "muse_fiscalyear": 2026, "muse_vendor": "Northern Print Studio", "muse_assignee": "Avery Chen", "muse_reference": "INV-5521"}},
-  {"tag": "ex-408i-av-l1", "table": "muse_expenselines", "data": {"muse_name": "Laser projectors (4)", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408i-av@)", "muse_lineamount": 31200, "muse_expensedate": "2026-10-11", "muse_fiscalyear": 2026, "muse_vendor": "Brightsignal AV", "muse_assignee": "Jules Moreau", "muse_reference": "PO-2261"}},
-  {"tag": "ex-408i-av-l2", "table": "muse_expenselines", "data": {"muse_name": "Distributed audio system", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408i-av@)", "muse_lineamount": 12400, "muse_expensedate": "2026-10-15", "muse_fiscalyear": 2026, "muse_vendor": "Brightsignal AV", "muse_assignee": "Jules Moreau", "muse_reference": "PO-2261"}},
-  {"tag": "ex-408m-case-l1", "table": "muse_expenselines", "data": {"muse_name": "Vitrines (6)", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-case@)", "muse_lineamount": 24500, "muse_expensedate": "2026-10-29", "muse_fiscalyear": 2026, "muse_vendor": "Muirhead & Co.", "muse_assignee": "Marcus Webb", "muse_reference": "PO-2244", "muse_notes": "Fabricator's second vitrine added mid-run."}},
-  {"tag": "ex-408m-case-l2", "table": "muse_expenselines", "data": {"muse_name": "Museum-grade glass", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-case@)", "muse_lineamount": 4500, "muse_expensedate": "2026-11-02", "muse_fiscalyear": 2026, "muse_vendor": "Muirhead & Co.", "muse_assignee": "Marcus Webb", "muse_reference": "PO-2244"}},
-  {"tag": "ex-408m-cons-l1", "table": "muse_expenselines", "data": {"muse_name": "Treatment · panel painting", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-cons@)", "muse_lineamount": 3200, "muse_expensedate": "2026-11-09", "muse_fiscalyear": 2026, "muse_vendor": "In-house conservation lab", "muse_assignee": "Elena Ortiz", "muse_reference": "INV-88305"}},
-  {"tag": "ex-e214-plinth-l1", "table": "muse_expenselines", "data": {"muse_name": "Plinths supplied & set", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-e214-plinth@)", "muse_lineamount": 46000, "muse_expensedate": "2026-08-21", "muse_fiscalyear": 2026, "muse_vendor": "Granite & Grain", "muse_assignee": "Marcus Webb", "muse_reference": "INV-3307"}},
-  {"tag": "ex-e214-light-l1", "table": "muse_expenselines", "data": {"muse_name": "Fixtures & focusing", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-e214-light@)", "muse_lineamount": 17650, "muse_expensedate": "2026-09-11", "muse_fiscalyear": 2026, "muse_vendor": "LuxStage", "muse_assignee": "Jules Moreau", "muse_reference": "INV-88190"}},
-  {"tag": "ex-e308-hw-l1", "table": "muse_expenselines", "data": {"muse_name": "Touchscreen kiosks (6)", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-e308-hw@)", "muse_lineamount": 38400, "muse_expensedate": "2026-11-04", "muse_fiscalyear": 2026, "muse_vendor": "Brightsignal AV", "muse_assignee": "Jules Moreau", "muse_reference": "PO-2280"}},
-  {"tag": "ex-sga-case-l1", "table": "muse_expenselines", "data": {"muse_name": "Casework deposit (50%)", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-sga-case@)", "muse_lineamount": 7250, "muse_expensedate": "2026-09-15", "muse_fiscalyear": 2026, "muse_vendor": "Muirhead & Co.", "muse_assignee": "Marcus Webb", "muse_reference": "PO-2231"}},
-  {"tag": "ex-vis-plant-l1", "table": "muse_expenselines", "data": {"muse_name": "Plant & controls · first stage payment", "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-vis-plant@)", "muse_lineamount": 84000, "muse_expensedate": "2026-10-01", "muse_fiscalyear": 2026, "muse_vendor": "Arcadia Mechanical", "muse_assignee": "Tom Nakamura", "muse_reference": "PO-2199"}},
-  {"tag": "kd-remembrance", "table": "muse_keydates", "data": {"muse_name": "Remembrance Day", "muse_keydatetype": 100000001, "muse_start": "2026-11-11"}},
-  {"tag": "kd-winter", "table": "muse_keydates", "data": {"muse_name": "Winter closure", "muse_keydatetype": 100000001, "muse_start": "2026-12-24", "muse_end": "2026-12-26"}},
-  {"tag": "kd-family", "table": "muse_keydates", "data": {"muse_name": "Family Day", "muse_keydatetype": 100000001, "muse_start": "2027-02-15"}},
-  {"tag": "kd-gala", "table": "muse_keydates", "data": {"muse_name": "Spring gala", "muse_keydatetype": 100000002, "muse_start": "2027-04-24"}},
-  {"tag":"pm-408-priya","table":"muse_projectmembers","data":{"muse_name":"Priya Raghavan","ram2_role":877640002,"muse_ProjectId@odata.bind":"/muse_projects(@prj-408@)"}},
-  {"tag":"pm-408-avery","table":"muse_projectmembers","data":{"muse_name":"Avery Chen","ram2_role":877640001,"muse_ProjectId@odata.bind":"/muse_projects(@prj-408@)"}},
-  {"tag":"pm-408-jules","table":"muse_projectmembers","data":{"muse_name":"Jules Moreau","ram2_role":877640005,"muse_ProjectId@odata.bind":"/muse_projects(@prj-408@)"}},
-  {"tag":"pm-408-sana","table":"muse_projectmembers","data":{"muse_name":"Sana Iqbal","ram2_role":877640000,"muse_ProjectId@odata.bind":"/muse_projects(@prj-408@)"}},
-  {"tag":"pm-408-marcus","table":"muse_projectmembers","data":{"muse_name":"Marcus Webb","ram2_role":877640009,"muse_ProjectId@odata.bind":"/muse_projects(@prj-408@)"}},
-  {"tag":"pm-e308-jules","table":"muse_projectmembers","data":{"muse_name":"Jules Moreau","ram2_role":877640005,"muse_ProjectId@odata.bind":"/muse_projects(@prj-e308@)"}},
-  {"tag":"pm-e308-marcus","table":"muse_projectmembers","data":{"muse_name":"Marcus Webb","ram2_role":877640011,"muse_ProjectId@odata.bind":"/muse_projects(@prj-e308@)"}},
-  {"tag":"pm-e308-avery","table":"muse_projectmembers","data":{"muse_name":"Avery Chen","ram2_role":877640001,"muse_ProjectId@odata.bind":"/muse_projects(@prj-e308@)"}},
-  {"tag":"pm-205-avery","table":"muse_projectmembers","data":{"muse_name":"Avery Chen","ram2_role":877640001,"muse_ProjectId@odata.bind":"/muse_projects(@prj-205@)"}},
-  {"tag":"pm-205-elena","table":"muse_projectmembers","data":{"muse_name":"Elena Ortiz","ram2_role":877640003,"muse_ProjectId@odata.bind":"/muse_projects(@prj-205@)"}},
-  {"tag":"pm-205-marcus","table":"muse_projectmembers","data":{"muse_name":"Marcus Webb","ram2_role":877640012,"muse_ProjectId@odata.bind":"/muse_projects(@prj-205@)"}},
-  {"tag":"pm-e214-marcus","table":"muse_projectmembers","data":{"muse_name":"Marcus Webb","ram2_role":877640009,"muse_ProjectId@odata.bind":"/muse_projects(@prj-e214@)"}},
-  {"tag":"pm-e214-tom","table":"muse_projectmembers","data":{"muse_name":"Tom Nakamura","ram2_role":877640004,"muse_ProjectId@odata.bind":"/muse_projects(@prj-e214@)"}},
-  {"tag":"pm-sga-elena","table":"muse_projectmembers","data":{"muse_name":"Elena Ortiz","ram2_role":877640003,"muse_ProjectId@odata.bind":"/muse_projects(@prj-sga@)"}},
-  {"tag":"pm-sga-priya","table":"muse_projectmembers","data":{"muse_name":"Priya Raghavan","ram2_role":877640002,"muse_ProjectId@odata.bind":"/muse_projects(@prj-sga@)"}},
-  {"tag":"pm-vis-tom","table":"muse_projectmembers","data":{"muse_name":"Tom Nakamura","ram2_role":877640011,"muse_ProjectId@odata.bind":"/muse_projects(@prj-vis@)"}},
-  {"tag":"pm-vis-sana","table":"muse_projectmembers","data":{"muse_name":"Sana Iqbal","ram2_role":877640000,"muse_ProjectId@odata.bind":"/muse_projects(@prj-vis@)"}}
+  {
+    "tag": "loc-main",
+    "table": "muse_locations",
+    "data": {
+      "muse_name": "Main Building",
+      "muse_code": "MB",
+      "muse_colorhex": "#3E85D6",
+      "muse_status": 100000001,
+      "muse_start": "2026-01-05",
+      "muse_end": "2027-06-11",
+      "muse_progress": 62
+    }
+  },
+  {
+    "tag": "loc-east",
+    "table": "muse_locations",
+    "data": {
+      "muse_name": "East Wing",
+      "muse_code": "EW",
+      "muse_colorhex": "#5FA53C",
+      "muse_status": 100000001,
+      "muse_start": "2026-01-05",
+      "muse_end": "2027-01-08",
+      "muse_progress": 85
+    }
+  },
+  {
+    "tag": "loc-annex",
+    "table": "muse_locations",
+    "data": {
+      "muse_name": "North Annex",
+      "muse_code": "NA",
+      "muse_colorhex": "#E0695A",
+      "muse_status": 100000002,
+      "muse_start": "2026-03-02",
+      "muse_end": "2027-05-28",
+      "muse_progress": 38
+    }
+  },
+  {
+    "tag": "gal-205",
+    "table": "muse_galleries",
+    "data": {
+      "muse_name": "Gallery 205 · Modern & Contemporary",
+      "muse_LocationId@odata.bind": "/muse_locations(@loc-main@)",
+      "muse_status": 100000003,
+      "muse_start": "2026-03-02",
+      "muse_end": "2026-05-29",
+      "muse_progress": 100
+    }
+  },
+  {
+    "tag": "gal-408",
+    "table": "muse_galleries",
+    "data": {
+      "muse_name": "Gallery 408 · Special Exhibitions",
+      "muse_LocationId@odata.bind": "/muse_locations(@loc-main@)",
+      "muse_status": 100000001,
+      "muse_start": "2026-09-28",
+      "muse_end": "2027-01-29",
+      "muse_baselineend": "2026-12-18",
+      "muse_progress": 64
+    }
+  },
+  {
+    "tag": "gal-e214",
+    "table": "muse_galleries",
+    "data": {
+      "muse_name": "Gallery E2-14 · Sculpture Court",
+      "muse_LocationId@odata.bind": "/muse_locations(@loc-east@)",
+      "muse_status": 100000003,
+      "muse_start": "2026-04-06",
+      "muse_end": "2026-08-14",
+      "muse_progress": 100
+    }
+  },
+  {
+    "tag": "gal-e308",
+    "table": "muse_galleries",
+    "data": {
+      "muse_name": "Gallery E3-08 · New Media",
+      "muse_LocationId@odata.bind": "/muse_locations(@loc-east@)",
+      "muse_status": 100000001,
+      "muse_start": "2026-08-17",
+      "muse_end": "2026-11-27",
+      "muse_progress": 82
+    }
+  },
+  {
+    "tag": "gal-sga",
+    "table": "muse_galleries",
+    "data": {
+      "muse_name": "Study Gallery A",
+      "muse_LocationId@odata.bind": "/muse_locations(@loc-annex@)",
+      "muse_status": 100000003,
+      "muse_start": "2026-04-20",
+      "muse_end": "2026-07-31",
+      "muse_progress": 100
+    }
+  },
+  {
+    "tag": "gal-vis",
+    "table": "muse_galleries",
+    "data": {
+      "muse_name": "Visible Storage Gallery",
+      "muse_LocationId@odata.bind": "/muse_locations(@loc-annex@)",
+      "muse_status": 100000001,
+      "muse_start": "2026-08-03",
+      "muse_end": "2027-02-26",
+      "muse_baselineend": "2026-12-24",
+      "muse_progress": 45
+    }
+  },
+  {
+    "tag": "prj-205",
+    "table": "muse_projects",
+    "data": {
+      "muse_name": "Gallery 205 rehang",
+      "muse_GalleryId@odata.bind": "/muse_galleries(@gal-205@)",
+      "muse_projecttype": 100000000,
+      "muse_status": 100000001,
+      "muse_start": "2026-01-05",
+      "muse_end": "2027-05-07",
+      "muse_progress": 85,
+      "muse_budgetapproved": 82000,
+      "muse_opening": "2026-10-17",
+      "muse_closing": "2027-04-25"
+    }
+  },
+  {
+    "tag": "prj-408",
+    "table": "muse_projects",
+    "data": {
+      "muse_name": "408 special exhibition",
+      "muse_GalleryId@odata.bind": "/muse_galleries(@gal-408@)",
+      "muse_projecttype": 100000000,
+      "muse_status": 100000002,
+      "muse_start": "2026-03-02",
+      "muse_end": "2027-09-10",
+      "muse_progress": 64,
+      "muse_budgetapproved": 238000,
+      "muse_opening": "2027-02-12",
+      "muse_baselinestart": "2026-03-02",
+      "muse_baselineend": "2027-01-15",
+      "muse_closing": "2027-08-29"
+    }
+  },
+  {
+    "tag": "prj-e214",
+    "table": "muse_projects",
+    "data": {
+      "muse_name": "Sculpture court reopening",
+      "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e214@)",
+      "muse_projecttype": 100000001,
+      "muse_status": 100000003,
+      "muse_start": "2026-01-05",
+      "muse_end": "2026-09-25",
+      "muse_progress": 100,
+      "muse_budgetapproved": 85000,
+      "muse_opening": "2026-10-03"
+    }
+  },
+  {
+    "tag": "prj-e308",
+    "table": "muse_projects",
+    "data": {
+      "muse_name": "New media exhibition",
+      "muse_GalleryId@odata.bind": "/muse_galleries(@gal-e308@)",
+      "muse_projecttype": 100000000,
+      "muse_status": 100000001,
+      "muse_start": "2026-02-02",
+      "muse_end": "2027-06-25",
+      "muse_progress": 82,
+      "muse_budgetapproved": 163000,
+      "muse_opening": "2026-12-12",
+      "muse_closing": "2027-06-13"
+    }
+  },
+  {
+    "tag": "prj-sga",
+    "table": "muse_projects",
+    "data": {
+      "muse_name": "Study gallery rotation",
+      "muse_GalleryId@odata.bind": "/muse_galleries(@gal-sga@)",
+      "muse_projecttype": 100000000,
+      "muse_status": 100000001,
+      "muse_start": "2026-04-20",
+      "muse_end": "2027-07-23",
+      "muse_progress": 55,
+      "muse_budgetapproved": 31000,
+      "muse_opening": "2027-01-23",
+      "muse_closing": "2027-07-11"
+    }
+  },
+  {
+    "tag": "prj-vis",
+    "table": "muse_projects",
+    "data": {
+      "muse_name": "Visible storage renewal",
+      "muse_GalleryId@odata.bind": "/muse_galleries(@gal-vis@)",
+      "muse_projecttype": 100000001,
+      "muse_status": 100000001,
+      "muse_start": "2026-05-04",
+      "muse_end": "2027-05-28",
+      "muse_progress": 45,
+      "muse_budgetapproved": 264000,
+      "muse_opening": "2027-06-12",
+      "muse_baselinestart": "2026-05-04",
+      "muse_baselineend": "2026-12-24"
+    }
+  },
+  {
+    "tag": "ph-205-1",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Idea development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_phasetype": 100000000,
+      "muse_sequence": 1,
+      "muse_start": "2026-01-05",
+      "muse_end": "2026-02-27",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-205-2",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Content development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_phasetype": 100000001,
+      "muse_sequence": 2,
+      "muse_start": "2026-03-02",
+      "muse_end": "2026-04-10",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-205-3",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Design development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 3,
+      "muse_start": "2026-04-13",
+      "muse_end": "2026-05-29",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-205-4",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Implementation",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_phasetype": 100000003,
+      "muse_sequence": 4,
+      "muse_start": "2026-06-01",
+      "muse_end": "2026-10-09",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-205-5",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Deinstall",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_phasetype": 100000004,
+      "muse_sequence": 5,
+      "muse_start": "2027-04-26",
+      "muse_end": "2027-05-07",
+      "muse_status": 100000004
+    }
+  },
+  {
+    "tag": "ph-408-1",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Idea development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_phasetype": 100000000,
+      "muse_sequence": 1,
+      "muse_start": "2026-03-02",
+      "muse_end": "2026-04-24",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-408-2",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Content development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_phasetype": 100000001,
+      "muse_sequence": 2,
+      "muse_start": "2026-04-27",
+      "muse_end": "2026-06-26",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-408-3",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Design development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 3,
+      "muse_start": "2026-06-29",
+      "muse_end": "2026-09-25",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-408-4",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Implementation",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_phasetype": 100000003,
+      "muse_sequence": 4,
+      "muse_start": "2026-09-28",
+      "muse_end": "2027-01-29",
+      "muse_status": 100000001,
+      "muse_baselinestart": "2026-09-28",
+      "muse_baselineend": "2026-12-18"
+    }
+  },
+  {
+    "tag": "ph-408-5",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Deinstall",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_phasetype": 100000004,
+      "muse_sequence": 5,
+      "muse_start": "2027-08-30",
+      "muse_end": "2027-09-10",
+      "muse_status": 100000004
+    }
+  },
+  {
+    "tag": "ph-e214-1",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Idea development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_phasetype": 100000000,
+      "muse_sequence": 1,
+      "muse_start": "2026-01-05",
+      "muse_end": "2026-02-13",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-e214-2",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Content development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_phasetype": 100000001,
+      "muse_sequence": 2,
+      "muse_start": "2026-02-16",
+      "muse_end": "2026-04-03",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-e214-3",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Design development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 3,
+      "muse_start": "2026-04-06",
+      "muse_end": "2026-07-24",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-e214-4",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Implementation",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_phasetype": 100000003,
+      "muse_sequence": 4,
+      "muse_start": "2026-07-27",
+      "muse_end": "2026-09-25",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-e308-1",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Idea development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_phasetype": 100000000,
+      "muse_sequence": 1,
+      "muse_start": "2026-02-02",
+      "muse_end": "2026-03-27",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-e308-2",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Content development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_phasetype": 100000001,
+      "muse_sequence": 2,
+      "muse_start": "2026-03-30",
+      "muse_end": "2026-05-01",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-e308-3",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Design development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 3,
+      "muse_start": "2026-05-04",
+      "muse_end": "2026-08-14",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-e308-4",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Implementation",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_phasetype": 100000003,
+      "muse_sequence": 4,
+      "muse_start": "2026-08-17",
+      "muse_end": "2026-12-08",
+      "muse_status": 100000001
+    }
+  },
+  {
+    "tag": "ph-e308-5",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Deinstall",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_phasetype": 100000004,
+      "muse_sequence": 5,
+      "muse_start": "2027-06-14",
+      "muse_end": "2027-06-25",
+      "muse_status": 100000004
+    }
+  },
+  {
+    "tag": "ph-sga-1",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Idea development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_phasetype": 100000000,
+      "muse_sequence": 1,
+      "muse_start": "2026-04-20",
+      "muse_end": "2026-06-05",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-sga-2",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Content development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_phasetype": 100000001,
+      "muse_sequence": 2,
+      "muse_start": "2026-06-08",
+      "muse_end": "2026-08-14",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-sga-3",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Design development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 3,
+      "muse_start": "2026-08-17",
+      "muse_end": "2026-10-30",
+      "muse_status": 100000002
+    }
+  },
+  {
+    "tag": "ph-sga-4",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Implementation",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_phasetype": 100000003,
+      "muse_sequence": 4,
+      "muse_start": "2026-11-02",
+      "muse_end": "2027-01-15",
+      "muse_status": 100000000
+    }
+  },
+  {
+    "tag": "ph-sga-5",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Deinstall",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_phasetype": 100000004,
+      "muse_sequence": 5,
+      "muse_start": "2027-07-12",
+      "muse_end": "2027-07-23",
+      "muse_status": 100000004
+    }
+  },
+  {
+    "tag": "ph-vis-1",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Idea development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_phasetype": 100000000,
+      "muse_sequence": 1,
+      "muse_start": "2026-05-04",
+      "muse_end": "2026-08-14",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-vis-2",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Content development",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_phasetype": 100000001,
+      "muse_sequence": 2,
+      "muse_start": "2026-08-17",
+      "muse_end": "2026-10-30",
+      "muse_status": 100000003
+    }
+  },
+  {
+    "tag": "ph-vis-3a",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Concept",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 3,
+      "muse_start": "2026-11-02",
+      "muse_end": "2026-12-04",
+      "muse_status": 100000001,
+      "muse_baselinestart": "2026-11-02",
+      "muse_baselineend": "2026-12-04"
+    }
+  },
+  {
+    "tag": "ph-vis-3b",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Refinement",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 4,
+      "muse_start": "2026-12-07",
+      "muse_end": "2027-01-15",
+      "muse_status": 100000000,
+      "muse_baselinestart": "2026-12-07",
+      "muse_baselineend": "2027-01-15"
+    }
+  },
+  {
+    "tag": "ph-vis-3",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Final design",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_phasetype": 100000002,
+      "muse_sequence": 5,
+      "muse_start": "2027-01-18",
+      "muse_end": "2027-02-26",
+      "muse_status": 100000000,
+      "muse_baselinestart": "2027-01-18",
+      "muse_baselineend": "2027-02-26"
+    }
+  },
+  {
+    "tag": "ph-vis-4",
+    "table": "muse_phases",
+    "data": {
+      "muse_name": "Implementation",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_phasetype": 100000003,
+      "muse_sequence": 6,
+      "muse_start": "2027-03-01",
+      "muse_end": "2027-05-28",
+      "muse_status": 100000000
+    }
+  },
+  {
+    "tag": "gate-205-g1",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Idea development gate",
+      "muse_label": "Gate 1",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-1@)",
+      "muse_scheduledate": "2026-02-27",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-02-26",
+      "muse_decisionby": "2026-02-26 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-205-g2",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Content development gate",
+      "muse_label": "Gate 2",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-2@)",
+      "muse_scheduledate": "2026-04-10",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-04-09",
+      "muse_decisionby": "2026-04-09 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-205-g3",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Design development gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-3@)",
+      "muse_scheduledate": "2026-05-29",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-05-28",
+      "muse_decisionby": "2026-05-28 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-205-g4",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Opening readiness gate",
+      "muse_label": "Gate 4",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-205-4@)",
+      "muse_scheduledate": "2026-10-09",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-10-08",
+      "muse_decisionby": "2026-10-08 · Director"
+    }
+  },
+  {
+    "tag": "gate-408-g1",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Idea development gate",
+      "muse_label": "Gate 1",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-1@)",
+      "muse_scheduledate": "2026-04-24",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-04-23",
+      "muse_decisionby": "2026-04-23 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-408-g2",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Content development gate",
+      "muse_label": "Gate 2",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-2@)",
+      "muse_scheduledate": "2026-06-26",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-06-25",
+      "muse_decisionby": "2026-06-25 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-408-g3",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Design development gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-3@)",
+      "muse_scheduledate": "2026-09-25",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000001,
+      "muse_decisiondate": "2026-09-24",
+      "muse_decisionby": "2026-09-24 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-408-g4",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Opening readiness gate",
+      "muse_label": "Gate 4",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-408-4@)",
+      "muse_scheduledate": "2027-01-29",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000001
+    }
+  },
+  {
+    "tag": "gate-e214-g1",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Idea development gate",
+      "muse_label": "Gate 1",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-1@)",
+      "muse_scheduledate": "2026-02-13",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-02-12",
+      "muse_decisionby": "2026-02-12 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-e214-g2",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Content development gate",
+      "muse_label": "Gate 2",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-2@)",
+      "muse_scheduledate": "2026-04-03",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-04-02",
+      "muse_decisionby": "2026-04-02 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-e214-g3",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Design development gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-3@)",
+      "muse_scheduledate": "2026-07-24",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-07-23",
+      "muse_decisionby": "2026-07-23 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-e214-g4",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Opening",
+      "muse_label": "Gate 4",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e214-4@)",
+      "muse_scheduledate": "2026-09-25",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-09-24",
+      "muse_decisionby": "2026-09-24 · Director"
+    }
+  },
+  {
+    "tag": "gate-e308-g1",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Idea development gate",
+      "muse_label": "Gate 1",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-1@)",
+      "muse_scheduledate": "2026-03-27",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-03-26",
+      "muse_decisionby": "2026-03-26 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-e308-g2",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Content development gate",
+      "muse_label": "Gate 2",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-2@)",
+      "muse_scheduledate": "2026-05-01",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-04-30",
+      "muse_decisionby": "2026-04-30 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-e308-g3",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Design development gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-3@)",
+      "muse_scheduledate": "2026-08-14",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-08-13",
+      "muse_decisionby": "2026-08-13 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-e308-g4",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Opening readiness gate",
+      "muse_label": "Gate 4",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-e308-4@)",
+      "muse_scheduledate": "2026-12-08",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000001
+    }
+  },
+  {
+    "tag": "gate-sga-g1",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Idea development gate",
+      "muse_label": "Gate 1",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-1@)",
+      "muse_scheduledate": "2026-06-05",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-06-04",
+      "muse_decisionby": "2026-06-04 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-sga-g2",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Content development gate",
+      "muse_label": "Gate 2",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-2@)",
+      "muse_scheduledate": "2026-08-14",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-08-14",
+      "muse_decisionby": "2026-08-14 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-sga-g3",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Design development gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-3@)",
+      "muse_scheduledate": "2026-10-30",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000001
+    }
+  },
+  {
+    "tag": "gate-sga-g4",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Opening readiness gate",
+      "muse_label": "Gate 4",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-sga-4@)",
+      "muse_scheduledate": "2027-01-20",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000000
+    }
+  },
+  {
+    "tag": "gate-vis-g1",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Idea development gate",
+      "muse_label": "Gate 1",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-1@)",
+      "muse_scheduledate": "2026-08-14",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000000,
+      "muse_decisiondate": "2026-08-14",
+      "muse_decisionby": "2026-08-14 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-vis-g2",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Content development gate",
+      "muse_label": "Gate 2",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-2@)",
+      "muse_scheduledate": "2026-10-30",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000002,
+      "muse_gatedecision": 100000001,
+      "muse_decisiondate": "2026-10-29",
+      "muse_decisionby": "2026-10-29 · Exhibitions committee"
+    }
+  },
+  {
+    "tag": "gate-vis-g3a",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Concept gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-3a@)",
+      "muse_scheduledate": "2026-12-04",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000000
+    }
+  },
+  {
+    "tag": "gate-vis-g3b",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Refinement gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-3b@)",
+      "muse_scheduledate": "2027-01-15",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000000
+    }
+  },
+  {
+    "tag": "gate-vis-g3",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Final design gate",
+      "muse_label": "Gate 3",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-3@)",
+      "muse_scheduledate": "2027-02-26",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000000
+    }
+  },
+  {
+    "tag": "gate-vis-g4",
+    "table": "muse_gates",
+    "data": {
+      "muse_name": "Opening",
+      "muse_label": "Gate 4",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_PhaseId@odata.bind": "/muse_phases(@ph-vis-4@)",
+      "muse_scheduledate": "2027-05-28",
+      "muse_forum": "Exhibitions committee",
+      "muse_gatestatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-205-g1-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Concept direction approved by curatorial panel",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g1@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g1-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Interpretation themes agreed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g1@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g2-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Content development complete",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g2@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g2-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Loans list confirmed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g2@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g3-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Concept design approved by curatorial panel",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g3-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Interpretation plan signed off",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g3-3",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Budget confirmed at $82,000",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g4-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Casework fabricated and inspected",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g4-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Mounts signed off by registrar",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-205-g4-3",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Snag list: zero critical items",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g1-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Concept design approved by curatorial panel",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g1@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g1-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Loans list confirmed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g1@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g2-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Content development complete",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g2@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g2-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Object list finalised",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g2@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g3-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Casework fabricated",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g3-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "AV hardware ordered",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000003,
+      "muse_evidence": "On order; delivery to site during installation."
+    }
+  },
+  {
+    "tag": "cr-408-g3-3",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Design frozen for fabrication",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g4-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Visitor pilot NPS of 45 or higher",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-408-g4-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Snag list: zero critical items",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-408-g4-3-1",
+    "data": {
+      "muse_name": "Maintenance schedule for every AV unit",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 4,
+      "muse_criterionstatus": 100000001,
+      "muse_category": "Document"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-408-g4-3-2",
+    "data": {
+      "muse_name": "Spare parts list",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 5,
+      "muse_criterionstatus": 100000002,
+      "muse_category": "Document",
+      "muse_evidence": "Sections 3–4 outstanding."
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-408-g4-3-3",
+    "data": {
+      "muse_name": "Supplier contacts and warranties",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 6,
+      "muse_criterionstatus": 100000001,
+      "muse_category": "Document"
+    }
+  },
+  {
+    "tag": "cr-e214-g1-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Court layout approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g1@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e214-g2-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Mounts plan signed off by registrar",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g2@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e214-g3-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "All mounts fabricated and signed off by registrar",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g3@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e214-g3-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Courtyard environmental checks passed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g3@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e214-g4-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Plinths installed and levelled",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e214-g4-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Visitor route signed off",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e214-g4-3",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Lighting plot signed off",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g1-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Interactive concepts tested",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g1@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g2-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Prototype kiosks built",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g2@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g2-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Content scripts approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g2@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g3-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Media hardware delivered",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g3@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g3-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Gallery environmental checks passed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g3@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g4-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Interactive uptime 99.5% in soak tests",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g4-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Front-of-house walkthrough complete",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-e308-g4-4",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Gallery readiness 80%",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-sga-g1-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Light levels certified for works on paper",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g1@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-sga-g1-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Layout approved by collections committee",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g1@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-sga-g2-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Rotations schedule agreed with registrar",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g2@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-sga-g3-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Casework fabricated",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000002,
+      "muse_evidence": "Fabricator slipped two weeks; motifs in production."
+    }
+  },
+  {
+    "tag": "cr-sga-g3-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Lighting fixtures delivered",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-sga-g3-3",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Environmental readings in range",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-sga-g4-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Works on paper installed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g4@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-sga-g4-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Light levels certified",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g4@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-vis-g1-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Storage layout approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g1@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-vis-g2-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Handling route surveyed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g2@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000003,
+      "muse_evidence": "Survey to complete during fit-out, per the conditional go."
+    }
+  },
+  {
+    "tag": "cr-vis-g2-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Display layout approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g2@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000001
+    }
+  },
+  {
+    "tag": "cr-vis-g3a-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Concept layout signed off",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3a@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000001,
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "tag": "cr-vis-g3a-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Casework elevation study",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3a@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000000,
+      "muse_assignee": "Sana Iqbal"
+    }
+  },
+  {
+    "tag": "cr-vis-g3b-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Lighting & HVAC coordinated",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3b@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000000,
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "tag": "cr-vis-g3b-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Fit-out stage 1 reviewed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3b@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000000,
+      "muse_assignee": "Sana Iqbal"
+    }
+  },
+  {
+    "tag": "cr-vis-g3-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Fit-out phase 1 complete",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-vis-g3-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Visible storage cases loaded",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-vis-g3-3",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Visitor route signed off",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-sga-g3-4-1",
+    "data": {
+      "muse_name": "Floor plan and elevations at 1:50",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 5,
+      "muse_criterionstatus": 100000001,
+      "muse_category": "Document",
+      "muse_assignee": "Elena Ortiz",
+      "muse_documenturl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/SGA-floor-plan-and-elevations.pdf"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-sga-g3-4-2",
+    "data": {
+      "muse_name": "Case layouts with object numbers",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 6,
+      "muse_criterionstatus": 100000001,
+      "muse_category": "Document",
+      "muse_assignee": "Elena Ortiz"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-sga-g3-4-3",
+    "data": {
+      "muse_name": "Graphics and label schedule",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 7,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Document",
+      "muse_assignee": "Elena Ortiz"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-sga-g3-4-4",
+    "data": {
+      "muse_name": "Lighting design with lux levels for works on paper",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 8,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Document",
+      "muse_assignee": "Elena Ortiz"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-sga-g3-4-5",
+    "data": {
+      "muse_name": "Barrier-free design review",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 9,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Document",
+      "muse_assignee": "Elena Ortiz"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-vis-g3-4-1",
+    "data": {
+      "muse_name": "Floor plan and elevations at 1:50",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)",
+      "muse_sequence": 5,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Document",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-vis-g3-4-2",
+    "data": {
+      "muse_name": "Case layouts with object numbers",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)",
+      "muse_sequence": 6,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Document",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-vis-g3-4-3",
+    "data": {
+      "muse_name": "Graphics and label schedule",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)",
+      "muse_sequence": 7,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Document",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ac-vis-g3-4-4",
+    "data": {
+      "muse_name": "Barrier-free design review",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3@)",
+      "muse_sequence": 8,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Document",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "tag": "cr-vis-g4-1",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Environmental plant commissioned",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g4@)",
+      "muse_sequence": 1,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "cr-vis-g4-2",
+    "table": "muse_gatecriterions",
+    "data": {
+      "muse_name": "Object handling route signed off",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g4@)",
+      "muse_sequence": 2,
+      "muse_criterionstatus": 100000000
+    }
+  },
+  {
+    "tag": "log-205-g1",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G1 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g1@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-02-26",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-205-g2",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G2 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g2@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-04-09",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-205-g3",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G3 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g3@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-05-28",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-205-g4",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G4 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-10-08",
+      "muse_decidedby": "Director",
+      "muse_rationale": "All exit criteria met; the gallery opens on time."
+    }
+  },
+  {
+    "tag": "log-408-g1",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G1 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g1@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-04-23",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Concept and loans list signed off."
+    }
+  },
+  {
+    "tag": "log-408-g2",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G2 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g2@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-06-25",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-408-g3",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G3 conditional go",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g3@)",
+      "muse_decision": 100000001,
+      "muse_decisiondate": "2026-09-24",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Conditional: AV hardware to be on site by 15 Nov with delivery tracking weekly."
+    }
+  },
+  {
+    "tag": "log-e214-g1",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G1 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g1@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-02-12",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Court layout approved."
+    }
+  },
+  {
+    "tag": "log-e214-g2",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G2 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g2@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-04-02",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-e214-g3",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G3 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g3@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-07-23",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-e214-g4",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "Opening approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-09-24",
+      "muse_decidedby": "Director",
+      "muse_rationale": "The permanent installation opens to the public."
+    }
+  },
+  {
+    "tag": "log-e308-g1",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G1 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g1@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-03-26",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Interactive concepts tested with visitors."
+    }
+  },
+  {
+    "tag": "log-e308-g2",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G2 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g2@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-04-30",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-e308-g3",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G3 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g3@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-08-13",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-sga-g1",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G1 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g1@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-06-04",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "All exit criteria met."
+    }
+  },
+  {
+    "tag": "log-sga-g2",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G2 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g2@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-08-14",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Content and rotation schedule agreed."
+    }
+  },
+  {
+    "tag": "log-sga-g3",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G3 hold",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_decision": 100000002,
+      "muse_decisiondate": "2026-10-30",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Hold: casework not met (fabricator slipped); design development extends two weeks."
+    }
+  },
+  {
+    "tag": "log-vis-g1",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G1 approved",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g1@)",
+      "muse_decision": 100000000,
+      "muse_decisiondate": "2026-08-14",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Storage layout approved."
+    }
+  },
+  {
+    "tag": "log-vis-g2",
+    "table": "muse_gatedecisionlogs",
+    "data": {
+      "muse_name": "G2 conditional go",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g2@)",
+      "muse_decision": 100000001,
+      "muse_decisiondate": "2026-10-29",
+      "muse_decidedby": "Exhibitions committee",
+      "muse_rationale": "Conditional: handling route survey to complete during fit-out."
+    }
+  },
+  {
+    "tag": "rd-205-mount",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Mount style switched to concealed bracket",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_raidtype": 100000003,
+      "muse_priority": 100000002,
+      "muse_raidstatus": 100000002,
+      "muse_duedate": "2026-04-10",
+      "muse_assignee": "Marcus Webb"
+    }
+  },
+  {
+    "tag": "rd-205-rotate",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Rotate light-sensitive works at mid-run",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_raidtype": 100000001,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2027-01-29",
+      "muse_details": "Three works on paper reach their annual light budget in late January.",
+      "muse_assignee": "Elena Ortiz"
+    }
+  },
+  {
+    "tag": "rd-205-loan",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Lender may recall a key loan before closing",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_raidtype": 100000000,
+      "muse_priority": 100000002,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2027-02-26",
+      "muse_assignee": "Priya Raghavan"
+    }
+  },
+  {
+    "tag": "rd-408i-av",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "AV hardware lead times exceed the install window",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_raidtype": 100000000,
+      "muse_priority": 100000000,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2026-11-30",
+      "muse_details": "Projector order confirmed for Dec 4 delivery; install window closes Nov 27.",
+      "muse_assignee": "Marcus Webb"
+    }
+  },
+  {
+    "tag": "rd-408i-walk",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Pre-install walkthrough with operations",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_raidtype": 100000001,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000001,
+      "muse_duedate": "2026-11-20",
+      "muse_assignee": "Marcus Webb"
+    }
+  },
+  {
+    "tag": "rd-408i-fire",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Lighting plot conflicts with fire-safety clearance",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_raidtype": 100000002,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2026-11-25",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "tag": "rd-408i-proj",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Projection moved to rear-screen configuration",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_raidtype": 100000003,
+      "muse_priority": 100000002,
+      "muse_raidstatus": 100000002,
+      "muse_duedate": "2026-10-30",
+      "muse_assignee": "Avery Chen"
+    }
+  },
+  {
+    "tag": "rd-e214-plinth",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Plinth finish changed to honed limestone",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_raidtype": 100000003,
+      "muse_priority": 100000002,
+      "muse_raidstatus": 100000002,
+      "muse_duedate": "2026-06-12",
+      "muse_assignee": "Avery Chen"
+    }
+  },
+  {
+    "tag": "rd-e214-drain",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Courtyard drainage pooled near two plinths",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_raidtype": 100000002,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000002,
+      "muse_duedate": "2026-09-04",
+      "muse_details": "Regraded by facilities before opening.",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "tag": "rd-e214-hand",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Hand over cleaning schedule to facilities",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_raidtype": 100000001,
+      "muse_priority": 100000002,
+      "muse_raidstatus": 100000002,
+      "muse_duedate": "2026-10-09",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "tag": "rd-e308-up",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Interactive uptime below 99.5% in soak tests",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_raidtype": 100000000,
+      "muse_priority": 100000000,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2026-12-01",
+      "muse_assignee": "Jules Moreau"
+    }
+  },
+  {
+    "tag": "rd-e308-a11y",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Submit accessibility audit (expedited)",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_raidtype": 100000001,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000001,
+      "muse_duedate": "2026-11-24",
+      "muse_assignee": "Avery Chen"
+    }
+  },
+  {
+    "tag": "rd-e308-date",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Opening date confirmed with marketing",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_raidtype": 100000003,
+      "muse_priority": 100000002,
+      "muse_raidstatus": 100000002,
+      "muse_duedate": "2026-10-23",
+      "muse_assignee": "Avery Chen"
+    }
+  },
+  {
+    "tag": "rd-sga-case",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Casework fabricator two weeks late",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_raidtype": 100000002,
+      "muse_priority": 100000000,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2026-11-27",
+      "muse_details": "Held at G3 until casework is delivered and inspected.",
+      "muse_assignee": "Marcus Webb"
+    }
+  },
+  {
+    "tag": "rd-sga-rebase",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Agree a revised install date with the registrar",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_raidtype": 100000001,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000001,
+      "muse_duedate": "2026-11-13",
+      "muse_assignee": "Priya Raghavan"
+    }
+  },
+  {
+    "tag": "rd-sga-lux",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "New fixtures may exceed 50 lux on works on paper",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_raidtype": 100000000,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2026-12-11",
+      "muse_assignee": "Elena Ortiz"
+    }
+  },
+  {
+    "tag": "rd-vis-plant",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Late delivery of chilled-water plant components",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_raidtype": 100000002,
+      "muse_priority": 100000000,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2026-11-28",
+      "muse_assignee": "Tom Nakamura"
+    }
+  },
+  {
+    "tag": "rd-vis-comm",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Confirm commissioning window with facilities",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_raidtype": 100000001,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000001,
+      "muse_duedate": "2026-12-05",
+      "muse_assignee": "Avery Chen"
+    }
+  },
+  {
+    "tag": "rd-vis-fund",
+    "table": "muse_raiditems",
+    "data": {
+      "muse_name": "Fundraising shortfall against approved budget",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_raidtype": 100000000,
+      "muse_priority": 100000001,
+      "muse_raidstatus": 100000000,
+      "muse_duedate": "2027-01-15",
+      "muse_assignee": "Avery Chen"
+    }
+  },
+  {
+    "tag": "ex-205-case",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Custom casework · vitrines",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_vendor": "Muirhead & Co.",
+      "muse_budgetline": 100000000,
+      "muse_amount": 38000,
+      "muse_expensedate": "2026-03-12",
+      "muse_fiscalyear": 2025,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-03-16",
+      "muse_decisionby": "Exhibitions committee",
+      "muse_assignee": "Marcus Webb",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009093"
+    }
+  },
+  {
+    "tag": "ex-205-graphics",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Interpretive graphics & labels",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_vendor": "Northern Print Studio",
+      "muse_budgetline": 100000003,
+      "muse_amount": 9600,
+      "muse_expensedate": "2026-07-08",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-07-10",
+      "muse_decisionby": "N. Kapoor",
+      "muse_assignee": "Avery Chen",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009093"
+    }
+  },
+  {
+    "tag": "ex-205-rotate",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Mid-run rotation · art handling",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)",
+      "muse_vendor": "Pace Installation Ltd",
+      "muse_budgetline": 100000009,
+      "muse_amount": 3400,
+      "muse_expensedate": "2026-11-16",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000000,
+      "muse_approvalstep": 1,
+      "muse_justification": "Swap three works on paper at the end of January.",
+      "muse_assignee": "Marcus Webb",
+      "muse_paymentmethod": 100000001,
+      "muse_sourceoffunds": "1009093"
+    }
+  },
+  {
+    "tag": "ex-408i-av",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "AV equipment · projection & audio",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_vendor": "Brightsignal AV",
+      "muse_budgetline": 100000001,
+      "muse_amount": 48600,
+      "muse_expensedate": "2026-10-02",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_justification": "Four laser projectors and a distributed audio system for the special exhibition.",
+      "muse_decisiondate": "2026-10-05",
+      "muse_decisionby": "Exhibitions committee",
+      "muse_assignee": "Jules Moreau",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009117"
+    }
+  },
+  {
+    "tag": "ex-408m-case",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Casework · vitrines",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_vendor": "Muirhead & Co.",
+      "muse_budgetline": 100000000,
+      "muse_amount": 28500,
+      "muse_expensedate": "2026-10-21",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-10-23",
+      "muse_decisionby": "N. Kapoor",
+      "muse_assignee": "Marcus Webb",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009117"
+    }
+  },
+  {
+    "tag": "ex-408m-cons",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Conservation treatment · three works",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_vendor": "In-house conservation lab",
+      "muse_budgetline": 100000006,
+      "muse_amount": 8900,
+      "muse_expensedate": "2026-11-03",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000001,
+      "muse_approvalstep": 3,
+      "muse_assignee": "Elena Ortiz",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009117"
+    }
+  },
+  {
+    "tag": "ex-408m-dehum",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Dehumidifier hire",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_vendor": "ClimateCare Rentals",
+      "muse_budgetline": 100000006,
+      "muse_amount": 2400,
+      "muse_expensedate": "2026-11-15",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000000,
+      "muse_approvalstep": 1,
+      "muse_assignee": "Tom Nakamura",
+      "muse_paymentmethod": 100000001,
+      "muse_sourceoffunds": "1009117"
+    }
+  },
+  {
+    "tag": "ex-408m-glass",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Vitrine glass re-order",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)",
+      "muse_vendor": "Muirhead & Co.",
+      "muse_budgetline": 100000000,
+      "muse_amount": 6800,
+      "muse_expensedate": "2026-11-05",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000003,
+      "muse_approvalstep": 0,
+      "muse_justification": "Returned: needs a second quote.",
+      "muse_assignee": "Priya Raghavan",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009117"
+    }
+  },
+  {
+    "tag": "ex-e214-plinth",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Limestone plinths (8)",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_vendor": "Granite & Grain",
+      "muse_budgetline": 100000000,
+      "muse_amount": 46000,
+      "muse_expensedate": "2026-05-20",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-05-25",
+      "muse_decisionby": "Exhibitions committee",
+      "muse_assignee": "Marcus Webb",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1008862"
+    }
+  },
+  {
+    "tag": "ex-e214-light",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Courtyard lighting",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)",
+      "muse_vendor": "LuxStage",
+      "muse_budgetline": 100000001,
+      "muse_amount": 18500,
+      "muse_expensedate": "2026-07-02",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-07-06",
+      "muse_decisionby": "N. Kapoor",
+      "muse_assignee": "Jules Moreau",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1008862"
+    }
+  },
+  {
+    "tag": "ex-e308-hw",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Interactive hardware & kiosks",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_vendor": "Brightsignal AV",
+      "muse_budgetline": 100000001,
+      "muse_amount": 54000,
+      "muse_expensedate": "2026-10-22",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-10-26",
+      "muse_decisionby": "Exhibitions committee",
+      "muse_assignee": "Jules Moreau",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009140"
+    }
+  },
+  {
+    "tag": "ex-e308-content",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Media content production",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_vendor": "Studio Meridian",
+      "muse_budgetline": 100000008,
+      "muse_amount": 31500,
+      "muse_expensedate": "2026-10-29",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-11-02",
+      "muse_decisionby": "N. Kapoor",
+      "muse_assignee": "Avery Chen",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009140"
+    }
+  },
+  {
+    "tag": "ex-e308-a11y",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Accessibility audit (expedited)",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)",
+      "muse_vendor": "Inclusive Design Lab",
+      "muse_budgetline": 100000006,
+      "muse_amount": 4800,
+      "muse_expensedate": "2026-11-13",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000001,
+      "muse_approvalstep": 2,
+      "muse_assignee": "Avery Chen",
+      "muse_paymentmethod": 100000001,
+      "muse_sourceoffunds": "1009140"
+    }
+  },
+  {
+    "tag": "ex-sga-case",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Study gallery casework",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_vendor": "Muirhead & Co.",
+      "muse_budgetline": 100000000,
+      "muse_amount": 14500,
+      "muse_expensedate": "2026-09-01",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-09-03",
+      "muse_decisionby": "N. Kapoor",
+      "muse_assignee": "Marcus Webb",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009021"
+    }
+  },
+  {
+    "tag": "ex-sga-light",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Low-UV lighting fixtures",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)",
+      "muse_vendor": "LuxStage",
+      "muse_budgetline": 100000001,
+      "muse_amount": 6200,
+      "muse_expensedate": "2026-11-10",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000001,
+      "muse_approvalstep": 2,
+      "muse_assignee": "Jules Moreau",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1009021"
+    }
+  },
+  {
+    "tag": "ex-vis-plant",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Chilled-water plant & controls",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_vendor": "Arcadia Mechanical",
+      "muse_budgetline": 100000007,
+      "muse_amount": 112000,
+      "muse_expensedate": "2026-08-20",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-08-24",
+      "muse_decisionby": "Exhibitions committee",
+      "muse_assignee": "Tom Nakamura",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1007755"
+    }
+  },
+  {
+    "tag": "ex-vis-elec",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Electrical distribution upgrade",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_vendor": "Volta Electrical",
+      "muse_budgetline": 100000007,
+      "muse_amount": 41500,
+      "muse_expensedate": "2026-09-14",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000002,
+      "muse_approvalstep": 4,
+      "muse_decisiondate": "2026-09-16",
+      "muse_decisionby": "N. Kapoor",
+      "muse_assignee": "Tom Nakamura",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1007755"
+    }
+  },
+  {
+    "tag": "ex-vis-comm",
+    "table": "muse_expenses",
+    "data": {
+      "muse_name": "Commissioning engineer",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)",
+      "muse_vendor": "Arcadia Mechanical",
+      "muse_budgetline": 100000007,
+      "muse_amount": 14200,
+      "muse_expensedate": "2026-11-10",
+      "muse_fiscalyear": 2026,
+      "muse_expensestatus": 100000000,
+      "muse_approvalstep": 1,
+      "muse_assignee": "Tom Nakamura",
+      "muse_paymentmethod": 100000000,
+      "muse_sourceoffunds": "1007755"
+    }
+  },
+  {
+    "tag": "ex-205-case-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Vitrines (4)",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-205-case@)",
+      "muse_lineamount": 34200,
+      "muse_expensedate": "2026-04-20",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Muirhead & Co.",
+      "muse_assignee": "Marcus Webb",
+      "muse_reference": "PO-2108"
+    }
+  },
+  {
+    "tag": "ex-205-case-l2",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Delivery & install",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-205-case@)",
+      "muse_lineamount": 3800,
+      "muse_expensedate": "2026-05-04",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Muirhead & Co.",
+      "muse_assignee": "Marcus Webb"
+    }
+  },
+  {
+    "tag": "ex-205-graphics-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Wall text & labels",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-205-graphics@)",
+      "muse_lineamount": 7900,
+      "muse_expensedate": "2026-09-02",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Northern Print Studio",
+      "muse_assignee": "Avery Chen",
+      "muse_reference": "INV-5521"
+    }
+  },
+  {
+    "tag": "ex-408i-av-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Laser projectors (4)",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408i-av@)",
+      "muse_lineamount": 31200,
+      "muse_expensedate": "2026-10-11",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Brightsignal AV",
+      "muse_assignee": "Jules Moreau",
+      "muse_reference": "PO-2261"
+    }
+  },
+  {
+    "tag": "ex-408i-av-l2",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Distributed audio system",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408i-av@)",
+      "muse_lineamount": 12400,
+      "muse_expensedate": "2026-10-15",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Brightsignal AV",
+      "muse_assignee": "Jules Moreau",
+      "muse_reference": "PO-2261"
+    }
+  },
+  {
+    "tag": "ex-408m-case-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Vitrines (6)",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-case@)",
+      "muse_lineamount": 24500,
+      "muse_expensedate": "2026-10-29",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Muirhead & Co.",
+      "muse_assignee": "Marcus Webb",
+      "muse_reference": "PO-2244",
+      "muse_notes": "Fabricator's second vitrine added mid-run."
+    }
+  },
+  {
+    "tag": "ex-408m-case-l2",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Museum-grade glass",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-case@)",
+      "muse_lineamount": 4500,
+      "muse_expensedate": "2026-11-02",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Muirhead & Co.",
+      "muse_assignee": "Marcus Webb",
+      "muse_reference": "PO-2244"
+    }
+  },
+  {
+    "tag": "ex-408m-cons-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Treatment · panel painting",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-408m-cons@)",
+      "muse_lineamount": 3200,
+      "muse_expensedate": "2026-11-09",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "In-house conservation lab",
+      "muse_assignee": "Elena Ortiz",
+      "muse_reference": "INV-88305"
+    }
+  },
+  {
+    "tag": "ex-e214-plinth-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Plinths supplied & set",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-e214-plinth@)",
+      "muse_lineamount": 46000,
+      "muse_expensedate": "2026-08-21",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Granite & Grain",
+      "muse_assignee": "Marcus Webb",
+      "muse_reference": "INV-3307"
+    }
+  },
+  {
+    "tag": "ex-e214-light-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Fixtures & focusing",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-e214-light@)",
+      "muse_lineamount": 17650,
+      "muse_expensedate": "2026-09-11",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "LuxStage",
+      "muse_assignee": "Jules Moreau",
+      "muse_reference": "INV-88190"
+    }
+  },
+  {
+    "tag": "ex-e308-hw-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Touchscreen kiosks (6)",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-e308-hw@)",
+      "muse_lineamount": 38400,
+      "muse_expensedate": "2026-11-04",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Brightsignal AV",
+      "muse_assignee": "Jules Moreau",
+      "muse_reference": "PO-2280"
+    }
+  },
+  {
+    "tag": "ex-sga-case-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Casework deposit (50%)",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-sga-case@)",
+      "muse_lineamount": 7250,
+      "muse_expensedate": "2026-09-15",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Muirhead & Co.",
+      "muse_assignee": "Marcus Webb",
+      "muse_reference": "PO-2231"
+    }
+  },
+  {
+    "tag": "ex-vis-plant-l1",
+    "table": "muse_expenselines",
+    "data": {
+      "muse_name": "Plant & controls · first stage payment",
+      "muse_ExpenseId@odata.bind": "/muse_expenses(@ex-vis-plant@)",
+      "muse_lineamount": 84000,
+      "muse_expensedate": "2026-10-01",
+      "muse_fiscalyear": 2026,
+      "muse_vendor": "Arcadia Mechanical",
+      "muse_assignee": "Tom Nakamura",
+      "muse_reference": "PO-2199"
+    }
+  },
+  {
+    "tag": "kd-remembrance",
+    "table": "muse_keydates",
+    "data": {
+      "muse_name": "Remembrance Day",
+      "muse_keydatetype": 100000001,
+      "muse_start": "2026-11-11"
+    }
+  },
+  {
+    "tag": "kd-winter",
+    "table": "muse_keydates",
+    "data": {
+      "muse_name": "Winter closure",
+      "muse_keydatetype": 100000001,
+      "muse_start": "2026-12-24",
+      "muse_end": "2026-12-26"
+    }
+  },
+  {
+    "tag": "kd-family",
+    "table": "muse_keydates",
+    "data": {
+      "muse_name": "Family Day",
+      "muse_keydatetype": 100000001,
+      "muse_start": "2027-02-15"
+    }
+  },
+  {
+    "tag": "kd-gala",
+    "table": "muse_keydates",
+    "data": {
+      "muse_name": "Spring gala",
+      "muse_keydatetype": 100000002,
+      "muse_start": "2027-04-24"
+    }
+  },
+  {
+    "tag": "pm-408-priya",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Priya Raghavan",
+      "ram2_role": 877640002,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)"
+    }
+  },
+  {
+    "tag": "pm-408-avery",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Avery Chen",
+      "ram2_role": 877640001,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)"
+    }
+  },
+  {
+    "tag": "pm-408-jules",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Jules Moreau",
+      "ram2_role": 877640005,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)"
+    }
+  },
+  {
+    "tag": "pm-408-sana",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Sana Iqbal",
+      "ram2_role": 877640000,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)"
+    }
+  },
+  {
+    "tag": "pm-408-marcus",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Marcus Webb",
+      "ram2_role": 877640009,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)"
+    }
+  },
+  {
+    "tag": "pm-e308-jules",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Jules Moreau",
+      "ram2_role": 877640005,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)"
+    }
+  },
+  {
+    "tag": "pm-e308-marcus",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Marcus Webb",
+      "ram2_role": 877640011,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)"
+    }
+  },
+  {
+    "tag": "pm-e308-avery",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Avery Chen",
+      "ram2_role": 877640001,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e308@)"
+    }
+  },
+  {
+    "tag": "pm-205-avery",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Avery Chen",
+      "ram2_role": 877640001,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)"
+    }
+  },
+  {
+    "tag": "pm-205-elena",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Elena Ortiz",
+      "ram2_role": 877640003,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)"
+    }
+  },
+  {
+    "tag": "pm-205-marcus",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Marcus Webb",
+      "ram2_role": 877640012,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-205@)"
+    }
+  },
+  {
+    "tag": "pm-e214-marcus",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Marcus Webb",
+      "ram2_role": 877640009,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)"
+    }
+  },
+  {
+    "tag": "pm-e214-tom",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Tom Nakamura",
+      "ram2_role": 877640004,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-e214@)"
+    }
+  },
+  {
+    "tag": "pm-sga-elena",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Elena Ortiz",
+      "ram2_role": 877640003,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)"
+    }
+  },
+  {
+    "tag": "pm-sga-priya",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Priya Raghavan",
+      "ram2_role": 877640002,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-sga@)"
+    }
+  },
+  {
+    "tag": "pm-vis-tom",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Tom Nakamura",
+      "ram2_role": 877640011,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)"
+    }
+  },
+  {
+    "tag": "pm-vis-sana",
+    "table": "muse_projectmembers",
+    "data": {
+      "muse_name": "Sana Iqbal",
+      "ram2_role": 877640000,
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-vis@)"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-205-case",
+    "data": {
+      "muse_name": "Casework installed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)",
+      "muse_sequence": 4,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-08-28"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-205-light",
+    "data": {
+      "muse_name": "Lighting focused",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-205-g4@)",
+      "muse_sequence": 5,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-09-25"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-408-mock",
+    "data": {
+      "muse_name": "Mock-up signed off",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 7,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-10-30"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-408-av",
+    "data": {
+      "muse_name": "AV installed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 8,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-12-11"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-408-install",
+    "data": {
+      "muse_name": "Objects installed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-408-g4@)",
+      "muse_sequence": 9,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2027-01-15"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-e214-plinth",
+    "data": {
+      "muse_name": "Plinths set",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e214-g4@)",
+      "muse_sequence": 4,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-08-21"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-e308-kiosk",
+    "data": {
+      "muse_name": "Kiosks installed",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)",
+      "muse_sequence": 4,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-11-06"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-e308-soak",
+    "data": {
+      "muse_name": "Soak test done",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-e308-g4@)",
+      "muse_sequence": 5,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-11-27"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-sga-case",
+    "data": {
+      "muse_name": "Casework delivered",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g3@)",
+      "muse_sequence": 10,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-10-16"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-sga-hang",
+    "data": {
+      "muse_name": "Works on paper hung",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-sga-g4@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2027-01-08"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-vis-fit",
+    "data": {
+      "muse_name": "Fit-out stage 1",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g3b@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2026-12-18"
+    }
+  },
+  {
+    "table": "muse_gatecriterions",
+    "tag": "ms-vis-cases",
+    "data": {
+      "muse_name": "Cases loaded",
+      "muse_GateId@odata.bind": "/muse_gates(@gate-vis-g4@)",
+      "muse_sequence": 3,
+      "muse_criterionstatus": 100000000,
+      "muse_category": "Key date",
+      "muse_duedate": "2027-04-30"
+    }
+  }
 ]

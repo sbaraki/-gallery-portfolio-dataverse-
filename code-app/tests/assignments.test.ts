@@ -15,7 +15,7 @@ const all = (d: Portfolio) => assignments(d, plan(d), TODAY);
 test("assignments: every kind of work is listed, with its project and the record that opens it", () => {
   const list = all(seed);
   const kinds = new Set(list.map((x) => x.kind));
-  for (const k of ["gate", "requirement", "milestone", "raid"] as const) assert.ok(kinds.has(k), `has ${k}`);
+  for (const k of ["gate", "requirement", "raid"] as const) assert.ok(kinds.has(k), `has ${k}`);
   for (const x of list) {
     assert.ok(x.project, "names its project");
     assert.ok(seed.projects.some((p) => p.id === x.projectId));

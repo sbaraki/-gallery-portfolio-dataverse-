@@ -1400,7 +1400,24 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-req-row { display: flex; align-items: flex-start; gap: 10px; }
 .gp-req-row > .gp-pill { margin-top: 1px; min-width: 78px; justify-content: center; flex: none; }
 .gp-req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.gp-req-name { font-size: 14px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.gp-req-name { font-size: 13.5px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.gp-req-cat {
+  display: inline-flex; align-items: center;
+  padding: 0 6px; border-radius: 999px;
+  font-size: 11px; font-weight: 500; line-height: 17px;
+  color: var(--gp-text2); background: var(--gp-hover);
+  border: 1px solid var(--gp-line-soft);
+}
+.gp-check-form {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px; border-radius: 6px;
+  background: var(--gp-canvas); border: 1px solid var(--gp-line-soft);
+  margin-top: 4px;
+}
+.gp-check-form-meta { display: flex; gap: 6px; align-items: center; }
+.gp-check-form-cat { flex: 1; min-width: 0; }
+.gp-check-form-due { width: 138px; flex: none; }
+.gp-check-form-acts { display: flex; gap: 6px; align-items: center; padding-top: 2px; }
 .gp-req.is-met .gp-req-name, .gp-req.is-waived .gp-req-name { font-weight: 400; }
 .gp-req-note { font-size: 13px; line-height: 18px; color: var(--gp-text2); }
 .gp-req-note.is-bad { color: var(--gp-bad); }

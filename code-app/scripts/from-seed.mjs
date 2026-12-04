@@ -83,7 +83,8 @@ for (const r of seed) {
     case "muse_gatecriterions":
       out.gateCriteria.push({
         id: r.tag, name: d.muse_name, gateId: ref(d["muse_GateId@odata.bind"]), sequence: n(d.muse_sequence),
-        status: n(d.muse_criterionstatus), evidence: s(d.muse_evidence), assignee: s(d.muse_assignee),
+        status: n(d.muse_criterionstatus), due: s(d.muse_duedate), category: s(d.muse_category),
+        evidence: s(d.muse_evidence), assignee: s(d.muse_assignee),
         description: s(d.muse_description), documentUrl: s(d.muse_documenturl), submittedOn: s(d.muse_submittedon), submittedBy: s(d.muse_submittedby)
       });
       break;

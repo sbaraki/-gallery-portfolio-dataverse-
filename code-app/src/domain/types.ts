@@ -35,22 +35,25 @@ export interface Gate {
   decisionBy?: string; forum?: string; criteriaNote?: string;
 }
 
-/** A gate requirement (the `muse_gatecriterion` table; the name predates requirements having criteria)
- *  such as "Final design documentation", submitted by the team and reviewed against its acceptance criteria.
- *  Rules: domain/requirements.ts. */
+/** A phase checklist item (the `muse_gatecriterion` table; the name is historical) — anything that needs to be done
+ *  before its gate closes: a document, action, review/meeting, or key date. Rules: domain/requirements.ts. */
 export interface GateCriterion {
   id: string; name: string; gateId: string; sequence?: number; status?: number;
-  /** The reviewer's note: why it was returned or waived, or what was accepted. */
+  /** Optional target date; dated items appear as dots on the phase's timeline bar. */
+  due?: ISODay;
+  /** Optional free-text label chosen by the planner (e.g. Document, Review, Meeting). */
+  category?: string;
+  /** The reviewer's note: why it was waived or what was confirmed. */
   evidence?: string;
-  /** The project team member responsible for meeting it (display name from the environment directory). */
+  /** The project team member responsible for completing it (display name from the environment directory). */
   assignee?: string;
-  /** What the requirement is. */
+  /** Optional extra context, in a sentence or two. */
   description?: string;
   /** A reference document: an output of the work (normally in the project's SharePoint library). No approval is tied to it. */
   documentUrl?: string;
   /** Legacy: stamped by the old submit step; cleared when such a row moves on. */
   submittedOn?: ISODay; submittedBy?: string;
-  /** Who confirmed it met (or waived it), and when. */
+  /** Who confirmed it complete (or waived it), and when. */
   reviewedOn?: ISODay; reviewedBy?: string;
 }
 export type GateRequirement = GateCriterion;

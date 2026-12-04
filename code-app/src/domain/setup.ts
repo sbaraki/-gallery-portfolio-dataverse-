@@ -674,14 +674,55 @@ export function saveGateDetails(gate: Gate, input: { name: string; forum?: strin
 
 const frozen = (g: Gate) => `${gateName(g)} has been decided: its requirements are the record of that decision.`;
 
-export function addCriterion(gate: Gate, existing: GateCriterion[], name: string, newId: NewId): Outcome {
+export function addCriterion(
+  gate: Gate,
+  existing: GateCriterion[],
+  name: string,
+  newId: NewId,
+  extra?: { due?: ISODay; category?: string; description?: string }
+): Outcome {
   if (decided(gate)) return no(frozen(gate));
   const n = name.trim();
-  if (!n) return no("Say what has to be true to pass the gate.");
-  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that requirement.`);
+  if (!n) return no("Say what needs to be done before the gate closes.");
+  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that item.`);
+  const due = extra?.due?.trim() || undefined;
+  if (due && !isISODay(due)) return no("Pick a valid due date.");
+  const category = extra?.category?.trim().slice(0, 60) || undefined;
+  const description = extra?.description?.trim() || undefined;
   const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
-  return ok([], [{ collection: "gateCriteria", record: { id: newId("crit"), name: n, gateId: gate.id, sequence, status: CriterionStatus.Pending } }],
-    [`Requirement added to ${gateName(gate)}.`]);
+  return ok([], [{
+    collection: "gateCriteria",
+    record: {
+      id: newId("crit"), name: n, gateId: gate.id, sequence, status: CriterionStatus.Pending,
+      ...(due ? { due } : {}),
+      ...(category ? { category } : {}),
+      ...(description ? { description } : {})
+    }
+  }], [`Checklist item added to ${gateName(gate)}.`]);
+}
+
+export function updateCriterionDetails(
+  gate: Gate,
+  c: GateCriterion,
+  existing: GateCriterion[],
+  input: { name: string; due?: ISODay; category?: string; description?: string }
+): Outcome {
+  if (decided(gate)) return no(frozen(gate));
+  const n = input.name.trim();
+  if (!n) return no("A checklist item needs wording.");
+  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`${gateName(gate)} already has that item.`);
+  const due = input.due?.trim() || undefined;
+  if (due && !isISODay(due)) return no("Pick a valid due date.");
+  const category = input.category?.trim().slice(0, 60) || undefined;
+  const description = input.description?.trim() || undefined;
+  const set: Partial<GateCriterion> = {};
+  const prev: Partial<GateCriterion> = {};
+  if (n !== c.name) { set.name = n; prev.name = c.name; }
+  if (due !== (c.due || undefined)) { set.due = due; prev.due = c.due; }
+  if (category !== (c.category || undefined)) { set.category = category; prev.category = c.category; }
+  if (description !== (c.description || undefined)) { set.description = description; prev.description = c.description; }
+  if (!Object.keys(set).length) return ok([], [], []);
+  return ok([{ collection: "gateCriteria", id: c.id, set, prev }], [], ["Checklist item saved."]);
 }
 
 export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCriterion[], name: string): Outcome {

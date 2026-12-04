@@ -128,7 +128,7 @@ async function main() {
     await page.locator(".gp-agenda-item").first().click();
     const gateSidebar = page.getByRole("complementary", { name: "Inspector" });
     await gateSidebar.waitFor({ state: "visible", timeout: 10000 });
-    check(/Requirements/.test(await gateSidebar.innerText()), "clicking Next gates item opens docked Gate inspector");
+    check(/Phase checklist/.test(await gateSidebar.innerText()), "clicking Next gates item opens docked Gate inspector");
     await page.keyboard.press("Escape");
     await gateSidebar.waitFor({ state: "hidden", timeout: 5000 });
 
@@ -186,7 +186,7 @@ async function main() {
     const gateDeep = page.getByRole("complementary", { name: "Inspector" });
     await gateDeep.waitFor({ state: "visible", timeout: 20000 });
     const gateText = await gateDeep.innerText();
-    check(/Requirements/.test(gateText), "gate deep link shows its requirements");
+    check(/Phase checklist/.test(gateText), "gate deep link shows its phase checklist");
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });

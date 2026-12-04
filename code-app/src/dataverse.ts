@@ -127,13 +127,14 @@ export const TABLES: Record<Collection, TableSpec> = {
     fields: { label: ["muse_label", "text"], due: ["muse_scheduledate", "date"], status: ["muse_gatestatus", "int"], readiness: ["muse_readiness", "int"], decision: ["muse_gatedecision", "int"],
       decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"], forum: ["muse_forum", "text"], criteriaNote: ["muse_criterianote", "text"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"], phaseId: ["muse_PhaseId", "phases", "clear"] } },
-  gateCriteria: { entity: "muse_gatecriterion", set: "muse_gatecriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed requirement)",
+  gateCriteria: { entity: "muse_gatecriterion", set: "muse_gatecriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"], assignee: ["muse_assignee", "text"],
       description: ["muse_description", "text"], documentUrl: ["muse_documenturl", "text"], submittedOn: ["muse_submittedon", "date"], submittedBy: ["muse_submittedby", "text"],
-      reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"] },
+      reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"],
+      due: ["muse_duedate", "date"], category: ["muse_category", "text"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] },
-    // Gate requirements (2026-11-25): an environment whose schema predates them still loads.
-    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy"] },
+    // Additive columns: an environment whose schema predates them still loads.
+    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category"] },
   /** What a requirement must include: the reviewer checks each one (domain/requirements.ts). */
   acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"] },
@@ -446,7 +447,7 @@ export function createDataverseAdapter(client: SdkClient, { timeoutMs = 90000, b
   let missing: Missing = {};
   /** "gateCriteria" -> "gate criteria", "projects" -> "project" for messages. */
   // Said in people's words: a requirement's checklist item, not its table's name.
-  const NOUNS: Partial<Record<Collection, string>> = { acceptanceCriteria: "checklist item", gateCriteria: "requirement" };
+  const NOUNS: Partial<Record<Collection, string>> = { acceptanceCriteria: "checklist item", gateCriteria: "checklist item" };
   const noun = (collection: string): string => (NOUNS as Record<string, string>)[collection] ?? collection.replace(/ies$/, "y").replace(/s$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
   let presenceRowId: string | undefined;
   let presenceRowUser: string | undefined;

@@ -810,7 +810,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
           )}
           <Tooltip key={m.id} content={`${m.name}${m.assignee ? ` · ${m.assignee}` : ""} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
             <button className={"gp-msmark" + (done ? " is-done" : "") + (can ? " is-draggable" : "")} data-glide={msId} style={{ left: x }}
-              onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
+              onClick={(e) => onSelect(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id }, e.currentTarget)}
               onKeyDown={can ? (e) => {
                 const step = timelineKeyStep(e);
                 if (!step || step.mode !== "move") return;

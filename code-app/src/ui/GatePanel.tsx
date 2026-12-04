@@ -4,20 +4,19 @@
 import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { DECIDED_LABEL, GateDecisionValue, RecordStatus } from "../domain/choices.ts";
+import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { gateTitle } from "./bits.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
 import { findPlan } from "./Details.tsx";
-import { Milestones, runner } from "./PlanTab.tsx";
+import { runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { StageEditForm } from "./setupForms.tsx";
 
 export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
-  const [showEmptyMilestones, setShowEmptyMilestones] = useState(false);
   const found = selection.type === "gate"
     ? findPlan(programmes, (pl) => pl.gate?.id === selection.id)
     : findPlan(programmes, (pl) => pl.phase.id === selection.id);
@@ -37,9 +36,6 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const unlock = gateUnlocks(plan, programme);
   const decided = a.open || a.state === "failed";
   const run = runner(ctx);
-  const milestones = plan.milestones;
-  const msDone = milestones.filter((m) => m.done).length;
-  const showMilestones = milestones.length > 0 || showEmptyMilestones;
   const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
   const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet
     ? trail[0]?.rationale?.trim() || undefined
@@ -79,22 +75,12 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
-          Requirements
+          Phase checklist
           {a.notMet > 0 && <span className="gp-count is-bad">{a.notMet} incomplete</span>}
         </h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
         <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} />
       </section>
-
-      {showMilestones && (
-        <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-ms">
-          <h3 id="gp-sec-ms">
-            Milestones
-            {milestones.length > 0 && <span className="gp-count">{msDone}/{milestones.length}</span>}
-          </h3>
-          <Milestones ctx={ctx} phase={plan.phase} gate={g} list={milestones.map((x) => x.milestone)} admin={canEdit} run={run} />
-        </section>
-      )}
 
       {trail.length > 0 && (
         <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-dec">
@@ -121,9 +107,6 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
             </Button>
           )}
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>
-          {milestones.length === 0 && plan.phase.status !== RecordStatus.Complete && !showEmptyMilestones && (
-            <Button appearance="subtle" onClick={() => setShowEmptyMilestones(true)}>Add milestone</Button>
-          )}
         </div>
       )}
     </div>

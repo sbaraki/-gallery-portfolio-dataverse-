@@ -350,10 +350,22 @@ export function planProject(project: Project, ix: Index, today: ISODay): Program
       warnings.push(`${gateName(gate)} passed with no decision recorded.`);
     }
 
-    const milestones = (ix.milestonesByPhase.get(phase.id) ?? []).map((m) => {
+    const legacyMs = (ix.milestonesByPhase.get(phase.id) ?? []).map((m) => {
       const done = m.status === RecordStatus.Complete;
       return { milestone: m, done, forecast: m.date && shift && !done ? shiftAfter(m.date, shift) : m.date };
     });
+    const datedItems = (gate ? ix.criteriaByGate.get(gate.id) ?? [] : [])
+      .filter((c) => !!c.due)
+      .map((c) => {
+        const done = c.status === CriterionStatus.Met || c.status === CriterionStatus.Waived;
+        const m: Milestone = {
+          id: c.id, name: c.name, phaseId: phase.id, date: c.due,
+          status: done ? RecordStatus.Complete : RecordStatus.NotStarted, assignee: c.assignee
+        };
+        return { milestone: m, done, forecast: c.due && shift && !done ? shiftAfter(c.due, shift) : c.due };
+      });
+    const milestones = [...datedItems, ...legacyMs]
+      .sort((a, b) => (a.milestone.date ?? "").localeCompare(b.milestone.date ?? "") || a.milestone.name.localeCompare(b.milestone.name));
     out.push({ phase, gate, assessment, index, locked, waitsOn: locked ? prevGate : undefined,
       forecastStart, forecastEnd, workEnd, gateForecast, slip, baselineSlip: baselineSlip || undefined, startedEarly, fastTracked, milestones });
 

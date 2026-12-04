@@ -161,7 +161,6 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
-  const [milestoneShown, setMilestoneShown] = useState<Set<string>>(() => new Set());
   const rows: PhaseRow[] = useMemo(() => programme.phases.map((pl) => ({ ...pl, id: pl.phase.id })), [programme.phases]);
   const projectPhases = useMemo(() => programme.phases.map((p) => p.phase), [programme.phases]);
 
@@ -227,11 +226,7 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
     const hue = phaseHue(pl);
     const editing = grid.edit?.row?.id === pl.id;
     const isExp = !collapsed.has(pl.id);
-    const ms = pl.milestones;
-    const msDone = ms.filter((m) => m.done).length;
     const criteria = g ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === g.id)) : [];
-    const rawMilestones = data.milestones.filter((m) => m.phaseId === ph.id)
-      .sort((x, y) => (x.date ?? "").localeCompare(y.date ?? "") || x.name.localeCompare(y.name));
     const canDelete = admin && (!g || (!isGateOpen(g) && a?.state !== "failed" && !data.gateDecisions.some((d) => d.gateId === g.id)));
 
     return (
@@ -337,7 +332,6 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
                 <span className="gp-plan-row-dates">
                   {ph.start || ph.end ? fmtRange(ph.start, ph.end) : "No dates"}
                   {pl.slip > 0 && <span className="gp-cell-bad"> · +{pl.slip}d</span>}
-                  {ms.length > 0 && !isExp && <span> · {msDone}/{ms.length} ms</span>}
                 </span>
               </span>
             </button>
@@ -372,7 +366,7 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
               <div className="gp-plan-expanded-sec">
                 <div className="gp-plan-expanded-head">
                   <span className="gp-plan-expanded-k">
-                    Requirements{a.total > 0 && ` (${a.met + a.waived}/${a.total})`}
+                    Checklist{a.total > 0 && ` (${a.met + a.waived}/${a.total})`}
                   </span>
                   <span className="gp-spacer" />
                   {admin && (
@@ -388,19 +382,6 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
                 </div>
               )
             )}
-            {(rawMilestones.length > 0 || milestoneShown.has(pl.id)) ? (
-              <div className="gp-plan-expanded-sec">
-                <div className="gp-plan-expanded-k">Milestones {rawMilestones.length > 0 && <span>({msDone}/{rawMilestones.length})</span>}</div>
-                <Milestones ctx={ctx} phase={ph} gate={g} list={rawMilestones} admin={admin} run={run} />
-              </div>
-            ) : admin && ph.status !== RecordStatus.Complete ? (
-              <div className="gp-plan-expanded-sec">
-                <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />}
-                  onClick={() => setMilestoneShown((prev) => new Set([...prev, pl.id]))}>
-                  Milestone
-                </Button>
-              </div>
-            ) : null}
           </div>
         )}
       </div>

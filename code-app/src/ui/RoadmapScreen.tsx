@@ -11,7 +11,7 @@ import { myProjectIds } from "../domain/access.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
-import { saveMilestone } from "../domain/setup.ts";
+import { saveMilestone, updateCriterionDetails } from "../domain/setup.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
@@ -102,7 +102,15 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
         setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)); },
       previewGate: (pl, p, date) => { const { ix } = latest.current;
         return summarizePreview(p, setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones), pl.phase.id); },
-      milestone: (pl, m, date) => run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId)),
+      milestone: (pl, m, date) => {
+        const crit = pl.gate ? (ix.criteriaByGate.get(pl.gate.id) ?? []).find((c) => c.id === m.id) : undefined;
+        if (crit && pl.gate) {
+          const all = ix.criteriaByGate.get(pl.gate.id) ?? [];
+          run(`${crit.name} moved to ${fmtDay(date)}`, updateCriterionDetails(pl.gate, crit, all, { name: crit.name, due: date, category: crit.category, description: crit.description }));
+          return;
+        }
+        run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId));
+      },
       run: (p, opening, closing) => {
         const pr = p.project;
         if (closing && closing < opening) { latest.current.ctx.toast("The run would close before it opens.", "warning"); return; }

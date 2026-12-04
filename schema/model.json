@@ -1093,13 +1093,13 @@
     },
     {
       "schemaName": "muse_gatecriterion",
-      "displayName": "Gate requirement",
-      "displayCollection": "Gate requirements",
+      "displayName": "Phase checklist item",
+      "displayCollection": "Phase checklist items",
       "entitySet": "muse_gatecriterions",
-      "description": "One requirement of a gate (e.g. final design documentation). Its status follows its checklist (muse_requirementcriterion); a document link is a reference, with no approval tied to it. The table name is historical.",
+      "description": "One item on a phase checklist that must be settled before its gate closes (e.g. a document, action, review, or key date). The table name is historical.",
       "primaryName": {
         "schemaName": "muse_name",
-        "displayName": "Requirement"
+        "displayName": "Checklist item"
       },
       "attributes": [
         {
@@ -1163,6 +1163,19 @@
           "displayName": "Reviewed by",
           "type": "string",
           "maxLength": 200
+        },
+        {
+          "schemaName": "muse_duedate",
+          "displayName": "Due date",
+          "type": "date",
+          "description": "Optional target date for this checklist item; dated items appear as checkpoints on the phase timeline bar."
+        },
+        {
+          "schemaName": "muse_category",
+          "displayName": "Label",
+          "type": "string",
+          "maxLength": 60,
+          "description": "Optional free-text label chosen by the planner (e.g. Document, Meeting, Review, Action)."
         }
       ]
     },

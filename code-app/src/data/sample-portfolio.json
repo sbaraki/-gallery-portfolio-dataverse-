@@ -537,7 +537,7 @@
       "decisionDate": "2026-10-08",
       "decisionBy": "2026-10-08 · Director",
       "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated and inspected (pass) · Mounts signed off by registrar (pass) · Snag list: zero critical items (pass)"
+      "criteriaNote": "Casework fabricated and inspected (pass) · Mounts signed off by registrar (pass) · Snag list: zero critical items (pass) · Casework installed (pending) · Lighting focused (pending)"
     },
     {
       "id": "gate-408-g1",
@@ -590,7 +590,7 @@
       "due": "2027-01-29",
       "status": 100000001,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Visitor pilot NPS of 45 or higher (pass) · Snag list: zero critical items (pending) · Operations & maintenance manual (fail, Draft with AV integrator; sections 3–4 outstanding.)"
+      "criteriaNote": "Visitor pilot NPS of 45 or higher (pass) · Snag list: zero critical items (pending) · Maintenance schedule for every AV unit (pass) · Spare parts list (fail, Sections 3–4 outstanding.) · Supplier contacts and warranties (pass) · Mock-up signed off (pending) · AV installed (pending) · Objects installed (pending)"
     },
     {
       "id": "gate-e214-g1",
@@ -646,7 +646,7 @@
       "decisionDate": "2026-09-24",
       "decisionBy": "2026-09-24 · Director",
       "forum": "Exhibitions committee",
-      "criteriaNote": "Plinths installed and levelled (pass) · Visitor route signed off (pass) · Lighting plot signed off (pass)"
+      "criteriaNote": "Plinths installed and levelled (pass) · Visitor route signed off (pass) · Lighting plot signed off (pass) · Plinths set (pending)"
     },
     {
       "id": "gate-e308-g1",
@@ -699,7 +699,7 @@
       "due": "2026-12-08",
       "status": 100000001,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Interactive uptime 99.5% in soak tests (pass) · Front-of-house walkthrough complete (pass) · Gallery readiness 80% (pending)"
+      "criteriaNote": "Interactive uptime 99.5% in soak tests (pass) · Front-of-house walkthrough complete (pass) · Gallery readiness 80% (pending) · Kiosks installed (pending) · Soak test done (pending)"
     },
     {
       "id": "gate-sga-g1",
@@ -738,7 +738,7 @@
       "due": "2026-10-30",
       "status": 100000001,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Casework fabricated (fail, Fabricator slipped two weeks; motifs in production.) · Lighting fixtures delivered (pass) · Environmental readings in range (pending) · Final design documentation delivered (pending)"
+      "criteriaNote": "Casework fabricated (fail, Fabricator slipped two weeks; motifs in production.) · Lighting fixtures delivered (pass) · Environmental readings in range (pending) · Floor plan and elevations at 1:50 (pass) · Case layouts with object numbers (pass) · Graphics and label schedule (pending) · Lighting design with lux levels for works on paper (pending) · Barrier-free design review (pending) · Casework delivered (pending)"
     },
     {
       "id": "gate-sga-g4",
@@ -749,7 +749,7 @@
       "due": "2027-01-20",
       "status": 100000000,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Works on paper installed (pending) · Light levels certified (pending)"
+      "criteriaNote": "Works on paper installed (pending) · Light levels certified (pending) · Works on paper hung (pending)"
     },
     {
       "id": "gate-vis-g1",
@@ -799,7 +799,7 @@
       "due": "2027-01-15",
       "status": 100000000,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Lighting & HVAC coordinated (pending) · Fit-out stage 1 reviewed (pending)"
+      "criteriaNote": "Lighting & HVAC coordinated (pending) · Fit-out stage 1 reviewed (pending) · Fit-out stage 1 (pending)"
     },
     {
       "id": "gate-vis-g3",
@@ -810,7 +810,7 @@
       "due": "2027-02-26",
       "status": 100000000,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Fit-out phase 1 complete (pending) · Visible storage cases loaded (pending) · Visitor route signed off (pending) · Final design documentation delivered (pending)"
+      "criteriaNote": "Fit-out phase 1 complete (pending) · Visible storage cases loaded (pending) · Visitor route signed off (pending) · Floor plan and elevations at 1:50 (pending) · Case layouts with object numbers (pending) · Graphics and label schedule (pending) · Barrier-free design review (pending)"
     },
     {
       "id": "gate-vis-g4",
@@ -821,7 +821,7 @@
       "due": "2027-05-28",
       "status": 100000000,
       "forum": "Exhibitions committee",
-      "criteriaNote": "Environmental plant commissioned (pending) · Object handling route signed off (pending)"
+      "criteriaNote": "Environmental plant commissioned (pending) · Object handling route signed off (pending) · Cases loaded (pending)"
     }
   ],
   "gateCriteria": [
@@ -960,12 +960,29 @@
       "status": 100000000
     },
     {
-      "id": "cr-408-g4-3",
-      "name": "Operations & maintenance manual",
+      "id": "ac-408-g4-3-1",
+      "name": "Maintenance schedule for every AV unit",
       "gateId": "gate-408-g4",
-      "sequence": 3,
+      "sequence": 4,
+      "status": 100000001,
+      "category": "Document"
+    },
+    {
+      "id": "ac-408-g4-3-2",
+      "name": "Spare parts list",
+      "gateId": "gate-408-g4",
+      "sequence": 5,
       "status": 100000002,
-      "evidence": "Draft with AV integrator; sections 3–4 outstanding."
+      "category": "Document",
+      "evidence": "Sections 3–4 outstanding."
+    },
+    {
+      "id": "ac-408-g4-3-3",
+      "name": "Supplier contacts and warranties",
+      "gateId": "gate-408-g4",
+      "sequence": 6,
+      "status": 100000001,
+      "category": "Document"
     },
     {
       "id": "cr-e214-g1-1",
@@ -1205,23 +1222,86 @@
       "status": 100000000
     },
     {
-      "id": "cr-sga-g3-4",
-      "name": "Final design documentation delivered",
+      "id": "ac-sga-g3-4-1",
+      "name": "Floor plan and elevations at 1:50",
       "gateId": "gate-sga-g3",
-      "sequence": 4,
-      "status": 100000000,
+      "sequence": 5,
+      "status": 100000001,
+      "category": "Document",
       "assignee": "Elena Ortiz",
-      "description": "The design package the fabricator and installers build from.",
-      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/Final-design-package.pdf"
+      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/SGA-floor-plan-and-elevations.pdf"
     },
     {
-      "id": "cr-vis-g3-4",
-      "name": "Final design documentation delivered",
-      "gateId": "gate-vis-g3",
-      "sequence": 4,
+      "id": "ac-sga-g3-4-2",
+      "name": "Case layouts with object numbers",
+      "gateId": "gate-sga-g3",
+      "sequence": 6,
+      "status": 100000001,
+      "category": "Document",
+      "assignee": "Elena Ortiz"
+    },
+    {
+      "id": "ac-sga-g3-4-3",
+      "name": "Graphics and label schedule",
+      "gateId": "gate-sga-g3",
+      "sequence": 7,
       "status": 100000000,
-      "assignee": "Tom Nakamura",
-      "description": "The design package the fabricator and installers build from."
+      "category": "Document",
+      "assignee": "Elena Ortiz"
+    },
+    {
+      "id": "ac-sga-g3-4-4",
+      "name": "Lighting design with lux levels for works on paper",
+      "gateId": "gate-sga-g3",
+      "sequence": 8,
+      "status": 100000000,
+      "category": "Document",
+      "assignee": "Elena Ortiz"
+    },
+    {
+      "id": "ac-sga-g3-4-5",
+      "name": "Barrier-free design review",
+      "gateId": "gate-sga-g3",
+      "sequence": 9,
+      "status": 100000000,
+      "category": "Document",
+      "assignee": "Elena Ortiz"
+    },
+    {
+      "id": "ac-vis-g3-4-1",
+      "name": "Floor plan and elevations at 1:50",
+      "gateId": "gate-vis-g3",
+      "sequence": 5,
+      "status": 100000000,
+      "category": "Document",
+      "assignee": "Tom Nakamura"
+    },
+    {
+      "id": "ac-vis-g3-4-2",
+      "name": "Case layouts with object numbers",
+      "gateId": "gate-vis-g3",
+      "sequence": 6,
+      "status": 100000000,
+      "category": "Document",
+      "assignee": "Tom Nakamura"
+    },
+    {
+      "id": "ac-vis-g3-4-3",
+      "name": "Graphics and label schedule",
+      "gateId": "gate-vis-g3",
+      "sequence": 7,
+      "status": 100000000,
+      "category": "Document",
+      "assignee": "Tom Nakamura"
+    },
+    {
+      "id": "ac-vis-g3-4-4",
+      "name": "Barrier-free design review",
+      "gateId": "gate-vis-g3",
+      "sequence": 8,
+      "status": 100000000,
+      "category": "Document",
+      "assignee": "Tom Nakamura"
     },
     {
       "id": "cr-vis-g4-1",
@@ -1236,96 +1316,117 @@
       "gateId": "gate-vis-g4",
       "sequence": 2,
       "status": 100000000
-    }
-  ],
-  "acceptanceCriteria": [
-    {
-      "id": "ac-sga-g3-4-1",
-      "name": "Floor plan and elevations at 1:50",
-      "requirementId": "cr-sga-g3-4",
-      "sequence": 1,
-      "status": 100000001,
-      "documentUrl": "https://example.sharepoint.com/sites/exhibitions/SGA/Design/SGA-floor-plan-and-elevations.pdf"
     },
     {
-      "id": "ac-sga-g3-4-2",
-      "name": "Case layouts with object numbers",
-      "requirementId": "cr-sga-g3-4",
-      "sequence": 2,
-      "status": 100000001
-    },
-    {
-      "id": "ac-sga-g3-4-3",
-      "name": "Graphics and label schedule",
-      "requirementId": "cr-sga-g3-4",
-      "sequence": 3,
-      "status": 100000000
-    },
-    {
-      "id": "ac-sga-g3-4-4",
-      "name": "Lighting design with lux levels for works on paper",
-      "requirementId": "cr-sga-g3-4",
+      "id": "ms-205-case",
+      "name": "Casework installed",
+      "gateId": "gate-205-g4",
       "sequence": 4,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2026-08-28",
+      "category": "Key date"
     },
     {
-      "id": "ac-sga-g3-4-5",
-      "name": "Barrier-free design review",
-      "requirementId": "cr-sga-g3-4",
+      "id": "ms-205-light",
+      "name": "Lighting focused",
+      "gateId": "gate-205-g4",
       "sequence": 5,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2026-09-25",
+      "category": "Key date"
     },
     {
-      "id": "ac-vis-g3-4-1",
-      "name": "Floor plan and elevations at 1:50",
-      "requirementId": "cr-vis-g3-4",
-      "sequence": 1,
-      "status": 100000000
+      "id": "ms-408-mock",
+      "name": "Mock-up signed off",
+      "gateId": "gate-408-g4",
+      "sequence": 7,
+      "status": 100000000,
+      "due": "2026-10-30",
+      "category": "Key date"
     },
     {
-      "id": "ac-vis-g3-4-2",
-      "name": "Case layouts with object numbers",
-      "requirementId": "cr-vis-g3-4",
-      "sequence": 2,
-      "status": 100000000
+      "id": "ms-408-av",
+      "name": "AV installed",
+      "gateId": "gate-408-g4",
+      "sequence": 8,
+      "status": 100000000,
+      "due": "2026-12-11",
+      "category": "Key date"
     },
     {
-      "id": "ac-vis-g3-4-3",
-      "name": "Graphics and label schedule",
-      "requirementId": "cr-vis-g3-4",
-      "sequence": 3,
-      "status": 100000000
+      "id": "ms-408-install",
+      "name": "Objects installed",
+      "gateId": "gate-408-g4",
+      "sequence": 9,
+      "status": 100000000,
+      "due": "2027-01-15",
+      "category": "Key date"
     },
     {
-      "id": "ac-vis-g3-4-4",
-      "name": "Barrier-free design review",
-      "requirementId": "cr-vis-g3-4",
+      "id": "ms-e214-plinth",
+      "name": "Plinths set",
+      "gateId": "gate-e214-g4",
       "sequence": 4,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2026-08-21",
+      "category": "Key date"
     },
     {
-      "id": "ac-408-g4-3-1",
-      "name": "Maintenance schedule for every AV unit",
-      "requirementId": "cr-408-g4-3",
-      "sequence": 1,
-      "status": 100000001
+      "id": "ms-e308-kiosk",
+      "name": "Kiosks installed",
+      "gateId": "gate-e308-g4",
+      "sequence": 4,
+      "status": 100000000,
+      "due": "2026-11-06",
+      "category": "Key date"
     },
     {
-      "id": "ac-408-g4-3-2",
-      "name": "Spare parts list",
-      "requirementId": "cr-408-g4-3",
-      "sequence": 2,
-      "status": 100000002,
-      "note": "Sections 3–4 outstanding."
+      "id": "ms-e308-soak",
+      "name": "Soak test done",
+      "gateId": "gate-e308-g4",
+      "sequence": 5,
+      "status": 100000000,
+      "due": "2026-11-27",
+      "category": "Key date"
     },
     {
-      "id": "ac-408-g4-3-3",
-      "name": "Supplier contacts and warranties",
-      "requirementId": "cr-408-g4-3",
+      "id": "ms-sga-case",
+      "name": "Casework delivered",
+      "gateId": "gate-sga-g3",
+      "sequence": 10,
+      "status": 100000000,
+      "due": "2026-10-16",
+      "category": "Key date"
+    },
+    {
+      "id": "ms-sga-hang",
+      "name": "Works on paper hung",
+      "gateId": "gate-sga-g4",
       "sequence": 3,
-      "status": 100000001
+      "status": 100000000,
+      "due": "2027-01-08",
+      "category": "Key date"
+    },
+    {
+      "id": "ms-vis-fit",
+      "name": "Fit-out stage 1",
+      "gateId": "gate-vis-g3b",
+      "sequence": 3,
+      "status": 100000000,
+      "due": "2026-12-18",
+      "category": "Key date"
+    },
+    {
+      "id": "ms-vis-cases",
+      "name": "Cases loaded",
+      "gateId": "gate-vis-g4",
+      "sequence": 3,
+      "status": 100000000,
+      "due": "2027-04-30",
+      "category": "Key date"
     }
   ],
+  "acceptanceCriteria": [],
   "gateDecisions": [
     {
       "id": "log-205-g1",
@@ -2164,92 +2265,7 @@
       "start": "2027-04-24"
     }
   ],
-  "milestones": [
-    {
-      "id": "ms-205-case",
-      "name": "Casework installed",
-      "phaseId": "ph-205-4",
-      "date": "2026-08-28",
-      "status": 100000003
-    },
-    {
-      "id": "ms-205-light",
-      "name": "Lighting focused",
-      "phaseId": "ph-205-4",
-      "date": "2026-09-25",
-      "status": 100000003
-    },
-    {
-      "id": "ms-408-mock",
-      "name": "Mock-up signed off",
-      "phaseId": "ph-408-4",
-      "date": "2026-10-30",
-      "status": 100000003
-    },
-    {
-      "id": "ms-408-av",
-      "name": "AV installed",
-      "phaseId": "ph-408-4",
-      "date": "2026-12-11",
-      "status": 100000000
-    },
-    {
-      "id": "ms-408-install",
-      "name": "Objects installed",
-      "phaseId": "ph-408-4",
-      "date": "2027-01-15",
-      "status": 100000000
-    },
-    {
-      "id": "ms-e214-plinth",
-      "name": "Plinths set",
-      "phaseId": "ph-e214-4",
-      "date": "2026-08-21",
-      "status": 100000003
-    },
-    {
-      "id": "ms-e308-kiosk",
-      "name": "Kiosks installed",
-      "phaseId": "ph-e308-4",
-      "date": "2026-11-06",
-      "status": 100000003
-    },
-    {
-      "id": "ms-e308-soak",
-      "name": "Soak test done",
-      "phaseId": "ph-e308-4",
-      "date": "2026-11-27",
-      "status": 100000000
-    },
-    {
-      "id": "ms-sga-case",
-      "name": "Casework delivered",
-      "phaseId": "ph-sga-3",
-      "date": "2026-10-16",
-      "status": 100000000
-    },
-    {
-      "id": "ms-sga-hang",
-      "name": "Works on paper hung",
-      "phaseId": "ph-sga-4",
-      "date": "2027-01-08",
-      "status": 100000000
-    },
-    {
-      "id": "ms-vis-fit",
-      "name": "Fit-out stage 1",
-      "phaseId": "ph-vis-3b",
-      "date": "2026-12-18",
-      "status": 100000000
-    },
-    {
-      "id": "ms-vis-cases",
-      "name": "Cases loaded",
-      "phaseId": "ph-vis-4",
-      "date": "2027-04-30",
-      "status": 100000000
-    }
-  ],
+  "milestones": [],
   "projectMembers": [
     {
       "id": "pm-408-priya",

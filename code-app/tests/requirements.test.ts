@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus } from "../src/domain/choices.ts";
 import {
-  addCheck, checkCriterion, checksOf, markRequirement, moveCheck, readRequirementSpec, removeCheck, renameCheck, reopenRequirement, requirementActions,
+  addCheck, checkCriterion, markRequirement, moveCheck, readRequirementSpec, removeCheck, renameCheck, reopenRequirement, requirementActions,
   requirementLine, requirementProgress, requirementRecords, setCheckLink, setRequirementLink, statusFromChecks, statusOf, waiveRequirement
 } from "../src/domain/requirements.ts";
 import { removeCriterion, removePhase } from "../src/domain/setup.ts";
@@ -175,22 +175,27 @@ test("plans and templates: specs read tolerantly and create requirements with th
 });
 
 test("deleting a requirement, phase or project takes its checklist with it, children first", () => {
-  const r = data.gateCriteria.find((c) => c.id === "cr-vis-g3-4")!;
+  const r = data.gateCriteria.find((c) => c.gateId === "gate-vis-g3")!;
   const g = data.gates.find((x) => x.id === r.gateId)!;
-  const checks = checksOf(r, data.acceptanceCriteria);
-  assert.equal(checks.length, 4);
-  const rm = must(removeCriterion(g, r, data.acceptanceCriteria)).removes!;
+  const checks = [
+    { id: "ac-1", name: "Item 1", requirementId: r.id, sequence: 1, status: CheckStatus.Open },
+    { id: "ac-2", name: "Item 2", requirementId: r.id, sequence: 2, status: CheckStatus.Met }
+  ];
+  const withChecks = { ...data, acceptanceCriteria: checks };
+  const rm = must(removeCriterion(g, r, checks)).removes!;
   assert.deepEqual(rm.map((x) => x.id), [...checks.map((c) => c.id), r.id]);
   // As if the phase hadn't started (only an unstarted phase can be removed).
   const phase = { ...data.phases.find((p) => p.id === g.phaseId)!, status: undefined };
-  const ph = must(removePhase(phase, data)).removes!;
+  const ph = must(removePhase(phase, withChecks)).removes!;
   assert.ok(checks.every((c) => ph.some((x) => x.id === c.id)));
   assert.ok(ph.findIndex((x) => x.id === checks[0].id) < ph.findIndex((x) => x.id === r.id));
 });
 
 test("access: a checklist item belongs to its requirement's project", () => {
-  const c = data.acceptanceCriteria.find((x) => x.requirementId === "cr-sga-g3-4")!;
-  const t = projectsTouched(data, { patches: [{ collection: "acceptanceCriteria", id: c.id, set: {}, prev: {} }], creates: [] });
+  const r = data.gateCriteria.find((c) => c.gateId === "gate-sga-g3")!;
+  const c = { id: "ac-sga-1", name: "Sub-item", requirementId: r.id, sequence: 1, status: CheckStatus.Open };
+  const withCheck = { ...data, acceptanceCriteria: [c] };
+  const t = projectsTouched(withCheck, { patches: [{ collection: "acceptanceCriteria", id: c.id, set: {}, prev: {} }], creates: [] });
   assert.deepEqual([...t.projects], ["prj-sga"]);
   assert.equal(t.other, false);
 });

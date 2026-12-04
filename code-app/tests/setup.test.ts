@@ -388,13 +388,14 @@ test("milestones: dated inside their phase (up to its gate), toggled done, remov
   assert.equal(saveMilestone(undefined, ph, gate, { name: "x", date: "2026-10-30" }, newId).ok, false, "before the phase starts");
   assert.equal(saveMilestone(undefined, ph, gate, { name: "x", date: "2027-01-21" }, newId).ok, false, "after its gate");
   assert.equal(saveMilestone(undefined, ph, gate, { name: "  ", date: "2027-01-05" }, newId).ok, false, "needs a name");
-  const m = data.milestones.find((x) => x.id === "ms-sga-hang")!;
+  const m = { id: "ms-sga-hang", name: "Artworks hung", phaseId: ph.id, date: "2027-01-05", status: RecordStatus.NotStarted };
   const done = setMilestoneDone(m, true) as Changes;
   assert.equal(done.patches[0].set.status, RecordStatus.Complete);
   assert.ok(isMilestoneDone({ status: RecordStatus.Complete }));
   assert.deepEqual((removeMilestone(m) as Changes).removes, [{ collection: "milestones", id: m.id }]);
   const plan = data.phases.find((p) => p.id === "ph-vis-4")!;
-  const out = removePhase(plan, data) as Changes;
+  const withMs = { ...data, milestones: [{ id: "ms-vis-cases", name: "Cases", phaseId: plan.id, date: "2027-04-01", status: RecordStatus.NotStarted }] };
+  const out = removePhase(plan, withMs) as Changes;
   assert.ok(out.removes!.some((r) => r.collection === "milestones" && r.id === "ms-vis-cases"), "removing a phase removes its milestones");
 });
 

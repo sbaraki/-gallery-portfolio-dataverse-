@@ -104,10 +104,11 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
     const p = requirementProgress(checksOf(r, data.acceptanceCriteria));
     const linkReady = hasReferenceLink(r);
+    const due = r.due ?? g.due;
     out.push({
       key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
-      due: g.due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(g.due, state), gateId: g.id,
-      progress: p.total ? `Checklist ${p.done} of ${p.total}` : undefined, target: { type: "gate", id: g.id }
+      due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(due, state), gateId: g.id,
+      progress: p.total ? `Checklist ${p.done} of ${p.total}` : r.category, target: { type: "gate", id: g.id }
     });
   }
 
