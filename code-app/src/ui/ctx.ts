@@ -75,3 +75,15 @@ export function formatSaveError(s: SaveState): { intent: "error" | "warning"; te
   const trimmed = s.message.replace(/\.+$/, "");
   return { intent: "error", text: `${trimmed}. The change was undone.` };
 }
+
+const CUSTOMIZER_EMAIL = "spencer.baraki@gov.ab.ca";
+const CUSTOMIZER_NAME = "spencer baraki";
+
+/** True only for the app maker/customizer (gates Configuration settings and View as member preview). */
+export function isCustomizer(who: Pick<Ctx, "user" | "me" | "users">): boolean {
+  const meEmail = who.me?.id ? who.users.find((u) => u.id === who.me?.id)?.email : undefined;
+  return [who.user, who.me?.name, meEmail].some((v) => {
+    const s = v?.trim().toLowerCase();
+    return s === CUSTOMIZER_EMAIL || s === CUSTOMIZER_NAME;
+  });
+}

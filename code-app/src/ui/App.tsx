@@ -10,7 +10,7 @@ import type { Source } from "../data/sources.ts";
 import { todayISO } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
-import { saveText, type ApplyOptions, type ChartSpotType, type Ctx, type Need, type Role } from "./ctx.ts";
+import { isCustomizer, saveText, type ApplyOptions, type ChartSpotType, type Ctx, type Need, type Role } from "./ctx.ts";
 import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
@@ -47,17 +47,18 @@ export function App({ source }: { source: Source }) {
   const go = useCallback((r: Route) => { routed.current = true; goRoute(r); }, [goRoute]);
   const [filter, setFilter] = useSharedFilter(store.data, route);
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
-  // security roles; it is never the boundary itself. Admins can also toggle "View as member" to preview member UX.
+  // security roles; it is never the boundary itself. The maker/customizer can toggle "View as member" to preview member UX.
   const [actualRole, setActualRole] = useState<Role>("member");
   const [previewMember, setPreviewMember] = useState(false);
   const [sampleRole, setSampleRole] = useState<Role>();
-  const role: Role = source.kind === "sample"
-    ? (sampleRole ?? actualRole)
-    : (actualRole === "admin" && !previewMember ? "admin" : "member");
   const [accessLoaded, setAccessLoaded] = useState(false);
   const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
   const [users, setUsers] = useState<User[]>([]);
+  const customizer = actualRole === "admin" && isCustomizer({ user, me, users });
+  const role: Role = source.kind === "sample"
+    ? (sampleRole ?? actualRole)
+    : (actualRole === "admin" && !(customizer && previewMember) ? "admin" : "member");
   /* The same build runs in DEV and PROD: DEV says so in the header, so test work is never mistaken for the real thing. */
   const [isDev, setIsDev] = useState(false);
   useEffect(() => {
@@ -324,7 +325,7 @@ export function App({ source }: { source: Source }) {
               {role === "admin" ? "Admin" : "Member"}<span className="gp-hide-xs">&nbsp;view</span>
             </ToggleButton>
           </>
-        ) : actualRole === "admin" ? (
+        ) : customizer ? (
           <Tooltip content={previewMember ? "Return to Admin view" : "Preview how a Member sees the app"} relationship="description">
             <ToggleButton size="small" appearance="subtle" className="gp-preview-toggle"
               icon={<Eye16Regular />} checked={previewMember}
@@ -332,6 +333,8 @@ export function App({ source }: { source: Source }) {
               {previewMember ? "Member view" : "View as member"}
             </ToggleButton>
           </Tooltip>
+        ) : actualRole === "admin" ? (
+          <Badge appearance="tint" color="brand" title={user}>Admin</Badge>
         ) : null}
         {store.data && (
           <span className="gp-sr-only" role="status" aria-live="polite">

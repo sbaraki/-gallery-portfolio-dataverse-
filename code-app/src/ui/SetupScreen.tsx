@@ -19,7 +19,7 @@ import { FindBox, formatSyncTime, keyDateClass, money, rowActivate, SaveErrorBar
 import { shortName } from "./DecisionsStrip.tsx";
 import { downloadBytes } from "./files.ts";
 import { LiveAddRow, LiveEditActions, LiveNoteRow, LiveRowActions, useLiveGrid } from "./LiveGrid.tsx";
-import type { Ctx } from "./ctx.ts";
+import { isCustomizer, type Ctx } from "./ctx.ts";
 import { ConfirmDialog, LocationForm, RenameTemplateDialog } from "./setupForms.tsx";
 import { describeTemplate, readTemplate, removeTemplate } from "../domain/templates.ts";
 import { SpendingSettings } from "./SpendingSettings.tsx";
@@ -30,16 +30,6 @@ const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week
 
 type SettingsTab = "places" | "keydates" | "templates" | "archive" | "system";
 type Confirm = { title: string; body?: string; action: string; run(): void };
-
-const CUSTOMIZER_EMAIL = "spencer.baraki@gov.ab.ca";
-const CUSTOMIZER_NAME = "spencer baraki";
-function isCustomizer(ctx: Pick<Ctx, "user" | "me" | "users">): boolean {
-  const meEmail = ctx.me?.id ? ctx.users.find((u) => u.id === ctx.me?.id)?.email : undefined;
-  return [ctx.user, ctx.me?.name, meEmail].some((v) => {
-    const s = v?.trim().toLowerCase();
-    return s === CUSTOMIZER_EMAIL || s === CUSTOMIZER_NAME;
-  });
-}
 
 export function SetupScreen({ ctx }: { ctx: Ctx }) {
   const { data, today } = ctx;
