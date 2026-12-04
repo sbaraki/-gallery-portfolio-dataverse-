@@ -39,8 +39,6 @@ function useFocusOn(get: () => HTMLElement | null | undefined, key: unknown) {
   }, [key]);
 }
 
-export type ModalSize = "small" | "medium" | "large" | "full";
-
 /** "Discard what you typed?" — the one question any leaving-with-typing asks, whatever shell carries the typing. */
 export function DiscardDialog({ onDiscard, onKeep }: { onDiscard(): void; onKeep(): void }) {
   return (
@@ -165,7 +163,6 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
   );
 }
 
-export type DrawerKind = "gate" | "phase" | "gallery" | "request" | "raid" | "project";
 export type DrawerSize = "compact" | "project";
 
 const COMPACT_WIDTH_KEY = "gp.inspectorRailWidth";

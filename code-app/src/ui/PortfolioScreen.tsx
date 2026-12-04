@@ -271,9 +271,14 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                               <span className="gp-cell-main gp-proj-cellname">
                                 <span>{pr.name}</span>
                                 {v.counts.alerts > 0 && (
-                                  <span className="gp-pill is-bad gp-proj-alertpill">
+                                  <button
+                                    type="button"
+                                    className="gp-pill is-bad gp-pill-btn gp-proj-alertpill"
+                                    title={`Open ${pr.name} project log`}
+                                    onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "raid"); }}
+                                  >
                                     {v.counts.alerts} {v.counts.alerts === 1 ? "alert" : "alerts"}
-                                  </span>
+                                  </button>
                                 )}
                                 <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
                               </span>

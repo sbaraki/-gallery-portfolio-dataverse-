@@ -276,7 +276,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           crumb={crumb}
           className="is-project is-drilled"
           accent={site?.color}
-          onClose={onClose}
+          onClose={() => guardNav(onClose)}
           onEscape={onBackToProject ? () => guardNav(onBackToProject) : undefined}
           recordKey={`project:${project.id}:inspect:${sub.type}:${sub.id}`}
           actions={actions}
@@ -368,7 +368,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         tabs={projectTabs}
         className="is-project"
         accent={site?.color}
-        onClose={onClose}
+        onClose={() => guardNav(onClose)}
         recordKey={`project:${project.id}:${activeTab}`}
         actions={actions}
         foot={foot}
@@ -471,7 +471,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       title={info.title}
       subtitle={info.subtitle ?? (activeSub.type === "gallery" ? place.where : undefined)}
       crumb={crumb}
-      onClose={onClose}
+      onClose={() => guardNav(onClose)}
       recordKey={`${activeSub.type}:${activeSub.id}`}
       actions={actions}
       foot={foot}

@@ -1615,7 +1615,6 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-roadmap-shell .gp-work { padding: 10px 16px 12px; gap: 8px; }
 .gp-roadmap-shell .gp-card { padding: 9px 12px; gap: 4px; }
 
-.gp-project-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 320px; }
 .gp-col-xs { width: 76px; }
 .gp-gate-cell-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .gp-expand-slot { display: inline-flex; align-items: center; justify-content: center; width: 18px; flex: none; color: var(--gp-muted); }
