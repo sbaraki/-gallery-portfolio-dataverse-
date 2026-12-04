@@ -496,9 +496,16 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 and keyboard nudge ride the same element without disturbing it. */}
             <div className={"gp-run" + (closed ? "" : " is-open") + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x1, width: Math.max(4, x2 - x1) }}
               tabIndex={0}
-              role={api ? "button" : "img"}
+              role="button"
               aria-label={barText}
-              onKeyDown={api ? (e) => {
+              onClick={() => onSelect({ type: "project", id: project.id })}
+              onKeyDown={(e) => {
+                if ((e.key === "Enter" || e.key === " ") && !e.altKey && !e.ctrlKey && !e.metaKey) {
+                  e.preventDefault();
+                  onSelect({ type: "project", id: project.id });
+                  return;
+                }
+                if (!api) return;
                 const step = timelineKeyStep(e);
                 if (!step) return;
                 e.preventDefault();
@@ -512,7 +519,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                   api.edit.run(row.programme, nextOpen, project.closing);
                   api.announce(`${project.name} opens ${fmtDay(nextOpen)}`);
                 }
-              } : undefined}
+              }}
               onPointerDown={api ? (e) => api.begin(e, runSpec("move")) : undefined}>
               <span title={barText} style={gap.days > 0 ? { marginLeft: Math.max(0, gx2 - x1 + 4) } : undefined}>{barText}</span>
               {api && closed && <Grips api={api} spec={runSpec} />}

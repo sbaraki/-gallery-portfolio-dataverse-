@@ -12,7 +12,7 @@ import { CommentCountBadge } from "./CommentThread.tsx";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
   isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, spentOf, stageOf, STAGE_LABEL,
-  type ProjectView
+  type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance } from "../domain/stageGate.ts";
 import { filterPortfolio, galleryCollisions } from "../domain/roadmap.ts";
@@ -134,11 +134,23 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
+  const [raidFilter, setRaidFilter] = useState<RaidFilter>("open");
+  const [raidSearch, setRaidSearch] = useState("");
+  const [spendFilter, setSpendFilter] = useState<SpendFilter>("all");
+  const [spendSearch, setSpendSearch] = useState("");
+  const [spendYear, setSpendYear] = useState<number>();
+  const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setRaidEdit(undefined);
     setExpEdit(undefined);
     setLineEdit(undefined);
+    setRaidFilter("open");
+    setRaidSearch("");
+    setSpendFilter("all");
+    setSpendSearch("");
+    setSpendYear(undefined);
+    setSpendExpanded(new Set());
   }, [project.id]);
 
   return (
@@ -150,8 +162,15 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
         {(tab === "raid" || tab === "spending" || tab === "team") && (
           <h2 className="gp-sr-only">{tab === "raid" ? "Project log" : tab === "spending" ? "Spending" : "Team"}</h2>
         )}
-        {tab === "raid" && <RaidTab ctx={ctx} view={view} onNew={() => setRaidEdit("new")} spot={item} />}
-        {tab === "spending" && <SpendingTab ctx={ctx} view={view} item={item} onEdit={setExpEdit} onLog={setLineEdit} />}
+        {tab === "raid" && (
+          <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
+            search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
+        )}
+        {tab === "spending" && (
+          <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
+            search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
+            expanded={spendExpanded} onExpanded={setSpendExpanded} onEdit={setExpEdit} onLog={setLineEdit} />
+        )}
         {tab === "team" && <TeamTab ctx={ctx} project={project} />}
       </div>
 
@@ -537,15 +556,16 @@ function gateStatus(pl: PhasePlan, today: string, programme: Programme): string 
 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
 
-function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNew(): void; /** A RAID item to land on (a link from elsewhere). */ spot?: string }) {
+function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }: {
+  ctx: Ctx; view: ProjectView; filter: RaidFilter; onFilter(f: RaidFilter): void;
+  search: string; onSearch(s: string): void; onNew(): void; /** A RAID item to land on (a link from elsewhere). */ spot?: string;
+}) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
   const isAdmin = ctx.can("admin");
   const [removing, setRemoving] = useState<RaidItem>();
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
-  const [filter, setFilter] = useState<RaidFilter>("open");
-  const [search, setSearch] = useState("");
   const rows = useMemo(() => view.raid
     .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r))
     .filter((r) => matchesSearch(search, [r.name, r.details, r.assignee, RAID_TYPE_LABEL[r.type ?? 100000000]])),
@@ -566,8 +586,8 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
       return () => clearTimeout(t);
     }
     if (rows.some((r) => r.id === spot)) onShowAll();
-    else if (view.raid.some((r) => r.id === spot)) setFilter("all");
-  }, [spot, shown, rows, view.raid]);
+    else if (view.raid.some((r) => r.id === spot)) onFilter("all");
+  }, [spot, shown, rows, view.raid, onFilter]);
   useEffect(() => {
     if (!spotted) return;
     const i = shown.findIndex((r) => r.id === spotted);
@@ -581,21 +601,21 @@ function RaidTab({ ctx, view, onNew, spot }: { ctx: Ctx; view: ProjectView; onNe
     <section className="gp-sb-section">
       <div className="gp-tabletools gp-sb-tools">
         <div className="gp-seg" role="group" aria-label="Filter log items">
-          <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => setFilter("open")}>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => onFilter("open")}>
             Open <span className="gp-count">{view.counts.open}</span>
           </button>
-          <button type="button" className="gp-seg-btn" aria-pressed={filter === "alerts"} onClick={() => setFilter("alerts")}>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "alerts"} onClick={() => onFilter("alerts")}>
             Alerts <span className="gp-count">{view.counts.alerts}</span>
           </button>
-          <button type="button" className="gp-seg-btn" aria-pressed={filter === "closed"} onClick={() => setFilter("closed")}>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "closed"} onClick={() => onFilter("closed")}>
             Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
           </button>
-          <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => onFilter("all")}>
             All
           </button>
         </div>
         <span className="gp-spacer" />
-        {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={setSearch} />}
+        {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={onSearch} />}
         {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
 

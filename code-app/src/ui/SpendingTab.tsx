@@ -3,7 +3,7 @@
 import {
   Button, Dropdown, Option, Tooltip
 } from "@fluentui/react-components";
-import { Add16Regular, ArrowDownload16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add16Regular, ArrowDownload16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { commentCounts } from "../domain/comments.ts";
@@ -58,18 +58,36 @@ export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
   );
 }
 
-export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
-  ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string; onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
+export function SpendingTab({
+  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, expanded: propExpanded, onExpanded, onEdit, onLog
+}: {
+  ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string;
+  filter?: SpendFilter; onFilter?(f: SpendFilter): void;
+  search?: string; onSearch?(s: string): void;
+  year?: number; onYear?(y: number | undefined): void;
+  expanded?: Set<string>; onExpanded?(next: Set<string>): void;
+  onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
 }) {
   const b = view.budget;
   // Costs carry a fiscal year: once a project spans more than one, the list can show one year at a time.
   const years = requestYears(view.expenses, ctx.today);
-  const [year, setYear] = useState<number>();
+  const [localYear, setLocalYear] = useState<number>();
+  const year = onYear ? propYear : localYear;
+  const setYear = onYear ?? setLocalYear;
   const expenses = year === undefined ? view.expenses : view.expenses.filter((e) => requestYear(e, ctx.today) === year);
   const counts = spendCounts(expenses);
-  const [filter, setFilter] = useState<SpendFilter>("all");
-  const [search, setSearch] = useState("");
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [localFilter, setLocalFilter] = useState<SpendFilter>("all");
+  const filter = onFilter ? (propFilter ?? "all") : localFilter;
+  const setFilter = onFilter ?? setLocalFilter;
+  const [localSearch, setLocalSearch] = useState("");
+  const search = onSearch ? (propSearch ?? "") : localSearch;
+  const setSearch = onSearch ?? setLocalSearch;
+  const [localExpanded, setLocalExpanded] = useState<Set<string>>(() => new Set());
+  const expanded = onExpanded ? (propExpanded ?? localExpanded) : localExpanded;
+  const setExpanded = (updater: Set<string> | ((prev: Set<string>) => Set<string>)) => {
+    const next = typeof updater === "function" ? updater(expanded) : updater;
+    (onExpanded ?? setLocalExpanded)(next);
+  };
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -91,6 +109,12 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
+
+  const expandableIds = useMemo(
+    () => shown.filter((e) => stageOf(e) === "approved" || requestLines(e, ctx.data.expenseLines).lines.length > 0).map((e) => e.id),
+    [shown, ctx.data.expenseLines]
+  );
+  const allExpanded = expandableIds.length > 0 && expandableIds.every((id) => expanded.has(id));
 
   const toggleExpand = (id: string) => setExpanded((prev) => {
     const next = new Set(prev);
@@ -144,6 +168,15 @@ export function SpendingTab({ ctx, view, item, onEdit, onLog }: {
           )}
           {view.expenses.length > SEARCH_FROM && (
             <FindBox label="Find a request" value={search} onChange={setSearch} />
+          )}
+          {expandableIds.length > 1 && (
+            <Tooltip content={allExpanded ? "Collapse all expenses" : "Expand all expenses"} relationship="label">
+              <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
+                aria-label={allExpanded ? "Collapse all expenses" : "Expand all expenses"}
+                onClick={() => setExpanded(allExpanded ? new Set() : new Set(expandableIds))}>
+                {allExpanded ? "Collapse" : "Expand all"}
+              </Button>
+            </Tooltip>
           )}
           {rows.length > 0 && (
             <Tooltip content="Export CSV" relationship="label">

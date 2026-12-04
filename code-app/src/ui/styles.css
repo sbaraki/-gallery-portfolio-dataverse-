@@ -945,7 +945,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   padding-block: 5px;
 }
 .gp-explog-row.is-editing > td:first-child {
-  box-shadow: inset 3px 0 0 var(--gp-brand); font-weight: 500;
+  font-weight: 500;
 }
 .gp-explog-row.is-editing .gp-lg-actions .fui-Button:disabled {
   background: var(--gp-surface); border-color: var(--gp-line); color: var(--gp-muted);
@@ -1227,7 +1227,7 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
 .gp-mslabel-who { color: var(--gp-text2); font-weight: 500; }
 .gp-row-project.is-gal-group-start > .gp-cell,
-.gp-row-project.is-gal-group-cont > .gp-cell { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--gp-brand) 45%, transparent); }
+.gp-row-project.is-gal-group-cont > .gp-cell { background: color-mix(in srgb, var(--gp-brand) 4%, var(--gp-surface)); }
 .gp-row-project.is-gal-group-cont { border-top-style: dashed; }
 
 /* Settings: a template's phases open on demand. */
