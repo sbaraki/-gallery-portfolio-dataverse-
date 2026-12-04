@@ -773,7 +773,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
         </div>
         <span className="gp-spacer" />
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={onSearch} />}
-        {canEdit && <Button appearance="subtle" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
+        {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
 
       {canEdit && (

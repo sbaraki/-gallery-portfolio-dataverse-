@@ -3,7 +3,7 @@
 import {
   Button, Dropdown, Option, Tooltip
 } from "@fluentui/react-components";
-import { Add16Regular, ArrowDownload16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add16Regular, ArrowDownload16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -17,7 +17,6 @@ import { isStale, recallDraft, requestRef, waitingDays } from "../domain/emailAp
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import { approvalFileExt, eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, copyEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { RequestMenu } from "./RequestMenu.tsx";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -97,16 +96,12 @@ export function SpendingTab({
       ctx.open({ type: "request", id: item });
     }
   }, [item, view.expenses, ctx]);
-  const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
-  const isAdmin = ctx.can("admin");
   const isMember = ctx.can("member", view.project.id);
   const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
   const [showAll, onShowAll] = useShowAll(filter, search, year);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
-
-  const start = (e: Expense, kind: "draft" | "approve" | "return") => setDeciding({ expense: e, kind });
 
   return (
     <div className="gp-sb-spend">
@@ -169,7 +164,6 @@ export function SpendingTab({
             {shown.map((e) => {
               const st = stageOf(e);
               const { spent, over } = spentOf(e, ctx.data.expenseLines);
-              const act = isAdmin ? approvalActions(e).find((a) => a.key === "draft" || a.key === "approve") : undefined;
               const stale = st === "witheo" && isStale(e, ctx.today);
               const n = requestLines(e, ctx.data.expenseLines).lines.length;
               const onRowClick = () => ctx.open({ type: "request", id: e.id });
@@ -195,6 +189,7 @@ export function SpendingTab({
                               <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={`Waiting ${waitingDays(e, ctx.today)} days`} />
                             </Tooltip>
                           )}
+                          <ChevronRight16Regular className="gp-sb-chev" aria-hidden="true" />
                         </span>
                       </div>
                       <div className="gp-sb-bottom">
@@ -207,11 +202,6 @@ export function SpendingTab({
                           ) : (
                             <span className={"gp-spend-stat is-" + st}>{STAGE_LABEL[st]}</span>
                           )}
-                          {act && (
-                            <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
-                          )}
-                          <RequestMenu ctx={ctx} view={view} e={e} onOpen={() => ctx.open({ type: "request", id: e.id })}
-                            onReturn={approvalActions(e).some((a) => a.key === "return") ? () => start(e, "return") : undefined} />
                         </span>
                       </div>
                     </div>
@@ -225,7 +215,6 @@ export function SpendingTab({
         )}
         <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
-      {deciding && <DecisionDialogs ctx={ctx} view={view} d={deciding} budget={b} onClose={() => setDeciding(undefined)} />}
       {removingLine && (
         <ConfirmDialog title={`Delete ${removingLine.name}?`} action="Delete expense" body="Can't be undone."
           onCancel={() => setRemovingLine(undefined)}

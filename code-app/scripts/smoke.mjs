@@ -98,9 +98,13 @@ async function main() {
       await sidebar.getByRole("list", { name: "Project phases" }).waitFor({ state: "visible", timeout: 10000 });
     }
 
-    // Spending tab (EO approve never blocks on attachment)
+    // Spending tab (open pending request in centered modal; EO approve never blocks on attachment)
     await sidebar.getByRole("tab", { name: /^Spending/ }).click();
-    const approveBtn = sidebar.getByRole("button", { name: "Approve", exact: true }).first();
+    const pendingRow = sidebar.locator(".gp-sb-spend-row.is-witheo .gp-sb-rowbtn").first();
+    await pendingRow.waitFor({ state: "visible", timeout: 5000 });
+    await pendingRow.click();
+    const reqModal = page.getByRole("dialog").last();
+    const approveBtn = reqModal.getByRole("button", { name: "Approve", exact: true }).first();
     await approveBtn.waitFor({ state: "visible", timeout: 5000 });
     await approveBtn.click();
     const dlg = page.getByRole("dialog").last();
@@ -109,6 +113,8 @@ async function main() {
     check(!(await confirmApprove.isDisabled()), "Approve EO dialog does not block on file attachment");
     await dlg.getByRole("button", { name: "Cancel" }).click();
     await confirmApprove.waitFor({ state: "hidden", timeout: 5000 });
+    await reqModal.getByRole("button", { name: "Close" }).click();
+    await reqModal.waitFor({ state: "hidden", timeout: 5000 });
 
     // Log tab (Team lives in Portfolio only)
     await sidebar.getByRole("tab", { name: /^Log/ }).click();
