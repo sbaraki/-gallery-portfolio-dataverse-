@@ -1,7 +1,7 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
 import { Button, Checkbox, Dropdown, Input, Link, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronRight16Regular, Delete16Regular, LockClosed12Regular } from "@fluentui/react-icons";
+import { Add16Regular, ChevronRight16Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
@@ -10,7 +10,7 @@ import {
 import { tempId } from "../data/store.ts";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
-  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, saveRaid, spentOf, stageOf, STAGE_LABEL,
+  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf, stageOf, STAGE_LABEL,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
@@ -33,7 +33,7 @@ import { PlanTab, runner } from "./PlanTab.tsx";
 import { myName, RefLink } from "./Requirements.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { phaseHue } from "./Timeline.tsx";
-import { ConfirmDialog, ProjectDetailsForm } from "./setupForms.tsx";
+import { ProjectDetailsForm } from "./setupForms.tsx";
 
 /** Ordered project list for stepping across projects inside the Project Sidebar without returning to Roadmap. */
 export function useOrderedProjects(ctx: Ctx, id: string) {
@@ -706,8 +706,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
 }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
-  const isAdmin = ctx.can("admin");
-  const [removing, setRemoving] = useState<RaidItem>();
   const [quickTitle, setQuickTitle] = useState("");
   const [quickType, setQuickType] = useState<number>(RaidType.Risk);
   const quickAdd = () => {
@@ -793,55 +791,34 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
       )}
 
       {shown.length > 0 ? (
-        <ul className="gp-sb-list" aria-label="Project log">
+        <ul className="gp-sb-list gp-log-list" aria-label="Project log">
           {shown.map((r, i) => {
             const open = isOpenRaid(r);
             const alert = isRaidAlert(r, today);
             const overdue = isOverdueRaid(r, today);
             const openDetail = () => ctx.open({ type: "raid", id: r.id });
-            const label = `${RAID_TYPE_LABEL[r.type ?? 100000000]}: ${r.name}${alert ? ", alert" : ""}`;
+            const typeName = RAID_TYPE_LABEL[r.type ?? 100000000];
+            const kindTone = r.type === RaidType.Risk || r.type === RaidType.Issue ? "is-bad"
+              : r.type === RaidType.Action ? "is-warn" : "";
+            const label = `${typeName}: ${r.name}${alert ? ", alert" : ""}`;
+            const metaParts = [
+              r.assignee || "Unassigned",
+              r.priority === Priority.High ? "High priority" : undefined,
+              !open ? RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed] : undefined
+            ].filter(Boolean);
             return (
               <li
                 key={r.id}
-                className={"gp-sb-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
+                className={"gp-sb-row gp-log-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
                   + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
               >
-                <div className="gp-sb-main">
-                  <div className="gp-sb-top">
-                    <span className="gp-log-kind">
-                      {RAID_TYPE_LABEL[r.type ?? 100000000]}
-                    </span>
-                    <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
-                      <span className="gp-sb-title">
-                        {r.name}
-                      </span>
-                    </button>
-                    <span className="gp-sb-end">
-                      {r.due ? (
-                        <span className={overdue ? "gp-cell-bad gp-small" : "gp-muted gp-small"}>
-                          {overdue ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true)}
-                        </span>
-                      ) : null}
-                      {r.priority === Priority.High && <span className="gp-cell-bad gp-small">High</span>}
-                      {isAdmin && (
-                        <span className="gp-sb-hoveracts">
-                          <Tooltip content={`Delete ${r.name}`} relationship="label">
-                            <Button size="small" appearance="subtle" icon={<Delete16Regular />}
-                              aria-label={`Delete ${r.name}`} onClick={() => setRemoving(r)} />
-                          </Tooltip>
-                        </span>
-                      )}
-                      <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-                    </span>
-                  </div>
-                  <div className="gp-sb-meta">
-                    <span>{r.assignee || "Unassigned"}</span>
-                    {!open && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>
-                      </>
-                    )}
+                <span className={"gp-attn-kind gp-log-kind " + kindTone}>{typeName}</span>
+                <div className="gp-log-body">
+                  <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
+                    <span className="gp-sb-title">{r.name}</span>
+                  </button>
+                  <div className="gp-log-meta">
+                    <span className={r.priority === Priority.High && open ? "gp-log-meta-hi" : undefined}>{metaParts.join(" · ")}</span>
                     {r.details && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -850,6 +827,14 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     )}
                   </div>
                 </div>
+                <span className="gp-log-end">
+                  {r.due ? (
+                    <span className={(overdue ? "gp-cell-bad " : "gp-muted ") + "gp-small gp-num"}>
+                      {overdue ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true)}
+                    </span>
+                  ) : null}
+                  <ChevronRight16Regular className="gp-sb-chev" aria-hidden="true" />
+                </span>
               </li>
             );
           })}
@@ -858,20 +843,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
         <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No alerts." : "Nothing here."}</p>
       )}
       <ShowAll more={more} total={rows.length} onShow={onShowAll} />
-
-      {removing && (
-        <ConfirmDialog
-          title={`Delete ${removing.name}?`}
-          action="Delete item"
-          body="Can't be undone."
-          onCancel={() => setRemoving(undefined)}
-          onConfirm={() => {
-            const target = removing;
-            setRemoving(undefined);
-            ctx.apply("Log item deleted", removeRaid(target, ctx.data.comments), "admin");
-          }}
-        />
-      )}
     </section>
   );
 }
