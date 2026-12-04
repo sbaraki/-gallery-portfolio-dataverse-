@@ -2397,6 +2397,26 @@ button.gp-kpi:hover .gp-kpi-go { transform: translateX(2px); color: var(--gp-bra
 .gp-proj-teambtn:hover { background: var(--gp-hover); }
 .gp-proj-teambtn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-proj-teambtn:hover .gp-cell-main { color: var(--colorBrandForegroundLink); }
+.gp-kpi-sub { margin-top: auto; }
+.gp-table-flat.gp-table-proj th:first-child { min-width: 200px; width: 28%; }
+.gp-table-flat.gp-table-proj .gp-col-gate { min-width: 240px; width: 30%; }
+.gp-table-flat.gp-table-proj .gp-col-team { min-width: 150px; width: 18%; }
+.gp-table-flat.gp-table-proj .gp-col-spend { min-width: 220px; width: 24%; }
+.gp-missingroles {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 2px 0 4px;
+}
+.gp-missingroles-k { font-size: 11px; font-weight: 600; color: var(--gp-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.gp-missingrole-btn {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  font-size: 11px; font-weight: 500; color: var(--colorBrandForegroundLink);
+  padding: 1px 8px; border-radius: 999px;
+  border: 1px dashed var(--gp-line); background: var(--gp-canvas);
+  transition: background-color 120ms, border-color 120ms;
+}
+.gp-missingrole-btn:hover { background: var(--gp-hover); border-color: var(--gp-brand); }
+.gp-missingrole-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
+.gp-missingrole-tag { font-size: 11px; color: var(--gp-muted); padding: 1px 7px; border-radius: 999px; background: var(--gp-subtle); }
 .gp-kpis.gp-kpis-4 { grid-template-columns: 1.35fr 1.05fr 0.9fr 0.95fr; }
 @media (max-width: 1100px) {
   .gp-kpis.gp-kpis-4 { grid-template-columns: repeat(2, 1fr); }

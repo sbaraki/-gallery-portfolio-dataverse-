@@ -308,20 +308,30 @@ export function PortfolioLogTab({ ctx, status, onStatus, creating, onCloseCreate
       </div>
 
       <section className="gp-team-stats" aria-label="Consolidated log summary">
-        <button type="button" className="gp-team-stat is-btn" aria-pressed={status === "open"} onClick={() => onStatus("open")}>
+        <div className="gp-team-stat">
           <span className="gp-team-stat-k">Open items</span>
           <span className="gp-team-stat-v">{counts.open}</span>
           <span className="gp-team-stat-sub">{summarizeTypes(counts.byType)}</span>
-        </button>
-        <button type="button" className="gp-team-stat is-btn" aria-pressed={status === "alerts"} onClick={() => onStatus("alerts")}>
-          <span className="gp-team-stat-k">Alerts</span>
-          <span className={"gp-team-stat-v" + (counts.alerts > 0 ? " is-bad" : "")}>{counts.alerts}</span>
-          <span className="gp-team-stat-sub">
-            {counts.alerts > 0
-              ? `${counts.projectsWithAlerts} ${counts.projectsWithAlerts === 1 ? "project" : "projects"} with alerts`
-              : "No high risks/issues or overdue actions"}
-          </span>
-        </button>
+        </div>
+        {counts.alerts > 0 && status !== "alerts" ? (
+          <button type="button" className="gp-team-stat is-btn" onClick={() => onStatus("alerts")}>
+            <span className="gp-team-stat-k">Alerts <ChevronRight16Regular aria-hidden="true" /></span>
+            <span className="gp-team-stat-v is-bad">{counts.alerts}</span>
+            <span className="gp-team-stat-sub">
+              {`${counts.projectsWithAlerts} ${counts.projectsWithAlerts === 1 ? "project" : "projects"} with alerts`}
+            </span>
+          </button>
+        ) : (
+          <div className="gp-team-stat">
+            <span className="gp-team-stat-k">Alerts</span>
+            <span className={"gp-team-stat-v" + (counts.alerts > 0 ? " is-bad" : "")}>{counts.alerts}</span>
+            <span className="gp-team-stat-sub">
+              {counts.alerts > 0
+                ? `${counts.projectsWithAlerts} ${counts.projectsWithAlerts === 1 ? "project" : "projects"} with alerts`
+                : "No high risks/issues or overdue actions"}
+            </span>
+          </div>
+        )}
         <div className="gp-team-stat">
           <span className="gp-team-stat-k">Overdue</span>
           <span className={"gp-team-stat-v" + (counts.overdue > 0 ? " is-warn" : "")}>{counts.overdue}</span>

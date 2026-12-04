@@ -27,9 +27,9 @@ import { PortfolioTeamTab } from "./TeamScreen.tsx";
 import type { PortfolioTab } from "./route.ts";
 
 /** Every column of the projects table sorts. */
-type Sort = "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
+type Sort = "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate" | "team";
 type Dir = "asc" | "desc";
-const DEFAULT_DIR: Record<Sort, Dir> = { opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
+const DEFAULT_DIR: Record<Sort, Dir> = { opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc", team: "desc" };
 
 export function PortfolioScreen({ ctx, tab, onTabChange }: {
   ctx: Ctx;
@@ -78,15 +78,6 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
       overdueWork
     };
   }, [data, today]);
-  const membersByProject = useMemo(() => {
-    const map = new Map<string, typeof data.projectMembers>();
-    for (const m of data.projectMembers) {
-      const list = map.get(m.projectId);
-      if (list) list.push(m);
-      else map.set(m.projectId, [m]);
-    }
-    return map;
-  }, [data.projectMembers]);
   const [logStatus, setLogStatus] = useState<LogStatusFilter>("open");
   const [creatingLog, setCreatingLog] = useState(false);
   const [sort, setSort] = useState<Sort>("gate");
@@ -98,7 +89,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
   const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
   const isAdmin = ctx.can("admin");
   const filtered = isFiltered(ctx.filter);
-  const nextOpening = w.openings[0];
+  const nextOpening = filtered ? r.openings[0] : w.openings[0];
   const sortBy = (c: Sort) => () => {
     if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
     else { setSort(c); setDir(DEFAULT_DIR[c]); }
@@ -106,9 +97,18 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
   const galleryOf = (id: string) => data.galleries.find((g) => g.id === id)?.name ?? "";
   const siteObjOf = (galleryId: string) => data.locations.find((l) => l.id === data.galleries.find((g) => g.id === galleryId)?.locationId);
   const siteOf = (galleryId: string) => siteObjOf(galleryId)?.name;
+  const membersByProject = useMemo(() => {
+    const map = new Map<string, typeof data.projectMembers>();
+    for (const m of data.projectMembers) {
+      const list = map.get(m.projectId);
+      if (list) list.push(m);
+      else map.set(m.projectId, [m]);
+    }
+    return map;
+  }, [data.projectMembers]);
   const projects = r.projects
     .filter((v) => matchesSearch(search, [v.project.name, galleryOf(v.project.galleryId), siteOf(v.project.galleryId)]))
-    .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId))));
+    .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId)), (id) => membersByProject.get(id)?.length ?? 0));
   const searchable = r.projects.length > SEARCH_FROM;
   const [tableAll, onTableAll] = useShowAll(search, scopeParam(scope), sort, dir, ctx.filter);
   const projectPage = pageOf(projects, tableAll, TABLE_PAGE);
@@ -224,9 +224,12 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                   else upcoming++;
                 }
                 const totalP = Math.max(1, r.projects.length);
-                return (
-                  <div className="gp-kpi">
-                    <span className="gp-kpi-label">Gate status</span>
+                const gateInner = (
+                  <>
+                    <span className="gp-kpi-label">
+                      Gate status
+                      {pastDue > 0 && <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" />}
+                    </span>
                     <div className="gp-kpi-healthrow">
                       <span className={"gp-kpi-value" + (pastDue > 0 ? " is-bad" : "")}>
                         {pastDue > 0 ? `${pastDue} past due` : r.projects.length > 0 ? `${r.projects.length} ${r.projects.length === 1 ? "project" : "projects"}` : "No projects"}
@@ -240,7 +243,19 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                     <span className="gp-kpi-sub">
                       {[upcoming && `${upcoming} upcoming`, pastDue && `${pastDue} past due`, allPassed && `${allPassed} all passed`].filter(Boolean).join(" · ") || "No projects"}
                     </span>
-                  </div>
+                  </>
+                );
+                return pastDue > 0 ? (
+                  <button
+                    type="button"
+                    className="gp-kpi"
+                    title="Show projects needing gate attention on Roadmap"
+                    onClick={() => ctx.go({ view: "roadmap", filter: { ...ctx.filter, attention: true } })}
+                  >
+                    {gateInner}
+                  </button>
+                ) : (
+                  <div className="gp-kpi">{gateInner}</div>
                 );
               })()}
               <button
@@ -293,7 +308,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                 <TableHeader><TableRow>
                   {head("name", "Project")}
                   {head("gate", "Stage & gate", "gp-col-gate")}
-                  <TableHeaderCell className="gp-col-team">Team</TableHeaderCell>
+                  {head("team", "Team", "gp-col-team")}
                   {head("budget", "Budget & spending", "gp-col-spend")}
                 </TableRow></TableHeader>
                 <TableBody>
@@ -490,7 +505,7 @@ function SortHead({ col, sort, dir, onSort, children, className }: { col: Sort; 
 
 /** Projects: gate due puts soonest/overdue gates first; ties settle by name. */
 type ProjectRow = PortfolioRollup["projects"][number];
-function projectSorter(s: Sort, dir: Dir, galleryName: (v: ProjectRow) => string) {
+function projectSorter(s: Sort, dir: Dir, galleryName: (v: ProjectRow) => string, teamCount: (id: string) => number) {
   const flip = (v: number) => (dir === "asc" ? v : -v);
   const opening = (v: ProjectRow) => v.project.opening ?? "9999";
   const gateDue = (v: ProjectRow) => v.programme.currentGate?.gate?.due ?? "9999";
@@ -503,6 +518,7 @@ function projectSorter(s: Sort, dir: Dir, galleryName: (v: ProjectRow) => string
     if (s === "gallery") return flip(galleryName(a).localeCompare(galleryName(b))) || a.project.name.localeCompare(b.project.name);
     if (s === "remaining") return flip(a.budget.remaining - b.budget.remaining) || a.project.name.localeCompare(b.project.name);
     if (s === "raid") return flip(a.counts.alerts - b.counts.alerts || a.counts.open - b.counts.open) || a.project.name.localeCompare(b.project.name);
+    if (s === "team") return flip(teamCount(a.project.id) - teamCount(b.project.id)) || a.project.name.localeCompare(b.project.name);
     return flip(gateDue(a).localeCompare(gateDue(b))) || a.project.name.localeCompare(b.project.name);
   };
 }

@@ -545,31 +545,31 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
         </div>
       </div>
 
-      <dl className="gp-keyroles" aria-label={`Key roles for ${project.name}`}>
-        {KEY_ROLES.map((kr) => {
-          const holders = members.filter((m) => m.role?.trim().toLowerCase() === kr.role.toLowerCase());
-          const canQuickAssign = admin && holders.length === 0 && free.length > 0;
-          return (
-            <div key={kr.role} className={"gp-keyrole" + (holders.length === 0 ? " is-empty" : "")}>
-              <dt>{kr.label}</dt>
-              <dd>
-                {holders.length > 0 ? (
-                  <span className="gp-keyrole-names" title={holders.map((h) => h.name).join(", ")}>
-                    {holders.map((h) => h.name).join(", ")}
-                  </span>
-                ) : canQuickAssign ? (
-                  <button type="button" className="gp-link-btn gp-keyrole-assign"
-                    onClick={() => { setPickRole(kr.role); setAdding(true); }}>
-                    + Assign
-                  </button>
-                ) : (
-                  <span className="gp-muted">—</span>
-                )}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
+      {(() => {
+        const missingRoles = KEY_ROLES.filter(
+          (kr) => !members.some((m) => m.role?.trim().toLowerCase() === kr.role.toLowerCase())
+        );
+        if (!missingRoles.length) return null;
+        return (
+          <div className="gp-missingroles" aria-label={`Unfilled key roles for ${project.name}`}>
+            <span className="gp-missingroles-k">Unfilled</span>
+            {missingRoles.map((kr) =>
+              admin && free.length > 0 ? (
+                <button
+                  key={kr.role}
+                  type="button"
+                  className="gp-missingrole-btn"
+                  onClick={() => { setPickRole(kr.role); setAdding(true); }}
+                >
+                  + {kr.label}
+                </button>
+              ) : (
+                <span key={kr.role} className="gp-missingrole-tag">{kr.label}</span>
+              )
+            )}
+          </div>
+        );
+      })()}
 
       {!hasAnyRows && !adding ? (
         <p className="gp-staff-empty">No team members assigned yet.</p>
