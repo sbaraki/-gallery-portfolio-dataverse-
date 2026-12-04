@@ -2,8 +2,8 @@
  *  - Project Sidebar (Overview | Schedule | Spending | Log via top horizontal tabs)
  *    with in-place sub-record drill-in (Gate, Phase, Spending request, RAID item)
  *  - Standalone records (Gate, Phase, Gallery, Spending request, RAID item) at the same fixed width */
-import { Button, Tooltip } from "@fluentui/react-components";
-import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Edit16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
+import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
+import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { teamOf } from "../domain/access.ts";
@@ -200,7 +200,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       <ProjectTabRail tab={activeTab} counts={counts} onSelect={selectTab} />
     );
 
-    // 1b) Drilled-in sub-record inside the Project Sidebar (keeps sidebar width steady, header belongs to the sub-record)
+    // 1b) Drilled-in sub-record inside the Project Sidebar (or centered modal for Spending requests)
     if (open.inspect) {
       const sub = open.inspect;
       const subExists = recordExists(sub);
@@ -210,6 +210,34 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         sub.type === "gate" || sub.type === "phase" || sub.type === "gallery"
           ? { type: sub.type, id: sub.id }
           : { type: "project", id: project.id };
+
+      if (sub.type === "request") {
+        const closeReq = () => guardNav(() => onBackToProject ? onBackToProject() : onClose());
+        return (
+          <>
+            <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) closeReq(); }}>
+              <DialogSurface className="gp-modal is-medium" aria-label="Inspector">
+                <header className="gp-modal-head">
+                  <div className="gp-modal-titles">
+                    <div className="gp-modal-sub">{project.name} · Spending</div>
+                    <DialogTitle as="h2" className="gp-modal-title">{subExists ? info.title : "Not found"}</DialogTitle>
+                  </div>
+                  <div className="gp-modal-tools">
+                    <Tooltip content="Close (Esc)" relationship="label">
+                      <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={closeReq} />
+                    </Tooltip>
+                  </div>
+                </header>
+                <div className="gp-modal-body">
+                  {subExists ? renderInspectorBody(sub) : <p className="gp-muted">This record isn't in the portfolio any more.</p>}
+                </div>
+                {foot && <footer className="gp-modal-foot">{foot}</footer>}
+              </DialogSurface>
+            </Dialog>
+            {discardDialog}
+          </>
+        );
+      }
 
       const crumb = (
         <>
@@ -444,6 +472,34 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       )}
     </>
   );
+
+  if (activeSub.type === "request") {
+    return (
+      <>
+        <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) guardNav(onClose); }}>
+          <DialogSurface className="gp-modal is-medium" aria-label="Inspector">
+            <header className="gp-modal-head">
+              <div className="gp-modal-titles">
+                <div className="gp-modal-sub">{crumb}</div>
+                <DialogTitle as="h2" className="gp-modal-title">{info.title}</DialogTitle>
+              </div>
+              <div className="gp-modal-tools">
+                {actions}
+                <Tooltip content="Close (Esc)" relationship="label">
+                  <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={() => guardNav(onClose)} />
+                </Tooltip>
+              </div>
+            </header>
+            <div className="gp-modal-body">
+              {renderInspectorBody(activeSub)}
+            </div>
+            {foot && <footer className="gp-modal-foot">{foot}</footer>}
+          </DialogSurface>
+        </Dialog>
+        {discardDialog}
+      </>
+    );
+  }
 
   return (
     <InspectorDrawer

@@ -3551,6 +3551,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   min-width: 58px;
 }
 .gp-raid-hint { margin: -2px 0 2px; }
+.gp-plan-expanded-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.gp-log-composer { padding: 10px 12px; margin-bottom: 8px; border-radius: 6px; border: 1px solid var(--gp-line); background: var(--gp-canvas); }
 
 /* Docked & overlay My Work panel */
 .gp-mywork-dock {

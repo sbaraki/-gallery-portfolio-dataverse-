@@ -15,7 +15,7 @@ import {
   addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
   removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline, subPhaseOf
 } from "../domain/setup.ts";
-import { gateName, indexPortfolio, isGateOpen, isGateOverride, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, indexPortfolio, isGateOpen, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
 import type { Gate, ISODay, Milestone, Phase, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
@@ -63,11 +63,7 @@ export function AssignMenu({ value, team, canAssign, what, onAssign }: {
 export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Project; programme: Programme }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
-  const [expanded, setExpanded] = useState<Set<string>>(() => {
-    const open = new Set<string>();
-    if (programme.currentGate) open.add(programme.currentGate.phase.id);
-    return open;
-  });
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [editGate, setEditGate] = useState<Gate>();
@@ -391,12 +387,9 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
               <div className="gp-plan-card-gate">
                 {g && a ? (
                   <button type="button" className="gp-link-btn gp-inline-gate" onClick={() => ctx.open({ type: "gate", id: g.id })}>
-                    <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
-                    <span>{gateName(g)}</span>
-                    <span className="gp-muted">
-                      {g.due ? fmtDay(g.due, true) : "Undated"}
-                      {a.total ? ` · ${a.met + a.waived}/${a.total} complete` : ""}
-                    </span>
+                    <GateMark state={a.state} readiness={a.readiness} size={13} locked={pl.locked} />
+                    <span>{a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : GATE_STATE_LABEL[a.state]}</span>
+                    {g.due && <span className="gp-muted">· {fmtDay(g.due, true)}</span>}
                   </button>
                 ) : (
                   admin && isGated(ph.type) ? (
@@ -412,20 +405,13 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
           <div className="gp-plan-card-body">
             {g && a ? (
               <div className="gp-plan-expanded-sec">
-                <div className="gp-plan-gate-head">
-                  <GateMark state={a.state} readiness={a.readiness} size={16} locked={pl.locked} />
-                  <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: g.id })}>
-                    <b>{gateName(g)}</b>
-                  </button>
-                  <span className="gp-muted gp-small">
-                    {GATE_STATE_LABEL[a.state]} · {g.due ? fmtDay(g.due) : "No date"}{isGateOverride(g, ph) ? " (set)" : ""}
-                    {g.forum ? ` · ${g.forum}` : ""}{a.total ? ` · ${a.met + a.waived}/${a.total} complete` : ""}
+                <div className="gp-plan-expanded-head">
+                  <span className="gp-plan-expanded-k">
+                    Requirements{a.total > 0 && ` (${a.met + a.waived}/${a.total})`}
                   </span>
                   <span className="gp-spacer" />
                   {admin && (
-                    <Tooltip content={`Edit ${gateName(g)}`} relationship="label">
-                      <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${gateName(g)}`} onClick={() => onEditGate(g)} />
-                    </Tooltip>
+                    <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(g)}>Edit gate</Button>
                   )}
                 </div>
                 <Requirements ctx={ctx} gate={g} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
@@ -433,9 +419,7 @@ function PhaseList({ ctx, programme, admin, run, expanded, onToggleExpand, onEdi
             ) : (
               admin && isGated(ph.type) && (
                 <div className="gp-plan-expanded-sec">
-                  <div className="gp-muted gp-small">
-                    No gate. <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onAddGate(pl)}>Add gate</Button>
-                  </div>
+                  <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onAddGate(pl)}>Add gate</Button>
                 </div>
               )
             )}

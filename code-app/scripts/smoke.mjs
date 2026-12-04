@@ -184,9 +184,9 @@ async function main() {
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });
-    const reqDeep = page.getByRole("complementary", { name: "Inspector" });
+    const reqDeep = page.getByRole("dialog", { name: "Inspector" });
     await reqDeep.waitFor({ state: "visible", timeout: 20000 });
-    check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link renders logged expenses");
+    check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in centered modal with logged expenses");
 
     // 5. Member 10-minute loop (?role=member): Roadmap only, My work OPEN by default with flat list + quick actions.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });

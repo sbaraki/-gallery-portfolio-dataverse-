@@ -179,18 +179,19 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
           <>
             <h2 className="gp-sr-only">Project log</h2>
             <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
-              search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
+              search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item}
+              adding={raidEdit === "new"}
+              composer={raidEdit ? (
+                <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} inline
+                  onCancel={() => setRaidEdit(undefined)}
+                  onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
+              ) : undefined} />
           </>
         )}
       </div>
 
       {editingProject && (
         <ProjectDetailsForm ctx={ctx} project={project} onCancel={onCloseEdit} onDeleted={onDeleted} />
-      )}
-      {raidEdit && (
-        <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} inline
-          onCancel={() => setRaidEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
       )}
       {expEdit && (
         <ExpenseForm expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
@@ -701,9 +702,10 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
 
 type RaidFilter = "open" | "alerts" | "closed" | "all";
 
-function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }: {
+function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, adding, composer }: {
   ctx: Ctx; view: ProjectView; filter: RaidFilter; onFilter(f: RaidFilter): void;
   search: string; onSearch(s: string): void; onNew(): void; /** A RAID item to land on (a link from elsewhere). */ spot?: string;
+  adding?: boolean; composer?: React.ReactNode;
 }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
@@ -761,8 +763,10 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
         </div>
         <span className="gp-spacer" />
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={onSearch} />}
-        {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
+        {canEdit && !adding && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
+
+      {composer && <div className="gp-log-composer">{composer}</div>}
 
       {shown.length > 0 ? (
         <ul className="gp-sb-list" aria-label="Project log">
