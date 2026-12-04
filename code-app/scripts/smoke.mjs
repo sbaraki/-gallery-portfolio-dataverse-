@@ -118,13 +118,13 @@ async function main() {
     await reqRail.waitFor({ state: "visible", timeout: 20000 });
     check(await reqRail.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request inspector renders seeded logged expenses");
 
-    // 4. Admin navigation (Roadmap | Team | Log | Settings).
+    // 4. Admin navigation (Roadmap | Portfolio | Team | Settings).
     await page.goto(`${BASE}/#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     const navTabs = page.locator("header .gp-nav [role=tab]");
-    check((await navTabs.count()) === 5, "top nav has five admin tabs (Roadmap | Portfolio | Team | Log | Settings)");
+    check((await navTabs.count()) === 4, "top nav has four admin tabs (Roadmap | Portfolio | Team | Settings)");
     const navLabels = await navTabs.allInnerTexts();
-    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio") && navLabels[2].startsWith("Team") && navLabels[3].startsWith("Log") && navLabels[4].startsWith("Settings"),
+    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio") && navLabels[2].startsWith("Team") && navLabels[3].startsWith("Settings"),
       `top nav labels match admin sections (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
 
@@ -173,10 +173,15 @@ async function main() {
     check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
     await shot(page, "settings-1440");
 
-    // 4b. Portfolio log tab (admin): shows all log items across projects, and opens inspector with Delete.
-    await page.getByRole("tab", { name: "Log" }).click();
-    await page.getByRole("heading", { name: "Portfolio log" }).waitFor({ timeout: 15000 });
-    check(await page.getByRole("table", { name: "Portfolio log" }).isVisible(), "admin Log tab renders portfolio log table");
+    // 4d. Portfolio screen (Overview + consolidated Log tab): shows Projects table, switches to Log tab, opens inspector with Delete.
+    await page.locator("header .gp-nav [role=tab]", { hasText: "Portfolio" }).click();
+    await page.waitForURL(/#\/portfolio/, { timeout: 10000 });
+    await page.getByRole("heading", { name: "Portfolio" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("table", { name: "Projects" }).isVisible(), "Portfolio Overview renders Projects table");
+    await page.getByRole("tab", { name: /^Log/ }).click();
+    await page.waitForURL(/#\/portfolio\/log/, { timeout: 10000 });
+    await page.getByRole("table", { name: "Portfolio log" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("table", { name: "Portfolio log" }).isVisible(), "Portfolio Log tab renders portfolio log table");
     await page.locator(".gp-explog-row").first().click();
     const logInspector = page.getByRole("complementary", { name: "Inspector" });
     await logInspector.waitFor({ state: "visible", timeout: 10000 });

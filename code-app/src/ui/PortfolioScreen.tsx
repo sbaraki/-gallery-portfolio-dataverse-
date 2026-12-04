@@ -1,11 +1,13 @@
-/** Portfolio: the rollups — budget, gate status, next opening, and projects by site.
- *  Detail is a click away: a row opens its project in the record modal, over this page.
- *  The scope (current projects, a fiscal year, or all) sets what the money and the tables count. Rules: domain/scope.ts. */
-import { Button, Dropdown, Option, OptionGroup, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
+/** Portfolio (admin-only): tabbed portfolio workspace — Overview (budget, gate status, next opening, projects by site)
+ *  and Log (consolidated RAID items across all projects in scope).
+ *  Detail is a click away: a project row opens the docked Project Sidebar; a log row opens the right-side Inspector rail.
+ *  The scope (current projects, a fiscal year, or all) sets what Overview counts. Rules: domain/scope.ts. */
+import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
 import { Add20Regular, ArrowDownload16Regular, ArrowRight12Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronRight12Regular } from "@fluentui/react-icons";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
+import { buildConsolidatedLog, consolidatedLogCounts, type LogStatusFilter } from "../domain/log.ts";
 import { rollup, type PortfolioRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { Filters } from "./Filters.tsx";
@@ -19,15 +21,21 @@ import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
 import { GateMark } from "./GateMark.tsx";
 import { downloadBytes } from "./files.ts";
+import { PortfolioLogTab } from "./LogScreen.tsx";
+import type { PortfolioTab } from "./route.ts";
 
 /** Every column of the projects table sorts. */
 type Sort = "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate";
 type Dir = "asc" | "desc";
 const DEFAULT_DIR: Record<Sort, Dir> = { opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc" };
 
-export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
+export function PortfolioScreen({ ctx, tab, onTabChange }: {
+  ctx: Ctx;
+  tab: PortfolioTab;
+  onTabChange(t: PortfolioTab): void;
+}) {
   const { today } = ctx;
-  // The same Site / Gallery / Project filter as the roadmap: totals and tables narrow with it.
+  // The same Site / Gallery / Project filter as the roadmap: totals, tables, and log narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
   const [scope, setScope] = useScope();
   const scoped = useMemo(() => scopePortfolio(data, scope), [data, scope]);
@@ -35,6 +43,9 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
   // reads the whole portfolio: a filter inherited from the roadmap must not quietly hide pending work.
   const r = useMemo(() => rollup(scoped, today), [scoped, today]);
   const w = useMemo(() => rollup(ctx.data, today), [ctx.data, today]);
+  const logCounts = useMemo(() => consolidatedLogCounts(buildConsolidatedLog(data, today)), [data, today]);
+  const [logStatus, setLogStatus] = useState<LogStatusFilter>("open");
+  const [creatingLog, setCreatingLog] = useState(false);
   const [sort, setSort] = useState<Sort>("gate");
   const [dir, setDir] = useState<Dir>("asc");
   const [search, setSearch] = useState("");
@@ -72,213 +83,261 @@ export function PortfolioScreen({ ctx }: { ctx: Ctx }) {
     }
     return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
   }, [projectPage.shown, data.galleries, data.locations]);
-  const openProject = (id: string, tab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab });
+  const openProject = (id: string, pTab: "overview" | "spending" | "raid" = "overview") => ctx.open({ type: "project", id, tab: pTab });
   const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
   const pageRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (pageRef.current) pageRef.current.scrollTop = 0;
+  }, [tab]);
+
+  const jumpToLogAlerts = () => {
+    setLogStatus("alerts");
+    onTabChange("log");
+  };
+
   return (
     <div className="gp-shell-page" ref={pageRef}>
-      <div className="gp-pageheader">
+      <div className="gp-pageheader gp-pageheader-tabs">
         <div className="gp-pageheader-inner">
           <header className="gp-page-head">
             <h1 className="gp-page-title">Portfolio</h1>
-            {isAdmin && <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>}
+            {tab === "overview" && isAdmin && (
+              <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>
+            )}
+            {tab === "log" && data.projects.length > 0 && (
+              <Button appearance="primary" icon={<Add20Regular />} onClick={() => setCreatingLog(true)}>New item</Button>
+            )}
           </header>
-          <div className="gp-page-filters gp-commandbar">
-            <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} ariaLabel="Filter portfolio" />
-            <span className="gp-filter-sep" aria-hidden="true" />
-            <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
-          </div>
+          <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Portfolio sections"
+            onTabSelect={(_, d) => onTabChange(d.value as PortfolioTab)}>
+            <Tab value="overview">Overview</Tab>
+            <Tab value="log">
+              Log
+              {logCounts.open > 0 && (
+                <span className={"gp-tabcount" + (logCounts.alerts > 0 ? " is-bad" : "")}>{logCounts.open}</span>
+              )}
+            </Tab>
+          </TabList>
         </div>
       </div>
+
       <div className="gp-page gp-page-wide gp-page-portfolio">
-      <SaveErrorBar ctx={ctx} />
+        <SaveErrorBar ctx={ctx} />
 
-      <section className="gp-kpis" aria-label="Portfolio totals">
-        {fyMoney ? (
-          <div className="gp-kpi gp-kpi-money">
-            <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
-            <span className="gp-kpi-value">{money(fyMoney.committed)}</span>
-            <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} pending approval</span>
-          </div>
+        {tab === "log" ? (
+          <PortfolioLogTab
+            ctx={ctx}
+            status={logStatus}
+            onStatus={setLogStatus}
+            creating={creatingLog}
+            onCloseCreate={() => setCreatingLog(false)}
+          />
         ) : (
-          <div className="gp-kpi gp-kpi-money">
-            <span className="gp-kpi-label">Portfolio budget</span>
-            <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
-            <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
-              pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-            <span className="gp-kpi-sub">
-              {money(t.spent)} spent · {t.inApproval > 0 ? `${money(t.inApproval)} pending · ` : ""}{money(t.remaining)} left
-            </span>
-          </div>
-        )}
-        {(() => {
-          let pastDue = 0;
-          let upcoming = 0;
-          let allPassed = 0;
-          for (const v of r.projects) {
-            const st = v.programme.currentGate?.assessment?.state;
-            if (!st) allPassed++;
-            else if (st === "overdue" || st === "hold" || st === "failed") pastDue++;
-            else upcoming++;
-          }
-          const totalP = Math.max(1, r.projects.length);
-          const raidAlerts = r.projects.reduce((s, v) => s + v.counts.alerts, 0);
-          return (
-            <div className="gp-kpi">
-              <span className="gp-kpi-label">Gate status</span>
-              <div className="gp-kpi-healthrow">
-                <span className={"gp-kpi-value" + (pastDue > 0 ? " is-bad" : "")}>
-                  {pastDue > 0 ? `${pastDue} past due` : r.projects.length > 0 ? `${r.projects.length} ${r.projects.length === 1 ? "project" : "projects"}` : "No projects"}
-                </span>
-                {raidAlerts > 0 && <span className="gp-pill is-bad">{raidAlerts} log {raidAlerts === 1 ? "alert" : "alerts"}</span>}
-              </div>
-              <div className="gp-kpi-hbar" aria-hidden="true">
-                {upcoming > 0 && <span className="gp-kpi-hseg is-ok" style={{ width: `${(upcoming / totalP) * 100}%` }} title={`${upcoming} upcoming`} />}
-                {pastDue > 0 && <span className="gp-kpi-hseg is-bad" style={{ width: `${(pastDue / totalP) * 100}%` }} title={`${pastDue} past due`} />}
-                {allPassed > 0 && <span className="gp-kpi-hseg is-done" style={{ width: `${(allPassed / totalP) * 100}%` }} title={`${allPassed} all passed`} />}
-              </div>
-              <span className="gp-kpi-sub">
-                {[upcoming && `${upcoming} upcoming`, pastDue && `${pastDue} past due`, allPassed && `${allPassed} all passed`].filter(Boolean).join(" · ") || "No projects"}
-              </span>
+          <>
+            <div className="gp-port-toolbar" role="toolbar" aria-label="Portfolio overview controls">
+              <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} ariaLabel="Filter portfolio" />
+              <span className="gp-filter-sep" aria-hidden="true" />
+              <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
             </div>
-          );
-        })()}
-        {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
-        {nextOpening ? (
-          <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
-            <span className="gp-kpi-label">Next opening <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
-            <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
-            <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
-          </button>
-        ) : (
-          <div className="gp-kpi">
-            <span className="gp-kpi-label">Next opening</span>
-            <span className="gp-kpi-value gp-kpi-text">—</span>
-            <span className="gp-kpi-sub">None scheduled</span>
-          </div>
-        )}
-      </section>
 
-      <section className="gp-panel gp-panel-flush gp-proj-panel" aria-label="Projects">
-        <div className="gp-tabletools">
-          <h2>Projects</h2>
-          <span className="gp-count">{projects.length}</span>
-          <span className="gp-spacer" />
-          {(searchable || search) && <FindBox label="Find a project, site or gallery" value={search} onChange={setSearch} />}
-          {projects.length > 0 && (
-            <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
-              const csv = portfolioProjectsCsv(projects, { galleryOf, siteOf: (id) => siteOf(id) ?? "" }, today);
-              downloadBytes(new TextEncoder().encode(csv), `exhibitions-portfolio-${scopeParam(scope) ?? "current"}-${today}.csv`, "text/csv;charset=utf-8");
-            }}>Export CSV</Button>
-          )}
-        </div>
-        <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
-          <TableHeader><TableRow>
-            {head("name", "Project")}
-            {head("gate", "Stage & gate", "gp-col-gate")}
-            {head("budget", "Budget & spending", "gp-col-spend")}
-          </TableRow></TableHeader>
-          <TableBody>
-            {siteGroups.map((grp) => (
-              <Fragment key={grp.key}>
-                {siteGroups.length > 1 && (
-                  <TableRow className="gp-proj-sitehead">
-                    <TableCell colSpan={3}>
-                      <div className="gp-proj-sitebar">
-                        <span className="gp-proj-sitename">{grp.name}</span>
-                        <span className="gp-proj-sitemeta">
-                          {grp.rows.length} {grp.rows.length === 1 ? "project" : "projects"}
-                          {grp.budget > 0 && ` · ${money(grp.committed)} of ${money(grp.budget)}`}
-                        </span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+            <section className="gp-kpis" aria-label="Portfolio totals">
+              {fyMoney ? (
+                <div className="gp-kpi gp-kpi-money">
+                  <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
+                  <span className="gp-kpi-value">{money(fyMoney.committed)}</span>
+                  <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} pending approval</span>
+                </div>
+              ) : (
+                <div className="gp-kpi gp-kpi-money">
+                  <span className="gp-kpi-label">Portfolio budget</span>
+                  <span className="gp-kpi-value">{money(t.committed)} <small>of {money(t.budget)}</small></span>
+                  <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
+                    pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
+                  <span className="gp-kpi-sub">
+                    {money(t.spent)} spent · {t.inApproval > 0 ? `${money(t.inApproval)} pending · ` : ""}{money(t.remaining)} left
+                  </span>
+                </div>
+              )}
+              {(() => {
+                let pastDue = 0;
+                let upcoming = 0;
+                let allPassed = 0;
+                for (const v of r.projects) {
+                  const st = v.programme.currentGate?.assessment?.state;
+                  if (!st) allPassed++;
+                  else if (st === "overdue" || st === "hold" || st === "failed") pastDue++;
+                  else upcoming++;
+                }
+                const totalP = Math.max(1, r.projects.length);
+                const raidAlerts = r.projects.reduce((s, v) => s + v.counts.alerts, 0);
+                return (
+                  <div className="gp-kpi">
+                    <span className="gp-kpi-label">Gate status</span>
+                    <div className="gp-kpi-healthrow">
+                      <span className={"gp-kpi-value" + (pastDue > 0 ? " is-bad" : "")}>
+                        {pastDue > 0 ? `${pastDue} past due` : r.projects.length > 0 ? `${r.projects.length} ${r.projects.length === 1 ? "project" : "projects"}` : "No projects"}
+                      </span>
+                      {raidAlerts > 0 && (
+                        <button type="button" className="gp-pill is-bad gp-pill-btn" onClick={jumpToLogAlerts} title="View log alerts">
+                          {raidAlerts} log {raidAlerts === 1 ? "alert" : "alerts"}
+                          <ChevronRight12Regular aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="gp-kpi-hbar" aria-hidden="true">
+                      {upcoming > 0 && <span className="gp-kpi-hseg is-ok" style={{ width: `${(upcoming / totalP) * 100}%` }} title={`${upcoming} upcoming`} />}
+                      {pastDue > 0 && <span className="gp-kpi-hseg is-bad" style={{ width: `${(pastDue / totalP) * 100}%` }} title={`${pastDue} past due`} />}
+                      {allPassed > 0 && <span className="gp-kpi-hseg is-done" style={{ width: `${(allPassed / totalP) * 100}%` }} title={`${allPassed} all passed`} />}
+                    </div>
+                    <span className="gp-kpi-sub">
+                      {[upcoming && `${upcoming} upcoming`, pastDue && `${pastDue} past due`, allPassed && `${allPassed} all passed`].filter(Boolean).join(" · ") || "No projects"}
+                    </span>
+                  </div>
+                );
+              })()}
+              {/* The next opening in the run's violet (the one warm note), with its countdown; it opens that project. */}
+              {nextOpening ? (
+                <button className="gp-kpi" onClick={() => openProject(nextOpening.programme.project.id)}>
+                  <span className="gp-kpi-label">Next opening <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
+                  <span className="gp-kpi-value gp-kpi-text is-run">{fmtDay(nextOpening.date, true)}</span>
+                  <span className="gp-kpi-sub">{nextOpening.programme.project.name} · {relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
+                </button>
+              ) : (
+                <div className="gp-kpi">
+                  <span className="gp-kpi-label">Next opening</span>
+                  <span className="gp-kpi-value gp-kpi-text">—</span>
+                  <span className="gp-kpi-sub">None scheduled</span>
+                </div>
+              )}
+            </section>
+
+            <section className="gp-panel gp-panel-flush gp-proj-panel" aria-label="Projects">
+              <div className="gp-tabletools">
+                <h2>Projects</h2>
+                <span className="gp-count">{projects.length}</span>
+                <span className="gp-spacer" />
+                {(searchable || search) && <FindBox label="Find a project, site or gallery" value={search} onChange={setSearch} />}
+                {projects.length > 0 && (
+                  <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
+                    const csv = portfolioProjectsCsv(projects, { galleryOf, siteOf: (id) => siteOf(id) ?? "" }, today);
+                    downloadBytes(new TextEncoder().encode(csv), `exhibitions-portfolio-${scopeParam(scope) ?? "current"}-${today}.csv`, "text/csv;charset=utf-8");
+                  }}>Export CSV</Button>
                 )}
-                {grp.rows.map((v) => {
-                  const pr = v.project;
-                  const b = v.budget;
-                  const commPct = b.budget > 0 ? Math.min(100, (b.committed / b.budget) * 100) : 0;
-                  const inAppPct = b.budget > 0 ? Math.min(100 - commPct, (b.inApproval / b.budget) * 100) : 0;
-                  const spentPct = b.budget > 0 ? Math.min(100, (b.spent / b.budget) * 100) : 0;
-                  const gal = shortName(galleryOf(pr.galleryId)) || "—";
-                  const cg = v.programme.currentGate;
-                  const cga = cg?.assessment;
-                  const cgt = cg?.gate && cga ? gateTiming(cg, ctx.today, v.programme) : undefined;
-                  const gName = cg?.gate ? gateName(cg.gate) : undefined;
-                  const gateSub = cg?.gate && cga
-                    ? [
-                        cgt ? (cga.state === "hold" ? `On hold ${cgt.short}` : cgt.short) : undefined,
-                        cg.phase.name && gName && !gName.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? cg.phase.name : undefined,
-                        cga.total ? `${cga.met + cga.waived}/${cga.total} requirements` : undefined,
-                      ].filter(Boolean).join(" · ")
-                    : "Ready for opening";
-                  return (
-                    <TableRow key={pr.id} className="gp-row-link gp-proj-row" tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
-                      <TableCell>
-                        <span className="gp-cell-main gp-proj-cellname">
-                          <span>{pr.name}</span>
-                          <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
-                        </span>
-                        <span className="gp-cell-sub">{gal}</span>
-                      </TableCell>
-                      <TableCell>
-                        {cg?.gate && cga ? (
-                          <div className="gp-proj-stage">
-                            <span className="gp-gatecell">
-                              <GateMark state={cga.state} readiness={cga.readiness} size={14} />
-                              <span className="gp-gatecell-name">{gName}</span>
-                            </span>
-                            <span className={"gp-cell-sub" + (cga.state === "hold" || cga.state === "overdue" ? " is-overdue" : "")}>{gateSub}</span>
-                          </div>
-                        ) : (
-                          <>
-                            <span className="gp-muted">All passed</span>
-                            <span className="gp-cell-sub">{gateSub}</span>
-                          </>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {b.budget > 0 ? (
-                          <div className="gp-proj-spend">
-                            <div className="gp-proj-spendtop">
-                              <span><b>{money(b.committed)}</b> <span className="gp-muted">of {money(b.budget)}</span></span>
-                              <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
-                                {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
+              </div>
+              <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
+                <TableHeader><TableRow>
+                  {head("name", "Project")}
+                  {head("gate", "Stage & gate", "gp-col-gate")}
+                  {head("budget", "Budget & spending", "gp-col-spend")}
+                </TableRow></TableHeader>
+                <TableBody>
+                  {siteGroups.map((grp) => (
+                    <Fragment key={grp.key}>
+                      {siteGroups.length > 1 && (
+                        <TableRow className="gp-proj-sitehead">
+                          <TableCell colSpan={3}>
+                            <div className="gp-proj-sitebar">
+                              <span className="gp-proj-sitename">{grp.name}</span>
+                              <span className="gp-proj-sitemeta">
+                                {grp.rows.length} {grp.rows.length === 1 ? "project" : "projects"}
+                                {grp.budget > 0 && ` · ${money(grp.committed)} of ${money(grp.budget)}`}
                               </span>
                             </div>
-                            <BudgetMeter ariaLabel={`${money(b.committed)} committed of ${money(b.budget)}, ${money(b.spent)} spent`}
-                              pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
-                            <div className="gp-proj-spendsub">
-                              <span>{money(b.spent)} spent</span>
-                              {b.inApproval > 0 && <span> · {money(b.inApproval)} pending</span>}
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="gp-muted">{b.committed > 0 ? `${money(b.committed)} committed (no budget)` : "No budget set"}</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </Fragment>
-            ))}
-          </TableBody>
-        </Table>
-        {/* Each empty names its own state and the way out: the search, the scope, or the filter. */}
-        {projects.length === 0 && (
-          <p className="gp-empty">
-            {search ? "No projects match this search."
-              : scope.kind === "fy" ? `No projects run in ${scopeLabel(scope)}.`
-              : scope.kind === "current" && data.projects.some(isFinished) ? "Every current project is finished — switch the scope to All projects."
-              : filtered ? "No projects match these filters."
-              : "No projects yet."}
-          </p>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {grp.rows.map((v) => {
+                        const pr = v.project;
+                        const b = v.budget;
+                        const commPct = b.budget > 0 ? Math.min(100, (b.committed / b.budget) * 100) : 0;
+                        const inAppPct = b.budget > 0 ? Math.min(100 - commPct, (b.inApproval / b.budget) * 100) : 0;
+                        const spentPct = b.budget > 0 ? Math.min(100, (b.spent / b.budget) * 100) : 0;
+                        const gal = shortName(galleryOf(pr.galleryId)) || "—";
+                        const cg = v.programme.currentGate;
+                        const cga = cg?.assessment;
+                        const cgt = cg?.gate && cga ? gateTiming(cg, ctx.today, v.programme) : undefined;
+                        const gName = cg?.gate ? gateName(cg.gate) : undefined;
+                        const gateSub = cg?.gate && cga
+                          ? [
+                              cgt ? (cga.state === "hold" ? `On hold ${cgt.short}` : cgt.short) : undefined,
+                              cg.phase.name && gName && !gName.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? cg.phase.name : undefined,
+                              cga.total ? `${cga.met + cga.waived}/${cga.total} requirements` : undefined,
+                            ].filter(Boolean).join(" · ")
+                          : "Ready for opening";
+                        return (
+                          <TableRow key={pr.id} className="gp-row-link gp-proj-row" tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
+                            <TableCell>
+                              <span className="gp-cell-main gp-proj-cellname">
+                                <span>{pr.name}</span>
+                                {v.counts.alerts > 0 && (
+                                  <span className="gp-pill is-bad gp-proj-alertpill">
+                                    {v.counts.alerts} {v.counts.alerts === 1 ? "alert" : "alerts"}
+                                  </span>
+                                )}
+                                <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
+                              </span>
+                              <span className="gp-cell-sub">{gal}</span>
+                            </TableCell>
+                            <TableCell>
+                              {cg?.gate && cga ? (
+                                <div className="gp-proj-stage">
+                                  <span className="gp-gatecell">
+                                    <GateMark state={cga.state} readiness={cga.readiness} size={14} />
+                                    <span className="gp-gatecell-name">{gName}</span>
+                                  </span>
+                                  <span className={"gp-cell-sub" + (cga.state === "hold" || cga.state === "overdue" ? " is-overdue" : "")}>{gateSub}</span>
+                                </div>
+                              ) : (
+                                <>
+                                  <span className="gp-muted">All passed</span>
+                                  <span className="gp-cell-sub">{gateSub}</span>
+                                </>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {b.budget > 0 ? (
+                                <div className="gp-proj-spend">
+                                  <div className="gp-proj-spendtop">
+                                    <span><b>{money(b.committed)}</b> <span className="gp-muted">of {money(b.budget)}</span></span>
+                                    <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
+                                      {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
+                                    </span>
+                                  </div>
+                                  <BudgetMeter ariaLabel={`${money(b.committed)} committed of ${money(b.budget)}, ${money(b.spent)} spent`}
+                                    pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
+                                  <div className="gp-proj-spendsub">
+                                    <span>{money(b.spent)} spent</span>
+                                    {b.inApproval > 0 && <span> · {money(b.inApproval)} pending</span>}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="gp-muted">{b.committed > 0 ? `${money(b.committed)} committed (no budget)` : "No budget set"}</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </Fragment>
+                  ))}
+                </TableBody>
+              </Table>
+              {/* Each empty names its own state and the way out: the search, the scope, or the filter. */}
+              {projects.length === 0 && (
+                <p className="gp-empty">
+                  {search ? "No projects match this search."
+                    : scope.kind === "fy" ? `No projects run in ${scopeLabel(scope)}.`
+                    : scope.kind === "current" && data.projects.some(isFinished) ? "Every current project is finished — switch the scope to All projects."
+                    : filtered ? "No projects match these filters."
+                    : "No projects yet."}
+                </p>
+              )}
+              <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
+            </section>
+          </>
         )}
-        <ShowAll more={projectPage.more} total={projects.length} onShow={onTableAll} />
-      </section>
 
-      <SyncFooter ctx={ctx} />
+        <SyncFooter ctx={ctx} />
       </div>
     </div>
   );

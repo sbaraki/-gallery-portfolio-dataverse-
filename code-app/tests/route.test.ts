@@ -125,11 +125,13 @@ test("routeFromQuery respects view=team even when a record param is present", ()
   assert.deepEqual(routeFromQuery("?view=team&gate=g1"), { view: "team" });
 });
 
-test("route: log view round-trips with filters and inspector drawers", () => {
-  const r = { view: "log" as const, filter: { site: "s1" }, select: { type: "raid" as const, id: "r1" } };
-  assert.equal(formatRoute(r), "#/log?f.site=s1&raid=r1");
+test("route: portfolio log tab round-trips with filters and inspector drawers (and legacy #/log resolves cleanly)", () => {
+  const r = { view: "portfolio" as const, tab: "log" as const, filter: { site: "s1" }, select: { type: "raid" as const, id: "r1" } };
+  assert.equal(formatRoute(r), "#/portfolio/log?f.site=s1&raid=r1");
   assert.deepEqual(parseRoute(formatRoute(r)), r);
-  assert.equal(formatRoute({ view: "log" }), "#/log");
-  assert.equal(formatRoute(withoutInspector(r)), "#/log?f.site=s1");
-  assert.deepEqual(routeFromQuery("?view=log"), { view: "log" });
+  assert.deepEqual(parseRoute("#/log?f.site=s1&raid=r1"), r, "legacy #/log link resolves to Portfolio Log");
+  assert.equal(formatRoute({ view: "portfolio", tab: "log" }), "#/portfolio/log");
+  assert.equal(formatRoute({ view: "portfolio", tab: "overview" }), "#/portfolio");
+  assert.equal(formatRoute(withoutInspector(r)), "#/portfolio/log?f.site=s1");
+  assert.deepEqual(routeFromQuery("?view=log"), { view: "portfolio", tab: "log" });
 });

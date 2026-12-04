@@ -241,7 +241,7 @@ export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; te
 
 /* --------------------------------------------------------- project details */
 
-export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted, inline }: { ctx: Ctx; project: Project; onCancel(): void; onDeleted(): void; inline?: boolean }) {
+export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx: Ctx; project: Project; onCancel(): void; onDeleted(): void }) {
   const { data } = ctx;
   const [name, setName] = useState(project.name);
   const [gallery, setGallery] = useState(project.galleryId);
@@ -269,7 +269,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted, inline }
     || closing !== (project.closing ?? "") || library !== (project.libraryUrl ?? "") || code !== (project.code ?? "");
 
   return (
-    <FormModal title="Edit project" inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
+    <FormModal title="Edit project" onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -549,7 +549,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   );
 }
 
-export function GateForm({ ctx, gate, onCancel, inline }: { ctx: Ctx; gate: Gate; onCancel(): void; inline?: boolean }) {
+export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCancel(): void }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const phase = data.phases.find((p) => p.id === gate.phaseId);
@@ -571,7 +571,7 @@ export function GateForm({ ctx, gate, onCancel, inline }: { ctx: Ctx; gate: Gate
   const save = useFormSave(onCancel);
   const dirty = name !== gate.name || due !== (gate.due ?? "") || forum !== (gate.forum ?? "") || note !== (gate.criteriaNote ?? "");
   return (
-    <FormModal title={`Edit ${gateTitle(gate)}`} inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
+    <FormModal title={`Edit ${gateTitle(gate)}`} onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
