@@ -3,7 +3,7 @@
 import {
   Button, Dropdown, Option, Tooltip
 } from "@fluentui/react-components";
-import { Add16Regular, ArrowDownload16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add16Regular, ArrowDownload16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { commentCounts } from "../domain/comments.ts";
@@ -20,7 +20,6 @@ import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import { approvalFileExt, eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, copyEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { RequestMenu } from "./RequestMenu.tsx";
-import { ExpenseGrid } from "./ExpenseGrid.tsx";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -33,7 +32,6 @@ import { ConfirmDialog } from "./setupForms.tsx";
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
 
 export const category = (e: Expense) => BUDGET_LINE_LABEL[e.budgetLine ?? -1] ?? "";
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 /** A request's status, the same in its project and in the Portfolio queue: the stage, any warning, and its date.
  *  Warnings are never hover-only: the flag is focusable and labelled, and the sub line says what it says. */
@@ -59,7 +57,7 @@ export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
 }
 
 export function SpendingTab({
-  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, expanded: propExpanded, onExpanded, onEdit, onLog
+  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, expanded: propExpanded, onExpanded, onEdit, onLog: _onLog
 }: {
   ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string;
   filter?: SpendFilter; onFilter?(f: SpendFilter): void;
@@ -110,18 +108,6 @@ export function SpendingTab({
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
 
-  const expandableIds = useMemo(
-    () => shown.filter((e) => stageOf(e) === "approved" || requestLines(e, ctx.data.expenseLines).lines.length > 0).map((e) => e.id),
-    [shown, ctx.data.expenseLines]
-  );
-  const allExpanded = expandableIds.length > 0 && expandableIds.every((id) => expanded.has(id));
-
-  const toggleExpand = (id: string) => setExpanded((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
-
   const start = (e: Expense, kind: "draft" | "approve" | "return") => setDeciding({ expense: e, kind });
 
   return (
@@ -169,15 +155,6 @@ export function SpendingTab({
           {view.expenses.length > SEARCH_FROM && (
             <FindBox label="Find a request" value={search} onChange={setSearch} />
           )}
-          {expandableIds.length > 1 && (
-            <Tooltip content={allExpanded ? "Collapse all expenses" : "Expand all expenses"} relationship="label">
-              <Button appearance="subtle" size="small" icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-                aria-label={allExpanded ? "Collapse all expenses" : "Expand all expenses"}
-                onClick={() => setExpanded(allExpanded ? new Set() : new Set(expandableIds))}>
-                {allExpanded ? "Collapse" : "Expand all"}
-              </Button>
-            </Tooltip>
-          )}
           {rows.length > 0 && (
             <Tooltip content="Export CSV" relationship="label">
               <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} aria-label="Export CSV" onClick={() => {
@@ -196,33 +173,18 @@ export function SpendingTab({
               const { spent, over } = spentOf(e, ctx.data.expenseLines);
               const act = isAdmin ? approvalActions(e).find((a) => a.key === "draft" || a.key === "approve") : undefined;
               const stale = st === "witheo" && isStale(e, ctx.today);
-              const lines = requestLines(e, ctx.data.expenseLines);
-              const n = lines.lines.length;
-              const canExpand = st === "approved" || n > 0;
-              const isExp = canExpand && expanded.has(e.id);
+              const n = requestLines(e, ctx.data.expenseLines).lines.length;
               const onRowClick = () => ctx.open({ type: "request", id: e.id });
               const cat = category(e);
-              const dateNote = st === "submitted" ? (e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : undefined)
-                : st === "witheo" ? (stale ? `Waiting ${waitingDays(e, ctx.today)}d` : e.sentToEoAt ? `Sent ${fmtDay(e.sentToEoAt.slice(0, 10), true)}` : e.submittedOn ? `Since ${fmtDay(e.submittedOn, true)}` : "Waiting for reply")
-                : e.decisionDate ? fmtDay(e.decisionDate, true) : undefined;
-              const metaParts = [cat, e.vendor, e.assignee, dateNote, n ? plural(n, "expense") : undefined].filter(Boolean);
+              const metaParts = [cat, e.vendor, e.assignee].filter(Boolean);
               const rowLabel = [`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
                 st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
                 stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ");
               return (
-                <li key={e.id} className={"gp-sb-spend-item" + (isExp ? " is-expanded" : "")}>
-                  <div className={"gp-sb-row gp-sb-spend-row is-" + st + (e.id === openReqId || isExp ? " is-selected" : "")}>
+                <li key={e.id} className="gp-sb-spend-item">
+                  <div className={"gp-sb-row gp-sb-spend-row is-" + st + (e.id === openReqId ? " is-selected" : "")}>
                     <div className="gp-sb-main">
                       <div className="gp-sb-top">
-                        <span className="gp-expand-slot">
-                          {canExpand ? (
-                            <button type="button" className="gp-expand-btn" aria-expanded={isExp}
-                              aria-label={`${isExp ? "Collapse" : "Expand"} expenses for ${e.name}`}
-                              onClick={() => toggleExpand(e.id)}>
-                              {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                            </button>
-                          ) : null}
-                        </span>
                         <button type="button" className="gp-sb-rowbtn" onClick={onRowClick} aria-label={rowLabel}>
                           <span className="gp-sb-title">
                             {e.name}
@@ -231,7 +193,6 @@ export function SpendingTab({
                         </button>
                         <span className="gp-sb-end">
                           <span className="gp-sb-amount gp-num">{money(e.amount ?? 0, true)}</span>
-                          <span className={"gp-stage is-" + st}>{STAGE_LABEL[st]}</span>
                           {stale && (
                             <Tooltip relationship="description" content={`Waiting ${waitingDays(e, ctx.today)} days`}>
                               <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={`Waiting ${waitingDays(e, ctx.today)} days`} />
@@ -240,19 +201,15 @@ export function SpendingTab({
                         </span>
                       </div>
                       <div className="gp-sb-bottom">
-                        <div className="gp-sb-meta-col">
-                          {metaParts.length > 0 && <div className="gp-sb-meta">{metaParts.join(" · ")}</div>}
-                          {st === "approved" && (
-                            <div className="gp-sb-spentline">
-                              <BudgetMeter className="gp-meter-line" ariaLabel={`${money(spent, true)} of ${money(e.amount ?? 0, true)} spent`}
-                                pctCommitted={Math.min(100, (spent / Math.max(1, e.amount ?? 1)) * 100)} pctInApproval={0} pctSpent={0} health={over ? "off" : "ok"} />
-                              <span className={"gp-spend-spent" + (over ? " is-over" : "")}>
-                                {money(spent, true)} spent{over ? ` · ${money(spent - (e.amount ?? 0), true)} over` : ""}
-                              </span>
-                            </div>
-                          )}
-                        </div>
+                        <div className="gp-sb-meta">{metaParts.join(" · ")}</div>
                         <span className="gp-queue-acts">
+                          {st === "approved" ? (
+                            <span className={"gp-spend-stat" + (over ? " is-bad" : "")}>
+                              {money(spent, true)} spent{n > 0 ? ` (${n})` : ""}
+                            </span>
+                          ) : (
+                            <span className={"gp-spend-stat is-" + st}>{STAGE_LABEL[st]}</span>
+                          )}
                           {act && (
                             <Button size="small" appearance="primary" onClick={() => start(e, act.key as "draft" | "approve")}>{act.label}</Button>
                           )}
@@ -262,12 +219,6 @@ export function SpendingTab({
                       </div>
                     </div>
                   </div>
-                  {isExp && (
-                    <div className="gp-sb-expanded">
-                      <ExpenseGrid ctx={ctx} expense={e} log={lines} canLog={canLogExpenses(e) && isMember} isAdmin={isAdmin}
-                        onFormEdit={(l) => onLog({ expense: e, line: l })} onRemove={(l) => setRemovingLine(l)} />
-                    </div>
-                  )}
                 </li>
               );
             })}

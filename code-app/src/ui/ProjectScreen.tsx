@@ -1,17 +1,18 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
-import { Button, Link, Tab, TabList, Tooltip } from "@fluentui/react-components";
+import { Button, Dropdown, Input, Link, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, LockClosed12Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CommentTarget, CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
-  ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus
+  ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
+import { tempId } from "../data/store.ts";
 import { commentCounts } from "../domain/comments.ts";
 import { CommentCountBadge } from "./CommentThread.tsx";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
-  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, spentOf, stageOf, STAGE_LABEL,
+  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, removeRaid, saveRaid, spentOf, stageOf, STAGE_LABEL,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
@@ -711,6 +712,21 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
   const canEdit = ctx.can("member", view.project.id);
   const isAdmin = ctx.can("admin");
   const [removing, setRemoving] = useState<RaidItem>();
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickType, setQuickType] = useState<number>(RaidType.Risk);
+  const quickAdd = () => {
+    if (!quickTitle.trim()) return;
+    const out = saveRaid(undefined, view.project.id, {
+      name: quickTitle.trim(),
+      type: quickType,
+      priority: Priority.Medium,
+      status: RaidStatus.Open,
+      assignee: ctx.user ?? ctx.me.name ?? ""
+    }, () => tempId("raid"));
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply("Log item added", out, "member");
+    setQuickTitle("");
+  };
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
   const rows = useMemo(() => view.raid
@@ -763,8 +779,23 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
         </div>
         <span className="gp-spacer" />
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={onSearch} />}
-        {canEdit && !adding && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
+        {canEdit && !adding && <Button appearance="subtle" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
+
+      {canEdit && !adding && (
+        <form className="gp-log-quick" onSubmit={(e) => { e.preventDefault(); quickAdd(); }}>
+          <Dropdown size="small" className="gp-log-quick-type" aria-label="Log item type"
+            value={RAID_TYPE_LABEL[quickType]} selectedOptions={[String(quickType)]}
+            onOptionSelect={(_, d) => d.optionValue && setQuickType(Number(d.optionValue))}>
+            {[RaidType.Risk, RaidType.Issue, RaidType.Decision, RaidType.Action].map((t) => (
+              <Option key={t} value={String(t)}>{RAID_TYPE_LABEL[t]}</Option>
+            ))}
+          </Dropdown>
+          <Input size="small" className="gp-log-quick-input" placeholder="Add a risk, issue, or decision…"
+            aria-label="New log item title" value={quickTitle} onChange={(_, d) => setQuickTitle(d.value)} />
+          <Button size="small" appearance="primary" type="submit" disabled={!quickTitle.trim()}>Add</Button>
+        </form>
+      )}
 
       {composer && <div className="gp-log-composer">{composer}</div>}
 
@@ -794,12 +825,12 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
                       </span>
                     </button>
                     <span className="gp-sb-end">
-                      {overdue && <span className="gp-cell-bad gp-small">Overdue</span>}
-                      {r.priority === Priority.High ? (
-                        <span className="gp-cell-bad gp-small">{PRIORITY_LABEL[r.priority]}</span>
-                      ) : (
-                        <span className="gp-muted gp-small">{PRIORITY_LABEL[r.priority ?? 0] ?? "—"}</span>
-                      )}
+                      {r.due ? (
+                        <span className={overdue ? "gp-cell-bad gp-small" : "gp-muted gp-small"}>
+                          {overdue ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true)}
+                        </span>
+                      ) : null}
+                      {r.priority === Priority.High && <span className="gp-cell-bad gp-small">High</span>}
                       {isAdmin && (
                         <span className="gp-sb-hoveracts">
                           <Tooltip content={`Delete ${r.name}`} relationship="label">
@@ -813,18 +844,19 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot, a
                   </div>
                   <div className="gp-sb-meta">
                     <span>{r.assignee || "Unassigned"}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</span>
-                    {r.due && (
+                    {!open && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className={overdue ? "gp-cell-bad" : undefined}>
-                          {overdue ? relDays(daysBetween(today, r.due)) : `Due ${fmtDay(r.due, true)}`}
-                        </span>
+                        <span>{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>
+                      </>
+                    )}
+                    {r.details && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="gp-log-snip">{r.details}</span>
                       </>
                     )}
                   </div>
-                  {r.details && <p className="gp-sb-desc">{r.details}</p>}
                 </div>
               </li>
             );
