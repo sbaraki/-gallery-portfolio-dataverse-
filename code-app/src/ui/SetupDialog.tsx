@@ -12,7 +12,7 @@ import { Fragment, useMemo, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isFinished } from "../domain/list.ts";
-import { removeGallery, removeKeyDate, removeLocation, saveGallery, saveKeyDate, subPhaseOf } from "../domain/setup.ts";
+import { removeGallery, removeKeyDate, removeLocation, removeProject, restoreProject, saveGallery, saveKeyDate, subPhaseOf } from "../domain/setup.ts";
 import { tempId } from "../data/store.ts";
 import type { Gallery, KeyDate, Location, PlanTemplate } from "../domain/types.ts";
 import { keyDateClass, SaveErrorBar } from "./bits.tsx";
@@ -27,7 +27,7 @@ import { NotificationSettings } from "./NotificationSettings.tsx";
 /** A phase's usual duration in plain words: "about 6 weeks", or days when it's shorter than a week. */
 const about = (days: number) => (days >= 5 ? `about ${Math.round(days / 5)} week${Math.round(days / 5) === 1 ? "" : "s"}` : `${days} day${days === 1 ? "" : "s"}`);
 
-type SettingsTab = "places" | "keydates" | "templates" | "email";
+type SettingsTab = "places" | "keydates" | "templates" | "archive" | "email";
 type Confirm = { title: string; body?: string; action: string; run(): void };
 
 export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
@@ -40,6 +40,10 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
   const [openTemplates, setOpenTemplates] = useState<Set<string>>(() => new Set());
   const [leaving, setLeaving] = useState(false);
   const templates = useMemo(() => [...data.templates].sort((a, b) => a.name.localeCompare(b.name)), [data.templates]);
+  const archivedProjects = useMemo(
+    () => data.projects.filter(isFinished).sort((a, b) => a.name.localeCompare(b.name)),
+    [data.projects]
+  );
   const keyDates = useMemo(() => [...data.keyDates].sort((a, b) => (a.start ?? "").localeCompare(b.start ?? "") || a.name.localeCompare(b.name)), [data.keyDates]);
   const [kdWhen, setKdWhen] = useState<"upcoming" | "past">("upcoming");
   const isPast = (k: KeyDate) => !!k.start && (k.end ?? k.start) < today;
@@ -81,6 +85,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
               <Tab value="places">Sites &amp; galleries <span className="gp-tabcount">{data.galleries.length}</span></Tab>
               <Tab value="keydates">Key dates <span className="gp-tabcount">{upcomingKeyDates.length}</span></Tab>
               <Tab value="templates">Templates <span className="gp-tabcount">{templates.length}</span></Tab>
+              <Tab value="archive">Archive <span className="gp-tabcount">{archivedProjects.length}</span></Tab>
               <Tab value="email">Email &amp; notifications</Tab>
             </TabList>
             {tab === "places" && admin && (
@@ -177,6 +182,52 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                     })}
                   </ul>
                 ) : <p className="gp-empty">No templates yet.</p>}
+              </section>
+            )}
+
+            {tab === "archive" && (
+              <section className="gp-sheet-frame" aria-label="Archived projects">
+                {archivedProjects.length ? (
+                  <ul className="gp-tpl-list">
+                    {archivedProjects.map((p) => {
+                      const gal = data.galleries.find((g) => g.id === p.galleryId);
+                      const site = data.locations.find((l) => l.id === gal?.locationId);
+                      const where = [site?.name, gal?.name].filter(Boolean).join(" › ");
+                      const dates = p.opening ? (p.closing ? `${fmtDay(p.opening, true)} – ${fmtDay(p.closing, true)}` : `Opens ${fmtDay(p.opening, true)}`) : undefined;
+                      const meta = [where, dates].filter(Boolean).join(" · ");
+                      return (
+                        <li key={p.id} className="gp-tpl-item">
+                          <div className="gp-tpl-row">
+                            <div className="gp-tpl-toggle" style={{ cursor: "default" }}>
+                              <span className="gp-tpl-name">{p.name}</span>
+                              {meta && <span className="gp-tpl-desc">{meta}</span>}
+                            </div>
+                            {admin && (
+                              <div className="gp-tpl-acts">
+                                <Button size="small" appearance="subtle" onClick={() => {
+                                  const out = restoreProject(p);
+                                  if (out.ok && out.patches.length) ctx.apply(`Restored ${p.name}`, out, "admin");
+                                }}>Restore</Button>
+                                <Tooltip content={`Delete ${p.name}`} relationship="label">
+                                  <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${p.name}`}
+                                    onClick={() => setConfirm({
+                                      title: `Delete ${p.name}?`,
+                                      action: "Delete project",
+                                      body: "Permanently deletes this project and all of its phases, gates, log items, and spending. Can't be undone.",
+                                      run: () => {
+                                        const out = removeProject(p, data, true);
+                                        if (out.ok) ctx.apply(`Deleted ${p.name}`, out, "admin", { final: true });
+                                      }
+                                    })} />
+                                </Tooltip>
+                              </div>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : <p className="gp-empty">No archived projects.</p>}
               </section>
             )}
 

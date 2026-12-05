@@ -91,7 +91,7 @@ export const isAwaiting = (e: Expense) => e.status === ExpenseStatus.Submitted |
  *  email), Approved, Returned. The keys keep their names: submitted = Submitted; witheo = With EO (In review).
  *  Both waiting stages count as "in approval". */
 export type ApprovalStage = "submitted" | "witheo" | "approved" | "returned";
-export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "Submitted", witheo: "With EO", approved: "Approved", returned: "Returned" };
+export const STAGE_LABEL: Record<ApprovalStage, string> = { submitted: "Submitted", witheo: "Pending", approved: "Approved", returned: "Returned" };
 
 /** The stage an approval is at. */
 export function stageOf(e: Expense): ApprovalStage {

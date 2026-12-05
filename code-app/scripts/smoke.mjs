@@ -60,7 +60,7 @@ async function main() {
     const rows = await page.locator("[role=row]").count();
     check(rows >= 9, `roadmap grid renders collapsed summary rows (${rows} rows)`);
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
-    check(await page.getByRole("region", { name: "Next gates" }).isVisible(), "Next gates agenda bar renders cleanly");
+    check(await page.getByRole("region", { name: "Next" }).isVisible(), "Next agenda bar renders cleanly");
 
     const editDatesBtn = page.getByRole("button", { name: "Edit timeline dates" });
     check((await editDatesBtn.getAttribute("aria-pressed")) === "false", "admin Roadmap starts read-only (Edit dates off)");
@@ -81,16 +81,8 @@ async function main() {
     check(await sidebar.getByRole("region", { name: "Open items" }).isVisible(), "Action Drawer shows Open items");
     await shot(page, "admin-project-action-drawer-1440");
 
-    // Gate drill-in from Action Drawer + back button
-    const inspectGateBtn = sidebar.getByRole("button", { name: "Inspect gate" });
-    if (await inspectGateBtn.count()) {
-      await inspectGateBtn.click();
-      const backBtn = sidebar.getByRole("button", { name: /Overview$/ });
-      await backBtn.waitFor({ state: "visible", timeout: 10000 });
-      check(await backBtn.isVisible(), "drilling into a gate shows back button to Overview");
-      await backBtn.click();
-      await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
-    }
+    // Inspect gate button is removed from Action Drawer overview
+    check((await sidebar.getByRole("button", { name: "Inspect gate" }).count()) === 0, "Action Drawer omits Inspect gate button");
     // A RAID open item in the Action Drawer opens its record as a centred modal over the live Roadmap + drawer
     const raidItemBtn = sidebar.locator(".gp-ad-items .gp-ad-itemrow:not(.gp-ad-spendrow) .gp-ad-itembtn").first();
     if (await raidItemBtn.count()) {
@@ -177,10 +169,9 @@ async function main() {
     const settingsDlg = page.getByRole("dialog", { name: "Settings" });
     await settingsDlg.waitFor({ state: "visible", timeout: 10000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live behind the Settings dialog");
-    for (const tab of ["Sites & galleries", "Key dates", "Templates", "Email & notifications"]) {
+    for (const tab of ["Sites & galleries", "Key dates", "Templates", "Archive", "Email & notifications"]) {
       check(await settingsDlg.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings dialog: ${tab} tab`);
     }
-    check((await settingsDlg.getByRole("tab", { name: /^Archive/ }).count()) === 0, "Settings dialog: Archive tab is cut");
     await settingsDlg.getByRole("tab", { name: /^Email & notifications/ }).click();
     check(await settingsDlg.getByText(/PM|EO/, { exact: false }).first().isVisible().catch(() => false), "Settings dialog: EO/PM email settings render");
     await settingsDlg.getByRole("button", { name: "Close Settings" }).click();

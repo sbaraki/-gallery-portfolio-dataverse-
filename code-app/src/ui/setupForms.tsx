@@ -12,8 +12,9 @@ import {
   PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import {
-  addPhase, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, removeProject, renamePhase, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
+  addPhase, archiveProject, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, renamePhase, restoreProject, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
 } from "../domain/setup.ts";
+import { isFinished } from "../domain/list.ts";
 import { fmtRange, isISODay } from "../domain/dates.ts";
 import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
@@ -253,7 +254,6 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
   const [library, setLibrary] = useState(project.libraryUrl ?? "");
   const [code, setCode] = useState(project.code ?? "");
   const [tried, setTried] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   useReturnFocus();
   const out = saveProjectDetails(project, {
     name, galleryId: gallery, type, status, budget: num(budget), progress: project.progress,
@@ -261,16 +261,32 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
     libraryUrl: library, code
   }, data);
   const lib = parseLibraryUrl(library);
-  const del = useMemo(() => removeProject(project, data), [project, data]);
+  const archived = isFinished(project);
   const save = useFormSave(onCancel);
   const dirty = name !== project.name || gallery !== project.galleryId || type !== (project.type ?? ProjectType.Traveller)
     || status !== project.status || budget !== (project.budget !== undefined ? String(project.budget) : "")
     || opening !== (project.opening ?? "")
     || closing !== (project.closing ?? "") || library !== (project.libraryUrl ?? "") || code !== (project.code ?? "");
 
+  const toggleArchive = () => {
+    const res = archived ? restoreProject(project) : archiveProject(project);
+    if (!res.ok || !res.patches.length) { onCancel(); return; }
+    save.run(
+      (onDone) => ctx.apply(archived ? `Restored ${project.name}` : `Archived ${project.name}`, res, "admin", { onDone }),
+      archived ? onCancel : onDeleted
+    );
+  };
+
   return (
     <FormModal title="Edit project" onCancel={onCancel} dirty={dirty} busy={save.saving}
-      actions={<Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>}
+      actions={
+        <>
+          <Button appearance="subtle" disabled={save.saving} onClick={toggleArchive} style={{ marginRight: "auto" }}>
+            {archived ? "Restore" : "Archive"}
+          </Button>
+          <Button appearance="primary" type="submit" disabled={save.saving}>Save</Button>
+        </>
+      }
       onSubmit={(e) => {
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
@@ -303,20 +319,6 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
       </Field>
       <Problems busy={save.saving} reason={out.ok ? undefined : out.reason} show={tried} />
       {save.failed && <SaveRefusedNote />}
-      <details className="gp-danger gp-form-group">
-        <summary>Delete project</summary>
-        {del.ok ? (
-          deleting ? (
-            <div className="gp-danger-body">
-              <p>Delete {project.name}? Can't be undone.</p>
-              <div className="gp-actions">
-                <Button onClick={() => setDeleting(false)}>Cancel</Button>
-                <Button className="gp-btn-danger" onClick={() => save.run((onDone) => ctx.apply(`Deleted ${project.name}`, del, "admin", { onDone }), onDeleted)}>Delete project</Button>
-              </div>
-            </div>
-          ) : <div className="gp-danger-body"><Button onClick={() => setDeleting(true)}>Delete project</Button></div>
-        ) : <p className="gp-muted gp-danger-body">{del.reason}</p>}
-      </details>
     </FormModal>
   );
 }

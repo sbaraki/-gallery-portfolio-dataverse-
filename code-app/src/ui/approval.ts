@@ -53,7 +53,7 @@ async function markSentToEo(ctx: Ctx, e: Expense, successToast: string): Promise
   const ok = await new Promise<boolean>((resolve) =>
     ctx.apply(`${e.name}: sent to EO`, out, "admin", { onDone: resolve }));
   if (ok) ctx.toast(successToast, "success");
-  else ctx.toast(`${e.name} wasn't marked With EO: it couldn't be saved. Try again once it saves.`, "error");
+  else ctx.toast(`${e.name} wasn't marked Pending: it couldn't be saved. Try again once it saves.`, "error");
   return ok;
 }
 

@@ -34,9 +34,9 @@ export function DecisionsStrip({
   const isSel = (id: string) => selection?.type === "gate" && selection.id === id;
 
   return (
-    <section className="gp-agenda-bar" aria-label="Next gates">
+    <section className="gp-agenda-bar" aria-label="Next">
       <div className="gp-agenda-head">
-        <span className="gp-agenda-label">Next gates</span>
+        <span className="gp-agenda-label">Next</span>
         <span className="gp-count">{items.length}</span>
       </div>
       <ol ref={railRef} className={"gp-agenda-list" + (fadeRight ? " has-fade-right" : "")}>

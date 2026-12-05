@@ -453,22 +453,50 @@ function projectHistory(project: Project, data: Portfolio): string | undefined {
   return undefined;
 }
 
-/** Delete a project that hasn't started — a duplicate or a mistake. Children go first, so every delete is explicit. */
-export function removeProject(project: Project, data: Portfolio): Outcome {
-  const why = projectHistory(project, data);
-  if (why) return no(`Can't delete: ${why}.`);
+/** Archive a project (marks it Complete so it moves off the active Roadmap and into Settings → Archive). */
+export function archiveProject(project: Project): Outcome {
+  if (project.status === RecordStatus.Complete) return ok([], [], []);
+  return ok(
+    [{ collection: "projects", id: project.id, set: { status: RecordStatus.Complete }, prev: { status: project.status } }],
+    [],
+    [`${project.name} archived.`]
+  );
+}
+
+/** Restore an archived project back to the active Roadmap. */
+export function restoreProject(project: Project): Outcome {
+  if (project.status !== RecordStatus.Complete) return ok([], [], []);
+  return ok(
+    [{ collection: "projects", id: project.id, set: { status: RecordStatus.InProgress }, prev: { status: project.status } }],
+    [],
+    [`${project.name} restored.`]
+  );
+}
+
+/** Delete a project. By default (force=false), only unstarted projects can be deleted. From Settings → Archive
+ *  (force=true), an archived project and all of its child records can be permanently deleted. */
+export function removeProject(project: Project, data: Portfolio, force = false): Outcome {
+  if (!force) {
+    const why = projectHistory(project, data);
+    if (why) return no(`Can't delete: ${why}.`);
+  }
   const gates = data.gates.filter((g) => g.projectId === project.id);
   const gateIds = new Set(gates.map((g) => g.id));
   const expenses = data.expenses.filter((e) => e.projectId === project.id);
+  const expIds = new Set(expenses.map((e) => e.id));
   const reqs = data.gateCriteria.filter((c) => gateIds.has(c.gateId));
   const removes: Removal[] = [
     ...checkRemovals(new Set(reqs.map((c) => c.id)), data.acceptanceCriteria ?? []),
     ...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
+    ...data.gateDecisions.filter((d) => gateIds.has(d.gateId)).map((d) => ({ collection: "gateDecisions" as const, id: d.id })),
     ...gates.map((g) => ({ collection: "gates" as const, id: g.id })),
     ...data.milestones.filter((m) => data.phases.some((p) => p.id === m.phaseId && p.projectId === project.id)).map((m) => ({ collection: "milestones" as const, id: m.id })),
     ...data.phases.filter((p) => p.projectId === project.id).map((p) => ({ collection: "phases" as const, id: p.id })),
-    ...data.raidItems.filter((r) => r.projectId === project.id).map((r) => ({ collection: "raidItems" as const, id: r.id })),
+    ...data.expenseLines.filter((l) => expIds.has(l.expenseId)).map((l) => ({ collection: "expenseLines" as const, id: l.id })),
     ...expenses.map((e) => ({ collection: "expenses" as const, id: e.id })),
+    ...data.raidItems.filter((r) => r.projectId === project.id).map((r) => ({ collection: "raidItems" as const, id: r.id })),
+    ...(data.comments ?? []).filter((c) => c.projectId === project.id).map((c) => ({ collection: "comments" as const, id: c.id })),
+    ...data.projectMembers.filter((m) => m.projectId === project.id).map((m) => ({ collection: "projectMembers" as const, id: m.id })),
     { collection: "projects", id: project.id }
   ];
   return ok([], [], [`${project.name} deleted.`], removes);

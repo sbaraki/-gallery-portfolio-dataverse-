@@ -1,8 +1,8 @@
 /** Frameless 440px Action Drawer for Roadmap projects:
  *  - Quick-add triggers (+ Log item · + Spending · + Expense) that open the data-input modals.
- *  - Section 1: Current gate checklist with 1-click check-offs and Inspect gate.
+ *  - Section 1: Current gate checklist with 1-click check-offs.
  *  - Section 2: Open items (1-click resolve RAID items + pending spending requests). */
-import { Button, Checkbox } from "@fluentui/react-components";
+import { Checkbox } from "@fluentui/react-components";
 import { Add16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -175,12 +175,6 @@ export function ProjectActionDrawer({
             ) : (
               <p className="gp-ad-empty">No requirements.</p>
             )}
-
-            <div className="gp-ad-gateactions">
-              <Button size="small" appearance="subtle" onClick={() => ctx.open({ type: "gate", id: curGate.id })}>
-                Inspect gate
-              </Button>
-            </div>
           </>
         ) : (
           <div className="gp-ad-gatehead">
