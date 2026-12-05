@@ -1,6 +1,6 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
-import { Button, Dropdown, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
+import { Button, Dropdown, Field, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, Delete16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -213,41 +213,37 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _o
 
   const hasBaselineSlip = (sv.maxBaselineSlip ?? 0) > 0;
   const hasExceptions = roomConflicts.length > 0 || view.late || openConditions.length > 0 || hasBaselineSlip;
-
-  return (
-    <>
-      {hasExceptions && (
-        <div className="gp-plan-exceptions" role="status">
-          {roomConflicts.map((c) => {
-            const other = c.a.id === project.id ? c.b : c.a;
-            return (
-              <button key={`rc:${c.a.id}:${c.b.id}`} type="button" className="gp-plan-exc is-warn"
-                onClick={() => ctx.open({ type: "project", id: other.id })}>
-                Gallery conflict with {other.name} ({fmtRange(c.start, c.end)})
-              </button>
-            );
-          })}
-          {view.late && (
-            <span className="gp-plan-exc is-bad">
-              Past end date ({fmtDay(programme.end ?? project.end, true)})
-            </span>
-          )}
-          {openConditions.map((pl) => (
-            <button key={`cond:${pl.gate!.id}`} type="button" className="gp-plan-exc is-warn"
-              onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
-              {gateName(pl.gate!)}: {pl.assessment!.blockers.length} open condition{pl.assessment!.blockers.length === 1 ? "" : "s"}
-            </button>
-          ))}
-          {hasBaselineSlip && (
-            <span className="gp-plan-exc is-bad">
-              +{sv.maxBaselineSlip}d behind baseline
-            </span>
-          )}
-        </div>
+  const alerts = hasExceptions ? (
+    <div className="gp-plan-exceptions" role="status">
+      {roomConflicts.map((c) => {
+        const other = c.a.id === project.id ? c.b : c.a;
+        return (
+          <button key={`rc:${c.a.id}:${c.b.id}`} type="button" className="gp-plan-exc is-warn"
+            onClick={() => ctx.open({ type: "project", id: other.id })}>
+            Gallery conflict with {other.name} ({fmtRange(c.start, c.end)})
+          </button>
+        );
+      })}
+      {view.late && (
+        <span className="gp-plan-exc is-bad">
+          Past end date ({fmtDay(programme.end ?? project.end, true)})
+        </span>
       )}
-      <PlanTab ctx={ctx} project={project} programme={programme} />
-    </>
-  );
+      {openConditions.map((pl) => (
+        <button key={`cond:${pl.gate!.id}`} type="button" className="gp-plan-exc is-warn"
+          onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
+          {gateName(pl.gate!)}: {pl.assessment!.blockers.length} open condition{pl.assessment!.blockers.length === 1 ? "" : "s"}
+        </button>
+      ))}
+      {hasBaselineSlip && (
+        <span className="gp-plan-exc is-bad">
+          +{sv.maxBaselineSlip}d behind baseline
+        </span>
+      )}
+    </div>
+  ) : undefined;
+
+  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} />;
 }
 
 /* -------------------------------------------------------------------- RAID */
@@ -411,30 +407,32 @@ function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
 
       {admin && adding && (
         <form className="gp-team-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
-          <Dropdown
-            size="small"
-            aria-label="Person"
-            placeholder="Person"
-            value={pickedUser?.name ?? ""}
-            selectedOptions={userId ? [userId] : []}
-            onOptionSelect={(_, d) => setUserId(d.optionValue ?? "")}
-          >
-            {availableUsers.map((u) => <Option key={u.id} value={u.id}>{u.name}</Option>)}
-          </Dropdown>
-          <Dropdown
-            size="small"
-            aria-label="Role"
-            placeholder="Role"
-            value={role}
-            selectedOptions={role ? [role] : []}
-            onOptionSelect={(_, d) => setRole(d.optionValue ?? "")}
-          >
-            <Option value="" text="No role">No role</Option>
-            {MUSEUM_ROLES.map((r) => <Option key={r} value={r}>{r}</Option>)}
-          </Dropdown>
+          <Field label="Person" size="small">
+            <Dropdown
+              size="small"
+              placeholder="Select person"
+              value={pickedUser?.name ?? ""}
+              selectedOptions={userId ? [userId] : []}
+              onOptionSelect={(_, d) => setUserId(d.optionValue ?? "")}
+            >
+              {availableUsers.map((u) => <Option key={u.id} value={u.id}>{u.name}</Option>)}
+            </Dropdown>
+          </Field>
+          <Field label="Role" size="small">
+            <Dropdown
+              size="small"
+              placeholder="Optional role"
+              value={role}
+              selectedOptions={role ? [role] : []}
+              onOptionSelect={(_, d) => setRole(d.optionValue ?? "")}
+            >
+              <Option value="" text="No role">No role</Option>
+              {MUSEUM_ROLES.map((r) => <Option key={r} value={r}>{r}</Option>)}
+            </Dropdown>
+          </Field>
           <div className="gp-team-add-acts">
-            <Button size="small" appearance="primary" type="submit" disabled={!pickedUser}>Add</Button>
             <Button size="small" appearance="subtle" onClick={() => { setAdding(false); setUserId(""); setRole(""); }}>Cancel</Button>
+            <Button size="small" appearance="primary" type="submit" disabled={!pickedUser}>Add member</Button>
           </div>
         </form>
       )}

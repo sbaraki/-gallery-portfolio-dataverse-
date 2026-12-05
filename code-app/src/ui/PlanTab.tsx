@@ -6,7 +6,7 @@ import {
 import {
   Add16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular
 } from "@fluentui/react-icons";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { fmtDay, fmtRange, inclusiveWorkdays, isISODay } from "../domain/dates.ts";
 import {
@@ -58,7 +58,7 @@ export function AssignMenu({ value, team, canAssign, what, onAssign }: {
   );
 }
 
-export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Project; programme: Programme }) {
+export function PlanTab({ ctx, project, programme, alerts }: { ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -124,6 +124,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
             </div>
           )}
         </div>
+        {alerts}
         {programme.warnings.length > 0 && (
           <MessageBar intent="warning" layout="multiline" className="gp-plan-warn">
             <MessageBarBody>{programme.warnings.map((w) => <div key={w}>{w}</div>)}</MessageBarBody>

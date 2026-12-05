@@ -3194,6 +3194,7 @@ button.gp-team-stat.is-btn:focus-visible { outline: 2px solid var(--colorStrokeF
   flex-wrap: wrap;
   gap: 6px 14px;
   padding: 7px 12px;
+  margin-bottom: 10px;
   border-radius: 6px;
   background: var(--gp-canvas);
   border: 1px solid var(--gp-line-soft);
@@ -3811,12 +3812,12 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 /* Simple Project Drawer Team tab */
 .gp-team-add {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
-  padding: 10px; margin-bottom: 10px;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px; margin-bottom: 12px;
   background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); border-radius: 6px;
 }
-.gp-team-add > * { min-width: 0; }
-.gp-team-add-acts { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+.gp-team-add .fui-Dropdown { min-width: 0; width: 100%; }
+.gp-team-add-acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-top: 2px; }
 .gp-team-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .gp-team-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -3828,7 +3829,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .gp-team-controls { display: inline-flex; align-items: center; gap: 4px; flex: none; }
-.gp-team-role { min-width: 140px; max-width: 170px; }
+.gp-team-role.fui-Dropdown { min-width: 0; width: 156px; }
 .gp-team-role-ro { font-size: 12.5px; color: var(--gp-muted); flex: none; }
 .gp-team-rm { opacity: 0.55; transition: opacity 120ms; }
 .gp-team-row:hover .gp-team-rm, .gp-team-row:focus-within .gp-team-rm { opacity: 1; }
