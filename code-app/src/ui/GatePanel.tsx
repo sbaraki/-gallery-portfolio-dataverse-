@@ -7,7 +7,7 @@ import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { gateTiming, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
-import { gateTitle } from "./bits.tsx";
+import { gateTitle, ShowAll, useShowAll } from "./bits.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
 import { findPlan } from "./Details.tsx";
@@ -17,6 +17,8 @@ import { StageEditForm } from "./setupForms.tsx";
 
 export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
+  // Progressive disclosure: the trail shows the latest decision; the rest expand on demand.
+  const [showAllDecisions, showAllDecisionsFn] = useShowAll(selection.id);
   const found = selection.type === "gate"
     ? findPlan(programmes, (pl) => pl.gate?.id === selection.id)
     : findPlan(programmes, (pl) => pl.phase.id === selection.id);
@@ -57,7 +59,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
         <section className="gp-sec gp-sec-rule" aria-labelledby="gp-sec-dec">
           <h3 id="gp-sec-dec">Decisions</h3>
           <ol className="gp-trail gp-trail-pills">
-            {trail.map((d, i) => (
+            {(showAllDecisions ? trail : trail.slice(0, 1)).map((d, i) => (
               <li key={d.id}>
                 <span className="gp-trail-head">
                   <span className={"gp-pill " + decisionPill(d.decision)}>{DECIDED_LABEL[d.decision ?? 0] ?? "Decision"}</span>
@@ -67,6 +69,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
               </li>
             ))}
           </ol>
+          <ShowAll more={trail.length - 1} total={trail.length} onShow={showAllDecisionsFn} />
         </section>
       )}
 

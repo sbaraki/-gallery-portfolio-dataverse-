@@ -60,8 +60,8 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
   };
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
-      {/* Centred like every other modal (DESIGN.md · Modals: one rule): the preview note that appears under a
-          chosen decision is the only height change, and the card grows around its centre. */}
+      {/* Centred like every other modal (DESIGN.md · Modals: one rule): the reason field and the preview note
+          appear once a decision is chosen, and the card grows around its centre. */}
       <DialogSurface className="gp-dialog">
         <form noValidate onSubmit={submit} ref={formRef}>
           <DialogBody>
@@ -92,10 +92,16 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
                   </datalist>
                 </Field>
               </div>
-              <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}
-                validationMessage={tried && missingWhy ? "Required" : undefined}>
-                <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
-              </Field>
+              {/* Progressive disclosure: the reason field appears once a decision is chosen — a one-line
+                  optional note for Approve, an expanding required reason for Conditional / Hold / Recycle. */}
+              {decision !== undefined && (
+                <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}
+                  validationMessage={tried && missingWhy ? "Required" : undefined}>
+                  {needsWhy
+                    ? <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
+                    : <Input value={rationale} onChange={(_, d) => setRationale(d.value)} />}
+                </Field>
+              )}
               {preview && (preview.ok ? (
                 <MessageBar intent="info" layout="multiline"><MessageBarBody>{preview.summary.join(" ")}</MessageBarBody></MessageBar>
               ) : (
