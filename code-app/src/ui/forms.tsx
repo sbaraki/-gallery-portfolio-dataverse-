@@ -293,11 +293,6 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
               <Field label="Note to the EO (optional)">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
-              <p className="gp-dialog-note">
-                {onSend
-                  ? "Sends from your Outlook with Protected A. Their reply lands in your inbox."
-                  : "Copy or download an .eml draft addressed to the EO and send it from Outlook."}
-              </p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel} disabled={!!busy}>Cancel</Button>
@@ -477,14 +472,20 @@ export function FiscalYearField({ value, today, onChange }: { value: number; tod
 
 /** Record or correct an expense against an approved request. The rules (domain/project.ts)
  * explain refusals; the commitment context is measured in the spending table. */
-export function ExpenseLineForm({ expense, line, today, committed, spent, users, me, onCancel, onSave, inline }: {
-  expense: Expense; line?: ExpenseLine; today: ISODay; committed: number; spent: number; users: User[]; me?: string;
+export function ExpenseLineForm({ expense, expenses, line, today, committed, spent, spentFor, users, me, onCancel, onSave, inline }: {
+  expense: Expense; expenses?: Expense[]; line?: ExpenseLine; today: ISODay; committed: number; spent: number;
+  spentFor?(e: Expense): number;
+  users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; inline?: boolean;
 }) {
+  const [pickedId, setPickedId] = useState(expense.id);
+  const target = !line && expenses?.length ? (expenses.find((x) => x.id === pickedId) ?? expense) : expense;
+  const activeCommitted = !line && expenses?.length ? (target.amount ?? 0) : committed;
+  const activeSpent = !line && spentFor ? spentFor(target) : spent;
   const [name, setName] = useState(line?.name ?? "");
   const [amount, setAmount] = useState(line?.amount ? String(line.amount) : "");
   const [date, setDate] = useState<ISODay>(line?.date ?? today);
-  const [vendor, setVendor] = useState(line?.vendor ?? expense.vendor ?? "");
+  const [vendor, setVendor] = useState(line?.vendor ?? target.vendor ?? "");
   const [reference, setReference] = useState(line?.reference ?? "");
   const [notes, setNotes] = useState(line?.notes ?? "");
   const [assignee, setAssignee] = useState(line?.assignee ?? me ?? "");
@@ -495,21 +496,35 @@ export function ExpenseLineForm({ expense, line, today, committed, spent, users,
   const [failed, setFailed] = useState(false);
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (line?.name ?? "") || amount !== (line?.amount ? String(line.amount) : "") || date !== (line?.date ?? today)
-    || vendor !== (line?.vendor ?? expense.vendor ?? "") || reference !== (line?.reference ?? "") || notes !== (line?.notes ?? "")
-    || assignee !== (line?.assignee ?? me ?? "") || fy !== (line?.fiscalYear ?? fiscalYearOf(today));
+    || vendor !== (line?.vendor ?? target.vendor ?? "") || reference !== (line?.reference ?? "") || notes !== (line?.notes ?? "")
+    || assignee !== (line?.assignee ?? me ?? "") || fy !== (line?.fiscalYear ?? fiscalYearOf(today))
+    || (!line && !!expenses?.length && pickedId !== expense.id);
   const n = Number(amount.replace(/[$,\s]/g, ""));
-  const out = useMemo(() => saveLine(expense, { name, amount: n, date, vendor, reference, notes, assignee, fiscalYear: fy }, () => tempId("line"), line),
-    [expense, name, n, date, vendor, reference, notes, assignee, fy, line]);
-  const otherSpent = spent - (line?.amount ?? 0);
-  const remaining = committed - otherSpent;
+  const out = useMemo(() => saveLine(target, { name, amount: n, date, vendor, reference, notes, assignee, fiscalYear: fy }, () => tempId("line"), line),
+    [target, name, n, date, vendor, reference, notes, assignee, fy, line]);
+  const otherSpent = activeSpent - (line?.amount ?? 0);
+  const remaining = activeCommitted - otherSpent;
   const over = n > 0 && remaining > 0 && n > remaining;
-  const pastCommitment = committed > 0 && otherSpent + n > committed;
+  const pastCommitment = activeCommitted > 0 && otherSpent + n > activeCommitted;
   return (
     <FormModal title={line ? "Edit expense" : "New expense"} inline={inline} onCancel={onCancel} dirty={dirty} busy={saving}
       actions={<Button appearance="primary" type="submit" disabled={saving}>{line ? "Save" : "Add expense"}</Button>}
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; setSaving(true); setFailed(false);
         onSave(line ? "Expense updated" : "Expense added", out, (ok) => { setSaving(false); if (!ok) setFailed(true); }); }}>
-      <p className="gp-dialog-sub">{expense.name} · {money(spent, true)} of {money(committed, true)} spent</p>
+      {!line && expenses && expenses.length > 1 && (
+        <Field label="Approved request" required>
+          <Dropdown value={target.name} selectedOptions={[target.id]}
+            onOptionSelect={(_, d) => {
+              if (!d.optionValue) return;
+              setPickedId(d.optionValue);
+              const next = expenses.find((x) => x.id === d.optionValue);
+              if (next && (!vendor || vendor === target.vendor)) setVendor(next.vendor ?? "");
+            }}>
+            {expenses.map((x) => <Option key={x.id} value={x.id} text={x.name}>{x.name}</Option>)}
+          </Dropdown>
+        </Field>
+      )}
+      <p className="gp-dialog-sub">{target.name} · {money(activeSpent, true)} of {money(activeCommitted, true)} spent</p>
       <Field label="Description" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Amount" required

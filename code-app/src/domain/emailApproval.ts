@@ -112,15 +112,15 @@ export function forApprovalEmail(input: RecordInput & {
     + (note?.trim() ? `<p>${para(note.trim())}</p>` : "")
     + (pm.name?.trim() ? `<p>${esc(pm.name.trim())}</p>` : "")
     + requestHtml(block)
-    + `<p style="color:#666;font-size:9pt">Classification: ${esc(CLASSIFICATION)} · Request ${esc(requestRef(e))}</p></div>`;
+    + `<p style="color:#666;font-size:9pt">Classification: ${esc(CLASSIFICATION)}</p></div>`;
   const text = [
     ...(note?.trim() ? [note.trim(), ""] : []),
     ...(pm.name?.trim() ? [pm.name.trim(), ""] : []),
     requestText(block),
     "",
-    `Classification: ${CLASSIFICATION} · Request ${requestRef(e)}`
+    `Classification: ${CLASSIFICATION}`
   ].join("\n");
-  return { from: { name: pm.name ?? "", email: pm.email }, to: eoEmail, subject: `${dev ? "[DEV] " : ""}FOR APPROVAL - ${project} - ${e.name} ${refTag(e)}`, html, text };
+  return { from: { name: pm.name ?? "", email: pm.email }, to: eoEmail, subject: `${dev ? "[DEV] " : ""}FOR APPROVAL - ${project} - ${e.name}`, html, text };
 }
 
 /** The base64 of bytes, folded the way MIME likes it (76 columns). */
@@ -149,9 +149,9 @@ export function emlOf(m: ForApprovalEmail): Uint8Array {
   return new TextEncoder().encode(heads + "\r\n" + part("text/plain", m.text) + part("text/html", m.html) + "--gp-draft--\r\n");
 }
 
-/** The draft's download name: "FOR APPROVAL - Hockey - Display cases - HOCKEY-FY26-27-004.eml", plain characters. */
+/** The draft's download name: "FOR APPROVAL - Hockey - Display cases.eml", plain characters. */
 export function draftName(e: Expense, project: string): string {
-  return `FOR APPROVAL - ${project} - ${e.name} ${refTag(e)}`
+  return `FOR APPROVAL - ${project} - ${e.name}`
     .replace(/[\\/:*?"<>|]+/g, "-").replace(/[^\x20-\x7E]+/g, "-").replace(/\s+/g, " ").trim() + ".eml";
 }
 

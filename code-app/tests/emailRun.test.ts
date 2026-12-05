@@ -73,7 +73,7 @@ test("draft: the .eml downloads, and the request goes With EO stamped with the m
   assert.equal(await draftEoEmail(ctx, waiting, "Vetted: fits the fabrication line."), true);
   assert.equal(downloads.length, 1);
   assert.equal(downloads[0].type, "message/rfc822");
-  assert.match(downloads[0].name, /^FOR APPROVAL - Hockey - Smudging Honorarium \[EXP-3F2A9C1B\]\.eml$/);
+  assert.match(downloads[0].name, /^FOR APPROVAL - Hockey - Smudging Honorarium\.eml$/);
   const set = applied[0].set;
   assert.equal(set.status, ExpenseStatus.InReview);
   assert.equal(set.reference, "EXP-3F2A9C1B", "the reference the email carried is stored");
@@ -129,7 +129,7 @@ test("sendEoEmail: sends directly from PM's Outlook and marks With EO; blocks no
   assert.equal(await sendEoEmail(ctx, waiting, "Vetted."), true);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, "michael.thome@gov.ab.ca");
-  assert.match(sent[0].subject, /^FOR APPROVAL - Hockey - Smudging Honorarium \[EXP-3F2A9C1B\]$/);
+  assert.match(sent[0].subject, /^FOR APPROVAL - Hockey - Smudging Honorarium$/);
   assert.equal(applied[0].set.status, ExpenseStatus.InReview);
   assert.ok(toasts.some((t) => t.includes("Sent to Michael Thome")));
 
@@ -158,7 +158,7 @@ test("copyEoEmail: copies formatted email to clipboard and marks With EO", async
   });
   try {
     assert.equal(await copyEoEmail(ctx, waiting, "Vetted."), true);
-    assert.match(copied, /^To: michael\.thome@gov\.ab\.ca\nSubject: FOR APPROVAL - Hockey - Smudging Honorarium \[EXP-3F2A9C1B\]/);
+    assert.match(copied, /^To: michael\.thome@gov\.ab\.ca\nSubject: FOR APPROVAL - Hockey - Smudging Honorarium\n/);
     assert.equal(applied.length, 1);
     assert.equal(applied[0].set.status, ExpenseStatus.InReview);
     assert.ok(toasts.some((t) => t.includes("Copied EO email")));

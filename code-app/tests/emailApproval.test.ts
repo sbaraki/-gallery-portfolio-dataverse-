@@ -77,7 +77,9 @@ test("the FOR APPROVAL draft: from the PM, to the EO, reference in the subject, 
   });
   assert.deepEqual(m.from, { name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" }, "the PM sends it themselves");
   assert.equal(m.to, "michael.thome@gov.ab.ca");
-  assert.equal(m.subject, "[DEV] FOR APPROVAL - Hockey: Faster Than Ever - Smudging Honorarium [EXP-3F2A9C1B]");
+  assert.equal(m.subject, "[DEV] FOR APPROVAL - Hockey: Faster Than Ever - Smudging Honorarium");
+  assert.ok(!m.html.includes("EXP-"), "no EXP- reference in email body");
+  assert.ok(!m.text.includes("EXP-"), "no EXP- reference in plain text");
   assert.ok(m.html.indexOf("Vetted: fits") < m.html.indexOf("<p>Sana Iqbal</p>"), "the note, signed by the PM");
   assert.ok(m.html.indexOf("<p>Sana Iqbal</p>") < m.html.indexOf("Requesting EO approval to spend up to $600 in support of Hockey: Faster Than Ever."));
   assert.ok(m.html.includes("SOURCE OF FUNDS:</span> IO: 1009093"));
@@ -88,7 +90,7 @@ test("the FOR APPROVAL draft: from the PM, to the EO, reference in the subject, 
   assert.ok(m.text.includes("Requesting EO approval to spend up to $600"));
   const noPm = forApprovalEmail({ expense: req, project: "Hockey", users, eoEmail: "michael.thome@gov.ab.ca", dev: false });
   assert.equal(noPm.from.name, "", "no signed-in name: the draft still composes");
-  assert.equal(noPm.subject, "FOR APPROVAL - Hockey - Smudging Honorarium [EXP-3F2A9C1B]");
+  assert.equal(noPm.subject, "FOR APPROVAL - Hockey - Smudging Honorarium");
 });
 
 test("the .eml: MIME that opens in Outlook — the headers, then base64 plain and HTML parts", () => {
@@ -98,7 +100,7 @@ test("the .eml: MIME that opens in Outlook — the headers, then base64 plain an
   });
   const eml = new TextDecoder().decode(emlOf(m));
   assert.ok(eml.startsWith("From: Sana Iqbal <sana.iqbal@gov.ab.ca>\r\nTo: michael.thome@gov.ab.ca\r\n"));
-  assert.ok(eml.includes("Subject: FOR APPROVAL - Hockey - Smudging Honorarium [EXP-3F2A9C1B]\r\n"));
+  assert.ok(eml.includes("Subject: FOR APPROVAL - Hockey - Smudging Honorarium\r\n"));
   assert.ok(eml.includes("Content-Type: multipart/alternative; boundary=\"gp-draft\"\r\n"));
   assert.ok(eml.includes("Content-Type: text/plain; charset=utf-8"));
   assert.ok(eml.includes("Content-Type: text/html; charset=utf-8"));
@@ -109,9 +111,9 @@ test("the .eml: MIME that opens in Outlook — the headers, then base64 plain an
   assert.ok(!eml.includes("Cc:"), "the PM is the sender: nobody to CC");
 });
 
-test("draftName: plain characters, the reference in the name", () => {
-  assert.equal(draftName(req, "Hockey: Faster Than Ever"), "FOR APPROVAL - Hockey- Faster Than Ever - Smudging Honorarium [EXP-3F2A9C1B].eml");
-  assert.equal(draftName({ ...sent, name: "Café – crates" }, "Hockey"), "FOR APPROVAL - Hockey - Caf- - crates [HOCKEY-FY26-27-004].eml");
+test("draftName: plain characters without reference tag", () => {
+  assert.equal(draftName(req, "Hockey: Faster Than Ever"), "FOR APPROVAL - Hockey- Faster Than Ever - Smudging Honorarium.eml");
+  assert.equal(draftName({ ...sent, name: "Café – crates" }, "Hockey"), "FOR APPROVAL - Hockey - Caf- - crates.eml");
 });
 
 test("markDrafted: With EO, stamped, the reference stored; follow-up refreshes sentToEoAt", () => {
