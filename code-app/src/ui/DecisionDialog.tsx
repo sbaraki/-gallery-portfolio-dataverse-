@@ -5,10 +5,11 @@ import {
 } from "@fluentui/react-components";
 import { useMemo, useId, useRef, useState, type FormEvent } from "react";
 import { DECISION_LABEL, GateDecisionValue } from "../domain/choices.ts";
+import { isISODay } from "../domain/dates.ts";
 import { recordDecision, type GateState, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
-import { CriteriaBar, GateMark } from "./GateMark.tsx";
+import { CriteriaBar, GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 
 /** The four decisions, each with the state its gate takes once recorded. */
 const DECISIONS: [number, GateState][] = [
@@ -24,8 +25,9 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
   onCancel(): void; onSubmit(outcome: Outcome & { ok: true }): void;
 }) {
   const a = plan.assessment!;
-  // With criteria still open there is no safe default: the committee chooses, the dialog doesn't nudge.
-  const [decision, setDecision] = useState<number | undefined>(a.blockers.length ? undefined : GateDecisionValue.Approved);
+  const changing = a.open || a.state === "hold" || a.state === "failed";
+  // With criteria still open or when changing an existing decision, there is no safe default: the committee chooses.
+  const [decision, setDecision] = useState<number | undefined>(a.blockers.length || changing ? undefined : GateDecisionValue.Approved);
   const [date, setDate] = useState<ISODay>(today);
   const [by, setBy] = useState(defaultBy);
   const [rationale, setRationale] = useState("");
@@ -43,9 +45,12 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
   const needsWhy = decision !== undefined && decision !== GateDecisionValue.Approved;
   // Missing fields are said on the field itself; what the rules refuse is said under the form.
   const missingDecision = decision === undefined;
+  const dateError = !isISODay(date) ? "Required" : date > today ? "Can't be in the future" : undefined;
   const missingWhy = needsWhy && !rationale.trim();
   const missingBy = !by.trim();
+  const blocked = !!preview && !preview.ok && !dateError;
   const formRef = useRef<HTMLFormElement>(null);
+  const dateRef = useRef<HTMLInputElement>(null);
   const whyRef = useRef<HTMLTextAreaElement>(null);
   const byRef = useRef<HTMLInputElement>(null);
   const byList = useId();
@@ -53,8 +58,8 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
     e.preventDefault();
     setTried(true);
     if (outcome?.ok) return onSubmit(outcome);
-    // The button stays enabled so a refusal can explain itself: take the user to what needs fixing.
     if (missingDecision) formRef.current?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
+    else if (dateError) dateRef.current?.focus();
     else if (missingBy) byRef.current?.focus();
     else if (missingWhy) whyRef.current?.focus();
   };
@@ -72,6 +77,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
                 <span>
                   {a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}
                   {a.blockers.length > 0 && <> · <b className="gp-dialog-open">{a.blockers.length} open</b></>}
+                  {changing && <> · Currently {GATE_STATE_LABEL[a.state].toLowerCase()}</>}
                 </span>
               </div>
               <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
@@ -84,7 +90,9 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
                 </RadioGroup>
               </Field>
               <div className="gp-two">
-                <Field label="Date" required><Input type="date" value={date} max={today} onChange={(_, d) => setDate(d.value)} /></Field>
+                <Field label="Date" required validationMessage={tried && dateError ? dateError : undefined}>
+                  <Input ref={dateRef} type="date" value={date} max={today} onChange={(_, d) => setDate(d.value)} />
+                </Field>
                 <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
                   <Input ref={byRef} value={by} list={byList} onChange={(_, d) => setBy(d.value)} />
                   <datalist id={byList}>
@@ -110,7 +118,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit">Record decision</Button>
+              <Button appearance="primary" type="submit" disabled={blocked}>{changing ? "Update decision" : "Record decision"}</Button>
             </DialogActions>
           </DialogBody>
         </form>

@@ -1868,7 +1868,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-stage-strip.is-hold, .gp-stage-strip.is-failed, .gp-stage-strip.is-overdue {
   background: var(--gp-bad-bg); border-color: var(--colorStatusDangerBorder1);
 }
-.gp-stage-strip.is-due-soon, .gp-stage-strip.is-conditional, .gp-stage-strip.is-late {
+.gp-stage-strip.is-conditional, .gp-stage-strip.is-late {
   background: var(--gp-warn-bg); border-color: var(--colorStatusWarningBorder1);
 }
 .gp-stage-strip.is-passed { background: var(--gp-ok-bg); border-color: var(--colorStatusSuccessBorder1); }
@@ -1877,7 +1877,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-stage-strip-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .gp-stage-strip-state { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--gp-text); }
 .gp-stage-strip.is-hold .gp-stage-strip-state, .gp-stage-strip.is-failed .gp-stage-strip-state, .gp-stage-strip.is-overdue .gp-stage-strip-state { color: var(--gp-bad); }
-.gp-stage-strip.is-due-soon .gp-stage-strip-state, .gp-stage-strip.is-conditional .gp-stage-strip-state, .gp-stage-strip.is-late .gp-stage-strip-state { color: var(--gp-warn-strong); }
+.gp-stage-strip.is-conditional .gp-stage-strip-state, .gp-stage-strip.is-late .gp-stage-strip-state { color: var(--gp-warn-strong); }
 .gp-stage-strip.is-passed .gp-stage-strip-state { color: var(--gp-ok); }
 .gp-stage-strip.is-current .gp-stage-strip-state { color: var(--gp-brand); }
 .gp-stage-strip.is-run .gp-stage-strip-state { color: var(--gp-run-strong); }

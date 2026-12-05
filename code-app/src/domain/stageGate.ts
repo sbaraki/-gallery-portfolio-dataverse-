@@ -617,9 +617,13 @@ export function recordDecision(plan: PhasePlan, programme: Programme, input: Dec
   const label = gateName(gate);
   const verb = { [GateDecisionValue.Approved]: "passed", [GateDecisionValue.Conditional]: "passed with conditions", [GateDecisionValue.Hold]: "put on hold", [GateDecisionValue.Recycle]: "sent back" }[input.decision] ?? "decided";
   const summary = [`${label} ${verb} on ${fmtDay(input.date)}.`];
-  const next = programme.phases[plan.index + 1];
-  if (passes && next) summary.push(`${next.phase.name} is unlocked.`);
-  if (!passes && next) summary.push(`${next.phase.name} stays locked.`);
+  const unlock = gateUnlocks(plan, programme);
+  if (passes && unlock) {
+    summary.push(unlock.kind === "opening" ? `Ready for opening (${fmtDay(unlock.date)}).` : `${unlock.plan.phase.name} is unlocked.`);
+  }
+  if (!passes && unlock?.kind === "phase") {
+    summary.push(isGateOpen(gate) ? `${unlock.plan.phase.name} is locked again.` : `${unlock.plan.phase.name} stays locked.`);
+  }
   return {
     ok: true,
     patches: [{ collection: "gates", id: gate.id, set, prev: pick(gate, ["status", "decision", "decisionDate", "decisionBy"]) }],

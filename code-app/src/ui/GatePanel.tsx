@@ -35,7 +35,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
-  const decided = a.open || a.state === "failed";
+  const decided = a.open;
   const run = runner(ctx);
   const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
   const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet
@@ -44,7 +44,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
-      <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} reason={reason} />
+      <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} reason={reason} conditionsMet={conditionsMet} />
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">
@@ -92,15 +92,16 @@ const decisionPill = (d?: number) => d === GateDecisionValue.Approved ? "is-ok" 
   : d === GateDecisionValue.Hold || d === GateDecisionValue.Recycle ? "is-bad" : "is-neutral";
 
 /** Compact status strip for the docked 440px inspector: 20px mark, concise state + timing, inline count, sleek progress bar. */
-function StageStrip({ a, when, locked, reason }: { a: GateAssessment; when: string; locked?: string; reason?: string }) {
+function StageStrip({ a, when, locked, reason, conditionsMet }: { a: GateAssessment; when: string; locked?: string; reason?: string; conditionsMet?: boolean }) {
   const done = a.met + a.waived;
   const joy = a.total > 0 && done === a.total && !a.open;
-  const passedJoy = a.state === "passed";
+  const visualState = conditionsMet ? "passed" : a.state;
+  const passedJoy = visualState === "passed";
   return (
-    <div className={"gp-stage-strip is-" + a.state + (joy ? " is-joy" : "") + (passedJoy ? " is-passed-joy" : "")}>
+    <div className={"gp-stage-strip is-" + visualState + (joy ? " is-joy" : "") + (passedJoy ? " is-passed-joy" : "")}>
       <div className="gp-stage-strip-row">
-        <GateMark state={a.state} readiness={a.readiness} size={20} />
-        <span className="gp-stage-strip-state">{GATE_STATE_LABEL[a.state]}</span>
+        <GateMark state={visualState} readiness={a.readiness} size={20} />
+        <span className="gp-stage-strip-state">{conditionsMet ? "Conditions met" : GATE_STATE_LABEL[a.state]}</span>
         {when && <span className="gp-stage-strip-when">{when}</span>}
         {a.total > 0 && (
           <span className="gp-stage-strip-count" aria-label={`${done} of ${a.total} complete`}>

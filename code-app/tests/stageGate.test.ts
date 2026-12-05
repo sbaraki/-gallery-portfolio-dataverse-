@@ -743,6 +743,19 @@ test("recordDecision refuses invalid decision values and un-passing under a late
   assert.match((unpass as { reason: string }).reason, /has been decided since/);
 });
 
+test("recordDecision summary reflects opening unlock and re-locking a passed gate", () => {
+  const p = plan("prj-408");
+  // Gate 3 (Design) is passed and Gate 4 (Implementation) is undecided → holding Gate 3 re-locks Implementation
+  const relock = recordDecision(p.phases[2], p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, () => "n");
+  assert.ok(relock.ok);
+  assert.ok(relock.summary.some((s) => /is locked again\./.test(s)), `got: ${relock.summary.join(" | ")}`);
+  // Last pre-opening gate (Implementation, before Deinstall) unlocks Opening, not Deinstall
+  const impl = p.phases[3];
+  const openPass = recordDecision(impl, p, { decision: GateDecisionValue.Conditional, date: TODAY, by: "Committee", rationale: "Ready" }, () => "n");
+  assert.ok(openPass.ok);
+  assert.ok(openPass.summary.some((s) => /Ready for opening/.test(s)), `got: ${openPass.summary.join(" | ")}`);
+});
+
 test("previewScheduleChange matches planProject + openingGap even under an overdue hold", () => {
   const sga = plan("prj-sga");
   const phases = ix.phasesByProject.get("prj-sga")!;
