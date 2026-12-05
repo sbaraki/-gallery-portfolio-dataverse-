@@ -1604,6 +1604,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   border-bottom-color: var(--gp-line);
   padding: 10px 16px 12px;
 }
+.gp-inspector.is-project .gp-rail-head.has-tabs { padding-bottom: 0; }
 .gp-inspector.is-project .gp-rail-title {
   font-size: 18px; line-height: 24px; letter-spacing: -0.015em;
 }
@@ -3778,18 +3779,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-ad-itemamt { flex: none; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--gp-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gp-ad-empty { margin: 4px 0 0; font-size: 12px; color: var(--gp-muted); }
 
-/* Back strip when drilled into Schedule / Spending / Log inside the drawer */
-.gp-drawer-backbar {
-  display: flex; align-items: center; gap: 6px;
-  padding: 0 0 10px; margin-bottom: 10px;
-  border-bottom: 1px solid var(--gp-line-soft); font-size: 12.5px;
+/* Simple numeric + unit duration input (AddPhaseForm) */
+.gp-duration-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 124px;
+  gap: 8px;
 }
-.gp-drawer-backbtn {
-  display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent;
-  color: var(--gp-brand); font-size: 12.5px; font-weight: 500; padding: 2px 4px; border-radius: 4px; cursor: pointer;
-}
-.gp-drawer-backbtn:hover { background: var(--gp-brand-soft); color: var(--gp-brand); }
-.gp-drawer-backtitle { font-weight: 600; color: var(--gp-text); }
+.gp-duration-input > * { min-width: 0; }
 
 /* ============================================================================
    App-Wide Spreadsheet Harmonization (Log, Team, Settings, .gp-setup-table th, .gp-setup-table td, .gp-lg-table th, .gp-lg-table td {

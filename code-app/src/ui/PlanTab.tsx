@@ -129,9 +129,6 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
         {!phases.length && (
           <div className="gp-empty">
             <p>No phases yet.</p>
-            {admin && (
-              <Button appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>
-            )}
           </div>
         )}
         {phases.length > 0 && (

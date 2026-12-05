@@ -22,6 +22,7 @@ import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { myName } from "./Requirements.tsx";
+import type { ProjectTab } from "./route.ts";
 
 type ModalKind = "raid" | "spending" | "expense";
 
@@ -29,10 +30,12 @@ export function ProjectActionDrawer({
   ctx,
   view,
   programme,
+  onOpenTab,
 }: {
   ctx: Ctx;
   view: ProjectView;
   programme: Programme;
+  onOpenTab(tab: ProjectTab): void;
 }) {
   const { data, today } = ctx;
   const project = view.project;
@@ -176,6 +179,19 @@ export function ProjectActionDrawer({
               <p className="gp-ad-empty">No requirements.</p>
             )}
           </>
+        ) : programme.phases.length === 0 ? (
+          <div className="gp-ad-gatehead">
+            <h3 className="gp-ad-h3">No phases yet</h3>
+            {ctx.can("admin") ? (
+              <p className="gp-ad-empty">
+                <button type="button" className="gp-link-btn" onClick={() => onOpenTab("plan")}>
+                  Set up schedule
+                </button>
+              </p>
+            ) : (
+              <p className="gp-ad-empty">No schedule set.</p>
+            )}
+          </div>
         ) : (
           <div className="gp-ad-gatehead">
             <h3 className="gp-ad-h3">All gates passed</h3>

@@ -74,11 +74,17 @@ async function main() {
     await projRow408.locator(".gp-namebtn").click();
     const sidebar = page.getByRole("complementary", { name: "Inspector" });
     await sidebar.waitFor({ state: "visible", timeout: 15000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the Action Drawer");
-    check((await sidebar.getByRole("tab").count()) === 0, "Action Drawer removes heavy tab wall");
-    check(await sidebar.getByRole("region", { name: "Quick add" }).isVisible(), "Action Drawer shows Quick add strip");
-    check(await sidebar.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Action Drawer shows Current gate checklist");
-    check(await sidebar.getByRole("region", { name: "Open items" }).isVisible(), "Action Drawer shows Open items");
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the Project Drawer");
+    check((await sidebar.getByRole("tab").count()) === 4, "Project Drawer shows all 4 tabs (Overview, Schedule, Spending, Log)");
+    check(await sidebar.getByRole("region", { name: "Quick add" }).isVisible(), "Project Drawer Overview shows Quick add strip");
+    check(await sidebar.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Project Drawer Overview shows Current gate checklist");
+    check(await sidebar.getByRole("region", { name: "Open items" }).isVisible(), "Project Drawer Overview shows Open items");
+    await sidebar.getByRole("tab", { name: /^Schedule/ }).click();
+    const addPhaseBtn = sidebar.getByRole("button", { name: "Add phase" });
+    await addPhaseBtn.waitFor({ state: "visible", timeout: 5000 });
+    check(await addPhaseBtn.isVisible(), "Schedule tab is reachable directly from the Project Drawer");
+    await sidebar.getByRole("tab", { name: /^Overview/ }).click();
+    await sidebar.getByRole("region", { name: "Open items" }).waitFor({ state: "visible", timeout: 5000 });
     await shot(page, "admin-project-action-drawer-1440");
 
     // Inspect gate button is removed from Action Drawer overview
@@ -116,6 +122,38 @@ async function main() {
     await reqModal.waitFor({ state: "hidden", timeout: 5000 });
     await sidebar.getByRole("button", { name: "Close", exact: true }).click();
     await sidebar.waitFor({ state: "hidden", timeout: 5000 });
+
+    // 1b2. New project flow: lands on Schedule (1 top Add phase button, simplified duration input), Overview shows No phases yet, and reopening returns to Schedule cleanly.
+    await page.getByRole("button", { name: "New project" }).click();
+    const newProjDlg = page.getByRole("dialog", { name: "New project" });
+    await newProjDlg.waitFor({ state: "visible", timeout: 10000 });
+    await newProjDlg.getByLabel("Name").fill("Smoke test exhibition");
+    await newProjDlg.getByRole("combobox", { name: "Gallery" }).click();
+    await page.getByRole("option").first().click();
+    await newProjDlg.getByRole("button", { name: "Create project" }).click();
+    await newProjDlg.waitFor({ state: "hidden", timeout: 10000 });
+    const newProjRail = page.getByRole("complementary", { name: "Inspector" });
+    await newProjRail.waitFor({ state: "visible", timeout: 10000 });
+    check(await newProjRail.getByText("No phases yet.").isVisible(), "new project opens on Schedule tab showing empty state");
+    check((await newProjRail.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Schedule shows only the top Add phase button");
+    await newProjRail.getByRole("button", { name: "Add phase" }).click();
+    const addPhaseDlg = page.getByRole("dialog", { name: "Add phase" });
+    await addPhaseDlg.waitFor({ state: "visible", timeout: 10000 });
+    check(await addPhaseDlg.getByRole("textbox", { name: "Duration amount" }).isVisible(), "Add phase uses a simple numeric duration input");
+    check((await addPhaseDlg.locator(".gp-chip").count()) === 0, "Add phase removes duration preset chips");
+    await addPhaseDlg.getByRole("textbox", { name: "Duration amount" }).fill("4");
+    const endVal = await addPhaseDlg.getByLabel("End").inputValue();
+    check(/^\d{4}-\d{2}-\d{2}$/.test(endVal), "typing a duration fills Start and End dates");
+    await addPhaseDlg.getByRole("button", { name: "Add phase" }).click();
+    await addPhaseDlg.waitFor({ state: "hidden", timeout: 10000 });
+    await newProjRail.getByRole("button", { name: "Close", exact: true }).click();
+    await newProjRail.waitFor({ state: "hidden", timeout: 5000 });
+    await page.locator(".gp-row-project", { hasText: "Smoke test exhibition" }).locator(".gp-namebtn").click();
+    await newProjRail.waitFor({ state: "visible", timeout: 10000 });
+    await newProjRail.getByRole("tab", { name: /^Schedule/ }).click();
+    check(await newProjRail.getByText("Idea development").isVisible(), "reopening a project from Roadmap lets you return to Schedule to continue adding phases");
+    await newProjRail.getByRole("button", { name: "Close", exact: true }).click();
+    await newProjRail.waitFor({ state: "hidden", timeout: 5000 });
 
     // 1c. Next gates agenda click opens docked Gate inspector; Escape closes it.
     await page.locator(".gp-agenda-item").first().click();

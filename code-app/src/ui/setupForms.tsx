@@ -12,7 +12,7 @@ import {
   PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import {
-  addPhase, archiveProject, createProject, DURATION_PRESETS, durationEnd, nextPhaseStart, renamePhase, restoreProject, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
+  addPhase, archiveProject, createProject, durationEnd, nextPhaseStart, renamePhase, restoreProject, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
 } from "../domain/setup.ts";
 import { isFinished } from "../domain/list.ts";
 import { fmtRange, isISODay } from "../domain/dates.ts";
@@ -339,6 +339,8 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [duration, setDuration] = useState("");
+  const [unit, setUnit] = useState<"weeks" | "months">("weeks");
   const [allowOverlap, setAllowOverlap] = useState(false);
   const [tried, setTried] = useState(false);
   useReturnFocus();
@@ -349,12 +351,22 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
     : addPhase(project, data, { type, name: effectiveName, start: start || undefined, end: end || undefined, allowOverlap }, tempId);
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   const save = useFormSave(onCancel);
-  const dirty = kind !== defaultKind || type !== initialType || (isSub && !!name.trim()) || !!start || !!end;
+  const dirty = kind !== defaultKind || type !== initialType || (isSub && !!name.trim()) || !!start || !!end || !!duration;
   const pickKind = (next: "phase" | "subphase") => {
     setKind(next);
     if (next === "phase" && type !== undefined && have.has(type) && unusedTypes.length) {
       setType(unusedTypes[0]);
     }
+  };
+  const applyDuration = (raw: string, nextUnit: "weeks" | "months", baseStart?: string) => {
+    const n = Number(raw.trim());
+    if (!Number.isInteger(n) || n <= 0 || n > 120) return;
+    const s = baseStart !== undefined
+      ? (isISODay(baseStart) ? baseStart : "")
+      : (isISODay(start) ? start : nextPhaseStart(project, data, type ?? initialType, ctx.today));
+    if (!s) return;
+    if (s !== start) setStart(s);
+    setEnd(durationEnd(s, nextUnit === "weeks" ? { weeks: n } : { months: n }));
   };
   return (
     <FormModal title={isSub ? "Add sub-phase" : "Add phase"}
@@ -373,27 +385,41 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
         <Choice label="Phase" value={type} options={options} onChange={setType} required />
       )}
       <div className="gp-two">
-        <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+        <Field label="Start">
+          <Input type="date" value={start} onChange={(_, d) => { setStart(d.value); applyDuration(duration, unit, d.value); }} />
+        </Field>
+        <Field label="End">
+          <Input type="date" value={end} onChange={(_, d) => { setEnd(d.value); setDuration(""); }} />
+        </Field>
       </div>
-      {/* One click sets both days: the start is the day picked or the first free one after the previous gate. */}
-      <div className="gp-field-group">
-        <span className="gp-field-label">Duration</span>
-        <div className="gp-chiprow" role="group" aria-label="Phase duration">
-          {DURATION_PRESETS.map((p) => {
-            const on = isISODay(start) && !!end && end === durationEnd(start, p);
-            return (
-              <button key={p.label} type="button" className={"gp-chip" + (on ? " is-selected" : "")} aria-pressed={on}
-                onClick={() => {
-                  const s = isISODay(start) ? start : nextPhaseStart(project, data, type ?? initialType, ctx.today);
-                  setStart(s);
-                  setEnd(durationEnd(s, p));
-                }}>{p.label}</button>
-            );
-          })}
+      <Field label="Duration">
+        <div className="gp-duration-input">
+          <Input
+            value={duration}
+            inputMode="numeric"
+            placeholder="e.g. 4"
+            aria-label="Duration amount"
+            onChange={(_, d) => {
+              const clean = d.value.replace(/[^\d]/g, "");
+              setDuration(clean);
+              applyDuration(clean, unit);
+            }}
+          />
+          <Dropdown
+            aria-label="Duration unit"
+            value={unit === "weeks" ? "Weeks" : "Months"}
+            selectedOptions={[unit]}
+            onOptionSelect={(_, d) => {
+              const next = d.optionValue === "months" ? "months" : "weeks";
+              setUnit(next);
+              applyDuration(duration, next);
+            }}
+          >
+            <Option value="weeks">Weeks</Option>
+            <Option value="months">Months</Option>
+          </Dropdown>
         </div>
-        <span className="gp-field-hint">{start && end ? fmtRange(start, end) : "Sets the start and end above; the days can still be picked by hand."}</span>
-      </div>
+      </Field>
       {unusedTypes.length > 0 && !initialKind && (
         <Checkbox checked={isSub} onChange={(_, d) => pickKind(d.checked ? "subphase" : "phase")}
           label="Add as a sub-phase inside an existing phase" />

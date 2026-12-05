@@ -1,7 +1,7 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
 import { Button, Dropdown, Input, Option, Tab, TabList } from "@fluentui/react-components";
-import { Add16Regular, ArrowLeft16Regular } from "@fluentui/react-icons";
+import { Add16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Priority, PROJECT_TYPE_LABEL,
@@ -66,7 +66,6 @@ export interface ProjectTabCounts {
   raidAlerts: number;
   spending: number;
   waitingSpend: number;
-  team: number;
 }
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
@@ -154,19 +153,8 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
     <>
       <SaveErrorBar ctx={ctx} />
       <div className="gp-project-tab">
-        {activeTab !== "overview" && (
-          <div className="gp-drawer-backbar">
-            <button type="button" className="gp-drawer-backbtn" onClick={() => onTabChange("overview")}>
-              <ArrowLeft16Regular aria-hidden="true" /> Action drawer
-            </button>
-            <span className="gp-crumb-sep" aria-hidden="true">·</span>
-            <span className="gp-drawer-backtitle">
-              {activeTab === "plan" ? "Schedule" : activeTab === "spending" ? "Budget & spending" : "Log"}
-            </span>
-          </div>
-        )}
         {activeTab === "overview" && (
-          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} />
+          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} onOpenTab={onTabChange} />
         )}
         {activeTab === "plan" && (
           <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} />
