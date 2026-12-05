@@ -3,7 +3,7 @@ import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowUndo16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Edit16Regular, LockClosed16Regular, Options16Regular
+  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Edit16Regular, LockClosed16Regular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -308,18 +308,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 ))}
               </Dropdown>
             </div>
-            <Tooltip content={allExpanded ? "Collapse all projects" : "Expand all projects"} relationship={compact ? "label" : "description"}>
-              <Button appearance="subtle" size="small" className="gp-expand-toggle"
-                icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-                aria-label={allExpanded ? "Collapse all projects" : "Expand all projects"}
-                onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))}>
-                {!compact && <span className="gp-expand-label">{allExpanded ? "Collapse all" : "Expand all"}</span>}
-              </Button>
-            </Tooltip>
-            {/* View popover: display preferences, legend, and keyboard shortcuts in one calm menu. */}
+            {/* View popover: display preferences and legend in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "opening" ? " has-custom" : "")} icon={<Options16Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "opening" || allExpanded ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -335,6 +327,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                   </Dropdown>
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
+                  <label className="gp-viewpop-row">
+                    <span>Expand all phases</span>
+                    <Switch checked={allExpanded} onChange={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} aria-label="Expand all phases" />
+                  </label>
                   <label className="gp-viewpop-row">
                     <span>Key dates</span>
                     <Switch checked={showKeyDates} onChange={toggleKeyDates} aria-label="Show key dates" />

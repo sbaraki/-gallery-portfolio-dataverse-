@@ -82,7 +82,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
   counts: ProjectTabCounts;
   onSelect(t: ProjectTab): void;
 }) {
-  const selectedTab: ProjectTab = tab === "team" ? "overview" : tab;
+  const selectedTab: ProjectTab = tab;
   const badgeFor = (v: ProjectTab): { count: number; tone: "bad" | "due" | "muted" } | undefined => {
     if (v === "raid" && counts.openRaid > 0) {
       return { count: counts.openRaid, tone: counts.raidAlerts > 0 ? "bad" : "muted" };
@@ -136,7 +136,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
   const [spendSearch, setSpendSearch] = useState("");
   const [spendYear, setSpendYear] = useState<number>();
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
-  const activeTab: "overview" | "plan" | "spending" | "raid" = tab === "team" ? "overview" : tab;
+  const activeTab: ProjectTab = tab;
 
   useEffect(() => {
     setRaidEdit(undefined);

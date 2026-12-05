@@ -290,11 +290,10 @@ export function App({ source }: { source: Source }) {
   /* Clean M365-native top bar: the wordmark is Home (the Roadmap is the app), utilities on the right. */
   const header = (
     <header className="gp-header">
-      <nav className="gp-topnav" aria-label="Primary">
+      <div className="gp-topnav">
         <button
           type="button"
           className="gp-topnav-item gp-topnav-home is-active is-solo"
-          aria-current="page"
           onClick={() => guardedGo({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}
         >
           <span className="gp-wordmark">Exhibitions Roadmap</span>
@@ -302,7 +301,7 @@ export function App({ source }: { source: Source }) {
         {isDev && (
           <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
         )}
-      </nav>
+      </div>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
           <>
@@ -355,14 +354,14 @@ export function App({ source }: { source: Source }) {
       <div className="gp-app">{header}
         <div className="gp-center">
           <MessageBar intent="error" layout="multiline">
-            <MessageBarBody><b>Couldn't load the portfolio.</b> {store.loadError.message} {store.loadError.hint}</MessageBarBody>
+            <MessageBarBody><b>Couldn't load the roadmap.</b> {store.loadError.message} {store.loadError.hint}</MessageBarBody>
             <MessageBarActions><Button onClick={() => void store.load()}>Try again</Button></MessageBarActions>
           </MessageBar>
         </div>
       </div>
     );
   }
-  if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
+  if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the roadmap…" /></div></div>;
 
   const overlayRecord: RailRecord | undefined = railRecord;
 

@@ -85,9 +85,9 @@ async function main() {
     const inspectGateBtn = sidebar.getByRole("button", { name: "Inspect gate" });
     if (await inspectGateBtn.count()) {
       await inspectGateBtn.click();
-      const backBtn = sidebar.getByRole("button", { name: /Action drawer$/ });
+      const backBtn = sidebar.getByRole("button", { name: /Overview$/ });
       await backBtn.waitFor({ state: "visible", timeout: 10000 });
-      check(await backBtn.isVisible(), "drilling into a gate shows back button to Action drawer");
+      check(await backBtn.isVisible(), "drilling into a gate shows back button to Overview");
       await backBtn.click();
       await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
     }

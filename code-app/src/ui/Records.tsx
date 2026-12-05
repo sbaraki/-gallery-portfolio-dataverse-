@@ -23,11 +23,10 @@ import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.ts
 export type RailRecord = Open;
 
 const TAB_LABEL: Record<ProjectTab, string> = {
-  overview: "Action drawer",
+  overview: "Overview",
   plan: "Schedule",
   raid: "Log",
-  spending: "Spending",
-  team: "Action drawer"
+  spending: "Spending"
 };
 
 export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, onReturnMyWork }: {
@@ -82,8 +81,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       : rec.type === "request" ? data.expenses.some((x) => x.id === rec.id)
       : data.raidItems.some((x) => x.id === rec.id);
 
-  const rawTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
-  const activeTab: "overview" | "plan" | "spending" | "raid" = rawTab === "team" ? "overview" : rawTab;
+  const activeTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
 
   // Shared renderer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item)
   const renderInspectorBody = (sub: InspectorOpen) => {
@@ -211,7 +209,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
                   </div>
                 </header>
                 <div className="gp-modal-body">
-                  {subExists ? renderInspectorBody(sub) : <p className="gp-muted">This record isn't in the portfolio any more.</p>}
+                  {subExists ? renderInspectorBody(sub) : <p className="gp-muted">This record was removed.</p>}
                 </div>
                 {foot && <footer className="gp-modal-foot">{foot}</footer>}
               </DialogSurface>
@@ -269,7 +267,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               {renderInspectorBody(sub)}
             </div>
           ) : (
-            <p className="gp-muted">This record isn't in the portfolio any more.</p>
+            <p className="gp-muted">This record was removed.</p>
           )}
           {discardDialog}
         </InspectorDrawer>

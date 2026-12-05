@@ -133,7 +133,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         <span className="gp-mywork-overdue"> · {queueOverdue} overdue</span>
       </>
     ) : (
-      <span>Portfolio triage</span>
+      <span>Needs attention</span>
     )
   ) : me ? (
     <>

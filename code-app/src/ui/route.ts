@@ -17,8 +17,8 @@ import type { AssignmentTarget } from "../domain/assignments.ts";
 export interface RouteFilter { site?: string; gallery?: string; project?: string; mine?: boolean; attention?: boolean }
 const FILTER_KEYS = ["site", "gallery", "project"] as const;
 
-export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
-const TABS: ProjectTab[] = ["plan", "raid", "spending", "team"];
+export type ProjectTab = "overview" | "plan" | "raid" | "spending";
+const TABS: ProjectTab[] = ["plan", "raid", "spending"];
 
 export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];

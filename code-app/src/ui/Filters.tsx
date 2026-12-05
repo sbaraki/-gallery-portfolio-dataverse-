@@ -155,7 +155,7 @@ export function useSharedFilter(data: Portfolio | undefined, route: Route): [Roa
   }, [routeFilter]);
   // The link follows the filter on the screens that use it, without adding history entries or re-running the route.
   useEffect(() => {
-    if (route.view !== "roadmap" && route.view !== "portfolio") return;
+    if (route.view !== "roadmap") return;
     const h = formatRoute({ ...route, filter: isFiltered(filter) ? filter : undefined });
     if (location.hash !== h && (location.hash || h !== "#/")) history.replaceState(history.state, "", h);
   }, [filter, route]);
