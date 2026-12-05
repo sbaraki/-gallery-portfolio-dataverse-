@@ -1021,11 +1021,19 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 /* ---------------------------------------------------------- setup: dialogs */
 .gp-dialog.gp-dialog-wide { max-width: 760px; }
-/* The admin Settings dialog: fixed title + tab strip, only the section content scrolls. */
-.gp-settings-dialog { display: flex; flex-direction: column; max-height: calc(100vh - 48px); }
-.gp-settings-dialog > .gp-modal-head { flex: none; }
-.gp-settings-dialog .gp-settings-tabs { flex: none; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
-.gp-settings-dialog .gp-settings-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 20px 16px; }
+/* The admin Settings dialog: fixed title + tab strip, only the section content scrolls.
+ *  The body is block (not Fluent's grid) so tables and strips stretch to the full dialog width.
+ *  The frame itself is a fixed height — switching tabs never resizes the modal, content just scrolls. */
+.gp-dialog.gp-settings-dialog { display: flex; flex-direction: column; height: min(760px, calc(100vh - 48px)); }
+.gp-dialog.gp-settings-dialog > .gp-modal-head { flex: none; }
+.gp-dialog.gp-settings-dialog .gp-settings-tabs { flex: none; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
+.gp-dialog.gp-settings-dialog .gp-settings-tabrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px 0; }
+.gp-dialog.gp-settings-dialog .gp-settings-tabrow .gp-page-tabs { margin: 0 -8px -1px; flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.gp-dialog.gp-settings-dialog .gp-settings-body { display: block; flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 20px 18px; }
+.gp-dialog.gp-settings-dialog .gp-sheet-scroll { max-height: none; }
+.gp-dialog.gp-settings-dialog .gp-sheet-setup, .gp-dialog.gp-settings-dialog .gp-sheet-kd { min-width: 0; }
+.gp-dialog.gp-settings-dialog .gp-config-stack { max-width: none; }
+.gp-dialog.gp-settings-dialog .gp-cfg-row { grid-template-columns: minmax(160px, 200px) minmax(0, 1fr); gap: 8px 16px; }
 .gp-self-end { align-self: end; margin: 0 0 6px; }
 .gp-planedit { border: 1px solid var(--gp-line); border-radius: 6px; padding: 8px 12px 12px; margin: 0; min-width: 0; }
 .gp-planedit legend { font-weight: 600; padding: 0 4px; }

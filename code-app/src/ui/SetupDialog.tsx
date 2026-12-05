@@ -75,14 +75,8 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
             </Tooltip>
           </div>
         </div>
-        <div className="gp-pageheader gp-pageheader-tabs gp-settings-tabs">
-          <div className="gp-pageheader-inner">
-            <header className="gp-page-head">
-              <span className="gp-sr-only" />
-              {tab === "places" && admin && (
-                <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
-              )}
-            </header>
+        <div className="gp-settings-tabs">
+          <div className="gp-settings-tabrow">
             <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
               onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
               <Tab value="places">Sites &amp; galleries <span className="gp-tabcount">{data.galleries.length}</span></Tab>
@@ -90,6 +84,9 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
               <Tab value="templates">Templates <span className="gp-tabcount">{templates.length}</span></Tab>
               <Tab value="email">Email &amp; notifications</Tab>
             </TabList>
+            {tab === "places" && admin && (
+              <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
+            )}
           </div>
         </div>
         <DialogBody className="gp-settings-body">
@@ -180,7 +177,12 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                       );
                     })}
                   </ul>
-                ) : <p className="gp-empty">No templates yet.</p>}
+                ) : (
+                  <div className="gp-empty-panel">
+                    <p className="gp-empty">No templates yet.</p>
+                    <p className="gp-muted gp-small">Save a project's plan as a template from its Plan tab, then reuse it for the next exhibition.</p>
+                  </div>
+                )}
               </section>
             )}
 
@@ -188,7 +190,10 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
               <div className="gp-config-stack">
                 <section className="gp-panel gp-panel-flush" aria-labelledby="cfg-email-heading">
                   <div className="gp-tabletools">
-                    <h2 id="cfg-email-heading">Email &amp; notifications</h2>
+                    <div>
+                      <h2 id="cfg-email-heading">Recipients &amp; links</h2>
+                      <p className="gp-cfg-desc">The spending intake flow reads the EO and PM addresses from <code>muse_setting</code>.</p>
+                    </div>
                   </div>
                   <div className="gp-cfg-rows">
                     <SpendingSettings ctx={ctx} />
