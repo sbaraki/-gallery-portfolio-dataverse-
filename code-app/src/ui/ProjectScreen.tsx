@@ -15,7 +15,7 @@ import {
 } from "../domain/project.ts";
 import {
   gateName, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance,
-  type PhasePlan, type Programme
+  type Programme
 } from "../domain/stageGate.ts";
 import { filterPortfolio, galleryCollisions } from "../domain/roadmap.ts";
 import { scrollBehavior } from "./keys.ts";
@@ -114,7 +114,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }
 
 /** Main body for the Project Sidebar across all 4 tabs + edit/create dialogs. */
-export function ProjectBody({ ctx, project, programme, tab, item, editingProject, onCloseEdit, onDeleted, onTabChange, onDecide }: {
+export function ProjectBody({ ctx, project, programme, tab, item, editingProject, onCloseEdit, onDeleted, onTabChange }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
@@ -124,7 +124,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
   onCloseEdit(): void;
   onDeleted(): void;
   onTabChange(t: ProjectTab): void;
-  onDecide(plan: PhasePlan, programme: Programme): void;
 }) {
   const { data, today } = ctx;
   const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
@@ -167,7 +166,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
           </div>
         )}
         {activeTab === "overview" && (
-          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} onDecide={onDecide} />
+          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} />
         )}
         {activeTab === "plan" && (
           <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} />

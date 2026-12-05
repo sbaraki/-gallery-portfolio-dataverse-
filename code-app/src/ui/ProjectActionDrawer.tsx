@@ -1,6 +1,6 @@
 /** Frameless 440px Action Drawer for Roadmap projects:
  *  - Quick-add triggers (+ Log item · + Spending · + Expense) with inline capture.
- *  - Section 1: Current gate checklist with 1-click check-offs, Record decision, Inspect gate.
+ *  - Section 1: Current gate checklist with 1-click check-offs and Inspect gate.
  *  - Section 2: Open items (1-click resolve RAID items + pending spending requests). */
 import { Button, Checkbox, Dropdown, Input, Option } from "@fluentui/react-components";
 import { Add16Regular, Checkmark16Regular, Dismiss16Regular } from "@fluentui/react-icons";
@@ -16,7 +16,7 @@ import {
   requestYear, saveExpense, saveLine, saveRaid, stageOf, STAGE_LABEL, type ProjectView
 } from "../domain/project.ts";
 import { markRequirement, statusOf } from "../domain/requirements.ts";
-import { gateName, gateTiming, sortCriteria, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, gateTiming, sortCriteria, type Programme } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
@@ -32,17 +32,14 @@ export function ProjectActionDrawer({
   ctx,
   view,
   programme,
-  onDecide,
 }: {
   ctx: Ctx;
   view: ProjectView;
   programme: Programme;
-  onDecide(plan: PhasePlan, programme: Programme): void;
 }) {
   const { data, today } = ctx;
   const project = view.project;
   const who = myName(ctx) || ctx.user?.trim() || "Team member";
-  const isAdmin = ctx.can("admin");
   const canWork = ctx.can("member", project.id);
   const defaultFy = Number(today.slice(5, 7)) >= 4 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
 
@@ -323,11 +320,6 @@ export function ProjectActionDrawer({
             )}
 
             <div className="gp-ad-gateactions">
-              {isAdmin && (
-                <Button size="small" appearance="primary" onClick={() => onDecide(curPlan, programme)}>
-                  Record decision
-                </Button>
-              )}
               <Button size="small" appearance="subtle" onClick={() => ctx.open({ type: "gate", id: curGate.id })}>
                 Inspect gate
               </Button>

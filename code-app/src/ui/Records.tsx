@@ -340,7 +340,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           onCloseEdit={() => setEditingProject(false)}
           onDeleted={() => { setEditingProject(false); onClose(); }}
           onTabChange={selectTab}
-          onDecide={(plan, prog) => setDeciding({ plan, programme: prog })}
         />
         {deciding && (
           <DecisionDialog
