@@ -178,8 +178,8 @@ async function main() {
     const myWorkPanel = page.getByRole("complementary", { name: "My work" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
     const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
-    const hasWithEo = await myWorkPanel.getByRole("region", { name: "Waiting on EO" }).isVisible();
-    check(hasTriage || hasWithEo, "My work shows To triage / Waiting on EO section for PM");
+    const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
+    check(hasTriage || hasWithEo, "My work shows To triage / Pending section for PM");
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My work shows Flagged items section for PM");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "My work has no tab bar");
     await myWorkPanel.getByRole("button", { name: "Close My work", exact: true }).click();

@@ -222,9 +222,9 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
       )}
 
       {queue.withEo.length > 0 && (
-        <section aria-label="Waiting on EO">
+        <section aria-label="Pending">
           <div className="gp-mywork-sechead">
-            <span>Waiting on EO</span>
+            <span>Pending</span>
             <span className="gp-tabcount">{queue.withEo.length}</span>
           </div>
           <ul className="gp-mywork-list">
