@@ -30,6 +30,7 @@ export function LegendContent() {
         [<i className="gp-key-kd is-event" />, "Event"],
         [<i className="gp-key-kd is-other" />, "Other date"]
       ]} />
+      <p className="gp-legend-note">Phases stay locked until the previous gate passes. Slips push later phases forward; opening day stays fixed unless changed.</p>
     </div>
   );
 }

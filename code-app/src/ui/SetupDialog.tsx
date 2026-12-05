@@ -88,9 +88,6 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
               <Tab value="archive">Archive <span className="gp-tabcount">{archivedProjects.length}</span></Tab>
               <Tab value="email">Email &amp; notifications</Tab>
             </TabList>
-            {tab === "places" && admin && (
-              <Button appearance="primary" size="small" icon={<Add20Regular />} onClick={() => setLoc("new")}>New site</Button>
-            )}
           </div>
         </div>
         <DialogBody className="gp-settings-body">
@@ -327,6 +324,9 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
             </>
           )}
         </div>
+        {admin && (
+          <Button appearance="primary" size="small" icon={<Add20Regular />} style={{ marginLeft: "auto" }} onClick={onNewSite}>New site</Button>
+        )}
       </div>
 
       <div className="gp-sheet-frame is-dense">

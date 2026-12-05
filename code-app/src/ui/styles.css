@@ -1133,6 +1133,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-msmark.is-done { background: var(--gp-text2); }
 .gp-msmark:hover { border-color: var(--gp-brand); }
 .gp-lane-msmark { top: 24.5px; }
+.gp-lane-msmark.is-on-run { top: 34px; }
 .gp-lane-mslabel { top: 2px; }
 /* An 8px dot is too small to hit: the same ±8px hit area the gates and openings have. */
 .gp-msmark::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
@@ -2061,6 +2062,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 @media (max-width: 640px) {
   .gp-pageheader-inner { padding: 10px 12px 10px; }
   .gp-pageheader-tabs .gp-pageheader-inner { padding-bottom: 0; }
+  .gp-roadmap-shell .gp-commandbar { flex-wrap: wrap; row-gap: 6px; overflow-x: visible; }
+  .gp-roadmap-shell .gp-commandbar .gp-toolgroup { flex-wrap: nowrap; }
 }
 
 /* ----------------------------------------------------- Segmented toggle */
@@ -2131,6 +2134,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-viewpop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--gp-text); cursor: pointer; }
 .gp-viewpop-btn.fui-Button { justify-content: flex-start; width: 100%; }
 .gp-viewpop-legend .gp-legend { gap: 10px 16px; }
+.gp-legend-note { margin: 2px 0 0; padding-top: 8px; border-top: 1px solid var(--gp-line-soft); font-size: 11.5px; line-height: 16px; color: var(--gp-muted); flex-basis: 100%; }
 
 /* Live Drag Cascade Preview Chip & Projected Run Overrun. */
 .gp-dragchip {
@@ -3073,8 +3077,8 @@ button.gp-team-stat.is-btn:focus-visible { outline: 2px solid var(--colorStrokeF
 }
 .gp-agenda-list::-webkit-scrollbar { display: none; }
 .gp-agenda-list.has-fade-right {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
 }
 .gp-agenda-list li {
   display: flex;

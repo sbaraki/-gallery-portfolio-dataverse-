@@ -144,6 +144,13 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
       }
     };
   }, [canEdit, editingDates]);
+  const lockedHintAt = useRef(0);
+  const onLockedDragAttempt = useCallback(() => {
+    const now = Date.now();
+    if (now - lockedHintAt.current < 8000) return;
+    lockedHintAt.current = now;
+    ctx.toast("Timeline is locked — click the lock icon in the header to edit dates.", "info");
+  }, [ctx]);
   // The cards follow the filters: only the projects the timeline shows.
   const shownProgrammes = useMemo(() => {
     if (!isFiltered(filter)) return model.programmes;
@@ -389,7 +396,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-            collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
+            collapsed={collapsed} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
             projectMeta={projectMeta} siteMeta={siteMeta}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>

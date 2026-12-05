@@ -239,6 +239,8 @@ interface Props {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   /** Present when the viewer may change dates by dragging on the chart. */
   edit?: TimelineEdit;
+  /** Called if an admin tries to drag a bar/mark while timeline editing is locked. */
+  onLockedDragAttempt?: () => void;
   /** The project column's width in px (undefined: the stylesheet's default for the screen size). */
   outline?: number;
   onOutline(px: number | undefined): void;
@@ -276,7 +278,7 @@ function saveCols(c: ColWidths) {
   } catch { /* storage off */ }
 }
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, onLockedDragAttempt, outline, onOutline }: Props) {
   const [cols, setCols] = useState<ColWidths>(readCols);
   const updateCol = useCallback((k: keyof ColWidths, px: number) => {
     setCols((prev) => {
@@ -454,6 +456,26 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
     <DragCtx.Provider value={dragApi}>
     <div className={"gp-tl-frame" + (edit ? " is-editable" : "")} ref={frameRef} style={frameStyle}>
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
+      onPointerDown={(e) => {
+        if (edit || !onLockedDragAttempt || e.button !== 0) return;
+        const target = e.target as HTMLElement | null;
+        if (!target?.closest(".gp-phasebar, .gp-gatebtn, .gp-msmark, .gp-run, .gp-mile, .gp-draw")) return;
+        const x0 = e.clientX, y0 = e.clientY;
+        const move = (ev: PointerEvent) => {
+          if (Math.hypot(ev.clientX - x0, ev.clientY - y0) >= 6) {
+            cleanup();
+            onLockedDragAttempt();
+          }
+        };
+        const cleanup = () => {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", cleanup);
+          window.removeEventListener("pointercancel", cleanup);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", cleanup);
+        window.addEventListener("pointercancel", cleanup);
+      }}
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row" style={{ "--gp-axis-rows": axis.rows.length } as CSSProperties}>
@@ -935,6 +957,27 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
   const laneMsLabels = laneMilestones.length
     ? milestoneLabels(laneMilestones.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })))
     : [];
+  // Keep lane milestone labels from colliding with the current gate's status+date label in the same above-lane band.
+  const cg = p.currentGate;
+  const cgDay = cg?.gate ? gateMarkDay(cg) : undefined;
+  if (cg && cgDay && laneMsLabels.length) {
+    const a = cg.assessment;
+    const detail = !a || a.state === "passed" ? "" : a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
+    const dateStr = fmtDay(cgDay, true);
+    const gateText = `${detail}${detail && dateStr ? " · " : ""}${dateStr}`;
+    const gx = scale.x(cgDay);
+    const gateL = gx - 6;
+    const gateR = gx + 12 + gateText.length * 6.5 + 12;
+    for (let i = 0; i < laneMsLabels.length; i++) {
+      const lbl = laneMsLabels[i];
+      if (!lbl.name) continue;
+      const mx = laneMilestones[i].x;
+      const w = (lbl.name.length + (lbl.date ? 3 + lbl.date.length : 0)) * 6.5 + 14;
+      const msL = lbl.align === "end" ? mx - w + 7 : mx - 7;
+      const msR = lbl.align === "end" ? mx + 7 : mx + w - 7;
+      if (msL <= gateR && msR >= gateL) laneMsLabels[i] = { ...lbl, name: "" };
+    }
+  }
   return (
     <div className="gp-lane">
       {p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
@@ -962,7 +1005,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
             </span>
           )}
           <Tooltip content={`${m.name}${m.assignee ? ` · ${m.assignee}` : ""} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
-            <button className={"gp-msmark gp-lane-msmark" + (done ? " is-done" : "")} style={{ left: x }}
+            <button className={"gp-msmark gp-lane-msmark" + (done ? " is-done" : "") + (pr.opening && runEndDay && forecast! >= pr.opening && forecast! <= runEndDay ? " is-on-run" : "")} style={{ left: x }}
               onClick={(e) => onSelect(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id }, e.currentTarget)} />
           </Tooltip>
         </Fragment>
