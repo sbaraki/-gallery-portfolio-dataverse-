@@ -83,6 +83,11 @@ async function main() {
     const addPhaseBtn = sidebar.getByRole("button", { name: "Add phase" });
     await addPhaseBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await addPhaseBtn.isVisible(), "Schedule tab is reachable directly from the Project Drawer");
+    await sidebar.getByRole("tab", { name: /^Spending/ }).click();
+    const newExpBtn = sidebar.getByRole("button", { name: "New expense" });
+    await newExpBtn.waitFor({ state: "visible", timeout: 5000 });
+    check(await newExpBtn.isVisible() && await sidebar.getByRole("button", { name: "New request" }).isVisible(),
+      "Spending tab shows New expense next to New request");
     await sidebar.getByRole("tab", { name: /^Overview/ }).click();
     await sidebar.getByRole("region", { name: "Open items" }).waitFor({ state: "visible", timeout: 5000 });
     await shot(page, "admin-project-action-drawer-1440");

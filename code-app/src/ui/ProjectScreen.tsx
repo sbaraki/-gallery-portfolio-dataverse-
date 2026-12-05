@@ -1,16 +1,14 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
-import { Button, Dropdown, Input, Option, Tab, TabList } from "@fluentui/react-components";
+import { Button, Tab, TabList } from "@fluentui/react-components";
 import { Add16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Priority, PROJECT_TYPE_LABEL,
-  ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
+  Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus
 } from "../domain/choices.ts";
-import { tempId } from "../data/store.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf,
+  canLogExpenses, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, spentOf,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
@@ -30,16 +28,14 @@ import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { ProjectDetailsForm } from "./setupForms.tsx";
 import { ProjectActionDrawer } from "./ProjectActionDrawer.tsx";
 
-/** Concise subtitle for the Project Sidebar header: type, schedule span, run dates, and late flag. */
-export function ProjectMetaLine({ project, programme, view }: {
-  project: Project; programme: Programme; view: ProjectView;
-}) {
+/** Concise subtitle for the Project Sidebar header: open-to-public dates only. */
+export function ProjectMetaLine({ project }: { project: Project }) {
+  if (!project.opening) return null;
   return (
     <>
-      {PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"} · {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"}
-      {project.opening && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
-        : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
-      {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
+      {project.type === ProjectType.Permanent || !project.closing || project.closing < project.opening
+        ? `Opens ${fmtDay(project.opening)}`
+        : `Open to public ${fmtRange(project.opening, project.closing)}`}
     </>
   );
 }
@@ -109,6 +105,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
 }) {
   const { data, today } = ctx;
   const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
+  const approvedRequests = useMemo(() => view.expenses.filter(canLogExpenses), [view.expenses]);
   const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
   const [expEdit, setExpEdit] = useState<Expense | "new">();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
@@ -147,7 +144,9 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
             <h2 className="gp-sr-only">Spending</h2>
             <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
               search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
-              expanded={spendExpanded} onExpanded={setSpendExpanded} onEdit={setExpEdit} onLog={setLineEdit} />
+              expanded={spendExpanded} onExpanded={setSpendExpanded} onEdit={setExpEdit} onLog={setLineEdit}
+              canLogExpense={approvedRequests.length > 0}
+              onLogNew={() => { if (approvedRequests[0]) setLineEdit({ expense: approvedRequests[0] }); }} />
           </>
         )}
         {activeTab === "raid" && (
@@ -174,8 +173,9 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })} />
       )}
       {lineEdit && (
-        <ExpenseLineForm expense={lineEdit.expense} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
+        <ExpenseLineForm expense={lineEdit.expense} expenses={!lineEdit.line ? approvedRequests : undefined} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
           committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, data.expenseLines).spent}
+          spentFor={(req) => spentOf(req, data.expenseLines).spent}
           onCancel={() => setLineEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
       )}
@@ -251,21 +251,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
 }) {
   const { today } = ctx;
   const canEdit = ctx.can("member", view.project.id);
-  const [quickTitle, setQuickTitle] = useState("");
-  const [quickType, setQuickType] = useState<number>(RaidType.Risk);
-  const quickAdd = () => {
-    if (!quickTitle.trim()) return;
-    const out = saveRaid(undefined, view.project.id, {
-      name: quickTitle.trim(),
-      type: quickType,
-      priority: Priority.Medium,
-      status: RaidStatus.Open,
-      assignee: ctx.user ?? ctx.me.name ?? ""
-    }, () => tempId("raid"));
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply("Log item added", out, "member");
-    setQuickTitle("");
-  };
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
   const rows = useMemo(() => view.raid
@@ -300,7 +285,18 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
 
   return (
     <section className="gp-sb-section">
-      <div className="gp-tabletools gp-sb-tools">
+      <div className="gp-tab-head">
+        <h3 className="gp-tab-head-title">
+          Log{view.raid.length > 0 && <span className="gp-tab-head-count">{view.raid.length}</span>}
+        </h3>
+        {canEdit && (
+          <div className="gp-tab-head-acts">
+            <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>
+          </div>
+        )}
+      </div>
+
+      <div className="gp-tab-filters">
         <div className="gp-seg" role="group" aria-label="Filter log items">
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => onFilter("open")}>
             Open <span className="gp-count">{view.counts.open}</span>
@@ -315,25 +311,8 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             All
           </button>
         </div>
-        <span className="gp-spacer" />
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
-        {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
-
-      {canEdit && (
-        <form className="gp-log-quick" onSubmit={(e) => { e.preventDefault(); quickAdd(); }}>
-          <Dropdown size="small" className="gp-log-quick-type" aria-label="Log item type"
-            value={RAID_TYPE_LABEL[quickType]} selectedOptions={[String(quickType)]}
-            onOptionSelect={(_, d) => d.optionValue && setQuickType(Number(d.optionValue))}>
-            {[RaidType.Risk, RaidType.Issue, RaidType.Decision, RaidType.Action].map((t) => (
-              <Option key={t} value={String(t)}>{RAID_TYPE_LABEL[t]}</Option>
-            ))}
-          </Dropdown>
-          <Input size="small" className="gp-log-quick-input" placeholder="Title"
-            aria-label="Title" value={quickTitle} onChange={(_, d) => setQuickTitle(d.value)} />
-          <Button size="small" appearance="primary" type="submit" disabled={!quickTitle.trim()}>Add</Button>
-        </form>
-      )}
 
       {shown.length > 0 ? (
         <ul className="gp-sb-list gp-log-list" aria-label="Project log">

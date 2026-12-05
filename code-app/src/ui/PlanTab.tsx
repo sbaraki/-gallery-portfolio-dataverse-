@@ -100,11 +100,12 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
     <div className="gp-plan">
       <section className="gp-panel gp-panel-flush">
         {/* Stacked phase list with expandable checklists (gate requirements + milestones). */}
-        <h3 className="gp-sr-only">Plan</h3>
-        <div className="gp-tabletools">
-          <span className="gp-spacer" />
+        <div className="gp-tab-head">
+          <h3 className="gp-tab-head-title">
+            Phases{phases.length > 0 && <span className="gp-tab-head-count">{phases.length}</span>}
+          </h3>
           {admin && (
-            <>
+            <div className="gp-tab-head-acts">
               {phases.length > 0 && (
                 <Menu positioning="below-end">
                   <MenuTrigger disableButtonEnhancement>
@@ -120,7 +121,7 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
                 </Menu>
               )}
               <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => setAdding(true)}>Add phase</Button>
-            </>
+            </div>
           )}
         </div>
         {programme.warnings.length > 0 && (

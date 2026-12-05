@@ -10,7 +10,6 @@ import { isAwaiting, nextReference, projectView, spentOf } from "../domain/proje
 import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
-import { shortName } from "./DecisionsStrip.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
@@ -177,8 +176,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     if (!project || !programme) {
       return <InspectorDrawer size="project" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`project:${open.id}`}>{null}</InspectorDrawer>;
     }
-    const gallery = data.galleries.find((g) => g.id === project.galleryId);
-    const site = data.locations.find((l) => l.id === gallery?.locationId);
 
     const selectTab = (next: ProjectTab) => {
       if (next === activeTab && !open.inspect) return;
@@ -276,29 +273,11 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     }
 
     // 1a) Project top-level tabs inside the Project Sidebar
-    const galLabel = gallery ? shortName(gallery.name) : undefined;
-    const crumb = (
-      <>
-        {fromMyWork && onReturnMyWork ? (
-          <>
-            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
-              <ArrowLeft16Regular aria-hidden="true" /> My Work
-            </button>
-            {galLabel && <span className="gp-crumb-sep" aria-hidden="true">·</span>}
-          </>
-        ) : (
-          <>
-            {site && <span>{site.name}</span>}
-            {site && galLabel && <span className="gp-crumb-sep" aria-hidden="true">›</span>}
-          </>
-        )}
-        {gallery && galLabel && (
-          <button type="button" className="gp-crumb-btn" onClick={() => guardNav(() => ctx.open({ type: "gallery", id: gallery.id }))}>
-            {galLabel}
-          </button>
-        )}
-      </>
-    );
+    const crumb = fromMyWork && onReturnMyWork ? (
+      <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
+        <ArrowLeft16Regular aria-hidden="true" /> My Work
+      </button>
+    ) : undefined;
 
     const actions = (
       <>
@@ -330,7 +309,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         size="project"
         ariaLabel="Inspector"
         title={project.name}
-        subtitle={<ProjectMetaLine project={project} programme={programme} view={view} />}
+        subtitle={project.opening ? <ProjectMetaLine project={project} /> : undefined}
         crumb={crumb}
         tabs={<ProjectTabRail tab={activeTab} counts={tabCounts} onSelect={selectTab} />}
         className="is-project"

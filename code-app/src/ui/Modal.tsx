@@ -240,22 +240,32 @@ export function InspectorDrawer({
           aria-label={ariaLabel}
         >
           <header className={"gp-rail-head" + (tabs ? " has-tabs" : "")}>
-            <div className="gp-inspector-bar">
-              <div className="gp-inspector-crumb">{crumb}</div>
-              <div className="gp-modal-tools">
-                {actions}
-                <Tooltip content={onEscape ? "Close sidebar" : "Close (Esc)"} relationship="label">
-                  <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
-                </Tooltip>
+            {crumb && (
+              <div className="gp-inspector-bar">
+                <div className="gp-inspector-crumb">{crumb}</div>
+                <div className="gp-modal-tools">
+                  {actions}
+                  <Tooltip content={onEscape ? "Close sidebar" : "Close (Esc)"} relationship="label">
+                    <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+                  </Tooltip>
+                </div>
               </div>
-            </div>
-            {(title || subtitle || heroEnd) && (
+            )}
+            {(title || subtitle || heroEnd || !crumb) && (
               <div className="gp-rail-hero">
                 <div className="gp-rail-hero-main">
                   {title && <h2 className="gp-rail-title">{title}</h2>}
                   {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
                 </div>
                 {heroEnd && <div className="gp-rail-hero-end">{heroEnd}</div>}
+                {!crumb && (
+                  <div className="gp-modal-tools gp-rail-hero-tools">
+                    {actions}
+                    <Tooltip content={onEscape ? "Close sidebar" : "Close (Esc)"} relationship="label">
+                      <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+                    </Tooltip>
+                  </div>
+                )}
               </div>
             )}
             {tabs && <div className="gp-rail-tabs">{tabs}</div>}
@@ -275,16 +285,18 @@ export function InspectorDrawer({
         aria-label={ariaLabel}
         onOpenChange={(_, d) => { if (!d.open) close(); }}>
         <DrawerHeader className={"gp-rail-head" + (tabs ? " has-tabs" : "")}>
-          <div className="gp-inspector-bar">
-            <div className="gp-inspector-crumb">{crumb}</div>
-            <div className="gp-modal-tools">
-              {actions}
-              <Tooltip content="Close (Esc)" relationship="label">
-                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
-              </Tooltip>
+          {crumb && (
+            <div className="gp-inspector-bar">
+              <div className="gp-inspector-crumb">{crumb}</div>
+              <div className="gp-modal-tools">
+                {actions}
+                <Tooltip content="Close (Esc)" relationship="label">
+                  <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+                </Tooltip>
+              </div>
             </div>
-          </div>
-          {(title || subtitle || heroEnd) && (
+          )}
+          {(title || subtitle || heroEnd || !crumb) && (
             <div className="gp-rail-hero">
               <div className="gp-rail-hero-main">
                 {title && (
@@ -295,6 +307,14 @@ export function InspectorDrawer({
                 {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
               </div>
               {heroEnd && <div className="gp-rail-hero-end">{heroEnd}</div>}
+              {!crumb && (
+                <div className="gp-modal-tools gp-rail-hero-tools">
+                  {actions}
+                  <Tooltip content="Close (Esc)" relationship="label">
+                    <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+                  </Tooltip>
+                </div>
+              )}
             </div>
           )}
           {tabs && <div className="gp-rail-tabs">{tabs}</div>}

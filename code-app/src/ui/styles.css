@@ -1609,14 +1609,15 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   font-size: 18px; line-height: 24px; letter-spacing: -0.015em;
 }
 .gp-rail-hero {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
 }
 .gp-rail-hero-main {
-  display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 240px;
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1;
 }
-.gp-rail-hero-end {
+.gp-rail-hero-end, .gp-rail-hero-tools {
   flex: none; display: flex; align-items: center;
 }
+.gp-rail-hero-tools { margin-top: -1px; }
 .gp-rail-hero-end .gp-countdown, .gp-sb-overview .gp-countdown { padding-right: 0; border-right: 0; gap: 8px; }
 .gp-rail-hero-end .gp-countdown-num, .gp-sb-overview .gp-countdown-num { font-size: 26px; line-height: 30px; }
 .gp-sb-chev { color: var(--gp-muted); flex: none; opacity: 0.65; transition: transform 120ms, opacity 120ms; }
@@ -3766,6 +3767,27 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-ad-itemhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
 .gp-ad-itemamt { flex: none; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--gp-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gp-ad-empty { margin: 4px 0 0; font-size: 12px; color: var(--gp-muted); }
+
+/* Unified Project Drawer tab header & filter strip (Schedule, Spending, Log) */
+.gp-tab-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 28px; padding: 0 0 10px; margin-bottom: 10px;
+  border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-tab-head-title {
+  margin: 0; display: inline-flex; align-items: baseline; gap: 6px;
+  font-size: 13.5px; font-weight: 600; line-height: 20px; color: var(--gp-text);
+}
+.gp-tab-head-count {
+  font-size: 12px; font-weight: 500; color: var(--gp-muted); font-variant-numeric: tabular-nums;
+}
+.gp-tab-head-acts {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+}
+.gp-tab-filters {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 10px;
+}
 
 /* Simple numeric + unit duration input (AddPhaseForm) */
 .gp-duration-input {

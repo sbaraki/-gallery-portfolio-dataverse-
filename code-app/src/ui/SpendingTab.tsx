@@ -57,7 +57,7 @@ export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
 }
 
 export function SpendingTab({
-  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, expanded: propExpanded, onExpanded, onEdit, onLog: _onLog
+  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, expanded: propExpanded, onExpanded, onEdit, onLog: _onLog, canLogExpense, onLogNew
 }: {
   ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string;
   filter?: SpendFilter; onFilter?(f: SpendFilter): void;
@@ -65,6 +65,7 @@ export function SpendingTab({
   year?: number; onYear?(y: number | undefined): void;
   expanded?: Set<string>; onExpanded?(next: Set<string>): void;
   onEdit(e: Expense | "new"): void; onLog(x: LineEdit): void;
+  canLogExpense?: boolean; onLogNew?(): void;
 }) {
   const b = view.budget;
   // Costs carry a fiscal year: once a project spans more than one, the list can show one year at a time.
@@ -108,6 +109,26 @@ export function SpendingTab({
 
   return (
     <div className="gp-sb-spend">
+      <div className="gp-tab-head">
+        <h3 className="gp-tab-head-title">
+          Spending{counts.all > 0 && <span className="gp-tab-head-count">{counts.all}</span>}
+        </h3>
+        <div className="gp-tab-head-acts">
+          {rows.length > 0 && (
+            <Tooltip content="Export CSV" relationship="label">
+              <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} aria-label="Export CSV" onClick={() => {
+                const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
+                downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
+              }} />
+            </Tooltip>
+          )}
+          {isMember && canLogExpense && onLogNew && (
+            <Button appearance="secondary" size="small" icon={<Add16Regular />} onClick={onLogNew}>New expense</Button>
+          )}
+          {isMember && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")}>New request</Button>}
+        </div>
+      </div>
+
       <section className="gp-sec gp-sb-budget">
         <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
         {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}
@@ -123,7 +144,7 @@ export function SpendingTab({
       </section>
 
       <section className="gp-sb-section">
-        <div className="gp-tabletools gp-sb-tools">
+        <div className="gp-tab-filters">
           <div className="gp-seg" role="group" aria-label="Filter spending requests">
             <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               All <span className="gp-count">{counts.all}</span>
@@ -140,7 +161,6 @@ export function SpendingTab({
               </button>
             )}
           </div>
-          <span className="gp-spacer" />
           {(years.length > 1 || year !== undefined) && (
             <Dropdown size="small" className="gp-filter" aria-label="Fiscal year" value={year === undefined ? "All years" : fiscalLabel(year)}
               selectedOptions={[year === undefined ? "" : String(year)]} onOptionSelect={(_, d) => setYear(d.optionValue ? Number(d.optionValue) : undefined)}>
@@ -151,15 +171,6 @@ export function SpendingTab({
           {view.expenses.length > SEARCH_FROM && (
             <FindBox label="Find a request" value={search} onChange={setSearch} />
           )}
-          {rows.length > 0 && (
-            <Tooltip content="Export CSV" relationship="label">
-              <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} aria-label="Export CSV" onClick={() => {
-                const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
-                downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
-              }} />
-            </Tooltip>
-          )}
-          {isMember && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onEdit("new")}>New request</Button>}
         </div>
 
         {shown.length > 0 ? (
