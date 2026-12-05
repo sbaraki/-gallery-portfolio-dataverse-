@@ -3,7 +3,7 @@
  *    with in-place sub-record drill-in (Gate, Phase, Spending request, RAID item)
  *  - Standalone records (Gate, Phase, Gallery, Spending request, RAID item) at the same fixed width */
 import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
-import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
+import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { nextReference, projectView, spentOf } from "../domain/project.ts";
@@ -11,7 +11,7 @@ import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme }
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
 import { shortName } from "./DecisionsStrip.tsx";
-import { saveText, type ChartSpotType, type Ctx } from "./ctx.ts";
+import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
@@ -81,8 +81,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       : rec.type === "gallery" ? data.galleries.some((x) => x.id === rec.id)
       : rec.type === "request" ? data.expenses.some((x) => x.id === rec.id)
       : data.raidItems.some((x) => x.id === rec.id);
-
-  const roadmapVisible = ctx.route.view === "roadmap";
 
   const rawTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
   const activeTab: "overview" | "plan" | "spending" | "raid" = rawTab === "team" ? "overview" : rawTab;
@@ -194,10 +192,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       const subExists = recordExists(sub);
       const info = detailsTitle(sub, data, programmes);
       const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(sub);
-      const spotTarget: { type: ChartSpotType; id: string } =
-        sub.type === "gate" || sub.type === "phase" || sub.type === "gallery"
-          ? { type: sub.type, id: sub.id }
-          : { type: "project", id: project.id };
 
       if (sub.type === "request" || sub.type === "raid") {
         const closeModal = () => guardNav(() => onBackToProject ? onBackToProject() : onClose());
@@ -207,7 +201,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               <DialogSurface className="gp-modal is-medium" aria-label="Inspector">
                 <header className="gp-modal-head">
                   <div className="gp-modal-titles">
-                    <div className="gp-modal-sub">{project.name} · {sub.type === "request" ? "Spending" : "Log"}</div>
+                    <div className="gp-modal-sub">{project.name} › {sub.type === "request" ? "Budget & spending" : "Log"}</div>
                     <DialogTitle as="h2" className="gp-modal-title">{subExists ? info.title : "Not found"}</DialogTitle>
                   </div>
                   <div className="gp-modal-tools">
@@ -253,12 +247,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               </Tooltip>
             </div>
           )}
-          {!roadmapVisible && (
-            <Tooltip content="Locate on roadmap" relationship="label">
-              <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
-                onClick={() => ctx.showOnRoadmap(spotTarget)} />
-            </Tooltip>
-          )}
         </>
       );
 
@@ -270,7 +258,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           subtitle={subExists ? info.subtitle : undefined}
           crumb={crumb}
           className="is-project is-drilled"
-          accent={site?.color}
           onClose={() => guardNav(onClose)}
           onEscape={onBackToProject ? () => guardNav(onBackToProject) : undefined}
           recordKey={`project:${project.id}:inspect:${sub.type}:${sub.id}`}
@@ -302,7 +289,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           </>
         ) : (
           <>
-            {site?.color && <span className="gp-dot" style={{ background: site.color }} aria-hidden="true" />}
             {site && <span>{site.name}</span>}
             {site && galLabel && <span className="gp-crumb-sep" aria-hidden="true">›</span>}
           </>
@@ -317,12 +303,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const actions = (
       <>
-        {!roadmapVisible && (
-          <Tooltip content="Locate on roadmap" relationship="label">
-            <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
-              onClick={() => ctx.showOnRoadmap({ type: "project", id: project.id })} />
-          </Tooltip>
-        )}
         {project.libraryUrl && (
           <Tooltip content="Open SharePoint files" relationship="label">
             <Button as="a" appearance="subtle" size="small" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
@@ -345,7 +325,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         title={project.name}
         crumb={crumb}
         className="is-project"
-        accent={site?.color}
         onClose={() => guardNav(onClose)}
         recordKey={`project:${project.id}:${activeTab}`}
         actions={actions}
@@ -416,7 +395,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             </button>
           ) : activeSub.type === "request" ? (
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "spending" }))}>
-              Spending
+              Budget &amp; spending
             </button>
           ) : (
             <span>
@@ -432,33 +411,18 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     </>
   );
 
-  const spotTarget: { type: ChartSpotType; id: string } | undefined =
-    activeSub.type === "gate" || activeSub.type === "phase" || activeSub.type === "gallery"
-      ? { type: activeSub.type, id: activeSub.id }
-      : project ? { type: "project", id: project.id } : undefined;
-
-  const actions = (
-    <>
-      {stageFound && stageList.length > 1 && (
-        <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
-          <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
-            <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
-              aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
-          </Tooltip>
-          <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
-            <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
-              aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
-          </Tooltip>
-        </div>
-      )}
-      {!roadmapVisible && spotTarget && (
-        <Tooltip content="Locate on roadmap" relationship="label">
-          <Button appearance="subtle" size="small" icon={<GanttChart16Regular />} aria-label="Locate on roadmap"
-            onClick={() => ctx.showOnRoadmap(spotTarget)} />
-        </Tooltip>
-      )}
-    </>
-  );
+  const actions = stageFound && stageList.length > 1 ? (
+    <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
+      <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
+        <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
+          aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
+      </Tooltip>
+      <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
+        <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
+          aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
+      </Tooltip>
+    </div>
+  ) : undefined;
 
   if (activeSub.type === "request" || activeSub.type === "raid") {
     return (

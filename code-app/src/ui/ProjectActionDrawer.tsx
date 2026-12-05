@@ -186,17 +186,13 @@ export function ProjectActionDrawer({
             <button type="button" className={"gp-ad-qbtn" + (quick === "raid" ? " is-active" : "")} onClick={() => openQuick("raid")}>
               <Add16Regular /> Log item
             </button>
-            <span className="gp-essence-sep" aria-hidden="true">·</span>
             <button type="button" className={"gp-ad-qbtn" + (quick === "spending" ? " is-active" : "")} onClick={() => openQuick("spending")}>
               <Add16Regular /> Spending
             </button>
             {approvedRequests.length > 0 && (
-              <>
-                <span className="gp-essence-sep" aria-hidden="true">·</span>
-                <button type="button" className={"gp-ad-qbtn" + (quick === "expense" ? " is-active" : "")} onClick={() => openQuick("expense")}>
-                  <Add16Regular /> Expense
-                </button>
-              </>
+              <button type="button" className={"gp-ad-qbtn" + (quick === "expense" ? " is-active" : "")} onClick={() => openQuick("expense")}>
+                <Add16Regular /> Expense
+              </button>
             )}
           </div>
 
@@ -293,6 +289,8 @@ export function ProjectActionDrawer({
                 {gateReqs.map((r) => {
                   const st = statusOf(r);
                   const done = st === CriterionStatus.Met || st === CriterionStatus.Waived;
+                  const late = !done && !!r.due && r.due < today;
+                  const hasMeta = !!(r.due || r.category || r.assignee);
                   return (
                     <li key={r.id} className={"gp-ad-checkrow" + (done ? " is-done" : "")}>
                       <Checkbox
@@ -300,8 +298,18 @@ export function ProjectActionDrawer({
                         disabled={!canWork}
                         label={
                           <span className="gp-ad-checklabel">
-                            <span>{r.name}</span>
-                            {r.assignee && <span className="gp-ad-checkmeta">{r.assignee}</span>}
+                            <span className="gp-ad-checktitle">{r.name}</span>
+                            {hasMeta && (
+                              <span className="gp-ad-checkmeta">
+                                {r.due && (
+                                  <span className={late ? "gp-req-due is-late" : undefined}>
+                                    {fmtDay(r.due, true)}{late && " · late"}
+                                  </span>
+                                )}
+                                {r.category && <span className="gp-req-cat">{r.category}</span>}
+                                {r.assignee && <span>{r.assignee}</span>}
+                              </span>
+                            )}
                           </span>
                         }
                         onChange={() => toggleRequirement(r.id)}
@@ -348,36 +356,49 @@ export function ProjectActionDrawer({
           <ul className="gp-ad-items">
             {openRaids.map((item) => {
               const alert = isRaidAlert(item, today);
+              const overdue = !!item.due && item.due < today;
+              const high = item.priority === Priority.High;
               return (
                 <li key={item.id} className={"gp-ad-itemrow" + (alert ? " is-alert" : "")}>
                   <Checkbox
+                    className="gp-ad-itemcheck"
                     aria-label={`Resolve ${item.name}`}
                     disabled={!canWork}
                     onChange={() => resolveRaid(item)}
                   />
                   <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "raid", id: item.id })}>
-                    <span className="gp-ad-itemname">{item.name}</span>
-                    <span className="gp-ad-itemmeta">
-                      {RAID_TYPE_LABEL[item.type ?? RaidType.Action]}
-                      {item.due ? ` · Due ${fmtDay(item.due)}` : ""}
-                      {item.assignee ? ` · ${item.assignee}` : ""}
+                    <span className="gp-ad-checktitle">{item.name}</span>
+                    <span className="gp-ad-checkmeta">
+                      {item.due && (
+                        <span className={overdue ? "gp-req-due is-late" : undefined}>
+                          {fmtDay(item.due, true)}{overdue && " · late"}
+                        </span>
+                      )}
+                      {high && <span className="gp-req-cat is-bad">High</span>}
+                      <span className="gp-req-cat">{RAID_TYPE_LABEL[item.type ?? RaidType.Action]}</span>
+                      {item.assignee && <span>{item.assignee}</span>}
                     </span>
                   </button>
-                  {alert && <span className="gp-pill is-bad">Alert</span>}
                 </li>
               );
             })}
             {pendingRequests.map((exp) => {
               const st = stageOf(exp);
+              const cat = BUDGET_LINE_LABEL[exp.budgetLine ?? -1];
+              const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "";
               return (
                 <li key={exp.id} className="gp-ad-itemrow gp-ad-spendrow">
                   <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "request", id: exp.id })}>
-                    <span className="gp-ad-itemname">{exp.name}</span>
-                    <span className="gp-ad-itemmeta">
-                      {STAGE_LABEL[st]} · {money(exp.amount ?? 0)}
+                    <span className="gp-ad-itemhead">
+                      <span className="gp-ad-checktitle">{exp.name}</span>
+                      <span className="gp-ad-itemamt">{money(exp.amount ?? 0)}</span>
+                    </span>
+                    <span className="gp-ad-checkmeta">
+                      <span className={"gp-req-cat " + stageTone}>{STAGE_LABEL[st]}</span>
+                      {cat && <span className="gp-req-cat">{cat}</span>}
+                      {exp.assignee && <span>{exp.assignee}</span>}
                     </span>
                   </button>
-                  <span className={"gp-pill " + (st === "witheo" ? "is-warn" : "is-neutral")}>{STAGE_LABEL[st]}</span>
                 </li>
               );
             })}

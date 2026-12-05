@@ -1,5 +1,5 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
-import { PHASE_ORDER, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RecordStatus } from "./choices.ts";
+import { PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RecordStatus } from "./choices.ts";
 import { myProjectIds, type Me } from "./access.ts";
 import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
@@ -326,6 +326,7 @@ export function galleryCollisions(programmes: Programme[]): Map<string, GalleryC
 export type Row =
   | { kind: "location"; key: string; location: Location; projects: number }
   | { kind: "project"; key: string; summary: ProjectSummary; programme: Programme; gallery: Gallery; expanded: boolean; sharedGallery?: "start" | "cont"; roomConflicts?: GalleryCollision[] }
+  | { kind: "phaseGroup"; key: string; label: string; phaseType: number; plans: PhasePlan[]; programme: Programme }
   | { kind: "phase"; key: string; plan: PhasePlan; programme: Programme }
   /** A phase the project doesn't have yet: an empty row an admin draws it on. */
   | { kind: "run"; key: string; programme: Programme }
@@ -550,8 +551,11 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
         const permanent = project.type === ProjectType.Permanent;
         const phaseRows = (types: number[]) => {
           for (const t of types) {
-            // Any number of phases of a type (Design development split into Concept, Refinement, Final), in order.
+            // Any number of phases of a type (Content or Design development split into sub-phases), in order.
             const plans = programme.phases.filter((pl) => pl.phase.type === t);
+            if (plans.length > 1 && PHASE_TYPE_LABEL[t]) {
+              rows.push({ kind: "phaseGroup", key: `pg:${project.id}:${t}`, label: PHASE_TYPE_LABEL[t], phaseType: t, plans, programme });
+            }
             for (const plan of plans) {
               rows.push({ kind: "phase", key: "ph:" + plan.phase.id, plan, programme });
               for (const d of [plan.phase.start, plan.phase.end, plan.gateForecast]) if (d) dates.push(d);

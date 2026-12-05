@@ -8,13 +8,13 @@ Merge the strongest parts of exhibition-pmo (the model-driven app on `ram_`, ret
 |---|---|
 | Schema | Keep `muse_`. Port exhibition-pmo ideas as additive tables/columns (done: phases, gate criteria, decision log, public run dates). **2026-11-19 re-shape (non-additive)**: operating model baked in — sites + galleries, projects are exhibitions or permanents, phases and gates re-parented to projects (see the [operating model](schema.md#operating-model)). The `ram_` tables were removed with ExhibitionPMO on 2026-11-20. |
 | Stack | React + TypeScript + Fluent UI 9 + Vite in `code-app/` — the single app. |
-| Navigation | Roadmap is home for admins (a member opens on their work list) → click into a project (RAID + spending) → portfolio level holds rollups. Assignee notifications: an email the moment work is assigned (Outlook, sent as the assigner), a daily digest flow for what's still open ([flows-spec.md](flows-spec.md)). |
+| Navigation | **The Roadmap is the app** (2026-12-05 scope cut): home for admins and members → click into a project (RAID + spending) in the docked record rail → cross-project rollups live in a Power BI dashboard over Dataverse ([reporting.md](reporting.md)), not in-app; an exec-only embedded dashboard is deferred. Settings is the header gear's admin dialog. Assignee notifications: an email the moment work is assigned (Outlook, sent as the assigner), a daily digest flow for what's still open ([flows-spec.md](flows-spec.md)). |
 | Gates | Hard stage-gate: a phase can't start until the gate before it passes; slipping a gate pushes later phases. Gate clarity = readiness at a glance + gate as the phase boundary + a decision trail. |
 | Look | Fluent 2, refined, M365-native. |
 | Roles (v1) | Admin (schedule, gates, money, assignments) and Member (their projects' work), from Dataverse security roles granted through two Entra groups; projects carry a team (`muse_projectmember`). See [security.md](security.md). |
 
 Delivered: the roadmap slice (stage-gate rules + roadmap UI); the project page (RAID log, spending with the approval
-route, health) and the portfolio screen (rollups on Overview; unified work list and admin saved views on Assignments), plus Settings as a top-level destination. Spending approvals: one admin decision
+route, health). The in-app Portfolio screen and full-screen Project Workbench were cut on 2026-12-05 — rollups moved to Power BI ([reporting.md](reporting.md)) — and Settings became the header gear's admin dialog. Spending approvals: one admin decision
 per request, the decision logged (who/when), then the team logs expenses against the approved request. Descriptive UI
 copy is minimal on purpose and added back deliberately. Delivered since: security-role-driven
 Admin/Member with project teams, conflict-safe saves for many users ([security.md](security.md)). Since: assignee
@@ -67,7 +67,7 @@ undated last — remembered per browser (`code-app/src/domain/roadmap.ts`).
 
 Planners build the structure in the app, not in Dataverse forms: **New project** drafts the phase plan from the
 opening (or start) and creates the project, phases, gates and starting exit criteria in one change; the project's
-**Plan** tab edits phases, gates and criteria in place; **Settings → Sites & galleries** keeps the places. The rules live in
+**Plan** tab edits phases, gates and criteria in place; the **Settings dialog → Sites & galleries** keeps the places. The rules live in
 `code-app/src/domain/setup.ts`: a phase can be split into sub-phases (design development as Concept, Refinement and Final,
 each gated; it varies by project); phases keep the canonical order, sub-phases go by start date, and inserting one
 renumbers the sequence without touching any gate's name; a decided gate's criteria are
@@ -140,7 +140,7 @@ by the person who read it. The app asks nothing of the EO.
 is raised, so the triage zone never waits on someone opening the app. Decision emails (approve, return) are sent by the
 app itself, as the signed-in PM, through the Outlook connection — no flow involved.
 
-**Settings.** An admin picks the EO from the user list in **Settings → Spending approvals** (`muse_setting`
+**Settings.** An admin picks the EO from the user list in the **Settings dialog → Email & notifications** (`muse_setting`
 `spending.eoEmail`, which pre-addresses the draft) and the intake notice's recipient (`spending.pmEmail`).
 
 **Connections.** The app's decision emails go through the Outlook connection reference `muse_office365outlook`, sent

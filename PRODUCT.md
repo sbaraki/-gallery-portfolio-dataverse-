@@ -22,8 +22,8 @@ previews the member view, sample data only.)
 
 Exhibitions Roadmap runs a museum's exhibition delivery portfolio. It shows every project on one stage-gated roadmap,
 makes clear which gate holds each project and why, and carries the project detail behind it (RAID, spending with an
-approval route, health) plus portfolio-level rollups. Success: planners see opening risk early and act on it, and gate
-and spend decisions leave a trail.
+approval route, health); portfolio-level rollups live in a Power BI dashboard over Dataverse (`docs/reporting.md`).
+Success: planners see opening risk early and act on it, and gate and spend decisions leave a trail.
 
 ## Positioning
 
@@ -39,12 +39,12 @@ Two things together, neither enough alone:
 ## Operating Context
 
 - Home is the **Roadmap** (timeline: site → gallery → project lane → phase and run rows, gate diamonds, key-date bands)
-  with a docked **My Work** sidebar open by default for members. Admins have three flat top-level sections: **Roadmap |
-  Portfolio | Settings** (Portfolio holds Overview, the consolidated Portfolio Log, and Team capacity/staffing). Clicking a project opens
-  a docked, resizable **Project Sidebar** (620–720 px default) over the active screen with top horizontal tabs
-  (Overview, Plan, Project log, Spending, Team) where sub-records (gates, phases, spending requests, RAID items) drill
-  in-place so you stay on the Roadmap and never lose your place. Settings holds sites, galleries, templates, spending
-  approvals, and key dates.
+  — the Roadmap is the app, for admins and members alike, with a docked **My Work** rail open by default for members.
+  Clicking a project opens the docked right-side **record rail** (Action Drawer: gate checklist, quick-adds, open items)
+  over the live Roadmap; gates and phases drill in-place, spending requests and RAID items open as centred modals, so you
+  never lose your place. Cross-project reporting moves to a **Power BI dashboard over Dataverse** (data contract in
+  `docs/reporting.md`); an executive-only embedded dashboard is noted there as deferred. Admin **Settings** is a centred
+  dialog from the header gear: sites & galleries, key dates, templates, and the EO/PM email + notification settings.
 - Data lives in Dataverse (`muse_` tables) in the `dataverse-pmo` solution; the UI is a Power Apps code app. Opened
   outside the player it runs on seeded sample data.
 - Spending: the member's ask, then the PM's triage — draft the EO approval email at a button, send it from Outlook,

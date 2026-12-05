@@ -189,7 +189,7 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
         </MessageBar>
       )}
       <section className="gp-sec">
-        <h3>Projects <span className="gp-count">{projects.length}</span></h3>
+        <h3>Projects</h3>
         <ul className="gp-projlist">
           {projects.map((pr) => {
             const s = sums.get(pr.id)!;

@@ -45,14 +45,13 @@ async function main() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
 
-    // 1. Admin Monday PMO loop: Roadmap | Portfolio nav, corner Settings gear, docked right-side Project Sidebar.
+    // 1. Admin Monday PMO loop: Roadmap is the app — wordmark home, no Portfolio nav, corner Settings gear, docked rail.
     await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 20000 });
-    const navTabs = page.locator("header .gp-nav [role=tab]");
-    check((await navTabs.count()) === 2, "top nav has two admin tabs (Roadmap | Portfolio)");
-    const navLabels = await navTabs.allInnerTexts();
-    check(navLabels[0].startsWith("Roadmap") && navLabels[1].startsWith("Portfolio"),
-      `top nav labels are Roadmap | Portfolio (${navLabels.map((s) => s.replace(/\s+/g, " ").trim()).join(" | ")})`);
+    check((await page.locator("header [role=tab]").count()) === 0, "top nav has no tabs — the Roadmap is the only screen");
+    check(await page.locator("header .gp-topnav-home").getByText("Exhibitions Roadmap").isVisible(),
+      "top nav shows the wordmark Home (Roadmap)");
+    check((await page.locator("header").getByRole("button", { name: "Portfolio" }).count()) === 0, "no Portfolio nav anywhere");
     check(await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).isVisible(),
       "admin header shows Settings gear icon in right corner");
     check((await page.locator('header [role="status"][aria-live="polite"]').count()) === 1, "header keeps sr-only save-status live region");
@@ -92,18 +91,20 @@ async function main() {
       await backBtn.click();
       await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
     }
-    await sidebar.getByRole("button", { name: "Close", exact: true }).click();
-    await sidebar.waitFor({ state: "hidden", timeout: 5000 });
-
-    // Roadmap Alerts cell drills directly to Log tab + shows ← Action drawer back strip
-    const alertCellBtn = projRow408.locator(".gp-tlt-alertbtn");
-    await alertCellBtn.click();
-    await sidebar.waitFor({ state: "visible", timeout: 10000 });
-    const backToDrawer = sidebar.getByRole("button", { name: /Action drawer/ });
-    await backToDrawer.waitFor({ state: "visible", timeout: 10000 });
-    check(await backToDrawer.isVisible(), "Roadmap Alerts cell opens Log with ← Action drawer back strip");
-    await backToDrawer.click();
-    await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
+    // A RAID open item in the Action Drawer opens its record as a centred modal over the live Roadmap + drawer
+    const raidItemBtn = sidebar.locator(".gp-ad-items .gp-ad-itemrow:not(.gp-ad-spendrow) .gp-ad-itembtn").first();
+    if (await raidItemBtn.count()) {
+      await raidItemBtn.click();
+      const raidModal = page.getByRole("dialog", { name: "Inspector" });
+      await raidModal.waitFor({ state: "visible", timeout: 10000 });
+      check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "RAID record opens as a modal; Roadmap + drawer stay live");
+      await raidModal.getByRole("button", { name: "Close", exact: true }).click();
+      await raidModal.waitFor({ state: "hidden", timeout: 5000 });
+      await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
+      check(true, "RAID open item drills into its record modal and closes back to the drawer");
+    } else {
+      check(false, "Action Drawer Open items lists a RAID item to drill into");
+    }
 
     // Pending spending request from Action Drawer opens modal + Approve EO dialog
     const pendingRow = sidebar.locator(".gp-ad-spendrow .gp-ad-itembtn").first();
@@ -139,7 +140,7 @@ async function main() {
     const myWorkPanel = page.getByRole("complementary", { name: "My work" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
     check(await myWorkPanel.getByRole("region", { name: "Needs approval" }).isVisible(), "admin PM queue shows Needs approval section");
-    check(await myWorkPanel.getByRole("region", { name: "Log alerts" }).isVisible(), "admin PM queue shows Log alerts section");
+    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "admin PM queue shows Flagged items section");
     await myWorkPanel.getByRole("button", { name: /^Assigned to me/ }).click();
     for (const tab of ["To do", "Waiting", "Done"]) {
       check(await myWorkPanel.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `admin Assigned to me shows ${tab} tab`);
@@ -158,40 +159,44 @@ async function main() {
     await activeChip.click();
     await activeChip.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 2. Portfolio 4-tab spreadsheet hub + full-screen spreadsheet Project Workbench.
-    await page.getByRole("tab", { name: /^Portfolio/ }).click();
-    await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor({ state: "visible", timeout: 15000 });
-    for (const tab of ["Projects", "Budget & spending", "Log", "Team"]) {
-      check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Portfolio: ${tab} tab`);
-    }
-    await page.getByRole("tab", { name: /^Budget & spending/ }).click();
-    await page.getByRole("region", { name: "Budget summary" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("region", { name: "Budget summary" }).isVisible(), "Portfolio Budget & spending sheet renders summary strip");
-    await page.getByRole("tab", { name: /^Projects/ }).click();
-    await page.locator(".gp-sheet-projlink").first().click();
-    await page.getByRole("heading", { name: "Budget breakdown by category" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("table", { name: "Spending requests ledger" }).isVisible(), "Portfolio full-screen workbench renders spreadsheet spending ledger");
-    for (const tab of ["Budget & Spending", "Schedule & Checklist", "Project Log", "Team"]) {
-      check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Project workbench: ${tab} tab`);
-    }
-    await page.getByRole("button", { name: "Portfolio", exact: true }).click();
-    await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor({ state: "visible", timeout: 10000 });
+    // 2. Admin visiting retired paths (#/portfolio, #/settings) lands on the Roadmap, query params intact.
+    await page.goto(`${BASE}/#/portfolio`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check(!page.url().includes("#/portfolio"), "admin visiting #/portfolio is redirected to #/");
+    await page.goto(`${BASE}/#/settings?gallery=gal-408`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check(!page.url().includes("#/settings"), "admin visiting #/settings is redirected to #/");
+    const galRail = page.getByRole("complementary", { name: "Inspector" });
+    await galRail.waitFor({ state: "visible", timeout: 15000 });
+    check(/Gallery 408/.test(await galRail.innerText()), "the #/settings query param still opens the gallery record over the Roadmap");
+    await page.keyboard.press("Escape");
 
-    // 2b. Header role preview switcher switches Admin into Member view cleanly and back.
+    // 2b. Header gear opens the centred admin Settings dialog (not a navigation); role preview still works.
     await page.goto(BASE + "/#/", { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).click();
+    const settingsDlg = page.getByRole("dialog", { name: "Settings" });
+    await settingsDlg.waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live behind the Settings dialog");
+    for (const tab of ["Sites & galleries", "Key dates", "Templates", "Email & notifications"]) {
+      check(await settingsDlg.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings dialog: ${tab} tab`);
+    }
+    check((await settingsDlg.getByRole("tab", { name: /^Archive/ }).count()) === 0, "Settings dialog: Archive tab is cut");
+    await settingsDlg.getByRole("tab", { name: /^Email & notifications/ }).click();
+    check(await settingsDlg.getByText(/PM|EO/, { exact: false }).first().isVisible().catch(() => false), "Settings dialog: EO/PM email settings render");
+    await settingsDlg.getByRole("button", { name: "Close Settings" }).click();
+    await settingsDlg.waitFor({ state: "hidden", timeout: 5000 });
+    check(!page.url().includes("#/settings"), "closing the Settings dialog does not navigate");
+
+    // 2c. Header role preview switcher switches Admin into Member view cleanly and back.
     const viewToggle = page.locator("header .gp-header-end .gp-preview-toggle");
     await viewToggle.click();
     await page.getByRole("complementary", { name: "My work" }).waitFor({ state: "visible", timeout: 10000 });
-    check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "previewing member view hides Portfolio tab");
+    check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
+      "previewing member view hides the Settings gear");
     await viewToggle.click();
-    check((await page.locator("header .gp-nav [role=tab]").count()) === 2, "toggling back restores Admin tabs");
-    await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).click();
-    await page.getByRole("heading", { name: "Settings" }).waitFor({ state: "visible", timeout: 10000 });
-    for (const tab of ["Sites & galleries", "Templates", "Key dates", "Archive"]) {
-      check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings: ${tab} tab`);
-    }
-    check(!(await page.getByRole("tab", { name: /^Configuration/ }).isVisible()), "Settings: Configuration tab hidden for non-customizer");
+    check(await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).isVisible(),
+      "toggling back restores the admin Settings gear");
 
     // 4. Deep links (gate + request) open in docked Inspector rail.
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
@@ -206,10 +211,23 @@ async function main() {
     await reqDeep.waitFor({ state: "visible", timeout: 20000 });
     check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in centered modal with logged expenses");
 
+    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project rail on Spending, My Work behind it.
+    await page.goto(`${BASE}/?work=1&project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
+    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    check(page.url().includes("work=1"), "?work=1 stays in the link");
+    const flowRail = page.getByRole("complementary", { name: "Inspector" });
+    await flowRail.waitFor({ state: "visible", timeout: 15000 });
+    check(/Spending/i.test(await flowRail.innerText()), "flow deep link opens the project rail on its Spending tab");
+    await page.keyboard.press("Escape");
+    const flowWork = page.getByRole("complementary", { name: "My work" });
+    await flowWork.waitFor({ state: "visible", timeout: 10000 });
+    check((await page.getByRole("button", { name: /^My work/i }).getAttribute("aria-pressed")) === "true", "with the rail closed, ?work=1 shows My Work");
+
     // 5. Member 10-minute loop (?role=member): Roadmap only, My work OPEN by default with flat list + quick actions.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
-    check((await page.locator("header .gp-nav [role=tab]").count()) === 1, "member view shows only Roadmap tab");
+    check((await page.locator("header [role=tab]").count()) === 0, "member view has no nav tabs (Roadmap only)");
+    check((await page.locator("header").getByRole("button", { name: "Portfolio" }).count()) === 0, "member view has no Portfolio nav");
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "member view hides Settings gear icon");
     check((await page.getByRole("button", { name: /^My work/i }).getAttribute("aria-pressed")) === "true",
@@ -217,7 +235,7 @@ async function main() {
     const memberWork = page.getByRole("complementary", { name: "My work" });
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
-    check(await memberWork.getByRole("button", { name: "Spend request" }).isVisible(), "member My work offers direct Spend request action");
+    check(await memberWork.getByRole("button", { name: "Spending request" }).isVisible(), "member My work offers direct Spending request action");
     check(await memberWork.getByRole("button", { name: "Log risk/issue" }).isVisible(), "member My work offers direct Log risk/issue action");
     await shot(page, "member-roadmap-mywork-1440");
 

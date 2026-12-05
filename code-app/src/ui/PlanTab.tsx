@@ -4,7 +4,7 @@ import {
   Button, Checkbox, Dropdown, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular, Person16Regular
+  Add16Regular, Add20Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useMemo, useState } from "react";
 import { PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
@@ -38,12 +38,12 @@ export const runner = (ctx: Ctx): Run => (label, out, need = "admin") => {
 export function AssignMenu({ value, team, canAssign, what, onAssign }: {
   value?: string; team: string[]; canAssign: boolean; what: string; onAssign(name: string | undefined): void;
 }) {
-  if (!canAssign) return value ? <span className="gp-assign is-ro"><Person16Regular aria-hidden="true" />{value}</span> : null;
+  if (!canAssign) return value ? <span className="gp-assign is-ro">{value}</span> : null;
   const names = value && !team.includes(value) ? [...team, value] : team;
   return (
     <Menu checkedValues={{ who: [value ?? ""] }} onCheckedValueChange={(_, d) => onAssign(d.checkedItems[0] || undefined)}>
       <MenuTrigger disableButtonEnhancement>
-        <Button size="small" appearance="subtle" className={"gp-assign" + (value ? "" : " is-empty")} icon={<Person16Regular />}
+        <Button size="small" appearance="subtle" className={"gp-assign" + (value ? "" : " is-empty")}
           aria-label={value ? `${what}: assigned to ${value}. Change` : `Assign ${what}`}>{value ?? "Assign"}</Button>
       </MenuTrigger>
       <MenuPopover><MenuList>

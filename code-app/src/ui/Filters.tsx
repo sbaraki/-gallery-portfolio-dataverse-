@@ -2,7 +2,7 @@
  *  paired with removable active filter chips. The shell owns the core filter: it rides in the link (route.ts),
  *  is remembered per browser, and is cleaned against the data (stale ids drop out). */
 import { Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, ToggleButton } from "@fluentui/react-components";
-import { Dismiss12Regular, Filter16Regular } from "@fluentui/react-icons";
+import { Dismiss12Regular, Filter16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { cleanFilter, filterOptions, isFiltered, type FilterOption, type RoadmapFilter } from "../domain/roadmap.ts";
 import type { Portfolio } from "../domain/types.ts";
@@ -63,7 +63,7 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
     const name = opts.projects.find((o) => o.id === filter.project)?.name ?? "Project";
     chips.push({ key: "project", k: "Project", v: name, clear: () => onChange({ ...filter, project: undefined }) });
   }
-  if (filter.mine) chips.push({ key: "mine", v: "My projects", clear: () => onChange({ ...filter, mine: undefined }) });
+  if (filter.mine && !triage) chips.push({ key: "mine", v: "My projects", clear: () => onChange({ ...filter, mine: undefined }) });
   if (filter.attention) chips.push({ key: "attention", v: "Past-due gates", clear: () => onChange({ ...filter, attention: undefined }) });
   if (extraChips?.length) chips.push(...extraChips);
 
@@ -103,17 +103,15 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
             </div>
             {extraFields}
           </div>
-          {triage && (
-            <div className="gp-filterpop-toggles">
-              <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle"
-                checked={!!filter.mine}
-                onClick={() => onChange({ ...filter, mine: filter.mine ? undefined : true })}>
-                My projects{triage.mineCount ? ` (${triage.mineCount})` : ""}
-              </ToggleButton>
-            </div>
-          )}
         </PopoverSurface>
       </Popover>
+      {triage && (
+        <ToggleButton size="small" appearance="subtle" className="gp-triage-toggle gp-mine-pill" icon={<Person16Regular />}
+          aria-label="Filter to my projects" checked={!!filter.mine}
+          onClick={() => onChange({ ...filter, mine: filter.mine ? undefined : true })}>
+          My projects{triage.mineCount ? ` (${triage.mineCount})` : ""}
+        </ToggleButton>
+      )}
       {chips.map((c) => (
         <button key={c.key} type="button" className="gp-filter-chip" onClick={c.clear}
           aria-label={`Remove filter: ${c.k ? `${c.k} ${c.v}` : c.v}`}>
@@ -142,7 +140,7 @@ export function useWide(min = 900) {
 
 /** The shell's filter state: from the link first, else this browser's last one; the link follows it. */
 export function useSharedFilter(data: Portfolio | undefined, route: Route): [RoadmapFilter, (f: RoadmapFilter) => void] {
-  const routeFilter = route.view === "roadmap" || route.view === "portfolio" ? route.filter : undefined;
+  const routeFilter = route.filter;
   const [raw, setRaw] = useState<RoadmapFilter>(() => routeFilter ?? initialFilter());
   const filter = useMemo(() => (data ? cleanFilter(data, raw) : raw), [data, raw]);
   const setFilter = useCallback((f: RoadmapFilter) => {

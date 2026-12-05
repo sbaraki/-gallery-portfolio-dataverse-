@@ -84,17 +84,16 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/requirements.ts  gate requirements: follow their checklists; reference links, no approval (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/access.ts     roles, project teams, who may apply a change (pure, tested)
-  src/domain/portfolio.ts  gallery and portfolio rollups (pure, tested)
+  src/domain/portfolio.ts  gallery/site/portfolio rollups as the Roadmap reads them (pure, tested)
   src/domain/list.ts       long lists: search, "Show all" pages, finished projects (pure, tested)
-  src/domain/scope.ts      Portfolio scope: current projects, a fiscal year (Apr-Mar), or all (pure, tested)
   src/domain/templates.ts  plan templates: save from a project, read tolerantly, apply to a new project (pure, tested)
   src/domain/approvalRecord.ts  the spending request as the approval email template lays it out (draft HTML/text) (pure, tested)
   src/domain/emailApproval.ts   the emailed approval route: the PM drafts the EO email, records the EO's answer with its attachment (pure, tested)
-  src/domain/assignments.ts      everyone's assignments across projects (portfolio → Assignments) (pure, tested)
+  src/domain/assignments.ts      everyone's assignments across projects (My Work rail) (pure, tested)
   src/domain/assignmentMail.ts   the "you've been assigned" email when work lands on someone (pure, tested; daily digest: docs/flows-spec.md Flow 4)
   src/dataverse.ts         Dataverse adapter (the muse_ tables), Node-tested with a fake SDK client
   src/data/                source picking (live vs sample), store (optimistic writes, undo)
-  src/ui/                  App shell + hash routes; RoadmapScreen, PortfolioScreen (+ Assignments), records in modals; styles.css
+  src/ui/                  App shell + hash routes; the Roadmap is the app — RoadmapScreen, docked record rail, My Work rail, admin Settings dialog (SetupDialog); styles.css
   src/data/sample-portfolio.json  GENERATED from data/seed.json — do not hand-edit
   scripts/from-seed.mjs    regenerates the sample data
   tests/                   node --test (.ts runs via type stripping)

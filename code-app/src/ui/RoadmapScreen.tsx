@@ -3,7 +3,7 @@ import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, ToggleButton, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowUndo16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Edit16Regular, LockClosed16Regular, Options16Regular, Person16Regular
+  Add16Regular, ArrowUndo16Regular, ChevronDoubleDown20Regular, ChevronDoubleUp20Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Edit16Regular, LockClosed16Regular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -278,18 +278,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
           <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} ariaLabel="Filter roadmap" />
-          {!canEdit && myCount > 0 && (
-            <span className="gp-readonly-group">
-              <span className="gp-filter-sep" aria-hidden="true" />
-              <Tooltip content="Assigned projects" relationship="description">
-                <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle" icon={<Person16Regular />}
-                  aria-label="Filter to my projects" checked={!!filter.mine}
-                  onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
-                  My projects ({myCount})
-                </ToggleButton>
-              </Tooltip>
-            </span>
-          )}
           <span className="gp-spacer" />
           {/* Quiet save status and Undo appear only when relevant. */}
           {(showSaveChip || ctx.canUndo) && (
@@ -323,9 +311,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             <Tooltip content={allExpanded ? "Collapse all projects" : "Expand all projects"} relationship={compact ? "label" : "description"}>
               <Button appearance="subtle" size="small" className="gp-expand-toggle"
                 icon={allExpanded ? <ChevronDoubleUp20Regular /> : <ChevronDoubleDown20Regular />}
-                aria-label={compact ? (allExpanded ? "Collapse all projects" : "Expand all projects") : undefined}
+                aria-label={allExpanded ? "Collapse all projects" : "Expand all projects"}
                 onClick={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))}>
-                {!compact && (allExpanded ? "Collapse all" : "Expand all")}
+                {!compact && <span className="gp-expand-label">{allExpanded ? "Collapse all" : "Expand all"}</span>}
               </Button>
             </Tooltip>
             {/* View popover: display preferences, legend, and keyboard shortcuts in one calm menu. */}
@@ -363,7 +351,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           </div>
           {canEdit && (
             <div className="gp-toolgroup" role="group" aria-label="Actions">
-              <span className="gp-filter-sep" aria-hidden="true" />
               {compact
                 ? <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} aria-label="New project" onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
                 : <Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
@@ -478,6 +465,8 @@ function initialKeyDates(): boolean {
 function rememberKeyDates(show: boolean) {
   try { if (show) localStorage.removeItem(KEY_DATES_KEY); else localStorage.setItem(KEY_DATES_KEY, "hidden"); } catch { /* not remembered */ }
 }
+
+
 
 /* The projects' order inside their galleries, remembered per browser once the viewer chooses; Opening date is the default. */
 const SORTS: SortOrder[] = ["opening", "timeline", "gate", "risk", "name"];

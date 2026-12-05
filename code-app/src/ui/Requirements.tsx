@@ -5,7 +5,7 @@ import { Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPop
 import {
   Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, CheckmarkCircle16Filled,
   Circle16Regular, Delete16Regular, DismissCircle16Filled, Document16Regular,
-  Edit16Regular, Link16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
+  Edit16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
 import { useState, type ReactNode } from "react";
 import { CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
@@ -174,12 +174,29 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
           </span>
         )}
         <div className="gp-req-main">
-          <span className="gp-req-name">
-            {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
-            {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
-            {r.name}
-            {r.category && <span className="gp-req-cat">{r.category}</span>}
-          </span>
+          <div className="gp-req-head">
+            <span className="gp-req-name">
+              {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
+              {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
+              {r.name}
+            </span>
+            {!editable && act.waive && (
+              <MoreMenu what={r.name}>
+                <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>
+              </MoreMenu>
+            )}
+            {editable && (
+              <MoreMenu what={r.name}>
+                <MenuItem icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</MenuItem>
+                {reorder && !first && <MenuItem icon={<ArrowUp16Regular />} onClick={() => run(`${r.name} moved up`, moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
+                {reorder && !last && <MenuItem icon={<ArrowDown16Regular />} onClick={() => run(`${r.name} moved down`, moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
+                {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
+                {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, []))}>Reopen</MenuItem>}
+                <MenuDivider />
+                <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
+              </MoreMenu>
+            )}
+          </div>
           {note && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{note}</span>}
           {waiving ? (
             <InlineText initial="" label="Why it is waived" showLabel saveLabel="Waive"
@@ -190,38 +207,21 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
               }}
               onCancel={() => setWaiving(false)} />
           ) : (
-            <span className="gp-req-line">
+            <div className="gp-req-meta">
+              {r.due && (
+                <span className={"gp-req-due" + (late ? " is-late" : "")}>
+                  {fmtDay(r.due, true)}{late && " · late"}
+                </span>
+              )}
+              {r.category && <span className="gp-req-cat">{r.category}</span>}
+              <AssignMenu value={r.assignee} team={team} canAssign={editable} what={r.name}
+                onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
               <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
                 onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
-              {when && <span className="gp-muted">{when}</span>}
-            </span>
+              {when && <span className="gp-req-when">{when}</span>}
+            </div>
           )}
         </div>
-        <span className="gp-req-side">
-          <AssignMenu value={r.assignee} team={team} canAssign={editable} what={r.name}
-            onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
-          {r.due && (
-            <span className={"gp-muted gp-small gp-ms-date" + (late ? " is-late" : "")}>
-              {fmtDay(r.due, true)}{late && " · late"}
-            </span>
-          )}
-          {!editable && act.waive && (
-            <MoreMenu what={r.name}>
-              <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>
-            </MoreMenu>
-          )}
-          {editable && (
-            <MoreMenu what={r.name}>
-              <MenuItem icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</MenuItem>
-              {reorder && !first && <MenuItem icon={<ArrowUp16Regular />} onClick={() => run(`${r.name} moved up`, moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
-              {reorder && !last && <MenuItem icon={<ArrowDown16Regular />} onClick={() => run(`${r.name} moved down`, moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
-              {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
-              {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, []))}>Reopen</MenuItem>}
-              <MenuDivider />
-              <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
-            </MoreMenu>
-          )}
-        </span>
       </div>
       {confirmingRemove && (
         <ConfirmDialog title={`Remove "${r.name}"?`} action="Remove"
@@ -248,7 +248,7 @@ export function RefLink({ url, what, canEdit, label, onSave }: {
   if (!url) {
     return canEdit ? (
       <button type="button" className="gp-link-btn gp-ref-add" onClick={() => setEditing(true)} aria-label={`Add link to ${what}`}>
-        <Link16Regular aria-hidden="true" />{label && " Add link"}
+        Add link
       </button>
     ) : null;
   }

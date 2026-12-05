@@ -1,11 +1,9 @@
-/** Pure RFC 4180 CSV builders for committee packs and budget reviews.
+/** Pure RFC 4180 CSV builders for a project's spending export.
  *  Neutralizes spreadsheet formula-injection prefixes (=, +, -, @, tab, CR) on string cells and prepends UTF-8 BOM
  *  for clean Excel opening. Zero React/DOM imports. */
-import { BUDGET_LINE_LABEL, PROJECT_TYPE_LABEL, ProjectType } from "./choices.ts";
+import { BUDGET_LINE_LABEL } from "./choices.ts";
 import { requestRef } from "./emailApproval.ts";
-import type { PortfolioRollup } from "./portfolio.ts";
 import { fiscalLabel, requestYear, spentOf, stageOf, STAGE_LABEL, type ProjectView } from "./project.ts";
-import { gateName } from "./stageGate.ts";
 import type { Expense, ExpenseLine, ISODay } from "./types.ts";
 
 const UTF8_BOM = "\uFEFF";
@@ -25,37 +23,6 @@ export function buildCsv(headers: string[], rows: (string | number | undefined |
   const lines = [headers.map(csvCell).join(",")];
   for (const row of rows) lines.push(row.map(csvCell).join(","));
   return UTF8_BOM + lines.join("\r\n") + "\r\n";
-}
-
-/** Export the currently filtered & scoped Portfolio projects table. */
-export function portfolioProjectsCsv(
-  projects: PortfolioRollup["projects"],
-  lookups: { galleryOf(galleryId: string): string; siteOf(galleryId: string): string },
-  _today: ISODay
-): string {
-  const headers = [
-    "Project", "Site", "Gallery", "Type", "Next Gate", "Gate Due",
-    "Opening Date", "Budget", "Committed", "Spent", "Remaining"
-  ];
-  const rows = projects.map((v) => {
-    const p = v.project;
-    const b = v.budget;
-    const cg = v.programme.currentGate;
-    return [
-      p.name,
-      lookups.siteOf(p.galleryId),
-      lookups.galleryOf(p.galleryId),
-      PROJECT_TYPE_LABEL[p.type ?? ProjectType.Traveller] ?? "Project",
-      cg?.gate ? gateName(cg.gate) : "All passed",
-      cg?.gate?.due ?? "",
-      p.opening ?? "",
-      b.budget,
-      b.committed,
-      b.spent,
-      b.remaining
-    ];
-  });
-  return buildCsv(headers, rows);
 }
 
 /** Export a project's filtered spending requests with commitment and spent totals. */

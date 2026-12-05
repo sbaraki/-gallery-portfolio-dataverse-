@@ -1,4 +1,4 @@
-/** Portfolio rollups: per gallery and across the portfolio. Pure (tests/project.test.ts). */
+/** Roadmap rollups: per gallery, per site, and across the portfolio, as the Roadmap's rows read them. Pure (tests/project.test.ts). */
 import { ExpenseStatus } from "./choices.ts";
 import { addDays } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, projectView, type Budget, type Health, type ProjectView } from "./project.ts";
@@ -43,7 +43,6 @@ const toHealth = (h: ReturnType<typeof programmeHealth>): Health => (h === "risk
 /** A project's schedule health: the worse of its stage-gate programme and its own schedule (late + RAID alerts).
  *  An opening overrun or a held, failed, or overdue gate reads Off track; a slip or early start reads At risk.
  *  Every place that shows a project's schedule health uses this, so a gate on hold reads the same everywhere. */
-export const scheduleHealth = (schedule: Health, programme: Programme): Health => healthOf({ schedule, programme });
 const healthOf = (v: { programme: Programme; schedule: Health }): Health => {
   if (v.schedule === "off" || isProgrammeOffTrack(v.programme)) return "off";
   const ph = toHealth(programmeHealth(v.programme));
@@ -123,50 +122,3 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
   };
 }
 
-export interface GateSummaryCounts {
-  blocked: number;
-  overdue: number;
-  upcoming: number;
-  allPassed: number;
-  /** Blocked (hold/failed) plus overdue gates needing immediate attention. */
-  attention: number;
-}
-
-/** Portfolio-wide budget health, mirroring budgetOf (project.ts): considers both aggregate totals and any single project in trouble. */
-export function portfolioBudgetHealth(
-  totals: Pick<PortfolioRollup["totals"], "budget" | "committed" | "unbudgetedCommitted" | "inApproval" | "remaining">,
-  projects: Pick<ProjectView, "budget">[]
-): Health {
-  if (totals.budget <= 0) return "none";
-  if (totals.remaining < 0 || projects.some((p) => p.budget.health === "off")) return "off";
-  const budgetedCommitted = totals.committed - totals.unbudgetedCommitted;
-  if (
-    budgetedCommitted >= 0.9 * totals.budget ||
-    budgetedCommitted + totals.inApproval > totals.budget ||
-    projects.some((p) => p.budget.health === "risk")
-  ) {
-    return "risk";
-  }
-  return "ok";
-}
-
-/** Categorise each project's current gate into blocked (hold/failed), overdue, upcoming, or allPassed. */
-export function portfolioGateCounts(projects: { programme: Programme }[]): GateSummaryCounts {
-  let blocked = 0;
-  let overdue = 0;
-  let upcoming = 0;
-  let allPassed = 0;
-  for (const p of projects) {
-    const state = p.programme.currentGate?.assessment?.state;
-    if (!state) {
-      allPassed++;
-    } else if (state === "hold" || state === "failed") {
-      blocked++;
-    } else if (state === "overdue") {
-      overdue++;
-    } else {
-      upcoming++;
-    }
-  }
-  return { blocked, overdue, upcoming, allPassed, attention: blocked + overdue };
-}

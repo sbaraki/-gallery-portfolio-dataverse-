@@ -5,8 +5,8 @@ import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
-import { fmtDay, fmtRange } from "../domain/dates.ts";
-import { gateMarkDay, gateTiming, gateUnlocks, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
+import { fmtDay } from "../domain/dates.ts";
+import { gateTiming, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { gateTitle } from "./bits.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
@@ -15,7 +15,7 @@ import { runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { StageEditForm } from "./setupForms.tsx";
 
-export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSelect, onDecide }: DetailsProps) {
+export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const found = selection.type === "gate"
     ? findPlan(programmes, (pl) => pl.gate?.id === selection.id)
@@ -33,45 +33,16 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
-  const unlock = gateUnlocks(plan, programme);
   const decided = a.open || a.state === "failed";
   const run = runner(ctx);
   const conditionsMet = a.state === "conditional" && a.total > 0 && !a.blockers.length;
   const reason = (a.state === "hold" || a.state === "failed" || a.state === "conditional") && !conditionsMet
     ? trail[0]?.rationale?.trim() || undefined
     : undefined;
-  const phaseEnd = gateMarkDay(plan) !== plan.gateForecast ? plan.workEnd ?? plan.forecastEnd : plan.forecastEnd;
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
       <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} reason={reason} />
-
-      <dl className="gp-meta-grid">
-        <div>
-          <dt>Dates</dt>
-          <dd>
-            {fmtRange(plan.forecastStart, phaseEnd)}
-            {plan.slip > 0 && <span className="gp-rel is-overdue"> +{plan.slip}d</span>}
-            {plan.fastTracked && <span className="gp-pill is-warn" style={{ marginLeft: 6 }}>Fast-tracked</span>}
-          </dd>
-        </div>
-        {g.forum && (
-          <div>
-            <dt>Approver</dt>
-            <dd>{g.forum}</dd>
-          </div>
-        )}
-        {unlock && (
-          <div>
-            <dt>Next</dt>
-            <dd>
-              {unlock.kind === "phase"
-                ? <button type="button" className="gp-link-btn" onClick={() => onSelect(unlock.plan.gate ? { type: "gate", id: unlock.plan.gate.id } : { type: "phase", id: unlock.plan.phase.id })}>{unlock.plan.phase.name}</button>
-                : <>Opens {fmtDay(unlock.date, true)}</>}
-            </dd>
-          </div>
-        )}
-      </dl>
 
       <section className="gp-sec gp-gate-req" aria-labelledby="gp-sec-req">
         <h3 id="gp-sec-req">

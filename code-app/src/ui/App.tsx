@@ -1,6 +1,6 @@
 /** Shell: header and navigation, data, role, toasts; the screens below it. */
 import {
-  Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Tab, TabList, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
+  Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
 import { ArrowSync20Regular, Eye16Regular, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
@@ -14,21 +14,18 @@ import { isCustomizer, saveText, type ApplyOptions, type ChartSpotType, type Ctx
 import { formatSyncTime } from "./bits.tsx";
 import { ErrorBoundary } from "./ErrorBoundary.tsx";
 import { hasDrafts } from "./InlineEdit.tsx";
-import { PortfolioScreen } from "./PortfolioScreen.tsx";
-import { ProjectWorkbench } from "./ProjectWorkbench.tsx";
 import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { MyWorkSidebar, initialWorkOpen, rememberWorkOpen } from "./MyWorkSidebar.tsx";
-import { SetupScreen } from "./SetupScreen.tsx";
+import { SetupDialog } from "./SetupDialog.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
-import { Logo } from "./Logo.tsx";
 
-/** Docked right-side inspector and My Work rail host; Portfolio & Roadmap stay live beside the rail. */
+/** Docked right-side inspector and My Work rail host; the Roadmap stays live beside the rail. */
 
 import type { Portfolio, User } from "../domain/types.ts";
 
@@ -52,7 +49,7 @@ export function App({ source }: { source: Source }) {
   const [actualRole, setActualRole] = useState<Role>("member");
   const [previewMember, setPreviewMember] = useState(false);
   const [sampleRole, setSampleRole] = useState<Role>();
-  const [accessLoaded, setAccessLoaded] = useState(false);
+  const [, setAccessLoaded] = useState(false);
   const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
   const [users, setUsers] = useState<User[]>([]);
@@ -72,15 +69,16 @@ export function App({ source }: { source: Source }) {
   const [creating, setCreating] = useState<{ galleryId?: string }>();
   const [spot, setSpot] = useState<Ctx["spot"]>();
   const [pendingRoute, setPendingRoute] = useState<Route>();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Unified Project Sidebar: projects and sub-records open in the docked right-side rail so the Roadmap stays live.
   const railRecord: RailRecord | undefined = route.select;
   const [fromMyWork, setFromMyWork] = useState(false);
-  const routeWork = route.view === "roadmap" && !!route.work;
+  const routeWork = !!route.work;
   const [workOpen, setWorkOpen] = useState(() => routeWork || initialWorkOpen(role));
   useEffect(() => {
     setWorkOpen(routeWork || initialWorkOpen(role));
   }, [role, routeWork]);
-  const here = useCallback((): Route => (route.view === "settings" ? route : { ...route, filter: isFiltered(filter) ? filter : undefined }), [route, filter]);
+  const here = useCallback((): Route => ({ ...route, filter: isFiltered(filter) ? filter : undefined }), [route, filter]);
   const inspectorOpener = useRef<HTMLElement | null>(null);
   const open = useCallback((o: Open | undefined) => {
     const activeEl = document.activeElement as HTMLElement | null;
@@ -109,7 +107,7 @@ export function App({ source }: { source: Source }) {
     if (next && railRecord) closeInspector();
     setWorkOpen(next);
     rememberWorkOpen(role, next);
-    if (!next && route.view === "roadmap" && route.work) go({ ...route, work: undefined });
+    if (!next && route.work) go({ ...route, work: undefined });
   }, [closeInspector, go, railRecord, role, route]);
   const returnToMyWork = useCallback(() => {
     setFromMyWork(false);
@@ -126,8 +124,7 @@ export function App({ source }: { source: Source }) {
     // Focus goes to the record on the chart (RoadmapScreen), not back to whatever opened the modal.
     inspectorOpener.current = null;
     setSpot({ ...o, at: Date.now() });
-    const work = route.view === "roadmap" ? route.work : undefined;
-    go({ view: "roadmap", ...(work ? { work: true } : {}), filter: isFiltered(filter) ? filter : undefined });
+    go({ view: "roadmap", ...(route.work ? { work: true } : {}), filter: isFiltered(filter) ? filter : undefined });
   }, [go, filter, route]);
   const guardedGo = useCallback((next: Route) => {
     if (hasDrafts() || hasFormDrafts()) { setPendingRoute(next); return; }
@@ -145,13 +142,6 @@ export function App({ source }: { source: Source }) {
       setActualRole(a.role); setMe(a.me); setAccessLoaded(true);
     }).catch(() => { setAccessLoaded(true); });
   }, [source]);
-
-  // Keep members out of admin-only sections once access resolves.
-  useEffect(() => {
-    if (!accessLoaded || role !== "member") return;
-    if (route.view === "portfolio") go({ view: "roadmap", select: route.select, filter: route.filter });
-    else if (route.view === "settings") go({ view: "roadmap", select: route.select });
-  }, [accessLoaded, role, route, go]);
 
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
     dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);
@@ -262,12 +252,13 @@ export function App({ source }: { source: Source }) {
     return new Set(list.map((p) => p.id));
   }, [store.data, filter, me, today]);
 
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
   const ctx: Ctx | undefined = useMemo(() => store.data && {
     data: store.data, today, role, me, user, users, source, save: store.save, refreshing: store.refreshing,
     lastLoadedAt: store.lastLoadedAt, refresh, dismissError: store.dismissError, diagnostics: store.diagnostics,
     canUndo: store.canUndo, undoLabel: store.undoLabel,
-    undo, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, resolveId: store.resolveId, filter, setFilter
-  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, store.resolveId]);
+    undo, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, resolveId: store.resolveId, filter, setFilter
+  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, store.resolveId]);
 
   // A record opened under its temporary id (a project or child record just created) moves to the id Dataverse issued once it lands.
   useEffect(() => {
@@ -291,32 +282,27 @@ export function App({ source }: { source: Source }) {
     }
   }, [route, store.data, store.resolveId, go]);
 
-  const section = role === "admin" ? route.view : "roadmap";
   const syncTip = store.refreshing
     ? "Refreshing…"
     : [saveText(store.save), formatSyncTime(store.lastLoadedAt) ? `Updated ${formatSyncTime(store.lastLoadedAt)}` : undefined, "Refresh"]
         .filter(Boolean)
         .join(" · ");
-  /* Clean M365-native top bar: brand mark, primary sections (Roadmap | Portfolio), utilities (including Settings gear). */
+  /* Clean M365-native top bar: the wordmark is Home (the Roadmap is the app), utilities on the right. */
   const header = (
     <header className="gp-header">
-      {/* The brand is home: the roadmap. */}
-      <button type="button" className="gp-brand" aria-label="Exhibitions Roadmap Home"
-        onClick={() => guardedGo({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}>
-        <Logo className="gp-logo" />
-      </button>
-      {isDev && (
-        <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
-      )}
-      <TabList className="gp-nav" selectedValue={section === "settings" ? "" : section} aria-label="Sections"
-        onTabSelect={(_, d) => {
-          const f = isFiltered(filter) ? filter : undefined;
-          if (d.value === "portfolio" && role === "admin") guardedGo({ view: "portfolio", filter: f });
-          else guardedGo({ view: "roadmap", filter: f });
-        }}>
-        <Tab value="roadmap">Roadmap</Tab>
-        {role === "admin" && <Tab value="portfolio">Portfolio</Tab>}
-      </TabList>
+      <nav className="gp-topnav" aria-label="Primary">
+        <button
+          type="button"
+          className="gp-topnav-item gp-topnav-home is-active is-solo"
+          aria-current="page"
+          onClick={() => guardedGo({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}
+        >
+          <span className="gp-wordmark">Exhibitions Roadmap</span>
+        </button>
+        {isDev && (
+          <span className="gp-envtag" role="note" aria-label="Development environment">DEV</span>
+        )}
+      </nav>
       <div className="gp-header-end">
         {source.kind === "sample" ? (
           <>
@@ -352,15 +338,11 @@ export function App({ source }: { source: Source }) {
           <Tooltip content="Settings" relationship="label">
             <Button
               appearance="subtle"
-              className={route.view === "settings" ? "gp-icon-active" : undefined}
+              className={settingsOpen ? "gp-icon-active" : undefined}
               aria-label="Settings"
-              aria-current={route.view === "settings" ? "page" : undefined}
-              icon={route.view === "settings" ? <Settings20Filled /> : <Settings20Regular />}
-              onClick={() => guardedGo(
-                route.view === "settings"
-                  ? { view: "roadmap", filter: isFiltered(filter) ? filter : undefined }
-                  : { view: "settings" }
-              )}
+              aria-expanded={settingsOpen}
+              icon={settingsOpen ? <Settings20Filled /> : <Settings20Regular />}
+              onClick={() => setSettingsOpen((v) => !v)}
             />
           </Tooltip>
         )}
@@ -382,11 +364,7 @@ export function App({ source }: { source: Source }) {
   }
   if (!ctx) return <div className="gp-app">{header}<div className="gp-center"><Spinner label="Loading the portfolio…" /></div></div>;
 
-  const roadmapActive = role !== "admin" || route.view === "roadmap";
-  const portfolioWorkbench = role === "admin" && route.view === "portfolio" && route.select?.type === "project"
-    ? route.select
-    : undefined;
-  const overlayRecord: RailRecord | undefined = portfolioWorkbench ? portfolioWorkbench.inspect : railRecord;
+  const overlayRecord: RailRecord | undefined = railRecord;
 
   return (
     <div className="gp-app">
@@ -394,42 +372,26 @@ export function App({ source }: { source: Source }) {
       <Toaster toasterId={toasterId} position="bottom-end" />
       <div className="gp-shell-split">
         <main className="gp-body">
-          <RoadmapScreen ctx={ctx} route={route} active={roadmapActive}
+          <RoadmapScreen ctx={ctx} route={route} active
             railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} />
-          {role === "admin" && route.view === "portfolio" && (
-            portfolioWorkbench ? (
-              <ProjectWorkbench
-                ctx={ctx}
-                projectId={portfolioWorkbench.id}
-                tab={portfolioWorkbench.tab}
-                onTab={(t) => go({ ...route, select: { type: "project", id: portfolioWorkbench.id, tab: t } })}
-                onBack={closeInspector}
-                onSwitchProject={(id) => go({ ...route, select: { type: "project", id, tab: portfolioWorkbench.tab } })}
-              />
-            ) : (
-              <PortfolioScreen
-                ctx={ctx}
-                tab={route.tab ?? "overview"}
-                onTabChange={(tab) => guardedGo({ view: "portfolio", ...(tab !== "overview" ? { tab } : {}), filter: isFiltered(filter) ? filter : undefined })}
-              />
-            )
-          )}
-          {role === "admin" && route.view === "settings" && <SetupScreen ctx={ctx} />}
         </main>
         {overlayRecord ? (
           <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close inspector"
-            onRecover={portfolioWorkbench ? backToProject : closeInspector}>
+            onRecover={closeInspector}>
             <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
-              onClose={portfolioWorkbench ? backToProject : closeInspector}
+              onClose={closeInspector}
               onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
           </ErrorBoundary>
-        ) : roadmapActive && workOpen ? (
+        ) : workOpen ? (
           <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
         ) : null}
       </div>
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />
+      )}
+      {role === "admin" && settingsOpen && ctx && (
+        <SetupDialog ctx={ctx} onClose={() => setSettingsOpen(false)} />
       )}
       {pendingRoute && (
         <DiscardDialog

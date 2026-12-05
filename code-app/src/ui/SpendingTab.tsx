@@ -3,7 +3,7 @@
 import {
   Button, Dropdown, Option, Tooltip
 } from "@fluentui/react-components";
-import { Add16Regular, ArrowDownload16Regular, ChevronRight16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add16Regular, ArrowDownload16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -13,7 +13,7 @@ import {
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
-import { isStale, recallDraft, requestRef, waitingDays } from "../domain/emailApproval.ts";
+import { isStale, recallDraft, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import { approvalFileExt, eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, copyEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
@@ -168,7 +168,7 @@ export function SpendingTab({
               const n = requestLines(e, ctx.data.expenseLines).lines.length;
               const onRowClick = () => ctx.open({ type: "request", id: e.id });
               const cat = category(e);
-              const metaParts = [cat, e.vendor, e.assignee].filter(Boolean);
+              const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "is-ok";
               const rowLabel = [`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
                 st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
                 stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ");
@@ -178,31 +178,22 @@ export function SpendingTab({
                     <div className="gp-sb-main">
                       <div className="gp-sb-top">
                         <button type="button" className="gp-sb-rowbtn" onClick={onRowClick} aria-label={rowLabel}>
-                          <span className="gp-sb-title">
-                            {e.name}
-                          </span>
+                          <span className="gp-sb-title">{e.name}</span>
                         </button>
-                        <span className="gp-sb-end">
-                          <span className="gp-sb-amount gp-num">{money(e.amount ?? 0, true)}</span>
-                          {stale && (
-                            <Tooltip relationship="description" content={`Waiting ${waitingDays(e, ctx.today)} days`}>
-                              <Warning16Filled className="gp-record-flag" tabIndex={0} role="img" aria-label={`Waiting ${waitingDays(e, ctx.today)} days`} />
-                            </Tooltip>
-                          )}
-                          <ChevronRight16Regular className="gp-sb-chev" aria-hidden="true" />
-                        </span>
+                        <span className="gp-sb-amount gp-num">{money(e.amount ?? 0, true)}</span>
                       </div>
-                      <div className="gp-sb-bottom">
-                        <div className="gp-sb-meta">{metaParts.join(" · ")}</div>
-                        <span className="gp-queue-acts">
-                          {st === "approved" ? (
-                            <span className={"gp-spend-stat" + (over ? " is-bad" : "")}>
-                              {money(spent, true)} spent{n > 0 ? ` (${n})` : ""}
-                            </span>
-                          ) : (
-                            <span className={"gp-spend-stat is-" + st}>{STAGE_LABEL[st]}</span>
-                          )}
-                        </span>
+                      <div className="gp-req-meta">
+                        {st === "approved" ? (
+                          <span className={"gp-spend-stat" + (over ? " is-bad" : "")}>
+                            {money(spent, true)} spent{n > 0 ? ` (${n})` : ""}
+                          </span>
+                        ) : (
+                          <span className={"gp-req-cat " + stageTone}>{STAGE_LABEL[st]}</span>
+                        )}
+                        {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
+                        {cat && <span className="gp-req-cat">{cat}</span>}
+                        {e.vendor && <span className="gp-muted">{e.vendor}</span>}
+                        {e.assignee && <span className="gp-muted">{e.assignee}</span>}
                       </div>
                     </div>
                   </div>
@@ -254,7 +245,7 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
     const eoAddr = eoEmailOf(ctx);
     return (
       <DraftEoDialog expense={e} eo={eoAddr ? `${eoNameOf(ctx)} <${eoAddr}>` : ""} eoMissing={!eoAddr}
-        onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.go({ view: "settings" }); } : undefined}
+        onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.openSettings(); } : undefined}
         from={from} subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
         onCancel={onClose}
         onCopy={(note, markWithEo) => copyEoEmail(ctx, e, note, markWithEo).then((ok) => { if (ok) onClose(); return ok; })}
@@ -326,7 +317,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
           {e.vendor && <div><dt>Vendor</dt><dd>{e.vendor}</dd></div>}
           {PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1] && <div><dt>Payment</dt><dd>{PAYMENT_METHOD_LABEL[e.paymentMethod ?? -1]}</dd></div>}
           {fundsLabel(e.sourceOfFunds) && <div><dt>Funds</dt><dd>{fundsLabel(e.sourceOfFunds)}</dd></div>}
-          <div><dt>Ref · FY</dt><dd>{[requestRef(e), fiscalLabel(requestYear(e, ctx.today))].filter(Boolean).join(" · ")}</dd></div>
+          <div><dt>Fiscal year</dt><dd>{fiscalLabel(requestYear(e, ctx.today))}</dd></div>
         </dl>
 
         {st !== "approved" && e.justification && (
@@ -363,18 +354,11 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
                       </span>
                       <span className="gp-rail-expamt gp-num">{money(l.amount ?? 0, true)}</span>
                     </button>
-                    {(logging || isAdmin) && (
+                    {isAdmin && (
                       <span className="gp-rail-expacts">
-                        {logging && (
-                          <Tooltip relationship="label" content="Edit expense">
-                            <Button size="small" appearance="subtle" icon={<Edit16Regular />} aria-label={`Edit ${l.name}`} onClick={() => onLog(l)} />
-                          </Tooltip>
-                        )}
-                        {isAdmin && (
-                          <Tooltip relationship="label" content={`Delete ${l.name}`}>
-                            <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
-                          </Tooltip>
-                        )}
+                        <Tooltip relationship="label" content={`Delete ${l.name}`}>
+                          <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
+                        </Tooltip>
                       </span>
                     )}
                   </li>

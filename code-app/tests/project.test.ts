@@ -8,7 +8,7 @@ import {
   fundsLabel, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
   applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
-import { portfolioBudgetHealth, portfolioGateCounts, rollup } from "../src/domain/portfolio.ts";
+import { rollup } from "../src/domain/portfolio.ts";
 
 const TODAY = "2026-11-18";
 const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
@@ -362,52 +362,3 @@ test("projectView derives late from programmeEnd when given, ignoring stale proj
   assert.equal(projectView(data, stale, TODAY, "2027-06-01").late, false, "live programme.end overrides stale project.end");
 });
 
-test("portfolioBudgetHealth mirrors budgetOf across totals and projects", () => {
-  const mk = (health: "ok" | "risk" | "off" | "none" | "done") => ({ budget: { health } as any });
-  assert.equal(
-    portfolioBudgetHealth({ budget: 0, committed: 0, unbudgetedCommitted: 0, inApproval: 0, remaining: 0 }, []),
-    "none"
-  );
-  assert.equal(
-    portfolioBudgetHealth({ budget: 1000, committed: 500, unbudgetedCommitted: 0, inApproval: 100, remaining: 500 }, [mk("ok")]),
-    "ok"
-  );
-  assert.equal(
-    portfolioBudgetHealth({ budget: 1000, committed: 900, unbudgetedCommitted: 0, inApproval: 0, remaining: 100 }, [mk("ok")]),
-    "risk",
-    "90%+ committed puts portfolio at risk"
-  );
-  assert.equal(
-    portfolioBudgetHealth({ budget: 1000, committed: 800, unbudgetedCommitted: 0, inApproval: 250, remaining: 200 }, [mk("ok")]),
-    "risk",
-    "committed + pending exceeding budget puts portfolio at risk"
-  );
-  assert.equal(
-    portfolioBudgetHealth({ budget: 1000, committed: 500, unbudgetedCommitted: 0, inApproval: 0, remaining: 500 }, [mk("risk")]),
-    "risk",
-    "any project at risk puts portfolio at risk"
-  );
-  assert.equal(
-    portfolioBudgetHealth({ budget: 1000, committed: 1100, unbudgetedCommitted: 0, inApproval: 0, remaining: -100 }, [mk("ok")]),
-    "off",
-    "negative remaining puts portfolio off track"
-  );
-  assert.equal(
-    portfolioBudgetHealth({ budget: 1000, committed: 500, unbudgetedCommitted: 0, inApproval: 0, remaining: 500 }, [mk("off")]),
-    "off",
-    "any project off track puts portfolio off track"
-  );
-});
-
-test("portfolioGateCounts separates blocked, overdue, upcoming, and allPassed", () => {
-  const mk = (state?: string) => ({
-    programme: { currentGate: state ? { assessment: { state } } : undefined } as any
-  });
-  const counts = portfolioGateCounts([mk("hold"), mk("failed"), mk("overdue"), mk("upcoming"), mk("ready"), mk(undefined)]);
-  assert.deepEqual(counts, { blocked: 2, overdue: 1, upcoming: 2, allPassed: 1, attention: 3 });
-
-  const r = rollup(data, TODAY);
-  const live = portfolioGateCounts(r.projects);
-  assert.equal(live.blocked + live.overdue + live.upcoming + live.allPassed, r.projects.length);
-  assert.equal(live.attention, live.blocked + live.overdue);
-});

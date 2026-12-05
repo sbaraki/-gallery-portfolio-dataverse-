@@ -52,9 +52,11 @@ export interface Ctx {
   spot?: { type: ChartSpotType; id: string; at: number };
   /** Open the new-project dialog (admins), optionally in a given gallery. */
   newProject(galleryId?: string): void;
+  /** Open the admin Settings dialog (the header gear), e.g. from the EO email draft's "Open Settings" link. */
+  openSettings(): void;
   /** The real id for a record created this session under a temporary id (or the id itself). */
   resolveId(id: string): string;
-  /** Site → gallery → project filter, shared by the roadmap and the portfolio (Filters.tsx). */
+  /** Site → gallery → project filter, shared by the roadmap and its rails (Filters.tsx). */
   filter: RoadmapFilter;
   setFilter(f: RoadmapFilter): void;
 }

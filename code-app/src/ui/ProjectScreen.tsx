@@ -1,14 +1,14 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
 import { Button, Dropdown, Input, Option, Tab, TabList } from "@fluentui/react-components";
-import { Add16Regular, ArrowLeft16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
+import { Add16Regular, ArrowLeft16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Priority, PROJECT_TYPE_LABEL,
   ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
 import { tempId } from "../data/store.ts";
-import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
+import { fmtDay, fmtRange, daysBetween } from "../domain/dates.ts";
 import {
   isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf,
   type ProjectView, type SpendFilter
@@ -162,7 +162,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
             </button>
             <span className="gp-crumb-sep" aria-hidden="true">·</span>
             <span className="gp-drawer-backtitle">
-              {activeTab === "plan" ? "Schedule" : activeTab === "spending" ? "Spending" : "Log & Team"}
+              {activeTab === "plan" ? "Schedule" : activeTab === "spending" ? "Budget & spending" : "Log"}
             </span>
           </div>
         )}
@@ -370,7 +370,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             Open <span className="gp-count">{view.counts.open}</span>
           </button>
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "alerts"} onClick={() => onFilter("alerts")}>
-            Alerts <span className="gp-count">{view.counts.alerts}</span>
+            Flagged <span className="gp-count">{view.counts.alerts}</span>
           </button>
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "closed"} onClick={() => onFilter("closed")}>
             Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
@@ -407,49 +407,36 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             const overdue = isOverdueRaid(r, today);
             const openDetail = () => ctx.open({ type: "raid", id: r.id });
             const typeName = RAID_TYPE_LABEL[r.type ?? 100000000];
-            const kindTone = r.type === RaidType.Risk || r.type === RaidType.Issue ? "is-bad"
-              : r.type === RaidType.Action ? "is-warn" : "";
-            const label = `${typeName}: ${r.name}${alert ? ", alert" : ""}`;
-            const metaParts = [
-              r.assignee || "Unassigned",
-              r.priority === Priority.High ? "High priority" : undefined,
-              !open ? RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed] : undefined
-            ].filter(Boolean);
+            const label = `${typeName}: ${r.name}${alert ? ", flagged" : ""}`;
             return (
               <li
                 key={r.id}
                 className={"gp-sb-row gp-log-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
                   + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
               >
-                <span className={"gp-attn-kind gp-log-kind " + kindTone}>{typeName}</span>
                 <div className="gp-log-body">
                   <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
                     <span className="gp-sb-title">{r.name}</span>
                   </button>
-                  <div className="gp-log-meta">
-                    <span className={r.priority === Priority.High && open ? "gp-log-meta-hi" : undefined}>{metaParts.join(" · ")}</span>
-                    {r.details && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="gp-log-snip">{r.details}</span>
-                      </>
+                  {r.details && <p className="gp-sb-desc">{r.details}</p>}
+                  <div className="gp-req-meta">
+                    {r.due && (
+                      <span className={"gp-req-due" + (overdue ? " is-late" : "")}>
+                        {fmtDay(r.due, true)}{overdue && " · late"}
+                      </span>
                     )}
+                    {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
+                    <span className="gp-req-cat">{typeName}</span>
+                    {!open && <span className="gp-req-cat">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
+                    {r.assignee ? <span className="gp-muted">{r.assignee}</span> : <span className="gp-muted">Unassigned</span>}
                   </div>
                 </div>
-                <span className="gp-log-end">
-                  {r.due ? (
-                    <span className={(overdue ? "gp-cell-bad " : "gp-muted ") + "gp-small gp-num"}>
-                      {overdue ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true)}
-                    </span>
-                  ) : null}
-                  <ChevronRight16Regular className="gp-sb-chev" aria-hidden="true" />
-                </span>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No alerts." : "Nothing here."}</p>
+        <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No flagged items." : "Nothing here."}</p>
       )}
       <ShowAll more={more} total={rows.length} onShow={onShowAll} />
     </section>

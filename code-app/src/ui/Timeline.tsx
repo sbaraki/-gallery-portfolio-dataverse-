@@ -48,6 +48,17 @@ function phaseStatusBadge(pl: PhasePlan): { label: string; tone: StatusTone } {
   return { label: RECORD_STATUS_LABEL[pl.phase.status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
 }
 
+function phaseGroupStatusBadge(plans: PhasePlan[]): { label: string; tone: StatusTone } {
+  if (plans.every((pl) => pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "Complete", tone: "ok" };
+  if (plans.some((pl) => pl.assessment?.state === "hold")) return { label: "On hold", tone: "bad" };
+  if (plans.some((pl) => pl.assessment?.state === "failed")) return { label: "Failed", tone: "bad" };
+  if (plans.some((pl) => pl.phase.status === RecordStatus.AtRisk || pl.slip > 0)) return { label: "At risk", tone: "bad" };
+  if (plans.some((pl) => pl.phase.status === RecordStatus.InProgress || pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "In progress", tone: "info" };
+  if (plans.every((pl) => pl.locked)) return { label: "Locked", tone: "neutral" };
+  if (plans.some((pl) => pl.phase.status === RecordStatus.Upcoming)) return { label: "Upcoming", tone: "neutral" };
+  return { label: "Not started", tone: "neutral" };
+}
+
 function projectStatusBadge(status: number | undefined, programme: Programme): { label: string; tone: StatusTone } {
   if (status === RecordStatus.Complete) return { label: "Complete", tone: "ok" };
   if (status === RecordStatus.AtRisk || programme.opening?.atRisk) return { label: "At risk", tone: "bad" };
@@ -238,12 +249,12 @@ interface Props {
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
 /** Consolidated high-density row heights that still preserve milestone labels and gate details (keep in step with styles.css). */
-const ROW_H: Record<Row["kind"], number> = { location: 24, phase: 32, run: 28, milestone: 24, project: 40 };
+const ROW_H: Record<Row["kind"], number> = { location: 26, phaseGroup: 26, phase: 36, run: 28, milestone: 24, project: 42 };
 const rowHeight = (r: Row) => ROW_H[r.kind];
 
-interface ColWidths { open: number; status: number; alerts: number }
-const DEFAULT_COLS: ColWidths = { open: 84, status: 108, alerts: 56 };
-const COL_BOUNDS: Record<keyof ColWidths, [number, number]> = { open: [60, 160], status: [76, 180], alerts: [44, 110] };
+interface ColWidths { open: number; status: number }
+const DEFAULT_COLS: ColWidths = { open: 84, status: 108 };
+const COL_BOUNDS: Record<keyof ColWidths, [number, number]> = { open: [60, 160], status: [76, 180] };
 const COLS_KEY = "gp.roadmapCols";
 function readCols(): ColWidths {
   try {
@@ -255,17 +266,17 @@ function readCols(): ColWidths {
       const [lo, hi] = COL_BOUNDS[k];
       return Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n))) : DEFAULT_COLS[k];
     };
-    return { open: clamp("open", p.open), status: clamp("status", p.status), alerts: clamp("alerts", p.alerts) };
+    return { open: clamp("open", p.open), status: clamp("status", p.status) };
   } catch { return DEFAULT_COLS; }
 }
 function saveCols(c: ColWidths) {
   try {
-    if (c.open === DEFAULT_COLS.open && c.status === DEFAULT_COLS.status && c.alerts === DEFAULT_COLS.alerts) localStorage.removeItem(COLS_KEY);
+    if (c.open === DEFAULT_COLS.open && c.status === DEFAULT_COLS.status) localStorage.removeItem(COLS_KEY);
     else localStorage.setItem(COLS_KEY, JSON.stringify(c));
   } catch { /* storage off */ }
 }
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline, projectMeta, siteMeta }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
   const [cols, setCols] = useState<ColWidths>(readCols);
   const updateCol = useCallback((k: keyof ColWidths, px: number) => {
     setCols((prev) => {
@@ -305,25 +316,59 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
   const dragApi = useMemo<DragApi | undefined>(() => edit ? { store: dragging.store, begin: dragging.begin, pxPerDay: scale.pxPerDay, edit, announce } : undefined,
     [dragging.store, dragging.begin, scale.pxPerDay, edit, announce]);
   const frameRef = useRef<HTMLDivElement>(null);
-  // Bring the selected item into view (e.g. after picking a card in the decisions strip).
-  // Full-width rows (.gp-row) scroll vertically only so selecting a project or phase in the outline
-  // never jumps the horizontal timeline back to scrollLeft = 0.
+  // Bring the selected item into view vertically AND horizontally (accounting for the sticky left pane),
+  // so stepping through gates/phases with < > in the inspector keeps the roadmap centered on the active stage.
   useEffect(() => {
     if (!selection) return;
     const scroller = scrollRef.current;
-    const el = scroller?.querySelector<HTMLElement>(".is-selected");
-    if (!scroller || !el) return;
-    if (el.classList.contains("gp-row")) {
+    if (!scroller) return;
+    const el = scroller.querySelector<HTMLElement>(".is-selected");
+    const rowEl = el?.closest<HTMLElement>(".gp-row") ?? (el?.classList.contains("gp-row") ? el : null);
+    let nextTop: number | undefined;
+    if (rowEl) {
       const sr = scroller.getBoundingClientRect();
-      const er = el.getBoundingClientRect();
+      const er = rowEl.getBoundingClientRect();
       const headH = scroller.querySelector<HTMLElement>(".gp-tl-head")?.offsetHeight ?? 0;
-      const topBound = sr.top + headH + 4;
-      if (er.top < topBound) scroller.scrollBy({ top: er.top - topBound, behavior: scrollBehavior() });
-      else if (er.bottom > sr.bottom - 4) scroller.scrollBy({ top: er.bottom - sr.bottom + 4, behavior: scrollBehavior() });
-    } else {
-      el.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: scrollBehavior() });
+      const topBound = sr.top + headH + 6;
+      const botBound = sr.bottom - 6;
+      if (er.top < topBound) nextTop = scroller.scrollTop + (er.top - topBound);
+      else if (er.bottom > botBound) nextTop = scroller.scrollTop + (er.bottom - botBound);
     }
-  }, [selection, scrollRef]);
+    let targetX: number | undefined;
+    if (selection.type === "gate" || selection.type === "phase") {
+      for (const r of rows) {
+        if (r.kind !== "phase") continue;
+        if (selection.type === "gate" && r.plan.gate?.id === selection.id) {
+          const day = gateMarkDay(r.plan) ?? r.plan.forecastEnd ?? r.plan.forecastStart;
+          if (day) targetX = scale.x(day);
+          break;
+        }
+        if (selection.type === "phase" && r.plan.phase.id === selection.id) {
+          const s = r.plan.forecastStart;
+          const e = barEnd(r.plan) ?? s;
+          if (s && e) targetX = Math.round((scale.x(s) + scale.x(e)) / 2);
+          break;
+        }
+      }
+    }
+    let nextLeft: number | undefined;
+    if (targetX !== undefined) {
+      const outlineW = parseFloat(getComputedStyle(scroller).getPropertyValue("--gp-outline")) || 0;
+      const chartW = Math.max(120, scroller.clientWidth - outlineW);
+      const visL = scroller.scrollLeft + 48;
+      const visR = scroller.scrollLeft + chartW - 96;
+      if (targetX < visL || targetX > visR) {
+        nextLeft = Math.max(0, Math.round(targetX - chartW * 0.42));
+      }
+    }
+    if (nextTop !== undefined || nextLeft !== undefined) {
+      scroller.scrollTo({
+        ...(nextTop !== undefined ? { top: Math.max(0, nextTop) } : {}),
+        ...(nextLeft !== undefined ? { left: nextLeft } : {}),
+        behavior: scrollBehavior()
+      });
+    }
+  }, [selection, rows, scale, scrollRef]);
   // Roving tabindex: the grid is one tab stop; arrows move between its marks row by row.
   useEffect(() => {
     const el = scrollRef.current;
@@ -392,7 +437,6 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
     ...(outline ? { "--gp-outline": `${outline}px` } : {}),
     "--gp-col-open": `${cols.open}px`,
     "--gp-col-status": `${cols.status}px`,
-    "--gp-col-alerts": `${cols.alerts}px`,
   } as CSSProperties;
   const resizeProject = useCallback((delta: number, startOutline: number) => {
     const max = Math.max(OUTLINE_MIN, Math.min(820, (frameRef.current?.clientWidth ?? 1200) - 160));
@@ -429,7 +473,6 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
               <ColGrip label="Resize Status column" frameRef={frameRef} startWidth={cols.status}
                 onDrag={(dx, w0, c0) => resizeColumn("status", dx, c0, w0)} onReset={() => resetCol("status")} />
             </span>
-            <span className="gp-tlt-col gp-tlt-alerts">Alerts</span>
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             {axis.rows.map((cells, r) => (
@@ -465,11 +508,15 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             {model.keyDates.map((m) => <span key={m.keyDate.id} className={"gp-kd-band " + keyDateClass(m.keyDate.type)} style={{ left: m.x, width: m.width }} />)}
             <b className="gp-today" style={{ left: todayX }} />
           </div>
-          {rows.map((r, i) => (
-            <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
-              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]}
-              projectMeta={projectMeta} siteMeta={siteMeta} />
-          ))}
+          {rows.map((r, i) => {
+            const prevRow = rows[i - 1];
+            const prevPhaseRow = prevRow?.kind === "phaseGroup" ? rows[i - 2] : prevRow;
+            return (
+              <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
+                onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={prevPhaseRow}
+                afterGroup={prevRow?.kind === "phaseGroup"} />
+            );
+          })}
           {!rows.length && <div className="gp-empty">{model.total ? "No matching projects." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
           <div className="gp-row gp-row-fill" aria-hidden="true">
@@ -477,7 +524,6 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
               <div className="gp-tlt-c gp-tlt-proj" />
               <div className="gp-tlt-c gp-tlt-open" />
               <div className="gp-tlt-c gp-tlt-gate" />
-              <div className="gp-tlt-c gp-tlt-alerts" />
             </div>
             <div className="gp-chart" />
           </div>
@@ -505,7 +551,7 @@ function rowSelection(r: Row, s: Selection): Selection {
 }
 
 const OUTLINE_MIN = 220, OUTLINE_STEP = 16;
-const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 568;
+const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 506;
 
 /** Drag to resize an individual Roadmap left-table column; double-click resets it. */
 function ColGrip({ label, frameRef, startWidth = 0, onDrag, onReset }: {
@@ -571,10 +617,9 @@ function OutlineGrip({ frameRef, outline, onOutline, onResetAll }: {
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, projectMeta, siteMeta }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, afterGroup }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection, anchor?: HTMLElement | null): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
-  projectMeta?: Map<string, TimelineProjectMeta>; siteMeta?: Map<string, TimelineSiteMeta>;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row; afterGroup?: boolean;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
@@ -585,36 +630,66 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
   switch (row.kind) {
     case "location": {
       const open = !collapsed.has(row.location.id);
-      const sm = siteMeta?.get(row.location.id);
       return (
         <div className="gp-row gp-row-location" style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
               <button className="gp-twisty" aria-expanded={open} onClick={() => onToggleLocation(row.location.id)}>
                 {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-                <span className="gp-dot" style={{ background: row.location.color ?? "var(--gp-muted)" }} />
                 <span className="gp-loc-name">{row.location.name}</span>
-                <span className="gp-meta">{sm?.count ?? row.projects}</span>
               </button>
             </div>
             <div className="gp-tlt-c gp-tlt-open" />
             <div className="gp-tlt-c gp-tlt-gate" />
-            <div className="gp-tlt-c gp-tlt-alerts">
-              {sm && sm.alerts > 0 && <span className="gp-tlt-sitealert">{sm.alerts}</span>}
-            </div>
           </div>
           <div className="gp-chart" role="gridcell" />
+        </div>
+      );
+    }
+    case "phaseGroup": {
+      const st = phaseGroupStatusBadge(row.plans);
+      const starts = row.plans.map((pl) => pl.forecastStart).filter((d): d is ISODay => !!d).sort();
+      const ends = row.plans.map((pl) => barEnd(pl)).filter((d): d is ISODay => !!d).sort();
+      const forecastEnds = row.plans.map((pl) => pl.forecastEnd).filter((d): d is ISODay => !!d).sort();
+      const firstStart = starts[0];
+      const lastEnd = ends[ends.length - 1];
+      const lastForecastEnd = forecastEnds[forecastEnds.length - 1];
+      const hue = PHASE_HUE[row.phaseType] ?? "gp-hue-other";
+      return (
+        <div className="gp-row gp-row-phasegroup" style={style} {...aria}>
+          <div className="gp-cell gp-tlt-grid" role="rowheader">
+            <div className="gp-tlt-c gp-tlt-proj">
+              <div className="gp-namelabel gp-indent">
+                <span className="gp-phasegroup-name">{row.label}</span>
+              </div>
+            </div>
+            <div className="gp-tlt-c gp-tlt-open">
+              {lastForecastEnd && <span className="gp-tlt-muted">{fmtDay(lastForecastEnd, true)}</span>}
+            </div>
+            <div className="gp-tlt-c gp-tlt-gate">
+              <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+            </div>
+          </div>
+          <div className="gp-chart" role="gridcell">
+            {firstStart && lastEnd && (
+              <span
+                className={"gp-phasegroup-bar " + hue}
+                style={{ left: scale.x(firstStart), width: Math.max(6, scale.x(lastEnd) - scale.x(firstStart)) }}
+                title={`${row.label} · ${fmtRange(firstStart, lastEnd)}`}
+              />
+            )}
+          </div>
         </div>
       );
     }
     case "phase": {
       const pl = row.plan;
       const of = subPhaseOf(pl.phase, row.programme.phases.map((x) => x.phase));
-      const sel = selection?.type === "phase" && selection.id === pl.phase.id;
+      const sel = (selection?.type === "phase" && selection.id === pl.phase.id) || (selection?.type === "gate" && selection.id === pl.gate?.id);
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
       const st = phaseStatusBadge(pl);
       return (
-        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
+        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "") + (of ? " is-sub" : "")} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
               <div className={"gp-namelabel gp-indent" + (of ? " is-sub" : "")} title={of ? `Part of ${of}` : undefined}>
@@ -640,10 +715,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 <span className={"gp-pill is-" + st.tone}>{st.label}</span>
               </button>
             </div>
-            <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
-            <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection}
+            <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} afterGroup={afterGroup} scale={scale} today={today} onSelect={onSelect} selection={selection}
               linkAcrossRun={!!prevPlan && gateUnlocks(prevPlan, row.programme)?.kind === "opening"} />
           </div>
         </div>
@@ -689,7 +763,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 {today >= project.opening! && (!closed || today <= project.closing!) ? "Open" : closed && today > project.closing! ? "Closed" : "Scheduled"}
               </span>
             </div>
-            <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
             {/* Focusable and named like a key-date head (the only place a closing date shows); an admin's drag
@@ -751,7 +824,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             <div className="gp-tlt-c gp-tlt-gate">
               <span className="gp-tlt-muted">Permanent</span>
             </div>
-            <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
             <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x }}
@@ -779,7 +851,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const pr = p.project;
       const sel = selection?.type === "project" && selection.id === pr.id;
       const galCls = row.sharedGallery ? ` is-gal-group-${row.sharedGallery}` : "";
-      const meta = projectMeta?.get(pr.id);
       const st = projectStatusBadge(pr.status, p);
       const openRisk = !!p.opening?.atRisk;
       const galName = splitGalleryName(row.gallery.name).gallery;
@@ -830,16 +901,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 <span className={"gp-pill is-" + st.tone}>{st.label}</span>
               </button>
             </div>
-            <div className="gp-tlt-c gp-tlt-alerts">
-              <button
-                type="button"
-                className={"gp-tlt-cellbtn gp-tlt-alertbtn" + (meta && meta.alerts > 0 ? " is-bad" : "")}
-                aria-label={`Alerts for ${pr.name}`}
-                onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "raid" }, e.currentTarget)}
-              >
-                {meta && meta.alerts > 0 ? <span className="gp-pill is-bad">{meta.alerts}</span> : <span className="gp-tlt-muted">—</span>}
-              </button>
-            </div>
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
           <div className="gp-chart" role="gridcell">
@@ -863,11 +924,17 @@ function clearOfToday(c: { x: number; width: number; label?: string }, todayX: n
   return after + w <= c.width ? after : -1;
 }
 
-/** Project summary: phase segments, gate marks, the public run (exhibitions) or opening milestone. */
+/** Project summary: phase segments, gate marks, milestones, the public run (exhibitions) or opening milestone. */
 function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection }) {
   const pr = p.project;
   const permanent = pr.type === ProjectType.Permanent;
   const runEndDay = pr.opening && !permanent ? runEnd(pr.opening, pr.closing) : undefined;
+  const laneMilestones = p.phases
+    .flatMap((pl) => pl.milestones.filter((m) => m.forecast).map((m) => ({ ...m, pl, x: scale.x(m.forecast!) })))
+    .sort((a, b) => a.x - b.x);
+  const laneMsLabels = laneMilestones.length
+    ? milestoneLabels(laneMilestones.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })))
+    : [];
   return (
     <div className="gp-lane">
       {p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
@@ -884,6 +951,22 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
         </span>
       )}
       {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} on="lane" />)}
+      {laneMilestones.map(({ milestone: m, forecast, done, pl, x }, i) => (
+        <Fragment key={"lms:" + m.id}>
+          {laneMsLabels[i]?.name && (
+            <span className={"gp-mslabel gp-lane-mslabel is-" + laneMsLabels[i].align + (done ? " is-done" : "")} style={{ left: x }} aria-hidden="true">
+              <span className="gp-mslabel-text">
+                <b>{laneMsLabels[i].name}</b>
+                {laneMsLabels[i].date && <> · {laneMsLabels[i].date}</>}
+              </span>
+            </span>
+          )}
+          <Tooltip content={`${m.name}${m.assignee ? ` · ${m.assignee}` : ""} · ${fmtDay(forecast!, true)}${done ? " · done" : ""}`} relationship="label">
+            <button className={"gp-msmark gp-lane-msmark" + (done ? " is-done" : "")} style={{ left: x }}
+              onClick={(e) => onSelect(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id }, e.currentTarget)} />
+          </Tooltip>
+        </Fragment>
+      ))}
       {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
         <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless
@@ -965,8 +1048,8 @@ export const phaseHue = (pl: PhasePlan) => PHASE_HUE[pl.phase.type ?? 0] ?? "gp-
 export const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
 
-function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, linkAcrossRun }: {
-  pl: PhasePlan; programme: Programme; prev?: PhasePlan; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; linkAcrossRun?: boolean;
+function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, selection, linkAcrossRun }: {
+  pl: PhasePlan; programme: Programme; prev?: PhasePlan; afterGroup?: boolean; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; linkAcrossRun?: boolean;
 }) {
   const api = useDragApi();
   const shift = useShift(api, ["ph:" + pl.phase.id, pl.gate ? "gate:" + pl.gate.id : "", ...pl.milestones.map((m) => "ms:" + m.milestone.id)]);
@@ -1014,7 +1097,7 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
   return (
     <>
       {prevGateX !== undefined && x1 > prevGateX && !linkAcrossRun && (
-        <span className={"gp-link" + (pl.locked ? " is-locked" : "")} data-glide={"lk:" + ph.id} style={{ left: prevGateX, width: x1 - prevGateX }} aria-hidden="true" />
+        <span className={"gp-link" + (pl.locked ? " is-locked" : "") + (afterGroup ? " is-after-group" : "")} data-glide={"lk:" + ph.id} style={{ left: prevGateX, width: x1 - prevGateX }} aria-hidden="true" />
       )}
       {pl.slip > 0 && <span className="gp-ghost" data-glide={"gh:" + ph.id} style={{ left: px1, width: Math.max(4, px2 - px1) }} aria-hidden="true" />}
       {bx !== undefined && <span className="gp-baseline" data-glide={"bl:" + ph.id} style={{ left: bsx, width: Math.max(2, bx - bsx) }} aria-hidden="true" />}
@@ -1044,7 +1127,6 @@ function PhaseBar({ pl, programme, prev, scale, today, onSelect, selection, link
             <span className={"gp-mslabel is-" + msLabels[i].align + (done ? " is-done" : "")} data-glide={"msl:" + m.id} style={{ left: x }} aria-hidden="true">
               <span className="gp-mslabel-text">
                 <b>{msLabels[i].name}</b>
-                {m.assignee && <span className="gp-mslabel-who"> · {m.assignee}</span>}
                 {msLabels[i].date && <> · {msLabels[i].date}</>}
               </span>
             </span>

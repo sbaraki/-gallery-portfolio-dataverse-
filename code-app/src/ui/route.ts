@@ -1,13 +1,15 @@
 /** Hash routes, so the Power Apps player's own URL is never touched.
  *
- *  Surface model:
- *  1. Top-level screens (header tabs): Roadmap (#/) | Portfolio (#/portfolio, #/portfolio/log, #/portfolio/team) | Settings (#/settings)
+ *  Surface model — the Roadmap is the app; everything opens over it:
+ *  1. The Roadmap (#/) is the only screen. Settings is the header gear's admin dialog, not a route.
  *  2. Unified docked Project Sidebar (top horizontal tabs: Overview | Plan | Project log | Spending | Team):
  *       ?project=<id>[&tab=overview|plan|raid|spending|team][&item=<id>][&gate|phase|request|raid=<id>]
  *     Sub-records (gate, phase, request, raid) drill in-place inside the Project Sidebar (`inspect`).
  *  3. Compact right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports) for standalone records:
  *       …?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
- *  Older links still work: #/team and #/portfolio/assignments resolve to Portfolio Team; #/log resolves to Portfolio Log; #/project/<id>[/tab] opens the Project Sidebar; #/setup opens Settings.
+ *  Retired paths — #/portfolio*, #/log, #/team, #/settings, #/setup — redirect to #/, keeping any
+ *  ?project / ?gate / ?work / f.* query params, so emailed deep links still land on the record.
+ *  #/project/<id>[/tab] and #/my-work still open the Project Sidebar / My Work over the Roadmap.
  *  Shared filters ride along as f.site / f.gallery / f.project / f.mine / f.attention. */
 import { useCallback, useEffect, useState } from "react";
 import type { AssignmentTarget } from "../domain/assignments.ts";
@@ -17,7 +19,6 @@ const FILTER_KEYS = ["site", "gallery", "project"] as const;
 
 export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
 const TABS: ProjectTab[] = ["plan", "raid", "spending", "team"];
-export type PortfolioTab = "overview" | "spending" | "log" | "team";
 
 export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
@@ -30,77 +31,40 @@ export type Open =
   | { type: "project"; id: string; tab?: ProjectTab; /** A RAID item or spending request to highlight/expand on that tab. */ item?: string; inspect?: InspectorOpen }
   | InspectorOpen;
 
-export type Route =
-  | { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter }
-  | { view: "portfolio"; tab?: PortfolioTab; select?: Open; filter?: RouteFilter }
-  | { view: "settings"; select?: Open };
+/** The only view: the Roadmap. `work` opens the My Work rail; `select` opens a record in the rail/inspector. */
+export type Route = { view: "roadmap"; work?: boolean; select?: Open; filter?: RouteFilter };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
   const parts = path.split("/").filter(Boolean).map(safeDecode);
   const select = parseOpen(query);
-  if (parts[0] === "settings" || parts[0] === "setup") {
-    return select ? { view: "settings", select } : { view: "settings" };
-  }
   const filter = parseFilter(query);
+  const r: Route = { view: "roadmap" };
+  const q = new URLSearchParams(query);
   if (parts[0] === "project" && parts[1]) {
     const tab = TABS.find((t) => t === parts[2]);
-    const inspect = parseInspector(new URLSearchParams(query));
-    const proj: Open = {
+    const inspect = parseInspector(q);
+    r.select = {
       type: "project",
       id: parts[1],
       ...(tab ? { tab } : {}),
       ...(inspect ? { inspect } : {})
     };
-    const r: Route = { view: "roadmap", select: proj };
-    if (filter) r.filter = filter;
-    return r;
-  }
-  if (parts[0] === "team" || (parts[0] === "portfolio" && (parts[1] === "team" || parts[1] === "assignments"))) {
-    const r: Route = { view: "portfolio", tab: "team" };
-    if (filter) r.filter = filter;
+  } else {
+    // #/my-work opens My Work; every other path — including the retired #/portfolio*, #/log, #/team, #/settings — is the Roadmap.
+    if (parts[0] === "my-work" || q.get("work") === "1") r.work = true;
     if (select) r.select = select;
-    return r;
   }
-  if (parts[0] === "portfolio") {
-    const r: Route = parts[1] === "log"
-      ? { view: "portfolio", tab: "log" }
-      : parts[1] === "spending"
-        ? { view: "portfolio", tab: "spending" }
-        : { view: "portfolio" };
-    if (filter) r.filter = filter;
-    if (select) r.select = select;
-    return r;
-  }
-  if (parts[0] === "log") {
-    const r: Route = { view: "portfolio", tab: "log" };
-    if (filter) r.filter = filter;
-    if (select) r.select = select;
-    return r;
-  }
-  const r: Route = { view: "roadmap" };
-  const q = new URLSearchParams(query);
-  if (parts[0] === "my-work" || q.get("work") === "1") r.work = true;
   if (filter) r.filter = filter;
-  if (select) r.select = select;
   return r;
 }
 
 export function formatRoute(r: Route): string {
-  if (r.view === "settings") {
-    const q = new URLSearchParams();
-    appendOpen(q, r.select);
-    const qs = q.toString();
-    return qs ? `#/settings?${qs}` : "#/settings";
-  }
   const q = filterQuery(r.filter);
-  if (r.view === "roadmap" && r.work) q.set("work", "1");
+  if (r.work) q.set("work", "1");
   appendOpen(q, r.select);
   const qs = q.toString();
-  const path = r.view === "portfolio"
-    ? (r.tab === "log" ? "#/portfolio/log" : r.tab === "team" ? "#/portfolio/team" : r.tab === "spending" ? "#/portfolio/spending" : "#/portfolio")
-    : "#/";
-  return qs ? `${path}?${qs}` : path;
+  return qs ? `#/?${qs}` : "#/";
 }
 
 function appendOpen(q: URLSearchParams, select?: Open) {
@@ -208,20 +172,15 @@ export function withoutInspector(r: Route): Route {
   return rest as Route;
 }
 
-/** A deep link's query parameters (?gate=<id>, ?project=<id>&tab=raid&item=<id>, ?view=assignments) — the form
+/** A deep link's query parameters (?gate=<id>, ?project=<id>&tab=raid&item=<id>, ?work=1) — the form
  *  the Power Apps player passes through from the app's play URL (canvas apps receive theirs this way), so a
- *  link from outside the app (an emailed assignment) can open the record's modal. Used when the hash carries no
- *  route of its own. */
+ *  link from outside the app (an emailed assignment or intake notice) can open the record over the Roadmap.
+ *  Used when the hash carries no route of its own. Retired ?view=portfolio|log|team|spending values are ignored. */
 export function routeFromQuery(query: string): Route | undefined {
   const clean = query.replace(/^\?/, "");
   const q = new URLSearchParams(clean);
   const select = parseOpen(clean);
-  const view = q.get("view");
-  const work = q.get("work") === "1" || view === "my-work";
-  if (view === "portfolio") return { view: "portfolio" };
-  if (view === "spending") return { view: "portfolio", tab: "spending" };
-  if (view === "team") return { view: "portfolio", tab: "team" };
-  if (view === "log") return { view: "portfolio", tab: "log" };
+  const work = q.get("work") === "1" || q.get("view") === "my-work";
   if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
   if (work) return { view: "roadmap", work: true };
   return undefined;
@@ -231,20 +190,24 @@ export function useRoute(): [Route, (r: Route) => void] {
   const [route, setRoute] = useState<Route>(() => {
     const fromHash = parseRoute(location.hash);
     // The hash is the app's own memory; a deep link from outside may arrive as query parameters instead.
-    return fromHash.view === "roadmap" && !fromHash.select && !fromHash.work ? routeFromQuery(location.search) ?? fromHash : fromHash;
+    return !fromHash.select && !fromHash.work ? routeFromQuery(location.search) ?? fromHash : fromHash;
   });
   useEffect(() => {
-    const on = () => setRoute(parseRoute(location.hash));
+    const on = () => {
+      const parsed = parseRoute(location.hash);
+      setRoute(parsed);
+      // Retired paths (#/portfolio, #/settings, …) rewrite themselves to the Roadmap link, query params intact.
+      const h = formatRoute(parsed);
+      if (location.hash !== h) location.hash = h;
+    };
+    on();
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
   const go = useCallback((r: Route) => {
     const h = formatRoute(r);
-    const screenChanged = parseRoute(location.hash).view !== r.view;
     if (location.hash !== h) location.hash = h;
     else setRoute(r);
-    // Opening or closing a record leaves the screen behind it where it was.
-    if (screenChanged) window.scrollTo?.(0, 0);
   }, []);
   return [route, go];
 }

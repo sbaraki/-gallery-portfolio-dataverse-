@@ -5,32 +5,32 @@ colors:
   communication-blue: "#0f6cbd"
   communication-blue-wash: "#ebf3fc"
   link-blue: "#115ea3"
-  gallery-amethyst: "#7a5bb5"
-  gallery-amethyst-ink: "#5e4389"
-  gallery-amethyst-veil: "rgba(122, 91, 181, 0.26)"
-  passed-green: "#0a5c0a"
-  passed-green-wash: "#ebf7eb"
+  gallery-amethyst: "#6d4fc2"
+  gallery-amethyst-ink: "#52369c"
+  gallery-amethyst-veil: "rgba(109, 79, 194, 0.16)"
+  passed-green: "#0e6b2d"
+  passed-green-wash: "#ecf9f0"
   marigold: "#d39300"
-  marigold-ink: "#7a4f00"
-  caution-wash: "#fff6e6"
-  hold-red: "#a80d1a"
-  hold-red-wash: "#fdecef"
-  ink: "#141311"
-  ink-secondary: "#2e2c29"
-  ink-muted: "#524e48"
+  marigold-ink: "#854d0e"
+  caution-wash: "#fef9e7"
+  hold-red: "#b42318"
+  hold-red-wash: "#fef3f2"
+  ink: "#111827"
+  ink-secondary: "#374151"
+  ink-muted: "#64748b"
   surface: "#ffffff"
-  canvas: "#f7f6f2"
-  page: "#efede8"
-  band: "#e6e3dc"
-  hover: "#eae7e0"
-  subtle: "#e2dfd7"
+  canvas: "#f8f9fb"
+  page: "#f3f5f8"
+  band: "#eef1f5"
+  hover: "#f1f4f8"
+  subtle: "#ebeff4"
   phase-content: "#1b6f8a"
-  done-grey: "#786b67"
-  hatch-grey: "#918682"
-  link-grey: "#8f8682"
+  done-grey: "#64748b"
+  hatch-grey: "#94a3b8"
+  link-grey: "#94a3b8"
   brand-red: "#d22630"
-  stroke: "#c4bfb5"
-  stroke-soft: "#dcd8cf"
+  stroke: "#d5dbe3"
+  stroke-soft: "#e6eaf0"
 typography:
   page-title:
     fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
@@ -181,12 +181,12 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Exhibitions Roadmap
-Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #7a5bb5; tertiary: passed-green #0e700e; phase-content: #1b6f8a; neutral: ink #242424; page: #f6f5f2 (+20 more in the sidecar)
+Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #6d4fc2; tertiary: passed-green #0e6b2d; phase-content: #1b6f8a; neutral: ink #111827; page: #f3f5f8 (+20 more in the sidecar)
 Fonts: Segoe UI (page-title, kpi-figure, screen-title, panel-title, row-name, control, body, meta, overline, chart-label) + monospace (code: reference IDs, fiscal years)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 24px
 Radius: hairline 2px, sm 4px, md 6px, lg 8px, pill 9px
 North Star: "The Opening Night Countdown"
-Positioning: "Fluent-Native, Museum-Crafted" — Fluent UI 9 for interaction, overlays, and accessibility; bespoke surface warmth, density, and visual calm tailored for exhibition roadmaps.
+Positioning: "Fluent-Native, Crisp Gallery Neutral" — Fluent UI 9 for interaction, overlays, and accessibility; airy cool-neutral gallery surfaces, crisp slate hairlines, and visual calm tailored for exhibition roadmaps.
 Rules:
 - The Brand Palette Rule. The org palette carries identity, finished work, sites and records; Fluent carries meaning.
 - The One Warm Note Rule. Gallery Amethyst marks the public run and its opening/closing milestones only.
@@ -195,7 +195,7 @@ Rules:
 - The Say It Twice Rule. No state is colour alone: gate states carry a glyph (✓ ‖ ↺ !) and a label, criteria bars carry counts.
 - The Tabular Figures Rule. Every money, count and percentage figure uses `font-variant-numeric: tabular-nums`.
 - The Three Weights Rule. 400 for body and metadata, 500 for interactive controls, tabs, and table headers, and 600 for titles, KPI figures, and primary emphasis; monospace (`code`) is reserved for reference IDs and fiscal codes.
-- The Warm Surface & Hairline Rule. Warm stone-tinted neutrals (`#f6f5f2` page, `#faf9f7` canvas, `#e5e2dc` soft strokes) frame the workspace cleanly; separate tables and the timeline with 1px hairlines, and allow subtle `shadow2` lift on primary KPI tiles and hero cards.
+- The Crisp Gallery Surface & Hairline Rule. Cool-neutral gallery surfaces (`#f3f5f8` page, `#f8f9fb` canvas, `#ffffff` work surfaces, `#e6eaf0` soft hairlines, `#d5dbe3` structural hairlines) frame the workspace cleanly without competing with Fluent 2's cool neutrals; separate tables and the timeline with 1px hairlines, and keep card lift whisper-quiet.
 - The Quiet Workspace Control Rule. High-density toolbar filters, segmented triage controls, and `LiveGrid` inputs stay borderless or softly tinted at rest (`control-quiet`) and reveal crisp strokes on hover/focus.
 - The Spreadsheet-First Workspace Rule. Data-dense management surfaces (Portfolio Projects, Budget & spending, Log, Team, Roadmap left table, Settings tables) share one full-width 1px cell hairline language: sticky `--gp-canvas` column headers, slim 1-line summary strips, pinned `--gp-band` `<tfoot>` totals rows, explicit ✓/× inline cell editing (never saving on blur), keyboard row navigation, and toggleable conditional formatting (`Highlights`) paired with text/glyphs.
 - The Divide-and-Conquer Drawer Rule. Portfolio owns deep multi-project reconciliation and spreadsheet management; Roadmap's docked right-side Action Drawer (440px default, frameless hairlines on white) stays focused on 1-click gate check-offs, open item resolution, and inline quick-adds, handing admins off to filtered Portfolio sheets and letting members drill in-place with a crisp back strip.
