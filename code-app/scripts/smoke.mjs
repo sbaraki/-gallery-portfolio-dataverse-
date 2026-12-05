@@ -95,14 +95,18 @@ async function main() {
     await sidebar.getByRole("button", { name: "Close", exact: true }).click();
     await sidebar.waitFor({ state: "hidden", timeout: 5000 });
 
-    // Roadmap Budget cell drills directly to Spending tab + shows ← Action drawer back strip
-    const budgetCellBtn = projRow408.locator(".gp-tlt-budgetbtn");
-    await budgetCellBtn.click();
+    // Roadmap Alerts cell drills directly to Log tab + shows ← Action drawer back strip
+    const alertCellBtn = projRow408.locator(".gp-tlt-alertbtn");
+    await alertCellBtn.click();
     await sidebar.waitFor({ state: "visible", timeout: 10000 });
     const backToDrawer = sidebar.getByRole("button", { name: /Action drawer/ });
     await backToDrawer.waitFor({ state: "visible", timeout: 10000 });
-    check(await backToDrawer.isVisible(), "Roadmap Budget cell opens Spending with ← Action drawer back strip");
-    const pendingRow = sidebar.locator(".gp-sb-spend-row.is-witheo .gp-sb-rowbtn").first();
+    check(await backToDrawer.isVisible(), "Roadmap Alerts cell opens Log with ← Action drawer back strip");
+    await backToDrawer.click();
+    await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
+
+    // Pending spending request from Action Drawer opens modal + Approve EO dialog
+    const pendingRow = sidebar.locator(".gp-ad-spendrow .gp-ad-itembtn").first();
     await pendingRow.waitFor({ state: "visible", timeout: 5000 });
     await pendingRow.click();
     const reqModal = page.getByRole("dialog").last();
@@ -117,8 +121,6 @@ async function main() {
     await confirmApprove.waitFor({ state: "hidden", timeout: 5000 });
     await reqModal.getByRole("button", { name: "Close" }).click();
     await reqModal.waitFor({ state: "hidden", timeout: 5000 });
-    await backToDrawer.click();
-    await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
     await sidebar.getByRole("button", { name: "Close", exact: true }).click();
     await sidebar.waitFor({ state: "hidden", timeout: 5000 });
 

@@ -164,7 +164,7 @@ export function CommentThread({ ctx, targetType, targetId, projectId, compact = 
           <Textarea
             size="small"
             rows={compact ? 1 : 2}
-            placeholder="Add a comment…"
+            placeholder="Comment"
             aria-label="Add a comment"
             value={draft}
             onChange={(_, d) => setDraft(d.value)}

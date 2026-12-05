@@ -104,7 +104,7 @@ export function ExpenseGrid({ ctx, expense, log, canLog, isAdmin, onFormEdit, on
   const editCells = (d: Draft, cancelFocus: () => void) => (
     <>
       <TableCell className="gp-explog-c-date"><Input className="gp-lg-input" type="date" size="small" value={d.date} aria-label="Date" onChange={(_, x) => setEdit({ ...d, date: x.value })} /></TableCell>
-      <TableCell><Input className="gp-lg-input" ref={firstField} size="small" value={d.name} aria-label="Description" placeholder="New expense" onChange={(_, x) => setEdit({ ...d, name: x.value })} /></TableCell>
+      <TableCell><Input className="gp-lg-input" ref={firstField} size="small" value={d.name} aria-label="Description" placeholder="Description" onChange={(_, x) => setEdit({ ...d, name: x.value })} /></TableCell>
       <TableCell className="gp-explog-c-amount"><Input className="gp-lg-input gp-num" size="small" contentBefore="$" inputMode="decimal" value={d.amount} aria-label="Amount" onChange={(_, x) => setEdit({ ...d, amount: x.value })} /></TableCell>
       <TableCell className="gp-lg-actions">
         <div className="gp-lg-actgroup">

@@ -354,7 +354,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                 Highlights
               </ToggleButton>
               <span className="gp-spacer" />
-              <FindBox label="Find a project, site or gallery" value={search} onChange={setSearch} />
+              <FindBox label="Find" value={search} onChange={setSearch} />
               {projects.length > 0 && (
                 <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
                   const csv = portfolioProjectsCsv(projects, { galleryOf, siteOf: (id) => siteOf(id) ?? "" }, today);
@@ -400,9 +400,7 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                   </>
                 )}
               </div>
-              <div className="gp-sheet-kbd" aria-hidden="true">
-                <kbd>↑↓</kbd> Move · <kbd>Enter</kbd> Edit budget · <kbd>O</kbd> Opening · <kbd>Esc</kbd> Cancel
-              </div>
+
             </div>
 
             <section className={"gp-sheet-frame" + (condFmt ? " has-condfmt" : "") + (dense ? " is-dense" : "")} aria-label="Projects register">
@@ -601,10 +599,9 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                                 <button
                                   type="button"
                                   className="gp-cell-trigger"
-                                  title={`Open ${pr.name} team`}
                                   onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "team"); }}
                                 >
-                                  {members.length > 0 ? `${members.length}` : <span className="gp-muted">0</span>}
+                                  {members.length > 0 ? `${members.length}` : <span className="gp-muted">—</span>}
                                 </button>
                               </td>
                               <td className={"gp-col-alerts" + (v.counts.alerts > 0 ? " is-cf-bad-cell" : "")}>
@@ -612,18 +609,16 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
                                   <button
                                     type="button"
                                     className="gp-pill is-bad gp-pill-btn"
-                                    title={`Open ${pr.name} log`}
                                     onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "raid"); }}
                                   >
                                     {v.counts.alerts}
                                   </button>
-                                ) : <span className="gp-muted">0</span>}
+                                ) : <span className="gp-muted">—</span>}
                               </td>
                               <td className="gp-col-act">
                                 <button
                                   type="button"
                                   className="gp-icon-link"
-                                  title={`Open ${pr.name}`}
                                   aria-label={`Open ${pr.name}`}
                                   onClick={(ev) => { ev.stopPropagation(); openProject(pr.id); }}
                                 >

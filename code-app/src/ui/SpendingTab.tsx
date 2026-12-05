@@ -405,7 +405,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
             {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
             {st === "approved" && e.approvalFileName && (
               <div>
-                <Tooltip relationship="description" content="The expenditure officer's (EO) emailed approval — kept as the decision record">
+                <Tooltip relationship="description" content="EO approval email">
                   <Button size="small" icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>
                     EO's approval ({approvalFileExt(e.approvalFileName)})
                   </Button>
@@ -425,7 +425,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
                 onClick={() => onDecide(kind)}>{a.label}</Button>;
             })}
             {isAdmin && st === "witheo" && (
-              <Tooltip content="Pull back to Submitted without emailing the requester (to edit or re-draft)" relationship="description">
+              <Tooltip content="Pull back to Submitted" relationship="description">
                 <Button appearance="subtle" onClick={() => {
                   const out = recallDraft(e);
                   if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");

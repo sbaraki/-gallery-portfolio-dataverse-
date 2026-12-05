@@ -48,7 +48,7 @@ export function TeamMembers({ ctx, project, empty }: {
                 selectedOptions={pick ? [pick] : []} onOptionSelect={(_, d) => setPick(d.optionValue)}>
                 {free.map((u) => <Option key={u.id} value={u.id} text={u.name}>{u.title ? `${u.name} · ${u.title}` : u.name}</Option>)}
               </Dropdown>
-              <Dropdown size="small" aria-label="Role" placeholder="Role (optional)"
+              <Dropdown size="small" aria-label="Role" placeholder="Role"
                 value={pickRole}
                 selectedOptions={pickRole ? [pickRole] : []}
                 onOptionSelect={(_, d) => setPickRole(d.optionValue ?? "")}>

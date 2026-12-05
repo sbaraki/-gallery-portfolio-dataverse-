@@ -507,7 +507,7 @@ export function PortfolioSpendingSheet({
         <ToggleButton size="small" appearance="subtle" icon={<Color16Regular />} checked={condFmt} onClick={onToggleCondFmt}>
           Highlights
         </ToggleButton>
-        <FindBox label="Find project, request or vendor" value={search} onChange={setSearch} />
+        <FindBox label="Find" value={search} onChange={setSearch} />
         <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={exportCsv}>
           Export CSV
         </Button>
@@ -535,9 +535,7 @@ export function PortfolioSpendingSheet({
           </span>
           <HealthPill health={totals.health} />
         </div>
-        <div className="gp-sheet-kbd" aria-hidden="true">
-          <kbd>↑↓</kbd> Move · <kbd>←→</kbd> Expand · <kbd>Enter</kbd> Edit · <kbd>Esc</kbd> Cancel
-        </div>
+
       </div>
 
       <section className={"gp-sheet-frame" + (condFmt ? " has-condfmt" : "") + (dense ? " is-dense" : "")} aria-label={mode === "budgets" ? "Project budgets" : "Spending ledger"}>
@@ -861,25 +859,25 @@ export function PortfolioSpendingSheet({
                                     {addingLineFor === exp.id ? (
                                       <div className="gp-quickform" onClick={(ev) => ev.stopPropagation()}>
                                         <div className="gp-quickform-row">
-                                          <Input size="small" autoFocus placeholder="Expense description" aria-label="Expense description" value={lineName}
+                                          <Input size="small" autoFocus placeholder="Description" aria-label="Description" value={lineName}
                                             onChange={(_, d) => { setLineName(d.value); setLineErr(undefined); }}
                                             onKeyDown={(ev) => {
                                               if (ev.key === "Enter") { ev.preventDefault(); commitAddLine(exp, true); }
                                               else if (ev.key === "Escape") { ev.preventDefault(); cancelAddLine(); }
                                             }} />
-                                          <Input size="small" className="gp-num-input" placeholder="Amount" aria-label="Expense amount" value={lineAmt}
+                                          <Input size="small" className="gp-num-input" placeholder="Amount" aria-label="Amount" value={lineAmt}
                                             onChange={(_, d) => { setLineAmt(d.value); setLineErr(undefined); }}
                                             onKeyDown={(ev) => {
                                               if (ev.key === "Enter") { ev.preventDefault(); commitAddLine(exp, true); }
                                               else if (ev.key === "Escape") { ev.preventDefault(); cancelAddLine(); }
                                             }} />
-                                          <Input size="small" type="date" aria-label="Expense date" value={lineDate}
+                                          <Input size="small" type="date" aria-label="Date" value={lineDate}
                                             onChange={(_, d) => setLineDate(d.value as ISODay)}
                                             onKeyDown={(ev) => {
                                               if (ev.key === "Enter") { ev.preventDefault(); commitAddLine(exp, true); }
                                               else if (ev.key === "Escape") { ev.preventDefault(); cancelAddLine(); }
                                             }} />
-                                          <Input size="small" placeholder="Vendor (optional)" aria-label="Vendor" value={lineVendor}
+                                          <Input size="small" placeholder="Vendor" aria-label="Vendor" value={lineVendor}
                                             onChange={(_, d) => setLineVendor(d.value)}
                                             onKeyDown={(ev) => {
                                               if (ev.key === "Enter") { ev.preventDefault(); commitAddLine(exp, true); }
@@ -892,12 +890,11 @@ export function PortfolioSpendingSheet({
                                             <Dismiss16Regular />
                                           </button>
                                         </div>
-                                        <span className="gp-quickform-hint">Enter saves & opens next · Esc closes</span>
                                         {lineErr && <span className="gp-cell-err">{lineErr}</span>}
                                       </div>
                                     ) : (
                                       <button type="button" className="gp-addrow-btn" onClick={() => startAddLine(exp)}>
-                                        <Add16Regular /> Log expense against {exp.name}
+                                        <Add16Regular /> Log expense
                                       </button>
                                     )}
                                   </td>
@@ -922,19 +919,19 @@ export function PortfolioSpendingSheet({
                             {addingReqFor === p.id ? (
                               <div className="gp-quickform" onClick={(ev) => ev.stopPropagation()}>
                                 <div className="gp-quickform-row">
-                                  <Input size="small" autoFocus placeholder="Spending request title" aria-label="Spending request title" value={newReqName}
+                                  <Input size="small" autoFocus placeholder="Title" aria-label="Title" value={newReqName}
                                     onChange={(_, d) => { setNewReqName(d.value); setNewReqErr(undefined); }}
                                     onKeyDown={(ev) => {
                                       if (ev.key === "Enter") { ev.preventDefault(); commitAddReq(); }
                                       else if (ev.key === "Escape") { ev.preventDefault(); cancelAddReq(); }
                                     }} />
-                                  <Input size="small" className="gp-num-input" placeholder="Whole $" aria-label="Request amount" value={newReqAmt}
+                                  <Input size="small" className="gp-num-input" placeholder="Amount" aria-label="Amount" value={newReqAmt}
                                     onChange={(_, d) => { setNewReqAmt(d.value); setNewReqErr(undefined); }}
                                     onKeyDown={(ev) => {
                                       if (ev.key === "Enter") { ev.preventDefault(); commitAddReq(); }
                                       else if (ev.key === "Escape") { ev.preventDefault(); cancelAddReq(); }
                                     }} />
-                                  <Input size="small" placeholder="Vendor (optional)" aria-label="Vendor" value={newReqVendor}
+                                  <Input size="small" placeholder="Vendor" aria-label="Vendor" value={newReqVendor}
                                     onChange={(_, d) => setNewReqVendor(d.value)}
                                     onKeyDown={(ev) => {
                                       if (ev.key === "Enter") { ev.preventDefault(); commitAddReq(); }
@@ -951,7 +948,7 @@ export function PortfolioSpendingSheet({
                               </div>
                             ) : (
                               <button type="button" className="gp-addrow-btn" onClick={() => startAddReq(p.id)}>
-                                <Add16Regular /> Add spending request to {p.name}
+                                <Add16Regular /> Add request
                               </button>
                             )}
                           </td>
@@ -1129,19 +1126,19 @@ export function PortfolioSpendingSheet({
                               <Option key={p.project.id} value={p.project.id}>{p.project.name}</Option>
                             ))}
                           </Dropdown>
-                          <Input size="small" autoFocus placeholder="Spending request title" aria-label="Spending request title" value={newReqName}
+                          <Input size="small" autoFocus placeholder="Title" aria-label="Title" value={newReqName}
                             onChange={(_, d) => { setNewReqName(d.value); setNewReqErr(undefined); }}
                             onKeyDown={(ev) => {
                               if (ev.key === "Enter") { ev.preventDefault(); commitAddReq(); }
                               else if (ev.key === "Escape") { ev.preventDefault(); cancelAddReq(); }
                             }} />
-                          <Input size="small" className="gp-num-input" placeholder="Whole $" aria-label="Request amount" value={newReqAmt}
+                          <Input size="small" className="gp-num-input" placeholder="Amount" aria-label="Amount" value={newReqAmt}
                             onChange={(_, d) => { setNewReqAmt(d.value); setNewReqErr(undefined); }}
                             onKeyDown={(ev) => {
                               if (ev.key === "Enter") { ev.preventDefault(); commitAddReq(); }
                               else if (ev.key === "Escape") { ev.preventDefault(); cancelAddReq(); }
                             }} />
-                          <Input size="small" placeholder="Vendor (optional)" aria-label="Vendor" value={newReqVendor}
+                          <Input size="small" placeholder="Vendor" aria-label="Vendor" value={newReqVendor}
                             onChange={(_, d) => setNewReqVendor(d.value)}
                             onKeyDown={(ev) => {
                               if (ev.key === "Enter") { ev.preventDefault(); commitAddReq(); }
@@ -1158,7 +1155,7 @@ export function PortfolioSpendingSheet({
                       </div>
                     ) : (
                       <button type="button" className="gp-addrow-btn" onClick={() => startAddReq("_ledger")}>
-                        <Add16Regular /> Add spending request
+                        <Add16Regular /> Add request
                       </button>
                     )}
                   </td>

@@ -327,7 +327,7 @@ export function App({ source }: { source: Source }) {
             </ToggleButton>
           </>
         ) : customizer ? (
-          <Tooltip content={previewMember ? "Return to Admin view" : "Preview how a Member sees the app"} relationship="description">
+          <Tooltip content={previewMember ? "Admin view" : "Member view"} relationship="description">
             <ToggleButton size="small" appearance="subtle" className="gp-preview-toggle"
               icon={<Eye16Regular />} checked={previewMember}
               onClick={() => setPreviewMember((v) => !v)}>

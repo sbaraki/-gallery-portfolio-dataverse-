@@ -9,7 +9,7 @@ import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Mod
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { gateTitle, keyDateClass, money } from "./bits.tsx";
+import { gateTitle, keyDateClass } from "./bits.tsx";
 import type { Health } from "../domain/project.ts";
 import type { ProjectTab } from "./route.ts";
 import { useGlide } from "./glide.ts";
@@ -33,14 +33,6 @@ export interface TimelineSiteMeta {
   committed: number;
   alerts: number;
   count: number;
-}
-
-function compactMoney(n: number): string {
-  const abs = Math.abs(n);
-  const sign = n < 0 ? "-" : "";
-  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1)}M`;
-  if (abs >= 1_000) return `${sign}$${Math.round(abs / 1_000)}k`;
-  return money(n);
 }
 
 type StatusTone = "ok" | "bad" | "warn" | "info" | "neutral";
@@ -246,10 +238,58 @@ interface Props {
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
 const AXIS_ROW = 24, AXIS_PAD = 4;
 /** Consolidated high-density row heights that still preserve milestone labels and gate details (keep in step with styles.css). */
-const ROW_H: Record<Row["kind"], number> = { location: 24, phase: 32, run: 28, milestone: 24, project: 34 };
+const ROW_H: Record<Row["kind"], number> = { location: 24, phase: 32, run: 28, milestone: 24, project: 40 };
 const rowHeight = (r: Row) => ROW_H[r.kind];
 
+interface ColWidths { open: number; status: number; alerts: number }
+const DEFAULT_COLS: ColWidths = { open: 84, status: 108, alerts: 56 };
+const COL_BOUNDS: Record<keyof ColWidths, [number, number]> = { open: [60, 160], status: [76, 180], alerts: [44, 110] };
+const COLS_KEY = "gp.roadmapCols";
+function readCols(): ColWidths {
+  try {
+    const raw = localStorage.getItem(COLS_KEY);
+    if (!raw) return DEFAULT_COLS;
+    const p = JSON.parse(raw) as Partial<ColWidths>;
+    const clamp = (k: keyof ColWidths, v: unknown) => {
+      const n = Number(v);
+      const [lo, hi] = COL_BOUNDS[k];
+      return Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n))) : DEFAULT_COLS[k];
+    };
+    return { open: clamp("open", p.open), status: clamp("status", p.status), alerts: clamp("alerts", p.alerts) };
+  } catch { return DEFAULT_COLS; }
+}
+function saveCols(c: ColWidths) {
+  try {
+    if (c.open === DEFAULT_COLS.open && c.status === DEFAULT_COLS.status && c.alerts === DEFAULT_COLS.alerts) localStorage.removeItem(COLS_KEY);
+    else localStorage.setItem(COLS_KEY, JSON.stringify(c));
+  } catch { /* storage off */ }
+}
+
 export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline, projectMeta, siteMeta }: Props) {
+  const [cols, setCols] = useState<ColWidths>(readCols);
+  const updateCol = useCallback((k: keyof ColWidths, px: number) => {
+    setCols((prev) => {
+      const [lo, hi] = COL_BOUNDS[k];
+      const nextVal = Math.round(Math.min(hi, Math.max(lo, px)));
+      if (nextVal === prev[k]) return prev;
+      const next = { ...prev, [k]: nextVal };
+      saveCols(next);
+      return next;
+    });
+  }, []);
+  const resetCol = useCallback((k: keyof ColWidths) => {
+    setCols((prev) => {
+      if (prev[k] === DEFAULT_COLS[k]) return prev;
+      const next = { ...prev, [k]: DEFAULT_COLS[k] };
+      saveCols(next);
+      return next;
+    });
+  }, []);
+  const resetAllWidths = useCallback(() => {
+    onOutline(undefined);
+    setCols(DEFAULT_COLS);
+    saveCols(DEFAULT_COLS);
+  }, [onOutline]);
   const { scale, rows } = model;
   const axis = useMemo(() => buildAxis(scale, zoom), [scale, zoom]);
   const height = rows.reduce((h, r) => h + rowHeight(r), 0);
@@ -348,18 +388,47 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
     el.addEventListener("keydown", move);
     return () => { mo.disconnect(); el.removeEventListener("focusin", onFocusIn); el.removeEventListener("keydown", move); };
   }, [scrollRef]);
+  const frameStyle = {
+    ...(outline ? { "--gp-outline": `${outline}px` } : {}),
+    "--gp-col-open": `${cols.open}px`,
+    "--gp-col-status": `${cols.status}px`,
+    "--gp-col-alerts": `${cols.alerts}px`,
+  } as CSSProperties;
+  const resizeProject = useCallback((delta: number, startOutline: number) => {
+    const max = Math.max(OUTLINE_MIN, Math.min(820, (frameRef.current?.clientWidth ?? 1200) - 160));
+    onOutline(Math.round(Math.min(max, Math.max(OUTLINE_MIN, startOutline + delta))));
+  }, [onOutline]);
+  const resizeColumn = useCallback((k: keyof ColWidths, delta: number, startCol: number, startOutline: number) => {
+    const [lo, hi] = COL_BOUNDS[k];
+    const nextCol = Math.round(Math.min(hi, Math.max(lo, startCol + delta)));
+    const applied = nextCol - startCol;
+    updateCol(k, nextCol);
+    const max = Math.max(OUTLINE_MIN, Math.min(820, (frameRef.current?.clientWidth ?? 1200) - 160));
+    onOutline(Math.round(Math.min(max, Math.max(OUTLINE_MIN, startOutline + applied))));
+  }, [updateCol, onOutline]);
   return (
     <DragCtx.Provider value={dragApi}>
-    <div className={"gp-tl-frame" + (edit ? " is-editable" : "")} ref={frameRef} style={outline ? { "--gp-outline": `${outline}px` } as CSSProperties : undefined}>
+    <div className={"gp-tl-frame" + (edit ? " is-editable" : "")} ref={frameRef} style={frameStyle}>
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row" style={{ "--gp-axis-rows": axis.rows.length } as CSSProperties}>
           <div className="gp-tl-corner gp-tlt-grid" role="columnheader">
-            <span className="gp-tlt-col gp-tlt-proj">Project</span>
-            <span className="gp-tlt-col gp-tlt-open">Opening</span>
-            <span className="gp-tlt-col gp-tlt-gate">Status</span>
-            <span className="gp-tlt-col gp-tlt-budget">Budget</span>
+            <span className="gp-tlt-col gp-tlt-proj">
+              Project
+              <ColGrip label="Resize Project column" frameRef={frameRef}
+                onDrag={(dx, w0) => resizeProject(dx, w0)} onReset={() => onOutline(undefined)} />
+            </span>
+            <span className="gp-tlt-col gp-tlt-open">
+              Opening
+              <ColGrip label="Resize Opening column" frameRef={frameRef} startWidth={cols.open}
+                onDrag={(dx, w0, c0) => resizeColumn("open", dx, c0, w0)} onReset={() => resetCol("open")} />
+            </span>
+            <span className="gp-tlt-col gp-tlt-gate">
+              Status
+              <ColGrip label="Resize Status column" frameRef={frameRef} startWidth={cols.status}
+                onDrag={(dx, w0, c0) => resizeColumn("status", dx, c0, w0)} onReset={() => resetCol("status")} />
+            </span>
             <span className="gp-tlt-col gp-tlt-alerts">Alerts</span>
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
@@ -401,14 +470,13 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
               onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]}
               projectMeta={projectMeta} siteMeta={siteMeta} />
           ))}
-          {!rows.length && <div className="gp-empty">{model.total ? "No projects match these filters." : "No projects yet."}</div>}
+          {!rows.length && <div className="gp-empty">{model.total ? "No matching projects." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
           <div className="gp-row gp-row-fill" aria-hidden="true">
             <div className="gp-cell gp-tlt-grid">
               <div className="gp-tlt-c gp-tlt-proj" />
               <div className="gp-tlt-c gp-tlt-open" />
               <div className="gp-tlt-c gp-tlt-gate" />
-              <div className="gp-tlt-c gp-tlt-budget" />
               <div className="gp-tlt-c gp-tlt-alerts" />
             </div>
             <div className="gp-chart" />
@@ -416,7 +484,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
         </div>
       </div>
     </div>
-    <OutlineGrip frameRef={frameRef} outline={outline} onOutline={onOutline} />
+    <OutlineGrip frameRef={frameRef} outline={outline} onOutline={onOutline} onResetAll={resetAllWidths} />
     <DragChip store={dragging.store} />
     <div className="gp-sr-only" role="status" aria-live="polite" aria-atomic="true">{liveMsg}</div>
     </div>
@@ -439,8 +507,41 @@ function rowSelection(r: Row, s: Selection): Selection {
 const OUTLINE_MIN = 220, OUTLINE_STEP = 16;
 const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 568;
 
-/** Drag (or arrow keys) to widen or narrow the project column; double-click puts it back to the default. */
-function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObject<HTMLDivElement | null>; outline?: number; onOutline(px: number | undefined): void }) {
+/** Drag to resize an individual Roadmap left-table column; double-click resets it. */
+function ColGrip({ label, frameRef, startWidth = 0, onDrag, onReset }: {
+  label: string;
+  frameRef: React.RefObject<HTMLDivElement | null>;
+  startWidth?: number;
+  onDrag(dx: number, startOutline: number, startCol: number): void;
+  onReset(): void;
+}) {
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const x0 = e.clientX;
+    const w0 = currentOutline(frameRef.current);
+    const c0 = startWidth;
+    const move = (ev: PointerEvent) => onDrag(ev.clientX - x0, w0, c0);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("gp-resizing");
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    document.body.classList.add("gp-resizing");
+  };
+  return (
+    <span className="gp-tlt-col-grip" role="separator" aria-orientation="vertical" aria-label={label}
+      onPointerDown={down} onDoubleClick={(e) => { e.stopPropagation(); onReset(); }} />
+  );
+}
+
+/** Drag (or arrow keys) to widen or narrow the left table pane; double-click resets all column widths. */
+function OutlineGrip({ frameRef, outline, onOutline, onResetAll }: {
+  frameRef: React.RefObject<HTMLDivElement | null>; outline?: number; onOutline(px: number | undefined): void; onResetAll(): void;
+}) {
   const maxWidth = () => Math.max(OUTLINE_MIN, Math.min(820, (frameRef.current?.clientWidth ?? 1200) - 160));
   const clamp = (px: number) => Math.round(Math.min(maxWidth(), Math.max(OUTLINE_MIN, px)));
   const now = outline ?? currentOutline(frameRef.current);
@@ -460,12 +561,12 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
     document.body.classList.add("gp-resizing");
   };
   return (
-    <div className="gp-outline-grip" role="separator" aria-orientation="vertical" aria-label="Resize the project column"
+    <div className="gp-outline-grip" role="separator" aria-orientation="vertical" aria-label="Resize table pane"
       aria-valuenow={Math.round(now)} aria-valuemin={OUTLINE_MIN} aria-valuemax={Math.round(max)} tabIndex={0}
-      onPointerDown={down} onDoubleClick={() => onOutline(undefined)}
+      onPointerDown={down} onDoubleClick={onResetAll}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); onOutline(clamp(now + (e.key === "ArrowRight" ? OUTLINE_STEP : -OUTLINE_STEP))); }
-        else if (e.key === "Home") { e.preventDefault(); onOutline(undefined); }
+        else if (e.key === "Home") { e.preventDefault(); onResetAll(); }
       }} />
   );
 }
@@ -498,11 +599,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </div>
             <div className="gp-tlt-c gp-tlt-open" />
             <div className="gp-tlt-c gp-tlt-gate" />
-            <div className="gp-tlt-c gp-tlt-budget">
-              {sm && sm.budget > 0 && (
-                <span className="gp-tlt-sitemoney">{compactMoney(sm.committed)} / {compactMoney(sm.budget)}</span>
-              )}
-            </div>
             <div className="gp-tlt-c gp-tlt-alerts">
               {sm && sm.alerts > 0 && <span className="gp-tlt-sitealert">{sm.alerts}</span>}
             </div>
@@ -528,8 +624,8 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 </button>
                 {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="inaccessible"><LockClosed12Regular className="gp-lock" /></Tooltip>}
                 {pl.startedEarly && <Tooltip content="Started early" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
-                {pl.fastTracked && !pl.startedEarly && <Tooltip content="Fast-tracked (overlaps previous phase)" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
-                {(pl.locked || pl.startedEarly || pl.fastTracked) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}{pl.fastTracked ? ", fast-tracked overlap" : ""}</span>}
+                {pl.fastTracked && !pl.startedEarly && <Tooltip content="Fast-tracked" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
+                {(pl.locked || pl.startedEarly || pl.fastTracked) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}{pl.fastTracked ? ", fast-tracked" : ""}</span>}
               </div>
             </div>
             <div className="gp-tlt-c gp-tlt-open">
@@ -539,13 +635,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               <button
                 type="button"
                 className="gp-tlt-cellbtn gp-tlt-statusbtn"
-                title={`${pl.phase.name} · ${st.label}`}
                 onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
               >
                 <span className={"gp-pill is-" + st.tone}>{st.label}</span>
               </button>
             </div>
-            <div className="gp-tlt-c gp-tlt-budget" />
             <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
@@ -595,7 +689,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 {today >= project.opening! && (!closed || today <= project.closing!) ? "Open" : closed && today > project.closing! ? "Closed" : "Scheduled"}
               </span>
             </div>
-            <div className="gp-tlt-c gp-tlt-budget" />
             <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
@@ -658,7 +751,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             <div className="gp-tlt-c gp-tlt-gate">
               <span className="gp-tlt-muted">Permanent</span>
             </div>
-            <div className="gp-tlt-c gp-tlt-budget" />
             <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
@@ -690,7 +782,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const meta = projectMeta?.get(pr.id);
       const st = projectStatusBadge(pr.status, p);
       const openRisk = !!p.opening?.atRisk;
-      const pct = meta && meta.budget > 0 ? Math.min(100, (meta.committed / meta.budget) * 100) : 0;
+      const galName = splitGalleryName(row.gallery.name).gallery;
       return (
         <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + galCls} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
@@ -700,23 +792,23 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
               </button>
               <div className="gp-project-cell-body">
-                <button className="gp-namebtn" onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)} title={`Open ${pr.name} · ${row.gallery.name}`}>
+                <button className="gp-namebtn gp-tlt-projbtn" onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)}>
                   <span className="gp-gal-line">
                     <span className="gp-gal-name">{pr.name}</span>
                     <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
-                    <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
                     {row.roomConflicts && row.roomConflicts.length > 0 && (
                       <Tooltip
                         content={row.roomConflicts.map((c) => {
                           const other = c.a.id === pr.id ? c.b.name : c.a.name;
-                          return `Gallery conflict with ${other} (${fmtRange(c.start, c.end)}, ${c.days}d)`;
+                          return `Conflict with ${other} (${fmtRange(c.start, c.end)}, ${c.days}d)`;
                         }).join(" · ")}
                         relationship="description"
                       >
-                        <span className="gp-pill is-warn" style={{ marginLeft: 6 }}>Conflict</span>
+                        <span className="gp-pill is-warn" style={{ marginLeft: 4 }}>Conflict</span>
                       </Tooltip>
                     )}
                   </span>
+                  <span className="gp-tlt-galsub">{galName}</span>
                 </button>
               </div>
             </div>
@@ -724,7 +816,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               <button
                 type="button"
                 className={"gp-tlt-cellbtn" + (openRisk ? " is-bad" : pr.opening ? " is-run" : "")}
-                title={pr.opening ? `Open ${pr.name} schedule` : `Set opening for ${pr.name}`}
                 onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
               >
                 {pr.opening ? fmtDay(pr.opening, true) : <span className="gp-tlt-muted">—</span>}
@@ -734,30 +825,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               <button
                 type="button"
                 className="gp-tlt-cellbtn gp-tlt-statusbtn"
-                title={`${pr.name} · ${st.label}`}
                 onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
               >
                 <span className={"gp-pill is-" + st.tone}>{st.label}</span>
-              </button>
-            </div>
-            <div className="gp-tlt-c gp-tlt-budget">
-              <button
-                type="button"
-                className={"gp-tlt-cellbtn gp-tlt-budgetbtn" + (meta && meta.remaining < 0 ? " is-bad" : "")}
-                aria-label={`Budget for ${pr.name}`}
-                title={meta && meta.budget > 0 ? `${money(meta.committed)} committed of ${money(meta.budget)}` : `Open ${pr.name} spending`}
-                onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "spending" }, e.currentTarget)}
-              >
-                {meta && meta.budget > 0 ? (
-                  <>
-                    <span className="gp-tlt-budgetvals">{compactMoney(meta.committed)} / {compactMoney(meta.budget)}</span>
-                    <span className="gp-tlt-microbar" aria-hidden="true">
-                      <span className={"gp-tlt-microbar-fill is-" + meta.health} style={{ width: `${pct}%` }} />
-                    </span>
-                  </>
-                ) : (
-                  <span className="gp-tlt-muted">—</span>
-                )}
               </button>
             </div>
             <div className="gp-tlt-c gp-tlt-alerts">
@@ -765,10 +835,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 type="button"
                 className={"gp-tlt-cellbtn gp-tlt-alertbtn" + (meta && meta.alerts > 0 ? " is-bad" : "")}
                 aria-label={`Alerts for ${pr.name}`}
-                title={meta && meta.alerts > 0 ? `${meta.alerts} open alerts` : `Open ${pr.name} log`}
                 onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "raid" }, e.currentTarget)}
               >
-                {meta && meta.alerts > 0 ? <span className="gp-pill is-bad">{meta.alerts}</span> : <span className="gp-tlt-muted">0</span>}
+                {meta && meta.alerts > 0 ? <span className="gp-pill is-bad">{meta.alerts}</span> : <span className="gp-tlt-muted">—</span>}
               </button>
             </div>
           </div>

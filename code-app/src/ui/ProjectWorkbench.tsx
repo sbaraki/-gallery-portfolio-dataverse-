@@ -712,7 +712,7 @@ function SpendingSheet({ ctx, view }: { ctx: Ctx; view: ProjectView }) {
                                         onChange={(_, d) => setNewLineByReq((p) => ({ ...p, [e.id]: { ...draftLine, date: d.value } }))} />
                                     </td>
                                     <td>
-                                      <Input size="small" placeholder="+ Log expense description…" aria-label="Expense description" value={draftLine.name}
+                                      <Input size="small" placeholder="Description" aria-label="Description" value={draftLine.name}
                                         onChange={(_, d) => setNewLineByReq((p) => ({ ...p, [e.id]: { ...draftLine, name: d.value } }))}
                                         onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); addQuickLine(e); } }} style={{ width: "100%" }} />
                                     </td>
@@ -752,7 +752,7 @@ function SpendingSheet({ ctx, view }: { ctx: Ctx; view: ProjectView }) {
                   <td />
                   <td className="gp-muted gp-small">New</td>
                   <td>
-                    <Input size="small" placeholder="+ Add spending request title…" aria-label="New request title" value={newReq.name}
+                    <Input size="small" placeholder="Title" aria-label="Title" value={newReq.name}
                       onChange={(_, d) => setNewReq({ ...newReq, name: d.value })}
                       onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); addQuickRequest(); } }} style={{ width: "100%" }} />
                   </td>
@@ -780,7 +780,7 @@ function SpendingSheet({ ctx, view }: { ctx: Ctx; view: ProjectView }) {
                     </Dropdown>
                   </td>
                   <td className="is-num">
-                    <Input size="small" placeholder="$ whole" aria-label="New request amount" value={newReq.amount}
+                    <Input size="small" placeholder="Amount" aria-label="Amount" value={newReq.amount}
                       onChange={(_, d) => setNewReq({ ...newReq, amount: d.value })}
                       onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); addQuickRequest(); } }} style={{ width: 88 }} />
                   </td>
@@ -1160,7 +1160,7 @@ function ScheduleSheet({ ctx, project, programme }: { ctx: Ctx; project: Project
                     )}
                   </td>
                   <td>
-                    <Input size="small" placeholder="+ Add checklist item…" aria-label="New checklist item name" value={newItem.name}
+                    <Input size="small" placeholder="Checklist item" aria-label="Checklist item" value={newItem.name}
                       onChange={(_, d) => setNewItem({ ...newItem, name: d.value })}
                       onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); addChecklistRow(); } }} style={{ width: "100%" }} />
                   </td>

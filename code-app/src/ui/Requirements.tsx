@@ -87,16 +87,16 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
   return (
     <form className="gp-check-form" aria-label={title} onSubmit={(e) => { e.preventDefault(); submit(); }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
-      <Input size="small" autoFocus placeholder="What needs to be done?" aria-label="Checklist item name"
+      <Input size="small" autoFocus placeholder="Item" aria-label="Checklist item"
         value={draft.name} onChange={(_, d) => setDraft({ ...draft, name: d.value })} />
       <div className="gp-check-form-meta">
-        <Input size="small" className="gp-check-form-cat" placeholder="Label (optional, e.g. Document, Meeting)" aria-label="Label (optional)"
+        <Input size="small" className="gp-check-form-cat" placeholder="Label" aria-label="Label"
           value={draft.category} onChange={(_, d) => setDraft({ ...draft, category: d.value })} />
-        <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date (optional)"
+        <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
           value={draft.due} onChange={(_, d) => setDraft({ ...draft, due: d.value })} />
       </div>
       {initial && (
-        <Input size="small" placeholder="Notes (optional)" aria-label="Notes (optional)"
+        <Input size="small" placeholder="Notes" aria-label="Notes"
           value={draft.description} onChange={(_, d) => setDraft({ ...draft, description: d.value })} />
       )}
       <div className="gp-check-form-acts">
@@ -241,7 +241,7 @@ export function RefLink({ url, what, canEdit, label, onSave }: {
   if (editing) {
     return (
       <InlineText initial={url ?? ""} label={`Reference link for ${what}`} showLabel={label} optional
-        placeholder="https://… (SharePoint document)" saveLabel="Save link"
+        placeholder="https://…" saveLabel="Save link"
         onSave={(v) => { onSave(v); setEditing(false); }} onCancel={() => setEditing(false)} />
     );
   }

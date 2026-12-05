@@ -167,7 +167,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
           </div>
         )}
         {activeTab === "overview" && (
-          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} onOpenTab={onTabChange} onDecide={onDecide} />
+          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} onDecide={onDecide} />
         )}
         {activeTab === "plan" && (
           <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} />
@@ -380,7 +380,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
           </button>
         </div>
         <span className="gp-spacer" />
-        {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find an item" value={search} onChange={onSearch} />}
+        {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
         {canEdit && <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>}
       </div>
 
@@ -393,8 +393,8 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
               <Option key={t} value={String(t)}>{RAID_TYPE_LABEL[t]}</Option>
             ))}
           </Dropdown>
-          <Input size="small" className="gp-log-quick-input" placeholder="Add a risk, issue, or decision…"
-            aria-label="New log item title" value={quickTitle} onChange={(_, d) => setQuickTitle(d.value)} />
+          <Input size="small" className="gp-log-quick-input" placeholder="Title"
+            aria-label="Title" value={quickTitle} onChange={(_, d) => setQuickTitle(d.value)} />
           <Button size="small" appearance="primary" type="submit" disabled={!quickTitle.trim()}>Add</Button>
         </form>
       )}

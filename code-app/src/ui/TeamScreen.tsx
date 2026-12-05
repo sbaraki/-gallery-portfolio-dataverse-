@@ -291,7 +291,7 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
           onClearExtra={() => setRoleFilter("all")}
         />
         <span className="gp-spacer" />
-        <FindBox label="Find a person, role or project" value={search} onChange={setSearch} />
+        <FindBox label="Find" value={search} onChange={setSearch} />
       </div>
 
         {/* Collapsible monthly summary of open dated work items */}
@@ -756,13 +756,13 @@ function ExhibitionStaffCard({ ctx, project, programme, galleryName, members, wo
             <span className="gp-muted gp-small">Everyone in the directory is already on this project.</span>
           ) : (
             <>
-              <Dropdown size="small" aria-label="Person" placeholder="Pick person"
+              <Dropdown size="small" aria-label="Person" placeholder="Person"
                 value={ctx.users.find((u) => u.id === pick)?.name ?? ""}
                 selectedOptions={pick ? [pick] : []}
                 onOptionSelect={(_, d) => setPick(d.optionValue)}>
                 {free.map((u) => <Option key={u.id} value={u.id} text={u.name}>{u.title ? `${u.name} · ${u.title}` : u.name}</Option>)}
               </Dropdown>
-              <Dropdown size="small" aria-label="Role" placeholder="Role (optional)"
+              <Dropdown size="small" aria-label="Role" placeholder="Role"
                 value={pickRole}
                 selectedOptions={pickRole ? [pickRole] : []}
                 onOptionSelect={(_, d) => setPickRole(d.optionValue ?? "")}>

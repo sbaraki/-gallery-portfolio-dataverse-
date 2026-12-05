@@ -364,7 +364,7 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
         <div className="gp-two">
           <Choice label="Parent phase" value={type} options={options} onChange={setType} required />
           <Field label="Sub-phase name" required>
-            <Input value={name} placeholder="e.g. Story Direction, Concept" onChange={(_, d) => setName(d.value)} />
+            <Input value={name} placeholder="Name" onChange={(_, d) => setName(d.value)} />
           </Field>
         </div>
       ) : (

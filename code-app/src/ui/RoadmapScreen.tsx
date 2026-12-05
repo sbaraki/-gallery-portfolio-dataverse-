@@ -281,7 +281,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           {!canEdit && myCount > 0 && (
             <span className="gp-readonly-group">
               <span className="gp-filter-sep" aria-hidden="true" />
-              <Tooltip content="Filter the roadmap to your assigned projects (where you can attach gate evidence, log risks/issues, and submit spend requests)" relationship="description">
+              <Tooltip content="Assigned projects" relationship="description">
                 <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle" icon={<Person16Regular />}
                   aria-label="Filter to my projects" checked={!!filter.mine}
                   onClick={() => setFilter({ ...filter, mine: filter.mine ? undefined : true })}>
@@ -368,7 +368,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 ? <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} aria-label="New project" onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
                 : <Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
               <Tooltip
-                content={editingDates ? "Lock timeline dates (read-only)" : "Unlock dragging phase bars, gates, and opening dates on the timeline"}
+                content={editingDates ? "Lock dates" : "Edit dates"}
                 relationship="description">
                 <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle gp-editdates-toggle"
                   icon={editingDates ? <Edit16Regular /> : <LockClosed16Regular />}
@@ -384,11 +384,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           {/* My work drawer toggle: anchored at the far right. */}
           <div className="gp-toolgroup" role="group" aria-label="Sidebar">
             <Tooltip
-              content={workPressed
-                ? "Hide My work drawer"
-                : canEdit
-                  ? `${myWork.counts.todo} assigned to you · ${adminQueue.total} in PM queue`
-                  : "Show My work drawer"}
+              content={workPressed ? "Hide My work" : "My work"}
               relationship="description">
               <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>

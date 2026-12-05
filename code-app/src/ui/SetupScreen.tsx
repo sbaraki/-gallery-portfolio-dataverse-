@@ -273,7 +273,7 @@ function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, 
                   {editing ? (
                     <>
                       <TableCell>
-                        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Gallery name" placeholder="Gallery name…"
+                        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Gallery name" placeholder="Gallery name"
                           value={grid.edit!.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
                       </TableCell>
                       <TableCell className="gp-num gp-muted">{active}</TableCell>
@@ -314,7 +314,7 @@ function SiteGalleriesCard({ ctx, location: l, admin, onEditSite, onDeleteSite, 
             {grid.edit?.fresh && (
               <TableRow className="gp-explog-row is-editing" onKeyDown={(e) => grid.onEditKey(e, () => grid.addBtnRef.current?.focus())}>
                 <TableCell>
-                  <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Gallery name" placeholder="New gallery name…"
+                  <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Gallery name" placeholder="Gallery name"
                     value={grid.edit.draft.name} onChange={(_, x) => grid.patch({ name: x.value })} />
                 </TableCell>
                 <TableCell className="gp-num gp-muted">0</TableCell>
@@ -358,7 +358,7 @@ function KeyDatesGrid({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
   const renderEditCells = (d: KeyDateDraft, cancelFocus?: () => void) => (
     <>
       <TableCell>
-        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Name" placeholder="Holiday or event name…"
+        <Input ref={grid.firstFieldRef} size="small" className="gp-lg-input" aria-label="Name" placeholder="Name"
           value={d.name} onChange={(_, x) => grid.patch({ name: x.value })} />
       </TableCell>
       <TableCell className="gp-col-m">

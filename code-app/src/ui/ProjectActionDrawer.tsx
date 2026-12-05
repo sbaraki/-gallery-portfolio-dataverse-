@@ -1,13 +1,11 @@
-/** Frameless 440px Action Drawer for Roadmap projects (Divide & Conquer):
- *  - Quiet borderless quick-add triggers (+ Log item · + Spending · + Expense) with 2-row --gp-canvas inline capture.
- *  - Section 1: Current gate checklist with 1-click check-offs (markRequirement), 4px CriteriaBar, Record decision + Inspect gate.
- *  - Section 2: Open items (1-click resolve RAID items + pending spending requests).
- *  - Section 3: Role-aware handoff footer (Admins -> filtered Portfolio sheets; Members -> in-place drawer tabs). */
+/** Frameless 440px Action Drawer for Roadmap projects:
+ *  - Quick-add triggers (+ Log item · + Spending · + Expense) with inline capture.
+ *  - Section 1: Current gate checklist with 1-click check-offs, Record decision, Inspect gate.
+ *  - Section 2: Open items (1-click resolve RAID items + pending spending requests). */
 import { Button, Checkbox, Dropdown, Input, Option } from "@fluentui/react-components";
-import { Add16Regular, ArrowUpRight16Regular, Checkmark16Regular, Dismiss16Regular } from "@fluentui/react-icons";
+import { Add16Regular, Checkmark16Regular, Dismiss16Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
-import { teamOf } from "../domain/access.ts";
 import {
   BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, CriterionStatus, PaymentMethod,
   PRIORITY_LABEL, Priority, RAID_TYPE_LABEL, RaidStatus, RaidType
@@ -25,7 +23,6 @@ import type { Ctx } from "./ctx.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { useInPlaceDraft } from "./InlineEdit.tsx";
 import { myName } from "./Requirements.tsx";
-import type { ProjectTab } from "./route.ts";
 
 type QuickKind = "raid" | "spending" | "expense";
 
@@ -35,13 +32,11 @@ export function ProjectActionDrawer({
   ctx,
   view,
   programme,
-  onOpenTab,
   onDecide,
 }: {
   ctx: Ctx;
   view: ProjectView;
   programme: Programme;
-  onOpenTab(tab: ProjectTab): void;
   onDecide(plan: PhasePlan, programme: Programme): void;
 }) {
   const { data, today } = ctx;
@@ -65,7 +60,6 @@ export function ProjectActionDrawer({
   const approvedRequests = useMemo(() => view.expenses.filter(canLogExpenses), [view.expenses]);
   const pendingRequests = useMemo(() => view.expenses.filter(isAwaiting), [view.expenses]);
   const openRaids = useMemo(() => view.raid.filter(isOpenRaid), [view.raid]);
-  const teamCount = useMemo(() => teamOf(data, project.id).length, [data, project.id]);
 
   const curPlan = programme.currentGate;
   const curGate = curPlan?.gate;
@@ -183,14 +177,6 @@ export function ProjectActionDrawer({
     ctx.apply(`Resolved “${item.name}”`, out, "member");
   };
 
-  const openPortfolio = (tab: "overview" | "spending" | "team") => {
-    ctx.go({
-      view: "portfolio",
-      ...(tab !== "overview" ? { tab } : {}),
-      filter: { project: project.id }
-    });
-  };
-
   return (
     <div className="gp-action-drawer">
       {/* Top strip: quiet borderless quick-add triggers */}
@@ -223,7 +209,7 @@ export function ProjectActionDrawer({
                 <Input
                   size="small"
                   autoFocus
-                  placeholder={quick === "raid" ? "Risk, action, issue or decision…" : quick === "spending" ? "Spending request title…" : "Expense description…"}
+                  placeholder={quick === "expense" ? "Description" : "Title"}
                   aria-label="Title"
                   value={title}
                   onChange={(_, d) => { setTitle(d.value); setErr(undefined); }}
@@ -232,7 +218,7 @@ export function ProjectActionDrawer({
                   <Input
                     size="small"
                     className="gp-num-input"
-                    placeholder={quick === "spending" ? "Whole $" : "Amount"}
+                    placeholder="Amount"
                     aria-label="Amount"
                     value={amount}
                     onChange={(_, d) => { setAmount(d.value); setErr(undefined); }}
@@ -265,7 +251,7 @@ export function ProjectActionDrawer({
                     ))}
                   </Dropdown>
                 ) : (
-                  <Input size="small" placeholder="Vendor (optional)" aria-label="Vendor" value={vendor}
+                  <Input size="small" placeholder="Vendor" aria-label="Vendor" value={vendor}
                     onChange={(_, d) => setVendor(d.value)} />
                 )}
                 <span className="gp-spacer" />
@@ -325,7 +311,7 @@ export function ProjectActionDrawer({
                 })}
               </ul>
             ) : (
-              <p className="gp-ad-empty">No requirements on this gate yet.</p>
+              <p className="gp-ad-empty">No requirements.</p>
             )}
 
             <div className="gp-ad-gateactions">
@@ -343,7 +329,7 @@ export function ProjectActionDrawer({
           <div className="gp-ad-gatehead">
             <h3 className="gp-ad-h3">All gates passed</h3>
             <p className="gp-ad-empty">
-              {project.opening ? `Ready for opening ${fmtDay(project.opening)}.` : "No open gates remaining."}
+              {project.opening ? `Opens ${fmtDay(project.opening)}.` : "Complete."}
             </p>
           </div>
         )}
@@ -357,7 +343,7 @@ export function ProjectActionDrawer({
         </div>
 
         {openRaids.length === 0 && pendingRequests.length === 0 ? (
-          <p className="gp-ad-empty">No open log items or pending spending requests.</p>
+          <p className="gp-ad-empty">No open items.</p>
         ) : (
           <ul className="gp-ad-items">
             {openRaids.map((item) => {
@@ -398,38 +384,6 @@ export function ProjectActionDrawer({
           </ul>
         )}
       </section>
-
-      {/* Section 3: Role-Aware Handoff Footer */}
-      <footer className="gp-ad-footer" aria-label="Project links">
-        {isAdmin ? (
-          <div className="gp-ad-handoff">
-            <button type="button" className="gp-ad-link" onClick={() => openPortfolio("spending")}>
-              <span>Budget {money(view.budget.committed)} / {money(view.budget.budget)}</span>
-              <ArrowUpRight16Regular aria-hidden="true" />
-            </button>
-            <button type="button" className="gp-ad-link" onClick={() => openPortfolio("team")}>
-              <span>Team {teamCount}</span>
-              <ArrowUpRight16Regular aria-hidden="true" />
-            </button>
-            <button type="button" className="gp-ad-link" onClick={() => openPortfolio("overview")}>
-              <span>Register</span>
-              <ArrowUpRight16Regular aria-hidden="true" />
-            </button>
-          </div>
-        ) : (
-          <div className="gp-ad-handoff">
-            <button type="button" className="gp-ad-link" onClick={() => onOpenTab("spending")}>
-              Spending {money(view.budget.committed)}/{money(view.budget.budget)}
-            </button>
-            <button type="button" className="gp-ad-link" onClick={() => onOpenTab("plan")}>
-              Schedule
-            </button>
-            <button type="button" className="gp-ad-link" onClick={() => onOpenTab("raid")}>
-              Log &amp; Team
-            </button>
-          </div>
-        )}
-      </footer>
     </div>
   );
 }
