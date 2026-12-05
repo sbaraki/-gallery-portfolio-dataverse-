@@ -67,7 +67,6 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
         <div className="gp-modal-head">
           <div className="gp-modal-titles">
             <DialogTitle as="h2" className="gp-modal-title">Settings</DialogTitle>
-            <div className="gp-modal-sub">Administer sites, key dates, templates, and approval email</div>
           </div>
           <div className="gp-modal-tools">
             <Tooltip content="Close" relationship="label">
@@ -177,24 +176,13 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                       );
                     })}
                   </ul>
-                ) : (
-                  <div className="gp-empty-panel">
-                    <p className="gp-empty">No templates yet.</p>
-                    <p className="gp-muted gp-small">Save a project's plan as a template from its Plan tab, then reuse it for the next exhibition.</p>
-                  </div>
-                )}
+                ) : <p className="gp-empty">No templates yet.</p>}
               </section>
             )}
 
             {tab === "email" && (
               <div className="gp-config-stack">
-                <section className="gp-panel gp-panel-flush" aria-labelledby="cfg-email-heading">
-                  <div className="gp-tabletools">
-                    <div>
-                      <h2 id="cfg-email-heading">Recipients &amp; links</h2>
-                      <p className="gp-cfg-desc">The spending intake flow reads the EO and PM addresses from <code>muse_setting</code>.</p>
-                    </div>
-                  </div>
+                <section className="gp-panel gp-panel-flush" aria-label="Email and notifications">
                   <div className="gp-cfg-rows">
                     <SpendingSettings ctx={ctx} />
                     <NotificationSettings ctx={ctx} />
