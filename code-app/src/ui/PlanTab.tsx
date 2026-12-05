@@ -4,7 +4,7 @@ import {
   Button, Checkbox, Dropdown, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Add20Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular
+  Add16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useMemo, useState } from "react";
 import { PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
@@ -105,19 +105,21 @@ export function PlanTab({ ctx, project, programme }: { ctx: Ctx; project: Projec
           <span className="gp-spacer" />
           {admin && (
             <>
-              <Menu positioning="below-end">
-                <MenuTrigger disableButtonEnhancement>
-                  <Tooltip content="Plan actions" relationship="label">
-                    <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label="Plan actions" disabled={!phases.length} />
-                  </Tooltip>
-                </MenuTrigger>
-                <MenuPopover><MenuList>
-                  <MenuItem onClick={() => setSavingTemplate(true)}>Save as template</MenuItem>
-                  <MenuItem onClick={baseline}>Set baseline</MenuItem>
-                  {based && <MenuItem onClick={unbaseline}>Remove baseline</MenuItem>}
-                </MenuList></MenuPopover>
-              </Menu>
-              <Button size="small" appearance="primary" icon={<Add20Regular />} onClick={() => setAdding(true)}>Add phase</Button>
+              {phases.length > 0 && (
+                <Menu positioning="below-end">
+                  <MenuTrigger disableButtonEnhancement>
+                    <Tooltip content="Plan actions" relationship="label">
+                      <Button size="small" appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label="Plan actions" />
+                    </Tooltip>
+                  </MenuTrigger>
+                  <MenuPopover><MenuList>
+                    <MenuItem onClick={() => setSavingTemplate(true)}>Save as template</MenuItem>
+                    <MenuItem onClick={baseline}>Set baseline</MenuItem>
+                    {based && <MenuItem onClick={unbaseline}>Remove baseline</MenuItem>}
+                  </MenuList></MenuPopover>
+                </Menu>
+              )}
+              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => setAdding(true)}>Add phase</Button>
             </>
           )}
         </div>

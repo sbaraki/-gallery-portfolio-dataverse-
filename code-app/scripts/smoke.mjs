@@ -76,7 +76,7 @@ async function main() {
     await sidebar.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the Project Drawer");
     check((await sidebar.getByRole("tab").count()) === 4, "Project Drawer shows all 4 tabs (Overview, Schedule, Spending, Log)");
-    check(await sidebar.getByRole("region", { name: "Quick add" }).isVisible(), "Project Drawer Overview shows Quick add strip");
+    check((await sidebar.getByRole("region", { name: "Quick add" }).count()) === 0, "Project Drawer Overview omits redundant Quick add strip");
     check(await sidebar.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Project Drawer Overview shows Current gate checklist");
     check(await sidebar.getByRole("region", { name: "Open items" }).isVisible(), "Project Drawer Overview shows Open items");
     await sidebar.getByRole("tab", { name: /^Schedule/ }).click();

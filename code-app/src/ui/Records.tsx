@@ -16,7 +16,7 @@ import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
 import { DiscardDialog, hasAnyDrafts, InspectorDrawer } from "./Modal.tsx";
-import { ProjectBody, ProjectTabRail, type ProjectTabCounts } from "./ProjectScreen.tsx";
+import { ProjectBody, ProjectMetaLine, ProjectTabRail, type ProjectTabCounts } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
@@ -330,6 +330,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         size="project"
         ariaLabel="Inspector"
         title={project.name}
+        subtitle={<ProjectMetaLine project={project} programme={programme} view={view} />}
         crumb={crumb}
         tabs={<ProjectTabRail tab={activeTab} counts={tabCounts} onSelect={selectTab} />}
         className="is-project"

@@ -1,30 +1,24 @@
-/** Frameless 440px Action Drawer for Roadmap projects:
- *  - Quick-add triggers (+ Log item · + Spending · + Expense) that open the data-input modals.
- *  - Section 1: Current gate checklist with 1-click check-offs.
+/** Overview tab inside the Project Drawer:
+ *  - Section 1: Current gate checklist with 1-click check-offs (or empty-schedule prompt).
  *  - Section 2: Open items (1-click resolve RAID items + pending spending requests). */
 import { Checkbox } from "@fluentui/react-components";
-import { Add16Regular } from "@fluentui/react-icons";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { tempId } from "../data/store.ts";
 import {
   BUDGET_LINE_LABEL, CriterionStatus, Priority, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  canLogExpenses, isAwaiting, isOpenRaid, isRaidAlert, nextReference,
-  saveRaid, spentOf, stageOf, STAGE_LABEL, type ProjectView
+  isAwaiting, isOpenRaid, isRaidAlert, saveRaid, stageOf, STAGE_LABEL, type ProjectView
 } from "../domain/project.ts";
 import { markRequirement, statusOf } from "../domain/requirements.ts";
 import { gateName, gateTiming, sortCriteria, type Programme } from "../domain/stageGate.ts";
 import type { RaidItem } from "../domain/types.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { myName } from "./Requirements.tsx";
 import type { ProjectTab } from "./route.ts";
-
-type ModalKind = "raid" | "spending" | "expense";
 
 export function ProjectActionDrawer({
   ctx,
@@ -42,9 +36,6 @@ export function ProjectActionDrawer({
   const who = myName(ctx) || ctx.user?.trim() || "Team member";
   const canWork = ctx.can("member", project.id);
 
-  const [modal, setModal] = useState<ModalKind>();
-
-  const approvedRequests = useMemo(() => view.expenses.filter(canLogExpenses), [view.expenses]);
   const pendingRequests = useMemo(() => view.expenses.filter(isAwaiting), [view.expenses]);
   const openRaids = useMemo(() => view.raid.filter(isOpenRaid), [view.raid]);
 
@@ -98,25 +89,6 @@ export function ProjectActionDrawer({
 
   return (
     <div className="gp-action-drawer">
-      {/* Top strip: quiet borderless quick-add triggers (open full modals) */}
-      {canWork && (
-        <section className="gp-ad-section gp-ad-quick" aria-label="Quick add">
-          <div className="gp-ad-quickbar">
-            <button type="button" className="gp-ad-qbtn" onClick={() => setModal("raid")}>
-              <Add16Regular /> Log item
-            </button>
-            <button type="button" className="gp-ad-qbtn" onClick={() => setModal("spending")}>
-              <Add16Regular /> Spending
-            </button>
-            {approvedRequests.length > 0 && (
-              <button type="button" className="gp-ad-qbtn" onClick={() => setModal("expense")}>
-                <Add16Regular /> Expense
-              </button>
-            )}
-          </div>
-        </section>
-      )}
-
       {/* Section 1: Current Gate Checklist */}
       <section className="gp-ad-section" aria-label="Current gate checklist">
         {curPlan && curGate && curAssessment ? (
@@ -124,7 +96,9 @@ export function ProjectActionDrawer({
             <div className={"gp-ad-gatehead" + (gateStopped ? " is-stopped" : "")}>
               <div className="gp-ad-gatetitle">
                 <GateMark state={curAssessment.state} readiness={curAssessment.readiness} size={15} />
-                <h3 className="gp-ad-h3">{gateName(curGate)}</h3>
+                <button type="button" className="gp-ad-gatelink" onClick={() => ctx.open({ type: "gate", id: curGate.id })}>
+                  {gateName(curGate)}
+                </button>
               </div>
               <div className="gp-ad-gatemeta">
                 <span className={gateStopped ? "gp-cell-bad" : "gp-muted"}>
@@ -264,46 +238,6 @@ export function ProjectActionDrawer({
           </ul>
         )}
       </section>
-
-      {modal === "raid" && (
-        <RaidForm
-          projectId={project.id}
-          projectName={project.name}
-          today={today}
-          users={ctx.users}
-          me={ctx.user}
-          onCancel={() => setModal(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setModal(undefined); } })}
-        />
-      )}
-      {modal === "spending" && (
-        <ExpenseForm
-          projectId={project.id}
-          today={today}
-          users={ctx.users}
-          me={ctx.user}
-          meId={ctx.me.id}
-          admin={ctx.can("admin")}
-          remaining={view.budget.remaining - view.budget.inApproval}
-          refFor={(fy) => nextReference(project, fy, data.expenses)}
-          onCancel={() => setModal(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setModal(undefined); } })}
-        />
-      )}
-      {modal === "expense" && approvedRequests[0] && (
-        <ExpenseLineForm
-          expense={approvedRequests[0]}
-          expenses={approvedRequests}
-          today={today}
-          users={ctx.users}
-          me={ctx.user}
-          committed={approvedRequests[0].amount ?? 0}
-          spent={spentOf(approvedRequests[0], data.expenseLines).spent}
-          spentFor={(req) => spentOf(req, data.expenseLines).spent}
-          onCancel={() => setModal(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setModal(undefined); } })}
-        />
-      )}
     </div>
   );
 }

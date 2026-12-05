@@ -8,18 +8,18 @@ import {
   ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
 import { tempId } from "../data/store.ts";
-import { fmtDay, fmtRange, daysBetween } from "../domain/dates.ts";
+import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
   isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
-  gateName, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance,
+  gateName, indexPortfolio, openGateConditions, planProject, scheduleVariance,
   type Programme
 } from "../domain/stageGate.ts";
-import { filterPortfolio, galleryCollisions } from "../domain/roadmap.ts";
+import { galleryCollisions } from "../domain/roadmap.ts";
 import { scrollBehavior } from "./keys.ts";
-import type { Expense, ISODay, Project, RaidItem } from "../domain/types.ts";
+import type { Expense, Project, RaidItem } from "../domain/types.ts";
 import { FindBox, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -30,31 +30,14 @@ import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { ProjectDetailsForm } from "./setupForms.tsx";
 import { ProjectActionDrawer } from "./ProjectActionDrawer.tsx";
 
-/** Ordered project list for stepping across projects inside the Project Sidebar without returning to Roadmap. */
-export function useOrderedProjects(ctx: Ctx, id: string) {
-  const orderedProjects = useMemo(() => {
-    const filtered = filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today: ctx.today }).projects;
-    const list = filtered.some((p) => p.id === id) ? filtered : ctx.data.projects;
-    let sortByOpening = true;
-    try { sortByOpening = localStorage.getItem("gp.roadmapSort") !== "timeline"; } catch { /* ignore */ }
-    const key = sortByOpening ? (p: typeof list[number]) => p.opening ?? "9999" : (p: typeof list[number]) => p.start ?? "";
-    return [...list].sort((a, b) => key(a).localeCompare(key(b)) || a.name.localeCompare(b.name));
-  }, [ctx.data, ctx.filter, ctx.me, ctx.today, id]);
-
-  const projIdx = orderedProjects.findIndex((p) => p.id === id);
-  const prevProject = projIdx > 0 ? orderedProjects[projIdx - 1] : undefined;
-  const nextProject = projIdx >= 0 && projIdx < orderedProjects.length - 1 ? orderedProjects[projIdx + 1] : undefined;
-  return { orderedProjects, projIdx, prevProject, nextProject };
-}
-
 /** Concise subtitle for the Project Sidebar header: type, schedule span, run dates, and late flag. */
-export function ProjectMetaLine({ project, programme, view, today }: {
-  project: Project; programme: Programme; view: ProjectView; today: ISODay;
+export function ProjectMetaLine({ project, programme, view }: {
+  project: Project; programme: Programme; view: ProjectView;
 }) {
   return (
     <>
       {PROJECT_TYPE_LABEL[project.type ?? ProjectType.Traveller] ?? "Project"} · {project.start || programme?.start ? fmtRange(project.start ?? programme?.start, project.end ?? programme?.end) : "No dates yet"}
-      {project.opening && !countsDown(programme.project, today) && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
+      {project.opening && <> · {project.type === ProjectType.Permanent ? `Opens ${fmtDay(project.opening)}`
         : project.closing && project.closing >= project.opening ? `Run ${fmtRange(project.opening, project.closing)}` : `Opens ${fmtDay(project.opening)}`}</>}
       {view.late && <span className="gp-rel is-overdue"> · past its end date</span>}
     </>
@@ -255,40 +238,6 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _o
       )}
       <PlanTab ctx={ctx} project={project} programme={programme} />
     </>
-  );
-}
-
-/** Whether the header's countdown shows (it then carries the opening and run dates). */
-const countsDown = (pr: Programme["project"], today: string) => !!pr.opening && (daysBetween(today, pr.opening) > 0
-  || (pr.type !== ProjectType.Permanent && !!pr.closing && daysBetween(today, pr.closing) >= 0));
-
-/** The header's countdown: days to opening as the project's headline figure, in the run's violet (the opening is the
- *  one warm note); red, with the date the work is ready, when that falls after opening. While the run is on, the days left in it. Nothing once it has closed, or with no opening set. */
-export function OpeningCountdown({ programme, today }: { programme: Programme; today: string }) {
-  const pr = programme.project;
-  if (!pr.opening) return null;
-  const permanent = pr.type === ProjectType.Permanent;
-  const toOpen = daysBetween(today, pr.opening);
-  const { days: risk } = openingGap(programme);
-  if (toOpen > 0) {
-    return (
-      <p className={"gp-countdown" + (risk > 0 ? " is-risk" : "")}>
-        <span className="gp-countdown-num">{toOpen}</span>
-        <span className="gp-countdown-label">
-          <span className="gp-sc-strong">{toOpen === 1 ? "day" : "days"} to opening</span>
-          {risk > 0 && <span className="gp-countdown-risk">{risk}d late</span>}
-        </span>
-      </p>
-    );
-  }
-  if (permanent || !pr.closing) return null;
-  const toClose = daysBetween(today, pr.closing);
-  if (toClose < 0) return null;
-  return (
-    <p className="gp-countdown is-open">
-      <span className="gp-countdown-num">{toClose}</span>
-      <span className="gp-countdown-label"><span className="gp-sc-strong">{toClose === 1 ? "day" : "days"} to close</span></span>
-    </p>
   );
 }
 

@@ -3719,30 +3719,19 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 .gp-action-drawer { display: flex; flex-direction: column; }
 .gp-ad-section { padding: 12px 0; border-bottom: 1px solid var(--gp-line-soft); }
-.gp-ad-section:first-child { padding-top: 4px; }
+.gp-ad-section:first-child { padding-top: 2px; }
 .gp-ad-section:last-child { border-bottom: 0; }
-.gp-ad-quickbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.gp-ad-qbtn {
-  display: inline-flex; align-items: center; gap: 4px;
-  border: 0; background: transparent; color: var(--gp-brand);
-  font-size: 12.5px; font-weight: 500; padding: 4px 6px; border-radius: 4px; cursor: pointer;
-}
-.gp-ad-qbtn:first-child { margin-left: -6px; }
-.gp-ad-qbtn:hover, .gp-ad-qbtn.is-active { background: var(--gp-brand-soft); color: var(--gp-brand); }
-
-.gp-ad-capture {
-  margin-top: 8px; padding: 10px; background: var(--gp-canvas);
-  border: 1px solid var(--gp-line); border-radius: 6px;
-  display: flex; flex-direction: column; gap: 8px;
-}
-.gp-ad-capture-row { display: flex; align-items: center; gap: 6px; }
-.gp-ad-capture-row > .fui-Input, .gp-ad-capture-row > .fui-Dropdown { min-width: 0; flex: 1; }
-.gp-ad-capture-row > .gp-num-input { flex: 0 0 96px; }
 
 .gp-ad-gatehead { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .gp-ad-gatehead.is-stopped { padding-left: 10px; border-left: 3px solid var(--gp-bad); }
 .gp-ad-gatetitle { display: flex; align-items: center; gap: 6px; }
 .gp-ad-h3 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--gp-text); }
+.gp-ad-gatelink {
+  all: unset; cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--gp-text);
+  border-radius: 4px; line-height: 20px;
+}
+.gp-ad-gatelink:hover { color: var(--gp-brand); text-decoration: underline; }
+.gp-ad-gatelink:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 2px; }
 .gp-ad-gatemeta { font-size: 12px; color: var(--gp-muted); }
 .gp-ad-critbar { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
 .gp-ad-critbar .gp-critbar { flex: 1; height: 4px; }
@@ -3759,7 +3748,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-ad-checkmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; font-size: 11.5px; line-height: 16px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
 .gp-ad-checkmeta .gp-req-due { font-size: 11.5px; }
 .gp-ad-checkmeta .gp-req-cat { font-size: 10.5px; line-height: 15px; padding: 0 5px; }
-.gp-ad-gateactions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 
 .gp-ad-sechead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .gp-ad-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
