@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
-import { isEmail, recordDay, recordMoment, resolveCc, requestBlock, requestHtml } from "../src/domain/approvalRecord.ts";
+import { isEmail, recordDay, recordMoment, requestBlock, requestHtml } from "../src/domain/approvalRecord.ts";
 import type { Expense, User } from "../src/domain/types.ts";
 
 const users: User[] = [
@@ -57,10 +57,7 @@ test("the email HTML: the template's red labels, the intro, typed text can't bec
   assert.ok(!html.includes("<hr"), "no record chrome in a draft");
 });
 
-test("emails: one address, and CCs resolve through the directory", () => {
+test("emails: validates single address", () => {
   assert.equal(isEmail("michael.thome@gov.ab.ca"), true);
   assert.equal(isEmail("not an address"), false);
-  const dir = [{ name: "Madeleine Finlay", email: "Madeleine.Finlay@gov.ab.ca" }, { name: "No Mail" }];
-  assert.deepEqual(resolveCc(["RAM.FIN@gov.ab.ca", " madeleine finlay ", "No Mail", "Nobody", "", "ram.fin@gov.ab.ca"], dir),
-    { emails: ["ram.fin@gov.ab.ca", "madeleine.finlay@gov.ab.ca"], unknown: ["No Mail", "Nobody"] });
 });

@@ -139,7 +139,9 @@ async function main() {
     await myWorkBtn.click();
     const myWorkPanel = page.getByRole("complementary", { name: "My work" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
-    check(await myWorkPanel.getByRole("region", { name: "Needs approval" }).isVisible(), "admin PM queue shows Needs approval section");
+    const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
+    const hasWithEo = await myWorkPanel.getByRole("region", { name: "Waiting on EO" }).isVisible();
+    check(hasTriage || hasWithEo, "PM queue shows To triage / Waiting on EO section");
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "admin PM queue shows Flagged items section");
     await myWorkPanel.getByRole("button", { name: /^Assigned to me/ }).click();
     for (const tab of ["To do", "Waiting", "Done"]) {

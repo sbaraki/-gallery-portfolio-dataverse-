@@ -90,17 +90,3 @@ export const escapeHtml = esc;
 export const paragraphHtml = para;
 
 export const isEmail = (s: string) => /^[^\s@;,]+@[^\s@;,]+\.[^\s@;,]+$/.test(s);
-
-/** Typed "Also tell" entries as addresses: typed addresses as they are, names through the directory.
- *  Names nobody can be found for come back in `unknown`, so they can be fixed before the email goes. */
-export function resolveCc(entries: string[], users: { name: string; email?: string }[]): { emails: string[]; unknown: string[] } {
-  const emails: string[] = [], unknown: string[] = [];
-  for (const raw of entries) {
-    const e = raw.trim();
-    if (!e) continue;
-    if (isEmail(e)) { emails.push(e); continue; }
-    const u = users.find((x) => x.name.toLowerCase() === e.toLowerCase());
-    if (u?.email) emails.push(u.email); else unknown.push(e);
-  }
-  return { emails: [...new Set(emails.map((x) => x.toLowerCase()))], unknown };
-}

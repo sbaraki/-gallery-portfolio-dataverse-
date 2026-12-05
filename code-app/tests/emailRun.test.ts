@@ -7,7 +7,7 @@ import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
 import { SETTING } from "../src/domain/emailApproval.ts";
 import { budgetOf } from "../src/domain/project.ts";
 import type { Expense } from "../src/domain/types.ts";
-import { approveEo, copyEoEmail, draftEoEmail, returnOf, type EoApprovalExtras } from "../src/ui/approval.ts";
+import { approveEo, attachEoApproval, copyEoEmail, draftEoEmail, returnOf, sendEoEmail, type EoApprovalExtras } from "../src/ui/approval.ts";
 import type { ApplyOptions, Ctx } from "../src/ui/ctx.ts";
 
 const waiting: Expense = {
@@ -28,18 +28,22 @@ globalThis.document = {
 } as unknown as typeof document;
 globalThis.URL = { createObjectURL: (b: Blob) => { lastBlobType = b.type; return "blob:x"; }, revokeObjectURL() {} } as unknown as typeof URL;
 
-function fakeCtx({ eo = "michael.thome@gov.ab.ca", saves = true, mailWorks = true } = {}) {
+function fakeCtx({ eo = "michael.thome@gov.ab.ca", pm = "sana.iqbal@gov.ab.ca", role = "admin" as "admin" | "member", saves = true, mailWorks = true } = {}) {
   const applied: { label: string; set: Record<string, unknown>; opts?: ApplyOptions }[] = [];
   const files = new Map<string, Uint8Array>();
   const sent: { to: string; subject: string; html: string }[] = [];
+  const settings = [
+    ...(eo ? [{ id: "s-eo", name: SETTING.eoEmail, value: eo }] : []),
+    ...(pm ? [{ id: "s-pm", name: SETTING.pmEmail, value: pm }] : [])
+  ];
   const ctx = {
-    today: "2026-11-21", user: "Sana Iqbal", me: { id: "u-si", name: "Sana Iqbal" },
+    today: "2026-11-21", role, user: "Sana Iqbal", me: { id: "u-si", name: "Sana Iqbal" },
     users: [
       { id: "u-eo", name: "Michael Thome", title: "Director of Visitor Experience", email: "michael.thome@gov.ab.ca" },
       { id: "u-kn", name: "Krystal Newcombe", email: "krystal.newcombe@gov.ab.ca" },
       { id: "u-si", name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" }
     ],
-    data: { projects: [{ id: "p1", name: "Hockey" }], settings: eo ? [{ id: "s", name: SETTING.eoEmail, value: eo }] : [] },
+    data: { projects: [{ id: "p1", name: "Hockey" }], settings },
     toasts: [] as string[],
     toast(t: string) { this.toasts.push(t); },
     apply(label: string, c: { patches: { set: Record<string, unknown> }[] }, _need: string, opts?: ApplyOptions) {
@@ -120,16 +124,31 @@ test("approve without an EO attachment: still records approval cleanly and email
   assert.ok(sent[0].html.includes("Budget reference: VE27-03"));
 });
 
-test("draft with markWithEo=false: downloads .eml without flipping status to With EO", async () => {
-  const { ctx, applied, toasts } = fakeCtx();
-  downloads.length = 0;
-  assert.equal(await draftEoEmail(ctx, waiting, "Checking copy", false), true);
-  assert.equal(downloads.length, 1);
-  assert.equal(applied.length, 0, "request stays Submitted");
-  assert.ok(toasts.some((t) => t.includes("status kept as Submitted")));
+test("sendEoEmail: sends directly from PM's Outlook and marks With EO; blocks non-PMs", async () => {
+  const { ctx, applied, sent, toasts } = fakeCtx();
+  assert.equal(await sendEoEmail(ctx, waiting, "Vetted."), true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, "michael.thome@gov.ab.ca");
+  assert.match(sent[0].subject, /^FOR APPROVAL - Hockey - Smudging Honorarium \[EXP-3F2A9C1B\]$/);
+  assert.equal(applied[0].set.status, ExpenseStatus.InReview);
+  assert.ok(toasts.some((t) => t.includes("Sent to Michael Thome")));
+
+  const nonPm = fakeCtx({ pm: "someone.else@gov.ab.ca" });
+  assert.equal(await sendEoEmail(nonPm.ctx, waiting), false);
+  assert.equal(nonPm.sent.length, 0);
+  assert.equal(nonPm.applied.length, 0);
 });
 
-test("copyEoEmail: copies formatted To/Subject/body to clipboard and respects markWithEo", async () => {
+test("attachEoApproval: attaches EO email on an already-approved request", async () => {
+  const { ctx, applied, files } = fakeCtx();
+  const approved: Expense = { ...waiting, status: ExpenseStatus.Approved };
+  assert.equal(await attachEoApproval(ctx, approved, eoApproval("Late approval.pdf") as unknown as File), true);
+  assert.equal(files.size, 1);
+  assert.equal(applied[0].set.approvalFileName, "Late approval.pdf");
+  assert.equal(applied[0].opts?.unchecked, true);
+});
+
+test("copyEoEmail: copies formatted email to clipboard and marks With EO", async () => {
   const { ctx, applied, toasts } = fakeCtx();
   let copied = "";
   const prevNav = globalThis.navigator;
@@ -138,7 +157,7 @@ test("copyEoEmail: copies formatted To/Subject/body to clipboard and respects ma
     value: { clipboard: { writeText: async (s: string) => { copied = s; } } }
   });
   try {
-    assert.equal(await copyEoEmail(ctx, waiting, "Vetted.", true), true);
+    assert.equal(await copyEoEmail(ctx, waiting, "Vetted."), true);
     assert.match(copied, /^To: michael\.thome@gov\.ab\.ca\nSubject: FOR APPROVAL - Hockey - Smudging Honorarium \[EXP-3F2A9C1B\]/);
     assert.equal(applied.length, 1);
     assert.equal(applied[0].set.status, ExpenseStatus.InReview);

@@ -103,6 +103,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               users={ctx.users}
               me={ctx.user}
               meId={ctx.me.id}
+              admin={ctx.can("admin")}
               inline
               remaining={reqProjectView.budget.remaining - reqProjectView.budget.inApproval}
               refFor={(fy) => nextReference(parentProject!, fy, data.expenses)}

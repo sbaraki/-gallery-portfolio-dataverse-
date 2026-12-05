@@ -119,11 +119,11 @@ zone: it composes the email, and the PM reviews it and sends it themselves from 
 
 | Step | Who | What happens | Status |
 |---|---|---|---|
-| 1. Submit | Team member | Raises the request in the app (the new-intake form: title, total cost, payment method, source of funds, rationale, owner, category, vendor, fiscal year). The intake-notice flow emails the PM the moment it lands. | Submitted |
-| 2. Vet and draft | PM (admin) | Checks the request against the project's budget, then **Draft EO email**. The app downloads the "FOR APPROVAL" draft — an `.eml` that opens in Outlook, addressed to the EO, the request in the template's words, the PM's note signed with their name, the reference in the subject `[HOCKEY-FY26-27-004]` — and the PM reviews it and sends it. | With EO |
+| 1. Submit | Team member | Raises the request in the app (title, total cost, payment method, source of funds, rationale, owner, category, vendor, fiscal year). The intake-notice flow emails the PM on new submissions and resubmissions (quiet when the PM submits themselves). | Submitted |
+| 2. Triage & send | PM only (`spending.pmEmail`) | Reviews in **PM queue → To triage**, then **Send to EO**. Sends the formatted "FOR APPROVAL" email directly from the PM's Outlook (with `Protected A` label and `[HOCKEY-FY26-27-004]` reference), or copies/downloads `.eml` as a fallback. | With EO |
 | 3. Approve | EO | Replies in Outlook, as today. The reply lands in the PM's mailbox; the app listens to nothing. | With EO |
-| 4. Record | PM | When the approval arrives, **Approve**: the PM attaches the EO's emailed approval (PDF or the email itself) and it is kept on the request as the record. Budget reference and note optional. The requester is emailed the decision. | Approved |
-| Return | PM | Any waiting request can be **Returned** with a note; the requester is emailed and can edit and resubmit. | Returned |
+| 4. Record | PM only | When the approval arrives, **Approve** (optional approval date, budget ref, note, and EO email attachment — attachable now or later). The requester is emailed the decision. | Approved |
+| Return | PM only | Any waiting request can be **Returned** with a note; the requester is emailed and can edit and resubmit. | Returned |
 
 **What is recorded.** Approver = the EO (name from the directory), approved on = when the PM recorded it, recorded by =
 the PM, the budget reference, the note, and the attached EO approval (`muse_eoapproval`, its name in

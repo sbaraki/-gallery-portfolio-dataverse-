@@ -54,7 +54,7 @@ test("budget: committed, in approval, remaining and health", () => {
 test("approval route: one admin decision per request, and approving logs it", () => {
   const small: Expense = { id: "s", name: "Small", projectId: "p", amount: 3150, status: ExpenseStatus.Submitted, step: 1 };
   const big: Expense = { id: "b", name: "Big", projectId: "p", amount: 7400, status: ExpenseStatus.InReview, step: 2 };
-  assert.deepEqual(approvalActions(small).map((a) => a.label), ["Draft EO email", "Approve", "Return"], "new intake drafts the EO email first, and can be approved on the spot");
+  assert.deepEqual(approvalActions(small).map((a) => a.label), ["Send to EO", "Approve", "Return"], "new intake sends to the EO first, and can be approved on the spot");
   assert.deepEqual(approvalActions(big).map((a) => a.label), ["Approve", "Return"], "a request left In review from an earlier flow is still just awaiting a decision");
   assert.equal(stageOf(big), "witheo", "In review is With EO");
   assert.deepEqual(approvalActions({ ...big, status: ExpenseStatus.Returned, step: 0 }).map((a) => a.key), ["resubmit"]);
@@ -103,6 +103,10 @@ test("expense requests: the approval template's fields, approved requests locked
   // Once a request has template fields, they stay required.
   const tmpl: Expense = { ...returned, paymentMethod: PaymentMethod.PCard, sourceOfFunds: "1", budgetLine: 100000000 };
   assert.equal(saveExpense(tmpl, "p", { name: "Old request", amount: 5000, assignee: "Avery Chen" }, id).ok, false);
+  // With EO requests: members can't edit, but admin/PM can edit in-place without pulling back.
+  const withEo: Expense = { ...tmpl, status: ExpenseStatus.InReview, step: 1 };
+  assert.equal(saveExpense(withEo, "p", { ...full, name: "Edited" }, id).ok, false, "members cannot edit a With EO request");
+  assert.equal(saveExpense(withEo, "p", { ...full, name: "Edited" }, id, true).ok, true, "admin/PM can edit a With EO request directly");
 });
 
 test("IO numbers: the prefix is optional when typed", () => {
@@ -133,9 +137,9 @@ test("source of funds: added after approval, changed, cleared", () => {
 
 test("approval stamp: approver, moment, and only the extras given", () => {
   const stamp = approvalStamp({ today: TODAY, by: "Michael Thome", byId: "u-eo", at: "2026-11-18T20:46:00.000Z",
-    budgetReference: " VE27-03 (Feature - Hockey) ", note: "", cc: ["RAM FIN", " Madeleine Finlay", "RAM FIN", ""] });
+    budgetReference: " VE27-03 (Feature - Hockey) ", note: "" });
   assert.deepEqual(stamp, { decisionDate: TODAY, decisionBy: "Michael Thome", approvedById: "u-eo", approvedOn: "2026-11-18T20:46:00.000Z",
-    budgetReference: "VE27-03 (Feature - Hockey)", approvalCc: "RAM FIN; Madeleine Finlay" });
+    budgetReference: "VE27-03 (Feature - Hockey)" });
 });
 
 test("expenses against a request: only approved ones accept lines; detail and owner are on record", () => {

@@ -4,11 +4,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
 import {
-  decisionNotice, draftName, edmontonDay, eoChoices, emlOf, forApprovalEmail, isStale, markDrafted, recallDraft, recordEoApproval,
-  requestRef, returnRequest, saveSetting, SETTING, settingOf, waitingDays
+  attachApprovalFile, decisionNotice, draftName, edmontonDay, eoChoices, emlOf, forApprovalEmail, isSpendingPm, isStale,
+  markDrafted, recallDraft, recordEoApproval, requestRef, returnRequest, saveSetting, SETTING, settingOf, waitingDays
 } from "../src/domain/emailApproval.ts";
 import { approvalActions, budgetOf, spendCounts, spendRows, stageOf } from "../src/domain/project.ts";
-import type { Expense } from "../src/domain/types.ts";
+import type { Expense, User } from "../src/domain/types.ts";
 
 const EO = { id: "u-eo", name: "Michael Thome", title: "Director of Visitor Experience", email: "michael.thome@gov.ab.ca" };
 const users = [EO, { id: "u-kn", name: "Krystal Newcombe", email: "krystal.newcombe@gov.ab.ca" }, { id: "u-si", name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" }];
@@ -114,17 +114,45 @@ test("draftName: plain characters, the reference in the name", () => {
   assert.equal(draftName({ ...sent, name: "Café – crates" }, "Hockey"), "FOR APPROVAL - Hockey - Caf- - crates [HOCKEY-FY26-27-004].eml");
 });
 
-test("markDrafted: With EO, stamped, the reference stored; a stored reference stays", () => {
+test("markDrafted: With EO, stamped, the reference stored; follow-up refreshes sentToEoAt", () => {
   const out = markDrafted(req, "2026-11-18T16:00:00Z");
   assert.deepEqual(out.patches[0].set, { status: ExpenseStatus.InReview, step: 1, sentToEoAt: "2026-11-18T16:00:00Z", reference: "EXP-3F2A9C1B" });
   assert.equal(out.patches[0].prev.status, ExpenseStatus.Submitted);
   const again = markDrafted(sent, "2026-11-25T16:00:00Z");
-  assert.equal(again.patches.length, 0, "already With EO: the draft is in hand, nothing to change");
-  assert.equal(markDrafted({ ...req, status: ExpenseStatus.Approved }, "x").patches.length, 0, "only new intake drafts");
+  assert.equal(again.patches.length, 1, "follow-up refreshes sentToEoAt while keeping the reference");
+  assert.equal(again.patches[0].set.sentToEoAt, "2026-11-25T16:00:00Z");
+  assert.equal(again.patches[0].set.reference, undefined);
+  assert.equal(markDrafted({ ...req, status: ExpenseStatus.Approved }, "x").patches.length, 0, "approved requests never re-draft");
   const pulled = recallDraft(sent);
   assert.ok(pulled.ok);
   assert.deepEqual(pulled.patches[0].set, { status: ExpenseStatus.Submitted, step: 1, sentToEoAt: undefined }, "pulling back clears sentToEoAt and returns to Submitted");
   assert.equal(recallDraft(req).ok, false, "only With EO requests can be pulled back");
+});
+
+test("isSpendingPm: only the designated PM (admin matching spending.pmEmail) sees PM queue & EO actions", () => {
+  const pmSettings = [{ id: "s1", name: SETTING.pmEmail, value: "sana.iqbal@gov.ab.ca" }];
+  const dir: User[] = [
+    { id: "u-pm", name: "Sana Iqbal", email: "sana.iqbal@gov.ab.ca" },
+    { id: "u-other", name: "Other Admin", email: "other.admin@gov.ab.ca" },
+    { id: "u-mem", name: "Team Member", email: "member@gov.ab.ca" }
+  ];
+  assert.equal(isSpendingPm("admin", pmSettings, { id: "u-pm", name: "Sana Iqbal" }, dir), true);
+  assert.equal(isSpendingPm("member", pmSettings, { id: "u-pm", name: "Sana Iqbal" }, dir), false, "members never have PM access");
+  assert.equal(isSpendingPm("admin", pmSettings, { id: "u-other", name: "Other Admin" }, dir), false, "other admins don't see PM queue when pmEmail is set");
+  assert.equal(isSpendingPm("admin", [], { id: "u-other", name: "Other Admin" }, dir), true, "before pmEmail is configured, admin isn't locked out");
+});
+
+test("attachApprovalFile and backdated approvalDate", () => {
+  const backdated = recordEoApproval(sent, budgetOf(10000, []), {
+    eo: users[0], recordedBy: "Sana Iqbal", now: "2026-11-23T15:00:00Z", approvedDate: "2026-11-20"
+  });
+  assert.ok(backdated.ok);
+  assert.equal(backdated.patches[0].set.decisionDate, "2026-11-20");
+  const approved: Expense = { ...sent, status: ExpenseStatus.Approved };
+  const attached = attachApprovalFile(approved, "EO reply.pdf");
+  assert.ok(attached.ok);
+  assert.equal(attached.patches[0].set.approvalFileName, "EO reply.pdf");
+  assert.equal(attachApprovalFile(sent, "EO reply.pdf").ok, false, "cannot attach before approval");
 });
 
 test("waiting: days since the send in Edmonton; 5 or more is stale; unsent isn't waiting", () => {

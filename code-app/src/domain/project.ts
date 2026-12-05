@@ -157,15 +157,15 @@ export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "draf
 
 const RETURN: ApprovalAction = { key: "return", label: "Return", set: { status: ExpenseStatus.Returned, step: 0 } };
 
-/** What an approver can do with a request, and the change each makes. Every decision is an admin's (the PM).
- *  Submitted (new intake) → Draft EO email, which downloads the standard "FOR APPROVAL" draft for the PM to send
- *  (domain/emailApproval.ts). With EO → Approve, once the EO's emailed approval arrives; the PM attaches it.
- *  Either way a waiting request can be returned to its requester. A returned request can be reopened (it goes back
- *  to Submitted). A request still Submitted can also be approved, for an EO who approved on the spot. */
+/** What the PM can do with a request, and the change each makes.
+ *  Submitted (new intake) → Send to EO (sends or drafts the standard "FOR APPROVAL" email; domain/emailApproval.ts).
+ *  With EO → Approve, once the EO's emailed approval arrives (optionally attaching it).
+ *  Either way a waiting request can be returned to its requester. A returned request can be reopened (back to
+ *  Submitted). A Submitted request can also be approved directly when the EO already approved out-of-band. */
 export function approvalActions(e: Expense): ApprovalAction[] {
   const stage = stageOf(e);
   if (stage === "submitted") return [
-    { key: "draft", label: "Draft EO email", set: { status: ExpenseStatus.InReview, step: 1 } },
+    { key: "draft", label: "Send to EO", set: { status: ExpenseStatus.InReview, step: 1 } },
     { key: "approve", label: "Approve", set: { status: ExpenseStatus.Approved, step: 2 } },
     RETURN
   ];
@@ -177,25 +177,21 @@ export function approvalActions(e: Expense): ApprovalAction[] {
   return [];
 }
 
-/** Who decided and when; an approval may also carry the EO's budget reference, a note and extra CCs. */
+/** Who decided and when; an approval may also carry the EO's budget reference and a note. */
 export interface DecisionLog {
   today: ISODay; by: string;
   /** The approver's directory id and the moment of approval (ISO date-time). */
   byId?: string; at?: string;
   budgetReference?: string; note?: string;
-  /** Extra recipients, as the approver chose them ("RAM FIN; Madeleine Finlay"). */
-  cc?: string[];
 }
 
 /** The approval stamp a decision log puts on a request. Empty extras are left off. */
 export function approvalStamp(log: DecisionLog): Partial<Expense> {
-  const cc = (log.cc ?? []).map((c) => c.trim()).filter(Boolean);
   const out: Partial<Expense> = { decisionDate: log.today, decisionBy: log.by };
   if (log.byId) out.approvedById = log.byId;
   if (log.at) out.approvedOn = log.at;
   if (log.budgetReference?.trim()) out.budgetReference = log.budgetReference.trim();
   if (log.note?.trim()) out.decisionNote = log.note.trim();
-  if (cc.length) out.approvalCc = [...new Set(cc)].join("; ");
   return out;
 }
 
@@ -309,8 +305,9 @@ export function setSourceOfFunds(e: Expense, value: string | undefined): Outcome
 }
 
 /** Create a request (Submitted, step 1) or edit one that isn't approved. A new request needs every template field;
- *  an older one raised before the template can still be edited without them. */
-export function saveExpense(existing: Expense | undefined, projectId: string, input: ExpenseInput, newId: () => string): Outcome {
+ *  an older one raised before the template can still be edited without them. Admins/PM can also edit a With EO
+ *  request directly; members cannot once it's with the EO. */
+export function saveExpense(existing: Expense | undefined, projectId: string, input: ExpenseInput, newId: () => string, admin = false): Outcome {
   if (!input.name.trim()) return { ok: false, reason: "Give the request a title." };
   if (!(input.amount > 0)) return { ok: false, reason: "Enter a total cost above zero." };
   if (!Number.isInteger(input.amount)) return { ok: false, reason: "Enter whole dollars." };
@@ -321,7 +318,7 @@ export function saveExpense(existing: Expense | undefined, projectId: string, in
   if (!existing && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
   if (input.fiscalYear !== undefined && !isFiscalYear(input.fiscalYear)) return { ok: false, reason: "Choose the fiscal year." };
   if (existing && existing.status === ExpenseStatus.Approved) return { ok: false, reason: "Approved requests can't change. Raise a new one." };
-  if (existing && isAwaiting(existing) && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "It's with the EO. Return it to edit." };
+  if (existing && !admin && existing.status === ExpenseStatus.InReview) return { ok: false, reason: "It's with the EO and can't be edited." };
   const fields = {
     name: input.name.trim(), amount: input.amount, paymentMethod: input.paymentMethod, sourceOfFunds: cleanIo(input.sourceOfFunds),
     justification: input.justification?.trim() || undefined, assignee: input.assignee.trim(), ownerId: input.ownerId || undefined,

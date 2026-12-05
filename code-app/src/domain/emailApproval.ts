@@ -5,6 +5,7 @@
  *  When the approval arrives, the PM approves the request in the app and optionally attaches the EO's email
  *  (PDF, .eml, or .msg). The requester is emailed the decision (approve or return) as the signed-in PM.
  *  Pure, unit-tested (tests/emailApproval.test.ts). */
+import type { Me, Role } from "./access.ts";
 import { ExpenseStatus } from "./choices.ts";
 import {
   CLASSIFICATION, escapeHtml as esc, isEmail, paragraphHtml as para,
@@ -27,6 +28,17 @@ export const SETTING = {
 } as const;
 
 export const settingOf = (settings: Setting[], key: string) => settings.find((s) => s.name === key)?.value?.trim() || undefined;
+
+/** Only the designated PM (and always an Admin) sees the PM triage queue and can send EO emails or record EO
+ *  decisions. Members never see it; if another Admin is ever added, spending.pmEmail keeps EO triage to the one PM. */
+export function isSpendingPm(role: Role, settings: Setting[], me: Me, users: User[]): boolean {
+  if (role !== "admin") return false;
+  const pmEmail = settingOf(settings, SETTING.pmEmail);
+  if (!pmEmail || !users.length) return true;
+  const mine = (me.id ? users.find((u) => u.id === me.id) : undefined)
+    ?? (me.name ? users.find((u) => u.name.trim().toLowerCase() === me.name!.trim().toLowerCase()) : undefined);
+  return !!mine?.email && mine.email.trim().toLowerCase() === pmEmail.toLowerCase();
+}
 
 /** Set, change or clear a setting. An email setting must be one address; the app's address must be https. */
 export function saveSetting(settings: Setting[], key: string, value: string, newId: () => string): Outcome {
@@ -143,15 +155,16 @@ export function draftName(e: Expense, project: string): string {
     .replace(/[\\/:*?"<>|]+/g, "-").replace(/[^\x20-\x7E]+/g, "-").replace(/\s+/g, " ").trim() + ".eml";
 }
 
-/** Drafted (and sent by the PM): the request is With EO from this moment, and the reference the email carried is
- *  stored (older requests had none), so the triage list says what went out and when. */
+/** Sent (or drafted) to the EO: the request is With EO from this moment, and the reference the email carried is
+ *  stored (older requests had none). Also works when following up on a request already With EO (refreshes sentToEoAt). */
 export function markDrafted(e: Expense, at: string): Changes {
-  const draft = approvalActions(e).find((a) => a.key === "draft");
-  if (!draft) return { ok: true, patches: [], creates: [], summary: [] };
-  const set: Partial<Expense> = { ...draft.set, sentToEoAt: at };
+  if (e.status !== ExpenseStatus.Submitted && e.status !== ExpenseStatus.InReview) {
+    return { ok: true, patches: [], creates: [], summary: [] };
+  }
+  const set: Partial<Expense> = { status: ExpenseStatus.InReview, step: 1, sentToEoAt: at };
   const prev: Partial<Expense> = { status: e.status, step: e.step, sentToEoAt: e.sentToEoAt };
   if (!e.reference?.trim()) { set.reference = requestRef(e); prev.reference = e.reference; }
-  return { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [`${e.name}: EO approval email drafted.`] };
+  return { ok: true, patches: [{ collection: "expenses", id: e.id, set, prev }], creates: [], summary: [`${e.name}: sent to EO.`] };
 }
 
 /** Pull a With EO request back to PM triage (Submitted) without returning it to the requester or emailing them —
@@ -180,6 +193,8 @@ export interface EoDecision {
   recordedBy: string;
   /** This moment: the approval's time. */
   now: string;
+  /** Optional explicit approval date (YYYY-MM-DD) when the EO replied earlier; defaults to today in Edmonton. */
+  approvedDate?: ISODay;
   /** The EO's approval (their emailed PDF), saved on the request. */
   approvalFileName?: string;
   budgetReference?: string; note?: string;
@@ -192,13 +207,13 @@ export function edmontonDay(iso: string): ISODay {
   return d.toLocaleDateString("en-CA", { timeZone: "America/Edmonton", year: "numeric", month: "2-digit", day: "2-digit" });
 }
 
-/** Record the EO's approval: the approver is the EO, the moment is now (their email says when it arrived), and the
- *  approval they sent is saved on the request as the record. Who recorded it is kept. */
+/** Record the EO's approval: the approver is the EO, the date defaults to today (or the EO's reply date), and any
+ *  attached approval email is saved on the request as the record. Who recorded it is kept for audit. */
 export function recordEoApproval(e: Expense, budget: Budget, d: EoDecision): Outcome {
   const action = approvalActions(e).find((a) => a.key === "approve");
-  if (!action) return { ok: false, reason: "Only a request that's with the EO can be recorded as approved." };
+  if (!action) return { ok: false, reason: "Only a waiting request can be recorded as approved." };
   const out = applyApproval(e, { ...action, key: "approve" }, budget, {
-    today: edmontonDay(d.now), by: d.eo?.name ?? "EO", byId: d.eo?.id, at: d.now,
+    today: d.approvedDate?.trim() || edmontonDay(d.now), by: d.eo?.name ?? "EO", byId: d.eo?.id, at: d.now,
     budgetReference: d.budgetReference, note: d.note
   });
   if (!out.ok) return out;
@@ -208,10 +223,23 @@ export function recordEoApproval(e: Expense, budget: Budget, d: EoDecision): Out
   return out;
 }
 
+/** Attach or replace the EO's approval email on an already-approved request. */
+export function attachApprovalFile(e: Expense, fileName: string): Outcome {
+  if (e.status !== ExpenseStatus.Approved) return { ok: false, reason: "Approve the request before attaching the EO's email." };
+  const clean = fileName.trim();
+  if (!clean) return { ok: false, reason: "Choose a file to attach." };
+  return {
+    ok: true,
+    patches: [{ collection: "expenses", id: e.id, set: { approvalFileName: clean }, prev: { approvalFileName: e.approvalFileName } }],
+    creates: [],
+    summary: [`${e.name}: EO approval attached.`]
+  };
+}
+
 /** Return a request to its requester, with the reason why. The requester is emailed the decision. */
 export function returnRequest(e: Expense, budget: Budget, d: { by: string; at: string; note?: string }): Outcome {
   const action = approvalActions(e).find((a) => a.key === "return");
-  if (!action) return { ok: false, reason: "Only a request awaiting the EO can be returned." };
+  if (!action) return { ok: false, reason: "Only a waiting request can be returned." };
   const out = applyApproval(e, action, budget);
   if (!out.ok) return out;
   const p = out.patches[0];

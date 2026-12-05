@@ -44,7 +44,7 @@
       "triggers": {
         "When_a_request_is_raised": {
           "type": "OpenApiConnectionWebhook",
-          "description": "A new spending request (muse_expense) with status Submitted (100000000). The moment a team member submits, the PM hears of it.",
+          "description": "A new or resubmitted spending request (muse_expense) with status Submitted (100000000). The moment a team member submits or resubmits, the PM hears of it.",
           "inputs": {
             "host": {
               "connectionName": "shared_commondataserviceforapps",
@@ -52,7 +52,7 @@
               "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
             },
             "parameters": {
-              "subscriptionRequest/message": 1,
+              "subscriptionRequest/message": 4,
               "subscriptionRequest/entityname": "muse_expense",
               "subscriptionRequest/scope": 4,
               "subscriptionRequest/filteringattributes": "muse_expensestatus",
@@ -127,19 +127,53 @@
             ]
           }
         },
+        "Get_the_submitter": {
+          "type": "OpenApiConnection",
+          "description": "Who submitted or updated the request, so the PM isn't emailed on their own entries.",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "GetItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "systemusers",
+              "recordId": "@triggerOutputs()?['body/_modifiedby_value']",
+              "$select": "internalemailaddress"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runAfter": {
+            "Get_the_project": [
+              "Succeeded"
+            ]
+          }
+        },
         "PM_address_set": {
           "type": "If",
-          "description": "No PM address: nothing to send, stop quietly (the request is in the queue either way).",
+          "description": "Stop quietly if no PM address is configured or if the PM submitted this request themselves.",
           "expression": {
-            "greater": [
-              "@length(outputs('Get_the_PM_address')?['body/value'])",
-              0
+            "and": [
+              {
+                "greater": [
+                  "@length(outputs('Get_the_PM_address')?['body/value'])",
+                  0
+                ]
+              },
+              {
+                "not": {
+                  "equals": [
+                    "@toLower(coalesce(outputs('Get_the_submitter')?['body/internalemailaddress'], ''))",
+                    "@toLower(coalesce(first(outputs('Get_the_PM_address')?['body/value'])?['muse_value'], ''))"
+                  ]
+                }
+              }
             ]
           },
           "actions": {
             "Send_the_notice": {
               "type": "OpenApiConnection",
-              "description": "One email per new request, as the flow's connection owner: what was asked, for how much, and the button that opens it.",
+              "description": "One email per new or resubmitted request, as the flow's connection owner.",
               "inputs": {
                 "host": {
                   "connectionName": "shared_office365",
@@ -148,8 +182,8 @@
                 },
                 "parameters": {
                   "emailMessage/To": "@first(outputs('Get_the_PM_address')?['body/value'])?['muse_value']",
-                  "emailMessage/Subject": "@{if(equals(toUpper(parameters('Approval mail tag (muse_ApprovalMailTag)')), 'DEV'), '[DEV] ', '')}New spending request - @{outputs('Get_the_project')?['body/muse_name']} - @{triggerOutputs()?['body/muse_name']}",
-                  "emailMessage/Body": "<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:11pt;color:#201F1E\">\n<p>A new spending request is waiting for you.</p>\n<p><b>@{triggerOutputs()?['body/muse_name']}</b> — @{triggerOutputs()?['body/muse_amount']} for @{outputs('Get_the_project')?['body/muse_name']}@{if(triggerOutputs()?['body/muse_assignee'], concat(' · owner ', triggerOutputs()?['body/muse_assignee']), '')}.</p>\n@{if(first(outputs('Get_the_app_address')?['body/value'])?['muse_value'], concat('<p><a href=\"', first(outputs('Get_the_app_address')?['body/value'])?['muse_value'], '?work=1&project=', triggerOutputs()?['body/_muse_projectid_value'], '&tab=spending&item=', triggerOutputs()?['body/muse_expenseid'], '#/?work=1&project=', triggerOutputs()?['body/_muse_projectid_value'], '&tab=spending&item=', triggerOutputs()?['body/muse_expenseid'], '\">Open in Exhibitions Roadmap</a></p>'), '')}\n<p>Vet it against the budget, draft the EO email, and send it from Outlook.</p>\n</div>",
+                  "emailMessage/Subject": "@{if(equals(toUpper(parameters('Approval mail tag (muse_ApprovalMailTag)')), 'DEV'), '[DEV] ', '')}Spending request - @{outputs('Get_the_project')?['body/muse_name']} - @{triggerOutputs()?['body/muse_name']}",
+                  "emailMessage/Body": "<div style=\"font-family:Segoe UI,Arial,sans-serif;font-size:11pt;color:#201F1E\">\n<p>A spending request is ready for triage.</p>\n<p><b>@{triggerOutputs()?['body/muse_name']}</b> — $@{formatNumber(coalesce(triggerOutputs()?['body/muse_amount'], 0), '#,##0')} for @{outputs('Get_the_project')?['body/muse_name']}@{if(triggerOutputs()?['body/muse_assignee'], concat(' · owner ', triggerOutputs()?['body/muse_assignee']), '')}.</p>\n@{if(triggerOutputs()?['body/muse_justification'], concat('<p>', triggerOutputs()?['body/muse_justification'], '</p>'), '')}\n@{if(first(outputs('Get_the_app_address')?['body/value'])?['muse_value'], concat('<p><a href=\"', first(outputs('Get_the_app_address')?['body/value'])?['muse_value'], '?work=1&project=', triggerOutputs()?['body/_muse_projectid_value'], '&tab=spending&item=', triggerOutputs()?['body/muse_expenseid'], '#/?work=1&project=', triggerOutputs()?['body/_muse_projectid_value'], '&tab=spending&item=', triggerOutputs()?['body/muse_expenseid'], '\">Open in Exhibitions Roadmap</a></p>'), '')}\n</div>",
                   "emailMessage/Importance": "Normal"
                 },
                 "authentication": "@parameters('$authentication')"
@@ -158,7 +192,7 @@
             }
           },
           "runAfter": {
-            "Get_the_project": [
+            "Get_the_submitter": [
               "Succeeded"
             ]
           }

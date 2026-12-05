@@ -1,9 +1,9 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
-  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
   Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
-import { ArrowDownload16Regular, Copy16Regular } from "@fluentui/react-icons";
+import { ArrowDownload16Regular, Copy16Regular, Send16Regular } from "@fluentui/react-icons";
 import { useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
@@ -119,10 +119,10 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
 
 /** A spending request grouped as the core ask first (Title, Total cost, Rationale), followed by Finance details
  *  (Payment method, Source of funds, Owner, Category, Vendor, Fiscal year). */
-export function ExpenseForm({ expense, projectId, projects, today, remaining, remainingFor, users, me, meId, refFor, onCancel, onSave, inline }: {
+export function ExpenseForm({ expense, projectId, projects, today, remaining, remainingFor, users, me, meId, admin, refFor, onCancel, onSave, inline }: {
   expense?: Expense; projectId: string; projects?: Project[]; today: ISODay; remaining: number;
   remainingFor?(projectId: string): number;
-  users: User[]; me?: string; meId?: string;
+  users: User[]; me?: string; meId?: string; admin?: boolean;
   /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
   refFor?(fiscalYear: number, projectId?: string): string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; inline?: boolean;
@@ -154,7 +154,7 @@ export function ExpenseForm({ expense, projectId, projects, today, remaining, re
   const out = useMemo(() => saveExpense(expense, targetProjectId, {
     name, amount: n, paymentMethod: method, sourceOfFunds: io, justification: why, assignee: owner, ownerId, budgetLine: line, vendor, date,
     fiscalYear: fy, requestedById: meId, reference: expense ? undefined : refFor?.(fy, targetProjectId)
-  }, () => tempId("exp")), [expense, targetProjectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId, refFor]);
+  }, () => tempId("exp"), admin), [expense, targetProjectId, name, n, method, io, why, owner, ownerId, line, vendor, date, fy, meId, refFor, admin]);
   const projRemaining = remainingFor && targetProjectId ? remainingFor(targetProjectId) : remaining;
   const over = n > 0 && n > projRemaining;
   // A retired category stays visible on the request that already has it; new picks come from the current list.
@@ -243,33 +243,33 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
 
 /* --------------------------------- the emailed route: draft the email, record the decision */
 
-/** The EO approval email draft: copy to clipboard (works reliably in New Outlook & Outlook Web) or download
- *  an .eml draft addressed to the EO, with an optional PM note. The app never sends: the PM does, from Outlook. */
-export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, from, subject, impact, over, ready = true, onCancel, onDraft, onCopy }: {
-  expense: Expense; eo: string; eoMissing?: boolean; onOpenSettings?(): void; from: string; subject: string; impact: string; over: boolean;
-  /** The draft generates a beat later (the environment's DEV flag rides in its subject): until it lands,
-   *  the preview stays covered by a quiet pending state and the actions wait. */
+/** Send the standard "FOR APPROVAL" email to the EO from your Outlook mailbox, or copy/download an .eml draft.
+ *  Always marks the request With EO (or updates the sent time on a follow-up). */
+export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, subject, impact, over, ready = true, onCancel, onSend, onCopy, onDraft }: {
+  expense: Expense; eo: string; eoMissing?: boolean; onOpenSettings?(): void; subject: string; impact: string; over: boolean;
   ready?: boolean;
-  onCancel(): void; onDraft(note: string, markWithEo: boolean): Promise<boolean>; onCopy?(note: string, markWithEo: boolean): Promise<boolean>;
+  onCancel(): void;
+  onSend?(note: string): Promise<boolean>;
+  onCopy?(note: string): Promise<boolean>;
+  onDraft(note: string): Promise<boolean>;
 }) {
   const [note, setNote] = useState("");
   const alreadyWithEo = stageOf(expense) === "witheo";
-  const [markWithEo, setMarkWithEo] = useState(true);
-  const [busy, setBusy] = useState<"copy" | "draft" | false>(false);
+  const [busy, setBusy] = useState<"send" | "copy" | "draft" | false>(false);
   useReturnFocus();
-  const markFlag = alreadyWithEo ? false : markWithEo;
-  const run = async (kind: "copy" | "draft") => {
+  const primary: "send" | "copy" | "draft" = onSend ? "send" : onCopy ? "copy" : "draft";
+  const run = async (kind: "send" | "copy" | "draft") => {
     if (eoMissing || !ready || busy) return;
     setBusy(kind);
-    const fn = kind === "copy" && onCopy ? onCopy : onDraft;
-    if (!(await fn(note, markFlag))) setBusy(false);
+    const fn = kind === "send" && onSend ? onSend : kind === "copy" && onCopy ? onCopy : onDraft;
+    if (!(await fn(note))) setBusy(false);
   };
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
       <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); void run(onCopy ? "copy" : "draft"); }}>
+        <form onSubmit={(e) => { e.preventDefault(); void run(primary); }}>
           <DialogBody>
-            <DialogTitle>Draft the EO email for {expense.name}?</DialogTitle>
+            <DialogTitle>{alreadyWithEo ? `Follow up with EO — ${expense.name}` : `Send to EO — ${expense.name}`}</DialogTitle>
             <DialogContent className="gp-dialog-body">
               <p className="gp-dialog-sub">
                 {money(expense.amount ?? 0, true)}{expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
@@ -278,41 +278,47 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
               {eoMissing ? (
                 <MessageBar intent="warning">
                   <MessageBarBody>
-                    Set the expenditure officer's (EO) email address in Settings before drafting.{" "}
+                    Set the expenditure officer's (EO) email address in Settings first.{" "}
                     {onOpenSettings && <button type="button" className="gp-link-btn" onClick={onOpenSettings}>Open Settings</button>}
                   </MessageBarBody>
                 </MessageBar>
               ) : ready ? (
                 <dl className="gp-mailhead">
-                  <div><dt>From</dt><dd>{from}</dd></div>
                   <div><dt>To</dt><dd>{eo}</dd></div>
                   <div><dt>Subject</dt><dd>{subject}</dd></div>
                 </dl>
               ) : (
-                <div className="gp-draft-pending" role="status"><Spinner size="extra-small" /><span>Preparing the draft…</span></div>
+                <div className="gp-draft-pending" role="status"><Spinner size="extra-small" /><span>Preparing email…</span></div>
               )}
-              <Field label="Note to the EO">
+              <Field label="Note to the EO (optional)">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
-              {alreadyWithEo ? (
-                <Checkbox checked disabled label="Already marked With EO" />
-              ) : (
-                <Checkbox checked={markWithEo} disabled={!!busy} onChange={(_, d) => setMarkWithEo(!!d.checked)} label="Mark request as With EO" />
-              )}
-              <p className="gp-dialog-note">Copy into Outlook or download an .eml draft addressed to the expenditure officer (EO). Check it and send it yourself.</p>
+              <p className="gp-dialog-note">
+                {onSend
+                  ? "Sends from your Outlook with Protected A. Their reply lands in your inbox."
+                  : "Copy or download an .eml draft addressed to the EO and send it from Outlook."}
+              </p>
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel} disabled={!!busy}>Cancel</Button>
-              <Button appearance={onCopy ? "secondary" : "primary"} type={onCopy ? "button" : "submit"}
+              <Button appearance={primary === "draft" ? "primary" : "subtle"} type={primary === "draft" ? "submit" : "button"}
                 disabled={!!busy || !ready || eoMissing}
                 icon={busy === "draft" ? <Spinner size="tiny" /> : <ArrowDownload16Regular />}
-                onClick={onCopy ? () => { void run("draft"); } : undefined}>
-                {busy === "draft" ? "Downloading\u2026" : "Download .eml"}
+                onClick={primary !== "draft" ? () => { void run("draft"); } : undefined}>
+                {busy === "draft" ? "Downloading\u2026" : ".eml"}
               </Button>
               {onCopy && (
+                <Button appearance={primary === "copy" ? "primary" : "secondary"} type={primary === "copy" ? "submit" : "button"}
+                  disabled={!!busy || !ready || eoMissing}
+                  icon={busy === "copy" ? <Spinner size="tiny" /> : <Copy16Regular />}
+                  onClick={primary !== "copy" ? () => { void run("copy"); } : undefined}>
+                  {busy === "copy" ? "Copying\u2026" : "Copy"}
+                </Button>
+              )}
+              {onSend && (
                 <Button appearance="primary" type="submit" disabled={!!busy || !ready || eoMissing}
-                  icon={busy === "copy" ? <Spinner size="tiny" /> : <Copy16Regular />}>
-                  {busy === "copy" ? "Copying\u2026" : "Copy email"}
+                  icon={busy === "send" ? <Spinner size="tiny" /> : <Send16Regular />}>
+                  {busy === "send" ? "Sending\u2026" : "Send email"}
                 </Button>
               )}
             </DialogActions>
@@ -323,15 +329,15 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
   );
 }
 
-/** Approve one request, recording the EO's emailed approval. The amount and its effect on the budget are the
- *  decision; the EO's approval email can be attached now (PDF, .eml, or .msg) or skipped. */
-export function ApproveEoDialog({ expense, project, eoName, impact, over, onCancel, onApprove }: {
-  expense: Expense; project: string; eoName: string; impact: string; over: boolean;
+/** Approve one request, recording the EO's emailed approval. The EO's approval email can be attached now or later. */
+export function ApproveEoDialog({ expense, project, eoName, today, impact, over, onCancel, onApprove }: {
+  expense: Expense; project: string; eoName: string; today: ISODay; impact: string; over: boolean;
   onCancel(): void; onApprove(x: EoApprovalExtras): Promise<boolean> | void;
 }) {
   const [file, setFile] = useState<File>();
   const [fileErr, setFileErr] = useState<string>();
   const [dragging, setDragging] = useState(false);
+  const [approvedDate, setApprovedDate] = useState<ISODay>(today);
   const [ref, setRef] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -351,7 +357,7 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
           e.preventDefault();
           if (busy) return;
           setBusy(true);
-          const ok = await onApprove({ file, budgetReference: ref, note });
+          const ok = await onApprove({ file, approvedDate: approvedDate || today, budgetReference: ref, note });
           if (ok !== true) setBusy(false);
         }}>
           <DialogBody>
@@ -388,12 +394,17 @@ export function ApproveEoDialog({ expense, project, eoName, impact, over, onCanc
                   </div>
                 )}
               </Field>
-              <Field label="Budget reference">
-                <Input value={ref} onChange={(_, d) => setRef(d.value)} />
-              </Field>
+              <div className="gp-two">
+                <Field label="Approval date">
+                  <Input type="date" value={approvedDate} onChange={(_, d) => setApprovedDate(d.value)} />
+                </Field>
+                <Field label="Budget reference">
+                  <Input value={ref} onChange={(_, d) => setRef(d.value)} />
+                </Field>
+              </div>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
               <p className="gp-dialog-note">
-                {file ? "Saves the attachment and emails the requester." : "Records the approval and emails the requester. You can attach the EO's email later if needed."}
+                Records the approval and emails the requester.{!file ? " You can attach the EO's email later." : ""}
               </p>
             </DialogContent>
             <DialogActions>

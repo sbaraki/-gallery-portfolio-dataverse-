@@ -12,10 +12,11 @@ import { Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
-  approvalActions, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, stageOf, STAGE_LABEL
+  isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, stageOf
 } from "../domain/project.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
+import { isPm } from "./approval.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, RaidForm } from "./forms.tsx";
@@ -57,19 +58,24 @@ export function useMyAssignments(ctx: Ctx) {
   }, [ctx.data, ctx.today, me]);
 }
 
-/** Pending EO spending requests and high-priority/overdue RAID alerts across the shown Roadmap projects. */
+/** Pending spending requests (split into To triage vs Waiting on EO) and RAID alerts — visible ONLY to the PM. */
 export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
-  const isAdmin = ctx.can("admin");
+  const pm = isPm(ctx);
   const { data, today } = ctx;
   return useMemo(() => {
-    if (!isAdmin) return { approvals: [] as Expense[], raids: [] as RaidItem[], total: 0 };
-    const approvals = data.expenses
-      .filter((e) => isAwaiting(e) && (!projectIds || projectIds.has(e.projectId)))
+    if (!pm) return { triage: [] as Expense[], withEo: [] as Expense[], approvals: [] as Expense[], raids: [] as RaidItem[], total: 0 };
+    const awaiting = data.expenses.filter((e) => isAwaiting(e) && (!projectIds || projectIds.has(e.projectId)));
+    const triage = awaiting
+      .filter((e) => stageOf(e) === "submitted")
+      .sort((a, b) => (a.submittedOn ?? "9999").localeCompare(b.submittedOn ?? "9999") || a.name.localeCompare(b.name));
+    const withEo = awaiting
+      .filter((e) => stageOf(e) === "witheo")
       .sort((a, b) => {
-        const sa = stageOf(a) === "witheo" && isStale(a, today) ? 0 : 1;
-        const sb = stageOf(b) === "witheo" && isStale(b, today) ? 0 : 1;
-        return sa - sb || (a.submittedOn ?? a.sentToEoAt ?? "9999").localeCompare(b.submittedOn ?? b.sentToEoAt ?? "9999") || a.name.localeCompare(b.name);
+        const sa = isStale(a, today) ? 0 : 1;
+        const sb = isStale(b, today) ? 0 : 1;
+        return sa - sb || (a.sentToEoAt ?? a.submittedOn ?? "9999").localeCompare(b.sentToEoAt ?? b.submittedOn ?? "9999") || a.name.localeCompare(b.name);
       });
+    const approvals = [...triage, ...withEo];
     const raids = data.raidItems
       .filter((r) => isRaidAlert(r, today) && (!projectIds || projectIds.has(r.projectId)))
       .sort((a, b) => {
@@ -77,19 +83,20 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
         const ob = isOverdueRaid(b, today) ? 0 : 1;
         return oa - ob || (a.due ?? "9999").localeCompare(b.due ?? "9999") || a.name.localeCompare(b.name);
       });
-    return { approvals, raids, total: approvals.length + raids.length };
-  }, [isAdmin, data.expenses, data.raidItems, projectIds, today]);
+    return { triage, withEo, approvals, raids, total: approvals.length + raids.length };
+  }, [pm, data.expenses, data.raidItems, projectIds, today]);
 }
 
 export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
   const { data, today } = ctx;
   const isAdmin = ctx.can("admin");
+  const pm = isPm(ctx);
   const desktopDock = useDesktopDock();
   const { me, all, counts } = useMyAssignments(ctx);
   const queue = useAdminQueue(ctx, projectIds);
 
-  const [scope, setScope] = useState<"queue" | "mine">(() => (queue.total > 0 ? "queue" : "mine"));
-  const activeScope = isAdmin ? scope : "mine";
+  const [scope, setScope] = useState<"queue" | "mine">(() => (pm && queue.total > 0 ? "queue" : "mine"));
+  const activeScope = pm ? scope : "mine";
   const [tab, setTab] = useState<WorkTab>("todo");
 
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
@@ -142,7 +149,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     </>
   ) : undefined;
 
-  const headerControls = isAdmin ? (
+  const headerControls = pm ? (
     <>
       <div className="gp-mywork-scope">
         <div className="gp-seg gp-viewpop-seg" role="group" aria-label="Work view">
@@ -162,6 +169,12 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </TabList>
       )}
     </>
+  ) : isAdmin ? (
+    <TabList size="small" selectedValue={tab} onTabSelect={(_, d) => setTab(d.value as WorkTab)} aria-label="My work status">
+      <Tab value="todo">To do{counts.todo > 0 && <span className="gp-tabcount">{counts.todo}</span>}</Tab>
+      <Tab value="review">Waiting{counts.review > 0 && <span className="gp-tabcount">{counts.review}</span>}</Tab>
+      <Tab value="done">Done{counts.done > 0 && <span className="gp-tabcount">{counts.done}</span>}</Tab>
+    </TabList>
   ) : assignedProjects.length > 0 ? (
     <div className="gp-mywork-quick" role="group" aria-label="Quick actions">
       <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setAddingSpend(true)}>
@@ -213,21 +226,58 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               </div>
             ) : (
               <>
-                {queue.approvals.length > 0 && (
-                  <section aria-label="Needs approval">
+                {queue.triage.length > 0 && (
+                  <section aria-label="To triage">
                     <div className="gp-mywork-sechead">
-                      <span>Needs approval</span>
-                      <span className="gp-tabcount is-due">{queue.approvals.length}</span>
+                      <span>To triage</span>
+                      <span className="gp-tabcount is-due">{queue.triage.length}</span>
                     </div>
                     <ul className="gp-mywork-list">
-                      {queue.approvals.map((e) => {
+                      {queue.triage.map((e) => {
                         const pr = projectById.get(e.projectId);
-                        const st = stageOf(e);
-                        const stale = st === "witheo" && isStale(e, today);
-                        const stageTone = st === "witheo" ? " is-warn" : st === "submitted" ? " is-info" : st === "returned" ? " is-bad" : "";
                         const cat = category(e);
                         const isSelected = activeInsp?.type === "request" && activeInsp.id === e.id;
-                        const acts = approvalActions(e).filter((a) => a.key === "draft" || a.key === "approve" || a.key === "return");
+                        return (
+                          <li key={e.id} className={"gp-mywork-item" + (isSelected ? " is-selected" : "")}>
+                            <div className="gp-mywork-qcard">
+                              <button type="button" className="gp-mywork-row" onClick={() => ctx.open({ type: "request", id: e.id })}>
+                                <div className="gp-mywork-row-top">
+                                  <span className="gp-mywork-name">{e.name}</span>
+                                  <span className="gp-ad-itemamt">{money(e.amount ?? 0)}</span>
+                                </div>
+                                <div className="gp-ad-checkmeta">
+                                  {pr?.name && <span>{pr.name}</span>}
+                                  {cat && <span>{cat}</span>}
+                                  {e.assignee && <span>{e.assignee}</span>}
+                                </div>
+                              </button>
+                              <div className="gp-mywork-qacts">
+                                <Button size="small" appearance="secondary" onClick={() => setDeciding({ expense: e, kind: "draft" })}>
+                                  Send to EO
+                                </Button>
+                                <Button size="small" appearance="subtle" onClick={() => setDeciding({ expense: e, kind: "return" })}>
+                                  Return
+                                </Button>
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+                {queue.withEo.length > 0 && (
+                  <section aria-label="Waiting on EO">
+                    <div className="gp-mywork-sechead">
+                      <span>Waiting on EO</span>
+                      <span className="gp-tabcount">{queue.withEo.length}</span>
+                    </div>
+                    <ul className="gp-mywork-list">
+                      {queue.withEo.map((e) => {
+                        const pr = projectById.get(e.projectId);
+                        const days = waitingDays(e, today);
+                        const stale = isStale(e, today);
+                        const isSelected = activeInsp?.type === "request" && activeInsp.id === e.id;
                         return (
                           <li key={e.id} className={"gp-mywork-item" + (stale ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
                             <div className="gp-mywork-qcard">
@@ -237,23 +287,19 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                                   <span className="gp-ad-itemamt">{money(e.amount ?? 0)}</span>
                                 </div>
                                 <div className="gp-ad-checkmeta">
-                                  <span className={"gp-req-cat" + stageTone}>{STAGE_LABEL[st]}</span>
-                                  {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, today)}d</span>}
-                                  {cat && <span>{cat}</span>}
+                                  {days !== undefined && (
+                                    <span className={stale ? "gp-req-due is-late" : "gp-muted"}>
+                                      {days === 0 ? "Sent today" : `${days}d waiting`}
+                                    </span>
+                                  )}
                                   {pr?.name && <span>{pr.name}</span>}
                                 </div>
                               </button>
-                              {acts.length > 0 && (
-                                <div className="gp-mywork-qacts">
-                                  {acts.map((a) => (
-                                    <Button key={a.key} size="small"
-                                      appearance={a.key === "return" ? "subtle" : "secondary"}
-                                      onClick={() => setDeciding({ expense: e, kind: a.key as "draft" | "approve" | "return" })}>
-                                      {a.label}
-                                    </Button>
-                                  ))}
-                                </div>
-                              )}
+                              <div className="gp-mywork-qacts">
+                                <Button size="small" appearance="secondary" onClick={() => setDeciding({ expense: e, kind: "approve" })}>
+                                  Approve
+                                </Button>
+                              </div>
                             </div>
                           </li>
                         );

@@ -3,7 +3,7 @@
 import {
   Button, Dropdown, Option, Tooltip
 } from "@fluentui/react-components";
-import { Add16Regular, ArrowDownload16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
+import { Add16Regular, ArrowDownload16Regular, Attach16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
@@ -15,12 +15,15 @@ import {
 import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, recallDraft, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
-import { approvalFileExt, eoEmailOf, eoNameOf, forApprovalDraft, draftEoEmail, copyEoEmail, approveEo, returnOf, viewApproval, type EoApprovalExtras } from "./approval.ts";
+import {
+  approvalFileExt, approveEo, attachEoApproval, copyEoEmail, draftEoEmail, eoEmailOf, eoNameOf,
+  forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
+} from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
+import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
@@ -241,26 +244,26 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
     return () => { live = false; };
   }, [d.kind, e.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (d.kind === "draft") {
-    const from = preview ? `${preview.from.name}${preview.from.email ? ` <${preview.from.email}>` : ""}` : ctx.user ?? "You";
     const eoAddr = eoEmailOf(ctx);
     return (
       <DraftEoDialog expense={e} eo={eoAddr ? `${eoNameOf(ctx)} <${eoAddr}>` : ""} eoMissing={!eoAddr}
         onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.openSettings(); } : undefined}
-        from={from} subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
+        subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
         onCancel={onClose}
-        onCopy={(note, markWithEo) => copyEoEmail(ctx, e, note, markWithEo).then((ok) => { if (ok) onClose(); return ok; })}
-        onDraft={(note, markWithEo) => draftEoEmail(ctx, e, note, markWithEo).then((ok) => { if (ok) onClose(); return ok; })} />
+        onSend={ctx.source.mail ? (note) => sendEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; }) : undefined}
+        onCopy={(note) => copyEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })}
+        onDraft={(note) => draftEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />
     );
   }
   if (d.kind === "approve") {
     return (
-      <ApproveEoDialog expense={e} project={view.project.name} eoName={eoNameOf(ctx) ?? "the EO"} impact={impact} over={over}
+      <ApproveEoDialog expense={e} project={view.project.name} eoName={eoNameOf(ctx) ?? "the EO"} today={ctx.today} impact={impact} over={over}
         onCancel={onClose}
         onApprove={(x: EoApprovalExtras) => approveEo(ctx, e, budget, x).then((ok) => { if (ok) onClose(); return ok; })} />
     );
   }
   return (
-    <ReturnDialog expense={e} project={view.project.name} requester={e.assignee} onCancel={onClose}
+    <ReturnDialog expense={e} project={view.project.name} requester={requesterOf(ctx, e)?.name ?? e.assignee} onCancel={onClose}
       onReturn={(note) => returnOf(ctx, e, budget, note).then((ok) => { if (ok) onClose(); return ok; })} />
   );
 }
@@ -274,16 +277,19 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
 }) {
   const st = stageOf(e);
   const isAdmin = ctx.can("admin");
+  const pm = isPm(ctx);
   const [reopening, setReopening] = useState<Expense>();
-  const actions = isAdmin ? approvalActions(e) : [];
+  const [editingFunds, setEditingFunds] = useState(false);
+  const [attaching, setAttaching] = useState(false);
+  const attachRef = useRef<HTMLInputElement>(null);
+  const actions = pm ? approvalActions(e) : [];
   const days = waitingDays(e, ctx.today);
   const member = ctx.can("member", view.project.id);
-  const editable = (st === "submitted" || st === "returned") && member;
+  const editable = ((st === "submitted" || st === "returned") && member) || (st === "witheo" && pm);
   const [confirm, setConfirm] = useState(false);
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const logging = canLogExpenses(e) && member;
   const lines = requestLines(e, ctx.data.expenseLines);
-  const cc = (e.approvalCc ?? "").split(";").map((s) => s.trim()).filter(Boolean);
   const decided = st === "approved" || st === "returned";
   const stripTone = st === "approved" ? "is-passed" : st === "returned" ? "is-hold" : st === "witheo" ? "is-due-soon" : "is-current";
   const timingText = st === "witheo"
@@ -382,18 +388,40 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
             <dl className="gp-meta-grid">
               {e.decisionBy && <div><dt>{st === "approved" ? "Approved by" : "Returned by"}</dt><dd>{e.decisionBy}</dd></div>}
               {e.decisionDate && <div><dt>Date</dt><dd>{fmtDay(e.decisionDate, true)}</dd></div>}
-              {e.recordedBy && <div><dt>Recorded by</dt><dd>{e.recordedBy}</dd></div>}
               {e.budgetReference && <div><dt>Budget ref</dt><dd>{e.budgetReference}</dd></div>}
-              {cc.length > 0 && <div><dt>Cc</dt><dd>{cc.join(", ")}</dd></div>}
             </dl>
             {e.decisionNote && <p className="gp-request-why">{e.decisionNote}</p>}
-            {st === "approved" && e.approvalFileName && (
-              <div>
-                <Tooltip relationship="description" content="EO approval email">
-                  <Button size="small" icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>
-                    EO's approval ({approvalFileExt(e.approvalFileName)})
+            {st === "approved" && (e.approvalFileName || pm) && (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                {e.approvalFileName ? (
+                  <Tooltip relationship="description" content="Open EO approval email">
+                    <Button size="small" icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>
+                      EO's approval ({approvalFileExt(e.approvalFileName)})
+                    </Button>
+                  </Tooltip>
+                ) : pm ? (
+                  <>
+                    <input ref={attachRef} type="file" className="gp-file-native"
+                      accept=".pdf,.eml,.msg,application/pdf,message/rfc822,application/vnd.ms-outlook"
+                      onChange={async (ev) => {
+                        const file = ev.target.files?.[0];
+                        ev.target.value = "";
+                        if (!file) return;
+                        setAttaching(true);
+                        await attachEoApproval(ctx, e, file);
+                        setAttaching(false);
+                      }} />
+                    <Button size="small" appearance="secondary" icon={<Attach16Regular />} disabled={attaching}
+                      onClick={() => attachRef.current?.click()}>
+                      {attaching ? "Attaching\u2026" : "Attach EO approval"}
+                    </Button>
+                  </>
+                ) : null}
+                {pm && (
+                  <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditingFunds(true)}>
+                    {fundsLabel(e.sourceOfFunds) ? "Edit funds" : "Add source of funds"}
                   </Button>
-                </Tooltip>
+                )}
               </div>
             )}
           </section>
@@ -405,18 +433,23 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
               if (a.key === "resubmit")
                 return <Button key={a.key} appearance="secondary" onClick={() => setReopening(e)}>{a.label}</Button>;
               const kind: "draft" | "approve" | "return" = a.key;
-              return <Button key={a.key} appearance={kind !== "return" ? "primary" : "secondary"}
-                onClick={() => onDecide(kind)}>{a.label}</Button>;
+              const appearance = st === "submitted"
+                ? (kind === "draft" ? "primary" : kind === "return" ? "secondary" : "subtle")
+                : (kind === "approve" ? "primary" : "subtle");
+              return <Button key={a.key} appearance={appearance} onClick={() => onDecide(kind)}>{a.label}</Button>;
             })}
-            {isAdmin && st === "witheo" && (
-              <Tooltip content="Pull back to Submitted" relationship="description">
-                <Button appearance="subtle" onClick={() => {
-                  const out = recallDraft(e);
-                  if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");
-                }}>Pull back</Button>
-              </Tooltip>
+            {pm && st === "witheo" && (
+              <>
+                <Button appearance="secondary" onClick={() => onDecide("draft")}>Follow up</Button>
+                <Tooltip content="Pull back to Submitted" relationship="description">
+                  <Button appearance="subtle" onClick={() => {
+                    const out = recallDraft(e);
+                    if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");
+                  }}>Pull back</Button>
+                </Tooltip>
+              </>
             )}
-            {editable && <Button icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>}
+            {editable && <Button appearance="subtle" icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>}
             {isAdmin && (
               <Tooltip content="Delete request" relationship="label">
                 <Button appearance="subtle" icon={<Delete16Regular />} aria-label="Delete request"
@@ -426,6 +459,10 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
           </div>
         )}
       </div>
+      {editingFunds && (
+        <FundsDialog expense={e} onCancel={() => setEditingFunds(false)}
+          onSave={(l, c, done) => ctx.apply(l, c, "admin", { onDone: (ok) => { done(ok); if (ok) setEditingFunds(false); } })} />
+      )}
       {confirm && (
         <ConfirmDialog title={`Delete ${e.name}?`} action="Delete request"
           body="The request, its EO approval and its logged expenses go too. Can't be undone."
@@ -438,7 +475,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
       )}
       {reopening && (
         <ConfirmDialog title={`Reopen ${e.name}?`} action="Reopen request"
-          body="It goes back to Submitted and waits on the EO again."
+          body="It goes back to Submitted for triage."
           onCancel={() => setReopening(undefined)}
           onConfirm={() => {
             setReopening(undefined);
