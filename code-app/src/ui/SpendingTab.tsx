@@ -129,18 +129,33 @@ export function SpendingTab({
         </div>
       </div>
 
-      <section className="gp-sec gp-sb-budget">
-        <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-        {b.budget <= 0 && <span className="gp-muted gp-small">No budget recorded</span>}
-        <dl className="gp-ov-figs">
-          <div><dt>Budget</dt><dd>{money(b.budget)}</dd></div>
-          <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-          {b.inApproval > 0 && <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>}
-          <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}{b.unspentCommitted < 0 && (
-            <em className="gp-figs-note is-bad"> +{money(-b.unspentCommitted)}</em>
-          )}</dd></div>
-          <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
-        </dl>
+      <section className="gp-sb-budget" aria-label="Budget summary">
+        <div className="gp-sb-budget-top">
+          {b.budget > 0 ? (
+            <>
+              <span className="gp-sb-budget-main">
+                <strong>{money(b.committed)}</strong>
+                <span className="gp-muted"> of {money(b.budget)}</span>
+              </span>
+              <span className={"gp-sb-budget-rem" + (b.remaining < 0 ? " is-bad" : "")}>
+                {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
+              </span>
+            </>
+          ) : (
+            <span className="gp-muted gp-small">No budget recorded</span>
+          )}
+        </div>
+        {b.budget > 0 && (
+          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
+        )}
+        <div className="gp-sb-budget-key">
+          <span><MeterKey kind="committed" health={b.health} />Committed {money(b.committed)}</span>
+          <span>
+            <MeterKey kind="spent" health={b.health} />Spent {money(b.spent)}
+            {b.unspentCommitted < 0 && <em className="gp-figs-note is-bad"> (+{money(-b.unspentCommitted)})</em>}
+          </span>
+          {b.inApproval > 0 && <span><MeterKey kind="pending" />Pending {money(b.inApproval)}</span>}
+        </div>
       </section>
 
       <section className="gp-sb-section">

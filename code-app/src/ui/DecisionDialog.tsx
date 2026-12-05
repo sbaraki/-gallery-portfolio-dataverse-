@@ -118,7 +118,7 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
             </DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={blocked}>{changing ? "Update decision" : "Record decision"}</Button>
+              <Button appearance="primary" type="submit" disabled={blocked}>{changing ? "Update decision" : "Close gate"}</Button>
             </DialogActions>
           </DialogBody>
         </form>

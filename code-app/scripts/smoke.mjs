@@ -75,7 +75,7 @@ async function main() {
     const sidebar = page.getByRole("complementary", { name: "Inspector" });
     await sidebar.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the Project Drawer");
-    check((await sidebar.getByRole("tab").count()) === 4, "Project Drawer shows all 4 tabs (Overview, Schedule, Spending, Log)");
+    check((await sidebar.getByRole("tab").count()) === 5, "Project Drawer shows all 5 tabs (Overview, Schedule, Spending, Log, Team)");
     check((await sidebar.getByRole("region", { name: "Quick add" }).count()) === 0, "Project Drawer Overview omits redundant Quick add strip");
     check(await sidebar.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Project Drawer Overview shows Current gate checklist");
     check(await sidebar.getByRole("region", { name: "Open items" }).isVisible(), "Project Drawer Overview shows Open items");
@@ -88,6 +88,9 @@ async function main() {
     await newExpBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await newExpBtn.isVisible() && await sidebar.getByRole("button", { name: "New request" }).isVisible(),
       "Spending tab shows New expense next to New request");
+    await sidebar.getByRole("tab", { name: /^Team/ }).click();
+    await sidebar.getByRole("heading", { name: /^Team/ }).waitFor({ state: "visible", timeout: 5000 });
+    check(await sidebar.getByRole("heading", { name: /^Team/ }).isVisible(), "Team tab renders project members");
     await sidebar.getByRole("tab", { name: /^Overview/ }).click();
     await sidebar.getByRole("region", { name: "Open items" }).waitFor({ state: "visible", timeout: 5000 });
     await shot(page, "admin-project-action-drawer-1440");

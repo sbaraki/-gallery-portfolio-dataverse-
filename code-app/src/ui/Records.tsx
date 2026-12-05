@@ -25,7 +25,8 @@ const TAB_LABEL: Record<ProjectTab, string> = {
   overview: "Overview",
   plan: "Schedule",
   raid: "Log",
-  spending: "Spending"
+  spending: "Spending",
+  team: "Team"
 };
 
 export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, onReturnMyWork }: {

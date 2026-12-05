@@ -77,7 +77,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
         <div className="gp-panel-foot">
           {!plan.locked && (
             <Button appearance="primary" onClick={() => onDecide(plan, programme)}>
-              {a.open ? "Change decision" : "Record decision"}
+              {a.open ? "Change decision" : "Close gate"}
             </Button>
           )}
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>

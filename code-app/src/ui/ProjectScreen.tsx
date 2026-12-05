@@ -1,8 +1,10 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
-import { Button, Tab, TabList } from "@fluentui/react-components";
-import { Add16Regular } from "@fluentui/react-icons";
+import { Button, Dropdown, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
+import { Add16Regular, Delete16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { tempId } from "../data/store.ts";
+import { assignPerson, MUSEUM_ROLES, teamOf, unassign, updateMemberRole } from "../domain/access.ts";
 import {
   Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus
 } from "../domain/choices.ts";
@@ -51,7 +53,8 @@ const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
   { value: "overview", label: "Overview" },
   { value: "plan", label: "Schedule" },
   { value: "spending", label: "Spending" },
-  { value: "raid", label: "Log" }
+  { value: "raid", label: "Log" },
+  { value: "team", label: "Team" }
 ];
 
 /** Top horizontal tab bar inside the Project Sidebar header. */
@@ -154,6 +157,12 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
             <h2 className="gp-sr-only">Project log</h2>
             <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
               search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
+          </>
+        )}
+        {activeTab === "team" && (
+          <>
+            <h2 className="gp-sr-only">Project team</h2>
+            <TeamTab ctx={ctx} project={project} />
           </>
         )}
       </div>
@@ -354,6 +363,125 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
         <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No flagged items." : "Nothing here."}</p>
       )}
       <ShowAll more={more} total={rows.length} onShow={onShowAll} />
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------- Team */
+
+function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
+  const admin = ctx.can("admin");
+  const members = useMemo(() => teamOf(ctx.data, project.id), [ctx.data, project.id]);
+  const [adding, setAdding] = useState(false);
+  const [userId, setUserId] = useState("");
+  const [role, setRole] = useState("");
+
+  const availableUsers = useMemo(() => {
+    const takenIds = new Set(members.map((m) => m.userId).filter(Boolean));
+    const takenNames = new Set(members.map((m) => m.name.trim().toLowerCase()));
+    return [...ctx.users]
+      .filter((u) => !takenIds.has(u.id) && !takenNames.has(u.name.trim().toLowerCase()))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [ctx.users, members]);
+
+  const pickedUser = availableUsers.find((u) => u.id === userId);
+  const add = () => {
+    const out = assignPerson(ctx.data, project.id, pickedUser, () => tempId("pm"), role || undefined);
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply(`${pickedUser!.name} added`, out, "admin");
+    setUserId("");
+    setRole("");
+    setAdding(false);
+  };
+
+  return (
+    <section className="gp-sb-section">
+      <div className="gp-tab-head">
+        <h3 className="gp-tab-head-title">
+          Team{members.length > 0 && <span className="gp-tab-head-count">{members.length}</span>}
+        </h3>
+        {admin && !adding && availableUsers.length > 0 && (
+          <div className="gp-tab-head-acts">
+            <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => setAdding(true)}>
+              Add member
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {admin && adding && (
+        <form className="gp-team-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <Dropdown
+            size="small"
+            aria-label="Person"
+            placeholder="Person"
+            value={pickedUser?.name ?? ""}
+            selectedOptions={userId ? [userId] : []}
+            onOptionSelect={(_, d) => setUserId(d.optionValue ?? "")}
+          >
+            {availableUsers.map((u) => <Option key={u.id} value={u.id}>{u.name}</Option>)}
+          </Dropdown>
+          <Dropdown
+            size="small"
+            aria-label="Role"
+            placeholder="Role"
+            value={role}
+            selectedOptions={role ? [role] : []}
+            onOptionSelect={(_, d) => setRole(d.optionValue ?? "")}
+          >
+            <Option value="" text="No role">No role</Option>
+            {MUSEUM_ROLES.map((r) => <Option key={r} value={r}>{r}</Option>)}
+          </Dropdown>
+          <div className="gp-team-add-acts">
+            <Button size="small" appearance="primary" type="submit" disabled={!pickedUser}>Add</Button>
+            <Button size="small" appearance="subtle" onClick={() => { setAdding(false); setUserId(""); setRole(""); }}>Cancel</Button>
+          </div>
+        </form>
+      )}
+
+      {members.length > 0 ? (
+        <ul className="gp-sb-list gp-team-list" aria-label="Project team">
+          {members.map((m) => (
+            <li key={m.id} className="gp-team-row">
+              <span className="gp-team-name">{m.name}</span>
+              {admin ? (
+                <div className="gp-team-controls">
+                  <Dropdown
+                    size="small"
+                    className="gp-team-role"
+                    aria-label={`Role for ${m.name}`}
+                    value={m.role ?? "No role"}
+                    selectedOptions={[m.role ?? ""]}
+                    onOptionSelect={(_, d) => {
+                      const next = d.optionValue ?? "";
+                      if (next === (m.role ?? "")) return;
+                      ctx.apply(`Updated ${m.name}'s role`, updateMemberRole(m, next || undefined), "admin");
+                    }}
+                  >
+                    <Option value="" text="No role">No role</Option>
+                    {MUSEUM_ROLES.map((r) => <Option key={r} value={r}>{r}</Option>)}
+                    {m.role && !MUSEUM_ROLES.includes(m.role) && <Option value={m.role}>{m.role}</Option>}
+                  </Dropdown>
+                  <Tooltip content={`Remove ${m.name}`} relationship="label">
+                    <Button
+                      size="small"
+                      appearance="subtle"
+                      className="gp-team-rm"
+                      icon={<Delete16Regular />}
+                      aria-label={`Remove ${m.name}`}
+                      onClick={() => ctx.apply(`Removed ${m.name}`, unassign(m), "admin")}
+                    />
+                  </Tooltip>
+                </div>
+              ) : (
+                <span className="gp-team-role-ro">{m.role || "Member"}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="gp-empty">No team members yet.</p>
+      )}
     </section>
   );
 }

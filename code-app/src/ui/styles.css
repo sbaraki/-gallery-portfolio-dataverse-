@@ -1765,7 +1765,27 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* Sidebar-native rich list (Project log & Spending requests) */
 .gp-sb-section { display: flex; flex-direction: column; gap: 6px; }
 .gp-sb-spend { display: flex; flex-direction: column; gap: 14px; }
-.gp-sb-budget { gap: 8px; }
+.gp-sb-budget {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; margin-bottom: 12px;
+  background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); border-radius: 6px;
+}
+.gp-sb-budget-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.gp-sb-budget-main {
+  font-size: 13px; color: var(--gp-text); font-variant-numeric: tabular-nums;
+}
+.gp-sb-budget-main strong { font-size: 15px; font-weight: 600; }
+.gp-sb-budget-rem {
+  font-size: 12.5px; font-weight: 600; color: var(--gp-text2); font-variant-numeric: tabular-nums;
+}
+.gp-sb-budget-rem.is-bad { color: var(--gp-bad); }
+.gp-sb-budget-key {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
+  font-size: 12px; color: var(--gp-muted); font-variant-numeric: tabular-nums;
+}
+.gp-sb-budget-key > span { display: inline-flex; align-items: center; gap: 4px; }
 .gp-sb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .gp-sb-list > li { border-bottom: 1px solid var(--gp-line-soft); }
 .gp-sb-list > li:last-child { border-bottom: 0; }
@@ -3788,6 +3808,30 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   margin-bottom: 10px;
 }
+
+/* Simple Project Drawer Team tab */
+.gp-team-add {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
+  padding: 10px; margin-bottom: 10px;
+  background: var(--gp-canvas); border: 1px solid var(--gp-line-soft); border-radius: 6px;
+}
+.gp-team-add > * { min-width: 0; }
+.gp-team-add-acts { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
+.gp-team-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gp-team-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 0; border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-team-row:last-child { border-bottom: 0; }
+.gp-team-name {
+  font-size: 13px; font-weight: 500; color: var(--gp-text);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.gp-team-controls { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.gp-team-role { min-width: 140px; max-width: 170px; }
+.gp-team-role-ro { font-size: 12.5px; color: var(--gp-muted); flex: none; }
+.gp-team-rm { opacity: 0.55; transition: opacity 120ms; }
+.gp-team-row:hover .gp-team-rm, .gp-team-row:focus-within .gp-team-rm { opacity: 1; }
 
 /* Simple numeric + unit duration input (AddPhaseForm) */
 .gp-duration-input {
