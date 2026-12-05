@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular, Eye16Regular, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, Eye16Regular, LockClosed20Regular, LockOpen20Filled, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -70,6 +70,7 @@ export function App({ source }: { source: Source }) {
   const [spot, setSpot] = useState<Ctx["spot"]>();
   const [pendingRoute, setPendingRoute] = useState<Route>();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editingDates, setEditingDates] = useState(false);
   // Unified Project Sidebar: projects and sub-records open in the docked right-side rail so the Roadmap stays live.
   const railRecord: RailRecord | undefined = route.select;
   const [fromMyWork, setFromMyWork] = useState(false);
@@ -334,16 +335,28 @@ export function App({ source }: { source: Source }) {
           </Tooltip>
         )}
         {role === "admin" && (
-          <Tooltip content="Settings" relationship="label">
-            <Button
-              appearance="subtle"
-              className={settingsOpen ? "gp-icon-active" : undefined}
-              aria-label="Settings"
-              aria-expanded={settingsOpen}
-              icon={settingsOpen ? <Settings20Filled /> : <Settings20Regular />}
-              onClick={() => setSettingsOpen((v) => !v)}
-            />
-          </Tooltip>
+          <>
+            <Tooltip content={editingDates ? "Lock timeline dates" : "Unlock timeline dates"} relationship="label">
+              <Button
+                appearance="subtle"
+                className={editingDates ? "gp-icon-active" : undefined}
+                aria-label="Edit timeline dates"
+                aria-pressed={editingDates}
+                icon={editingDates ? <LockOpen20Filled /> : <LockClosed20Regular />}
+                onClick={() => setEditingDates((v) => !v)}
+              />
+            </Tooltip>
+            <Tooltip content="Settings" relationship="label">
+              <Button
+                appearance="subtle"
+                className={settingsOpen ? "gp-icon-active" : undefined}
+                aria-label="Settings"
+                aria-expanded={settingsOpen}
+                icon={settingsOpen ? <Settings20Filled /> : <Settings20Regular />}
+                onClick={() => setSettingsOpen((v) => !v)}
+              />
+            </Tooltip>
+          </>
         )}
       </div>
     </header>
@@ -372,7 +385,7 @@ export function App({ source }: { source: Source }) {
       <div className="gp-shell-split">
         <main className="gp-body">
           <RoadmapScreen ctx={ctx} route={route} active
-            railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} />
+            railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
         </main>
         {overlayRecord ? (
           <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close inspector"

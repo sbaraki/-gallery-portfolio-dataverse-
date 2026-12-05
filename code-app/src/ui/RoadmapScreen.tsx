@@ -1,9 +1,9 @@
 /** Home: the stage-gated roadmap and the next-gates agenda bar. Clicking a record opens it in the docked right rail (Records.tsx). */
 import {
-  Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, ToggleButton, Tooltip
+  Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Edit16Regular, LockClosed16Regular, Options16Regular
+  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -25,8 +25,8 @@ import { LegendContent } from "./Legend.tsx";
 import { useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
 import { Timeline, type DragPreview, type Selection, type TimelineEdit, type TimelineProjectMeta, type TimelineSiteMeta } from "./Timeline.tsx";
 
-export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggleWork }: {
-  ctx: Ctx; route: Route; active: boolean; railOpen?: boolean; workOpen: boolean; onToggleWork(next: boolean): void;
+export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggleWork, editingDates = false }: {
+  ctx: Ctx; route: Route; active: boolean; railOpen?: boolean; workOpen: boolean; onToggleWork(next: boolean): void; editingDates?: boolean;
 }) {
   const { data, today } = ctx;
   const [zoom, setZoom] = useState<Zoom>(initialZoom);
@@ -35,7 +35,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const { filter, setFilter } = ctx;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set<string>());
-  const [editingDates, setEditingDates] = useState(false);
   // Picking one project means looking at its phases.
   useEffect(() => {
     const id = filter.project;
@@ -350,18 +349,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               {compact
                 ? <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} aria-label="New project" onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
                 : <Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
-              <Tooltip
-                content={editingDates ? "Lock dates" : "Edit dates"}
-                relationship="description">
-                <ToggleButton appearance="subtle" size="small" className="gp-triage-toggle gp-editdates-toggle"
-                  icon={editingDates ? <Edit16Regular /> : <LockClosed16Regular />}
-                  checked={editingDates}
-                  aria-pressed={editingDates}
-                  aria-label="Edit timeline dates"
-                  onClick={() => setEditingDates((v) => !v)}>
-                  {!compact && "Edit dates"}
-                </ToggleButton>
-              </Tooltip>
             </div>
           )}
           {/* My work drawer toggle: anchored at the far right. */}

@@ -62,10 +62,10 @@ async function main() {
     check(await page.getByText("Gallery 408", { exact: false }).first().isVisible(), "a seeded gallery is on the roadmap");
     check(await page.getByRole("region", { name: "Next" }).isVisible(), "Next agenda bar renders cleanly");
 
-    const editDatesBtn = page.getByRole("button", { name: "Edit timeline dates" });
-    check((await editDatesBtn.getAttribute("aria-pressed")) === "false", "admin Roadmap starts read-only (Edit dates off)");
+    const editDatesBtn = page.locator("header .gp-header-end").getByRole("button", { name: "Edit timeline dates" });
+    check((await editDatesBtn.getAttribute("aria-pressed")) === "false", "admin Roadmap starts read-only (header lock closed)");
     await editDatesBtn.click();
-    check((await editDatesBtn.getAttribute("aria-pressed")) === "true", "Edit dates toggles timeline editing on");
+    check((await editDatesBtn.getAttribute("aria-pressed")) === "true", "header lock icon toggles timeline editing on");
     await editDatesBtn.click();
     await shot(page, "admin-roadmap-1440");
 
@@ -230,6 +230,8 @@ async function main() {
     await page.getByRole("complementary", { name: "My work" }).waitFor({ state: "visible", timeout: 10000 });
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "previewing member view hides the Settings gear");
+    check((await page.locator("header .gp-header-end").getByRole("button", { name: "Edit timeline dates" }).count()) === 0,
+      "previewing member view hides the timeline lock icon");
     await viewToggle.click();
     check(await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).isVisible(),
       "toggling back restores the admin Settings gear");
