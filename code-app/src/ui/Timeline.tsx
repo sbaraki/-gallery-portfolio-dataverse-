@@ -2,7 +2,7 @@
 import { Tooltip } from "@fluentui/react-components";
 import { ArrowRight12Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
@@ -41,6 +41,27 @@ function compactMoney(n: number): string {
   if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1)}M`;
   if (abs >= 1_000) return `${sign}$${Math.round(abs / 1_000)}k`;
   return money(n);
+}
+
+type StatusTone = "ok" | "bad" | "warn" | "info" | "neutral";
+
+function phaseStatusBadge(pl: PhasePlan): { label: string; tone: StatusTone } {
+  if (pl.phase.status === RecordStatus.Complete || pl.assessment?.open) return { label: "Complete", tone: "ok" };
+  if (pl.locked) return { label: "Locked", tone: "neutral" };
+  if (pl.assessment?.state === "hold") return { label: "On hold", tone: "bad" };
+  if (pl.assessment?.state === "failed") return { label: "Failed", tone: "bad" };
+  if (pl.phase.status === RecordStatus.AtRisk || pl.slip > 0) return { label: "At risk", tone: "bad" };
+  if (pl.phase.status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
+  if (pl.phase.status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
+  return { label: RECORD_STATUS_LABEL[pl.phase.status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
+}
+
+function projectStatusBadge(status: number | undefined, programme: Programme): { label: string; tone: StatusTone } {
+  if (status === RecordStatus.Complete) return { label: "Complete", tone: "ok" };
+  if (status === RecordStatus.AtRisk || programme.opening?.atRisk) return { label: "At risk", tone: "bad" };
+  if (status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
+  if (status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
+  return { label: RECORD_STATUS_LABEL[status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
 }
 
 /** Live cascade preview computed while dragging a phase or gate before committing. */
@@ -337,7 +358,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
           <div className="gp-tl-corner gp-tlt-grid" role="columnheader">
             <span className="gp-tlt-col gp-tlt-proj">Project</span>
             <span className="gp-tlt-col gp-tlt-open">Opening</span>
-            <span className="gp-tlt-col gp-tlt-gate">Next gate</span>
+            <span className="gp-tlt-col gp-tlt-gate">Status</span>
             <span className="gp-tlt-col gp-tlt-budget">Budget</span>
             <span className="gp-tlt-col gp-tlt-alerts">Alerts</span>
           </div>
@@ -416,7 +437,7 @@ function rowSelection(r: Row, s: Selection): Selection {
 }
 
 const OUTLINE_MIN = 220, OUTLINE_STEP = 16;
-const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 596;
+const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 568;
 
 /** Drag (or arrow keys) to widen or narrow the project column; double-click puts it back to the default. */
 function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObject<HTMLDivElement | null>; outline?: number; onOutline(px: number | undefined): void }) {
@@ -495,9 +516,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const of = subPhaseOf(pl.phase, row.programme.phases.map((x) => x.phase));
       const sel = selection?.type === "phase" && selection.id === pl.phase.id;
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
-      const ga = pl.assessment;
-      const gt = pl.gate && ga ? gateTiming(pl, today, row.programme) : undefined;
-      const gBad = ga?.state === "hold" || ga?.state === "failed" || ga?.state === "overdue";
+      const st = phaseStatusBadge(pl);
       return (
         <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
@@ -517,17 +536,14 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               {pl.forecastEnd && <span className="gp-tlt-muted">{fmtDay(pl.forecastEnd, true)}</span>}
             </div>
             <div className="gp-tlt-c gp-tlt-gate">
-              {pl.gate && ga && (
-                <button
-                  type="button"
-                  className={"gp-tlt-cellbtn gp-tlt-gatebtn" + (gBad ? " is-bad" : "")}
-                  title={`${gateTitle(pl.gate)} · ${GATE_STATE_LABEL[ga.state]}`}
-                  onClick={(e) => onSelect({ type: "gate", id: pl.gate!.id }, e.currentTarget)}
-                >
-                  <GateMark state={ga.state} readiness={ga.readiness} size={12} />
-                  <span className="gp-tlt-gatetext">{ga.state === "passed" ? "Passed" : gt?.short ?? GATE_STATE_LABEL[ga.state]}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                className="gp-tlt-cellbtn gp-tlt-statusbtn"
+                title={`${pl.phase.name} · ${st.label}`}
+                onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
+              >
+                <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+              </button>
             </div>
             <div className="gp-tlt-c gp-tlt-budget" />
             <div className="gp-tlt-c gp-tlt-alerts" />
@@ -572,8 +588,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               <span className="gp-run-ink">{fmtDay(project.opening!, true)}</span>
             </div>
             <div className="gp-tlt-c gp-tlt-gate">
-              <span className="gp-tlt-muted">
-                {project.closing && project.closing >= project.opening! ? `Through ${fmtDay(project.closing, true)}` : "Open-ended"}
+              <span
+                className={"gp-pill " + (today >= project.opening! && (!closed || today <= project.closing!) ? "is-run" : "is-neutral")}
+                title={closed ? `Through ${fmtDay(project.closing!, true)}` : "Open-ended"}
+              >
+                {today >= project.opening! && (!closed || today <= project.closing!) ? "Open" : closed && today > project.closing! ? "Closed" : "Scheduled"}
               </span>
             </div>
             <div className="gp-tlt-c gp-tlt-budget" />
@@ -669,10 +688,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const sel = selection?.type === "project" && selection.id === pr.id;
       const galCls = row.sharedGallery ? ` is-gal-group-${row.sharedGallery}` : "";
       const meta = projectMeta?.get(pr.id);
-      const cg = p.currentGate;
-      const cga = cg?.assessment;
-      const cgt = cg?.gate && cga ? gateTiming(cg, today, p) : undefined;
-      const gateBad = cga?.state === "hold" || cga?.state === "failed" || cga?.state === "overdue";
+      const st = projectStatusBadge(pr.status, p);
       const openRisk = !!p.opening?.atRisk;
       const pct = meta && meta.budget > 0 ? Math.min(100, (meta.committed / meta.budget) * 100) : 0;
       return (
@@ -715,26 +731,14 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
               </button>
             </div>
             <div className="gp-tlt-c gp-tlt-gate">
-              {cg?.gate && cga ? (
-                <button
-                  type="button"
-                  className={"gp-tlt-cellbtn gp-tlt-gatebtn" + (gateBad ? " is-bad" : "")}
-                  title={`${gateTitle(cg.gate)} · ${cgt?.short ?? GATE_STATE_LABEL[cga.state]}`}
-                  onClick={(e) => onSelect({ type: "gate", id: cg.gate!.id }, e.currentTarget)}
-                >
-                  <GateMark state={cga.state} readiness={cga.readiness} size={13} />
-                  <span className="gp-tlt-gatetext">{cgt?.short ?? gateTitle(cg.gate)}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="gp-tlt-cellbtn"
-                  title={`Open ${pr.name} plan`}
-                  onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
-                >
-                  <span className="gp-tlt-muted">All passed</span>
-                </button>
-              )}
+              <button
+                type="button"
+                className="gp-tlt-cellbtn gp-tlt-statusbtn"
+                title={`${pr.name} · ${st.label}`}
+                onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
+              >
+                <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+              </button>
             </div>
             <div className="gp-tlt-c gp-tlt-budget">
               <button

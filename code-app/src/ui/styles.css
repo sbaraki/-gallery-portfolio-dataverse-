@@ -53,7 +53,7 @@ body { background: var(--gp-page, #f6f5f2); }
   /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
   --gp-mammoth: #D22630;
   --gp-passed-green: #0a5c0a;
-  --gp-outline: 596px;
+  --gp-outline: 568px;
   --gp-rail-w: min(440px, 42vw);
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
   --gp-form-row: 12px;
@@ -4116,7 +4116,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 .gp-tlt-grid {
   display: grid;
-  grid-template-columns: minmax(210px, 1fr) 78px 152px 106px 48px;
+  grid-template-columns: minmax(210px, 1fr) 78px 124px 106px 48px;
   align-items: stretch;
   padding: 0;
 }
@@ -4168,7 +4168,9 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-tlt-cellbtn.is-run { color: var(--gp-run-strong); font-weight: 600; }
 
 .gp-tlt-gatebtn { width: 100%; }
+.gp-tlt-statusbtn { padding: 1px 2px; }
 .gp-tlt-gatetext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-pill.is-run { background: color-mix(in srgb, var(--gp-run) 14%, transparent); color: var(--gp-run-strong); }
 
 .gp-tlt-budgetbtn { flex-direction: column; align-items: flex-end; gap: 2px; width: 100%; }
 .gp-tlt-budgetvals { font-size: 11px; line-height: 13px; white-space: nowrap; }
@@ -4179,8 +4181,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 /* Container-query auto-collapse when Action Drawer opens on 1280px laptops */
 @container (max-width: 960px) {
-  .gp-tl { --gp-outline: 430px; }
-  .gp-tlt-grid { grid-template-columns: minmax(190px, 1fr) 78px 152px; }
+  .gp-tl { --gp-outline: 404px; }
+  .gp-tlt-grid { grid-template-columns: minmax(190px, 1fr) 78px 124px; }
   .gp-tlt-budget,
   .gp-tlt-alerts { display: none; }
 }
