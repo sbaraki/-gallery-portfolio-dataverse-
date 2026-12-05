@@ -133,7 +133,7 @@ async function main() {
     await page.keyboard.press("Escape");
     await gateSidebar.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1d. Admin My work starts closed, opens to PM queue and switches to Assigned to me.
+    // 1d. Admin My work starts closed, opens as one consolidated list with sections (no PM queue tab or 3-tab wall).
     const myWorkBtn = page.getByRole("button", { name: /^My work/i });
     check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "My work starts closed for admin");
     await myWorkBtn.click();
@@ -141,12 +141,9 @@ async function main() {
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
     const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
     const hasWithEo = await myWorkPanel.getByRole("region", { name: "Waiting on EO" }).isVisible();
-    check(hasTriage || hasWithEo, "PM queue shows To triage / Waiting on EO section");
-    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "admin PM queue shows Flagged items section");
-    await myWorkPanel.getByRole("button", { name: /^Assigned to me/ }).click();
-    for (const tab of ["To do", "Waiting", "Done"]) {
-      check(await myWorkPanel.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `admin Assigned to me shows ${tab} tab`);
-    }
+    check(hasTriage || hasWithEo, "My work shows To triage / Waiting on EO section for PM");
+    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My work shows Flagged items section for PM");
+    check((await myWorkPanel.getByRole("tab").count()) === 0, "My work has no tab bar");
     await myWorkPanel.getByRole("button", { name: "Close My work", exact: true }).click();
     await myWorkPanel.waitFor({ state: "hidden", timeout: 5000 });
 
