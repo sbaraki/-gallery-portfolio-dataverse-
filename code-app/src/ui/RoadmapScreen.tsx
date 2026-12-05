@@ -10,6 +10,7 @@ import { tempId } from "../data/store.ts";
 import { myProjectIds } from "../domain/access.ts";
 import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
+import { rollup } from "../domain/portfolio.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { saveMilestone, updateCriterionDetails } from "../domain/setup.ts";
 import type { ISODay } from "../domain/types.ts";
@@ -22,7 +23,7 @@ import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
 import { useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
-import { Timeline, type DragPreview, type Selection, type TimelineEdit } from "./Timeline.tsx";
+import { Timeline, type DragPreview, type Selection, type TimelineEdit, type TimelineProjectMeta, type TimelineSiteMeta } from "./Timeline.tsx";
 
 export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggleWork }: {
   ctx: Ctx; route: Route; active: boolean; railOpen?: boolean; workOpen: boolean; onToggleWork(next: boolean): void;
@@ -75,6 +76,29 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
+  const { projectMeta, siteMeta } = useMemo(() => {
+    const r = rollup(data, today);
+    const pm = new Map<string, TimelineProjectMeta>();
+    for (const v of r.projects) {
+      pm.set(v.project.id, {
+        budget: v.budget.budget,
+        committed: v.budget.committed,
+        remaining: v.budget.remaining,
+        health: v.budget.health,
+        alerts: v.counts.alerts
+      });
+    }
+    const sm = new Map<string, TimelineSiteMeta>();
+    for (const s of r.sites) {
+      sm.set(s.site.id, {
+        budget: s.budget.budget,
+        committed: s.budget.committed,
+        alerts: s.raidAlerts,
+        count: s.projects.length
+      });
+    }
+    return { projectMeta: pm, siteMeta: sm };
+  }, [data, today]);
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth, me: ctx.me }),
     [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth, ctx.me]);
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
@@ -400,6 +424,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
             collapsed={collapsed} edit={edit} outline={outline} onOutline={changeOutline}
+            projectMeta={projectMeta} siteMeta={siteMeta}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>

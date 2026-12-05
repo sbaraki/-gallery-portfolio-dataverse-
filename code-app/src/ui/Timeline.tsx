@@ -9,11 +9,39 @@ import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Mod
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
-import { gateTitle, keyDateClass } from "./bits.tsx";
+import { gateTitle, keyDateClass, money } from "./bits.tsx";
+import type { Health } from "../domain/project.ts";
+import type { ProjectTab } from "./route.ts";
 import { useGlide } from "./glide.ts";
 import { scrollBehavior } from "./keys.ts";
 
-export type Selection = { type: "gate" | "phase" | "gallery" | "project"; id: string } | undefined;
+export type Selection =
+  | { type: "gate" | "phase" | "gallery"; id: string }
+  | { type: "project"; id: string; tab?: ProjectTab }
+  | undefined;
+
+export interface TimelineProjectMeta {
+  budget: number;
+  committed: number;
+  remaining: number;
+  health: Health;
+  alerts: number;
+}
+
+export interface TimelineSiteMeta {
+  budget: number;
+  committed: number;
+  alerts: number;
+  count: number;
+}
+
+function compactMoney(n: number): string {
+  const abs = Math.abs(n);
+  const sign = n < 0 ? "-" : "";
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (abs >= 1_000) return `${sign}$${Math.round(abs / 1_000)}k`;
+  return money(n);
+}
 
 /** Live cascade preview computed while dragging a phase or gate before committing. */
 export interface DragPreview {
@@ -190,6 +218,8 @@ interface Props {
   /** The project column's width in px (undefined: the stylesheet's default for the screen size). */
   outline?: number;
   onOutline(px: number | undefined): void;
+  projectMeta?: Map<string, TimelineProjectMeta>;
+  siteMeta?: Map<string, TimelineSiteMeta>;
 }
 
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */
@@ -198,7 +228,7 @@ const AXIS_ROW = 24, AXIS_PAD = 4;
 const ROW_H: Record<Row["kind"], number> = { location: 24, phase: 32, run: 28, milestone: 24, project: 34 };
 const rowHeight = (r: Row) => ROW_H[r.kind];
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, outline, onOutline, projectMeta, siteMeta }: Props) {
   const { scale, rows } = model;
   const axis = useMemo(() => buildAxis(scale, zoom), [scale, zoom]);
   const height = rows.reduce((h, r) => h + rowHeight(r), 0);
@@ -304,9 +334,12 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
       onClickCapture={(e) => { if (suppressClick.current) { e.stopPropagation(); e.preventDefault(); suppressClick.current = false; } }}>
       <div className="gp-tl-inner" style={{ width: `calc(var(--gp-outline) + ${scale.width}px)` }}>
         <div className="gp-tl-head" role="row" style={{ "--gp-axis-rows": axis.rows.length } as CSSProperties}>
-          <div className="gp-tl-corner" role="columnheader">
-            <span className="gp-corner-title" >Projects</span>
-            <span className="gp-corner-rows" aria-hidden="true">{axis.names.map((n) => <span key={n}>{n}</span>)}</span>
+          <div className="gp-tl-corner gp-tlt-grid" role="columnheader">
+            <span className="gp-tlt-col gp-tlt-proj">Project</span>
+            <span className="gp-tlt-col gp-tlt-open">Opening</span>
+            <span className="gp-tlt-col gp-tlt-gate">Next gate</span>
+            <span className="gp-tlt-col gp-tlt-budget">Budget</span>
+            <span className="gp-tlt-col gp-tlt-alerts">Alerts</span>
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             {axis.rows.map((cells, r) => (
@@ -344,11 +377,21 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
           </div>
           {rows.map((r, i) => (
             <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
-              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]} />
+              onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={rows[i - 1]}
+              projectMeta={projectMeta} siteMeta={siteMeta} />
           ))}
           {!rows.length && <div className="gp-empty">{model.total ? "No projects match these filters." : "No projects yet."}</div>}
           {/* Carries the project column down to the foot of the frame when the rows don't fill it. */}
-          <div className="gp-row gp-row-fill" aria-hidden="true"><div className="gp-cell" /><div className="gp-chart" /></div>
+          <div className="gp-row gp-row-fill" aria-hidden="true">
+            <div className="gp-cell gp-tlt-grid">
+              <div className="gp-tlt-c gp-tlt-proj" />
+              <div className="gp-tlt-c gp-tlt-open" />
+              <div className="gp-tlt-c gp-tlt-gate" />
+              <div className="gp-tlt-c gp-tlt-budget" />
+              <div className="gp-tlt-c gp-tlt-alerts" />
+            </div>
+            <div className="gp-chart" />
+          </div>
         </div>
       </div>
     </div>
@@ -372,12 +415,12 @@ function rowSelection(r: Row, s: Selection): Selection {
   }
 }
 
-const OUTLINE_MIN = 180, OUTLINE_STEP = 16;
-const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 340;
+const OUTLINE_MIN = 220, OUTLINE_STEP = 16;
+const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 596;
 
 /** Drag (or arrow keys) to widen or narrow the project column; double-click puts it back to the default. */
 function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObject<HTMLDivElement | null>; outline?: number; onOutline(px: number | undefined): void }) {
-  const maxWidth = () => Math.max(OUTLINE_MIN, Math.min(760, (frameRef.current?.clientWidth ?? 1200) - 160));
+  const maxWidth = () => Math.max(OUTLINE_MIN, Math.min(820, (frameRef.current?.clientWidth ?? 1200) - 160));
   const clamp = (px: number) => Math.round(Math.min(maxWidth(), Math.max(OUTLINE_MIN, px)));
   const now = outline ?? currentOutline(frameRef.current);
   const max = maxWidth();
@@ -406,9 +449,10 @@ function OutlineGrip({ frameRef, outline, onOutline }: { frameRef: React.RefObje
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, projectMeta, siteMeta }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection, anchor?: HTMLElement | null): void;
   onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row;
+  projectMeta?: Map<string, TimelineProjectMeta>; siteMeta?: Map<string, TimelineSiteMeta>;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
@@ -419,16 +463,28 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
   switch (row.kind) {
     case "location": {
       const open = !collapsed.has(row.location.id);
+      const sm = siteMeta?.get(row.location.id);
       return (
         <div className="gp-row gp-row-location" style={style} {...aria}>
-          <div className="gp-cell" role="rowheader">
-            <button className="gp-twisty" aria-expanded={open} onClick={() => onToggleLocation(row.location.id)}>
-              {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-              <span className="gp-dot" style={{ background: row.location.color ?? "var(--gp-muted)" }} />
-              <span className="gp-loc-name">{row.location.name}</span>
-              {/* Folded, the count says what is inside. */}
-              {!open && <span className="gp-meta">{row.projects} {row.projects === 1 ? "project" : "projects"}</span>}
-            </button>
+          <div className="gp-cell gp-tlt-grid" role="rowheader">
+            <div className="gp-tlt-c gp-tlt-proj">
+              <button className="gp-twisty" aria-expanded={open} onClick={() => onToggleLocation(row.location.id)}>
+                {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+                <span className="gp-dot" style={{ background: row.location.color ?? "var(--gp-muted)" }} />
+                <span className="gp-loc-name">{row.location.name}</span>
+                <span className="gp-meta">{sm?.count ?? row.projects}</span>
+              </button>
+            </div>
+            <div className="gp-tlt-c gp-tlt-open" />
+            <div className="gp-tlt-c gp-tlt-gate" />
+            <div className="gp-tlt-c gp-tlt-budget">
+              {sm && sm.budget > 0 && (
+                <span className="gp-tlt-sitemoney">{compactMoney(sm.committed)} / {compactMoney(sm.budget)}</span>
+              )}
+            </div>
+            <div className="gp-tlt-c gp-tlt-alerts">
+              {sm && sm.alerts > 0 && <span className="gp-tlt-sitealert">{sm.alerts}</span>}
+            </div>
           </div>
           <div className="gp-chart" role="gridcell" />
         </div>
@@ -439,17 +495,42 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const of = subPhaseOf(pl.phase, row.programme.phases.map((x) => x.phase));
       const sel = selection?.type === "phase" && selection.id === pl.phase.id;
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
+      const ga = pl.assessment;
+      const gt = pl.gate && ga ? gateTiming(pl, today, row.programme) : undefined;
+      const gBad = ga?.state === "hold" || ga?.state === "failed" || ga?.state === "overdue";
       return (
         <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "")} style={style} {...aria}>
-          <div className="gp-cell" role="rowheader">
-            <div className={"gp-namelabel gp-indent" + (of ? " is-sub" : "")} title={of ? `Part of ${of}` : undefined}>
-              {of && <span className="gp-sr-only">{`Part of ${of}: `}</span>}
-              <span className="gp-phase-name">{pl.phase.name}</span>
-              {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="inaccessible"><LockClosed12Regular className="gp-lock" /></Tooltip>}
-              {pl.startedEarly && <Tooltip content="Started early" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
-              {pl.fastTracked && !pl.startedEarly && <Tooltip content="Fast-tracked (overlaps previous phase)" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
-              {(pl.locked || pl.startedEarly || pl.fastTracked) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}{pl.fastTracked ? ", fast-tracked overlap" : ""}</span>}
+          <div className="gp-cell gp-tlt-grid" role="rowheader">
+            <div className="gp-tlt-c gp-tlt-proj">
+              <div className={"gp-namelabel gp-indent" + (of ? " is-sub" : "")} title={of ? `Part of ${of}` : undefined}>
+                {of && <span className="gp-sr-only">{`Part of ${of}: `}</span>}
+                <button type="button" className="gp-tlt-phasebtn" onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}>
+                  <span className="gp-phase-name">{pl.phase.name}</span>
+                </button>
+                {pl.locked && <Tooltip content={`Waits on ${gateTitle(pl.waitsOn)}`} relationship="inaccessible"><LockClosed12Regular className="gp-lock" /></Tooltip>}
+                {pl.startedEarly && <Tooltip content="Started early" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
+                {pl.fastTracked && !pl.startedEarly && <Tooltip content="Fast-tracked (overlaps previous phase)" relationship="inaccessible"><Warning12Filled className="gp-warnicon" /></Tooltip>}
+                {(pl.locked || pl.startedEarly || pl.fastTracked) && <span className="gp-sr-only">{pl.locked ? `, waits on ${gateTitle(pl.waitsOn)}` : ""}{pl.startedEarly ? ", started early" : ""}{pl.fastTracked ? ", fast-tracked overlap" : ""}</span>}
+              </div>
             </div>
+            <div className="gp-tlt-c gp-tlt-open">
+              {pl.forecastEnd && <span className="gp-tlt-muted">{fmtDay(pl.forecastEnd, true)}</span>}
+            </div>
+            <div className="gp-tlt-c gp-tlt-gate">
+              {pl.gate && ga && (
+                <button
+                  type="button"
+                  className={"gp-tlt-cellbtn gp-tlt-gatebtn" + (gBad ? " is-bad" : "")}
+                  title={`${gateTitle(pl.gate)} · ${GATE_STATE_LABEL[ga.state]}`}
+                  onClick={(e) => onSelect({ type: "gate", id: pl.gate!.id }, e.currentTarget)}
+                >
+                  <GateMark state={ga.state} readiness={ga.readiness} size={12} />
+                  <span className="gp-tlt-gatetext">{ga.state === "passed" ? "Passed" : gt?.short ?? GATE_STATE_LABEL[ga.state]}</span>
+                </button>
+              )}
+            </div>
+            <div className="gp-tlt-c gp-tlt-budget" />
+            <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
             <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} scale={scale} today={today} onSelect={onSelect} selection={selection}
@@ -483,11 +564,20 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const gx2 = gap.days > 0 ? Math.min(scale.x(gap.ready!) + dl, x2) : 0;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
-          <div className="gp-cell" role="rowheader">
-            <span className="gp-indent gp-run-label">
-              Open
-              <span className="gp-meta">{project.closing && project.closing >= project.opening! ? fmtRange(project.opening, project.closing) : `From ${fmtDay(project.opening!, true)}`}</span>
-            </span>
+          <div className="gp-cell gp-tlt-grid" role="rowheader">
+            <div className="gp-tlt-c gp-tlt-proj">
+              <span className="gp-indent gp-run-label">Public run</span>
+            </div>
+            <div className="gp-tlt-c gp-tlt-open">
+              <span className="gp-run-ink">{fmtDay(project.opening!, true)}</span>
+            </div>
+            <div className="gp-tlt-c gp-tlt-gate">
+              <span className="gp-tlt-muted">
+                {project.closing && project.closing >= project.opening! ? `Through ${fmtDay(project.closing, true)}` : "Open-ended"}
+              </span>
+            </div>
+            <div className="gp-tlt-c gp-tlt-budget" />
+            <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
             {/* Focusable and named like a key-date head (the only place a closing date shows); an admin's drag
@@ -539,11 +629,18 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const x = scale.x(project.opening!) + shift(dragId).dl;
       return (
         <div className="gp-row gp-row-run" style={style} {...aria}>
-          <div className="gp-cell" role="rowheader">
-            <span className="gp-indent gp-run-label">
-              Opens
-              <span className="gp-meta">{fmtDay(project.opening)}</span>
-            </span>
+          <div className="gp-cell gp-tlt-grid" role="rowheader">
+            <div className="gp-tlt-c gp-tlt-proj">
+              <span className="gp-indent gp-run-label">Opening</span>
+            </div>
+            <div className="gp-tlt-c gp-tlt-open">
+              <span className="gp-run-ink">{fmtDay(project.opening!, true)}</span>
+            </div>
+            <div className="gp-tlt-c gp-tlt-gate">
+              <span className="gp-tlt-muted">Permanent</span>
+            </div>
+            <div className="gp-tlt-c gp-tlt-budget" />
+            <div className="gp-tlt-c gp-tlt-alerts" />
           </div>
           <div className="gp-chart" role="gridcell">
             <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x }}
@@ -571,32 +668,103 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const pr = p.project;
       const sel = selection?.type === "project" && selection.id === pr.id;
       const galCls = row.sharedGallery ? ` is-gal-group-${row.sharedGallery}` : "";
+      const meta = projectMeta?.get(pr.id);
+      const cg = p.currentGate;
+      const cga = cg?.assessment;
+      const cgt = cg?.gate && cga ? gateTiming(cg, today, p) : undefined;
+      const gateBad = cga?.state === "hold" || cga?.state === "failed" || cga?.state === "overdue";
+      const openRisk = !!p.opening?.atRisk;
+      const pct = meta && meta.budget > 0 ? Math.min(100, (meta.committed / meta.budget) * 100) : 0;
       return (
         <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + galCls} style={style} {...aria}>
-          <div className="gp-cell" role="rowheader">
-            <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}
-              onClick={() => onToggleProject(pr.id)}>
-              {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-            </button>
-            <div className="gp-project-cell-body">
-              {/* Project title opens the quick-peek summary or workspace; a quiet trailing arrow signals navigation. */}
-              <button className="gp-namebtn" onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)} title={`Open ${pr.name} · ${row.gallery.name}`}>
-                <span className="gp-gal-line">
-                  <span className="gp-gal-name">{pr.name}</span>
-                  <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
-                  <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
-                  {row.roomConflicts && row.roomConflicts.length > 0 && (
-                    <Tooltip
-                      content={row.roomConflicts.map((c) => {
-                        const other = c.a.id === pr.id ? c.b.name : c.a.name;
-                        return `Gallery conflict with ${other} (${fmtRange(c.start, c.end)}, ${c.days}d)`;
-                      }).join(" · ")}
-                      relationship="description"
-                    >
-                      <span className="gp-pill is-warn" style={{ marginLeft: 6 }}>Gallery conflict</span>
-                    </Tooltip>
-                  )}
-                </span>
+          <div className="gp-cell gp-tlt-grid" role="rowheader">
+            <div className="gp-tlt-c gp-tlt-proj">
+              <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}
+                onClick={() => onToggleProject(pr.id)}>
+                {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+              </button>
+              <div className="gp-project-cell-body">
+                <button className="gp-namebtn" onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)} title={`Open ${pr.name} · ${row.gallery.name}`}>
+                  <span className="gp-gal-line">
+                    <span className="gp-gal-name">{pr.name}</span>
+                    <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
+                    <span className="gp-meta gp-gal-where">{splitGalleryName(row.gallery.name).gallery}</span>
+                    {row.roomConflicts && row.roomConflicts.length > 0 && (
+                      <Tooltip
+                        content={row.roomConflicts.map((c) => {
+                          const other = c.a.id === pr.id ? c.b.name : c.a.name;
+                          return `Gallery conflict with ${other} (${fmtRange(c.start, c.end)}, ${c.days}d)`;
+                        }).join(" · ")}
+                        relationship="description"
+                      >
+                        <span className="gp-pill is-warn" style={{ marginLeft: 6 }}>Conflict</span>
+                      </Tooltip>
+                    )}
+                  </span>
+                </button>
+              </div>
+            </div>
+            <div className="gp-tlt-c gp-tlt-open">
+              <button
+                type="button"
+                className={"gp-tlt-cellbtn" + (openRisk ? " is-bad" : pr.opening ? " is-run" : "")}
+                title={pr.opening ? `Open ${pr.name} schedule` : `Set opening for ${pr.name}`}
+                onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
+              >
+                {pr.opening ? fmtDay(pr.opening, true) : <span className="gp-tlt-muted">—</span>}
+              </button>
+            </div>
+            <div className="gp-tlt-c gp-tlt-gate">
+              {cg?.gate && cga ? (
+                <button
+                  type="button"
+                  className={"gp-tlt-cellbtn gp-tlt-gatebtn" + (gateBad ? " is-bad" : "")}
+                  title={`${gateTitle(cg.gate)} · ${cgt?.short ?? GATE_STATE_LABEL[cga.state]}`}
+                  onClick={(e) => onSelect({ type: "gate", id: cg.gate!.id }, e.currentTarget)}
+                >
+                  <GateMark state={cga.state} readiness={cga.readiness} size={13} />
+                  <span className="gp-tlt-gatetext">{cgt?.short ?? gateTitle(cg.gate)}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="gp-tlt-cellbtn"
+                  title={`Open ${pr.name} plan`}
+                  onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
+                >
+                  <span className="gp-tlt-muted">All passed</span>
+                </button>
+              )}
+            </div>
+            <div className="gp-tlt-c gp-tlt-budget">
+              <button
+                type="button"
+                className={"gp-tlt-cellbtn gp-tlt-budgetbtn" + (meta && meta.remaining < 0 ? " is-bad" : "")}
+                aria-label={`Budget for ${pr.name}`}
+                title={meta && meta.budget > 0 ? `${money(meta.committed)} committed of ${money(meta.budget)}` : `Open ${pr.name} spending`}
+                onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "spending" }, e.currentTarget)}
+              >
+                {meta && meta.budget > 0 ? (
+                  <>
+                    <span className="gp-tlt-budgetvals">{compactMoney(meta.committed)} / {compactMoney(meta.budget)}</span>
+                    <span className="gp-tlt-microbar" aria-hidden="true">
+                      <span className={"gp-tlt-microbar-fill is-" + meta.health} style={{ width: `${pct}%` }} />
+                    </span>
+                  </>
+                ) : (
+                  <span className="gp-tlt-muted">—</span>
+                )}
+              </button>
+            </div>
+            <div className="gp-tlt-c gp-tlt-alerts">
+              <button
+                type="button"
+                className={"gp-tlt-cellbtn gp-tlt-alertbtn" + (meta && meta.alerts > 0 ? " is-bad" : "")}
+                aria-label={`Alerts for ${pr.name}`}
+                title={meta && meta.alerts > 0 ? `${meta.alerts} open alerts` : `Open ${pr.name} log`}
+                onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "raid" }, e.currentTarget)}
+              >
+                {meta && meta.alerts > 0 ? <span className="gp-pill is-bad">{meta.alerts}</span> : <span className="gp-tlt-muted">0</span>}
               </button>
             </div>
           </div>

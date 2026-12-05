@@ -182,7 +182,7 @@ export function useDesktopDock(): boolean {
  *  Docks inline on desktop (>=1024px) at one consistent width (--gp-rail-w) with no dark backdrop so the Roadmap
  *  stays live and steady; falls back to a single-layer OverlayDrawer on narrower viewports. */
 export function InspectorDrawer({
-  title, subtitle, heroEnd, crumb, tabs,
+  title, subtitle, heroEnd, crumb, tabs, size = "compact",
   onClose, onEscape, actions, foot, children, className, accent, recordKey, ariaLabel = "Inspector"
 }: {
   title?: ReactNode;
@@ -235,7 +235,7 @@ export function InspectorDrawer({
     return (
       <>
         <aside
-          className={"gp-rail gp-inspector" + (className ? " " + className : "")}
+          className={"gp-rail gp-inspector is-size-" + size + (className ? " " + className : "")}
           style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
           aria-label={ariaLabel}
         >

@@ -17,7 +17,7 @@ const FILTER_KEYS = ["site", "gallery", "project"] as const;
 
 export type ProjectTab = "overview" | "plan" | "raid" | "spending" | "team";
 const TABS: ProjectTab[] = ["plan", "raid", "spending", "team"];
-export type PortfolioTab = "overview" | "log" | "team";
+export type PortfolioTab = "overview" | "spending" | "log" | "team";
 
 export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
@@ -63,7 +63,11 @@ export function parseRoute(hash: string): Route {
     return r;
   }
   if (parts[0] === "portfolio") {
-    const r: Route = parts[1] === "log" ? { view: "portfolio", tab: "log" } : { view: "portfolio" };
+    const r: Route = parts[1] === "log"
+      ? { view: "portfolio", tab: "log" }
+      : parts[1] === "spending"
+        ? { view: "portfolio", tab: "spending" }
+        : { view: "portfolio" };
     if (filter) r.filter = filter;
     if (select) r.select = select;
     return r;
@@ -94,7 +98,7 @@ export function formatRoute(r: Route): string {
   appendOpen(q, r.select);
   const qs = q.toString();
   const path = r.view === "portfolio"
-    ? (r.tab === "log" ? "#/portfolio/log" : r.tab === "team" ? "#/portfolio/team" : "#/portfolio")
+    ? (r.tab === "log" ? "#/portfolio/log" : r.tab === "team" ? "#/portfolio/team" : r.tab === "spending" ? "#/portfolio/spending" : "#/portfolio")
     : "#/";
   return qs ? `${path}?${qs}` : path;
 }
@@ -215,6 +219,7 @@ export function routeFromQuery(query: string): Route | undefined {
   const view = q.get("view");
   const work = q.get("work") === "1" || view === "my-work";
   if (view === "portfolio") return { view: "portfolio" };
+  if (view === "spending") return { view: "portfolio", tab: "spending" };
   if (view === "team") return { view: "portfolio", tab: "team" };
   if (view === "log") return { view: "portfolio", tab: "log" };
   if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };

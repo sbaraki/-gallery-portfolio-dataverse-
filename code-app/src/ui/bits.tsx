@@ -159,10 +159,11 @@ export function formatSyncTime(ms: number | undefined): string | undefined {
   return new Date(ms).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" });
 }
 
-/** Rows act like buttons: Enter *and* Space activate, without breaking page scroll. */
+/** Rows act like buttons: Enter *and* Space activate, without breaking page scroll or firing from nested controls. */
 export const rowActivate =
   (fn: () => void) =>
-  (e: { key: string; preventDefault: () => void }) => {
+  (e: { key: string; preventDefault: () => void; target?: EventTarget | null; currentTarget?: EventTarget | null }) => {
+    if (e.target !== undefined && e.currentTarget !== undefined && e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       fn();

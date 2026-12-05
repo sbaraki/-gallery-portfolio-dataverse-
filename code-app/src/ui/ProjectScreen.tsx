@@ -1,39 +1,34 @@
 /** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
  *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
-import { Button, Checkbox, Dropdown, Input, Link, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ChevronRight16Regular, LockClosed12Regular } from "@fluentui/react-icons";
+import { Button, Dropdown, Input, Option, Tab, TabList } from "@fluentui/react-components";
+import { Add16Regular, ArrowLeft16Regular, ChevronRight16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CriterionStatus, PHASE_TYPE_LABEL, PRIORITY_LABEL, Priority, PROJECT_TYPE_LABEL,
+  Priority, PROJECT_TYPE_LABEL,
   ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
 import { tempId } from "../data/store.ts";
 import { fmtDay, fmtRange, relDays, daysBetween } from "../domain/dates.ts";
 import {
-  isAwaiting, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf, stageOf, STAGE_LABEL,
+  isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, saveRaid, spentOf,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
-  isSettled, markRequirement, requirementActions, setRequirementLink, statusOf, type Actor
-} from "../domain/requirements.ts";
-import {
-  gateName, gateTiming, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance, sortCriteria,
+  gateName, indexPortfolio, openingGap, openGateConditions, planProject, scheduleVariance,
   type PhasePlan, type Programme
 } from "../domain/stageGate.ts";
 import { filterPortfolio, galleryCollisions } from "../domain/roadmap.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, ISODay, Project, RaidItem } from "../domain/types.ts";
-import { BudgetMeter, EssenceLine, FindBox, MeterKey, PanelTitle, SaveErrorBar, ShowAll, money, useShowAll } from "./bits.tsx";
-import { QUEUE_PAGE, SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
+import { FindBox, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
+import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
-import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
-import { PlanTab, runner } from "./PlanTab.tsx";
-import { myName, RefLink } from "./Requirements.tsx";
+import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
-import { phaseHue } from "./Timeline.tsx";
 import { ProjectDetailsForm } from "./setupForms.tsx";
+import { ProjectActionDrawer } from "./ProjectActionDrawer.tsx";
 
 /** Ordered project list for stepping across projects inside the Project Sidebar without returning to Roadmap. */
 export function useOrderedProjects(ctx: Ctx, id: string) {
@@ -160,8 +155,19 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
     <>
       <SaveErrorBar ctx={ctx} />
       <div className="gp-project-tab">
+        {activeTab !== "overview" && (
+          <div className="gp-drawer-backbar">
+            <button type="button" className="gp-drawer-backbtn" onClick={() => onTabChange("overview")}>
+              <ArrowLeft16Regular aria-hidden="true" /> Action drawer
+            </button>
+            <span className="gp-crumb-sep" aria-hidden="true">·</span>
+            <span className="gp-drawer-backtitle">
+              {activeTab === "plan" ? "Schedule" : activeTab === "spending" ? "Spending" : "Log & Team"}
+            </span>
+          </div>
+        )}
         {activeTab === "overview" && (
-          <OverviewTab ctx={ctx} view={view} programme={programme} setTab={onTabChange} onDecide={onDecide} />
+          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} onOpenTab={onTabChange} onDecide={onDecide} />
         )}
         {activeTab === "plan" && (
           <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} />
@@ -205,403 +211,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
       )}
     </>
   );
-}
-
-/* --------------------------------------------------------------- overview */
-
-function OverviewTab({ ctx, view, programme, setTab, onDecide }: {
-  ctx: Ctx; view: ProjectView; programme: Programme; setTab(t: ProjectTab): void;
-  onDecide(plan: PhasePlan, programme: Programme): void;
-}) {
-  const { data, today } = ctx;
-  const b = view.budget;
-  const canApprove = ctx.can("admin");
-  const isMember = ctx.can("member", view.project.id);
-  const run = runner(ctx);
-  const who: Actor = { by: myName(ctx) ?? "", today };
-
-  const cur = programme.currentGate;
-  const curGate = cur?.gate;
-  const curAss = cur?.assessment;
-  const curTiming = cur && curGate ? gateTiming(cur, today, programme) : undefined;
-  const curCriteria = useMemo(
-    () => (curGate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === curGate.id)) : []),
-    [curGate, data.gateCriteria]
-  );
-  const openReqs = curCriteria.filter((r) => !isSettled(r));
-  const shownReqs = openReqs.slice(0, 4);
-
-  const alerts = view.raid.filter((r) => isRaidAlert(r, today));
-  const waiting = canApprove ? view.expenses.filter(isAwaiting) : [];
-  const openConditions = openGateConditions(programme);
-  const roomConflicts = useMemo(() => {
-    const gid = view.project.galleryId;
-    if (!gid) return [];
-    const ix = indexPortfolio(data);
-    const siblings = data.projects
-      .filter((p) => p.galleryId === gid)
-      .map((p) => (p.id === view.project.id ? programme : planProject(p, ix, today)));
-    return (galleryCollisions(siblings).get(gid) ?? [])
-      .filter((c) => c.a.id === view.project.id || c.b.id === view.project.id);
-  }, [data, programme, today, view.project.galleryId, view.project.id]);
-  const attnTotal = roomConflicts.length + alerts.length + waiting.length + openConditions.length + (view.late ? 1 : 0);
-  const activeInsp = inspectorOfRoute(ctx.route);
-  const showBudget = canApprove || b.budget > 0 || view.expenses.length > 0;
-
-  return (
-    <div className="gp-sb-overview">
-      <OpeningCountdown programme={programme} today={today} />
-      {cur && curGate && curAss && (
-        <section className={"gp-ov-gatecard is-" + curAss.state} aria-label="Next gate">
-          <div className="gp-ov-gatecard-head">
-            <GateMark state={curAss.state} readiness={curAss.readiness} size={18} locked={cur.locked} />
-            <div className="gp-ov-gatecard-titles">
-              <button type="button" className="gp-link-btn gp-ov-gatecard-name"
-                onClick={() => ctx.open({ type: "gate", id: curGate.id })}>
-                {gateName(curGate)}
-              </button>
-              <div className="gp-ov-gatecard-meta">
-                <span>{GATE_STATE_LABEL[curAss.state]}</span>
-                {curTiming?.phrase && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{curTiming.phrase}</span>
-                  </>
-                )}
-                {curGate.forum && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{curGate.forum}</span>
-                  </>
-                )}
-              </div>
-            </div>
-            {curAss.total > 0 && (
-              <span className="gp-ov-gatecard-count" aria-label={`${curAss.met + curAss.waived} of ${curAss.total} complete`}>
-                {curAss.met + curAss.waived}/{curAss.total} complete
-              </span>
-            )}
-          </div>
-
-          {curAss.total > 0 && (
-            <CriteriaBar met={curAss.met} waived={curAss.waived} notMet={curAss.notMet} pending={curAss.pending} className="gp-stage-strip-bar" />
-          )}
-
-          {cur.locked && (
-            <p className="gp-summary-lock">
-              <LockClosed12Regular aria-hidden="true" /> Waits on {cur.waitsOn ? gateName(cur.waitsOn) : "previous gate"}
-            </p>
-          )}
-
-          {curCriteria.length > 0 && (
-            shownReqs.length > 0 ? (
-              <ul className="gp-ov-reqs" aria-label="Open gate checklist">
-                {shownReqs.map((r) => {
-                  const status = statusOf(r);
-                  const act = requirementActions(curGate, r, [], { admin: canApprove, member: isMember });
-                  const late = !!r.due && r.due < today;
-                  return (
-                    <li key={r.id} className="gp-ov-req">
-                      <div className="gp-ov-req-main">
-                        {act.mark ? (
-                          <Checkbox
-                            className="gp-req-check"
-                            checked={status === CriterionStatus.Met}
-                            aria-label={`Mark ${r.name} complete`}
-                            onChange={(_, d) => run(d.checked ? `${r.name} complete` : `${r.name} reopened`, markRequirement(curGate, r, [], !!d.checked, who))}
-                          />
-                        ) : (
-                          <span className="gp-ov-req-dot" aria-hidden="true" />
-                        )}
-                        <span className="gp-ov-req-name">
-                          {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
-                          {r.name}
-                          {r.category && <span className="gp-req-cat">{r.category}</span>}
-                          {r.assignee && <span className="gp-ov-req-who"> · {r.assignee}</span>}
-                        </span>
-                        <span className="gp-ov-req-acts">
-                          <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
-                            onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(curGate, r, url), "member")} />
-                          {r.due && (
-                            <span className={"gp-muted gp-small gp-num" + (late ? " is-late" : "")}>{fmtDay(r.due, true)}</span>
-                          )}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-                {openReqs.length > shownReqs.length && (
-                  <li className="gp-ov-req-more">
-                    <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: curGate.id })}>
-                      +{openReqs.length - shownReqs.length} more on gate
-                    </button>
-                  </li>
-                )}
-              </ul>
-            ) : (
-              <p className="gp-muted gp-small gp-ov-allmet">All checklist items complete — ready for decision.</p>
-            )
-          )}
-
-          <div className="gp-ov-gatecard-acts">
-            {canApprove && !cur.locked && (
-              <Button appearance="primary" size="small" onClick={() => onDecide(cur, programme)}>
-                {curAss.open ? "Change decision" : "Record decision"}
-              </Button>
-            )}
-            <Button appearance="subtle" size="small" onClick={() => ctx.open({ type: "gate", id: curGate.id })}>
-              Open gate
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {attnTotal > 0 && (
-        <section className="gp-sec gp-sec-rule">
-          <div className="gp-sec-rowhead">
-            <h3>Needs attention</h3>
-            <span className="gp-count">{attnTotal}</span>
-          </div>
-          <ul className="gp-attn">
-            {roomConflicts.map((c) => {
-              const other = c.a.id === view.project.id ? c.b : c.a;
-              return (
-                <li key={`rc:${c.a.id}:${c.b.id}`}>
-                  <button type="button" className="gp-attn-row" onClick={() => ctx.open({ type: "project", id: other.id })}>
-                    <span className="gp-attn-kind is-warn">Conflict</span>
-                    <span className="gp-attn-name">{other.name}</span>
-                    <span className="gp-muted">{fmtRange(c.start, c.end)} ({c.days}d)</span>
-                    <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-                  </button>
-                </li>
-              );
-            })}
-            {view.late && (
-              <li className="gp-attn-static">
-                <span className="gp-attn-kind is-bad">Late</span>
-                <span>Past end date ({fmtDay(programme.end ?? view.project.end, true)})</span>
-              </li>
-            )}
-            {openConditions.map((pl) => (
-              <li key={"cond:" + pl.gate!.id}>
-                <button type="button" className={"gp-attn-row" + (activeInsp?.type === "gate" && activeInsp.id === pl.gate!.id ? " is-selected" : "")}
-                  onClick={() => ctx.open({ type: "gate", id: pl.gate!.id })}>
-                  <span className="gp-attn-kind is-warn">Condition</span>
-                  <span className="gp-attn-name">{gateName(pl.gate!)}</span>
-                  <span className="gp-muted">{pl.assessment!.blockers.length} open</span>
-                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-            {alerts.slice(0, QUEUE_PAGE).map((r) => (
-              <li key={r.id}>
-                <button type="button" className={"gp-attn-row" + (activeInsp?.type === "raid" && activeInsp.id === r.id ? " is-selected" : "")}
-                  onClick={() => ctx.open({ type: "raid", id: r.id })}>
-                  <span className={"gp-attn-kind " + (r.priority === Priority.High ? "is-bad" : "is-warn")}>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
-                  <span className="gp-attn-name">{r.name}</span>
-                  <span className="gp-muted">{isOverdueRaid(r, today) ? relDays(daysBetween(today, r.due!)) : PRIORITY_LABEL[r.priority ?? 0]}</span>
-                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-            {waiting.slice(0, QUEUE_PAGE).map((e) => (
-              <li key={e.id}>
-                <button type="button" className={"gp-attn-row" + (activeInsp?.type === "request" && activeInsp.id === e.id ? " is-selected" : "")}
-                  onClick={() => ctx.open({ type: "request", id: e.id })}>
-                  <span className="gp-attn-kind">{STAGE_LABEL[stageOf(e)]}</span>
-                  <span className="gp-attn-name">{e.name}</span>
-                  <span className="gp-muted gp-num">{money(e.amount ?? 0)}</span>
-                  <ChevronRight16Regular className="gp-attn-go" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {(alerts.length > QUEUE_PAGE || waiting.length > QUEUE_PAGE) && (
-            <p className="gp-attn-more">
-              {alerts.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("raid")}>{alerts.length - QUEUE_PAGE} more log alerts</Link>}
-              {waiting.length > QUEUE_PAGE && <Link as="button" onClick={() => setTab("spending")}>{waiting.length - QUEUE_PAGE} more pending approval</Link>}
-            </p>
-          )}
-        </section>
-      )}
-
-      {showBudget && (
-        <section className="gp-sec gp-sec-rule">
-          <div className="gp-sec-rowhead">
-            <PanelTitle level={3} onClick={() => setTab("spending")}>Budget</PanelTitle>
-            {b.budget > 0 && <span className="gp-count">{money(b.committed)} / {money(b.budget)}</span>}
-          </div>
-          {b.budget > 0 ? (
-            <>
-              <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
-              <dl className="gp-ov-figs">
-                <div><dt><MeterKey kind="committed" health={b.health} />Committed</dt><dd>{money(b.committed)}</dd></div>
-                <div><dt><MeterKey kind="spent" health={b.health} />Spent</dt><dd>{money(b.spent)}</dd></div>
-                {b.inApproval > 0 && <div><dt><MeterKey kind="pending" />Pending</dt><dd>{money(b.inApproval)}</dd></div>}
-                <div><dt>Remaining</dt><dd className={b.remaining < 0 ? "is-bad" : undefined}>{money(b.remaining)}</dd></div>
-              </dl>
-            </>
-          ) : <p className="gp-muted gp-small">No budget recorded.</p>}
-        </section>
-      )}
-
-      <section className="gp-sec gp-sec-rule">
-        <div className="gp-sec-rowhead gp-ov-phaseshead">
-          <PanelTitle level={3} onClick={() => setTab("plan")}>Schedule</PanelTitle>
-          <span className="gp-spacer" />
-          {(() => {
-            const sv = scheduleVariance(programme);
-            const baseText = sv.maxBaselineSlip === undefined ? undefined
-              : sv.maxBaselineSlip > 0 ? <span className="gp-rel is-overdue">+{sv.maxBaselineSlip}d behind</span>
-              : sv.maxBaselineSlip < 0 ? `${-sv.maxBaselineSlip}d ahead`
-              : "On track";
-            return (
-              <EssenceLine className="gp-ov-variance" items={[
-                { label: "Baseline", value: baseText },
-                { label: "Slipped", value: sv.slippedPhases > 0 ? <span className="gp-rel is-due-soon">{sv.slippedPhases}</span> : undefined }
-              ]} />
-            );
-          })()}
-        </div>
-        <StageSteps ctx={ctx} programme={programme} />
-      </section>
-    </div>
-  );
-}
-
-/** In date order: the public run sits between the work before opening and the deinstall after it. */
-const afterOpening = (opening: string | undefined, pl: PhasePlan) => !!opening && !!pl.forecastStart && pl.forecastStart >= opening;
-
-function StageSteps({ ctx, programme }: { ctx: Ctx; programme: Programme }) {
-  const pr = programme.project;
-  const permanent = pr.type === ProjectType.Permanent;
-  if (!programme.phases.length) return <p className="gp-muted">No phases yet.</p>;
-  const after = (pl: PhasePlan) => afterOpening(pr.opening, pl);
-  const { days: risk } = openingGap(programme);
-  const activeInsp = inspectorOfRoute(ctx.route);
-  const beforePhases = programme.phases.filter((pl) => !after(pl));
-  const afterPhases = programme.phases.filter(after);
-
-  type StageGroup = { type?: number; items: { pl: PhasePlan; idx: number }[] };
-  const groupPhases = (list: PhasePlan[], offset: number): StageGroup[] => {
-    const groups: StageGroup[] = [];
-    list.forEach((pl, i) => {
-      const t = pl.phase.type;
-      const prev = groups[groups.length - 1];
-      if (prev && t !== undefined && prev.type === t) prev.items.push({ pl, idx: offset + i });
-      else groups.push({ type: t, items: [{ pl, idx: offset + i }] });
-    });
-    return groups;
-  };
-
-  const compactGateLabel = (pl: PhasePlan): string => {
-    const a = pl.assessment!;
-    const t = gateTiming(pl, ctx.today, programme);
-    if (a.state === "conditional") return "Conditional";
-    if (a.open) return GATE_STATE_LABEL[a.state];
-    if (a.state === "overdue" || a.state === "hold" || a.state === "failed") return GATE_STATE_LABEL[a.state];
-    if (pl === programme.currentGate && a.total) return `${a.met + a.waived}/${a.total}`;
-    return t?.date ? fmtDay(t.date, true) : GATE_STATE_LABEL[a.state];
-  };
-
-  const renderRow = (pl: PhasePlan, sub = false) => {
-    const g = pl.gate, a = pl.assessment;
-    const isNow = pl === programme.currentGate;
-    const done = !!a?.open;
-    const hue = phaseHue(pl);
-    const statusText = g && a ? gateStatus(pl, ctx.today, programme) : "No gate";
-    const phaseSelected = activeInsp?.type === "phase" && activeInsp.id === pl.phase.id;
-    const gateSelected = !!g && activeInsp?.type === "gate" && activeInsp.id === g.id;
-    return (
-      <div
-        key={pl.phase.id}
-        className={
-          "gp-ov-ph-row " + hue
-          + (isNow ? " is-now" : done ? " is-done" : pl.locked ? " is-locked" : "")
-          + (sub ? " is-sub" : "")
-          + (phaseSelected || gateSelected ? " is-selected" : "")
-        }
-      >
-        <div className="gp-ov-ph-main">
-          <span className="gp-ov-ph-pip" aria-hidden="true" />
-          <span className="gp-ov-ph-name">{pl.phase.name}</span>
-          {pl.locked && <LockClosed12Regular className="gp-ov-ph-lock" aria-label="Locked" />}
-          {!pl.locked && isNow && <span className="gp-ov-ph-tag is-now">Current</span>}
-          {pl.slip > 0 && !done && !(!pl.locked && isNow) && <span className="gp-ov-ph-tag is-risk">+{pl.slip}d</span>}
-          <span className="gp-ov-ph-dates">{fmtRange(pl.forecastStart, pl.forecastEnd)}</span>
-        </div>
-        {g && a ? (
-          <Tooltip content={`${gateName(g)} · ${statusText}`} relationship="label">
-            <button
-              type="button"
-              className={"gp-ov-ph-gate is-" + a.state}
-              aria-label={`${gateName(g)}: ${statusText}`}
-              onClick={() => ctx.open({ type: "gate", id: g.id })}
-            >
-              <GateMark state={a.state} readiness={a.readiness} size={13} locked={pl.locked} />
-              <span className="gp-ov-ph-gatelabel">{compactGateLabel(pl)}</span>
-            </button>
-          </Tooltip>
-        ) : (
-          <span className="gp-ov-ph-nogate">No gate</span>
-        )}
-      </div>
-    );
-  };
-
-  const renderGroups = (list: PhasePlan[], offset: number) =>
-    groupPhases(list, offset).map((grp) => {
-      if (grp.items.length === 1) return renderRow(grp.items[0].pl);
-      const groupTitle = (grp.type !== undefined ? PHASE_TYPE_LABEL[grp.type] : undefined) || "Phase group";
-      return (
-        <div key={`grp:${grp.items[0].pl.phase.id}`} className="gp-ov-ph-group">
-          <div className="gp-ov-ph-grouphead">
-            <span className="gp-ov-ph-grouptitle">{groupTitle}</span>
-            <span className="gp-ov-ph-groupcount">{grp.items.length} sub-phases</span>
-          </div>
-          {grp.items.map(({ pl }) => renderRow(pl, true))}
-        </div>
-      );
-    });
-
-  return (
-    <div className="gp-ov-phases" role="region" aria-label="Stage-gate process flow">
-      {beforePhases.length > 0 && (
-        <div className="gp-ov-ph-list">
-          {renderGroups(beforePhases, 0)}
-        </div>
-      )}
-      {pr.opening && (
-        <div className={"gp-ov-runbar" + (risk > 0 ? " is-risk" : "")}>
-          <span className="gp-ov-runtitle">{permanent ? "Opens to public" : "Open to public"}</span>
-          <span className="gp-ov-rundates">
-            {permanent ? fmtDay(pr.opening, true) : pr.closing ? fmtRange(pr.opening, pr.closing) : `${fmtDay(pr.opening, true)} – TBC`}
-          </span>
-          <span className="gp-spacer" />
-          {risk > 0 ? (
-            <span className="gp-ov-ph-tag is-risk">{risk}d late</span>
-          ) : (
-            <span className="gp-ov-runsub">{permanent ? "Permanent gallery" : "Exhibition run"}</span>
-          )}
-        </div>
-      )}
-      {afterPhases.length > 0 && (
-        <div className="gp-ov-ph-list">
-          {renderGroups(afterPhases, beforePhases.length)}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function gateStatus(pl: PhasePlan, today: string, programme: Programme): string {
-  const a = pl.assessment!;
-  const t = gateTiming(pl, today, programme)!;
-  const day = t.date ? fmtDay(t.date, true) : undefined;
-  if (a.open) return [GATE_STATE_LABEL[a.state], day].filter(Boolean).join(" · ");
-  if (a.state === "hold" || a.state === "failed" || a.state === "overdue") return a.state === "failed" ? GATE_STATE_LABEL[a.state] : `${GATE_STATE_LABEL[a.state]} · ${t.short}`;
-  const due = !day ? "Undated" : `${t.dateLabel} ${day}`;
-  return pl === programme.currentGate && a.total ? `${a.met + a.waived} of ${a.total} complete · ${due}` : due;
 }
 
 /* ----------------------------------------------------- schedule & gates */
@@ -679,7 +288,7 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
       <p className={"gp-countdown" + (risk > 0 ? " is-risk" : "")}>
         <span className="gp-countdown-num">{toOpen}</span>
         <span className="gp-countdown-label">
-          <b>{toOpen === 1 ? "day" : "days"} to opening</b>
+          <span className="gp-sc-strong">{toOpen === 1 ? "day" : "days"} to opening</span>
           {risk > 0 && <span className="gp-countdown-risk">{risk}d late</span>}
         </span>
       </p>
@@ -691,7 +300,7 @@ export function OpeningCountdown({ programme, today }: { programme: Programme; t
   return (
     <p className="gp-countdown is-open">
       <span className="gp-countdown-num">{toClose}</span>
-      <span className="gp-countdown-label"><b>{toClose === 1 ? "day" : "days"} to close</b></span>
+      <span className="gp-countdown-label"><span className="gp-sc-strong">{toClose === 1 ? "day" : "days"} to close</span></span>
     </p>
   );
 }

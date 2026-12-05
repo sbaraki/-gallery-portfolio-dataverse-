@@ -335,6 +335,12 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
                   <h2>{grp.name}</h2>
                   <span className="gp-count">{grp.projects.length}</span>
                 </div>
+                <div className="gp-staff-colhead" aria-hidden="true">
+                  <span>Team member</span>
+                  <span>Role</span>
+                  <span>Open work</span>
+                  <span />
+                </div>
                 <ul className="gp-staff-list">
                   {grp.projects.map((pr) => (
                     <ExhibitionStaffCard
@@ -354,6 +360,17 @@ export function PortfolioTeamTab({ ctx }: { ctx: Ctx }) {
                     />
                   ))}
                 </ul>
+                <div className="gp-staff-totals">
+                  <span className="gp-sc-strong">{grp.projects.length} {grp.projects.length === 1 ? "project" : "projects"}</span>
+                  {" · "}
+                  <span>
+                    {grp.projects.reduce((s, pr) => s + data.projectMembers.filter((m) => m.projectId === pr.id).length, 0)} assignments
+                  </span>
+                  {" · "}
+                  <span>
+                    {grp.projects.reduce((s, pr) => s + (openWorkByProject.get(pr.id)?.length ?? 0), 0)} open items
+                  </span>
+                </div>
               </div>
             ))}
             {siteGroups.length === 0 && (

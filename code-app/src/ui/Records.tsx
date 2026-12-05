@@ -6,8 +6,7 @@ import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/r
 import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular, GanttChart16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
-import { teamOf } from "../domain/access.ts";
-import { isAwaiting, nextReference, projectView, spentOf } from "../domain/project.ts";
+import { nextReference, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
@@ -17,18 +16,18 @@ import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
 import { DiscardDialog, hasAnyDrafts, InspectorDrawer } from "./Modal.tsx";
-import { ProjectBody, ProjectTabRail } from "./ProjectScreen.tsx";
+import { ProjectBody } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
 export type RailRecord = Open;
 
 const TAB_LABEL: Record<ProjectTab, string> = {
-  overview: "Overview",
+  overview: "Action drawer",
   plan: "Schedule",
   raid: "Log",
   spending: "Spending",
-  team: "Overview"
+  team: "Action drawer"
 };
 
 export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, onReturnMyWork }: {
@@ -181,24 +180,13 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     if (!project || !programme) {
       return <InspectorDrawer size="project" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`project:${open.id}`}>{null}</InspectorDrawer>;
     }
-    const view = projectView(data, project, today, programme.end);
     const gallery = data.galleries.find((g) => g.id === project.galleryId);
     const site = data.locations.find((l) => l.id === gallery?.locationId);
 
-    const counts = {
-      openRaid: view.counts.open,
-      raidAlerts: view.counts.alerts,
-      spending: view.expenses.length,
-      waitingSpend: view.expenses.filter(isAwaiting).length,
-      team: teamOf(data, project.id).length
-    };
     const selectTab = (next: ProjectTab) => {
       if (next === activeTab && !open.inspect) return;
       guardNav(() => ctx.open({ type: "project", id: project.id, tab: next }));
     };
-    const projectTabs = (
-      <ProjectTabRail tab={activeTab} counts={counts} onSelect={selectTab} />
-    );
 
     // 1b) Drilled-in sub-record inside the Project Sidebar (or centered modal for Spending requests)
     if (open.inspect) {
@@ -356,7 +344,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         ariaLabel="Inspector"
         title={project.name}
         crumb={crumb}
-        tabs={projectTabs}
         className="is-project"
         accent={site?.color}
         onClose={() => guardNav(onClose)}

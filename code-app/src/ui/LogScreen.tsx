@@ -192,13 +192,13 @@ export function PortfolioLogTab({ ctx, status, onStatus, creating, onCloseCreate
         <TableCell className="gp-conlog-owner">
           {r.assignee ? <span className="gp-assignee gp-conlog-ellipsis" title={r.assignee}>{r.assignee}</span> : <span className="gp-muted">—</span>}
         </TableCell>
-        <TableCell className="gp-col-prio">
+        <TableCell className={"gp-col-prio" + (r.priority === Priority.High ? " is-cf-bad-cell" : "")}>
           <span className={"gp-pill " + (r.priority === Priority.High ? "is-bad" : r.priority === Priority.Medium ? "is-warn" : "is-neutral")}>
             {PRIORITY_LABEL[r.priority ?? 0] ?? "—"}
           </span>
         </TableCell>
         <TableCell className="gp-col-status">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Open]}</TableCell>
-        <TableCell className={"gp-col-due" + (e.overdue ? " gp-cell-bad" : "")}>
+        <TableCell className={"gp-col-due" + (e.overdue ? " gp-cell-bad is-cf-bad-cell" : "")}>
           {r.due ? fmtDay(r.due, true) : <span className="gp-muted">—</span>}
         </TableCell>
         <LiveRowActions
@@ -337,6 +337,23 @@ export function PortfolioLogTab({ ctx, status, onStatus, creating, onCloseCreate
                     );
                   })}
             </TableBody>
+            {sorted.length > 0 && (
+              <tfoot>
+                <tr className="gp-sheet-totals">
+                  <td colSpan={8}>
+                    <span className="gp-sc-strong">Total ({sorted.length} {sorted.length === 1 ? "item" : "items"})</span>
+                    {" · "}
+                    <span className={counts.alerts > 0 ? "gp-cell-bad gp-sc-strong" : undefined}>
+                      {counts.alerts} {counts.alerts === 1 ? "alert" : "alerts"}
+                    </span>
+                    {" · "}
+                    <span className={counts.overdue > 0 ? "gp-cell-bad gp-sc-strong" : undefined}>
+                      {counts.overdue} overdue
+                    </span>
+                  </td>
+                </tr>
+              </tfoot>
+            )}
           </Table>
         </div>
         {!sorted.length && (

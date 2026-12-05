@@ -70,36 +70,38 @@ async function main() {
     await editDatesBtn.click();
     await shot(page, "admin-roadmap-1440");
 
-    // 1b. Clicking a project opens the docked Project Sidebar beside the live Roadmap, landing on executive Overview.
-    await page.locator(".gp-row-project .gp-namebtn", { hasText: "408 special exhibition" }).click();
+    // 1b. Clicking a project opens the 440px Frameless Action Drawer beside the live Roadmap.
+    const projRow408 = page.locator(".gp-row-project", { hasText: "408 special exhibition" });
+    await projRow408.locator(".gp-namebtn").click();
     const sidebar = page.getByRole("complementary", { name: "Inspector" });
     await sidebar.waitFor({ state: "visible", timeout: 15000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the docked Project Sidebar");
-    for (const tab of ["Overview", "Schedule", "Spending", "Log"]) {
-      check(await sidebar.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `project sidebar: ${tab} tab`);
-    }
-    check((await sidebar.getByRole("tab", { name: /Team/ }).count()) === 0, "project sidebar omits Team tab (Portfolio only)");
-    const nextGateCard = sidebar.getByRole("region", { name: "Next gate" });
-    await nextGateCard.waitFor({ state: "visible", timeout: 10000 });
-    check(await nextGateCard.isVisible(), "Overview shows executive Next gate card");
-    check(await sidebar.getByRole("region", { name: "Stage-gate process flow" }).isVisible(), "Overview shows stage-gate process flow");
-    await shot(page, "admin-project-overview-1440");
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the Action Drawer");
+    check((await sidebar.getByRole("tab").count()) === 0, "Action Drawer removes heavy tab wall");
+    check(await sidebar.getByRole("region", { name: "Quick add" }).isVisible(), "Action Drawer shows Quick add strip");
+    check(await sidebar.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Action Drawer shows Current gate checklist");
+    check(await sidebar.getByRole("region", { name: "Open items" }).isVisible(), "Action Drawer shows Open items");
+    await shot(page, "admin-project-action-drawer-1440");
 
-    // Schedule tab + Gate drill-in + tucked empty Milestones
-    await sidebar.getByRole("tab", { name: /^Schedule/ }).click();
-    await sidebar.getByRole("list", { name: "Project phases" }).waitFor({ state: "visible", timeout: 10000 });
-    const gateBtn = sidebar.locator(".gp-inline-gate").first();
-    if (await gateBtn.count()) {
-      await gateBtn.click();
-      const backBtn = sidebar.getByRole("button", { name: /Schedule$/ });
+    // Gate drill-in from Action Drawer + back button
+    const inspectGateBtn = sidebar.getByRole("button", { name: "Inspect gate" });
+    if (await inspectGateBtn.count()) {
+      await inspectGateBtn.click();
+      const backBtn = sidebar.getByRole("button", { name: /Action drawer$/ });
       await backBtn.waitFor({ state: "visible", timeout: 10000 });
-      check(await backBtn.isVisible(), "drilling into a gate shows back button to Schedule");
+      check(await backBtn.isVisible(), "drilling into a gate shows back button to Action drawer");
       await backBtn.click();
-      await sidebar.getByRole("list", { name: "Project phases" }).waitFor({ state: "visible", timeout: 10000 });
+      await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
     }
+    await sidebar.getByRole("button", { name: "Close", exact: true }).click();
+    await sidebar.waitFor({ state: "hidden", timeout: 5000 });
 
-    // Spending tab (open pending request in centered modal; EO approve never blocks on attachment)
-    await sidebar.getByRole("tab", { name: /^Spending/ }).click();
+    // Roadmap Budget cell drills directly to Spending tab + shows ← Action drawer back strip
+    const budgetCellBtn = projRow408.locator(".gp-tlt-budgetbtn");
+    await budgetCellBtn.click();
+    await sidebar.waitFor({ state: "visible", timeout: 10000 });
+    const backToDrawer = sidebar.getByRole("button", { name: /Action drawer/ });
+    await backToDrawer.waitFor({ state: "visible", timeout: 10000 });
+    check(await backToDrawer.isVisible(), "Roadmap Budget cell opens Spending with ← Action drawer back strip");
     const pendingRow = sidebar.locator(".gp-sb-spend-row.is-witheo .gp-sb-rowbtn").first();
     await pendingRow.waitFor({ state: "visible", timeout: 5000 });
     await pendingRow.click();
@@ -115,12 +117,8 @@ async function main() {
     await confirmApprove.waitFor({ state: "hidden", timeout: 5000 });
     await reqModal.getByRole("button", { name: "Close" }).click();
     await reqModal.waitFor({ state: "hidden", timeout: 5000 });
-
-    // Log tab (Team lives in Portfolio only)
-    await sidebar.getByRole("tab", { name: /^Log/ }).click();
-    await sidebar.getByRole("list", { name: "Project log" }).waitFor({ state: "visible", timeout: 10000 });
-    check(await sidebar.getByRole("list", { name: "Project log" }).isVisible(), "Log tab shows Project log");
-    check((await sidebar.getByRole("heading", { name: "Project team" }).count()) === 0, "Log tab omits Project team");
+    await backToDrawer.click();
+    await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
     await sidebar.getByRole("button", { name: "Close", exact: true }).click();
     await sidebar.waitFor({ state: "hidden", timeout: 5000 });
 
@@ -158,13 +156,17 @@ async function main() {
     await activeChip.click();
     await activeChip.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 2. Portfolio route works cleanly for Admins + opens full-screen spreadsheet Project Workbench.
+    // 2. Portfolio 4-tab spreadsheet hub + full-screen spreadsheet Project Workbench.
     await page.getByRole("tab", { name: /^Portfolio/ }).click();
     await page.getByRole("heading", { name: "Portfolio", exact: true }).waitFor({ state: "visible", timeout: 15000 });
-    for (const tab of ["Overview", "Log", "Team"]) {
+    for (const tab of ["Projects", "Budget & spending", "Log", "Team"]) {
       check(await page.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Portfolio: ${tab} tab`);
     }
-    await page.locator(".gp-proj-row").first().click();
+    await page.getByRole("tab", { name: /^Budget & spending/ }).click();
+    await page.getByRole("region", { name: "Budget summary" }).waitFor({ state: "visible", timeout: 10000 });
+    check(await page.getByRole("region", { name: "Budget summary" }).isVisible(), "Portfolio Budget & spending sheet renders summary strip");
+    await page.getByRole("tab", { name: /^Projects/ }).click();
+    await page.locator(".gp-sheet-projlink").first().click();
     await page.getByRole("heading", { name: "Budget breakdown by category" }).waitFor({ state: "visible", timeout: 10000 });
     check(await page.getByRole("table", { name: "Spending requests ledger" }).isVisible(), "Portfolio full-screen workbench renders spreadsheet spending ledger");
     for (const tab of ["Budget & Spending", "Schedule & Checklist", "Project Log", "Team"]) {

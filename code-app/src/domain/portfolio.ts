@@ -122,3 +122,51 @@ export function rollup(data: Portfolio, today: ISODay): PortfolioRollup {
     raid
   };
 }
+
+export interface GateSummaryCounts {
+  blocked: number;
+  overdue: number;
+  upcoming: number;
+  allPassed: number;
+  /** Blocked (hold/failed) plus overdue gates needing immediate attention. */
+  attention: number;
+}
+
+/** Portfolio-wide budget health, mirroring budgetOf (project.ts): considers both aggregate totals and any single project in trouble. */
+export function portfolioBudgetHealth(
+  totals: Pick<PortfolioRollup["totals"], "budget" | "committed" | "unbudgetedCommitted" | "inApproval" | "remaining">,
+  projects: Pick<ProjectView, "budget">[]
+): Health {
+  if (totals.budget <= 0) return "none";
+  if (totals.remaining < 0 || projects.some((p) => p.budget.health === "off")) return "off";
+  const budgetedCommitted = totals.committed - totals.unbudgetedCommitted;
+  if (
+    budgetedCommitted >= 0.9 * totals.budget ||
+    budgetedCommitted + totals.inApproval > totals.budget ||
+    projects.some((p) => p.budget.health === "risk")
+  ) {
+    return "risk";
+  }
+  return "ok";
+}
+
+/** Categorise each project's current gate into blocked (hold/failed), overdue, upcoming, or allPassed. */
+export function portfolioGateCounts(projects: { programme: Programme }[]): GateSummaryCounts {
+  let blocked = 0;
+  let overdue = 0;
+  let upcoming = 0;
+  let allPassed = 0;
+  for (const p of projects) {
+    const state = p.programme.currentGate?.assessment?.state;
+    if (!state) {
+      allPassed++;
+    } else if (state === "hold" || state === "failed") {
+      blocked++;
+    } else if (state === "overdue") {
+      overdue++;
+    } else {
+      upcoming++;
+    }
+  }
+  return { blocked, overdue, upcoming, allPassed, attention: blocked + overdue };
+}

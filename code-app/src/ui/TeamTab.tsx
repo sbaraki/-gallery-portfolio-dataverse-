@@ -40,7 +40,7 @@ export function TeamMembers({ ctx, project, empty }: {
   return (
     <>
       {admin && (
-        <div className="gp-tabletools">
+        <div className="gp-team-addbar">
           {ctx.users.length ? (
             <>
               <Dropdown size="small" aria-label="Person" placeholder="Person"

@@ -1,35 +1,42 @@
-/** Portfolio (admin-only): unified portfolio hub — Overview (budget, gates, log & team pulse, projects by site),
- *  Log (consolidated RAID items across all projects), and Team (staffing by project, by person, and monthly workload).
- *  Detail is a click away: a project row opens the docked Project Sidebar; log or team items open the Inspector rail.
- *  The scope (current projects, a fiscal year, or all) sets what Overview counts. Rules: domain/scope.ts. */
-import { Button, Dropdown, Option, OptionGroup, Tab, TabList, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@fluentui/react-components";
-import { Add20Regular, ArrowDownload16Regular, ArrowRight12Regular, ArrowSortDown16Regular, ArrowSortUp16Regular, ChevronRight12Regular } from "@fluentui/react-icons";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+/** Portfolio (admin-only): 4-view Spreadsheet-First management & reconciliation hub:
+ *  Projects (#/portfolio) | Budget & spending (#/portfolio/spending) | Log (#/portfolio/log) | Team (#/portfolio/team).
+ *  ScopePicker governs Projects and Budget & spending; Log & Team tab badges stay tied to live filtered data. */
+import { Button, Dropdown, Input, Option, OptionGroup, Tab, TabList, ToggleButton } from "@fluentui/react-components";
+import {
+  Add20Regular, ArrowDownload16Regular, ArrowSortDown16Regular, ArrowSortUp16Regular,
+  Checkmark16Regular, ChevronRight12Regular, Color16Regular, Dismiss16Regular, Open16Regular
+} from "@fluentui/react-icons";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { assignments } from "../domain/assignments.ts";
+import { ProjectType } from "../domain/choices.ts";
 import { daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { portfolioProjectsCsv } from "../domain/exportCsv.ts";
+import { TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { buildConsolidatedLog, consolidatedLogCounts, type LogStatusFilter } from "../domain/log.ts";
-import { rollup, type PortfolioRollup } from "../domain/portfolio.ts";
+import { portfolioBudgetHealth, portfolioGateCounts, rollup, type PortfolioRollup } from "../domain/portfolio.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
-import { Filters } from "./Filters.tsx";
-import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
-import {
-  BudgetMeter, FindBox, SaveErrorBar, ShowAll, SyncFooter, money, rowActivate, useShowAll
-} from "./bits.tsx";
-import { SEARCH_FROM, TABLE_PAGE, isFinished, matchesSearch, pageOf } from "../domain/list.ts";
 import { fiscalYearMoney, readScope, scopeLabel, scopeParam, scopePortfolio, scopeYears, type PortfolioScope } from "../domain/scope.ts";
+import { saveProjectDetails } from "../domain/setup.ts";
+import { gateName, gateTiming, indexPortfolio, planProject } from "../domain/stageGate.ts";
+import type { ISODay, Project } from "../domain/types.ts";
+import { FindBox, HealthPill, SaveErrorBar, ShowAll, SyncFooter, money, useShowAll } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { shortName } from "./DecisionsStrip.tsx";
-import { GateMark } from "./GateMark.tsx";
 import { downloadBytes } from "./files.ts";
+import { Filters } from "./Filters.tsx";
+import { GateMark } from "./GateMark.tsx";
+import { useInPlaceDraft } from "./InlineEdit.tsx";
 import { PortfolioLogTab } from "./LogScreen.tsx";
-import { PortfolioTeamTab } from "./TeamScreen.tsx";
+import { PortfolioSpendingSheet } from "./PortfolioSpendingSheet.tsx";
 import type { PortfolioTab } from "./route.ts";
+import { PortfolioTeamTab } from "./TeamScreen.tsx";
 
-/** Every column of the projects table sorts. */
 type Sort = "name" | "gallery" | "opening" | "budget" | "committed" | "spent" | "remaining" | "raid" | "gate" | "team";
 type Dir = "asc" | "desc";
-const DEFAULT_DIR: Record<Sort, Dir> = { opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc", spent: "desc", remaining: "asc", raid: "desc", gate: "asc", team: "desc" };
+const DEFAULT_DIR: Record<Sort, Dir> = {
+  opening: "asc", budget: "desc", name: "asc", gallery: "asc", committed: "desc",
+  spent: "desc", remaining: "asc", raid: "desc", gate: "asc", team: "desc"
+};
 
 export function PortfolioScreen({ ctx, tab, onTabChange }: {
   ctx: Ctx;
@@ -37,14 +44,10 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
   onTabChange(t: PortfolioTab): void;
 }) {
   const { today } = ctx;
-  // The same Site / Gallery / Project filter as the roadmap: totals, tables, and log narrow with it.
   const data = useMemo(() => filterPortfolio(ctx.data, ctx.filter, { me: ctx.me, today }), [ctx.data, ctx.filter, ctx.me, today]);
   const [scope, setScope] = useScope();
   const scoped = useMemo(() => scopePortfolio(data, scope), [data, scope]);
-  // r: what the scope and filter count (money, tables). w: all the work still to do — queues, gates, openings —
-  // reads the whole portfolio: a filter inherited from the roadmap must not quietly hide pending work.
   const r = useMemo(() => rollup(scoped, today), [scoped, today]);
-  const w = useMemo(() => rollup(ctx.data, today), [ctx.data, today]);
   const logCounts = useMemo(() => consolidatedLogCounts(buildConsolidatedLog(data, today)), [data, today]);
   const teamPulse = useMemo(() => {
     const active = data.projects.filter((p) => !isFinished(p));
@@ -53,50 +56,56 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
     const progs = active.map((p) => planProject(p, ix, today));
     const work = assignments(data, progs, today);
     const peopleSet = new Set<string>();
-    const staffedProjects = new Set<string>();
     for (const m of data.projectMembers) {
       if (!activeIds.has(m.projectId) || !m.name?.trim()) continue;
       peopleSet.add(m.name.trim().toLowerCase());
-      staffedProjects.add(m.projectId);
     }
-    let openWork = 0;
-    let overdueWork = 0;
     for (const a of work) {
       if (a.approver || a.kind === "gate" || a.state === "done" || a.state === "review") continue;
       const owner = a.owner?.trim();
-      if (!owner) continue;
-      peopleSet.add(owner.toLowerCase());
-      openWork++;
-      if (a.overdue) overdueWork++;
+      if (owner) peopleSet.add(owner.toLowerCase());
     }
-    return {
-      people: peopleSet.size,
-      activeProjects: active.length,
-      staffedProjects: staffedProjects.size,
-      unstaffedProjects: Math.max(0, active.length - staffedProjects.size),
-      openWork,
-      overdueWork
-    };
+    return { people: peopleSet.size };
   }, [data, today]);
+
   const [logStatus, setLogStatus] = useState<LogStatusFilter>("open");
   const [creatingLog, setCreatingLog] = useState(false);
+
+  // Projects register view controls
+  const [groupBySite, setGroupBySite] = useState(true);
+  const [dense, setDense] = useState(true);
+  const [condFmt, setCondFmt] = useState(true);
   const [sort, setSort] = useState<Sort>("gate");
   const [dir, setDir] = useState<Dir>("asc");
   const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string>();
+  const [savedId, setSavedId] = useState<string>();
+
+  // Inline editing state (Budget or Opening) — never saves on blur
+  const [editCell, setEditCell] = useState<{ id: string; field: "budget" | "opening" }>();
+  const [draftVal, setDraftVal] = useState("");
+  const [draftErr, setDraftErr] = useState<string>();
+  useInPlaceDraft(!!editCell);
+
+  const rowRefs = useRef<Map<string, HTMLTableRowElement | null>>(new Map());
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (pageRef.current) pageRef.current.scrollTop = 0;
+  }, [tab]);
+
   const t = r.totals;
-  // A fiscal year counts each cost by the year it's recorded in, across every project (budgets aren't split by year).
   const fyMoney = useMemo(() => (scope.kind === "fy" ? fiscalYearMoney(data, scope.year, today) : undefined), [scope, data, today]);
-  const pct = t.budget > 0 ? (t.committed / t.budget) * 100 : 0;
+  const budgetHealth = useMemo(() => portfolioBudgetHealth(t, r.projects), [t, r.projects]);
+  const gateCounts = useMemo(() => portfolioGateCounts(r.projects), [r.projects]);
   const isAdmin = ctx.can("admin");
   const filtered = isFiltered(ctx.filter);
-  const nextOpening = filtered ? r.openings[0] : w.openings[0];
-  const sortBy = (c: Sort) => () => {
-    if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
-    else { setSort(c); setDir(DEFAULT_DIR[c]); }
-  };
+  const nextOpening = r.openings[0];
+
   const galleryOf = (id: string) => data.galleries.find((g) => g.id === id)?.name ?? "";
   const siteObjOf = (galleryId: string) => data.locations.find((l) => l.id === data.galleries.find((g) => g.id === galleryId)?.locationId);
   const siteOf = (galleryId: string) => siteObjOf(galleryId)?.name;
+
   const membersByProject = useMemo(() => {
     const map = new Map<string, typeof data.projectMembers>();
     for (const m of data.projectMembers) {
@@ -106,13 +115,26 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
     }
     return map;
   }, [data.projectMembers]);
-  const projects = r.projects
-    .filter((v) => matchesSearch(search, [v.project.name, galleryOf(v.project.galleryId), siteOf(v.project.galleryId)]))
-    .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId)), (id) => membersByProject.get(id)?.length ?? 0));
-  const searchable = r.projects.length > SEARCH_FROM;
+
+  const sortBy = (c: Sort) => () => {
+    // Clicking any cross-project sort header auto-switches By site -> Flat so sort order is obvious
+    if (groupBySite) setGroupBySite(false);
+    if (sort === c) setDir(dir === "asc" ? "desc" : "asc");
+    else { setSort(c); setDir(DEFAULT_DIR[c]); }
+  };
+
+  const projects = useMemo(() =>
+    r.projects
+      .filter((v) => matchesSearch(search, [v.project.name, galleryOf(v.project.galleryId), siteOf(v.project.galleryId)]))
+      .sort(projectSorter(sort, dir, (v) => shortName(galleryOf(v.project.galleryId)), (id) => membersByProject.get(id)?.length ?? 0)),
+    [r.projects, search, sort, dir, membersByProject, data.galleries, data.locations]
+  );
+
   const [tableAll, onTableAll] = useShowAll(search, scopeParam(scope), sort, dir, ctx.filter);
   const projectPage = pageOf(projects, tableAll, TABLE_PAGE);
+
   const siteGroups = useMemo(() => {
+    if (!groupBySite) return [{ key: "_flat", name: "", rows: projectPage.shown, budget: 0, committed: 0 }];
     const groups = new Map<string, { key: string; name: string; rows: ProjectRow[]; budget: number; committed: number }>();
     for (const v of projectPage.shown) {
       const s = siteObjOf(v.project.galleryId);
@@ -125,14 +147,111 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
       groups.set(key, g);
     }
     return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name));
-  }, [projectPage.shown, data.galleries, data.locations]);
-  const openProject = (id: string, pTab: "overview" | "spending" | "raid" | "team" = "overview") => ctx.open({ type: "project", id, tab: pTab });
-  const head = (col: Sort, label: string, className?: string) => <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>;
-  const pageRef = useRef<HTMLDivElement>(null);
+  }, [groupBySite, projectPage.shown, data.galleries, data.locations]);
 
-  useEffect(() => {
-    if (pageRef.current) pageRef.current.scrollTop = 0;
-  }, [tab]);
+  const visibleIds = useMemo(() => siteGroups.flatMap((g) => g.rows.map((v) => v.project.id)), [siteGroups]);
+
+  const openProject = (id: string, pTab: "overview" | "spending" | "raid" | "team" = "overview") => {
+    setSelectedId(id);
+    ctx.open({ type: "project", id, tab: pTab });
+  };
+
+  const flashSaved = (id: string) => {
+    setSavedId(id);
+    setTimeout(() => setSavedId((cur) => (cur === id ? undefined : cur)), 900);
+  };
+  const restoreRowFocus = (id?: string) => {
+    if (!id) return;
+    setTimeout(() => rowRefs.current.get(id)?.focus(), 0);
+  };
+
+  const startEdit = (p: Project, field: "budget" | "opening") => {
+    setSelectedId(p.id);
+    setEditCell({ id: p.id, field });
+    setDraftVal(field === "budget" ? (p.budget ? String(p.budget) : "") : (p.opening ?? ""));
+    setDraftErr(undefined);
+  };
+
+  const cancelEdit = () => {
+    const id = editCell?.id;
+    setEditCell(undefined);
+    setDraftErr(undefined);
+    restoreRowFocus(id);
+  };
+
+  const commitEdit = (p: Project, field: "budget" | "opening") => {
+    if (field === "budget") {
+      const raw = draftVal.replace(/[$,\s]/g, "");
+      let budget: number | undefined;
+      if (raw !== "") {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+          setDraftErr("Enter a whole dollar amount.");
+          return;
+        }
+        budget = n || undefined;
+      }
+      const out = saveProjectDetails(p, {
+        name: p.name, galleryId: p.galleryId, type: p.type ?? ProjectType.Traveller, status: p.status,
+        opening: p.opening, closing: p.closing, budget
+      }, ctx.data);
+      if (!out.ok) { setDraftErr(out.reason); return; }
+      ctx.apply(`Update ${p.name} budget`, out, "admin");
+    } else {
+      const val = draftVal.trim();
+      if (val && !/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+        setDraftErr("Use YYYY-MM-DD.");
+        return;
+      }
+      const out = saveProjectDetails(p, {
+        name: p.name, galleryId: p.galleryId, type: p.type ?? ProjectType.Traveller, status: p.status,
+        budget: p.budget, closing: p.closing, opening: (val || undefined) as ISODay | undefined
+      }, ctx.data);
+      if (!out.ok) { setDraftErr(out.reason); return; }
+      ctx.apply(`Update ${p.name} opening`, out, "admin");
+    }
+    setEditCell(undefined);
+    setDraftErr(undefined);
+    flashSaved(p.id);
+    restoreRowFocus(p.id);
+  };
+
+  const onRowKeyDown = (e: KeyboardEvent<HTMLTableRowElement>, p: Project) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const idx = visibleIds.indexOf(p.id);
+      const next = visibleIds[idx + (e.key === "ArrowDown" ? 1 : -1)];
+      if (next) {
+        setSelectedId(next);
+        rowRefs.current.get(next)?.focus();
+      }
+    } else if (e.key === "Enter" || e.key === "F2") {
+      e.preventDefault();
+      startEdit(p, "budget");
+    } else if (e.key === "o" || e.key === "O") {
+      e.preventDefault();
+      startEdit(p, "opening");
+    }
+  };
+
+  const head = (col: Sort, label: string, className?: string) => (
+    <SortHead col={col} sort={sort} dir={dir} onSort={sortBy(col)} className={className}>{label}</SortHead>
+  );
+
+  const scopePickerEl = <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />;
+  const resetScope = () => setScope({ kind: "current" });
+
+  // Totals for currently visible filtered projects
+  const tableTotals = useMemo(() => ({
+    budget: projects.reduce((s, v) => s + v.budget.budget, 0),
+    committed: projects.reduce((s, v) => s + v.budget.committed, 0),
+    spent: projects.reduce((s, v) => s + v.budget.spent, 0),
+    remaining: projects.reduce((s, v) => s + v.budget.remaining, 0),
+    alerts: projects.reduce((s, v) => s + v.counts.alerts, 0),
+  }), [projects]);
+
+  let rowNum = 0;
 
   return (
     <div className="gp-shell-page" ref={pageRef}>
@@ -140,16 +259,42 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
         <div className="gp-pageheader-inner">
           <header className="gp-page-head">
             <h1 className="gp-page-title">Portfolio</h1>
-            {tab === "overview" && isAdmin && (
-              <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>New project</Button>
-            )}
-            {tab === "log" && data.projects.length > 0 && (
-              <Button appearance="primary" icon={<Add20Regular />} onClick={() => setCreatingLog(true)}>New item</Button>
-            )}
+            <div className="gp-page-head-end">
+              {(tab === "overview" || tab === "spending") && nextOpening && (
+                <button type="button" className="gp-port-nextopen" onClick={() => openProject(nextOpening.programme.project.id)}>
+                  <span className="gp-port-nextopen-k">Next opening</span>
+                  <span className="gp-port-nextopen-date">{fmtDay(nextOpening.date, true)}</span>
+                  <span className="gp-port-nextopen-name">{nextOpening.programme.project.name}</span>
+                  <span className="gp-port-nextopen-rel">{relDays(daysBetween(today, nextOpening.date), false)}</span>
+                  <ChevronRight12Regular aria-hidden="true" />
+                </button>
+              )}
+              {(tab === "overview" || tab === "spending") && isAdmin && (
+                <Button appearance="primary" icon={<Add20Regular />} onClick={() => ctx.newProject(ctx.filter.gallery)}>
+                  New project
+                </Button>
+              )}
+              {tab === "log" && data.projects.length > 0 && (
+                <Button appearance="primary" icon={<Add20Regular />} onClick={() => setCreatingLog(true)}>
+                  New item
+                </Button>
+              )}
+            </div>
           </header>
-          <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Portfolio sections"
-            onTabSelect={(_, d) => onTabChange(d.value as PortfolioTab)}>
-            <Tab value="overview">Overview</Tab>
+          <TabList
+            className="gp-page-tabs"
+            selectedValue={tab}
+            aria-label="Portfolio sections"
+            onTabSelect={(_, d) => onTabChange(d.value as PortfolioTab)}
+          >
+            <Tab value="overview">
+              Projects
+              {r.projects.length > 0 && <span className="gp-tabcount">{r.projects.length}</span>}
+            </Tab>
+            <Tab value="spending">
+              Budget &amp; spending
+              {t.awaiting > 0 && <span className="gp-tabcount is-warn">{t.awaiting}</span>}
+            </Tab>
             <Tab value="log">
               Log
               {logCounts.open > 0 && (
@@ -177,261 +322,344 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
           />
         ) : tab === "team" ? (
           <PortfolioTeamTab ctx={ctx} />
+        ) : tab === "spending" ? (
+          <PortfolioSpendingSheet
+            ctx={ctx}
+            rollup={r}
+            scope={scope}
+            scopePicker={scopePickerEl}
+            onResetScope={resetScope}
+            condFmt={condFmt}
+            onToggleCondFmt={() => setCondFmt((v) => !v)}
+            dense={dense}
+            onToggleDense={() => setDense((v) => !v)}
+            onInspectProject={(id) => openProject(id, "spending")}
+          />
         ) : (
           <>
-            <div className="gp-port-toolbar" role="toolbar" aria-label="Portfolio overview controls">
+            <div className="gp-port-toolbar gp-sheet-viewbar" role="toolbar" aria-label="Projects register controls">
               <Filters data={ctx.data} filter={ctx.filter} onChange={ctx.setFilter} ariaLabel="Filter portfolio" />
               <span className="gp-filter-sep" aria-hidden="true" />
-              <ScopePicker scope={scope} onChange={setScope} years={scopeYears(ctx.data.projects, today)} />
+              {scopePickerEl}
+              <span className="gp-filter-sep" aria-hidden="true" />
+              <div className="gp-seg" role="group" aria-label="Grouping">
+                <button type="button" className={"gp-seg-btn" + (groupBySite ? " is-active" : "")} onClick={() => setGroupBySite(true)}>By site</button>
+                <button type="button" className={"gp-seg-btn" + (!groupBySite ? " is-active" : "")} onClick={() => setGroupBySite(false)}>Flat</button>
+              </div>
+              <div className="gp-seg" role="group" aria-label="Row density">
+                <button type="button" className={"gp-seg-btn" + (dense ? " is-active" : "")} onClick={() => setDense(true)}>Compact</button>
+                <button type="button" className={"gp-seg-btn" + (!dense ? " is-active" : "")} onClick={() => setDense(false)}>Roomy</button>
+              </div>
+              <ToggleButton size="small" appearance="subtle" icon={<Color16Regular />} checked={condFmt} onClick={() => setCondFmt((v) => !v)}>
+                Highlights
+              </ToggleButton>
               <span className="gp-spacer" />
-              {nextOpening && (
-                <button type="button" className="gp-port-nextopen" onClick={() => openProject(nextOpening.programme.project.id)}>
-                  <span className="gp-port-nextopen-k">Next opening</span>
-                  <span className="gp-port-nextopen-date">{fmtDay(nextOpening.date, true)}</span>
-                  <span className="gp-port-nextopen-name">{nextOpening.programme.project.name}</span>
-                  <span className="gp-port-nextopen-rel">{relDays(daysBetween(ctx.today, nextOpening.date), false)}</span>
-                  <ChevronRight12Regular aria-hidden="true" />
-                </button>
+              <FindBox label="Find a project, site or gallery" value={search} onChange={setSearch} />
+              {projects.length > 0 && (
+                <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
+                  const csv = portfolioProjectsCsv(projects, { galleryOf, siteOf: (id) => siteOf(id) ?? "" }, today);
+                  downloadBytes(new TextEncoder().encode(csv), `exhibitions-portfolio-${scopeParam(scope) ?? "current"}-${today}.csv`, "text/csv;charset=utf-8");
+                }}>Export CSV</Button>
               )}
             </div>
 
-            <section className="gp-kpis gp-kpis-4" aria-label="Portfolio totals">
-              {fyMoney ? (
-                <div className="gp-kpi gp-kpi-money">
-                  <span className="gp-kpi-label">Committed in {scopeLabel(scope)}</span>
-                  <span className="gp-kpi-value">{money(fyMoney.committed)}</span>
-                  <span className="gp-kpi-sub">{money(fyMoney.spent)} spent · {money(fyMoney.inApproval)} pending approval</span>
-                </div>
-              ) : (
-                <div className="gp-kpi gp-kpi-money">
-                  <span className="gp-kpi-label">Portfolio budget</span>
-                  <span className="gp-kpi-value">{money(t.committed)} <small>committed of {money(t.budget)}</small></span>
-                  <BudgetMeter pctCommitted={Math.min(100, pct)} pctInApproval={t.budget > 0 ? Math.min(100 - Math.min(100, pct), (t.inApproval / t.budget) * 100) : 0}
-                    pctSpent={t.budget > 0 ? Math.min(100, (t.spent / t.budget) * 100) : 0} health="ok" />
-                  <span className="gp-kpi-sub">
-                    {money(t.spent)} spent · {t.inApproval > 0 ? `${money(t.inApproval)} pending · ` : ""}{money(t.remaining)} left
-                  </span>
-                </div>
-              )}
-              {(() => {
-                let pastDue = 0;
-                let upcoming = 0;
-                let allPassed = 0;
-                for (const v of r.projects) {
-                  const st = v.programme.currentGate?.assessment?.state;
-                  if (!st) allPassed++;
-                  else if (st === "overdue" || st === "hold" || st === "failed") pastDue++;
-                  else upcoming++;
-                }
-                const totalP = Math.max(1, r.projects.length);
-                const gateInner = (
-                  <>
-                    <span className="gp-kpi-label">
-                      Gate status
-                      {pastDue > 0 && <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" />}
-                    </span>
-                    <div className="gp-kpi-healthrow">
-                      <span className={"gp-kpi-value" + (pastDue > 0 ? " is-bad" : "")}>
-                        {pastDue > 0 ? `${pastDue} past due` : r.projects.length > 0 ? `${r.projects.length} ${r.projects.length === 1 ? "project" : "projects"}` : "No projects"}
-                      </span>
-                    </div>
-                    <div className="gp-kpi-hbar" aria-hidden="true">
-                      {upcoming > 0 && <span className="gp-kpi-hseg is-ok" style={{ width: `${(upcoming / totalP) * 100}%` }} title={`${upcoming} upcoming`} />}
-                      {pastDue > 0 && <span className="gp-kpi-hseg is-bad" style={{ width: `${(pastDue / totalP) * 100}%` }} title={`${pastDue} past due`} />}
-                      {allPassed > 0 && <span className="gp-kpi-hseg is-done" style={{ width: `${(allPassed / totalP) * 100}%` }} title={`${allPassed} all passed`} />}
-                    </div>
-                    <span className="gp-kpi-sub">
-                      {[upcoming && `${upcoming} upcoming`, pastDue && `${pastDue} past due`, allPassed && `${allPassed} all passed`].filter(Boolean).join(" · ") || "No projects"}
-                    </span>
-                  </>
-                );
-                return pastDue > 0 ? (
-                  <button
-                    type="button"
-                    className="gp-kpi"
-                    title="Show projects needing gate attention on Roadmap"
-                    onClick={() => ctx.go({ view: "roadmap", filter: { ...ctx.filter, attention: true } })}
-                  >
-                    {gateInner}
-                  </button>
-                ) : (
-                  <div className="gp-kpi">{gateInner}</div>
-                );
-              })()}
-              <button
-                type="button"
-                className="gp-kpi"
-                onClick={() => {
-                  setLogStatus(logCounts.alerts > 0 ? "alerts" : "open");
-                  onTabChange("log");
-                }}
-              >
-                <span className="gp-kpi-label">Portfolio log <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
-                <div className="gp-kpi-healthrow">
-                  <span className="gp-kpi-value">{logCounts.open} <small>open</small></span>
-                  {logCounts.alerts > 0 && (
-                    <span className="gp-pill is-bad">{logCounts.alerts} {logCounts.alerts === 1 ? "alert" : "alerts"}</span>
-                  )}
-                </div>
-                <span className="gp-kpi-sub">
-                  {logCounts.overdue > 0 ? `${logCounts.overdue} overdue across ${logCounts.projectsWithAlerts} projects` : "No overdue log items"}
+            {scope.kind !== "current" && (
+              <div className="gp-scope-banner" role="status">
+                <span>
+                  Showing <span className="gp-sc-strong">{scopeLabel(scope)}</span> ({r.projects.length} {r.projects.length === 1 ? "project" : "projects"}).
+                  {fyMoney ? ` ${money(fyMoney.committed)} committed · ${money(fyMoney.spent)} spent in ${scopeLabel(scope)}.` : ""}
                 </span>
-              </button>
-              <button type="button" className="gp-kpi" onClick={() => onTabChange("team")}>
-                <span className="gp-kpi-label">Active team <ChevronRight12Regular className="gp-kpi-go" aria-hidden="true" /></span>
-                <div className="gp-kpi-healthrow">
-                  <span className="gp-kpi-value">{teamPulse.people} <small>{teamPulse.people === 1 ? "person" : "people"}</small></span>
-                  {teamPulse.overdueWork > 0 && (
-                    <span className="gp-pill is-warn">{teamPulse.overdueWork} overdue</span>
-                  )}
-                </div>
-                <span className="gp-kpi-sub">
-                  {teamPulse.openWork} open work items · {teamPulse.staffedProjects}/{teamPulse.activeProjects} projects staffed
-                </span>
-              </button>
-            </section>
+                <button type="button" className="gp-link-btn" onClick={resetScope}>Reset to current</button>
+              </div>
+            )}
 
-            <section className="gp-panel gp-panel-flush gp-proj-panel" aria-label="Projects">
-              <div className="gp-tabletools">
-                <h2>Projects</h2>
-                <span className="gp-count">{projects.length}</span>
-                <span className="gp-spacer" />
-                {(searchable || search) && <FindBox label="Find a project, site or gallery" value={search} onChange={setSearch} />}
-                {projects.length > 0 && (
-                  <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} onClick={() => {
-                    const csv = portfolioProjectsCsv(projects, { galleryOf, siteOf: (id) => siteOf(id) ?? "" }, today);
-                    downloadBytes(new TextEncoder().encode(csv), `exhibitions-portfolio-${scopeParam(scope) ?? "current"}-${today}.csv`, "text/csv;charset=utf-8");
-                  }}>Export CSV</Button>
+            <div className="gp-sheet-summary" role="region" aria-label="Portfolio summary">
+              <div className="gp-sheet-summary-metrics">
+                <span><span className="gp-sc-strong">{projects.length}</span> {projects.length === 1 ? "project" : "projects"}</span>
+                <span className="gp-essence-sep" aria-hidden="true">·</span>
+                <span>
+                  Budget <span className="gp-sc-strong">{money(t.committed)}</span> / {money(t.budget)}
+                  {t.inApproval > 0 && <span className="gp-muted"> (+{money(t.inApproval)} pending)</span>}
+                </span>
+                <HealthPill health={budgetHealth} />
+                <span className="gp-essence-sep" aria-hidden="true">·</span>
+                <span>
+                  Gates:{" "}
+                  {gateCounts.blocked > 0 && <span className="gp-cell-bad"><span className="gp-sc-strong">{gateCounts.blocked}</span> blocked</span>}
+                  {gateCounts.blocked > 0 && gateCounts.overdue > 0 && ", "}
+                  {gateCounts.overdue > 0 && <span className="gp-cell-bad"><span className="gp-sc-strong">{gateCounts.overdue}</span> overdue</span>}
+                  {gateCounts.attention === 0 && <span><span className="gp-sc-strong">{gateCounts.upcoming}</span> upcoming</span>}
+                  {gateCounts.allPassed > 0 && <span className="gp-muted"> · {gateCounts.allPassed} passed</span>}
+                </span>
+                {t.raidAlerts > 0 && (
+                  <>
+                    <span className="gp-essence-sep" aria-hidden="true">·</span>
+                    <button type="button" className="gp-link-btn gp-cell-bad" onClick={() => { setLogStatus("alerts"); onTabChange("log"); }}>
+                      {t.raidAlerts} {t.raidAlerts === 1 ? "alert" : "alerts"}
+                    </button>
+                  </>
                 )}
               </div>
-              <Table size="small" aria-label="Projects" className="gp-table gp-table-flat gp-table-proj">
-                <TableHeader><TableRow>
-                  {head("name", "Project")}
-                  {head("gate", "Phase & gate", "gp-col-gate")}
-                  {head("team", "Team", "gp-col-team")}
-                  {head("budget", "Budget & spending", "gp-col-spend")}
-                </TableRow></TableHeader>
-                <TableBody>
-                  {siteGroups.map((grp) => (
-                    <Fragment key={grp.key}>
-                      {siteGroups.length > 1 && (
-                        <TableRow className="gp-proj-sitehead">
-                          <TableCell colSpan={4}>
-                            <div className="gp-proj-sitebar">
-                              <span className="gp-proj-sitename">{grp.name}</span>
-                              <span className="gp-proj-sitemeta">
-                                {grp.rows.length} {grp.rows.length === 1 ? "project" : "projects"}
+              <div className="gp-sheet-kbd" aria-hidden="true">
+                <kbd>↑↓</kbd> Move · <kbd>Enter</kbd> Edit budget · <kbd>O</kbd> Opening · <kbd>Esc</kbd> Cancel
+              </div>
+            </div>
+
+            <section className={"gp-sheet-frame" + (condFmt ? " has-condfmt" : "") + (dense ? " is-dense" : "")} aria-label="Projects register">
+              <div className="gp-sheet-scroll">
+                <table className="gp-sheet-table gp-sheet-projects">
+                  <thead>
+                    <tr>
+                      <th className="gp-col-idx">#</th>
+                      {head("name", "Project", "gp-col-proj")}
+                      {head("gallery", "Site & gallery", "gp-col-gal")}
+                      {head("opening", "Opening ✎", "gp-col-open")}
+                      {head("gate", "Phase & gate", "gp-col-gate")}
+                      {head("budget", "Budget ✎", "gp-col-num")}
+                      {head("committed", "Committed", "gp-col-num")}
+                      {head("spent", "Spent", "gp-col-num")}
+                      {head("remaining", "Remaining", "gp-col-num")}
+                      {head("team", "Team", "gp-col-team")}
+                      {head("raid", "Alerts", "gp-col-alerts")}
+                      <th className="gp-col-act">Inspect</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {siteGroups.map((grp) => (
+                      <Fragment key={grp.key}>
+                        {groupBySite && siteGroups.length > 1 && (
+                          <tr className="gp-sheet-grouphead">
+                            <td colSpan={12}>
+                              <span className="gp-sc-strong">{grp.name}</span>
+                              <span className="gp-sheet-sub">
+                                {" "}· {grp.rows.length} {grp.rows.length === 1 ? "project" : "projects"}
                                 {grp.budget > 0 && ` · ${money(grp.committed)} of ${money(grp.budget)}`}
                               </span>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {grp.rows.map((v) => {
-                        const pr = v.project;
-                        const b = v.budget;
-                        const commPct = b.budget > 0 ? Math.min(100, (b.committed / b.budget) * 100) : 0;
-                        const inAppPct = b.budget > 0 ? Math.min(100 - commPct, (b.inApproval / b.budget) * 100) : 0;
-                        const spentPct = b.budget > 0 ? Math.min(100, (b.spent / b.budget) * 100) : 0;
-                        const gal = shortName(galleryOf(pr.galleryId)) || "—";
-                        const cg = v.programme.currentGate;
-                        const cga = cg?.assessment;
-                        const cgt = cg?.gate && cga ? gateTiming(cg, ctx.today, v.programme) : undefined;
-                        const gName = cg?.gate ? gateName(cg.gate) : undefined;
-                        const gateSub = cg?.gate && cga
-                          ? [
-                              cgt ? (cga.state === "hold" ? `On hold ${cgt.short}` : cgt.short) : undefined,
-                              cg.phase.name && gName && !gName.toLowerCase().startsWith(cg.phase.name.toLowerCase()) ? cg.phase.name : undefined,
-                              cga.total ? `${cga.met + cga.waived}/${cga.total} requirements` : undefined,
-                            ].filter(Boolean).join(" · ")
-                          : "Ready for opening";
-                        const members = membersByProject.get(pr.id) ?? [];
-                        const leadNames = members.slice(0, 2).map((m) => m.name).join(", ") + (members.length > 2 ? ` +${members.length - 2}` : "");
-                        return (
-                          <TableRow key={pr.id} className="gp-row-link gp-proj-row" tabIndex={0} onClick={() => openProject(pr.id)} onKeyDown={rowActivate(() => openProject(pr.id))}>
-                            <TableCell>
-                              <span className="gp-cell-main gp-proj-cellname">
-                                <span>{pr.name}</span>
-                                {v.counts.alerts > 0 && (
-                                  <button
-                                    type="button"
-                                    className="gp-pill is-bad gp-pill-btn gp-proj-alertpill"
-                                    title={`Open ${pr.name} project log`}
-                                    onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "raid"); }}
-                                  >
-                                    {v.counts.alerts} {v.counts.alerts === 1 ? "alert" : "alerts"}
-                                  </button>
-                                )}
-                                <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
-                              </span>
-                              <span className="gp-cell-sub">{gal}</span>
-                            </TableCell>
-                            <TableCell>
-                              {cg?.gate && cga ? (
-                                <div className="gp-proj-stage">
-                                  <span className="gp-gatecell">
-                                    <GateMark state={cga.state} readiness={cga.readiness} size={14} />
-                                    <span className="gp-gatecell-name">{gName}</span>
-                                  </span>
-                                  <span className={"gp-cell-sub" + (cga.state === "hold" || cga.state === "overdue" ? " is-overdue" : "")}>{gateSub}</span>
-                                </div>
-                              ) : (
-                                <>
-                                  <span className="gp-muted">All passed</span>
-                                  <span className="gp-cell-sub">{gateSub}</span>
-                                </>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {members.length > 0 ? (
+                            </td>
+                          </tr>
+                        )}
+                        {grp.rows.map((v) => {
+                          rowNum++;
+                          const pr = v.project;
+                          const b = v.budget;
+                          const gal = shortName(galleryOf(pr.galleryId)) || "—";
+                          const site = siteOf(pr.galleryId) ?? "";
+                          const cg = v.programme.currentGate;
+                          const cga = cg?.assessment;
+                          const cgt = cg?.gate && cga ? gateTiming(cg, today, v.programme) : undefined;
+                          const gName = cg?.gate ? gateName(cg.gate) : undefined;
+                          const members = membersByProject.get(pr.id) ?? [];
+                          const daysToOpen = pr.opening ? daysBetween(today, pr.opening) : undefined;
+                          const openingSoon = daysToOpen !== undefined && daysToOpen >= 0 && daysToOpen <= 30;
+                          const openingOverrun = !!v.programme.opening?.atRisk;
+                          const gateBad = cga?.state === "hold" || cga?.state === "failed" || cga?.state === "overdue";
+                          const overBudget = b.remaining < 0;
+                          const rowCf =
+                            openingOverrun || gateBad || overBudget ? " is-cf-bad" :
+                            v.counts.alerts > 0 || b.health === "risk" ? " is-cf-warn" : "";
+                          const editingBudget = editCell?.id === pr.id && editCell.field === "budget";
+                          const editingOpening = editCell?.id === pr.id && editCell.field === "opening";
+
+                          return (
+                            <tr
+                              key={pr.id}
+                              ref={(el) => { rowRefs.current.set(pr.id, el); }}
+                              tabIndex={0}
+                              className={
+                                "gp-sheet-row" + rowCf +
+                                (selectedId === pr.id ? " is-selected" : "") +
+                                (savedId === pr.id ? " is-saved" : "")
+                              }
+                              onClick={() => setSelectedId(pr.id)}
+                              onDoubleClick={() => openProject(pr.id)}
+                              onKeyDown={(e) => onRowKeyDown(e, pr)}
+                            >
+                              <td className="gp-col-idx gp-muted">{rowNum}</td>
+                              <td className="gp-col-proj">
                                 <button
                                   type="button"
-                                  className="gp-proj-teambtn"
+                                  className="gp-sheet-projlink"
+                                  onClick={(ev) => { ev.stopPropagation(); openProject(pr.id); }}
+                                >
+                                  <span className="gp-sc-strong">{pr.name}</span>
+                                </button>
+                              </td>
+                              <td className="gp-col-gal">
+                                <div className="gp-sheet-namecell">
+                                  <span>{gal}</span>
+                                  {!groupBySite && site && <span className="gp-sheet-sub">{site}</span>}
+                                </div>
+                              </td>
+                              <td
+                                className={
+                                  "gp-col-open gp-cell-editable" +
+                                  (editingOpening ? " is-editing" : "") +
+                                  (openingOverrun ? " is-cf-bad-cell" : openingSoon ? " is-cf-run-cell" : "")
+                                }
+                                onClick={(ev) => { if (!editingOpening) { ev.stopPropagation(); startEdit(pr, "opening"); } }}
+                              >
+                                {editingOpening ? (
+                                  <div className="gp-cell-editor" onClick={(ev) => ev.stopPropagation()}>
+                                    <div className="gp-cell-editor-row">
+                                      <Input
+                                        size="small"
+                                        type="date"
+                                        autoFocus
+                                        aria-label={`Opening date for ${pr.name}`}
+                                        value={draftVal}
+                                        onChange={(_, d) => { setDraftVal(d.value); setDraftErr(undefined); }}
+                                        onKeyDown={(ev) => {
+                                          if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); commitEdit(pr, "opening"); }
+                                          else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cancelEdit(); }
+                                        }}
+                                      />
+                                      <button type="button" className="gp-cell-btn is-ok" aria-label="Save opening date" onClick={() => commitEdit(pr, "opening")}>
+                                        <Checkmark16Regular />
+                                      </button>
+                                      <button type="button" className="gp-cell-btn" aria-label="Cancel opening edit" onClick={cancelEdit}>
+                                        <Dismiss16Regular />
+                                      </button>
+                                    </div>
+                                    {draftErr && <span className="gp-cell-err">{draftErr}</span>}
+                                  </div>
+                                ) : (
+                                  <button type="button" className="gp-cell-trigger" onClick={(ev) => { ev.stopPropagation(); startEdit(pr, "opening"); }}>
+                                    {pr.opening ? (
+                                      <div className="gp-sheet-namecell">
+                                        <span className="gp-sc-strong">{fmtDay(pr.opening, true)}</span>
+                                        {openingOverrun ? (
+                                          <span className="gp-sheet-sub gp-cell-bad">Overrun</span>
+                                        ) : openingSoon ? (
+                                          <span className="gp-sheet-sub gp-run-ink">{relDays(daysToOpen!, false)}</span>
+                                        ) : null}
+                                      </div>
+                                    ) : <span className="gp-muted">—</span>}
+                                  </button>
+                                )}
+                              </td>
+                              <td className={"gp-col-gate" + (gateBad ? " is-cf-bad-cell" : "")}>
+                                {cg?.gate && cga ? (
+                                  <div className="gp-sheet-namecell">
+                                    <span className="gp-gatecell">
+                                      <GateMark state={cga.state} readiness={cga.readiness} size={13} />
+                                      <span className="gp-gatecell-name">{gName}</span>
+                                    </span>
+                                    <span className={"gp-sheet-sub" + (gateBad ? " gp-cell-bad" : "")}>
+                                      {[
+                                        cgt ? (cga.state === "hold" ? `On hold · ${cgt.short}` : cgt.short) : undefined,
+                                        cga.total ? `${cga.met + cga.waived}/${cga.total}` : undefined
+                                      ].filter(Boolean).join(" · ")}
+                                    </span>
+                                  </div>
+                                ) : (
+                                  <span className="gp-muted">All passed</span>
+                                )}
+                              </td>
+                              <td
+                                className={"gp-col-num gp-cell-editable" + (editingBudget ? " is-editing" : "")}
+                                onClick={(ev) => { if (!editingBudget) { ev.stopPropagation(); startEdit(pr, "budget"); } }}
+                              >
+                                {editingBudget ? (
+                                  <div className="gp-cell-editor" onClick={(ev) => ev.stopPropagation()}>
+                                    <div className="gp-cell-editor-row">
+                                      <Input
+                                        size="small"
+                                        autoFocus
+                                        aria-label={`Budget for ${pr.name}`}
+                                        value={draftVal}
+                                        onChange={(_, d) => { setDraftVal(d.value); setDraftErr(undefined); }}
+                                        onKeyDown={(ev) => {
+                                          if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); commitEdit(pr, "budget"); }
+                                          else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cancelEdit(); }
+                                        }}
+                                      />
+                                      <button type="button" className="gp-cell-btn is-ok" aria-label="Save budget" onClick={() => commitEdit(pr, "budget")}>
+                                        <Checkmark16Regular />
+                                      </button>
+                                      <button type="button" className="gp-cell-btn" aria-label="Cancel budget edit" onClick={cancelEdit}>
+                                        <Dismiss16Regular />
+                                      </button>
+                                    </div>
+                                    {draftErr && <span className="gp-cell-err">{draftErr}</span>}
+                                  </div>
+                                ) : (
+                                  <button type="button" className="gp-cell-trigger" onClick={(ev) => { ev.stopPropagation(); startEdit(pr, "budget"); }}>
+                                    {b.budget > 0 ? money(b.budget) : <span className="gp-muted">—</span>}
+                                  </button>
+                                )}
+                              </td>
+                              <td className="gp-col-num">
+                                {b.committed > 0 ? money(b.committed) : <span className="gp-muted">—</span>}
+                              </td>
+                              <td className="gp-col-num">
+                                {b.spent > 0 ? money(b.spent) : <span className="gp-muted">—</span>}
+                              </td>
+                              <td className={"gp-col-num" + (overBudget ? " is-cf-bad-cell gp-cell-bad" : b.remaining === 0 && b.budget > 0 ? " is-cf-ok-cell" : "")}>
+                                <span className="gp-sc-strong">{b.budget > 0 ? money(b.remaining) : "—"}</span>
+                              </td>
+                              <td className="gp-col-team">
+                                <button
+                                  type="button"
+                                  className="gp-cell-trigger"
                                   title={`Open ${pr.name} team`}
                                   onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "team"); }}
                                 >
-                                  <span className="gp-cell-main">{members.length} {members.length === 1 ? "person" : "people"}</span>
-                                  <span className="gp-cell-sub">{leadNames}</span>
+                                  {members.length > 0 ? `${members.length}` : <span className="gp-muted">0</span>}
                                 </button>
-                              ) : (
+                              </td>
+                              <td className={"gp-col-alerts" + (v.counts.alerts > 0 ? " is-cf-bad-cell" : "")}>
+                                {v.counts.alerts > 0 ? (
+                                  <button
+                                    type="button"
+                                    className="gp-pill is-bad gp-pill-btn"
+                                    title={`Open ${pr.name} log`}
+                                    onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "raid"); }}
+                                  >
+                                    {v.counts.alerts}
+                                  </button>
+                                ) : <span className="gp-muted">0</span>}
+                              </td>
+                              <td className="gp-col-act">
                                 <button
                                   type="button"
-                                  className="gp-proj-teambtn"
-                                  title={`Assign team to ${pr.name}`}
-                                  onClick={(ev) => { ev.stopPropagation(); openProject(pr.id, "team"); }}
+                                  className="gp-icon-link"
+                                  title={`Open ${pr.name}`}
+                                  aria-label={`Open ${pr.name}`}
+                                  onClick={(ev) => { ev.stopPropagation(); openProject(pr.id); }}
                                 >
-                                  <span className="gp-muted">Unstaffed</span>
+                                  <Open16Regular />
                                 </button>
-                              )}
-                            </TableCell>
-                            <TableCell>
-                              {b.budget > 0 ? (
-                                <div className="gp-proj-spend">
-                                  <div className="gp-proj-spendtop">
-                                    <span><b>{money(b.committed)}</b> <span className="gp-muted">of {money(b.budget)}</span></span>
-                                    <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
-                                      {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
-                                    </span>
-                                  </div>
-                                  <BudgetMeter ariaLabel={`${money(b.committed)} committed of ${money(b.budget)}, ${money(b.spent)} spent`}
-                                    pctCommitted={commPct} pctInApproval={inAppPct} pctSpent={spentPct} health={b.health} />
-                                  <div className="gp-proj-spendsub">
-                                    <span>{money(b.spent)} spent</span>
-                                    {b.inApproval > 0 && <span> · {money(b.inApproval)} pending</span>}
-                                  </div>
-                                </div>
-                              ) : (
-                                <span className="gp-muted">{b.committed > 0 ? `${money(b.committed)} committed (no budget)` : "No budget set"}</span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </Fragment>
-                  ))}
-                </TableBody>
-              </Table>
-              {/* Each empty names its own state and the way out: the search, the scope, or the filter. */}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                  {projects.length > 0 && (
+                    <tfoot>
+                      <tr className="gp-sheet-totals">
+                        <td />
+                        <td colSpan={4}>
+                          <span className="gp-sc-strong">Totals ({projects.length} {projects.length === 1 ? "project" : "projects"})</span>
+                        </td>
+                        <td className="gp-col-num"><span className="gp-sc-strong">{money(tableTotals.budget)}</span></td>
+                        <td className="gp-col-num"><span className="gp-sc-strong">{money(tableTotals.committed)}</span></td>
+                        <td className="gp-col-num"><span className="gp-sc-strong">{money(tableTotals.spent)}</span></td>
+                        <td className={"gp-col-num" + (tableTotals.remaining < 0 ? " gp-cell-bad" : "")}>
+                          <span className="gp-sc-strong">{money(tableTotals.remaining)}</span>
+                        </td>
+                        <td />
+                        <td className="gp-col-alerts">
+                          <span className={"gp-sc-strong" + (tableTotals.alerts > 0 ? " gp-cell-bad" : "")}>{tableTotals.alerts}</span>
+                        </td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+
               {projects.length === 0 && (
                 <p className="gp-empty">
                   {search ? "No projects match this search."
@@ -452,7 +680,6 @@ export function PortfolioScreen({ ctx, tab, onTabChange }: {
   );
 }
 
-/** The scope, remembered for the browser session so it holds while you open a project and come back. */
 const SCOPE_KEY = "gp.portfolioScope";
 function useScope(): [PortfolioScope, (s: PortfolioScope) => void] {
   const [scope, setScope] = useState<PortfolioScope>(() => {
@@ -462,12 +689,11 @@ function useScope(): [PortfolioScope, (s: PortfolioScope) => void] {
     try {
       const v = scopeParam(scope);
       if (v) sessionStorage.setItem(SCOPE_KEY, v); else sessionStorage.removeItem(SCOPE_KEY);
-    } catch { /* storage off: not remembered */ }
+    } catch { /* storage off */ }
   }, [scope]);
   return [scope, setScope];
 }
 
-/** Show: current projects (default), all projects, or the projects running in a fiscal year. */
 function ScopePicker({ scope, onChange, years }: { scope: PortfolioScope; onChange(s: PortfolioScope): void; years: number[] }) {
   const value = scopeParam(scope) ?? "current";
   const list = scope.kind === "fy" && !years.includes(scope.year) ? [scope.year, ...years] : years;
@@ -488,22 +714,23 @@ function ScopePicker({ scope, onChange, years }: { scope: PortfolioScope; onChan
   );
 }
 
-/** A column heading that sorts the table it heads; state shows through a Fluent 2 sort icon and aria-sort. */
-function SortHead({ col, sort, dir, onSort, children, className }: { col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode; className?: string }) {
+function SortHead({ col, sort, dir, onSort, children, className }: {
+  col: Sort; sort: Sort; dir: Dir; onSort(): void; children: React.ReactNode; className?: string;
+}) {
   const active = sort === col;
   return (
-    <TableHeaderCell className={className} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
-      <button type="button" className="gp-sortbtn" onClick={onSort} aria-label={active ? `Sorted by ${children}, ${dir === "asc" ? "ascending" : "descending"}. Select to reverse.` : `Sort by ${children}`}>
+    <th className={className} aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined}>
+      <button type="button" className="gp-sortbtn" onClick={onSort}
+        aria-label={active ? `Sorted by ${children}, ${dir === "asc" ? "ascending" : "descending"}. Select to reverse.` : `Sort by ${children}`}>
         {children}
         <span className={"gp-sortcaret" + (active ? " is-active" : "")} aria-hidden="true">
           {active && dir === "desc" ? <ArrowSortDown16Regular /> : <ArrowSortUp16Regular />}
         </span>
       </button>
-    </TableHeaderCell>
+    </th>
   );
 }
 
-/** Projects: gate due puts soonest/overdue gates first; ties settle by name. */
 type ProjectRow = PortfolioRollup["projects"][number];
 function projectSorter(s: Sort, dir: Dir, galleryName: (v: ProjectRow) => string, teamCount: (id: string) => number) {
   const flip = (v: number) => (dir === "asc" ? v : -v);
@@ -522,4 +749,3 @@ function projectSorter(s: Sort, dir: Dir, galleryName: (v: ProjectRow) => string
     return flip(gateDue(a).localeCompare(gateDue(b))) || a.project.name.localeCompare(b.project.name);
   };
 }
-
