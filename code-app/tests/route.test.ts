@@ -78,13 +78,6 @@ test("route: a deep link's query parameters open the record over the Roadmap (th
   assert.equal(routeFromQuery("?source=dataverse"), undefined, "the host's own parameters stay out of the route");
 });
 
-test("route: legacy peek links resolve directly to the project sidebar", () => {
-  assert.deepEqual(parseRoute("#/?peek=p1"), { view: "roadmap", select: { type: "project", id: "p1" } });
-  assert.deepEqual(parseRoute("#/?peek=p1&focus=spending"), { view: "roadmap", select: { type: "project", id: "p1", tab: "spending" } });
-  assert.deepEqual(parseRoute("#/?peek=p1&focus=raid"), { view: "roadmap", select: { type: "project", id: "p1", tab: "raid" } });
-  assert.deepEqual(parseRoute("#/?peek=p1&focus=unknown"), { view: "roadmap", select: { type: "project", id: "p1" } });
-});
-
 test("route: triage filter flags f.mine and f.attention round-trip", () => {
   const r = { view: "roadmap" as const, filter: { site: "s1", mine: true, attention: true } };
   assert.equal(formatRoute(r), "#/?f.site=s1&f.mine=1&f.attention=1");

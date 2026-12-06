@@ -1,36 +1,26 @@
-/** Shared portfolio filter: unified Filter popover (Site → Gallery → Project + optional screen-specific fields & triage)
- *  paired with removable active filter chips. The shell owns the core filter: it rides in the link (route.ts),
+/** Roadmap filter: unified Filter popover (Site → Gallery → Project + My projects toggle)
+ *  paired with removable active filter chips. The shell owns the filter: it rides in the link (route.ts),
  *  is remembered per browser, and is cleaned against the data (stale ids drop out). */
 import { Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, ToggleButton } from "@fluentui/react-components";
 import { Dismiss12Regular, Filter16Regular, Person16Regular } from "@fluentui/react-icons";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { cleanFilter, filterOptions, isFiltered, type FilterOption, type RoadmapFilter } from "../domain/roadmap.ts";
 import type { Portfolio } from "../domain/types.ts";
 import { formatRoute, type Route } from "./route.ts";
 
-export interface ExtraFilterChip {
+interface FilterChip {
   key: string;
-  /** Short category label shown muted before the value (e.g. "Role"). */
   k?: string;
-  /** The selected value (e.g. "Curator"). */
   v: string;
   clear(): void;
 }
 
-export function Filters({ data, filter, onChange, triage, extraFields, extraChips, onClearExtra, ariaLabel = "Filter" }: {
+export function Filters({ data, filter, onChange, triage, ariaLabel = "Filter" }: {
   data: Portfolio; filter: RoadmapFilter; onChange: (f: RoadmapFilter) => void;
-  /** When set, shows the "My projects" triage toggle inside the filter popover. */
+  /** When set, shows the "My projects" triage toggle beside the filter button. */
   triage?: { mineCount?: number };
-  /** Optional screen-specific fields rendered inside the popover (e.g. Role on Team). */
-  extraFields?: ReactNode;
-  /** Optional active chips for screen-specific filters, shown alongside core chips. */
-  extraChips?: ExtraFilterChip[];
-  /** Called alongside clearing core filters when "Clear" / "Clear all" is clicked. */
-  onClearExtra?: () => void;
   /** Accessible label for the filter popover. */
   ariaLabel?: string;
-  /** Kept for backwards compatibility; all filter bars now use the unified popover + chip bar. */
-  compact?: boolean;
 }) {
   const opts = useMemo(() => filterOptions(data, filter), [data, filter]);
   const pick = (label: string, all: string, list: FilterOption[], value: string | undefined, set: (v?: string) => void) => {
@@ -50,7 +40,7 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
     );
   };
 
-  const chips: ExtraFilterChip[] = [];
+  const chips: FilterChip[] = [];
   if (filter.site) {
     const name = opts.sites.find((o) => o.id === filter.site)?.name ?? "Site";
     chips.push({ key: "site", k: "Site", v: name, clear: () => onChange({ ...filter, site: undefined }) });
@@ -65,12 +55,8 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
   }
   if (filter.mine && !triage) chips.push({ key: "mine", v: "My projects", clear: () => onChange({ ...filter, mine: undefined }) });
   if (filter.attention) chips.push({ key: "attention", v: "Past-due gates", clear: () => onChange({ ...filter, attention: undefined }) });
-  if (extraChips?.length) chips.push(...extraChips);
 
-  const clearAll = () => {
-    onChange({});
-    onClearExtra?.();
-  };
+  const clearAll = () => onChange({});
 
   return (
     <div className="gp-toolgroup gp-filters gp-filters-compact" role="group" aria-label={ariaLabel}>
@@ -101,7 +87,6 @@ export function Filters({ data, filter, onChange, triage, extraFields, extraChip
               <span className="gp-viewpop-label">Project</span>
               {pick("Project", "All projects", opts.projects, filter.project, (project) => onChange({ ...filter, project }))}
             </div>
-            {extraFields}
           </div>
         </PopoverSurface>
       </Popover>

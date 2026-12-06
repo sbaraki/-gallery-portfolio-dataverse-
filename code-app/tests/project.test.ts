@@ -1,4 +1,4 @@
-/* Project (RAID, spending, health) and portfolio rollup rules against the seeded portfolio. */
+/* Project (RAID, spending, health) rules against the seeded data. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,6 @@ import {
   fundsLabel, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
   applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
-import { rollup } from "../src/domain/portfolio.ts";
 
 const TODAY = "2026-11-18";
 const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
@@ -228,72 +227,6 @@ test("spent: expenses measure what's used of each commitment, and roll up", () =
   assert.equal(noLines.spent, 0, "without lines nothing is spent");
 });
 
-test("portfolio rollup: sites hold their galleries and add them up", () => {
-  const r = rollup(data, TODAY);
-  assert.ok(r.sites.length > 0);
-  assert.equal(r.sites.reduce((n, x) => n + x.galleries.length, 0), r.galleries.length, "every gallery under exactly one site");
-  for (const site of r.sites) {
-    assert.ok(site.galleries.every((g) => data.galleries.find((x) => x.id === g.gallery.id)?.locationId === site.site.id));
-    assert.equal(site.projects.length, site.galleries.reduce((n, g) => n + g.projects.length, 0));
-    assert.equal(site.budget.budget, site.galleries.reduce((n, g) => n + g.budget.budget, 0));
-    assert.equal(site.budget.committed, site.galleries.reduce((n, g) => n + g.budget.committed, 0));
-    const rank: Record<string, number> = { off: 0, risk: 1, ok: 2, done: 3, none: 4 };
-    assert.ok(site.galleries.every((g) => rank[site.health] <= rank[g.health]), "a site is as healthy as its worst gallery, or worse");
-  }
-});
-
-test("portfolio rollup: totals, galleries, queues", () => {
-  const r = rollup(data, TODAY);
-  assert.equal(r.galleries.length, data.galleries.length);
-  assert.equal(r.totals.budget, data.projects.reduce((s, p) => s + (p.budget ?? 0), 0));
-  assert.equal(r.totals.committed, data.expenses.filter((e) => e.status === ExpenseStatus.Approved).reduce((s, e) => s + e.amount!, 0));
-  const aprovedIds = new Set(data.expenses.filter((e) => e.status === ExpenseStatus.Approved).map((e) => e.id));
-  assert.equal(r.totals.spent, data.expenseLines.filter((l) => aprovedIds.has(l.expenseId)).reduce((s, l) => s + (l.amount ?? 0), 0), "portfolio spent is the lines inside approvals");
-  assert.ok(r.galleries.every((g) => typeof g.budget.spent === "number"), "gallery budgets measure spent too");
-  assert.equal(r.approvals.length, data.expenses.filter((e) => e.status === ExpenseStatus.Submitted || e.status === ExpenseStatus.InReview).length);
-  assert.ok(r.approvals.every((a) => ["submitted", "witheo"].includes(stageOf(a.expense))), "every queued request is waiting: to vet or with the EO");
-  const dates = r.approvals.map((a) => a.expense.date ?? "");
-  assert.deepEqual([...dates].sort(), dates, "the queue is ordered by request date");
-  assert.ok(r.raid[0].alert, "alerts lead the RAID list");
-  const sga = r.galleries.find((g) => g.gallery.id === "gal-sga")!;
-  assert.equal(sga.health, "off", "a gallery with a held gate reads off track");
-  assert.equal(sga.stage, "Design development", "the in-flight phase leads the room");
-  const e214 = r.galleries.find((g) => g.gallery.id === "gal-e214")!;
-  assert.equal(e214.health, "done", "the finished room reads done, not at risk");
-  const g205 = r.galleries.find((g) => g.gallery.id === "gal-205")!;
-  assert.equal(g205.health, "ok", "a gallery whose projects are holding steady reads on track");
-  assert.equal(r.galleries.filter((g) => g.health === "off" || g.health === "risk").length, 4, "one per room carrying real risk or off-track gates (408, e308, sga, vis)");
-  assert.equal(r.openings[0].programme.project.id, "prj-e308");
-  assert.ok(r.decisionsSoon >= 2);
-});
-
-test("gallery rollup health is computed, not the literal-bug always-risk", () => {
-  const r = rollup(data, TODAY);
-  const healthCounts = r.galleries.reduce((m, g) => { m[g.health] = (m[g.health] ?? 0) + 1; return m; }, {} as Record<string, number>);
-  assert.deepEqual(healthCounts, { ok: 1, done: 1, risk: 3, off: 1 }, "every health branch is reachable (severe gates = off, minor risk = risk)");
-});
-
-test("gallery rollup keeps a project's Off track schedule (3+ RAID alerts) even when its gates are fine", () => {
-  const steady = rollup(data, TODAY).galleries.find((g) => g.gallery.id === "gal-205")!;
-  assert.equal(steady.health, "ok");
-  const p = steady.projects[0].project;
-  const risks = [1, 2, 3].map((n) => ({ id: `alert-${n}`, name: `High risk ${n}`, projectId: p.id, type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Avery Chen" }));
-  const withAlerts = { ...data, raidItems: [...data.raidItems, ...risks] };
-  assert.equal(projectView(withAlerts, p, TODAY).schedule, "off", "the project's own pill reads Off track");
-  const g = rollup(withAlerts, TODAY).galleries.find((x) => x.gallery.id === "gal-205")!;
-  assert.equal(g.health, "off", "and so does its gallery row");
-});
-
-test("portfolio totals exclude unbudgeted project commitments from budgeted remaining", () => {
-  const unbudgeted = { ...data.projects[0], id: "prj-unbudgeted", name: "Unbudgeted", budget: undefined };
-  const spend: Expense = { id: "exp-unbudgeted", name: "Prints", projectId: unbudgeted.id, amount: 1292, status: ExpenseStatus.Approved };
-  const before = rollup(data, TODAY).totals;
-  const after = rollup({ ...data, projects: [...data.projects, unbudgeted], expenses: [...data.expenses, spend] }, TODAY).totals;
-  assert.equal(after.committed, before.committed + 1292);
-  assert.equal(after.unbudgetedCommitted, before.unbudgetedCommitted + 1292);
-  assert.equal(after.remaining, before.remaining, "unbudgeted spend does not shrink budgeted projects' Left");
-});
-
 test("fiscal year on costs: as recorded, else from the date; forms offer a few years either side", async () => {
   const { requestYear, lineYear, fiscalYearChoices } = await import("../src/domain/project.ts");
   const req = { id: "r", name: "r", projectId: "p" } as Expense;
@@ -342,22 +275,6 @@ test("project codes: short, and not another project's", () => {
   assert.match(checkCode("DINO", "a", projects)!, /Dinosaurs Alive/);
   assert.equal(checkCode("DINO", "b", projects), undefined, "a project keeps its own code");
   assert.match(checkCode("HOCKEY", "b", projects)!, /Hockey/, "a suggested code counts as taken");
-});
-
-test("project schedule health includes its gates, the same as its gallery's", () => {
-  // Study gallery rotation's design gate is on hold: its project reads Off track with no RAID alert needed,
-  // and a project whose next gate is merely coming up reads as on track by its gates.
-  const quiet = { ...data, raidItems: [] };
-  const r = rollup(quiet, TODAY);
-  const sga = r.projects.find((v) => v.project.id === "prj-sga")!;
-  assert.equal(sga.programme.currentGate?.assessment?.state, "hold");
-  assert.equal(sga.schedule, "off", "a gate on hold puts the project's schedule off track");
-  const gallery = r.galleries.find((g) => g.projects.some((v) => v.project.id === "prj-sga"))!;
-  assert.equal(gallery.health, "off");
-  for (const v of r.projects) {
-    const gateRisk = v.programme.phases.some((x) => x.slip > 0 || ["overdue", "hold", "failed"].includes(x.assessment?.state ?? "")) || v.programme.opening?.atRisk;
-    if (!gateRisk && v.budget.health !== "risk" && v.budget.health !== "off" && !v.late) assert.notEqual(v.schedule, "risk", v.project.id + ": nothing at risk");
-  }
 });
 
 test("projectView derives late from programmeEnd when given, ignoring stale project.end", () => {

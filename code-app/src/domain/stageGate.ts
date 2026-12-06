@@ -699,13 +699,6 @@ export function scheduleVariance(p: Programme): ScheduleVariance {
   return { floatDays, maxBaselineSlip, slippedPhases };
 }
 
-/** True when the stage-gate programme itself is off track: opening overrun, or a gate is held, sent back, or overdue. */
-export const isProgrammeOffTrack = (p: Programme): boolean =>
-  !!p.opening?.atRisk || p.phases.some((x) => {
-    const st = x.assessment?.state;
-    return st === "hold" || st === "failed" || st === "overdue";
-  });
-
 export const programmeHealth = (p: Programme): "done" | "risk" | "watch" | "ok" => {
   if (p.opening?.atRisk || p.phases.some((x) => x.startedEarly || x.assessment?.state === "overdue" || x.assessment?.state === "hold" || x.assessment?.state === "failed")) return "risk";
   // A gate coming up is the plan working, not a risk: only a slip or deliberate fast-track overlap is worth watching.

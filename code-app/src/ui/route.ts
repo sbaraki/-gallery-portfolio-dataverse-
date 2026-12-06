@@ -7,10 +7,10 @@
  *     Sub-records (gate, phase, request, raid) drill in-place inside the Project Sidebar (`inspect`).
  *  3. Compact right-side Inspector rail (docked on desktop, overlay drawer on narrow viewports) for standalone records:
  *       …?gate=<id> · ?phase=<id> · ?gallery=<id> · ?request=<id> · ?raid=<id>
- *  Retired paths — #/portfolio*, #/log, #/team, #/settings, #/setup — redirect to #/, keeping any
- *  ?project / ?gate / ?work / f.* query params, so emailed deep links still land on the record.
- *  #/project/<id>[/tab] and #/my-work still open the Project Sidebar / My Work over the Roadmap.
- *  Shared filters ride along as f.site / f.gallery / f.project / f.mine / f.attention. */
+ *  Unknown paths normalize back to #/, keeping any ?project / ?gate / ?work / f.* query params so
+ *  emailed deep links still land on the record.
+ *  #/project/<id>[/tab] and #/my-work open the Project Sidebar / My Work over the Roadmap.
+ *  Filters ride along as f.site / f.gallery / f.project / f.mine / f.attention. */
 import { useCallback, useEffect, useState } from "react";
 import type { AssignmentTarget } from "../domain/assignments.ts";
 
@@ -51,7 +51,7 @@ export function parseRoute(hash: string): Route {
       ...(inspect ? { inspect } : {})
     };
   } else {
-    // #/my-work opens My Work; every other path — including the retired #/portfolio*, #/log, #/team, #/settings — is the Roadmap.
+    // #/my-work opens My Work; any other path resolves to the Roadmap.
     if (parts[0] === "my-work" || q.get("work") === "1") r.work = true;
     if (select) r.select = select;
   }
@@ -101,13 +101,6 @@ function parseOpen(query: string): Open | undefined {
       ...(item ? { item } : {}),
       ...(inspect ? { inspect } : {})
     };
-  }
-  // Legacy peek links from older emails resolve directly to the Project Sidebar.
-  const peek = q.get("peek");
-  if (peek) {
-    const focus = q.get("focus");
-    const tab = focus === "spending" || focus === "raid" ? focus : undefined;
-    return { type: "project", id: peek, ...(tab ? { tab } : {}), ...(inspect ? { inspect } : {}) };
   }
   return inspect;
 }

@@ -18,8 +18,8 @@ business rules.
    (`"manual": true`) with exact definitions in [docs/schema.md](schema.md) → "Rollup and calculated columns"
    (the Web API cannot create them; the DEV maker portal can, inside the `dataverse-pmo` solution). Once created,
    `deploy-schema.ps1` reports `SKIP … (present)` and the next `./scripts/release.ps1` ships them to PROD.
-   The app itself continues to compute live (`portfolio.ts`) so interactive edits never wait on Dataverse's hourly
-   rollup refresh.
+   The app itself continues to compute project budgets and schedule health live so interactive edits never wait on
+   Dataverse's hourly rollup refresh.
 2. **Build the first Power BI report** — following the read-only contract in [docs/reporting.md](reporting.md):
    - Portfolio health (`muse_status`, `muse_baselinevariance`, `muse_openraidcount`)
    - Spend vs. budget by gallery (`muse_approvedtotal` and spent measure vs. `muse_budgetapproved`)

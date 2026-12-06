@@ -10,7 +10,6 @@ import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, op
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
-import type { Health } from "../domain/project.ts";
 import type { ProjectTab } from "./route.ts";
 import { useGlide } from "./glide.ts";
 import { scrollBehavior } from "./keys.ts";
@@ -19,21 +18,6 @@ export type Selection =
   | { type: "gate" | "phase" | "gallery"; id: string }
   | { type: "project"; id: string; tab?: ProjectTab }
   | undefined;
-
-export interface TimelineProjectMeta {
-  budget: number;
-  committed: number;
-  remaining: number;
-  health: Health;
-  alerts: number;
-}
-
-export interface TimelineSiteMeta {
-  budget: number;
-  committed: number;
-  alerts: number;
-  count: number;
-}
 
 type StatusTone = "ok" | "bad" | "warn" | "info" | "neutral";
 
@@ -244,8 +228,6 @@ interface Props {
   /** The project column's width in px (undefined: the stylesheet's default for the screen size). */
   outline?: number;
   onOutline(px: number | undefined): void;
-  projectMeta?: Map<string, TimelineProjectMeta>;
-  siteMeta?: Map<string, TimelineSiteMeta>;
 }
 
 /** Header rows: height and the breathing room above the first (keep in step with .gp-tl-head in styles.css). */

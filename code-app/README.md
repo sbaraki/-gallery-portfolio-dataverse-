@@ -11,7 +11,6 @@ rollups, notifications) are in [`../docs/app-strategy.md`](../docs/app-strategy.
 | `src/domain/setup.ts` | Setup rules: draft a phase plan (back from opening, fitted to a start, or forward), check it, create a project with its phases, gates (G1–G4 by phase type, on the phase's last day) and starting criteria; edit project details; add / rename / remove phases; gate details; add / reword / reorder / remove criteria; set the baseline; sites and galleries. Deletes only records with no history (no decision, approved spending or started work). Pure; `tests/setup.test.ts`. |
 | `src/domain/project.ts` | Project rules: RAID alerts and edits (closing needs a resolution), spending (Committed / In approval / Remaining), the spending decision actions (draft / approve / return); approved requests locked, schedule and budget health. Pure; `tests/project.test.ts`. |
 | `src/domain/emailApproval.ts` | The emailed approval route: the PM vets the request and drafts the "FOR APPROVAL" email (the app downloads the .eml; the PM sends it from Outlook), then records the EO's answer by attaching it, and the requester is emailed the decision. Pure; `tests/emailApproval.test.ts`, `tests/emailRun.test.ts`. |
-| `src/domain/portfolio.ts` | Rollups per gallery, per site, and across the portfolio as the Roadmap's rows read them. Pure. |
 | `src/domain/roadmap.ts` | Rows (location → gallery → phases, run, projects), filters, the time scale. Pure. |
 | `src/domain/{types,choices,dates}.ts` | Payload types, choice values (the 100000000+ contract), working-day arithmetic. |
 | `src/dataverse.ts` | Dataverse adapter: reads the 12 muse_ tables into the payload, writes back with the SDK (`WRITE_MAP`). Plain JS with `dataverse.d.ts`; `tests/dataverse.test.js`. |
@@ -38,7 +37,7 @@ The purple Power Apps header (the player toolbar above the app) is shown, so peo
 is a Power Apps app: `power.config.json` carries `appSettings.showHeader: true`, and `npm run push` (`pa app push`)
 publishes it with the app — `pa app push` is the only publish path that applies `appSettings`
 (legacy `pac code push` doesn't). That bar names the app and the signed-in person, so the app's own header below it
-carries only the museum mark, the three primary tabs (**Roadmap** / **Portfolio** / **Settings**), the DEV tag, an Admin badge for admins, and the refresh action (with save status in its tooltip and an sr-only live region). To hide the
+carries only the museum wordmark, the DEV tag, the timeline lock and Settings gear (for admins), and the refresh action (with save status in its tooltip and an sr-only live region). To hide the
 bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide it for everyone, set
 `showHeader` back to `false` (or `npx -y @microsoft/power-apps-cli app set-setting --show-header false`) and push.
 `npx -y @microsoft/power-apps-cli app get-settings` reviews the saved settings.
@@ -73,9 +72,9 @@ bar on one shared link only, append `?hideNavBar=true` to the play URL; to hide 
 - **Typing in place** — adding or renaming requirements, checklist items and milestones, notes and reasons all use one
   labelled field with Save/Add and Cancel; Enter saves, Escape cancels, clicking away never saves.
 
-## Project page and portfolio
+## Project drawer, My Work, and Settings
 
-- **Project** (opens over the roadmap or the portfolio, `?project=<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
+- **Project** (opens in the docked right rail over the roadmap, `?project=<id>`): where its gallery stands in the stage-gates (links to the gate), schedule and budget
   health, **Edit project** for admins (name, gallery, kind, status, budget, progress, opening/closing; delete a project
   with no history), and four tabs — **Overview** (budget meter, RAID counts, what needs attention), **Plan**
   (`/plan`: every phase with its gate and requirements — admins edit and reschedule phases with a preview of what

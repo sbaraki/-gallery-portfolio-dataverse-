@@ -86,7 +86,6 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   src/domain/requirements.ts  gate requirements: follow their checklists; reference links, no approval (pure, tested)
   src/domain/project.ts    RAID, spending, approval route, health (pure, tested)
   src/domain/access.ts     roles, project teams, who may apply a change (pure, tested)
-  src/domain/portfolio.ts  gallery/site/portfolio rollups as the Roadmap reads them (pure, tested)
   src/domain/list.ts       long lists: search, "Show all" pages, finished projects (pure, tested)
   src/domain/templates.ts  plan templates: save from a project, read tolerantly, apply to a new project (pure, tested)
   src/domain/approvalRecord.ts  the spending request as the approval email template lays it out (draft HTML/text) (pure, tested)
