@@ -555,7 +555,10 @@ function rowSelection(r: Row, s: Selection): Selection {
 }
 
 const OUTLINE_MIN = 220, OUTLINE_STEP = 16;
-const currentOutline = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) : 0) || 506;
+const currentOutline = (el: HTMLElement | null) => {
+  const target = el?.querySelector<HTMLElement>(".gp-tl") ?? el;
+  return (target ? parseFloat(getComputedStyle(target).getPropertyValue("--gp-outline")) : 0) || 506;
+};
 
 /** Drag to resize an individual Roadmap left-table column; double-click resets it. */
 function ColGrip({ label, frameRef, startWidth = 0, onDrag, onReset }: {
@@ -638,13 +641,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
         <div className="gp-row gp-row-location" style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
-              <button className="gp-twisty" aria-expanded={open} onClick={() => onToggleLocation(row.location.id)}>
+              <button className="gp-twisty" aria-expanded={open} title={row.location.name} onClick={() => onToggleLocation(row.location.id)}>
                 {open ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
                 <span className="gp-loc-name">{row.location.name}</span>
               </button>
             </div>
-            <div className="gp-tlt-c gp-tlt-open" />
-            <div className="gp-tlt-c gp-tlt-gate" />
           </div>
           <div className="gp-chart" role="gridcell" />
         </div>

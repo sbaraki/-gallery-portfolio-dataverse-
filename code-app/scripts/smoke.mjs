@@ -103,7 +103,7 @@ async function main() {
       await raidItemBtn.click();
       const raidModal = page.getByRole("dialog", { name: "Inspector" });
       await raidModal.waitFor({ state: "visible", timeout: 10000 });
-      check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "RAID record opens as a modal; Roadmap + drawer stay live");
+      check(await page.locator('.gp-tl[role="grid"]').isVisible(), "RAID record opens as a modal; Roadmap + drawer stay live");
       await raidModal.getByRole("button", { name: "Close", exact: true }).click();
       await raidModal.waitFor({ state: "hidden", timeout: 5000 });
       await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
@@ -214,7 +214,7 @@ async function main() {
     await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).click();
     const settingsDlg = page.getByRole("dialog", { name: "Settings" });
     await settingsDlg.waitFor({ state: "visible", timeout: 10000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live behind the Settings dialog");
+    check(await page.locator('.gp-tl[role="grid"]').isVisible(), "Roadmap stays live behind the Settings dialog");
     for (const tab of ["Sites & galleries", "Key dates", "Templates", "Archive", "Email & notifications"]) {
       check(await settingsDlg.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings dialog: ${tab} tab`);
     }

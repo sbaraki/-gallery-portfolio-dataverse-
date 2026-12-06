@@ -240,7 +240,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* The project column sticks to the scroller's edge, but scroll offsets land on fractions of a pixel (display scaling, smooth scrolling), and the scroller's clip then rounds a pixel outward: bars peek out over its left border. A 3px
    cover along that edge (redrawing the border) hides them. It starts below the rounded corner. */
 .gp-tl-frame::before {
-  content: ""; position: absolute; left: 0; top: 8px; bottom: 0; width: 3px; z-index: 10; pointer-events: none;
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 14px; width: 3px; z-index: 10; pointer-events: none;
   background: var(--gp-surface); box-shadow: inset 1px 0 0 var(--gp-line);
 }
 .gp-tl {
@@ -361,6 +361,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 }
 .gp-twisty:focus-visible, .gp-namebtn:focus-visible, .gp-link-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
 .gp-twisty { width: 100%; height: 100%; color: var(--gp-text); }
+.gp-twisty > svg { flex: none; }
 .gp-twisty-icon { width: 24px; flex: none; justify-content: center; color: var(--gp-muted); }
 .gp-namebtn { flex: 1; height: 100%; padding-right: 4px; }
 .gp-namelabel { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; height: 100%; padding-right: 4px; }
@@ -369,7 +370,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 .gp-row-location { background: var(--gp-canvas); border-bottom-color: var(--gp-line-soft); }
 .gp-row-location .gp-cell { background: var(--gp-canvas); }
-.gp-loc-name { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--gp-text2); }
+.gp-row-location .gp-tlt-proj { grid-column: 1 / -1; border-right: 0; padding-right: 10px; }
+.gp-loc-name { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--gp-text2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Site (overline) → project (13px, the row you work in; its gallery a quiet label at the right) → phase (12.5px).
    Lines between projects only: a project's own rows read as one block. */
 .gp-row-project { border-top: 1px solid var(--gp-line); border-bottom: 0; }
@@ -608,11 +610,10 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 900px) {
   .gp-theme { --gp-outline: 220px; }
+  .gp-tlt-grid { grid-template-columns: minmax(0, 1fr); }
+  .gp-tlt-open, .gp-tlt-gate { display: none; }
   /* Dates stay with their rows on small screens: the name gives way to them (both truncate) instead of hiding them. */
   .gp-namebtn, .gp-run-label { min-width: 0; }
-  
-  /* The folded-galleries count is the one quiet detail that still gives way. */
-  
 }
 @media (max-width: 560px) {
   .gp-theme { --gp-outline: 190px; }
@@ -643,7 +644,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* The Overview's stage gates: each phase beside the gate that closes it. */
 /* The phase column is sized to a phase line, so each gate sits close to the phase it closes, not across the panel. */
 
-.gp-tabcount.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; }
 .gp-page-foot { font-size: 12px; color: var(--gp-muted); min-height: 16px; display: flex; align-items: center; gap: 10px; }
 .gp-undo { font-size: 12px; color: var(--colorBrandForegroundLink); }
 /* The undo toast's one-clause hint: muted beside the link (Fluent gives the footer a 14px gap; keep the clause close). */
@@ -1148,10 +1148,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-ms-form .gp-ms-name { flex: 1 1 240px; min-width: 0; }
 .gp-ms-form .gp-ms-when { flex: none; width: 170px; }
 
-/* Work under a gate: indented beneath the gate's row, no rule between them { padding-left: 32px; }
-.gp-cell-quiet-text { color: var(--gp-text2); font-size: 13px; }
-/* "Unassigned" sits at the chips' size { font-size: 12px; }
-
 /* ----------------------------------------------------- confidence & sync */
 @keyframes gp-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 .gp-spin { animation: gp-spin 0.9s linear infinite; }
@@ -1543,12 +1539,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 @media (pointer: coarse) { .gp-lg-actgroup.is-hover .fui-Button { opacity: 1; } }
 
-/* Consolidated Project Log table: fits wide/split-inspector viewports without horizontal scroll;
-
 /* Plan Schedule Grid: clean 2-line gate cell & integrated violet Public Run row. */
 
 .gp-plan-runlabel { gap: 8px; color: var(--gp-run-strong); font-weight: 600; }
-.gp-pill.is-run { background: var(--gp-run-soft); color: var(--gp-run-strong); font-weight: 600; }
 
 /* Inline-expandable ExpenseGrid inside SpendingTab (replaces 3-layer modal stacking). */
 
@@ -1856,19 +1849,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   .gp-toolgroup + .gp-toolgroup { padding-left: 0; }
   .gp-toolgroup + .gp-toolgroup::before { display: none; }
 }
-
-/* ---------------------------------------------------------- Team & Capacity screen */
-
-.gp-team-list { max-height: none; overflow: visible; padding-right: 0; }
-
-/* 4-column glanceable key-roles strip (Curator, Exhibit Designer, Graphic Designer {
-  margin: 0; padding: 8px 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 14px;
-  border-radius: 8px; background: var(--gp-canvas); border: 1px solid var(--gp-line-soft);
-}
-
-/* Structured per-member rows inside each exhibition card */
-
-/* Ghost inline role selector: reads as a calm label at rest, reveals subtle border on hover/focus */
 
 .gp-plan-ms li { flex-wrap: wrap; }
 
@@ -2443,7 +2423,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 .gp-tlt-grid {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) var(--gp-col-open, 84px) var(--gp-col-status, 108px);
+  grid-template-columns: minmax(0, 1fr) var(--gp-col-open, 84px) var(--gp-col-status, 108px);
   align-items: stretch;
   gap: 0;
   padding: 0;
@@ -2451,7 +2431,11 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-tl-body .gp-cell.gp-tlt-grid {
   gap: 0;
   padding: 0;
+  overflow: hidden;
   box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.05);
+}
+.gp-tl-body .gp-row-phase > .gp-cell.gp-tlt-grid {
+  padding-top: 9px;
 }
 .gp-tlt-col, .gp-tlt-c {
   display: flex; align-items: center; min-width: 0; padding: 0 7px;
@@ -2500,17 +2484,19 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-tlt-cellbtn.is-bad { color: var(--gp-bad); font-weight: 600; }
 .gp-tlt-cellbtn.is-run { color: var(--gp-run-strong); font-weight: 600; }
 
-.gp-tlt-statusbtn { padding: 1px 2px; }
+.gp-tlt-open .gp-tlt-cellbtn { margin-right: -4px; }
+.gp-tlt-statusbtn { padding: 1px 2px; margin-left: -2px; }
+.gp-tlt-gate .gp-pill { display: inline-block; line-height: 19px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
-.gp-pill.is-run { background: color-mix(in srgb, var(--gp-run) 14%, transparent); color: var(--gp-run-strong); }
+.gp-pill.is-run { background: color-mix(in srgb, var(--gp-run) 14%, transparent); color: var(--gp-run-strong); font-weight: 600; }
 
 /* Container-query auto-collapse when Action Drawer opens on 1280px laptops */
 @container (max-width: 960px) {
-  .gp-tl { --gp-outline: 420px; }
+  .gp-tl, .gp-outline-grip { --gp-outline: 420px; }
 }
 @container (max-width: 680px) {
-  .gp-tl { --gp-outline: 240px; }
-  .gp-tlt-grid { grid-template-columns: minmax(200px, 1fr); }
+  .gp-tl, .gp-outline-grip { --gp-outline: 240px; }
+  .gp-tlt-grid { grid-template-columns: minmax(0, 1fr); }
   .gp-tlt-open,
   .gp-tlt-gate { display: none; }
 }
@@ -2558,6 +2544,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-ad-itemrow:last-child { border-bottom: 0; }
+.gp-ad-itemrow.is-alert, .gp-log-row.is-alert { padding-left: 8px; box-shadow: inset 3px 0 0 var(--gp-bad); }
 .gp-ad-itemcheck.fui-Checkbox { flex: none; margin: -5px 0 -5px -8px; }
 .gp-ad-itembtn {
   all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0;
@@ -2621,21 +2608,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   gap: 8px;
 }
 .gp-duration-input > * { min-width: 0; }
-
-/* ============================================================================
-   App-Wide Spreadsheet Harmonization (Log, Team, Settings, .gp-setup-table th, .gp-setup-table td, .gp-lg-table th, .gp-lg-table td {
-  border-right: 1px solid var(--gp-line-soft);
-}
-.gp-setup-table th:last-child, .gp-setup-table td:last-child, .gp-lg-table th:last-child, .gp-lg-table td:last-child {
-  border-right: 0;
-}
-.gp-setup-table thead th, .gp-lg-table thead th {
-  background: var(--gp-canvas);
-}
-
-/* Portfolio Team: sticky column headers & flush hairline totals */
-
-/* TeamTab single-row add bar */
 
 /* My Work rail: match InspectorDrawer canvas header & left red bar on overdue items */
 .gp-mywork-dock .gp-mywork-head, .gp-mywork-head.fui-DrawerHeader {
