@@ -1,53 +1,49 @@
 # Reporting over the Dataverse tables
 
-How any report (Power BI today, whatever comes next) reads the same numbers the app shows. The rule:
-**report from the server-side columns and tables, never re-derive the app's business rules** — the app's
-rules live in `code-app/src/domain/` and are tested there; a report that re-implements them is a second
-source of truth that will drift.
+Cross-project reporting lives in a read-only **Power BI report** connected directly to the `muse_`
+Dataverse tables. No manual Dataverse rollup or calculated columns are required — all summary
+metrics are standard aggregations computed directly in Power BI DAX, which avoids Dataverse's
+hourly rollup refresh lag.
 
-## What exists for reporting
+**Rule:** keep the semantic model strictly read-only, filter Dataverse choice columns by their
+stable integer values (`100000000+` from `schema/model.json`), and do not re-implement the app's
+stage-gate cascade logic (`code-app/src/domain/stageGate.ts`) in Power BI.
 
-The rollup and calculated columns ([schema.md](schema.md) → "Rollup and calculated columns") are the
-server-side figures, created by hand in the DEV maker portal inside the `dataverse-pmo` solution and
-shipped to PROD by `scripts/release.ps1`:
+## Tables and relationships
 
-| Figure | Where | Use in a report |
+Connect Power BI Desktop via **Get Data -> Dataverse** to your PROD environment and import seven
+tables with six one-to-many, single-direction relationships:
+
+| Parent (1) | Child (Many) | Join column |
 |---|---|---|
-| Approved commitment total per project | `muse_project.muse_approvedtotal` | Spend vs budget by gallery (divide by `muse_budgetapproved` for % committed) |
-| Open RAID items per project | `muse_project.muse_openraidcount` | Portfolio health |
-| Baseline variance (days) per project | `muse_project.muse_baselinevariance` | Schedule slippage trends |
-| Days until gate decision due | `muse_gate.muse_daysuntildue` | The gate calendar; negative is overdue |
+| `muse_location` | `muse_gallery` | `muse_locationid` |
+| `muse_gallery` | `muse_project` | `muse_galleryid` |
+| `muse_project` | `muse_gate` | `muse_projectid` |
+| `muse_project` | `muse_raiditem` | `muse_projectid` |
+| `muse_project` | `muse_expense` | `muse_projectid` |
+| `muse_expense` | `muse_expenseline` | `muse_expenseid` |
 
-Figures the report computes with plain measures (no business rules needed):
+## DAX measures and calculated columns
 
-- **Spent** (money actually logged): SUM of `muse_lineamount` on `muse_expenseline` joined to its
-  `muse_expense` where `muse_expensestatus = 100000002`. (Not a rollup column: lines are two levels
-  below the project, and rollups aggregate one level.)
-- **Gates pending**: COUNT of `muse_gate` grouped by its project's gallery, where `muse_gatestatus` is
-  Upcoming (100000000) or In review (100000001).
-
-## The refresh window (say it on the dashboard)
-
-Rollup and calculated columns recalculate on Dataverse's hourly schedule, so a report can lag the app
-by up to an hour. Two mitigations:
-
-- The app is the interactive truth: anyone comparing a dashboard to the app should trust the app for
-  the last hour.
-- Before a committee pack, force a recalculation: `POST /api/data/v9.2/CalculateRollupField(Target=@target, FieldName='muse_approvedtotal')`
-  with `@target={'@odata.id':'muse_projects(<id>)'}` for each project (or a scheduled flow that does it
-  nightly). Calculated columns (`muse_daysuntildue`, `muse_baselinevariance`) always evaluate at read
-  time — no refresh needed.
+- **Approved Budget**: `SUM ( muse_project[muse_budgetapproved] )`
+- **Committed**: `CALCULATE ( SUM ( muse_expense[muse_amount] ), muse_expense[muse_expensestatus] = 100000002 )`
+- **% Committed**: `DIVIDE ( [Committed], [Approved Budget] )`
+- **Spent**: `CALCULATE ( SUM ( muse_expenseline[muse_lineamount] ), muse_expense[muse_expensestatus] = 100000002 )`
+- **% Spent of Committed**: `DIVIDE ( [Spent], [Committed] )`
+- **Remaining Budget**: `[Approved Budget] - [Committed]`
+- **Open RAID Items**: `CALCULATE ( COUNTROWS ( muse_raiditem ), muse_raiditem[muse_raidstatus] <> 100000002 )`
+- **Gates Pending**: `CALCULATE ( COUNTROWS ( muse_gate ), muse_gate[muse_gatestatus] IN { 100000000, 100000001 } )`
+- **Baseline Variance (Days)** (calculated column on `muse_project`): `DATEDIFF ( muse_project[muse_baselineend], muse_project[muse_end], DAY )` (positive = late against baseline)
+- **Days Until Due** (calculated column on `muse_gate`): `DATEDIFF ( TODAY (), muse_gate[muse_scheduledate], DAY )` (negative = overdue; bucket into Overdue / This week / Next 30 days / Later)
 
 ## The first dashboard (portfolio health)
 
 Over the `muse_` tables, one page:
 
-1. **Portfolio health** — projects by schedule health: use `muse_status`, `muse_baselinevariance`
-   (positive = late vs baseline), `muse_openraidcount`.
-2. **Spend vs budget by gallery** — `muse_approvedtotal` (and the spent measure above) against
-   `muse_budgetapproved`, grouped via `muse_gallery` → `muse_location`.
-3. **Gate calendar** — `muse_gate` rows by `muse_daysuntildue` buckets (overdue / this week / 30 days /
-   later), labelled with the project and `muse_label`.
-
-Connect Power BI with the Dataverse connector (the same `muse_` tables the app reads; premium licensing
-is already assigned). Keep the semantic model read-only: reports must not write back.
+1. **Portfolio health** — `muse_project[muse_name]`, `muse_statusname`, `Baseline Variance (Days)`
+   (positive = late vs baseline), and `[Open RAID Items]`.
+2. **Spend vs budget by gallery** — `[Approved Budget]`, `[Committed]`, `[Spent]`, and
+   `[% Committed]`, grouped via `muse_gallery` -> `muse_location`.
+3. **Gate calendar** — open `muse_gate` rows (`muse_gatestatus` in `{100000000, 100000001}`) by
+   `Days Until Due` buckets (Overdue / This week / Next 30 days / Later), labelled with the project
+   and `muse_label`.

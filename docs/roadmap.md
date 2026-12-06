@@ -11,19 +11,13 @@ live in PROD).
 
 ### 1. Reporting / Power BI over Dataverse
 
-The single remaining backlog track: lightweight portfolio reporting over the `muse_` tables without duplicating app
-business rules.
+The single remaining backlog track: a read-only, one-page Power BI report directly over the existing `muse_` tables
+(no schema changes or manual Dataverse rollup columns needed — see [docs/reporting.md](reporting.md) for the exact
+table relationships, DAX measures, and layout):
 
-1. **Create the 4 server-side rollup/calculated columns in DEV** — already specified in `schema/model.json`
-   (`"manual": true`) with exact definitions in [docs/schema.md](schema.md) → "Rollup and calculated columns"
-   (the Web API cannot create them; the DEV maker portal can, inside the `dataverse-pmo` solution). Once created,
-   `deploy-schema.ps1` reports `SKIP … (present)` and the next `./scripts/release.ps1` ships them to PROD.
-   The app itself continues to compute project budgets and schedule health live so interactive edits never wait on
-   Dataverse's hourly rollup refresh.
-2. **Build the first Power BI report** — following the read-only contract in [docs/reporting.md](reporting.md):
-   - Portfolio health (`muse_status`, `muse_baselinevariance`, `muse_openraidcount`)
-   - Spend vs. budget by gallery (`muse_approvedtotal` and spent measure vs. `muse_budgetapproved`)
-   - Gate calendar (`muse_gate.muse_daysuntildue` buckets)
+- **Portfolio health** (`muse_status`, `Baseline Variance (Days)`, `[Open RAID Items]`)
+- **Spend vs. budget by gallery** (`[Committed]` and `[Spent]` vs. `[Approved Budget]`)
+- **Gate calendar** (`muse_gate` grouped by `Gate Due Bucket`)
 
 ## Polish & maintenance (ongoing, driven by real use)
 

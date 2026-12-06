@@ -629,28 +629,6 @@
           "type": "string",
           "maxLength": 20,
           "description": "Short code that starts each spending request's reference (e.g. HOCKEY). Empty: suggested from the name."
-        },
-        {
-          "schemaName": "muse_approvedtotal",
-          "displayName": "Approved commitment total",
-          "description": "Rollup: the sum of this project's approved spending requests (status = Approved). One source of truth for reporting; the app computes the same figure live (domain/project.ts budgetOf). Created in the maker portal (see docs/schema.md), inside the dataverse-pmo solution.",
-          "type": "money",
-          "manual": true
-        },
-        {
-          "schemaName": "muse_openraidcount",
-          "displayName": "Open RAID items",
-          "description": "Rollup: the count of this project's RAID items whose status is not Closed. The app computes the same figure live (domain/project.ts isOpenRaid). Created in the maker portal (see docs/schema.md), inside the dataverse-pmo solution.",
-          "type": "int",
-          "min": 0,
-          "manual": true
-        },
-        {
-          "schemaName": "muse_baselinevariance",
-          "displayName": "Baseline variance (days)",
-          "description": "Calculated: scheduled finish minus baseline finish, in days. Positive is late against the baseline. Created in the maker portal (see docs/schema.md), inside the dataverse-pmo solution.",
-          "type": "int",
-          "manual": true
         }
       ]
     },
@@ -769,13 +747,6 @@
           "displayName": "Requirements note",
           "type": "memo",
           "maxLength": 2000
-        },
-        {
-          "schemaName": "muse_daysuntildue",
-          "displayName": "Days until due",
-          "description": "Calculated: the scheduled decision date minus today, in days. Negative is overdue. Created in the maker portal (see docs/schema.md), inside the dataverse-pmo solution.",
-          "type": "int",
-          "manual": true
         }
       ]
     },

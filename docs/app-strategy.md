@@ -29,11 +29,11 @@ Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** 
 
 **Status (2026-12-05): features locked — polish only, plus Power BI reporting.** Everything below is live in DEV and
 PROD (`alm/ledgers/deployed.prod.json`). See [docs/roadmap.md](roadmap.md) for the single remaining backlog item
-(server-side rollup columns + Power BI reporting).
+(Power BI reporting over the existing `muse_` tables).
 
 | Layer | What | Status |
 |---|---|---|
-| 1 · Dataverse schema + seed | `muse_` tables, choices, relationships, security roles, and demo seed — the data backbone | Live in DEV and PROD inside `dataverse-pmo`. Only remaining schema step: create the 4 manual rollup/calculated columns in DEV for Power BI ([reporting.md](reporting.md)). |
+| 1 · Dataverse schema + seed | `muse_` tables, choices, relationships, security roles, and demo seed — the data backbone | Live in DEV and PROD inside `dataverse-pmo`. Complete; no schema changes needed for Power BI ([reporting.md](reporting.md)). |
 | 2 · Code app (Power Apps, `pac code`) | Single-screen React SPA: Roadmap + docked Project Drawer + My Work rail + Settings dialog | Live in DEV and PROD. Features locked; polish and real-use fixes only. |
 | 3 · Reporting (Power BI) | Read-only portfolio health, spend vs. budget, and gate calendar over `muse_` tables | Only active backlog item ([reporting.md](reporting.md)). |
 
