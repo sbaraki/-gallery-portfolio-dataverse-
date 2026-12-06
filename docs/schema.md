@@ -49,7 +49,8 @@ the order above, sub-phases of a phase go by start date, and deinstall comes aft
 
 ## Tables
 
-### muse_presence — active-user presence heartbeat (auditing off)
+### muse_presence — active-user presence heartbeat (auditing off; parked)
+*Parked (2026-12-05):* presence heartbeats were removed from the code app; the table stays in the managed schema to avoid a destructive removal in PROD.
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | User display name (`ctx.user.fullName`) |

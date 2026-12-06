@@ -197,8 +197,8 @@ Rules:
 - The Three Weights Rule. 400 for body and metadata, 500 for interactive controls, tabs, and table headers, and 600 for titles, KPI figures, and primary emphasis; monospace (`code`) is reserved for reference IDs and fiscal codes.
 - The Crisp Gallery Surface & Hairline Rule. Cool-neutral gallery surfaces (`#f3f5f8` page, `#f8f9fb` canvas, `#ffffff` work surfaces, `#e6eaf0` soft hairlines, `#d5dbe3` structural hairlines) frame the workspace cleanly without competing with Fluent 2's cool neutrals; separate tables and the timeline with 1px hairlines, and keep card lift whisper-quiet.
 - The Quiet Workspace Control Rule. High-density toolbar filters, segmented triage controls, and `LiveGrid` inputs stay borderless or softly tinted at rest (`control-quiet`) and reveal crisp strokes on hover/focus.
-- The Spreadsheet-First Workspace Rule. Data-dense management surfaces (Portfolio Projects, Budget & spending, Log, Team, Roadmap left table, Settings tables) share one full-width 1px cell hairline language: sticky `--gp-canvas` column headers, slim 1-line summary strips, pinned `--gp-band` `<tfoot>` totals rows, explicit ✓/× inline cell editing (never saving on blur), keyboard row navigation, and toggleable conditional formatting (`Highlights`) paired with text/glyphs.
-- The Divide-and-Conquer Drawer Rule. Portfolio owns deep multi-project reconciliation and spreadsheet management; Roadmap's docked right-side Action Drawer (440px default, frameless hairlines on white) stays focused on 1-click gate check-offs, open item resolution, and inline quick-adds, handing admins off to filtered Portfolio sheets and letting members drill in-place with a crisp back strip.
+- The Spreadsheet-First Workspace Rule. Data-dense management surfaces (Roadmap left table, Plan schedule grid, Settings tables) share one full-width 1px cell hairline language: sticky `--gp-canvas` column headers, slim 1-line summary strips, pinned `--gp-band` `<tfoot>` totals rows, explicit ✓/× inline cell editing (never saving on blur), keyboard row navigation, and toggleable conditional formatting (`Highlights`) paired with text/glyphs.
+- The Docked Record Rail Rule. The Roadmap is the single workspace; clicking a project opens the docked right-side record rail (Action Drawer, 440px default, frameless hairlines on white) for 1-click gate check-offs, open item resolution, inline quick-adds, and in-place drill-down into gates and phases, while cross-project rollups live in Power BI over Dataverse.
 Elevation:
 - Resting lift: `shadow2` (allowed on primary KPI tiles, hero header cards, and decision cards)
 - Floating: `shadow16` (popovers, menus, drawers, dialogs, drag chips)
@@ -221,7 +221,7 @@ Do:
 - Do pair every status colour with a glyph or a word, and give custom marks an `aria-label`.
 - Do draw a gate with the Gate Mark component, never an ad-hoc icon.
 - Do keep tooltips Fluent everywhere except dense timeline marks, which keep native `title` attributes for performance — never both on one element.
-- Do keep top-level admin navigation to three flat tabs (**Roadmap | Portfolio | Settings**), with secondary views as page-level tabs (`gp-page-tabs`) on Portfolio (Overview, Log, Team) and Settings, and secondary filters inside a quiet filter popover surfaced as removable chips.
+- Do keep the Roadmap as the single top-level surface (wordmark acts as Home, docked **My Work** rail, admin **Settings** as a centred dialog from the header gear with `gp-page-tabs`), and keep secondary filters inside a quiet filter popover surfaced as removable chips.
 - (+4 more)
 Map: code-app/src/ui/styles.css
 Map: code-app/src/main.tsx

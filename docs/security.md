@@ -14,7 +14,7 @@ little admin work as possible.
 | Spending approvals | Approve / return / delete the request (and its logged expenses) | Read |
 | Who is on each project (Team tab) | Assign, change role, remove | Read |
 | RAID items, spending requests, expenses, milestones | Everywhere; requests and logged expenses can be deleted | **Only on projects they're assigned to**; never delete |
-| Live presence (`muse_presence`, auditing off) | Read all; create/write/delete own row | Read all; create/write/delete own row |
+| Live presence (`muse_presence`, auditing off; parked — unused by app) | Read all; create/write/delete own row | Read all; create/write/delete own row |
 
 Dataverse security roles enforce the table-level rules. They are defined in [`schema/security.json`](../schema/security.json)
 and shipped in the `dataverse-pmo` solution as **EXHIBITIONS ROADMAP ADMIN** and **EXHIBITIONS ROADMAP MEMBER**.
