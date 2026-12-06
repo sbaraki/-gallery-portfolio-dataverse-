@@ -13,14 +13,14 @@ import { Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
-  isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, stageOf
+  canLogExpenses, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, spentOf, stageOf
 } from "../domain/project.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, RaidItem } from "../domain/types.ts";
 import { isPm } from "./approval.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
-import { ExpenseForm, RaidForm } from "./forms.tsx";
+import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
 import { useDesktopDock } from "./Modal.tsx";
 import { myName } from "./Requirements.tsx";
 import { assignmentInspector, inspectorOfRoute, type InspectorOpen } from "./route.ts";
@@ -95,13 +95,18 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
   const [deciding, setDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const [addingSpend, setAddingSpend] = useState(false);
-  const [addingRaid, setAddingRaid] = useState(false);
+  const [addingExpense, setAddingExpense] = useState(false);
 
   const projectById = useMemo(() => new Map(data.projects.map((p) => [p.id, p])), [data.projects]);
   const assignedProjects = useMemo(() => {
     const ids = myProjectIds(data, ctx.me);
     return data.projects.filter((p) => ids.has(p.id));
   }, [data, ctx.me]);
+  const assignedIds = useMemo(() => new Set(assignedProjects.map((p) => p.id)), [assignedProjects]);
+  const approvedRequests = useMemo(
+    () => data.expenses.filter((e) => assignedIds.has(e.projectId) && canLogExpenses(e)),
+    [data.expenses, assignedIds]
+  );
 
   const todoRows = useMemo(() => filterAssignments(all, { status: "todo", owner: { kind: "all" } }), [all]);
   const waitingRows = useMemo(() => filterAssignments(all, { status: "review", owner: { kind: "all" } }), [all]);
@@ -134,9 +139,11 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
       <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setAddingSpend(true)}>
         Spending request
       </Button>
-      <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setAddingRaid(true)}>
-        Log risk/issue
-      </Button>
+      {approvedRequests.length > 0 && (
+        <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setAddingExpense(true)}>
+          Expense
+        </Button>
+      )}
     </div>
   ) : undefined;
 
@@ -414,15 +421,18 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setAddingSpend(false); } })}
         />
       )}
-      {addingRaid && assignedProjects.length > 0 && (
-        <RaidForm
-          projectId={assignedProjects[0].id}
-          projects={assignedProjects}
+      {addingExpense && approvedRequests.length > 0 && (
+        <ExpenseLineForm
+          expense={approvedRequests[0]}
+          expenses={approvedRequests}
           today={today}
           users={ctx.users}
           me={ctx.user}
-          onCancel={() => setAddingRaid(false)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setAddingRaid(false); } })}
+          committed={approvedRequests[0].amount ?? 0}
+          spent={spentOf(approvedRequests[0], data.expenseLines).spent}
+          spentFor={(req) => spentOf(req, data.expenseLines).spent}
+          onCancel={() => setAddingExpense(false)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setAddingExpense(false); } })}
         />
       )}
     </>

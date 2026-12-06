@@ -274,7 +274,8 @@ async function main() {
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
     check(await memberWork.getByRole("button", { name: "Spending request" }).isVisible(), "member My work offers direct Spending request action");
-    check(await memberWork.getByRole("button", { name: "Log risk/issue" }).isVisible(), "member My work offers direct Log risk/issue action");
+    check(await memberWork.getByRole("button", { name: "Expense" }).isVisible(), "member My work offers direct Expense action");
+    check((await memberWork.getByRole("button", { name: "Log risk/issue" }).count()) === 0, "member My work omits Log risk/issue action");
     await shot(page, "member-roadmap-mywork-1440");
 
     // Member filter + zero disabled controls
