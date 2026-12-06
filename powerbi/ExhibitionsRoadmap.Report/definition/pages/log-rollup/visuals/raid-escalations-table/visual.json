@@ -1,0 +1,79 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "raid-escalations-table",
+  "position": { "x": 16, "y": 416, "z": 9000, "height": 292, "width": 1248, "tabOrder": 9000 },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "muse_priorityname" } },
+              "queryRef": "muse_raiditem.muse_priorityname",
+              "nativeQueryRef": "Priority",
+              "displayName": "Priority"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "muse_raidtypename" } },
+              "queryRef": "muse_raiditem.muse_raidtypename",
+              "nativeQueryRef": "Type",
+              "displayName": "Type"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_project" } }, "Property": "muse_name" } },
+              "queryRef": "muse_project.muse_name",
+              "nativeQueryRef": "Project",
+              "displayName": "Project"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "muse_name" } },
+              "queryRef": "muse_raiditem.muse_name",
+              "nativeQueryRef": "Item",
+              "displayName": "Item"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "muse_assignee" } },
+              "queryRef": "muse_raiditem.muse_assignee",
+              "nativeQueryRef": "Owner",
+              "displayName": "Owner"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "RAID Due Display" } },
+              "queryRef": "muse_raiditem.RAID Due Display",
+              "nativeQueryRef": "Due",
+              "displayName": "Due"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Escalation Rollup (High Priority & Overdue Only)'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "escalations-only",
+        "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "Is Escalation" } },
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [{ "Name": "r", "Entity": "muse_raiditem", "Type": 0 }],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [{ "Column": { "Expression": { "SourceRef": { "Source": "r" } }, "Property": "Is Escalation" } }],
+                  "Values": [[{ "Literal": { "Value": "1L" } }]]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

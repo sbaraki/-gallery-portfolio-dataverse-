@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "gates-stage-funnel",
+  "position": { "x": 16, "y": 452, "z": 8000, "height": 256, "width": 480, "tabOrder": 8000 },
+  "visual": {
+    "visualType": "stackedBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_gate" } }, "Property": "muse_label" } },
+              "queryRef": "muse_gate.muse_label",
+              "nativeQueryRef": "Gate",
+              "displayName": "Gate",
+              "active": true
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_gate" } }, "Property": "Gate Stage Status" } },
+              "queryRef": "muse_gate.Gate Stage Status",
+              "nativeQueryRef": "Stage Status",
+              "displayName": "Stage Status"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": { "Measure": { "Expression": { "SourceRef": { "Entity": "_Measures" } }, "Property": "Total Gates" } },
+              "queryRef": "_Measures.Total Gates",
+              "nativeQueryRef": "Gates"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Gate Funnel by Stage'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

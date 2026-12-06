@@ -1,0 +1,29 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "slicer-metric",
+  "position": { "x": 1032, "y": 12, "z": 4000, "height": 56, "width": 232, "tabOrder": 4000 },
+  "visual": {
+    "visualType": "slicer",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "_SpendMetric" } }, "Property": "Metric" } },
+              "queryRef": "_SpendMetric.Metric",
+              "nativeQueryRef": "Matrix Metric",
+              "displayName": "Matrix Metric",
+              "active": true
+            }
+          ]
+        }
+      }
+    },
+    "objects": {
+      "data": [{ "properties": { "mode": { "expr": { "Literal": { "Value": "'Dropdown'" } } } } }],
+      "selection": [{ "properties": { "singleSelect": { "expr": { "Literal": { "Value": "true" } } } } }],
+      "header": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Matrix Metric'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

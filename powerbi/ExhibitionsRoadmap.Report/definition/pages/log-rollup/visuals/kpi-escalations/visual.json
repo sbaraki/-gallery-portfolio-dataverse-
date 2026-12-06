@@ -1,0 +1,22 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "kpi-escalations",
+  "position": { "x": 961, "y": 80, "z": 6000, "height": 84, "width": 303, "tabOrder": 6000 },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": { "Measure": { "Expression": { "SourceRef": { "Entity": "_Measures" } }, "Property": "Open Escalations" } },
+              "queryRef": "_Measures.Open Escalations",
+              "nativeQueryRef": "Open Escalations"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

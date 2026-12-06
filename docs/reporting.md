@@ -36,14 +36,17 @@ tables with six one-to-many, single-direction relationships:
 - **Baseline Variance (Days)** (calculated column on `muse_project`): `DATEDIFF ( muse_project[muse_baselineend], muse_project[muse_end], DAY )` (positive = late against baseline)
 - **Days Until Due** (calculated column on `muse_gate`): `DATEDIFF ( TODAY (), muse_gate[muse_scheduledate], DAY )` (negative = overdue; bucket into Overdue / This week / Next 30 days / Later)
 
-## The first dashboard (portfolio health)
+## Report pages (cross-portfolio rollups only)
 
-Over the `muse_` tables, one page:
+Three focused 16:9 pages over the `muse_` tables — strictly rollups the single-project code app cannot show:
 
-1. **Portfolio health** — `muse_project[muse_name]`, `muse_statusname`, `Baseline Variance (Days)`
-   (positive = late vs baseline), and `[Open RAID Items]`.
-2. **Spend vs budget by gallery** — `[Approved Budget]`, `[Committed]`, `[Spent]`, and
-   `[% Committed]`, grouped via `muse_gallery` -> `muse_location`.
-3. **Gate calendar** — open `muse_gate` rows (`muse_gatestatus` in `{100000000, 100000001}`) by
-   `Days Until Due` buckets (Overdue / This week / Next 30 days / Later), labelled with the project
-   and `muse_label`.
+1. **1. Spending** — 4 KPIs (`Approved Budget`, `Committed`, `Pending Approval`, `Remaining Budget`),
+   a **Project × Cost Category** matrix switchable via `_SpendMetric` (`Committed` / `Actual Spent` /
+   `Pending Approval`), **Committed Spend by Vendor**, and **Portfolio Spend by Cost Category**.
+2. **2. Gates** — 4 KPIs (`Gates Passed`, `Overdue Gates`, `Gates In Review`, `Conditional Go Gates`),
+   a **Portfolio Gate Progression (Project × Gate 1–4)** matrix with conditional status fills and
+   Say-It-Twice glyphs (`✓`, `◔`, `!`, `○`), **Gate Funnel by Stage**, and **Decisions Needed Now**
+   (Overdue & Next 30 Days with `Opening Display`).
+3. **3. Log Rollup** — 4 KPIs (`Open RAID Items`, `High Priority RAID`, `Overdue RAID Items`,
+   `Open Escalations`), **Open RAID Rollup by Project (Priority)**, **Open Load by Owner (Priority)**,
+   and an **Escalation Rollup** table filtered strictly to High-priority and Overdue items.

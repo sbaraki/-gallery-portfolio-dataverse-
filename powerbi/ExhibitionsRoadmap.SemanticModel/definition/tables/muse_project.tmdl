@@ -114,6 +114,19 @@ table muse_project
 		lineageTag: 33000000-0000-4000-8000-000000000017
 		summarizeBy: none
 
+	/// Negative = already opened; recalculated on dataset refresh in Import mode.
+	column 'Days to Opening' = IF ( NOT ISBLANK ( muse_project[muse_opening] ), DATEDIFF ( TODAY (), muse_project[muse_opening], DAY ) )
+		dataType: int64
+		formatString: +#,0;-#,0;0
+		lineageTag: 33000000-0000-4000-8000-000000000018
+		summarizeBy: none
+
+	column 'Opening Display' = IF ( NOT ISBLANK ( muse_project[muse_opening] ), FORMAT ( muse_project[muse_opening], "mmm d, yyyy" ) & IF ( muse_project[Days to Opening] < 0, " (Opened)", " (+" & muse_project[Days to Opening] & "d)" ) )
+		dataType: string
+		sortByColumn: muse_opening
+		lineageTag: 33000000-0000-4000-8000-000000000019
+		summarizeBy: none
+
 	partition muse_project = m
 		mode: import
 		source =

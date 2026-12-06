@@ -1,0 +1,36 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "spend-by-vendor-chart",
+  "position": { "x": 16, "y": 452, "z": 10000, "height": 256, "width": 618, "tabOrder": 10000 },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_expense" } }, "Property": "muse_vendor" } },
+              "queryRef": "muse_expense.muse_vendor",
+              "nativeQueryRef": "Vendor",
+              "displayName": "Vendor",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": { "Measure": { "Expression": { "SourceRef": { "Entity": "_Measures" } }, "Property": "Committed" } },
+              "queryRef": "_Measures.Committed",
+              "nativeQueryRef": "Committed"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Committed Spend by Vendor'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

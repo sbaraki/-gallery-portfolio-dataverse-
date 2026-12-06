@@ -1,0 +1,73 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "gates-urgent-decisions",
+  "position": { "x": 508, "y": 452, "z": 9000, "height": 256, "width": 756, "tabOrder": 9000 },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_project" } }, "Property": "muse_name" } },
+              "queryRef": "muse_project.muse_name",
+              "nativeQueryRef": "Project",
+              "displayName": "Project"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_gate" } }, "Property": "muse_label" } },
+              "queryRef": "muse_gate.muse_label",
+              "nativeQueryRef": "Gate",
+              "displayName": "Gate"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_gate" } }, "Property": "muse_scheduledate" } },
+              "queryRef": "muse_gate.muse_scheduledate",
+              "nativeQueryRef": "Decision Due",
+              "displayName": "Decision Due"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_gate" } }, "Property": "Days Until Due" } },
+              "queryRef": "muse_gate.Days Until Due",
+              "nativeQueryRef": "Due In (Days)",
+              "displayName": "Due In (Days)"
+            },
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_project" } }, "Property": "Opening Display" } },
+              "queryRef": "muse_project.Opening Display",
+              "nativeQueryRef": "Opens",
+              "displayName": "Opens"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Decisions Needed Now (Overdue & Next 30 Days)'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "urgent-gates-only",
+        "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_gate" } }, "Property": "Is Urgent Gate" } },
+        "type": "Categorical",
+        "filter": {
+          "Version": 2,
+          "From": [{ "Name": "g", "Entity": "muse_gate", "Type": 0 }],
+          "Where": [
+            {
+              "Condition": {
+                "In": {
+                  "Expressions": [{ "Column": { "Expression": { "SourceRef": { "Source": "g" } }, "Property": "Is Urgent Gate" } }],
+                  "Values": [[{ "Literal": { "Value": "1L" } }]]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

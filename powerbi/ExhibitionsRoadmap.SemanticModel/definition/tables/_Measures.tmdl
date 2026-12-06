@@ -31,15 +31,146 @@ table _Measures
 		displayFolder: Budget & Spend
 		lineageTag: 30000000-0000-4000-8000-000000000006
 
-	measure 'Open RAID Items' = CALCULATE ( COUNTROWS ( muse_raiditem ), muse_raiditem[muse_raidstatus] <> 100000002 )
-		formatString: #,0
-		displayFolder: Delivery & Governance
-		lineageTag: 30000000-0000-4000-8000-000000000007
+	/// Spending requests currently Submitted (100000000) or With EO (100000001).
+	measure 'Pending Approval' = CALCULATE ( SUM ( muse_expense[muse_amount] ), muse_expense[muse_expensestatus] IN { 100000000, 100000001 } )
+		formatString: \$#,0
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000009
+
+	measure 'Unspent Committed' = [Committed] - [Spent]
+		formatString: \$#,0
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000010
+
+	/// Switches the Project x Cost Category matrix between Committed, Actual Spent, and Pending Approval.
+	measure 'Selected Spend' =
+			SWITCH (
+			    SELECTEDVALUE ( _SpendMetric[Metric], "Committed" ),
+			    "Actual Spent", [Spent],
+			    "Pending Approval", [Pending Approval],
+			    [Committed]
+			)
+		formatString: \$#,0
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000011
 
 	measure 'Gates Pending' = CALCULATE ( COUNTROWS ( muse_gate ), muse_gate[muse_gatestatus] IN { 100000000, 100000001 } )
 		formatString: #,0
-		displayFolder: Delivery & Governance
+		displayFolder: Gates & Schedule
 		lineageTag: 30000000-0000-4000-8000-000000000008
+
+	measure 'Gates Passed' = CALCULATE ( COUNTROWS ( muse_gate ), muse_gate[muse_gatestatus] = 100000002 )
+		formatString: #,0
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000012
+
+	measure 'Overdue Gates' = CALCULATE ( COUNTROWS ( muse_gate ), muse_gate[muse_gatestatus] IN { 100000000, 100000001 }, muse_gate[Days Until Due] < 0 )
+		formatString: #,0
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000013
+
+	measure 'Gates In Review' = CALCULATE ( COUNTROWS ( muse_gate ), muse_gate[muse_gatestatus] = 100000001 )
+		formatString: #,0
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000014
+
+	/// Passed gates (100000002) with a Conditional go decision (100000001).
+	measure 'Conditional Go Gates' = CALCULATE ( COUNTROWS ( muse_gate ), muse_gate[muse_gatestatus] = 100000002, muse_gate[muse_gatedecision] = 100000001 )
+		formatString: #,0
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000015
+
+	measure 'Projects Behind Baseline' = CALCULATE ( COUNTROWS ( muse_project ), muse_project[Baseline Variance (Days)] > 0 )
+		formatString: #,0
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000016
+
+	measure 'Total Gates' = COUNTROWS ( muse_gate )
+		formatString: #,0
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000017
+
+	/// Summarizes single or multi-gate stages (e.g. multiple Gate 3 rows) with Say-It-Twice glyphs.
+	measure 'Gate Cell Status' =
+			VAR TotalCnt = COUNTROWS ( muse_gate )
+			VAR OpenCnt = [Gates Pending]
+			VAR OverdueCnt = [Overdue Gates]
+			VAR InReviewCnt = [Gates In Review]
+			VAR CondCnt = [Conditional Go Gates]
+			VAR MinOpenDays = CALCULATE ( MIN ( muse_gate[Days Until Due] ), muse_gate[muse_gatestatus] IN { 100000000, 100000001 } )
+			VAR Suffix = IF ( OpenCnt > 1, " (" & OpenCnt & ")", "" )
+			RETURN
+			SWITCH (
+			    TRUE (),
+			    TotalCnt = 0, BLANK (),
+			    OverdueCnt > 0, "! Overdue " & MinOpenDays & "d" & Suffix,
+			    InReviewCnt > 0, "◔ In review +" & MinOpenDays & "d" & Suffix,
+			    OpenCnt > 0, "○ Due +" & MinOpenDays & "d" & Suffix,
+			    CondCnt > 0, "✓ Cond. go",
+			    "✓ Passed"
+			)
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000018
+
+	/// Conditional background fill hex for Gate Cell Status matrix cells (DESIGN.md washes).
+	measure 'Gate Cell Bg Color' =
+			VAR TotalCnt = COUNTROWS ( muse_gate )
+			VAR OpenCnt = [Gates Pending]
+			VAR OverdueCnt = [Overdue Gates]
+			VAR InReviewCnt = [Gates In Review]
+			VAR CondCnt = [Conditional Go Gates]
+			RETURN
+			SWITCH (
+			    TRUE (),
+			    TotalCnt = 0, BLANK (),
+			    OverdueCnt > 0, "#fef3f2",
+			    InReviewCnt > 0, "#ebf3fc",
+			    OpenCnt > 0, "#f8f9fb",
+			    CondCnt > 0, "#fef9e7",
+			    "#ecf9f0"
+			)
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000019
+
+	/// Conditional text ink hex for Gate Cell Status matrix cells (DESIGN.md text-safe inks).
+	measure 'Gate Cell Font Color' =
+			VAR TotalCnt = COUNTROWS ( muse_gate )
+			VAR OpenCnt = [Gates Pending]
+			VAR OverdueCnt = [Overdue Gates]
+			VAR InReviewCnt = [Gates In Review]
+			VAR CondCnt = [Conditional Go Gates]
+			RETURN
+			SWITCH (
+			    TRUE (),
+			    TotalCnt = 0, BLANK (),
+			    OverdueCnt > 0, "#b42318",
+			    InReviewCnt > 0, "#0f6cbd",
+			    OpenCnt > 0, "#374151",
+			    CondCnt > 0, "#854d0e",
+			    "#0e6b2d"
+			)
+		displayFolder: Gates & Schedule
+		lineageTag: 30000000-0000-4000-8000-000000000020
+
+	measure 'Open RAID Items' = CALCULATE ( COUNTROWS ( muse_raiditem ), muse_raiditem[muse_raidstatus] <> 100000002 )
+		formatString: #,0
+		displayFolder: Log Rollup (RAID)
+		lineageTag: 30000000-0000-4000-8000-000000000007
+
+	measure 'High Priority RAID' = CALCULATE ( COUNTROWS ( muse_raiditem ), muse_raiditem[muse_raidstatus] <> 100000002, muse_raiditem[muse_priority] = 100000000 )
+		formatString: #,0
+		displayFolder: Log Rollup (RAID)
+		lineageTag: 30000000-0000-4000-8000-000000000021
+
+	measure 'Overdue RAID Items' = CALCULATE ( COUNTROWS ( muse_raiditem ), muse_raiditem[muse_raidstatus] <> 100000002, muse_raiditem[RAID Days Until Due] < 0 )
+		formatString: #,0
+		displayFolder: Log Rollup (RAID)
+		lineageTag: 30000000-0000-4000-8000-000000000022
+
+	measure 'Open Escalations' = CALCULATE ( COUNTROWS ( muse_raiditem ), muse_raiditem[Is Escalation] = 1 )
+		formatString: #,0
+		displayFolder: Log Rollup (RAID)
+		lineageTag: 30000000-0000-4000-8000-000000000023
 
 	column _Placeholder
 		dataType: string

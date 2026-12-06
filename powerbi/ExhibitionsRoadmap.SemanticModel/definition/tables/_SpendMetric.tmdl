@@ -1,0 +1,25 @@
+table _SpendMetric
+	lineageTag: 38000000-0000-4000-8000-000000000000
+
+	column Metric
+		dataType: string
+		sortByColumn: 'Metric Sort'
+		lineageTag: 38000000-0000-4000-8000-000000000001
+		summarizeBy: none
+		sourceColumn: [Value1]
+
+	column 'Metric Sort'
+		dataType: int64
+		isHidden
+		lineageTag: 38000000-0000-4000-8000-000000000002
+		summarizeBy: none
+		sourceColumn: [Value2]
+
+	partition _SpendMetric = calculated
+		mode: import
+		source =
+				{
+				    ("Committed", 1),
+				    ("Actual Spent", 2),
+				    ("Pending Approval", 3)
+				}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "spend-by-category-chart",
+  "position": { "x": 646, "y": 452, "z": 11000, "height": 256, "width": 618, "tabOrder": 11000 },
+  "visual": {
+    "visualType": "clusteredBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_expense" } }, "Property": "muse_budgetlinename" } },
+              "queryRef": "muse_expense.muse_budgetlinename",
+              "nativeQueryRef": "Cost Category",
+              "displayName": "Cost Category",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": { "Measure": { "Expression": { "SourceRef": { "Entity": "_Measures" } }, "Property": "Selected Spend" } },
+              "queryRef": "_Measures.Selected Spend",
+              "nativeQueryRef": "Selected Spend"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Portfolio Spend by Cost Category'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

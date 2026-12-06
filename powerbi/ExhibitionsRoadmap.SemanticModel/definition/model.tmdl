@@ -10,6 +10,7 @@ model Model
 	annotation __PBI_TimeIntelligenceEnabled = 0
 
 ref table _Measures
+ref table _SpendMetric
 ref table muse_location
 ref table muse_gallery
 ref table muse_project

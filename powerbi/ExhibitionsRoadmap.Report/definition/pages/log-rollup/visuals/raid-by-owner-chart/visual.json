@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "raid-by-owner-chart",
+  "position": { "x": 646, "y": 176, "z": 8000, "height": 228, "width": 618, "tabOrder": 8000 },
+  "visual": {
+    "visualType": "stackedBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "muse_assignee" } },
+              "queryRef": "muse_raiditem.muse_assignee",
+              "nativeQueryRef": "Owner",
+              "displayName": "Owner",
+              "active": true
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "muse_priorityname" } },
+              "queryRef": "muse_raiditem.muse_priorityname",
+              "nativeQueryRef": "Priority",
+              "displayName": "Priority"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": { "Measure": { "Expression": { "SourceRef": { "Entity": "_Measures" } }, "Property": "Open RAID Items" } },
+              "queryRef": "_Measures.Open RAID Items",
+              "nativeQueryRef": "Open RAID Items"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Open Load by Owner (Priority)'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

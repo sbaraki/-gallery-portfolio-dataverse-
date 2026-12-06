@@ -104,7 +104,7 @@ assert(customThemeName === "exhibitions-roadmap.json", `report.json customTheme 
 // 3. Parse TMDL tables (columns, measures, M SelectColumns, DAX references).
 const tablesDir = join(modelRoot, "definition", "tables");
 const tableFiles = readdirSync(tablesDir).filter((f) => f.endsWith(".tmdl")).sort();
-assert(tableFiles.length === 8, `Expected 8 TMDL table files, found ${tableFiles.length}`);
+assert(tableFiles.length === 9, `Expected 9 TMDL table files, found ${tableFiles.length}`);
 
 const EXCLUDED_BLOAT = new Set([
   "muse_eoapproval",

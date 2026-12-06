@@ -9,8 +9,8 @@ Read-only, version-controlled **Power BI Project** over the `muse_` Dataverse ta
 powerbi/
   ExhibitionsRoadmap.pbip                   # Open this file in Power BI Desktop (Windows)
   theme/exhibitions-roadmap.json            # Fluent 2 / Gallery Neutral theme (synced into .Report)
-  ExhibitionsRoadmap.SemanticModel/         # TMDL semantic model (7 muse_ tables, 6 rels, 8 measures)
-  ExhibitionsRoadmap.Report/                # PBIR 1-page Portfolio Health report
+  ExhibitionsRoadmap.SemanticModel/         # TMDL semantic model (7 muse_ tables, 6 rels, 23 measures, _SpendMetric)
+  ExhibitionsRoadmap.Report/                # PBIR 3-page executive rollup (1. Spending, 2. Gates, 3. Log Rollup)
 ```
 
 ## Opening in Power BI Desktop (Windows)

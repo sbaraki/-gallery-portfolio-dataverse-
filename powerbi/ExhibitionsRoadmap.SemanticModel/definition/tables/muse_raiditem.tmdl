@@ -42,6 +42,7 @@ table muse_raiditem
 
 	column muse_priorityname
 		dataType: string
+		sortByColumn: 'Priority Sort'
 		lineageTag: 35000000-0000-4000-8000-000000000007
 		summarizeBy: none
 		sourceColumn: muse_priorityname
@@ -70,6 +71,39 @@ table muse_raiditem
 		lineageTag: 35000000-0000-4000-8000-000000000011
 		summarizeBy: none
 		sourceColumn: muse_assignee
+
+	column 'Priority Sort' =
+			SWITCH (
+			    muse_raiditem[muse_priority],
+			    100000000, 1,
+			    100000001, 2,
+			    100000002, 3,
+			    4
+			)
+		dataType: int64
+		isHidden
+		lineageTag: 35000000-0000-4000-8000-000000000012
+		summarizeBy: none
+
+	/// Negative = overdue; recalculated on dataset refresh in Import mode.
+	column 'RAID Days Until Due' = IF ( NOT ISBLANK ( muse_raiditem[muse_duedate] ), DATEDIFF ( TODAY (), muse_raiditem[muse_duedate], DAY ) )
+		dataType: int64
+		formatString: +#,0;-#,0;0
+		lineageTag: 35000000-0000-4000-8000-000000000013
+		summarizeBy: none
+
+	column 'RAID Due Display' = IF ( NOT ISBLANK ( muse_raiditem[muse_duedate] ), FORMAT ( muse_raiditem[muse_duedate], "mmm d" ) & " (" & IF ( muse_raiditem[RAID Days Until Due] > 0, "+", "" ) & muse_raiditem[RAID Days Until Due] & "d)" )
+		dataType: string
+		sortByColumn: muse_duedate
+		lineageTag: 35000000-0000-4000-8000-000000000014
+		summarizeBy: none
+
+	/// 1 when open and either High priority (100000000) or past due date.
+	column 'Is Escalation' = IF ( muse_raiditem[muse_raidstatus] <> 100000002 && ( muse_raiditem[muse_priority] = 100000000 || ( NOT ISBLANK ( muse_raiditem[RAID Days Until Due] ) && muse_raiditem[RAID Days Until Due] < 0 ) ), 1, 0 )
+		dataType: int64
+		isHidden
+		lineageTag: 35000000-0000-4000-8000-000000000015
+		summarizeBy: none
 
 	partition muse_raiditem = m
 		mode: import

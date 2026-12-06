@@ -113,6 +113,38 @@ table muse_gate
 		lineageTag: 34000000-0000-4000-8000-000000000015
 		summarizeBy: none
 
+	column 'Gate Stage Status' =
+			SWITCH (
+			    TRUE (),
+			    muse_gate[muse_gatestatus] = 100000002, "Passed",
+			    muse_gate[muse_gatestatus] IN { 100000000, 100000001 } && NOT ISBLANK ( muse_gate[Days Until Due] ) && muse_gate[Days Until Due] < 0, "Overdue",
+			    muse_gate[muse_gatestatus] = 100000001, "In review",
+			    "Upcoming"
+			)
+		dataType: string
+		sortByColumn: 'Gate Stage Status Sort'
+		lineageTag: 34000000-0000-4000-8000-000000000016
+		summarizeBy: none
+
+	column 'Gate Stage Status Sort' =
+			SWITCH (
+			    muse_gate[Gate Stage Status],
+			    "Passed", 1,
+			    "In review", 2,
+			    "Overdue", 3,
+			    4
+			)
+		dataType: int64
+		isHidden
+		lineageTag: 34000000-0000-4000-8000-000000000017
+		summarizeBy: none
+
+	column 'Is Urgent Gate' = IF ( muse_gate[muse_gatestatus] IN { 100000000, 100000001 } && NOT ISBLANK ( muse_gate[Days Until Due] ) && muse_gate[Days Until Due] <= 30, 1, 0 )
+		dataType: int64
+		isHidden
+		lineageTag: 34000000-0000-4000-8000-000000000018
+		summarizeBy: none
+
 	partition muse_gate = m
 		mode: import
 		source =

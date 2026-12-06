@@ -1,0 +1,22 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "kpi-overdue-gates",
+  "position": { "x": 331, "y": 80, "z": 4000, "height": 84, "width": 303, "tabOrder": 4000 },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": { "Measure": { "Expression": { "SourceRef": { "Entity": "_Measures" } }, "Property": "Overdue Gates" } },
+              "queryRef": "_Measures.Overdue Gates",
+              "nativeQueryRef": "Overdue Gates"
+            }
+          ]
+        }
+      }
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

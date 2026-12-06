@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "raid-by-project-chart",
+  "position": { "x": 16, "y": 176, "z": 7000, "height": 228, "width": 618, "tabOrder": 7000 },
+  "visual": {
+    "visualType": "stackedBarChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_project" } }, "Property": "muse_name" } },
+              "queryRef": "muse_project.muse_name",
+              "nativeQueryRef": "Project",
+              "displayName": "Project",
+              "active": true
+            }
+          ]
+        },
+        "Series": {
+          "projections": [
+            {
+              "field": { "Column": { "Expression": { "SourceRef": { "Entity": "muse_raiditem" } }, "Property": "muse_priorityname" } },
+              "queryRef": "muse_raiditem.muse_priorityname",
+              "nativeQueryRef": "Priority",
+              "displayName": "Priority"
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": { "Measure": { "Expression": { "SourceRef": { "Entity": "_Measures" } }, "Property": "Open RAID Items" } },
+              "queryRef": "_Measures.Open RAID Items",
+              "nativeQueryRef": "Open RAID Items"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [{ "properties": { "show": { "expr": { "Literal": { "Value": "true" } } }, "text": { "expr": { "Literal": { "Value": "'Open RAID Rollup by Project (Priority)'" } } } } }]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}
