@@ -1,6 +1,6 @@
 # Power Automate flow specifications (notifications)
 
-Flows cannot be deployed by script ahead of time: they need interactively created connections and a solution context. What the repo keeps is the design, so each flow is minutes of assembly, not an hour of design. Flows live in the DEV environment inside the `dataversepmo` solution (the same one the code app is associated with) and travel to PROD with the managed solution. **Assembled and activated in DEV:** the spending intake notice below. **Planned:** the assignee digest (Flow 4). The EO reply logger was retired with the 2026-11-27 spending rearchitecture: the PM drafts the EO email themselves (the reply comes straight back to their mailbox), so there is nothing left to listen for.
+Flows cannot be deployed by script ahead of time: they need interactively created connections and a solution context. What the repo keeps is the design, so each flow is minutes of assembly, not an hour of design. Flows live in the DEV environment inside the `dataversepmo` solution (the same one the code app is associated with) and travel to PROD with the managed solution. **Assembled and activated in DEV:** the spending intake notice below. **Shelved (out of scope):** the assignee digest (Flow 4) — spec kept for reference only; see [roadmap.md](roadmap.md). The EO reply logger was retired with the 2026-11-27 spending rearchitecture: the PM drafts the EO email themselves (the reply comes straight back to their mailbox), so there is nothing left to listen for.
 
 ## Spending intake notice
 

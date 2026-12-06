@@ -8,10 +8,11 @@ web
 
 ## Users
 
-- **Admins: exhibition planners and the PMO.** They own the schedule, the stage gates and the money: they create
-  projects, shape phase plans, set exit criteria, record gate decisions and approve spending requests.
-- **Members: project team members.** They work their own projects' RAID log and spending (raise requests, record
-  expenses against approved commitments).
+- **Primary user (Admin / PM):** the exhibition planner/PM who runs the schedule, stage gates, spending triage, and
+  portfolio health day to day. This is a tactical tool optimized first for the PM's workflow, not a broad enterprise
+  platform.
+- **Team members (Members):** project team members who work their assigned projects' gate checklists, RAID log, and
+  spending (raise requests, log expenses against approved commitments).
 
 Both work at a desk, signed in to Microsoft 365, opening the app inside the Power Apps player. (Roles are resolved
 from Dataverse security roles via `source.access()`: admin or member, with the safer member view until the check
@@ -54,14 +55,14 @@ Two things together, neither enough alone:
 
 ## Capabilities and Constraints
 
+- **Feature-locked posture (2026-12-05):** Core features are complete. Ongoing app changes are polish and real-use
+  friction fixes only; the single active backlog item is Power BI reporting over Dataverse (`docs/reporting.md`,
+  `docs/roadmap.md`).
 - Rules are the contract and live in pure domain modules (`code-app/src/domain/`); stage-gate rules in
   `stageGate.ts`. Choice values (100000000+) never change.
 - Stack: React + TypeScript + Fluent UI 9 + Vite, published with `pac code`.
-- Planned, not built: notifications (in-app first, M365 later).
-- Deliberately not being built for now (owner, 2026-11-29): global search and an in-app notification center — work
-  discovery stays in the Assignments work list and in email.
-- Undecided: a formal accessibility standard (not established; see below). Real spend governance (PO matching,
-  actuals) is a later conversation.
+- Explicitly out of scope: global search, in-app notification center, daily digest flows, SharePoint file browser,
+  dark mode, and ERP-style finance/collections tables (`docs/roadmap.md`).
 
 ## Brand Commitments
 

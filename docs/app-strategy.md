@@ -27,10 +27,15 @@ Decision (DEV deploy session): **Power Apps code app, not a model-driven app.** 
 
 ## The plan now
 
+**Status (2026-12-05): features locked — polish only, plus Power BI reporting.** Everything below is live in DEV and
+PROD (`alm/ledgers/deployed.prod.json`). See [docs/roadmap.md](roadmap.md) for the single remaining backlog item
+(server-side rollup columns + Power BI reporting).
+
 | Layer | What | Status |
 |---|---|---|
-| 1 · Dataverse schema + seed | 12 tables, 12 choices, 15 relationships, demo data (key dates `muse_keydate` added after the last DEV deploy; additive) — the data backbone | Deployed to DEV via the scripts (browser bridge transport), packaged into the `dataverse-pmo` solution. **Next DEV deploy is destructive**: gates/phases were re-parented, so `reset-schema.ps1` → `seed-data.ps1` (see [deployment guide](deployment-guide.md)) |
-| 2 · Code app (Power Apps, `pac code`) | Full React SPA associated with the `dataverse-pmo` solution; the Gantt timeline is the landing screen, record-editing screens follow | Rebuild path: [code-app quickstart](code-app-quickstart.md) |
+| 1 · Dataverse schema + seed | `muse_` tables, choices, relationships, security roles, and demo seed — the data backbone | Live in DEV and PROD inside `dataverse-pmo`. Only remaining schema step: create the 4 manual rollup/calculated columns in DEV for Power BI ([reporting.md](reporting.md)). |
+| 2 · Code app (Power Apps, `pac code`) | Single-screen React SPA: Roadmap + docked Project Drawer + My Work rail + Settings dialog | Live in DEV and PROD. Features locked; polish and real-use fixes only. |
+| 3 · Reporting (Power BI) | Read-only portfolio health, spend vs. budget, and gate calendar over `muse_` tables | Only active backlog item ([reporting.md](reporting.md)). |
 
 ## Why this shape
 

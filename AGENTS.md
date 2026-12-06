@@ -5,11 +5,13 @@ then follow the doc links. When in doubt: run `npm run check` and keep every che
 
 ## What this repo is
 
-One product: **the Exhibitions Roadmap** — a Power Apps **code app** (`code-app/`, React + TypeScript + Fluent UI 9,
+One product: **the Exhibitions Roadmap** — a tactical Power Apps **code app** (`code-app/`, React + TypeScript + Fluent UI 9,
 built with Vite) over the `muse_` Dataverse tables, living in the `dataverse-pmo` solution (publisher `muse`) and
-released to PROD as a managed solution by `scripts/release.ps1`. Home is the stage-gated **Roadmap**; project detail
-and portfolio rollups follow (direction and decisions: `docs/app-strategy.md`). The stage-gate rules live in
-`code-app/src/domain/stageGate.ts`.
+released to PROD as a managed solution by `scripts/release.ps1`. Built primarily for one owner/PM managing a museum
+exhibition team: **features are locked** (polish and real-use fixes only; no feature bloat). The only active backlog
+item is Power BI reporting over Dataverse (`docs/roadmap.md`, `docs/reporting.md`). Home is the stage-gated **Roadmap**
+with a docked Project Drawer and My Work rail (direction and decisions: `docs/app-strategy.md`). The stage-gate rules
+live in `code-app/src/domain/stageGate.ts`.
 
 The schema (`schema/model.json`), seed data (`data/seed.json`), deploy/verify scripts (`scripts/*.ps1`) and the
 browser bridge (`tools/browser-bridge/`) are the data backbone. `code-app/src/dataverse.ts` is the create/update/

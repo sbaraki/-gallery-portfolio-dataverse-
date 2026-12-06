@@ -1,54 +1,45 @@
 # Roadmap
 
-Forward-looking work, ordered by leverage per unit of effort. Everything already built ships in the
-`dataversepmo` managed solution (see `alm/ledgers/deployed.prod.json` for what is live in PROD).
+**Operating posture (locked 2026-12-05):** This is a tactical tool for managing projects in a museum exhibition team,
+built primarily for one owner/PM. **Features are locked.** Ongoing work in the code app is polish, bug fixes, and
+friction fixes discovered in real exhibition use—no feature bloat and no enterprise PMO sprawl.
 
-## 1. SharePoint libraries per project (agreed scope)
+Everything already built ships in the `dataversepmo` managed solution (see `alm/ledgers/deployed.prod.json` for what is
+live in PROD).
 
-- One SharePoint library per project on the shared exhibitions site (`muse_documentlibraryurl` already exists on
-  `muse_project`); admins are owners of the site. Seamless access from the project page, the library as the
-  permission boundary (each project has its own users).
-- `muse_SpoSiteUrl` (`https://abgov.sharepoint.com/sites/S500D30-RAMVE`) names the site in both environments.
+## Active backlog (1 item)
 
-## 2. Notifications: the service account and the digest
+### 1. Reporting / Power BI over Dataverse
 
-- **Assignee digest (Flow 4)** — specced and ready to assemble in `docs/flows-spec.md`; needs the service account first.
-- **Service account** — once it exists, move the on-assign email and the approval email out of the signed-in user's
-  Outlook and into a flow, without changing the screens. The groundwork (people stored as real users with email
-  addresses) is already in place.
+The single remaining backlog track: lightweight portfolio reporting over the `muse_` tables without duplicating app
+business rules.
 
-## 3. Rollups as server-side columns — **specified, creation pending**
+1. **Create the 4 server-side rollup/calculated columns in DEV** — already specified in `schema/model.json`
+   (`"manual": true`) with exact definitions in [docs/schema.md](schema.md) → "Rollup and calculated columns"
+   (the Web API cannot create them; the DEV maker portal can, inside the `dataverse-pmo` solution). Once created,
+   `deploy-schema.ps1` reports `SKIP … (present)` and the next `./scripts/release.ps1` ships them to PROD.
+   The app itself continues to compute live (`portfolio.ts`) so interactive edits never wait on Dataverse's hourly
+   rollup refresh.
+2. **Build the first Power BI report** — following the read-only contract in [docs/reporting.md](reporting.md):
+   - Portfolio health (`muse_status`, `muse_baselinevariance`, `muse_openraidcount`)
+   - Spend vs. budget by gallery (`muse_approvedtotal` and spent measure vs. `muse_budgetapproved`)
+   - Gate calendar (`muse_gate.muse_daysuntildue` buckets)
 
-Done: the four columns are specified in `schema/model.json` (`"manual": true`) with exact definitions in
-[docs/schema.md](schema.md) → "Rollup and calculated columns" (the Web API cannot create them; the maker portal can).
-The app deliberately does **not** read them — it computes live (`portfolio.ts`), and rollups refresh hourly, which
-would show stale money right after an approval.
+## Polish & maintenance (ongoing, driven by real use)
 
-**Remaining:** create the four columns in the DEV maker portal inside the `dataverse-pmo` solution (one sitting,
-~10 minutes with the schema.md definitions); `deploy-schema.ps1` then reports `SKIP … (present)` and the next
-release ships them to PROD.
+- Fix friction discovered while running real exhibitions in PROD.
+- Keep the Roadmap, docked Project Drawer, and My Work rail fast, calm, and legible (including incremental keyboard
+  and focus improvements as needed).
 
-## 4. Reporting — gated on 3
+## Explicitly out of scope (do not build)
 
-- [docs/reporting.md](reporting.md) is the contract: report from the server-side columns and plain measures, never
-  re-derive the app's rules; the hourly refresh window and its mitigations are spelled out.
-- First dashboard (portfolio health): health from `muse_status` / `muse_baselinevariance` / `muse_openraidcount`,
-  spend vs budget by gallery, the gate calendar from `muse_daysuntildue`.
-- Gate readiness trend chart feeding the monthly exhibitions committee pack.
+Decided against to keep the app lean and tactical for a small team:
 
-## 5. Accessibility
-
-- Keyboard paths for the timeline's drag edits (bars, gate diamonds, the public run), focus handling, reduced motion,
-  non-colour status. No product-specific standard confirmed yet; treat WCAG AA as the working bar
-  (public-sector context).
-
-## 6. Model extensions (when the data asks for them)
-
-- `muse_budget` table: multi-year budgets per gallery with annual splits, if project-level budgets prove too coarse.
-- `muse_object` or loan tables: link projects to the actual works being installed (registrar integration).
-- Document management: enable notes and activities on gates for the review pack.
-
-**Deferred from the 2026-11-29 design critique:** notes/comments on gates (pre-decision deliberation) need an additive
-schema change plus a DEV deploy — deferred until the schema work is scheduled; workload surfaces as per-person open
-counts inside the Assignments Who filter, not a new view; global search and a notification center are decided
-against for now (owner, 2026-11-29).
+- **In-app SharePoint file browser / connector** — if project documents need linking later, surface the existing
+  `muse_documentlibraryurl` column as a plain link rather than adding a SharePoint connector.
+- **Service account & daily digest flow (Flow 4)** — on-assign emails and the spending intake notice already cover
+  notifications; no scheduled digest unless real use proves it necessary.
+- **Global search & in-app notification center** — work discovery stays in the Roadmap filters, My Work, and email.
+- **New domain tables (`muse_budget`, `muse_object` / loans, gate comments)** — finance and collections stay in their
+  own systems; do not turn this into an ERP.
+- **Dark mode** — stays off.

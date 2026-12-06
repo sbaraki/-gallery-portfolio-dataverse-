@@ -13,7 +13,6 @@
  * Pure apart from the injected client: Node tests drive it with a fake client. */
 
 import { PROJECT_ROLE_LABEL, roleValueOf } from "./domain/choices.ts";
-import type { PresenceRecord } from "./domain/presence.ts";
 import type { Collection, Portfolio, User } from "./domain/types.ts";
 
 /** The Power Apps SDK data client, as the adapter calls it. Results are checked loosely here; the SDK's shapes vary by host version. */
@@ -66,12 +65,6 @@ export interface DataAdapter {
   readFile?(collection: Collection, id: string, column: string): Promise<Uint8Array | undefined>;
   /** Whether this environment has a field's column (false for an optional column the schema doesn't have yet). */
   hasField?(collection: Collection, field: string): boolean;
-  /** Upsert the current user's presence row and return its row ID. */
-  heartbeatPresence?(input: { userObjectId: string; displayName: string; email: string; sessionId?: string }): Promise<string>;
-  /** List presence rows seen since `sinceIso`. */
-  listActivePresence?(sinceIso: string): Promise<PresenceRecord[]>;
-  /** Best-effort cleanup of the current user's presence row. */
-  clearPresence?(rowId: string): Promise<void>;
 }
 
 export type Loaded = Portfolio & { dropped: number; versions: Versions };
@@ -219,7 +212,6 @@ export const WRITE_MAP = Object.fromEntries(Object.entries(TABLES).map(([k, t]) 
 /** dataSourcesInfo for getClient(): keyed by entity set, as `pa app add data-source` generates. */
 export const DATA_SOURCES_INFO = Object.fromEntries([
   ...Object.values(TABLES).map((t) => [t.set, { tableId: "", version: "", primaryKey: pkOf(t), dataSourceType: "Dataverse", apis: {} }]),
-  ["muse_presences", { tableId: "", version: "", primaryKey: "muse_presenceid", dataSourceType: "Dataverse", apis: {} }],
   /** The environment's own user directory (M365), for assignee pickers and assigning people to projects. */
   ["systemusers", { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }]
 ]) as Record<string, unknown>;
@@ -449,8 +441,6 @@ export function createDataverseAdapter(client: SdkClient, { timeoutMs = 90000, b
   // Said in people's words: a requirement's checklist item, not its table's name.
   const NOUNS: Partial<Record<Collection, string>> = { acceptanceCriteria: "checklist item", gateCriteria: "checklist item" };
   const noun = (collection: string): string => (NOUNS as Record<string, string>)[collection] ?? collection.replace(/ies$/, "y").replace(/s$/, "").replace(/([A-Z])/g, " $1").toLowerCase();
-  let presenceRowId: string | undefined;
-  let presenceRowUser: string | undefined;
   return {
     kind: "dataverse",
     label: "Live · Dataverse",
@@ -506,72 +496,6 @@ export function createDataverseAdapter(client: SdkClient, { timeoutMs = 90000, b
         if (statusOf(e) === 404) return undefined; // an empty file column
         throw e;
       }
-    },
-    async heartbeatPresence(input) {
-      await ready();
-      const userObjectId = input.userObjectId.trim();
-      const userKey = userObjectId.toLowerCase();
-      const nowIso = new Date().toISOString();
-      const patchBody: Record<string, unknown> = {
-        muse_name: input.displayName,
-        muse_useremail: input.email,
-        muse_lastseen: nowIso,
-        ...(input.sessionId ? { muse_sessionid: input.sessionId } : {})
-      };
-      if (presenceRowId && presenceRowUser === userKey) {
-        try {
-          await call(() => client.updateRecordAsync("muse_presences", presenceRowId!, patchBody), { what: "Updating presence", timeoutMs, write: true, sleep });
-          return presenceRowId;
-        } catch (e) {
-          if (statusOf(e) !== 404) throw e;
-          presenceRowId = undefined;
-        }
-      }
-      const escaped = userObjectId.replace(/'/g, "''");
-      const existing = (await call(
-        () => client.retrieveMultipleRecordsAsync("muse_presences", { select: ["muse_presenceid"], filter: `muse_userobjectid eq '${escaped}'`, top: 1 }),
-        { what: "Finding presence", timeoutMs, sleep }
-      )) as { data?: Array<Record<string, unknown>> };
-      const foundId = existing.data?.[0]?.muse_presenceid;
-      if (foundId) {
-        presenceRowId = String(foundId).toLowerCase();
-        presenceRowUser = userKey;
-        await call(() => client.updateRecordAsync("muse_presences", presenceRowId!, patchBody), { what: "Updating presence", timeoutMs, write: true, sleep });
-        return presenceRowId;
-      }
-      const created = (await call(
-        () => client.createRecordAsync("muse_presences", { ...patchBody, muse_userobjectid: userObjectId }),
-        { what: "Creating presence", timeoutMs, write: true, sleep }
-      )) as { data?: Record<string, unknown> };
-      const newId = created?.data?.muse_presenceid ?? created?.data?.id;
-      presenceRowId = newId ? String(newId).toLowerCase() : "";
-      presenceRowUser = userKey;
-      return presenceRowId;
-    },
-    async listActivePresence(sinceIso) {
-      await ready();
-      const res = (await call(
-        () => client.retrieveMultipleRecordsAsync("muse_presences", {
-          select: ["muse_presenceid", "muse_name", "muse_userobjectid", "muse_useremail", "muse_lastseen"],
-          filter: `muse_lastseen ge ${sinceIso}`,
-          orderBy: ["muse_lastseen desc"],
-          top: 50
-        }),
-        { what: "Reading presence", timeoutMs, sleep }
-      )) as { data?: Array<Record<string, unknown>> };
-      return (res.data ?? []).map((r) => ({
-        id: String(r.muse_presenceid ?? ""),
-        userObjectId: String(r.muse_userobjectid ?? ""),
-        displayName: String(r.muse_name ?? ""),
-        email: String(r.muse_useremail ?? ""),
-        lastSeen: String(r.muse_lastseen ?? "")
-      }));
-    },
-    async clearPresence(rowId) {
-      await ready();
-      if (!rowId) return;
-      if (presenceRowId === rowId.toLowerCase()) presenceRowId = undefined;
-      await call(() => client.deleteRecordAsync("muse_presences", rowId), { what: "Clearing presence", timeoutMs, write: true, sleep });
     }
   };
 }
