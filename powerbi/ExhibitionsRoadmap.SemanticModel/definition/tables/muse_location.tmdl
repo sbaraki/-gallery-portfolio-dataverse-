@@ -1,0 +1,80 @@
+table muse_location
+	lineageTag: 31000000-0000-4000-8000-000000000000
+
+	column muse_locationid
+		dataType: string
+		isKey
+		isHidden
+		lineageTag: 31000000-0000-4000-8000-000000000001
+		summarizeBy: none
+		sourceColumn: muse_locationid
+
+	column muse_name
+		dataType: string
+		lineageTag: 31000000-0000-4000-8000-000000000002
+		summarizeBy: none
+		sourceColumn: muse_name
+
+	column muse_code
+		dataType: string
+		lineageTag: 31000000-0000-4000-8000-000000000003
+		summarizeBy: none
+		sourceColumn: muse_code
+
+	column muse_colorhex
+		dataType: string
+		lineageTag: 31000000-0000-4000-8000-000000000004
+		summarizeBy: none
+		sourceColumn: muse_colorhex
+
+	column muse_status
+		dataType: int64
+		lineageTag: 31000000-0000-4000-8000-000000000005
+		summarizeBy: none
+		sourceColumn: muse_status
+
+	column muse_statusname
+		dataType: string
+		lineageTag: 31000000-0000-4000-8000-000000000006
+		summarizeBy: none
+		sourceColumn: muse_statusname
+
+	column muse_start
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 31000000-0000-4000-8000-000000000007
+		summarizeBy: none
+		sourceColumn: muse_start
+
+	column muse_end
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 31000000-0000-4000-8000-000000000008
+		summarizeBy: none
+		sourceColumn: muse_end
+
+	column muse_progress
+		dataType: int64
+		lineageTag: 31000000-0000-4000-8000-000000000009
+		summarizeBy: none
+		sourceColumn: muse_progress
+
+	partition muse_location = m
+		mode: import
+		source =
+				let
+				    Source = DataverseSource,
+				    Nav = Source{[Schema="dbo", Item="muse_location"]}[Data],
+				    Selected = Table.SelectColumns(Nav, {
+				        "muse_locationid",
+				        "muse_name",
+				        "muse_code",
+				        "muse_colorhex",
+				        "muse_status",
+				        "muse_statusname",
+				        "muse_start",
+				        "muse_end",
+				        "muse_progress"
+				    })
+				in
+				    Selected

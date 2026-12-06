@@ -1,0 +1,57 @@
+table _Measures
+	lineageTag: 30000000-0000-4000-8000-000000000000
+
+	measure 'Approved Budget' = SUM ( muse_project[muse_budgetapproved] )
+		formatString: \$#,0
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000001
+
+	measure Committed = CALCULATE ( SUM ( muse_expense[muse_amount] ), muse_expense[muse_expensestatus] = 100000002 )
+		formatString: \$#,0
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000002
+
+	measure '% Committed' = DIVIDE ( [Committed], [Approved Budget] )
+		formatString: 0.0%
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000003
+
+	measure Spent = CALCULATE ( SUM ( muse_expenseline[muse_lineamount] ), muse_expense[muse_expensestatus] = 100000002 )
+		formatString: \$#,0
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000004
+
+	measure '% Spent of Committed' = DIVIDE ( [Spent], [Committed] )
+		formatString: 0.0%
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000005
+
+	measure 'Remaining Budget' = [Approved Budget] - [Committed]
+		formatString: \$#,0
+		displayFolder: Budget & Spend
+		lineageTag: 30000000-0000-4000-8000-000000000006
+
+	measure 'Open RAID Items' = CALCULATE ( COUNTROWS ( muse_raiditem ), muse_raiditem[muse_raidstatus] <> 100000002 )
+		formatString: #,0
+		displayFolder: Delivery & Governance
+		lineageTag: 30000000-0000-4000-8000-000000000007
+
+	measure 'Gates Pending' = CALCULATE ( COUNTROWS ( muse_gate ), muse_gate[muse_gatestatus] IN { 100000000, 100000001 } )
+		formatString: #,0
+		displayFolder: Delivery & Governance
+		lineageTag: 30000000-0000-4000-8000-000000000008
+
+	column _Placeholder
+		dataType: string
+		isHidden
+		lineageTag: 30000000-0000-4000-8000-000000000099
+		summarizeBy: none
+		sourceColumn: _Placeholder
+
+	partition _Measures = m
+		mode: import
+		source =
+				let
+				    Source = #table(type table [_Placeholder = text], {})
+				in
+				    Source

@@ -99,6 +99,7 @@ code-app/                  THE APP: React/TS/Fluent code app (see code-app/READM
   scripts/from-seed.mjs    regenerates the sample data
   tests/                   node --test (.ts runs via type stripping)
 flows/spending-intake-notice.json  the spending intake notice cloud flow (clientdata) in the dataversepmo solution: docs/flows-spec.md
+powerbi/                   Power BI Project (PBIP + TMDL + PBIR) over the muse_ Dataverse tables (see powerbi/README.md)
 schema/model.json          single source of truth for the Dataverse schema (15 choices, 16 tables, 19 rels)
 schema/security.json       the two security roles' privileges (resolved and checked by scripts/security-plan.mjs)
 alm/                       ALM scaffold: settings/*.json (placeholders), ledgers/, out/ (gitignored); see alm/README.md

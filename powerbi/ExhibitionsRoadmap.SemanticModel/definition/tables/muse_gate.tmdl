@@ -1,0 +1,137 @@
+table muse_gate
+	lineageTag: 34000000-0000-4000-8000-000000000000
+
+	column muse_gateid
+		dataType: string
+		isKey
+		isHidden
+		lineageTag: 34000000-0000-4000-8000-000000000001
+		summarizeBy: none
+		sourceColumn: muse_gateid
+
+	column muse_projectid
+		dataType: string
+		isHidden
+		lineageTag: 34000000-0000-4000-8000-000000000002
+		summarizeBy: none
+		sourceColumn: muse_projectid
+
+	column muse_name
+		dataType: string
+		lineageTag: 34000000-0000-4000-8000-000000000003
+		summarizeBy: none
+		sourceColumn: muse_name
+
+	column muse_label
+		dataType: string
+		lineageTag: 34000000-0000-4000-8000-000000000004
+		summarizeBy: none
+		sourceColumn: muse_label
+
+	column muse_scheduledate
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 34000000-0000-4000-8000-000000000005
+		summarizeBy: none
+		sourceColumn: muse_scheduledate
+
+	column muse_gatestatus
+		dataType: int64
+		lineageTag: 34000000-0000-4000-8000-000000000006
+		summarizeBy: none
+		sourceColumn: muse_gatestatus
+
+	column muse_gatestatusname
+		dataType: string
+		lineageTag: 34000000-0000-4000-8000-000000000007
+		summarizeBy: none
+		sourceColumn: muse_gatestatusname
+
+	column muse_readiness
+		dataType: int64
+		lineageTag: 34000000-0000-4000-8000-000000000008
+		summarizeBy: none
+		sourceColumn: muse_readiness
+
+	column muse_gatedecision
+		dataType: int64
+		lineageTag: 34000000-0000-4000-8000-000000000009
+		summarizeBy: none
+		sourceColumn: muse_gatedecision
+
+	column muse_gatedecisionname
+		dataType: string
+		lineageTag: 34000000-0000-4000-8000-000000000010
+		summarizeBy: none
+		sourceColumn: muse_gatedecisionname
+
+	column muse_decisiondate
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 34000000-0000-4000-8000-000000000011
+		summarizeBy: none
+		sourceColumn: muse_decisiondate
+
+	column muse_forum
+		dataType: string
+		lineageTag: 34000000-0000-4000-8000-000000000012
+		summarizeBy: none
+		sourceColumn: muse_forum
+
+	/// Negative = overdue; recalculated on dataset refresh in Import mode.
+	column 'Days Until Due' = IF ( NOT ISBLANK ( muse_gate[muse_scheduledate] ), DATEDIFF ( TODAY (), muse_gate[muse_scheduledate], DAY ) )
+		dataType: int64
+		formatString: #,0
+		lineageTag: 34000000-0000-4000-8000-000000000013
+		summarizeBy: none
+
+	column 'Gate Due Bucket' =
+			SWITCH (
+			    TRUE (),
+			    ISBLANK ( muse_gate[Days Until Due] ), "Undated",
+			    muse_gate[Days Until Due] < 0, "Overdue",
+			    muse_gate[Days Until Due] <= 7, "This week",
+			    muse_gate[Days Until Due] <= 30, "Next 30 days",
+			    "Later"
+			)
+		dataType: string
+		sortByColumn: 'Gate Due Bucket Sort'
+		lineageTag: 34000000-0000-4000-8000-000000000014
+		summarizeBy: none
+
+	column 'Gate Due Bucket Sort' =
+			SWITCH (
+			    TRUE (),
+			    ISBLANK ( muse_gate[Days Until Due] ), 5,
+			    muse_gate[Days Until Due] < 0, 1,
+			    muse_gate[Days Until Due] <= 7, 2,
+			    muse_gate[Days Until Due] <= 30, 3,
+			    4
+			)
+		dataType: int64
+		isHidden
+		lineageTag: 34000000-0000-4000-8000-000000000015
+		summarizeBy: none
+
+	partition muse_gate = m
+		mode: import
+		source =
+				let
+				    Source = DataverseSource,
+				    Nav = Source{[Schema="dbo", Item="muse_gate"]}[Data],
+				    Selected = Table.SelectColumns(Nav, {
+				        "muse_gateid",
+				        "muse_projectid",
+				        "muse_name",
+				        "muse_label",
+				        "muse_scheduledate",
+				        "muse_gatestatus",
+				        "muse_gatestatusname",
+				        "muse_readiness",
+				        "muse_gatedecision",
+				        "muse_gatedecisionname",
+				        "muse_decisiondate",
+				        "muse_forum"
+				    })
+				in
+				    Selected

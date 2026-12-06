@@ -1,0 +1,102 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/1.7.0/schema.json",
+  "name": "spend-by-gallery-matrix",
+  "position": {
+    "x": 646,
+    "y": 176,
+    "z": 13000,
+    "height": 264,
+    "width": 618,
+    "tabOrder": 13000
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": { "SourceRef": { "Entity": "muse_location" } },
+                  "Property": "muse_name"
+                }
+              },
+              "queryRef": "muse_location.muse_name",
+              "nativeQueryRef": "Site",
+              "displayName": "Site",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": { "SourceRef": { "Entity": "muse_gallery" } },
+                  "Property": "muse_name"
+                }
+              },
+              "queryRef": "muse_gallery.muse_name",
+              "nativeQueryRef": "Gallery",
+              "displayName": "Gallery",
+              "active": true
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": { "SourceRef": { "Entity": "_Measures" } },
+                  "Property": "Approved Budget"
+                }
+              },
+              "queryRef": "_Measures.Approved Budget",
+              "nativeQueryRef": "Approved Budget"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": { "SourceRef": { "Entity": "_Measures" } },
+                  "Property": "Committed"
+                }
+              },
+              "queryRef": "_Measures.Committed",
+              "nativeQueryRef": "Committed"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": { "SourceRef": { "Entity": "_Measures" } },
+                  "Property": "Spent"
+                }
+              },
+              "queryRef": "_Measures.Spent",
+              "nativeQueryRef": "Spent"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": { "SourceRef": { "Entity": "_Measures" } },
+                  "Property": "% Committed"
+                }
+              },
+              "queryRef": "_Measures.% Committed",
+              "nativeQueryRef": "% Committed"
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": { "expr": { "Literal": { "Value": "true" } } },
+            "text": { "expr": { "Literal": { "Value": "'Spend vs. Budget by Gallery'" } } }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

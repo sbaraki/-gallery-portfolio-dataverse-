@@ -1,9 +1,9 @@
 # Reporting over the Dataverse tables
 
-Cross-project reporting lives in a read-only **Power BI report** connected directly to the `muse_`
-Dataverse tables. No manual Dataverse rollup or calculated columns are required — all summary
-metrics are standard aggregations computed directly in Power BI DAX, which avoids Dataverse's
-hourly rollup refresh lag.
+Cross-project reporting lives in a read-only **Power BI report** ([`powerbi/`](../powerbi/README.md),
+PBIP + TMDL + PBIR) connected directly to the `muse_` Dataverse tables. No manual Dataverse rollup or
+calculated columns are required — all summary metrics are standard aggregations computed directly in
+Power BI DAX, which avoids Dataverse's hourly rollup refresh lag.
 
 **Rule:** keep the semantic model strictly read-only, filter Dataverse choice columns by their
 stable integer values (`100000000+` from `schema/model.json`), and do not re-implement the app's

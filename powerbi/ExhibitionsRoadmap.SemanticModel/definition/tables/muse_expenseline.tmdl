@@ -1,0 +1,81 @@
+table muse_expenseline
+	lineageTag: 37000000-0000-4000-8000-000000000000
+
+	column muse_expenselineid
+		dataType: string
+		isKey
+		isHidden
+		lineageTag: 37000000-0000-4000-8000-000000000001
+		summarizeBy: none
+		sourceColumn: muse_expenselineid
+
+	column muse_expenseid
+		dataType: string
+		isHidden
+		lineageTag: 37000000-0000-4000-8000-000000000002
+		summarizeBy: none
+		sourceColumn: muse_expenseid
+
+	column muse_name
+		dataType: string
+		lineageTag: 37000000-0000-4000-8000-000000000003
+		summarizeBy: none
+		sourceColumn: muse_name
+
+	column muse_lineamount
+		dataType: decimal
+		formatString: \$#,0
+		lineageTag: 37000000-0000-4000-8000-000000000004
+		summarizeBy: sum
+		sourceColumn: muse_lineamount
+
+	column muse_expensedate
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 37000000-0000-4000-8000-000000000005
+		summarizeBy: none
+		sourceColumn: muse_expensedate
+
+	column muse_vendor
+		dataType: string
+		lineageTag: 37000000-0000-4000-8000-000000000006
+		summarizeBy: none
+		sourceColumn: muse_vendor
+
+	column muse_reference
+		dataType: string
+		lineageTag: 37000000-0000-4000-8000-000000000007
+		summarizeBy: none
+		sourceColumn: muse_reference
+
+	column muse_assignee
+		dataType: string
+		lineageTag: 37000000-0000-4000-8000-000000000008
+		summarizeBy: none
+		sourceColumn: muse_assignee
+
+	column muse_fiscalyear
+		dataType: int64
+		lineageTag: 37000000-0000-4000-8000-000000000009
+		summarizeBy: none
+		sourceColumn: muse_fiscalyear
+
+	partition muse_expenseline = m
+		mode: import
+		source =
+				let
+				    Source = DataverseSource,
+				    Nav = Source{[Schema="dbo", Item="muse_expenseline"]}[Data],
+				    Selected = Table.SelectColumns(Nav, {
+				        "muse_expenselineid",
+				        "muse_expenseid",
+				        "muse_name",
+				        "muse_lineamount",
+				        "muse_expensedate",
+				        "muse_vendor",
+				        "muse_reference",
+				        "muse_assignee",
+				        "muse_fiscalyear"
+				    })
+				in
+				    Selected

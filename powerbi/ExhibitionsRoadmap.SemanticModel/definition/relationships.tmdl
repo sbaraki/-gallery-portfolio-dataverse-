@@ -1,0 +1,29 @@
+/// muse_location (1) -> muse_gallery (*)
+relationship 20000000-0000-4000-8000-000000000001
+	fromColumn: muse_gallery.muse_locationid
+	toColumn: muse_location.muse_locationid
+
+/// muse_gallery (1) -> muse_project (*)
+relationship 20000000-0000-4000-8000-000000000002
+	fromColumn: muse_project.muse_galleryid
+	toColumn: muse_gallery.muse_galleryid
+
+/// muse_project (1) -> muse_gate (*)
+relationship 20000000-0000-4000-8000-000000000003
+	fromColumn: muse_gate.muse_projectid
+	toColumn: muse_project.muse_projectid
+
+/// muse_project (1) -> muse_raiditem (*)
+relationship 20000000-0000-4000-8000-000000000004
+	fromColumn: muse_raiditem.muse_projectid
+	toColumn: muse_project.muse_projectid
+
+/// muse_project (1) -> muse_expense (*)
+relationship 20000000-0000-4000-8000-000000000005
+	fromColumn: muse_expense.muse_projectid
+	toColumn: muse_project.muse_projectid
+
+/// muse_expense (1) -> muse_expenseline (*)
+relationship 20000000-0000-4000-8000-000000000006
+	fromColumn: muse_expenseline.muse_expenseid
+	toColumn: muse_expense.muse_expenseid

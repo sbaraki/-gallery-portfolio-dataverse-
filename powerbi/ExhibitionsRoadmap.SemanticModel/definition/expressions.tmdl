@@ -1,0 +1,23 @@
+/// Dataverse environment hostname (without https://).
+/// PROD: exhibitions.crm3.dynamics.com
+/// DEV:  ts-htg-project-dev.crm3.dynamics.com
+expression DataverseUrl = "exhibitions.crm3.dynamics.com" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 10000000-0000-4000-8000-000000000001
+
+	annotation PBI_NavigationStepName = Navigation
+	annotation PBI_ResultType = Text
+
+/// Shared Dataverse TDS connection; strips any leading scheme or trailing slash from DataverseUrl.
+expression DataverseSource =
+		let
+		    Trimmed = Text.Trim(DataverseUrl),
+		    NoHttps = if Text.StartsWith(Trimmed, "https://", Comparer.OrdinalIgnoreCase) then Text.Range(Trimmed, 8) else Trimmed,
+		    NoHttp = if Text.StartsWith(NoHttps, "http://", Comparer.OrdinalIgnoreCase) then Text.Range(NoHttps, 7) else NoHttps,
+		    Host = Text.TrimEnd(NoHttp, "/"),
+		    Source = CommonDataService.Database(Host)
+		in
+		    Source
+	lineageTag: 10000000-0000-4000-8000-000000000002
+
+	annotation PBI_NavigationStepName = Navigation
+	annotation PBI_ResultType = Table

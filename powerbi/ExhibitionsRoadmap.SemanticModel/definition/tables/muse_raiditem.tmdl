@@ -1,0 +1,94 @@
+table muse_raiditem
+	lineageTag: 35000000-0000-4000-8000-000000000000
+
+	column muse_raiditemid
+		dataType: string
+		isKey
+		isHidden
+		lineageTag: 35000000-0000-4000-8000-000000000001
+		summarizeBy: none
+		sourceColumn: muse_raiditemid
+
+	column muse_projectid
+		dataType: string
+		isHidden
+		lineageTag: 35000000-0000-4000-8000-000000000002
+		summarizeBy: none
+		sourceColumn: muse_projectid
+
+	column muse_name
+		dataType: string
+		lineageTag: 35000000-0000-4000-8000-000000000003
+		summarizeBy: none
+		sourceColumn: muse_name
+
+	column muse_raidtype
+		dataType: int64
+		lineageTag: 35000000-0000-4000-8000-000000000004
+		summarizeBy: none
+		sourceColumn: muse_raidtype
+
+	column muse_raidtypename
+		dataType: string
+		lineageTag: 35000000-0000-4000-8000-000000000005
+		summarizeBy: none
+		sourceColumn: muse_raidtypename
+
+	column muse_priority
+		dataType: int64
+		lineageTag: 35000000-0000-4000-8000-000000000006
+		summarizeBy: none
+		sourceColumn: muse_priority
+
+	column muse_priorityname
+		dataType: string
+		lineageTag: 35000000-0000-4000-8000-000000000007
+		summarizeBy: none
+		sourceColumn: muse_priorityname
+
+	column muse_raidstatus
+		dataType: int64
+		lineageTag: 35000000-0000-4000-8000-000000000008
+		summarizeBy: none
+		sourceColumn: muse_raidstatus
+
+	column muse_raidstatusname
+		dataType: string
+		lineageTag: 35000000-0000-4000-8000-000000000009
+		summarizeBy: none
+		sourceColumn: muse_raidstatusname
+
+	column muse_duedate
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 35000000-0000-4000-8000-000000000010
+		summarizeBy: none
+		sourceColumn: muse_duedate
+
+	column muse_assignee
+		dataType: string
+		lineageTag: 35000000-0000-4000-8000-000000000011
+		summarizeBy: none
+		sourceColumn: muse_assignee
+
+	partition muse_raiditem = m
+		mode: import
+		source =
+				let
+				    Source = DataverseSource,
+				    Nav = Source{[Schema="dbo", Item="muse_raiditem"]}[Data],
+				    Selected = Table.SelectColumns(Nav, {
+				        "muse_raiditemid",
+				        "muse_projectid",
+				        "muse_name",
+				        "muse_raidtype",
+				        "muse_raidtypename",
+				        "muse_priority",
+				        "muse_priorityname",
+				        "muse_raidstatus",
+				        "muse_raidstatusname",
+				        "muse_duedate",
+				        "muse_assignee"
+				    })
+				in
+				    Selected

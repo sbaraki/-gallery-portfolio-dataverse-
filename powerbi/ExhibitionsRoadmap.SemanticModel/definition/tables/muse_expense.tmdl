@@ -1,0 +1,138 @@
+table muse_expense
+	lineageTag: 36000000-0000-4000-8000-000000000000
+
+	column muse_expenseid
+		dataType: string
+		isKey
+		isHidden
+		lineageTag: 36000000-0000-4000-8000-000000000001
+		summarizeBy: none
+		sourceColumn: muse_expenseid
+
+	column muse_projectid
+		dataType: string
+		isHidden
+		lineageTag: 36000000-0000-4000-8000-000000000002
+		summarizeBy: none
+		sourceColumn: muse_projectid
+
+	column muse_name
+		dataType: string
+		lineageTag: 36000000-0000-4000-8000-000000000003
+		summarizeBy: none
+		sourceColumn: muse_name
+
+	column muse_requestreference
+		dataType: string
+		lineageTag: 36000000-0000-4000-8000-000000000004
+		summarizeBy: none
+		sourceColumn: muse_requestreference
+
+	column muse_vendor
+		dataType: string
+		lineageTag: 36000000-0000-4000-8000-000000000005
+		summarizeBy: none
+		sourceColumn: muse_vendor
+
+	column muse_budgetline
+		dataType: int64
+		lineageTag: 36000000-0000-4000-8000-000000000006
+		summarizeBy: none
+		sourceColumn: muse_budgetline
+
+	column muse_budgetlinename
+		dataType: string
+		lineageTag: 36000000-0000-4000-8000-000000000007
+		summarizeBy: none
+		sourceColumn: muse_budgetlinename
+
+	column muse_amount
+		dataType: decimal
+		formatString: \$#,0
+		lineageTag: 36000000-0000-4000-8000-000000000008
+		summarizeBy: sum
+		sourceColumn: muse_amount
+
+	column muse_expensedate
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 36000000-0000-4000-8000-000000000009
+		summarizeBy: none
+		sourceColumn: muse_expensedate
+
+	column muse_expensestatus
+		dataType: int64
+		lineageTag: 36000000-0000-4000-8000-000000000010
+		summarizeBy: none
+		sourceColumn: muse_expensestatus
+
+	column muse_expensestatusname
+		dataType: string
+		lineageTag: 36000000-0000-4000-8000-000000000011
+		summarizeBy: none
+		sourceColumn: muse_expensestatusname
+
+	column muse_paymentmethod
+		dataType: int64
+		lineageTag: 36000000-0000-4000-8000-000000000012
+		summarizeBy: none
+		sourceColumn: muse_paymentmethod
+
+	column muse_paymentmethodname
+		dataType: string
+		lineageTag: 36000000-0000-4000-8000-000000000013
+		summarizeBy: none
+		sourceColumn: muse_paymentmethodname
+
+	column muse_fiscalyear
+		dataType: int64
+		lineageTag: 36000000-0000-4000-8000-000000000014
+		summarizeBy: none
+		sourceColumn: muse_fiscalyear
+
+	column muse_assignee
+		dataType: string
+		lineageTag: 36000000-0000-4000-8000-000000000015
+		summarizeBy: none
+		sourceColumn: muse_assignee
+
+	column muse_approvedon
+		dataType: dateTime
+		formatString: Short Date
+		lineageTag: 36000000-0000-4000-8000-000000000016
+		summarizeBy: none
+		sourceColumn: muse_approvedon
+
+	/// Displays integer starting year (e.g. 2026) as "FY 2026-27".
+	column 'Fiscal Year Label' = IF ( NOT ISBLANK ( muse_expense[muse_fiscalyear] ), "FY " & muse_expense[muse_fiscalyear] & "-" & RIGHT ( FORMAT ( muse_expense[muse_fiscalyear] + 1, "0000" ), 2 ) )
+		dataType: string
+		sortByColumn: muse_fiscalyear
+		lineageTag: 36000000-0000-4000-8000-000000000017
+		summarizeBy: none
+
+	partition muse_expense = m
+		mode: import
+		source =
+				let
+				    Source = DataverseSource,
+				    Nav = Source{[Schema="dbo", Item="muse_expense"]}[Data],
+				    Selected = Table.SelectColumns(Nav, {
+				        "muse_expenseid",
+				        "muse_projectid",
+				        "muse_name",
+				        "muse_requestreference",
+				        "muse_vendor",
+				        "muse_budgetline",
+				        "muse_budgetlinename",
+				        "muse_amount",
+				        "muse_expensedate",
+				        "muse_expensestatus",
+				        "muse_expensestatusname",
+				        "muse_paymentmethod",
+				        "muse_paymentmethodname",
+				        "muse_fiscalyear",
+				        "muse_assignee",
+				        "muse_approvedon"
+				    })
+				in
+				    Selected

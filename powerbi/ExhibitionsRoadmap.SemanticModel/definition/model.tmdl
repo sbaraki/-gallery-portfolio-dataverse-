@@ -1,0 +1,22 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+	annotation PBI_QueryOrder = ["DataverseUrl","DataverseSource","_Measures","muse_location","muse_gallery","muse_project","muse_gate","muse_raiditem","muse_expense","muse_expenseline"]
+	annotation __PBI_TimeIntelligenceEnabled = 0
+
+ref table _Measures
+ref table muse_location
+ref table muse_gallery
+ref table muse_project
+ref table muse_gate
+ref table muse_raiditem
+ref table muse_expense
+ref table muse_expenseline
+
+ref expression DataverseUrl
+ref expression DataverseSource

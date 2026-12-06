@@ -70,6 +70,12 @@ if (!quick) {
     return ops.length + " operations";
   });
 
+  await step("powerbi PBIP/TMDL/PBIR matches schema/model.json and DESIGN.md", async () => {
+    const r = run(process.execPath, [join("scripts", "check-powerbi.mjs")], root);
+    assert(r.code === 0, r.out.trim().split("\n")[0] || "exit " + r.code);
+    return r.out.trim().replace(/^Power BI PBIP check OK:\s*/, "");
+  });
+
   await step("smoke: the built app loads and its core screens render (needs the Playwright browser)", async () => {
     const r = run(process.execPath, [join("code-app", "scripts", "smoke.mjs")], root);
     if (r.out.includes("SMOKE SKIPPED")) return "skipped (no local browser; CI runs it)";
