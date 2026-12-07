@@ -28,10 +28,12 @@ export const myName = (ctx: Ctx): string | undefined => ctx.user ?? ctx.me.name 
 /** Assigned to me and not yet settled. */
 export const isMineToDeliver = (r: GateRequirement, me: string | undefined) => !isSettled(r) && same(r.assignee, me);
 
-export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true }: {
+export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true, footerEnd }: {
   ctx: Ctx; gate: Gate; criteria: GateRequirement[]; admin: boolean; decided: boolean; run: Run;
   /** Offer Move up / Move down (the Schedule tab); the gate panel leaves ordering to it. */
   reorder?: boolean;
+  /** Optional quiet action aligned opposite "+ Checklist item" in the checklist footer. */
+  footerEnd?: ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
   const editable = admin && !decided;
@@ -56,7 +58,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
           ))}
         </ul>
       )}
-      {editable && (adding ? (
+      {editable && adding ? (
         <ChecklistItemForm
           title="New checklist item"
           saveLabel="Add"
@@ -64,9 +66,14 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
           onSave={add}
           onCancel={() => setAdding(false)}
         />
-      ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Checklist item</Button>
-      ))}
+      ) : (editable || footerEnd) && (
+        <div className="gp-reqs-foot">
+          {editable && (
+            <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Checklist item</Button>
+          )}
+          {footerEnd && <span className="gp-reqs-foot-end">{footerEnd}</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -234,13 +241,13 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
 }
 
 /** A reference link on a checklist item: shows the file's short name when set; quiet "Add link" when empty. */
-export function RefLink({ url, what, canEdit, label, onSave }: {
+export function RefLink({ url, what, canEdit, onSave }: {
   url?: string; what: string; canEdit: boolean; label?: boolean; onSave(url: string): void;
 }) {
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
-      <InlineText initial={url ?? ""} label={`Reference link for ${what}`} showLabel={label} optional
+      <InlineText initial={url ?? ""} label={`Reference link for ${what}`} optional
         placeholder="https://…" saveLabel="Save link"
         onSave={(v) => { onSave(v); setEditing(false); }} onCancel={() => setEditing(false)} />
     );

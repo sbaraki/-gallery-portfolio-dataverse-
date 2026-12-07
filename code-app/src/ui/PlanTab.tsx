@@ -324,9 +324,9 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
               <span className="gp-expand-btn" aria-hidden="true">
                 {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
               </span>
-              <span className={`gp-plan-dot ${hue}`} aria-hidden="true" />
               <span className="gp-plan-row-main">
                 <span className="gp-plan-row-name">
+                  {!of && <span className={`gp-plan-dot ${hue}`} aria-hidden="true" />}
                   {ph.name}
                   {pl.locked && <LockClosed16Regular className="gp-plan-lock" aria-label="Locked" />}
                 </span>
@@ -365,21 +365,22 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
           <div className="gp-plan-card-body">
             {g && a ? (
               <div className="gp-plan-expanded-sec">
-                <div className="gp-plan-expanded-head">
-                  <span className="gp-plan-expanded-k">
-                    Checklist{a.total > 0 && ` (${a.met + a.waived}/${a.total})`}
-                  </span>
-                  <span className="gp-spacer" />
-                  {admin && (
-                    <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => onEditGate(g)}>Edit gate</Button>
-                  )}
-                </div>
-                <Requirements ctx={ctx} gate={g} criteria={criteria} admin={admin} decided={a.open || a.state === "failed"} run={run} />
+                <Requirements
+                  ctx={ctx}
+                  gate={g}
+                  criteria={criteria}
+                  admin={admin}
+                  decided={a.open || a.state === "failed"}
+                  run={run}
+                  footerEnd={admin ? (
+                    <Button size="small" appearance="subtle" className="gp-plan-editgate" icon={<Edit16Regular />} onClick={() => onEditGate(g)}>Edit gate</Button>
+                  ) : undefined}
+                />
               </div>
             ) : (
               admin && isGated(ph.type) && (
                 <div className="gp-plan-expanded-sec">
-                  <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onAddGate(pl)}>Add gate</Button>
+                  <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => onAddGate(pl)}>Add gate</Button>
                 </div>
               )
             )}
