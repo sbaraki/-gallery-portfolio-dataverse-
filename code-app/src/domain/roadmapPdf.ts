@@ -14,7 +14,7 @@ import {
   buildAxis, buildModel, keyDateMarks, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName,
   type Axis, type KeyDateMark, type Model, type RoadmapFilter, type Row, type Scale, type SortOrder, type Zoom
 } from "./roadmap.ts";
-import { gateMarkDay, openingGap, type GateState, type PhasePlan, type Programme } from "./stageGate.ts";
+import { gateMarkDay, gateUnlocks, openingGap, type GateState, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { ISODay, Portfolio } from "./types.ts";
 
 /* --------------------------------------------------------------- geometry */
@@ -91,13 +91,17 @@ const C = {
   runVeil: hex("#eae4f7"),
   phaseContent: hex("#1b6f8a"),
   phaseContentPale: hex("#d4e8ef"),
+  phaseContentEdge: hex("#99c3d1"),
   phaseDesign: hex("#107c10"),
   phaseDesignPale: hex("#d5ebd5"),
+  phaseDesignEdge: hex("#8ec48e"),
   phaseBuild: hex("#e8890c"),
   phaseBuildPale: hex("#fce8cc"),
+  phaseBuildEdge: hex("#e6b673"),
   phaseBuildRing: hex("#a35a00"),
   phaseOther: hex("#64748b"),
   phaseOtherPale: hex("#e2e8f0"),
+  phaseOtherEdge: hex("#b7c2d0"),
   kdHoliday: hex("#fde8e8"),
   kdHolidayHead: hex("#d97777"),
   kdEvent: hex("#e0f0fb"),
@@ -119,11 +123,11 @@ function pillColors(tone: StatusTone): { bg: RGB; fg: RGB } {
   }
 }
 
-function phaseColors(type: number | undefined): { solid: RGB; pale: RGB; ring?: RGB } {
-  if (type === PhaseType.ContentDevelopment) return { solid: C.phaseContent, pale: C.phaseContentPale };
-  if (type === PhaseType.DesignDevelopment) return { solid: C.phaseDesign, pale: C.phaseDesignPale };
-  if (type === PhaseType.Implementation) return { solid: C.phaseBuild, pale: C.phaseBuildPale, ring: C.phaseBuildRing };
-  return { solid: C.phaseOther, pale: C.phaseOtherPale };
+function phaseColors(type: number | undefined): { solid: RGB; pale: RGB; edge: RGB; ring?: RGB } {
+  if (type === PhaseType.ContentDevelopment) return { solid: C.phaseContent, pale: C.phaseContentPale, edge: C.phaseContentEdge };
+  if (type === PhaseType.DesignDevelopment) return { solid: C.phaseDesign, pale: C.phaseDesignPale, edge: C.phaseDesignEdge };
+  if (type === PhaseType.Implementation) return { solid: C.phaseBuild, pale: C.phaseBuildPale, edge: C.phaseBuildEdge, ring: C.phaseBuildRing };
+  return { solid: C.phaseOther, pale: C.phaseOtherPale, edge: C.phaseOtherEdge };
 }
 
 function gateToneColor(state: GateState): RGB {
@@ -465,19 +469,39 @@ function fitText(text: string, font: PDFFont, size: number, maxWidth: number): s
   return lo > 0 ? clean.slice(0, lo).trimEnd() + ell : "";
 }
 
-function drawPill(page: PDFPage, x: number, yCenter: number, label: string, tone: StatusTone, font: PDFFont, maxW: number, scale = 1, dashed = false): void {
+/** Draw a rounded rectangle using PDF bottom-left (x, y) and width/height/radius. */
+function drawRoundedRect(
+  page: PDFPage,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+  opts: { color?: RGB; opacity?: number; borderColor?: RGB; borderWidth?: number; borderDashArray?: number[] }
+): void {
+  if (w <= 0 || h <= 0) return;
+  const r = Math.min(radius, w / 2, h / 2);
+  if (r <= 0.35) {
+    page.drawRectangle({ x, y, width: w, height: h, ...opts });
+    return;
+  }
+  const d = `M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`;
+  page.drawSvgPath(d, { x, y: y + h, ...opts });
+}
+
+function drawPill(page: PDFPage, x: number, yCenter: number, label: string, tone: StatusTone, font: PDFFont, maxW: number, scale = 1, dashed = false, quietNeutral = false): void {
   const size = clamp(6.3 * scale, 5.2, 7.6);
-  const text = fitText(label, font, size, maxW - 7);
+  const text = fitText(label, font, size, maxW - (quietNeutral && tone === "neutral" && !dashed ? 2 : 7));
   if (!text) return;
+  if (quietNeutral && tone === "neutral" && !dashed) {
+    page.drawText(text, { x: x + 1, y: yCenter - size * 0.34, size, font, color: C.muted });
+    return;
+  }
   const tw = font.widthOfTextAtSize(text, size);
   const pw = Math.min(maxW, tw + 7);
   const ph = clamp(10.5 * scale, 8.5, 13.5);
   const { bg, fg } = pillColors(tone);
-  page.drawRectangle({
-    x,
-    y: yCenter - ph / 2,
-    width: pw,
-    height: ph,
+  drawRoundedRect(page, x, yCenter - ph / 2, pw, ph, 2.8, {
     color: dashed ? C.surface : bg,
     borderColor: dashed ? C.line : tone === "bad" ? C.badBorder : undefined,
     borderWidth: dashed ? 0.6 : tone === "bad" ? 0.55 : 0,
@@ -499,7 +523,7 @@ function drawRunEdgeTag(
   if (pw > maxX - minX) return;
   const x = clamp(cx - pw / 2, minX, maxX - pw);
   if (!track.tryPlace(x, x + pw, 4)) return;
-  page.drawRectangle({ x, y: yBot, width: pw, height: ph, color: C.runVeil, borderColor: C.run, borderWidth: 0.45 });
+  drawRoundedRect(page, x, yBot, pw, ph, 2.2, { color: C.runVeil, borderColor: C.run, borderWidth: 0.45 });
   page.drawText(label, { x: x + 3, y: yBot + 2.3, size, font, color: C.runInk });
 }
 
@@ -693,8 +717,8 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
     }
     if (todayInView) {
       const tx = chartX0 + todayX;
-      page.drawLine({ start: { x: tx, y: headBottom }, end: { x: tx, y: headTop }, color: C.brandRed, thickness: 1 });
-      page.drawRectangle({ x: todayFx, y: headBottom + 1.5, width: todayFw, height: 10, color: C.brandRed });
+      page.drawLine({ start: { x: tx, y: headBottom }, end: { x: tx, y: headTop }, color: C.blue, thickness: 1 });
+      drawRoundedRect(page, todayFx, headBottom + 1.5, todayFw, 10, 2.5, { color: C.blue, borderColor: C.surface, borderWidth: 0.9 });
       page.drawText("Today", { x: todayFx + 3.2, y: headBottom + 4, size: 6.5, font: bold, color: C.surface });
     }
     page.pushOperators(popGraphicsState());
@@ -743,17 +767,20 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
         });
       }
       if (todayInView) {
-        page.drawLine({ start: { x: chartX0 + todayX, y: bodyBottom }, end: { x: chartX0 + todayX, y: bodyTop }, color: C.brandRed, thickness: 0.9, opacity: 0.85 });
+        page.drawLine({ start: { x: chartX0 + todayX, y: bodyBottom }, end: { x: chartX0 + todayX, y: bodyTop }, color: C.blue, thickness: 0.9, opacity: 0.85 });
       }
       page.pushOperators(popGraphicsState());
 
       let cursorY = bodyTop;
-      for (const row of pPlan.rows) {
+      let prevPhaseInfo: { projectId: string; plan: PhasePlan; gateX: number; barY: number } | undefined;
+      for (let ri = 0; ri < pPlan.rows.length; ri++) {
+        const row = pPlan.rows[ri];
         const rh = rowH(row);
         const rowBot = cursorY - rh;
         const cy = rowBot + rh / 2;
 
         if (row.kind === "location") {
+          prevPhaseInfo = undefined;
           page.drawRectangle({ x: MARGIN_X, y: rowBot, width: CONTENT_W, height: rh, color: C.band });
           const locSize = clamp(8 * textScale, 6.6, 9.6);
           const locText = fitText(row.location.name, bold, locSize, OUTLINE_W - 14);
@@ -764,6 +791,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
           page.drawLine({ start: { x: MARGIN_X + COL_PROJ + COL_OPEN, y: rowBot }, end: { x: MARGIN_X + COL_PROJ + COL_OPEN, y: cursorY }, color: C.lineSoft, thickness: 0.45 });
 
           if (row.kind === "project") {
+            prevPhaseInfo = undefined;
             const p = row.programme;
             const pr = p.project;
             const unconfirmed = pr.status === RecordStatus.Unconfirmed;
@@ -797,7 +825,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             } else {
               page.drawText("\u2014", { x: MARGIN_X + COL_PROJ + 5, y: cy - openSize * 0.34, size: openSize, font: regular, color: C.muted });
             }
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale, unconfirmed);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale, unconfirmed, true);
 
             if (!row.expanded) {
               page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
@@ -813,16 +841,20 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             if (ends.length) {
               page.drawText(pdfText(fmtPdfDay(ends[ends.length - 1], multiYear)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.muted });
             }
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale, false, true);
 
             const starts = row.plans.map((pl) => pl.forecastStart).filter((d): d is ISODay => !!d).sort();
             const barEnds = row.plans.map((pl) => barEnd(pl)).filter((d): d is ISODay => !!d).sort();
             if (starts.length && barEnds.length) {
               const x1 = chartX0 + plan.scale.x(starts[0]);
               const x2 = chartX0 + plan.scale.x(barEnds[barEnds.length - 1]);
+              const bw = Math.max(4, x2 - x1);
               const { solid } = phaseColors(row.phaseType);
               page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
-              page.drawRectangle({ x: x1, y: cy - 2, width: Math.max(4, x2 - x1), height: 4, color: solid, opacity: 0.45 });
+              drawRoundedRect(page, x1, cy - 1.5, bw, 3, 1.5, { color: solid, opacity: 0.48 });
+              // Bracket end ticks matching .gp-phasegroup-bar::before / ::after
+              page.drawRectangle({ x: x1, y: cy - 4.5, width: 1.5, height: 6, color: solid, opacity: 0.65 });
+              page.drawRectangle({ x: x1 + bw - 1.5, y: cy - 4.5, width: 1.5, height: 6, color: solid, opacity: 0.65 });
               page.pushOperators(popGraphicsState());
             }
           } else if (row.kind === "phase") {
@@ -834,41 +866,73 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             if (pl.forecastEnd) {
               page.drawText(pdfText(fmtPdfDay(pl.forecastEnd, multiYear)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.92, font: regular, color: C.muted });
             }
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale, false, true);
+
+            // Dashed L-shaped dependency connector from previous phase's gate (matches .gp-link in styles.css)
+            const curBarY = rowBot + rh * 0.34;
+            if (prevPhaseInfo && prevPhaseInfo.projectId === row.programme.project.id && pl.forecastStart) {
+              const linkAcrossRun = gateUnlocks(prevPhaseInfo.plan, row.programme)?.kind === "opening";
+              const targetX = chartX0 + plan.scale.x(pl.forecastStart);
+              if (!linkAcrossRun && targetX > prevPhaseInfo.gateX + 3) {
+                page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, bodyTop - rowBot), clip(), endPath());
+                const lc = pl.locked ? C.muted : C.link;
+                const gxPrev = prevPhaseInfo.gateX;
+                const gyPrev = prevPhaseInfo.barY - 4;
+                page.drawLine({ start: { x: gxPrev, y: gyPrev }, end: { x: gxPrev, y: curBarY }, color: lc, thickness: 0.9, dashArray: [2.2, 1.8] });
+                page.drawLine({ start: { x: gxPrev, y: curBarY }, end: { x: targetX - 3, y: curBarY }, color: lc, thickness: 0.9, dashArray: [2.2, 1.8] });
+                // Tiny right-pointing arrowhead at targetX
+                page.drawSvgPath("M -3.5 -2.2 L 0 0 L -3.5 2.2 Z", { x: targetX, y: curBarY, color: lc });
+                page.pushOperators(popGraphicsState());
+              }
+            }
 
             page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
             drawPhaseBar(page, pl, plan.scale, chartX0, rowBot, rh, textScale, regular, bold);
             page.pushOperators(popGraphicsState());
+
+            if (pl.gateForecast) {
+              prevPhaseInfo = { projectId: row.programme.project.id, plan: pl, gateX: chartX0 + plan.scale.x(pl.gateForecast), barY: curBarY };
+            } else {
+              prevPhaseInfo = undefined;
+            }
           } else if (row.kind === "run") {
+            prevPhaseInfo = undefined;
             const pr = row.programme.project;
+            const unconfirmed = pr.status === RecordStatus.Unconfirmed;
             const closed = !!pr.closing && pr.closing >= pr.opening!;
             const runStatus =
               plan.today >= pr.opening! && (!closed || plan.today <= pr.closing!) ? { label: "Open", tone: "run" as StatusTone }
               : closed && plan.today > pr.closing! ? { label: "Closed", tone: "neutral" as StatusTone }
               : { label: "Scheduled", tone: "neutral" as StatusTone };
             const sz = clamp(7.2 * textScale, 5.8, 8.4);
-            page.drawText("Public run", { x: MARGIN_X + 16, y: cy - sz * 0.34, size: sz, font: regular, color: C.runInk });
+            page.drawText("Public run", { x: MARGIN_X + 16, y: cy - sz * 0.34, size: sz, font: bold, color: C.runInk });
             page.drawText(pdfText(fmtPdfDay(pr.opening!, multiYear)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.runInk });
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, runStatus.label, runStatus.tone, regular, COL_STAT - 8, textScale);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, runStatus.label, runStatus.tone, regular, COL_STAT - 8, textScale, false, true);
 
             page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
             const endDay = runEnd(pr.opening!, pr.closing);
             const x1 = chartX0 + plan.scale.x(pr.opening!);
             const x2 = chartX0 + plan.scale.x(endDay);
             const showEdgeTags = rh >= 24;
-            const barH = showEdgeTags ? clamp(rh - 14, 7.5, 13) : clamp(10 * rs, 7, 13);
+            const barH = showEdgeTags ? clamp(rh - 13, 8.5, 14) : clamp(11.5 * rs, 8, 14.5);
             const barY = showEdgeTags ? rowBot + 2.5 : cy - barH / 2;
             const bw = Math.max(4, x2 - x1);
-            page.drawRectangle({ x: x1, y: barY, width: bw, height: barH, color: C.runVeil, borderColor: C.run, borderWidth: 0.6 });
+            drawRoundedRect(page, x1, barY, bw, barH, 3.2, {
+              color: unconfirmed ? C.runVeil : C.run,
+              borderColor: unconfirmed ? C.run : undefined,
+              borderWidth: unconfirmed ? 0.85 : 0,
+              borderDashArray: unconfirmed ? [3, 2] : undefined
+            });
 
             const gap = openingGap(row.programme);
-            let labelX = x1 + 4;
+            let labelX = x1 + 5;
             if (gap.days > 0 && gap.ready) {
               const gx2 = Math.min(chartX0 + plan.scale.x(gap.ready), x2);
               const gw = Math.max(4, gx2 - x1);
-              page.drawRectangle({ x: x1, y: barY, width: gw, height: barH, color: C.badWash, borderColor: C.bad, borderWidth: 0.7 });
-              drawHatch(page, x1, barY, gw, barH, C.bad, 4, 0.7, 0.55);
-              labelX = gx2 + 4;
+              drawRoundedRect(page, x1, barY, gw, barH, 3.2, { color: C.surface });
+              drawHatch(page, x1, barY, gw, barH, C.bad, 4, 0.75, 0.55);
+              drawRoundedRect(page, x1, barY, gw, barH, 3.2, { borderColor: C.bad, borderWidth: 1.0 });
+              labelX = gx2 + 5;
             }
             const { full: runFull, compact: runCompact } = fmtPdfRunRange(pr.opening!, pr.closing, multiYear);
             const lblSz = clamp(6.4 * textScale, 5.2, 7.6);
@@ -876,7 +940,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const fitted = bold.widthOfTextAtSize(runFull, lblSz) <= availRunW ? runFull
               : bold.widthOfTextAtSize(runCompact, lblSz) <= availRunW ? runCompact
               : fitText(runCompact, bold, lblSz, availRunW);
-            if (fitted) page.drawText(fitted, { x: labelX, y: barY + barH / 2 - lblSz * 0.34, size: lblSz, font: bold, color: C.runInk });
+            if (fitted) page.drawText(fitted, { x: labelX, y: barY + barH / 2 - lblSz * 0.34, size: lblSz, font: bold, color: unconfirmed ? C.runInk : C.surface });
 
             // OPEN / CLOSE edge callouts above run bar only when strict vertical + horizontal clearance holds
             if (showEdgeTags) {
@@ -890,6 +954,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             }
             page.pushOperators(popGraphicsState());
           } else if (row.kind === "milestone") {
+            prevPhaseInfo = undefined;
             const pr = row.programme.project;
             const sz = clamp(7.2 * textScale, 5.8, 8.4);
             page.drawText("Opening", { x: MARGIN_X + 16, y: cy - sz * 0.34, size: sz, font: regular, color: C.runInk });
@@ -926,9 +991,11 @@ function drawProjectLane(
   const permanent = pr.type === ProjectType.Permanent;
   const rowTop = rowBot + rh;
   const laneY = rowBot + rh * 0.38;
-  const segH = clamp(9.5 * (rh / BASE_ROW_H.project), 6.5, 13);
+  // Match the real app: slender rounded phase segments (7px) vs taller solid violet public run bar (19px).
+  const segH = clamp(7.2 * (rh / BASE_ROW_H.project), 5.5, 9.5);
+  const runH = clamp(12.5 * (rh / BASE_ROW_H.project), 9.5, 16.5);
   const diaR = clamp(4.2 * textScale, 3.2, 5.2);
-  const runSz = clamp(6.2 * textScale, 5.2, 7.6);
+  const runSz = clamp(6.4 * textScale, 5.2, 7.8);
   const aboveTrack = new BandTrack();
 
   for (const pl of p.phases) {
@@ -937,22 +1004,23 @@ function drawProjectLane(
     const x1 = chartX0 + scale.x(pl.forecastStart);
     const x2 = chartX0 + scale.x(end);
     const w = Math.max(2.5, x2 - x1);
-    const { solid, pale, ring } = phaseColors(pl.phase.type);
+    const { solid, pale, edge, ring } = phaseColors(pl.phase.type);
     const done = !!pl.assessment?.open;
     const late = !done && !pl.locked && (pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk);
     const by = laneY - segH / 2;
+    const segR = segH / 2;
 
     if (pl.locked) {
-      page.drawRectangle({ x: x1, y: by, width: w, height: segH, color: C.surface, borderColor: solid, borderWidth: 0.6 });
-      drawHatch(page, x1, by, w, segH, solid, 4, 0.6, 0.4);
+      drawRoundedRect(page, x1, by, w, segH, segR, { color: C.surface });
+      drawHatch(page, x1, by, w, segH, solid, 4, 0.6, 0.35);
+      drawRoundedRect(page, x1, by, w, segH, segR, { borderColor: edge, borderWidth: 0.7 });
     } else if (done) {
-      page.drawRectangle({ x: x1, y: by, width: w, height: segH, color: pale, opacity: unconfirmed ? 0.65 : 1 });
+      drawRoundedRect(page, x1, by, w, segH, segR, { color: pale, borderColor: edge, borderWidth: 0.6, opacity: unconfirmed ? 0.65 : 1 });
     } else {
-      page.drawRectangle({
-        x: x1, y: by, width: w, height: segH,
+      drawRoundedRect(page, x1, by, w, segH, segR, {
         color: unconfirmed ? pale : solid,
         borderColor: late ? C.bad : unconfirmed ? solid : ring,
-        borderWidth: late ? 1.1 : unconfirmed ? 0.7 : ring ? 0.6 : 0,
+        borderWidth: late ? 1.15 : unconfirmed ? 0.7 : ring ? 0.6 : 0,
         borderDashArray: unconfirmed ? [2.5, 1.5] : undefined
       });
     }
@@ -962,6 +1030,8 @@ function drawProjectLane(
       const ox2 = chartX0 + scale.x(pl.gateForecast!);
       if (ox2 > ox1) {
         page.drawLine({ start: { x: ox1, y: laneY }, end: { x: ox2, y: laneY }, color: C.bad, thickness: 1.6 });
+        // Overrun end-cap tick matching .gp-overrun::after
+        page.drawLine({ start: { x: ox2, y: laneY - 3 }, end: { x: ox2, y: laneY + 3 }, color: C.bad, thickness: 1.4 });
       }
     }
   }
@@ -971,13 +1041,12 @@ function drawProjectLane(
   if (pr.opening && runEndDay) {
     const rx1 = chartX0 + scale.x(pr.opening);
     const rx2 = chartX0 + scale.x(runEndDay);
-    const rw = Math.max(3, rx2 - rx1);
-    const by = laneY - segH / 2;
-    page.drawRectangle({
-      x: rx1, y: by, width: rw, height: segH,
-      color: C.runVeil,
-      borderColor: C.run,
-      borderWidth: unconfirmed ? 0.8 : 0.5,
+    const rw = Math.max(4, rx2 - rx1);
+    const by = laneY - runH / 2;
+    drawRoundedRect(page, rx1, by, rw, runH, 3.5, {
+      color: unconfirmed ? C.runVeil : C.run,
+      borderColor: unconfirmed ? C.run : undefined,
+      borderWidth: unconfirmed ? 0.85 : 0,
       borderDashArray: unconfirmed ? [3, 2] : undefined
     });
 
@@ -985,19 +1054,21 @@ function drawProjectLane(
     let textStart = rx1 + diaR + 4;
     if (gap.days > 0 && gap.ready) {
       const gx2 = Math.min(chartX0 + scale.x(gap.ready), rx2);
-      const gw = Math.max(3, gx2 - rx1);
-      page.drawRectangle({ x: rx1, y: by, width: gw, height: segH, color: C.badWash, borderColor: C.bad, borderWidth: 0.6 });
-      drawHatch(page, rx1, by, gw, segH, C.bad, 3.5, 0.6, 0.55);
+      const gw = Math.max(4, gx2 - rx1);
+      drawRoundedRect(page, rx1, by, gw, runH, 3.5, { color: C.surface });
+      drawHatch(page, rx1, by, gw, runH, C.bad, 3.5, 0.7, 0.55);
+      drawRoundedRect(page, rx1, by, gw, runH, 3.5, { borderColor: C.bad, borderWidth: 1.0 });
       textStart = Math.max(textStart, gx2 + 4);
     }
     const hasCloseDia = !!(pr.closing && pr.closing >= pr.opening);
-    const rightPad = hasCloseDia ? diaR + 4 : 4;
+    const rightPad = hasCloseDia ? diaR + 4 : 5;
     const availW = rx2 - textStart - rightPad;
+    const runTextColor = unconfirmed ? C.runInk : C.surface;
     const { full, compact } = fmtPdfRunRange(pr.opening, pr.closing, multiYear);
     if (bold.widthOfTextAtSize(full, runSz) <= availW) {
-      page.drawText(full, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
+      page.drawText(full, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: runTextColor });
     } else if (bold.widthOfTextAtSize(compact, runSz) <= availW) {
-      page.drawText(compact, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
+      page.drawText(compact, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: runTextColor });
     } else {
       outsideRunLabel = { x: rx2 + rightPad, text: compact };
     }
@@ -1027,7 +1098,7 @@ function drawProjectLane(
       const callout = pdfText([detail, fmtPdfDay(day, showGateYear)].filter(Boolean).join(" \u00B7 "));
       if (callout) {
         const cSz = clamp(6.2 * textScale, 5.2, 7.4);
-        const calloutY = laneY + segH / 2 + 3;
+        const calloutY = laneY + Math.max(segH, runH) / 2 + 2.5;
         if (calloutY + cSz <= rowTop - 1.5) {
           const cw = bold.widthOfTextAtSize(callout, cSz);
           const cx = clamp(gx + gateSz * 0.5 + 2, chartX0 + 2, chartX0 + CHART_W - cw - 2);
@@ -1075,23 +1146,22 @@ function drawPhaseBar(page: PDFPage, pl: PhasePlan, scale: Scale, chartX0: numbe
   if (pl.slip > 0 && pl.phase.start && pl.phase.end) {
     const px1 = chartX0 + scale.x(pl.phase.start);
     const px2 = chartX0 + scale.x(pl.phase.end);
-    page.drawRectangle({
-      x: px1, y: by, width: Math.max(3, px2 - px1), height: barH,
+    drawRoundedRect(page, px1, by, Math.max(3, px2 - px1), barH, 2.2, {
       color: C.subtle, borderColor: C.muted, borderWidth: 0.6, borderDashArray: [2, 1.5]
     });
   }
 
-  const { solid, pale, ring } = phaseColors(pl.phase.type);
+  const { solid, pale, edge, ring } = phaseColors(pl.phase.type);
   const done = !!pl.assessment?.open;
   const late = !done && !pl.locked && (pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk);
   if (pl.locked) {
-    page.drawRectangle({ x: x1, y: by, width: w, height: barH, color: C.surface, borderColor: solid, borderWidth: 0.7 });
-    drawHatch(page, x1, by, w, barH, solid, 4, 0.65, 0.4);
+    drawRoundedRect(page, x1, by, w, barH, 2.6, { color: C.surface });
+    drawHatch(page, x1, by, w, barH, solid, 4, 0.65, 0.35);
+    drawRoundedRect(page, x1, by, w, barH, 2.6, { borderColor: edge, borderWidth: 0.75 });
   } else if (done) {
-    page.drawRectangle({ x: x1, y: by, width: w, height: barH, color: pale, borderColor: solid, borderWidth: 0.4 });
+    drawRoundedRect(page, x1, by, w, barH, 2.6, { color: pale, borderColor: edge, borderWidth: 0.6 });
   } else {
-    page.drawRectangle({
-      x: x1, y: by, width: w, height: barH,
+    drawRoundedRect(page, x1, by, w, barH, 2.6, {
       color: solid,
       borderColor: late ? C.bad : ring,
       borderWidth: late ? 1.2 : ring ? 0.6 : 0
@@ -1119,6 +1189,8 @@ function drawPhaseBar(page: PDFPage, pl: PhasePlan, scale: Scale, chartX0: numbe
     const ox1 = chartX0 + scale.x(gateMarkDay(pl)!);
     if (ox2 > ox1) {
       page.drawLine({ start: { x: ox1, y: barYCenter }, end: { x: ox2, y: barYCenter }, color: C.bad, thickness: 1.6 });
+      // Overrun end-cap tick matching .gp-overrun::after
+      page.drawLine({ start: { x: ox2, y: barYCenter - 3 }, end: { x: ox2, y: barYCenter + 3 }, color: C.bad, thickness: 1.4 });
     }
   }
 
