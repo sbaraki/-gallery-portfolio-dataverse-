@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
+import { isISODay } from "../src/domain/dates.ts";
 import {
   TABLOID_H, TABLOID_W, buildRoadmapPdf, describeRoadmapFilter, fmtPdfDay, fmtPdfRunRange,
   pdfRangePreset, pdfText, planRoadmapPdf, roadmapPdfFileName
@@ -147,4 +148,43 @@ test("fmtPdfDay, fmtPdfRunRange, and pdfRangePreset format multi-year dates and 
 
   assert.deepEqual(pdfRangePreset("2026-12-07", "18m"), { start: "2026-12-01", end: "2028-06-01" });
   assert.deepEqual(pdfRangePreset("2026-12-07", "24m"), { start: "2026-12-01", end: "2028-12-01" });
+});
+
+test("planRoadmapPdf and isISODay: reject mid-typing or extreme custom dates without throwing", async () => {
+  for (const bad of ["0202-12-07", "0002-01-01", "9999-12-31", "20270-02-05", "1899-12-31", "2101-01-01", ""]) {
+    assert.equal(isISODay(bad), false, `isISODay rejects ${bad}`);
+  }
+  for (const ok of ["1900-01-01", "2026-12-07", "2100-12-31"]) {
+    assert.equal(isISODay(ok), true, `isISODay accepts ${ok}`);
+  }
+
+  // Mid-typing / invalid / inverted custom ranges fall back to auto-fitted bounds cleanly.
+  for (const [start, end] of [
+    ["0202-12-07", "2028-06-01"],
+    ["2026-01-01", "9999-12-31"],
+    ["2028-01-01", "2027-01-01"],
+    ["", "2028-06-01"]
+  ]) {
+    const plan = planRoadmapPdf(
+      data,
+      { today: TODAY, filter: {}, sort: "opening" },
+      { detail: "current", start, end, showKeyDates: true }
+    );
+    assert.ok(plan.scale.end > plan.scale.start);
+  }
+
+  // Short 1-day custom range and off-window custom range render valid PDFs.
+  const shortPdf = await buildRoadmapPdf(
+    data,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "expanded", start: "2026-11-18", end: "2026-11-19", showKeyDates: true }
+  );
+  assert.equal((await PDFDocument.load(shortPdf.bytes)).getPageCount(), shortPdf.plan.pages.length);
+
+  const offPdf = await buildRoadmapPdf(
+    data,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "summary", start: "2020-01-01", end: "2021-01-01", showKeyDates: false }
+  );
+  assert.equal((await PDFDocument.load(offPdf.bytes)).getPageCount(), offPdf.plan.pages.length);
 });

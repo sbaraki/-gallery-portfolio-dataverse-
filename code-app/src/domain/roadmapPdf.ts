@@ -9,7 +9,7 @@ import {
 import type { Me } from "./access.ts";
 import { BRAND } from "./brand.ts";
 import { KeyDateType, PhaseType, ProjectType, RecordStatus, keyDateKind } from "./choices.ts";
-import { DAY_MS, addDays, addMonths, daysBetween, fmtDay, toMs } from "./dates.ts";
+import { DAY_MS, addDays, addMonths, daysBetween, fmtDay, isISODay, toMs } from "./dates.ts";
 import {
   buildAxis, buildModel, keyDateMarks, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName,
   type Axis, type KeyDateMark, type Model, type RoadmapFilter, type Row, type Scale, type SortOrder, type Zoom
@@ -332,9 +332,13 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
     me: input.me
   });
 
-  // Compute the fitted time scale from the visible rows (or custom window if provided).
-  let rangeStart = opts.start;
-  let rangeEnd = opts.end;
+  // Compute the fitted time scale from the visible rows (or custom window if provided and valid).
+  let rangeStart = isISODay(opts.start) ? opts.start : undefined;
+  let rangeEnd = isISODay(opts.end) ? opts.end : undefined;
+  if (rangeStart && rangeEnd && rangeEnd <= rangeStart) {
+    rangeStart = undefined;
+    rangeEnd = undefined;
+  }
   if (!rangeStart || !rangeEnd) {
     const visibleDates: ISODay[] = [input.today];
     for (const r of model.rows) {

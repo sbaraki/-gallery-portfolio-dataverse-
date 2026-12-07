@@ -94,9 +94,10 @@ export function milestoneLabels(items: { x: number; name: string; date: string }
   });
 }
 
+const pad4 = (n: number): string => String(n).padStart(4, "0");
 const addMonths = (d: ISODay, n: number): ISODay => {
   const i = +d.slice(0, 4) * 12 + (+d.slice(5, 7) - 1) + n;
-  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
+  return `${pad4(Math.floor(i / 12))}-${String((i % 12) + 1).padStart(2, "0")}-01`;
 };
 const fiscalQuarterStart = (d: ISODay): ISODay => addMonths(monthStart(d), -((+d.slice(5, 7) - FISCAL_START_MONTH + 12) % 3));
 const mondayOnOrBefore = (d: ISODay): ISODay => addDays(d, -((dow(d) + 6) % 7));
@@ -149,19 +150,20 @@ export function buildAxis(scale: Scale, zoom: Zoom): Axis {
     return { labels, title: `Q${q} of fiscal ${fiscalLabel(fy)} · ${range(s, e)}`, major: q === 1 };
   });
 
+  const nextYear = (d: ISODay): ISODay => `${pad4(+d.slice(0, 4) + 1)}-01-01`;
   const close = zoom === "day" || zoom === "week" || zoom === "month";
   const calendar = close
     ? spans(scale, monthStart(scale.start), nextMonth, (s) => {
       const m = +s.slice(5, 7) - 1, y = s.slice(0, 4);
       return { labels: [`${MONTHS_LONG[m]} ${y}`, `${MONTHS[m]} ${y}`, MONTHS[m], MONTHS[m][0]], title: `${MONTHS_LONG[m]} ${y}`, major: m === 0 };
     })
-    : spans(scale, scale.start.slice(0, 4) + "-01-01", (d) => `${+d.slice(0, 4) + 1}-01-01`, (s, e) => ({
+    : spans(scale, scale.start.slice(0, 4) + "-01-01", nextYear, (s, e) => ({
       labels: [s.slice(0, 4), "'" + s.slice(2, 4)], title: `${s.slice(0, 4)} · ${range(s, e)}`, major: true
     }));
 
   // The calendar year, named "Year" under the fiscal row: where the museum's fiscal year (April) and the calendar
   // year differ, the row shows it at a glance.
-  const year = spans(scale, scale.start.slice(0, 4) + "-01-01", (d) => `${+d.slice(0, 4) + 1}-01-01`, (s, e) => ({
+  const year = spans(scale, scale.start.slice(0, 4) + "-01-01", nextYear, (s, e) => ({
     labels: [s.slice(0, 4)], title: `Calendar year ${s.slice(0, 4)} · ${range(s, e)}`, major: true
   }));
 

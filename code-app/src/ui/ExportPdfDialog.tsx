@@ -48,31 +48,32 @@ export function ExportPdfDialog({
   const [customStart, setCustomStart] = useState<string>(() => autoPlan.scale.start);
   const [customEnd, setCustomEnd] = useState<string>(() => autoPlan.scale.end);
 
-  const rangeValid = rangeMode !== "custom" || (isISODay(customStart) && isISODay(customEnd) && customEnd > customStart);
-
-  const plan = useMemo(() => {
-    if (rangeMode === "full") return autoPlan;
-    if (rangeMode === "18m" || rangeMode === "24m") {
-      const { start, end } = pdfRangePreset(today, rangeMode);
-      return planRoadmapPdf(
-        data,
-        { today, filter, sort, collapsed, expanded, me },
-        { detail, start, end, showKeyDates, sortLabel }
-      );
-    }
-    if (!rangeValid) return autoPlan;
-    return planRoadmapPdf(
-      data,
-      { today, filter, sort, collapsed, expanded, me },
-      { detail, start: customStart, end: customEnd, showKeyDates, sortLabel }
-    );
-  }, [autoPlan, rangeMode, rangeValid, data, today, filter, sort, collapsed, expanded, me, detail, customStart, customEnd, showKeyDates, sortLabel]);
+  const datesValid = isISODay(customStart) && isISODay(customEnd);
+  const rangeValid = rangeMode !== "custom" || (datesValid && customEnd > customStart);
+  const rangeError = rangeMode !== "custom" ? undefined
+    : !datesValid ? "Enter valid start and end dates (1900\u20132100)."
+    : customEnd <= customStart ? "End date must be after start date."
+    : undefined;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!rangeValid || busy) return;
     setBusy(true);
     try {
+      const plan = rangeMode === "full" ? autoPlan
+        : (rangeMode === "18m" || rangeMode === "24m") ? (() => {
+          const { start, end } = pdfRangePreset(today, rangeMode);
+          return planRoadmapPdf(
+            data,
+            { today, filter, sort, collapsed, expanded, me },
+            { detail, start, end, showKeyDates, sortLabel }
+          );
+        })()
+        : planRoadmapPdf(
+          data,
+          { today, filter, sort, collapsed, expanded, me },
+          { detail, start: customStart, end: customEnd, showKeyDates, sortLabel }
+        );
       const bytes = await renderRoadmapPdf(plan);
       const fileName = roadmapPdfFileName(data, filter, today);
       downloadBytes(bytes, fileName, "application/pdf");
@@ -100,7 +101,7 @@ export function ExportPdfDialog({
                 </RadioGroup>
               </Field>
 
-              <Field label="Date range" validationMessage={!rangeValid ? "End date must be after start date." : undefined}>
+              <Field label="Date range" validationMessage={rangeError}>
                 <RadioGroup value={rangeMode} onChange={(_, d) => {
                   const next = d.value as "full" | "18m" | "24m" | "custom";
                   if (next === "custom" && (!isISODay(customStart) || !isISODay(customEnd))) {
@@ -117,10 +118,10 @@ export function ExportPdfDialog({
                 {rangeMode === "custom" && (
                   <div className="gp-pdf-dates">
                     <Field label="From" size="small">
-                      <Input type="date" size="small" value={customStart} onChange={(_, d) => setCustomStart(d.value)} />
+                      <Input type="date" size="small" min="1900-01-01" max="2100-12-31" value={customStart} onChange={(_, d) => setCustomStart(d.value)} />
                     </Field>
                     <Field label="To" size="small">
-                      <Input type="date" size="small" value={customEnd} onChange={(_, d) => setCustomEnd(d.value)} />
+                      <Input type="date" size="small" min="1900-01-01" max="2100-12-31" value={customEnd} onChange={(_, d) => setCustomEnd(d.value)} />
                     </Field>
                   </div>
                 )}

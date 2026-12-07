@@ -13,9 +13,12 @@ export function addMonths(d: ISODay, n: number): ISODay {
   const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return fromMs(Date.UTC(y, m, Math.min(day, last)));
 }
-/** A well-formed, real ISO day (a date field can hold "20270-02-05" mid-typing). */
-export const isISODay = (d: unknown): d is ISODay =>
-  typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && fromMs(toMsSafe(d)) === d;
+/** A well-formed, real ISO day in 1900–2100 (a date field can hold "20270-02-05" or "0202-12-07" mid-typing). */
+export const isISODay = (d: unknown): d is ISODay => {
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const y = +d.slice(0, 4);
+  return y >= 1900 && y <= 2100 && fromMs(toMsSafe(d)) === d;
+};
 const toMsSafe = (d: string): number => { const ms = toMs(d); return Number.isFinite(ms) ? ms : 0; };
 export const daysBetween = (a: ISODay, b: ISODay): number => Math.round((toMs(b) - toMs(a)) / DAY_MS);
 export const maxDay = (a: ISODay, b: ISODay): ISODay => (a >= b ? a : b);
