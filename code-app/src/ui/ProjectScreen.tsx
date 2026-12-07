@@ -1,5 +1,7 @@
-/** Unified Project Sidebar body & 4 focused tabs: Overview, Schedule, Spending, Log — rendered inside the
- *  docked fixed-width Project Sidebar (540px) with high-density, function-first hairline layouts. */
+/** Centered 2-column Project Modal body:
+ *  - Left column (~60%): 3 focused workspace tabs (Schedule | Spending | Log)
+ *  - Right column (~40%): Persistent ProjectSummaryRail (Current Gate checklist, Budget pulse, Open items, Team)
+ *  - TeamTab exported for rendering inside the Slide-Over DetailsSheet. */
 import { Button, Dropdown, Field, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, Delete16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -27,17 +29,17 @@ import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
 import { ProjectDetailsForm } from "./setupForms.tsx";
-import { ProjectActionDrawer } from "./ProjectActionDrawer.tsx";
+import { ProjectSummaryRail } from "./ProjectActionDrawer.tsx";
 
-/** Concise subtitle for the Project Sidebar header: open-to-public dates only. */
+/** Concise subtitle for the Project Modal header: open-to-public dates pill. */
 export function ProjectMetaLine({ project }: { project: Project }) {
   if (!project.opening) return null;
   return (
-    <>
+    <span className="gp-pm-openpill">
       {project.type === ProjectType.Permanent || !project.closing || project.closing < project.opening
         ? `Opens ${fmtDay(project.opening)}`
         : `Open to public ${fmtRange(project.opening, project.closing)}`}
-    </>
+    </span>
   );
 }
 
@@ -49,20 +51,18 @@ export interface ProjectTabCounts {
 }
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
-  { value: "overview", label: "Overview" },
   { value: "plan", label: "Schedule" },
   { value: "spending", label: "Spending" },
-  { value: "raid", label: "Log" },
-  { value: "team", label: "Team" }
+  { value: "raid", label: "Log" }
 ];
 
-/** Top horizontal tab bar inside the Project Sidebar header. */
+/** Top horizontal tab bar inside the Project Modal left workspace column. */
 export function ProjectTabRail({ tab, counts, onSelect }: {
   tab: ProjectTab;
   counts: ProjectTabCounts;
   onSelect(t: ProjectTab): void;
 }) {
-  const selectedTab: ProjectTab = tab;
+  const selectedTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
   const badgeFor = (v: ProjectTab): { count: number; tone: "bad" | "due" | "muted" } | undefined => {
     if (v === "raid" && counts.openRaid > 0) {
       return { count: counts.openRaid, tone: counts.raidAlerts > 0 ? "bad" : "muted" };
@@ -93,17 +93,19 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
   );
 }
 
-/** Main body for the Project Sidebar across all 4 tabs + edit/create dialogs. */
-export function ProjectBody({ ctx, project, programme, tab, item, editingProject, onCloseEdit, onDeleted, onTabChange }: {
+/** Main 2-column body for the centered Project Modal + edit/create dialogs. */
+export function ProjectBody({ ctx, project, programme, tab, item, counts, editingProject, onCloseEdit, onDeleted, onTabChange, onManageTeam }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
   tab: ProjectTab;
   item?: string;
+  counts: ProjectTabCounts;
   editingProject: boolean;
   onCloseEdit(): void;
   onDeleted(): void;
   onTabChange(t: ProjectTab): void;
+  onManageTeam(): void;
 }) {
   const { data, today } = ctx;
   const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
@@ -117,7 +119,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
   const [spendSearch, setSpendSearch] = useState("");
   const [spendYear, setSpendYear] = useState<number>();
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
-  const activeTab: ProjectTab = tab;
+  const activeTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
 
   useEffect(() => {
     setRaidEdit(undefined);
@@ -133,37 +135,46 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
 
   return (
     <>
-      <SaveErrorBar ctx={ctx} />
-      <div className="gp-project-tab">
-        {activeTab === "overview" && (
-          <ProjectActionDrawer ctx={ctx} view={view} programme={programme} onOpenTab={onTabChange} />
-        )}
-        {activeTab === "plan" && (
-          <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} />
-        )}
-        {activeTab === "spending" && (
-          <>
-            <h2 className="gp-sr-only">Spending</h2>
-            <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
-              search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
-              expanded={spendExpanded} onExpanded={setSpendExpanded} onEdit={setExpEdit} onLog={setLineEdit}
-              canLogExpense={approvedRequests.length > 0}
-              onLogNew={() => { if (approvedRequests[0]) setLineEdit({ expense: approvedRequests[0] }); }} />
-          </>
-        )}
-        {activeTab === "raid" && (
-          <>
-            <h2 className="gp-sr-only">Project log</h2>
-            <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
-              search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
-          </>
-        )}
-        {activeTab === "team" && (
-          <>
-            <h2 className="gp-sr-only">Project team</h2>
-            <TeamTab ctx={ctx} project={project} />
-          </>
-        )}
+      <div className="gp-pm-split">
+        <div className="gp-pm-left">
+          <div className="gp-pm-tabs">
+            <ProjectTabRail tab={activeTab} counts={counts} onSelect={onTabChange} />
+          </div>
+          <div className="gp-pm-left-scroll">
+            <SaveErrorBar ctx={ctx} />
+            <div className="gp-project-tab">
+              {activeTab === "plan" && (
+                <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} />
+              )}
+              {activeTab === "spending" && (
+                <>
+                  <h2 className="gp-sr-only">Spending</h2>
+                  <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
+                    search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
+                    expanded={spendExpanded} onExpanded={setSpendExpanded} onEdit={setExpEdit} onLog={setLineEdit}
+                    canLogExpense={approvedRequests.length > 0}
+                    onLogNew={() => { if (approvedRequests[0]) setLineEdit({ expense: approvedRequests[0] }); }} />
+                </>
+              )}
+              {activeTab === "raid" && (
+                <>
+                  <h2 className="gp-sr-only">Project log</h2>
+                  <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
+                    search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        <aside className="gp-pm-right" aria-label="Project summary">
+          <ProjectSummaryRail
+            ctx={ctx}
+            view={view}
+            programme={programme}
+            onOpenTab={onTabChange}
+            onManageTeam={onManageTeam}
+          />
+        </aside>
       </div>
 
       {editingProject && (
@@ -344,7 +355,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
 
 /* ------------------------------------------------------------------- Team */
 
-function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
+export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
   const admin = ctx.can("admin");
   const members = useMemo(() => teamOf(ctx.data, project.id), [ctx.data, project.id]);
   const [adding, setAdding] = useState(false);

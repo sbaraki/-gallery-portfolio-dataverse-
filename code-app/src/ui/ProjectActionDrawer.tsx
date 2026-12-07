@@ -1,9 +1,12 @@
-/** Overview tab inside the Project Drawer:
- *  - Section 1: Current gate checklist with 1-click check-offs (or empty-schedule prompt).
- *  - Section 2: Open items (1-click resolve RAID items + pending spending requests). */
-import { Checkbox } from "@fluentui/react-components";
+/** Right-column Project Summary Rail inside the centered 2-column Project Modal:
+ *  - Card 1: Current gate checklist with 1-click check-offs (or empty-schedule prompt).
+ *  - Card 2: Budget pulse (BudgetMeter + awaiting-approval summary).
+ *  - Card 3: Open items (1-click resolve RAID items + pending spending requests).
+ *  - Card 4: Project team roster with Manage trigger (opens Team in DetailsSheet). */
+import { Button, Checkbox } from "@fluentui/react-components";
 import { useMemo } from "react";
 import { tempId } from "../data/store.ts";
+import { teamOf } from "../domain/access.ts";
 import {
   BUDGET_LINE_LABEL, CriterionStatus, Priority, RAID_TYPE_LABEL, RaidStatus, RaidType
 } from "../domain/choices.ts";
@@ -14,30 +17,34 @@ import {
 import { markRequirement, statusOf } from "../domain/requirements.ts";
 import { gateName, gateTiming, sortCriteria, type Programme } from "../domain/stageGate.ts";
 import type { RaidItem } from "../domain/types.ts";
-import { money } from "./bits.tsx";
+import { BudgetMeter, money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { myName } from "./Requirements.tsx";
 import type { ProjectTab } from "./route.ts";
 
-export function ProjectActionDrawer({
+export function ProjectSummaryRail({
   ctx,
   view,
   programme,
   onOpenTab,
+  onManageTeam,
 }: {
   ctx: Ctx;
   view: ProjectView;
   programme: Programme;
   onOpenTab(tab: ProjectTab): void;
+  onManageTeam(): void;
 }) {
   const { data, today } = ctx;
   const project = view.project;
   const who = myName(ctx) || ctx.user?.trim() || "Team member";
   const canWork = ctx.can("member", project.id);
+  const canAdmin = ctx.can("admin");
 
   const pendingRequests = useMemo(() => view.expenses.filter(isAwaiting), [view.expenses]);
   const openRaids = useMemo(() => view.raid.filter(isOpenRaid), [view.raid]);
+  const team = useMemo(() => teamOf(data, project.id), [data, project.id]);
 
   const curPlan = programme.currentGate;
   const curGate = curPlan?.gate;
@@ -87,10 +94,12 @@ export function ProjectActionDrawer({
     ctx.apply(`Resolved “${item.name}”`, out, "member");
   };
 
+  const b = view.budget;
+
   return (
-    <div className="gp-action-drawer">
-      {/* Section 1: Current Gate Checklist */}
-      <section className="gp-ad-section" aria-label="Current gate checklist">
+    <div className="gp-pm-rail">
+      {/* 1. Current Gate Checklist */}
+      <section className="gp-pm-card" aria-label="Current gate checklist">
         {curPlan && curGate && curAssessment ? (
           <>
             <div className={"gp-ad-gatehead" + (gateStopped ? " is-stopped" : "")}>
@@ -156,12 +165,8 @@ export function ProjectActionDrawer({
         ) : programme.phases.length === 0 ? (
           <div className="gp-ad-gatehead">
             <h3 className="gp-ad-h3">No phases yet</h3>
-            {ctx.can("admin") ? (
-              <p className="gp-ad-empty">
-                <button type="button" className="gp-link-btn" onClick={() => onOpenTab("plan")}>
-                  Set up schedule
-                </button>
-              </p>
+            {canAdmin ? (
+              <p className="gp-ad-empty">Use Schedule on the left to add phases.</p>
             ) : (
               <p className="gp-ad-empty">No schedule set.</p>
             )}
@@ -176,11 +181,36 @@ export function ProjectActionDrawer({
         )}
       </section>
 
-      {/* Section 2: Open Items (RAID + Pending Spending) */}
-      <section className="gp-ad-section" aria-label="Open items">
+      {/* 2. Budget Pulse */}
+      <section className="gp-pm-card" aria-label="Budget summary">
+        <div className="gp-ad-sechead">
+          <h3 className="gp-ad-h3">Budget</h3>
+          <span className="gp-pm-tnum gp-muted">
+            {b.budget > 0 ? `${money(b.committed)} / ${money(b.budget)}` : `${money(b.committed)} committed`}
+          </span>
+        </div>
+        {b.budget > 0 && (
+          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
+        )}
+        <div className="gp-pm-budget-meta">
+          <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
+            {b.budget > 0
+              ? (b.remaining < 0 ? `${money(-b.remaining)} over budget` : `${money(b.remaining)} remaining`)
+              : "No budget set"}
+          </span>
+          {pendingRequests.length > 0 && (
+            <button type="button" className="gp-link-btn" onClick={() => onOpenTab("spending")}>
+              {pendingRequests.length} awaiting ({money(b.inApproval)}) →
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Open Items (RAID + Pending Spending) */}
+      <section className="gp-pm-card" aria-label="Open items">
         <div className="gp-ad-sechead">
           <h3 className="gp-ad-h3">Open items</h3>
-          <span className="gp-muted">{openRaids.length + pendingRequests.length}</span>
+          <span className="gp-muted gp-pm-tnum">{openRaids.length + pendingRequests.length}</span>
         </div>
 
         {openRaids.length === 0 && pendingRequests.length === 0 ? (
@@ -236,6 +266,28 @@ export function ProjectActionDrawer({
               );
             })}
           </ul>
+        )}
+      </section>
+
+      {/* 4. Team Roster */}
+      <section className="gp-pm-card" aria-label="Team">
+        <div className="gp-ad-sechead">
+          <h3 className="gp-ad-h3">Team <span className="gp-muted gp-pm-tnum">({team.length})</span></h3>
+          <Button size="small" appearance="subtle" className="gp-pm-manage-btn" onClick={onManageTeam}>
+            {canAdmin ? "Manage" : "View"}
+          </Button>
+        </div>
+        {team.length > 0 ? (
+          <div className="gp-pm-team-chips">
+            {team.map((m) => (
+              <span key={m.id} className="gp-pm-member-chip">
+                <span className="gp-pm-member-name">{m.name}</span>
+                {m.role && <span className="gp-pm-member-role">{m.role}</span>}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="gp-ad-empty">No team members yet.</p>
         )}
       </section>
     </div>

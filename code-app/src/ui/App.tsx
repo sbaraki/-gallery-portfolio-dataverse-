@@ -105,11 +105,10 @@ export function App({ source }: { source: Source }) {
     go(withoutInspector(here()));
   }, [go, here]);
   const toggleWork = useCallback((next: boolean) => {
-    if (next && railRecord) closeInspector();
     setWorkOpen(next);
     rememberWorkOpen(role, next);
     if (!next && route.work) go({ ...route, work: undefined });
-  }, [closeInspector, go, railRecord, role, route]);
+  }, [go, role, route]);
   const returnToMyWork = useCallback(() => {
     setFromMyWork(false);
     setWorkOpen(true);
@@ -385,19 +384,20 @@ export function App({ source }: { source: Source }) {
       <div className="gp-shell-split">
         <main className="gp-body">
           <RoadmapScreen ctx={ctx} route={route} active
-            railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
+            railOpen={false} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
         </main>
-        {overlayRecord ? (
-          <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close inspector"
-            onRecover={closeInspector}>
-            <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
-              onClose={closeInspector}
-              onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
-          </ErrorBoundary>
-        ) : workOpen ? (
+        {workOpen && (
           <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
-        ) : null}
+        )}
       </div>
+      {overlayRecord && (
+        <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close modal"
+          onRecover={closeInspector}>
+          <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
+            onClose={closeInspector}
+            onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
+        </ErrorBoundary>
+      )}
       {creating && (
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />

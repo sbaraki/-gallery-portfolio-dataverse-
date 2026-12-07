@@ -81,55 +81,54 @@ async function main() {
     check(dl.suggestedFilename().endsWith(".pdf"), `Export PDF downloads a .pdf file (${dl.suggestedFilename()})`);
     await pdfDlg.waitFor({ state: "hidden", timeout: 10000 });
 
-    // 1b. Clicking a project opens the 440px Frameless Action Drawer beside the live Roadmap.
+    // 1b. Clicking a project opens the Centered 2-Column Project Modal over the live Roadmap.
     const projRow408 = page.locator(".gp-row-project", { hasText: "408 special exhibition" });
     await projRow408.locator(".gp-namebtn").click();
-    const sidebar = page.getByRole("complementary", { name: "Inspector" });
-    await sidebar.waitFor({ state: "visible", timeout: 15000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live beside the Project Drawer");
-    check((await sidebar.getByRole("tab").count()) === 5, "Project Drawer shows all 5 tabs (Overview, Schedule, Spending, Log, Team)");
-    check((await sidebar.getByRole("region", { name: "Quick add" }).count()) === 0, "Project Drawer Overview omits redundant Quick add strip");
-    check(await sidebar.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Project Drawer Overview shows Current gate checklist");
-    check(await sidebar.getByRole("region", { name: "Open items" }).isVisible(), "Project Drawer Overview shows Open items");
-    await sidebar.getByRole("tab", { name: /^Schedule/ }).click();
-    const addPhaseBtn = sidebar.getByRole("button", { name: "Add phase" });
+    const projModal = page.getByRole("dialog", { name: "Project" });
+    await projModal.waitFor({ state: "visible", timeout: 15000 });
+    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live behind the Project Modal");
+    check((await projModal.getByRole("tab").count()) === 3, "Project Modal shows 3 workspace tabs (Schedule, Spending, Log)");
+    const addPhaseBtn = projModal.getByRole("button", { name: "Add phase" });
     await addPhaseBtn.waitFor({ state: "visible", timeout: 5000 });
-    check(await addPhaseBtn.isVisible(), "Schedule tab is reachable directly from the Project Drawer");
-    await sidebar.getByRole("tab", { name: /^Spending/ }).click();
-    const newExpBtn = sidebar.getByRole("button", { name: "New expense" });
+    check(await addPhaseBtn.isVisible(), "Project Modal lands on Schedule tab by default");
+    const summaryRail = projModal.getByRole("complementary", { name: "Project summary" });
+    check(await summaryRail.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Summary rail shows Current gate checklist");
+    check(await summaryRail.getByRole("region", { name: "Open items" }).isVisible(), "Summary rail shows Open items");
+    await projModal.getByRole("tab", { name: /^Spending/ }).click();
+    const newExpBtn = projModal.getByRole("button", { name: "New expense" });
     await newExpBtn.waitFor({ state: "visible", timeout: 5000 });
-    check(await newExpBtn.isVisible() && await sidebar.getByRole("button", { name: "New request" }).isVisible(),
+    check(await newExpBtn.isVisible() && await projModal.getByRole("button", { name: "New request" }).isVisible(),
       "Spending tab shows New expense next to New request");
-    await sidebar.getByRole("tab", { name: /^Team/ }).click();
-    await sidebar.getByRole("heading", { name: /^Team/ }).waitFor({ state: "visible", timeout: 5000 });
-    check(await sidebar.getByRole("heading", { name: /^Team/ }).isVisible(), "Team tab renders project members");
-    await sidebar.getByRole("tab", { name: /^Overview/ }).click();
-    await sidebar.getByRole("region", { name: "Open items" }).waitFor({ state: "visible", timeout: 5000 });
-    await shot(page, "admin-project-action-drawer-1440");
+    await summaryRail.getByRole("button", { name: "Manage" }).click();
+    const teamSheet = projModal.getByRole("region", { name: "Project team" });
+    await teamSheet.waitFor({ state: "visible", timeout: 5000 });
+    check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Manage Team opens Team in the Slide-Over Details Sheet");
+    await teamSheet.getByRole("button", { name: "Close details" }).click();
+    await teamSheet.waitFor({ state: "hidden", timeout: 5000 });
+    await projModal.getByRole("tab", { name: /^Schedule/ }).click();
+    await shot(page, "admin-project-modal-1440");
 
-    // Inspect gate button is removed from Action Drawer overview
-    check((await sidebar.getByRole("button", { name: "Inspect gate" }).count()) === 0, "Action Drawer omits Inspect gate button");
-    // A RAID open item in the Action Drawer opens its record as a centred modal over the live Roadmap + drawer
-    const raidItemBtn = sidebar.locator(".gp-ad-items .gp-ad-itemrow:not(.gp-ad-spendrow) .gp-ad-itembtn").first();
+    // A RAID open item in the Summary Rail opens inside the Slide-Over Details Sheet
+    const raidItemBtn = summaryRail.locator(".gp-ad-items .gp-ad-itemrow:not(.gp-ad-spendrow) .gp-ad-itembtn").first();
     if (await raidItemBtn.count()) {
       await raidItemBtn.click();
-      const raidModal = page.getByRole("dialog", { name: "Inspector" });
-      await raidModal.waitFor({ state: "visible", timeout: 10000 });
-      check(await page.locator('.gp-tl[role="grid"]').isVisible(), "RAID record opens as a modal; Roadmap + drawer stay live");
-      await raidModal.getByRole("button", { name: "Close", exact: true }).click();
-      await raidModal.waitFor({ state: "hidden", timeout: 5000 });
-      await sidebar.getByRole("region", { name: "Current gate checklist" }).waitFor({ state: "visible", timeout: 10000 });
-      check(true, "RAID open item drills into its record modal and closes back to the drawer");
+      const raidSheet = projModal.getByRole("region", { name: "Inspector" });
+      await raidSheet.waitFor({ state: "visible", timeout: 10000 });
+      check(await raidSheet.isVisible(), "RAID record opens in the Slide-Over Details Sheet inside the Project Modal");
+      await raidSheet.getByRole("button", { name: "Close details" }).click();
+      await raidSheet.waitFor({ state: "hidden", timeout: 5000 });
+      check(await projModal.isVisible(), "Closing Details Sheet leaves the 2-column Project Modal open");
     } else {
-      check(false, "Action Drawer Open items lists a RAID item to drill into");
+      check(false, "Summary Rail Open items lists a RAID item to drill into");
     }
 
-    // Pending spending request from Action Drawer opens modal + Approve EO dialog
-    const pendingRow = sidebar.locator(".gp-ad-spendrow .gp-ad-itembtn").first();
+    // Pending spending request from Summary Rail opens Details Sheet + Approve EO dialog
+    const pendingRow = summaryRail.locator(".gp-ad-spendrow .gp-ad-itembtn").first();
     await pendingRow.waitFor({ state: "visible", timeout: 5000 });
     await pendingRow.click();
-    const reqModal = page.getByRole("dialog").last();
-    const approveBtn = reqModal.getByRole("button", { name: "Approve", exact: true }).first();
+    const reqSheet = projModal.getByRole("region", { name: "Inspector" });
+    await reqSheet.waitFor({ state: "visible", timeout: 5000 });
+    const approveBtn = reqSheet.getByRole("button", { name: "Approve", exact: true }).first();
     await approveBtn.waitFor({ state: "visible", timeout: 5000 });
     await approveBtn.click();
     const dlg = page.getByRole("dialog").last();
@@ -138,12 +137,12 @@ async function main() {
     check(!(await confirmApprove.isDisabled()), "Approve EO dialog does not block on file attachment");
     await dlg.getByRole("button", { name: "Cancel" }).click();
     await confirmApprove.waitFor({ state: "hidden", timeout: 5000 });
-    await reqModal.getByRole("button", { name: "Close" }).click();
-    await reqModal.waitFor({ state: "hidden", timeout: 5000 });
-    await sidebar.getByRole("button", { name: "Close", exact: true }).click();
-    await sidebar.waitFor({ state: "hidden", timeout: 5000 });
+    await reqSheet.getByRole("button", { name: "Close details" }).click();
+    await reqSheet.waitFor({ state: "hidden", timeout: 5000 });
+    await projModal.getByRole("button", { name: "Close", exact: true }).click();
+    await projModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1b2. New project flow: lands on Schedule (1 top Add phase button, simplified duration input), Overview shows No phases yet, and reopening returns to Schedule cleanly.
+    // 1b2. New project flow: lands on Schedule (1 top Add phase button, simplified duration input), reopening returns to Schedule cleanly.
     await page.getByRole("button", { name: "New project" }).click();
     const newProjDlg = page.getByRole("dialog", { name: "New project" });
     await newProjDlg.waitFor({ state: "visible", timeout: 10000 });
@@ -152,11 +151,11 @@ async function main() {
     await page.getByRole("option").first().click();
     await newProjDlg.getByRole("button", { name: "Create project" }).click();
     await newProjDlg.waitFor({ state: "hidden", timeout: 10000 });
-    const newProjRail = page.getByRole("complementary", { name: "Inspector" });
-    await newProjRail.waitFor({ state: "visible", timeout: 10000 });
-    check(await newProjRail.getByText("No phases yet.").isVisible(), "new project opens on Schedule tab showing empty state");
-    check((await newProjRail.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Schedule shows only the top Add phase button");
-    await newProjRail.getByRole("button", { name: "Add phase" }).click();
+    const newProjModal = page.getByRole("dialog", { name: "Project" });
+    await newProjModal.waitFor({ state: "visible", timeout: 10000 });
+    check(await newProjModal.getByText("No phases yet.").isVisible(), "new project opens on Schedule tab showing empty state");
+    check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Schedule shows only the top Add phase button");
+    await newProjModal.getByRole("button", { name: "Add phase" }).click();
     const addPhaseDlg = page.getByRole("dialog", { name: "Add phase" });
     await addPhaseDlg.waitFor({ state: "visible", timeout: 10000 });
     check(await addPhaseDlg.getByRole("textbox", { name: "Duration amount" }).isVisible(), "Add phase uses a simple numeric duration input");
@@ -166,22 +165,26 @@ async function main() {
     check(/^\d{4}-\d{2}-\d{2}$/.test(endVal), "typing a duration fills Start and End dates");
     await addPhaseDlg.getByRole("button", { name: "Add phase" }).click();
     await addPhaseDlg.waitFor({ state: "hidden", timeout: 10000 });
-    await newProjRail.getByRole("button", { name: "Close", exact: true }).click();
-    await newProjRail.waitFor({ state: "hidden", timeout: 5000 });
+    await newProjModal.getByRole("button", { name: "Close", exact: true }).click();
+    await newProjModal.waitFor({ state: "hidden", timeout: 5000 });
     await page.locator(".gp-row-project", { hasText: "Smoke test exhibition" }).locator(".gp-namebtn").click();
-    await newProjRail.waitFor({ state: "visible", timeout: 10000 });
-    await newProjRail.getByRole("tab", { name: /^Schedule/ }).click();
-    check(await newProjRail.getByText("Idea development").isVisible(), "reopening a project from Roadmap lets you return to Schedule to continue adding phases");
-    await newProjRail.getByRole("button", { name: "Close", exact: true }).click();
-    await newProjRail.waitFor({ state: "hidden", timeout: 5000 });
+    await newProjModal.waitFor({ state: "visible", timeout: 10000 });
+    check(await newProjModal.getByText("Idea development").first().isVisible(), "reopening a project from Roadmap lands on Schedule with the new phase");
+    await newProjModal.getByRole("button", { name: "Close", exact: true }).click();
+    await newProjModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1c. Next gates agenda click opens docked Gate inspector; Escape closes it.
+    // 1c. Next gates agenda click opens Project Modal + Gate Details Sheet; Escape closes sheet then modal.
     await page.locator(".gp-agenda-item").first().click();
-    const gateSidebar = page.getByRole("complementary", { name: "Inspector" });
-    await gateSidebar.waitFor({ state: "visible", timeout: 10000 });
-    check(/Phase checklist/.test(await gateSidebar.innerText()), "clicking Next gates item opens docked Gate inspector");
+    const gateModal = page.getByRole("dialog", { name: "Project" });
+    await gateModal.waitFor({ state: "visible", timeout: 10000 });
+    const gateSheet = gateModal.getByRole("region", { name: "Inspector" });
+    await gateSheet.waitFor({ state: "visible", timeout: 10000 });
+    check(/Phase checklist/.test(await gateSheet.innerText()), "clicking Next gates item opens Gate inside the Details Sheet");
     await page.keyboard.press("Escape");
-    await gateSidebar.waitFor({ state: "hidden", timeout: 5000 });
+    await gateSheet.waitFor({ state: "hidden", timeout: 5000 });
+    check(await gateModal.isVisible(), "1st Escape closes Details Sheet while keeping Project Modal open");
+    await page.keyboard.press("Escape");
+    await gateModal.waitFor({ state: "hidden", timeout: 5000 });
 
     // 1d. Admin Assignments starts closed, opens as one consolidated list with sections (no PM queue tab or 3-tab wall).
     const myWorkBtn = page.getByRole("button", { name: /^Assignments/i });
@@ -215,9 +218,9 @@ async function main() {
     await page.goto(`${BASE}/#/settings?gallery=gal-408`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check(!page.url().includes("#/settings"), "admin visiting #/settings is redirected to #/");
-    const galRail = page.getByRole("complementary", { name: "Inspector" });
-    await galRail.waitFor({ state: "visible", timeout: 15000 });
-    check(/Gallery 408/.test(await galRail.innerText()), "the #/settings query param still opens the gallery record over the Roadmap");
+    const galDlg = page.getByRole("dialog", { name: "Inspector" });
+    await galDlg.waitFor({ state: "visible", timeout: 15000 });
+    check(/Gallery 408/.test(await galDlg.innerText()), "the #/settings query param still opens the gallery record in a centered modal");
     await page.keyboard.press("Escape");
 
     // 2b. Header gear opens the centred admin Settings dialog (not a navigation); role preview still works.
@@ -248,30 +251,34 @@ async function main() {
     check(await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).isVisible(),
       "toggling back restores the admin Settings gear");
 
-    // 4. Deep links (gate + request) open in docked Inspector rail.
+    // 4. Deep links (gate + request) open in Project Modal + Details Sheet.
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
-    const gateDeep = page.getByRole("complementary", { name: "Inspector" });
+    const gateDeepModal = page.getByRole("dialog", { name: "Project" });
+    await gateDeepModal.waitFor({ state: "visible", timeout: 20000 });
+    const gateDeep = gateDeepModal.getByRole("region", { name: "Inspector" });
     await gateDeep.waitFor({ state: "visible", timeout: 20000 });
     const gateText = await gateDeep.innerText();
     check(/Phase checklist/.test(gateText), "gate deep link shows its phase checklist");
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });
-    const reqDeep = page.getByRole("dialog", { name: "Inspector" });
+    const reqDeepModal = page.getByRole("dialog", { name: "Project" });
+    await reqDeepModal.waitFor({ state: "visible", timeout: 20000 });
+    const reqDeep = reqDeepModal.getByRole("region", { name: "Inspector" });
     await reqDeep.waitFor({ state: "visible", timeout: 20000 });
-    check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in centered modal with logged expenses");
+    check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in Details Sheet with logged expenses");
 
-    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project rail on Spending, My Work behind it.
+    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project modal on Spending, My Work docked behind it.
     await page.goto(`${BASE}/?work=1&project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
-    await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
+    await page.locator('.gp-tl[role="grid"]').waitFor({ state: "visible", timeout: 15000 });
     check(page.url().includes("work=1"), "?work=1 stays in the link");
-    const flowRail = page.getByRole("complementary", { name: "Inspector" });
-    await flowRail.waitFor({ state: "visible", timeout: 15000 });
-    check(/Spending/i.test(await flowRail.innerText()), "flow deep link opens the project rail on its Spending tab");
+    const flowModal = page.getByRole("dialog", { name: "Project" });
+    await flowModal.waitFor({ state: "visible", timeout: 15000 });
+    check(/Spending/i.test(await flowModal.innerText()), "flow deep link opens the project modal on its Spending tab");
     await page.keyboard.press("Escape");
     const flowWork = page.getByRole("complementary", { name: "Assignments" });
     await flowWork.waitFor({ state: "visible", timeout: 10000 });
-    check((await page.getByRole("button", { name: /^Assignments/i }).getAttribute("aria-pressed")) === "true", "with the rail closed, ?work=1 shows Assignments");
+    check((await page.getByRole("button", { name: /^Assignments/i }).getAttribute("aria-pressed")) === "true", "with the modal closed, ?work=1 shows Assignments");
 
     // 5. Member 10-minute loop (?role=member): Roadmap only, Assignments OPEN by default with flat list + quick actions.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
@@ -308,14 +315,14 @@ async function main() {
 
     // Assigned vs unassigned RAID editing holds cleanly.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
-    const assignedRail = page.getByRole("complementary", { name: "Inspector" });
-    await assignedRail.waitFor({ state: "visible", timeout: 15000 });
-    check(await assignedRail.getByRole("button", { name: "New item" }).isVisible(), "member can add log item on an assigned project");
+    const assignedModal = page.getByRole("dialog", { name: "Project" });
+    await assignedModal.waitFor({ state: "visible", timeout: 15000 });
+    check(await assignedModal.getByRole("button", { name: "New item" }).isVisible(), "member can add log item on an assigned project");
 
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
-    const unassignedRail = page.getByRole("complementary", { name: "Inspector" });
-    await unassignedRail.waitFor({ state: "visible", timeout: 15000 });
-    check((await unassignedRail.getByRole("button", { name: "New item" }).count()) === 0, "member cannot add log item on an unassigned project");
+    const unassignedModal = page.getByRole("dialog", { name: "Project" });
+    await unassignedModal.waitFor({ state: "visible", timeout: 15000 });
+    check((await unassignedModal.getByRole("button", { name: "New item" }).count()) === 0, "member cannot add log item on an unassigned project");
 
     // 6. Nothing threw while the app ran.
     check(errors.length === 0, "no page errors" + (errors.length ? ` (${errors[0]})` : ""));

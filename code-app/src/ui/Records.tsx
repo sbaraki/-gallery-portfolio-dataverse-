@@ -1,7 +1,7 @@
-/** Single docked right-rail Inspector host for Roadmap & Portfolio records:
- *  - Project Sidebar (Overview | Schedule | Spending | Log via top horizontal tabs)
- *    with in-place sub-record drill-in (Gate, Phase, Spending request, RAID item)
- *  - Standalone records (Gate, Phase, Gallery, Spending request, RAID item) at the same fixed width */
+/** Centered 2-column Project Modal + in-modal Slide-Over Details Sheet host:
+ *  - Project Modal (Left: Schedule | Spending | Log; Right: persistent ProjectSummaryRail)
+ *  - Slide-Over Details Sheet for inspecting/editing Gate, Phase, Spending request, RAID item, or Team
+ *  - Compact centered Dialog for standalone Gallery records */
 import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
 import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -14,8 +14,8 @@ import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
-import { DiscardDialog, hasAnyDrafts, InspectorDrawer } from "./Modal.tsx";
-import { ProjectBody, ProjectMetaLine, ProjectTabRail, type ProjectTabCounts } from "./ProjectScreen.tsx";
+import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
+import { ProjectBody, ProjectMetaLine, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
@@ -80,8 +80,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       : rec.type === "gallery" ? data.galleries.some((x) => x.id === rec.id)
       : rec.type === "request" ? data.expenses.some((x) => x.id === rec.id)
       : data.raidItems.some((x) => x.id === rec.id);
-
-  const activeTab: ProjectTab = open.type === "project" ? (open.tab ?? "overview") : "overview";
 
   // Shared renderer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item)
   const renderInspectorBody = (sub: InspectorOpen) => {
@@ -168,116 +166,140 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     return { stageFound, stageList, stageIdx, prevStage, nextStage, openStage };
   };
 
+  const [managingTeam, setManagingTeam] = useState(false);
+  useEffect(() => {
+    setManagingTeam(open.type === "project" && open.tab === "team");
+  }, [open.type, open.id, projTabKey]);
+
   const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined;
 
-  // 1) Unified Project Sidebar (with optional in-place sub-record drill-in)
-  if (open.type === "project") {
-    const project = data.projects.find((p) => p.id === open.id);
-    const programme = programmes.find((p) => p.project.id === open.id);
+  // Resolve parent project for both project opens and standalone sub-record opens (gate, phase, request, raid)
+  const resolvedProjectId = open.type === "project"
+    ? open.id
+    : open.type !== "gallery"
+      ? recordPlace(ctx, open, programmes).project?.id
+      : undefined;
+
+  const project = resolvedProjectId ? data.projects.find((p) => p.id === resolvedProjectId) : undefined;
+  const programme = resolvedProjectId ? programmes.find((p) => p.project.id === resolvedProjectId) : undefined;
+
+  // 1) Centered 2-Column Project Modal (also hosts standalone Gate, Phase, Request, RAID opens in its DetailsSheet)
+  if (open.type === "project" || (resolvedProjectId && project && programme)) {
     if (!project || !programme) {
-      return <InspectorDrawer size="project" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`project:${open.id}`}>{null}</InspectorDrawer>;
+      return (
+        <ProjectModal title="Not found" ariaLabel="Project" onClose={onClose}>
+          <div className="gp-pm-notfound"><p className="gp-muted">This project was removed.</p></div>
+        </ProjectModal>
+      );
     }
 
+    const inferredSubTab: ProjectTab = open.type === "request" ? "spending" : open.type === "raid" ? "raid" : "plan";
+    const rawTab = open.type === "project" ? (open.tab ?? "plan") : inferredSubTab;
+    const activeTab: ProjectTab = rawTab === "spending" || rawTab === "raid" ? rawTab : "plan";
+
     const selectTab = (next: ProjectTab) => {
-      if (next === activeTab && !open.inspect) return;
+      setManagingTeam(false);
+      if (open.type === "project" && next === activeTab && !open.inspect) return;
       guardNav(() => ctx.open({ type: "project", id: project.id, tab: next }));
     };
 
-    // 1b) Drilled-in sub-record inside the Project Sidebar (or centered modal for Spending requests)
-    if (open.inspect) {
-      const sub = open.inspect;
-      const subExists = recordExists(sub);
-      const info = detailsTitle(sub, data, programmes);
-      const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(sub);
+    const subInspect: InspectorOpen | undefined = open.type === "project" ? open.inspect : open;
 
-      if (sub.type === "request" || sub.type === "raid") {
-        const closeModal = () => guardNav(() => onBackToProject ? onBackToProject() : onClose());
-        return (
-          <>
-            <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) closeModal(); }}>
-              <DialogSurface className="gp-modal is-medium" aria-label="Inspector">
-                <header className="gp-modal-head">
-                  <div className="gp-modal-titles">
-                    <div className="gp-modal-sub">{project.name} › {sub.type === "request" ? "Budget & spending" : "Log"}</div>
-                    <DialogTitle as="h2" className="gp-modal-title">{subExists ? info.title : "Not found"}</DialogTitle>
-                  </div>
-                  <div className="gp-modal-tools">
-                    <Tooltip content="Close (Esc)" relationship="label">
-                      <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={closeModal} />
-                    </Tooltip>
-                  </div>
-                </header>
-                <div className="gp-modal-body">
-                  {subExists ? renderInspectorBody(sub) : <p className="gp-muted">This record was removed.</p>}
-                </div>
-                {foot && <footer className="gp-modal-foot">{foot}</footer>}
-              </DialogSurface>
-            </Dialog>
-            {discardDialog}
-          </>
-        );
+    const closeSheet = () => {
+      if (subInspect) {
+        if (open.type === "project") {
+          guardNav(() => (onBackToProject ? onBackToProject() : ctx.open({ type: "project", id: project.id, tab: activeTab })));
+        } else {
+          guardNav(() => ctx.open({ type: "project", id: project.id, tab: activeTab }));
+        }
+      } else {
+        guardNav(() => setManagingTeam(false));
       }
+    };
 
-      const crumb = (
+    let sheetNode: React.ReactNode = undefined;
+    if (subInspect) {
+      const subExists = recordExists(subInspect);
+      const info = detailsTitle(subInspect, data, programmes);
+      const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(subInspect);
+
+      const sheetCrumb = (
         <>
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => onBackToProject?.())}>
+          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
             <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
           </button>
-          <span className="gp-crumb-sep" aria-hidden="true">·</span>
-          <span>{project.name}</span>
           <span className="gp-crumb-sep" aria-hidden="true">›</span>
-          <span>{stageFound ? `Phase ${stageIdx + 1}/${stageList.length}` : info.kindLabel ?? "Item"}</span>
+          <span>
+            {stageFound
+              ? `Phase ${stageIdx + 1}/${stageList.length}`
+              : subInspect.type === "request"
+                ? "Spending request"
+                : subInspect.type === "raid"
+                  ? "Log"
+                  : info.kindLabel ?? "Item"}
+          </span>
         </>
       );
 
-      const actions = (
-        <>
-          {stageFound && stageList.length > 1 && (
-            <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
-              <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
-                <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
-                  aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
-              </Tooltip>
-              <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
-                <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
-                  aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
-              </Tooltip>
-            </div>
-          )}
-        </>
-      );
+      const sheetActions = stageFound && stageList.length > 1 ? (
+        <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
+          <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
+            <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
+              aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
+          </Tooltip>
+          <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
+            <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
+              aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
+          </Tooltip>
+        </div>
+      ) : undefined;
 
-      return (
-        <InspectorDrawer
-          size="project"
-          ariaLabel="Inspector"
+      sheetNode = (
+        <DetailsSheet
+          crumb={sheetCrumb}
           title={subExists ? info.title : "Not found"}
           subtitle={subExists ? info.subtitle : undefined}
-          crumb={crumb}
-          className="is-project is-drilled"
-          onClose={() => guardNav(onClose)}
-          onEscape={onBackToProject ? () => guardNav(onBackToProject) : undefined}
-          recordKey={`project:${project.id}:inspect:${sub.type}:${sub.id}`}
-          actions={actions}
-          foot={foot}
+          actions={sheetActions}
+          onClose={closeSheet}
+          recordKey={`project:${project.id}:sheet:${subInspect.type}:${subInspect.id}`}
+          ariaLabel="Inspector"
         >
-          {subExists ? (
-            <div className="gp-drilled-wrap">
-              {renderInspectorBody(sub)}
-            </div>
-          ) : (
-            <p className="gp-muted">This record was removed.</p>
-          )}
-          {discardDialog}
-        </InspectorDrawer>
+          {subExists ? renderInspectorBody(subInspect) : <p className="gp-muted">This record was removed.</p>}
+        </DetailsSheet>
+      );
+    } else if (managingTeam) {
+      sheetNode = (
+        <DetailsSheet
+          crumb={
+            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
+              <ArrowLeft16Regular aria-hidden="true" /> Summary
+            </button>
+          }
+          title="Project team"
+          onClose={closeSheet}
+          recordKey={`project:${project.id}:sheet:team`}
+          ariaLabel="Project team"
+        >
+          <TeamTab ctx={ctx} project={project} />
+        </DetailsSheet>
       );
     }
 
-    // 1a) Project top-level tabs inside the Project Sidebar
+    const gallery = data.galleries.find((g) => g.id === project.galleryId);
+    const site = data.locations.find((l) => l.id === gallery?.locationId);
+    const placeLabel = [site?.name, gallery?.name].filter(Boolean).join(" · ");
+
     const crumb = fromMyWork && onReturnMyWork ? (
       <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
         <ArrowLeft16Regular aria-hidden="true" /> Assignments
       </button>
+    ) : undefined;
+
+    const subtitle = (placeLabel || project.opening) ? (
+      <>
+        {placeLabel && <span>{placeLabel}</span>}
+        {project.opening && <ProjectMetaLine project={project} />}
+      </>
     ) : undefined;
 
     const actions = (
@@ -306,155 +328,83 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     };
 
     return (
-      <InspectorDrawer
-        size="project"
-        ariaLabel="Inspector"
-        title={project.name}
-        subtitle={project.opening ? <ProjectMetaLine project={project} /> : undefined}
-        crumb={crumb}
-        tabs={<ProjectTabRail tab={activeTab} counts={tabCounts} onSelect={selectTab} />}
-        className="is-project"
-        onClose={() => guardNav(onClose)}
-        recordKey={`project:${project.id}:${activeTab}`}
-        actions={actions}
-        foot={foot}
-      >
-        <ProjectBody
-          ctx={ctx}
-          project={project}
-          programme={programme}
-          tab={activeTab}
-          item={open.item}
-          editingProject={editingProject}
-          onCloseEdit={() => setEditingProject(false)}
-          onDeleted={() => { setEditingProject(false); onClose(); }}
-          onTabChange={selectTab}
-        />
-        {deciding && (
-          <DecisionDialog
-            plan={deciding.plan}
-            programme={deciding.programme}
-            today={today}
-            defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
-            suggestions={deciderSuggestions}
-            onCancel={() => setDeciding(undefined)}
-            onSubmit={(out) => {
-              const g = deciding.plan.gate!;
-              out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-              ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
-              setDeciding(undefined);
+      <>
+        <ProjectModal
+          ariaLabel="Project"
+          title={project.name}
+          subtitle={subtitle}
+          crumb={crumb}
+          actions={actions}
+          foot={foot}
+          onClose={() => guardNav(onClose)}
+          sheet={sheetNode}
+        >
+          <ProjectBody
+            ctx={ctx}
+            project={project}
+            programme={programme}
+            tab={activeTab}
+            item={open.type === "project" ? open.item : undefined}
+            counts={tabCounts}
+            editingProject={editingProject}
+            onCloseEdit={() => setEditingProject(false)}
+            onDeleted={() => { setEditingProject(false); onClose(); }}
+            onTabChange={selectTab}
+            onManageTeam={() => {
+              if (open.type === "project" && open.inspect) onBackToProject?.();
+              setManagingTeam(true);
             }}
           />
-        )}
-        {discardDialog}
-      </InspectorDrawer>
-    );
-  }
-
-  // 2) Compact standalone Inspector rail (Gate, Phase, Gallery, Spending request, RAID item)
-  if (!activeSub || !recordExists(activeSub)) {
-    return <InspectorDrawer size="compact" title="Not found" ariaLabel="Inspector" onClose={onClose} recordKey={`${open.type}:${open.id}`}>{null}</InspectorDrawer>;
-  }
-
-  const place = recordPlace(ctx, activeSub, programmes);
-  const project = place.project;
-  const info = detailsTitle(activeSub, data, programmes);
-  const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(activeSub);
-
-  const crumb = (
-    <>
-      {fromMyWork && onReturnMyWork && (
-        <>
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
-            <ArrowLeft16Regular aria-hidden="true" /> Assignments
-          </button>
-          <span className="gp-crumb-sep" aria-hidden="true">·</span>
-        </>
-      )}
-      {project ? (
-        <>
-          <button type="button" className="gp-crumb-btn" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id }))}>
-            {project.name}
-          </button>
-          <span className="gp-crumb-sep" aria-hidden="true">›</span>
-          {activeSub.type === "raid" ? (
-            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "raid" }))}>
-              Log
-            </button>
-          ) : activeSub.type === "request" ? (
-            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(() => ctx.open({ type: "project", id: project.id, tab: "spending" }))}>
-              Budget &amp; spending
-            </button>
-          ) : (
-            <span>
-              {stageFound
-                ? `Phase ${stageIdx + 1}/${stageList.length}`
-                : info.kindLabel ?? "Item"}
-            </span>
+          {deciding && (
+            <DecisionDialog
+              plan={deciding.plan}
+              programme={deciding.programme}
+              today={today}
+              defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
+              suggestions={deciderSuggestions}
+              onCancel={() => setDeciding(undefined)}
+              onSubmit={(out) => {
+                const g = deciding.plan.gate!;
+                out.creates.forEach((c) => { c.record.id = tempId("gd"); });
+                ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
+                setDeciding(undefined);
+              }}
+            />
           )}
-        </>
-      ) : (
-        <span>{place.where || "Gallery"}</span>
-      )}
-    </>
-  );
-
-  const actions = stageFound && stageList.length > 1 ? (
-    <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
-      <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
-        <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
-          aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
-      </Tooltip>
-      <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
-        <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
-          aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
-      </Tooltip>
-    </div>
-  ) : undefined;
-
-  if (activeSub.type === "request" || activeSub.type === "raid") {
-    return (
-      <>
-        <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) guardNav(onClose); }}>
-          <DialogSurface className="gp-modal is-medium" aria-label="Inspector">
-            <header className="gp-modal-head">
-              <div className="gp-modal-titles">
-                <div className="gp-modal-sub">{crumb}</div>
-                <DialogTitle as="h2" className="gp-modal-title">{info.title}</DialogTitle>
-              </div>
-              <div className="gp-modal-tools">
-                {actions}
-                <Tooltip content="Close (Esc)" relationship="label">
-                  <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={() => guardNav(onClose)} />
-                </Tooltip>
-              </div>
-            </header>
-            <div className="gp-modal-body">
-              {renderInspectorBody(activeSub)}
-            </div>
-            {foot && <footer className="gp-modal-foot">{foot}</footer>}
-          </DialogSurface>
-        </Dialog>
+        </ProjectModal>
         {discardDialog}
       </>
     );
   }
 
+  // 2) Compact centered Dialog for standalone Gallery records (or missing records)
+  const exists = activeSub ? recordExists(activeSub) : false;
+  const place = activeSub ? recordPlace(ctx, activeSub, programmes) : { where: "" };
+  const info = activeSub ? detailsTitle(activeSub, data, programmes) : { title: "Not found" };
+
   return (
-    <InspectorDrawer
-      size="compact"
-      ariaLabel="Inspector"
-      title={info.title}
-      subtitle={info.subtitle ?? (activeSub.type === "gallery" ? place.where : undefined)}
-      crumb={crumb}
-      onClose={() => guardNav(onClose)}
-      recordKey={`${activeSub.type}:${activeSub.id}`}
-      actions={actions}
-      foot={foot}
-    >
-      {renderInspectorBody(activeSub)}
+    <>
+      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) guardNav(onClose); }}>
+        <DialogSurface className="gp-modal is-small" aria-label="Inspector">
+          <header className="gp-modal-head">
+            <div className="gp-modal-titles">
+              {place.where && <div className="gp-modal-sub">{place.where}</div>}
+              <DialogTitle as="h2" className="gp-modal-title">{exists ? info.title : "Not found"}</DialogTitle>
+            </div>
+            <div className="gp-modal-tools">
+              <Tooltip content="Close (Esc)" relationship="label">
+                <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={() => guardNav(onClose)} />
+              </Tooltip>
+            </div>
+          </header>
+          <div className="gp-modal-body">
+            {exists && activeSub ? renderInspectorBody(activeSub) : <p className="gp-muted">This record was removed.</p>}
+          </div>
+          {foot && <footer className="gp-modal-foot">{foot}</footer>}
+        </DialogSurface>
+      </Dialog>
       {discardDialog}
-    </InspectorDrawer>
+    </>
   );
 }
 

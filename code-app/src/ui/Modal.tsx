@@ -326,3 +326,126 @@ export function InspectorDrawer({
     </>
   );
 }
+
+/** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet. */
+export function ProjectModal({
+  title, subtitle, crumb, actions, foot, onClose, sheet, ariaLabel = "Project", accent, children
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  crumb?: ReactNode;
+  actions?: ReactNode;
+  foot?: ReactNode;
+  onClose(): void;
+  sheet?: ReactNode;
+  ariaLabel?: string;
+  accent?: string;
+  children: ReactNode;
+}) {
+  const [leaving, setLeaving] = useState(false);
+  const close = useCallback(() => {
+    if (hasAnyDrafts()) setLeaving(true);
+    else onClose();
+  }, [onClose]);
+
+  return (
+    <>
+      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
+        <DialogSurface
+          className="gp-modal gp-project-modal"
+          style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
+          aria-label={ariaLabel}
+        >
+          <header className="gp-pm-head">
+            <div className="gp-pm-head-main">
+              {(crumb || subtitle) && (
+                <div className="gp-modal-sub gp-pm-sub">
+                  {crumb}
+                  {crumb && subtitle && <span className="gp-crumb-sep" aria-hidden="true">·</span>}
+                  {subtitle}
+                </div>
+              )}
+              <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
+            </div>
+            <div className="gp-modal-tools">
+              {actions}
+              <Tooltip content="Close (Esc)" relationship="label">
+                <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+              </Tooltip>
+            </div>
+          </header>
+          <div className="gp-pm-body">
+            {children}
+            {sheet}
+          </div>
+          {foot && <footer className="gp-modal-foot">{foot}</footer>}
+        </DialogSurface>
+      </Dialog>
+      {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
+    </>
+  );
+}
+
+/** In-modal ~60% slide-over Details Sheet for inspecting or editing a Gate, Phase, Spending Request, RAID item, or Team. */
+export function DetailsSheet({
+  crumb, title, subtitle, actions, onClose, recordKey, ariaLabel = "Details", children
+}: {
+  crumb?: ReactNode;
+  title?: ReactNode;
+  subtitle?: ReactNode;
+  actions?: ReactNode;
+  onClose(): void;
+  recordKey?: string;
+  ariaLabel?: string;
+  children: ReactNode;
+}) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey]);
+
+  const [leaving, setLeaving] = useState(false);
+  const close = useCallback(() => {
+    if (hasAnyDrafts()) setLeaving(true);
+    else onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || leaving) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog]")) return;
+      if (document.querySelectorAll("[role=dialog], [role=alertdialog]").length > 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [leaving, close]);
+
+  return (
+    <>
+      <div className="gp-details-scrim" onClick={close} aria-hidden="true" />
+      <section className="gp-details-sheet" role="region" aria-label={ariaLabel}>
+        <header className="gp-ds-head">
+          <div className="gp-inspector-bar">
+            <div className="gp-inspector-crumb">{crumb}</div>
+            <div className="gp-modal-tools">
+              {actions}
+              <Tooltip content="Close details (Esc)" relationship="label">
+                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close details" onClick={close} />
+              </Tooltip>
+            </div>
+          </div>
+          {(title || subtitle) && (
+            <div className="gp-ds-hero">
+              {title && <h3 className="gp-ds-title">{title}</h3>}
+              {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
+            </div>
+          )}
+        </header>
+        <div className="gp-ds-body" ref={bodyRef}>{children}</div>
+      </section>
+      {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
+    </>
+  );
+}

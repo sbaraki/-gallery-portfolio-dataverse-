@@ -2683,4 +2683,245 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-top: 1px solid var(--gp-line-soft);
 }
 
+/* ---------------------------------------------------------------- Centered 2-Column Project Modal & Slide-Over Details Sheet */
+.gp-project-modal.fui-DialogSurface {
+  --gp-modal-w: 1240px;
+  --gp-modal-x: 20px;
+  width: min(94vw, var(--gp-modal-w));
+  height: min(90dvh, 860px);
+  max-height: min(90dvh, 860px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--gp-line);
+}
+
+.gp-pm-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px var(--gp-modal-x) 12px;
+  border-bottom: 1px solid var(--gp-line);
+  background: var(--gp-surface);
+}
+.gp-pm-head-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gp-pm-sub {
+  align-items: center;
+}
+.gp-pm-openpill {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--gp-run-bg);
+  color: var(--gp-run-ink);
+}
+
+.gp-pm-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--gp-surface);
+}
+.gp-pm-notfound {
+  padding: 24px var(--gp-modal-x);
+}
+
+.gp-pm-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+  overflow: hidden;
+}
+
+.gp-pm-left {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--gp-surface);
+  border-right: 1px solid var(--gp-line);
+}
+.gp-pm-tabs {
+  flex: none;
+  padding: 6px var(--gp-modal-x) 0;
+  border-bottom: 1px solid var(--gp-line-soft);
+  background: var(--gp-surface);
+}
+.gp-pm-left-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px var(--gp-modal-x) 24px;
+}
+
+.gp-pm-right {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--gp-canvas);
+  padding: 14px 16px 24px;
+}
+.gp-pm-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gp-pm-card {
+  background: var(--gp-surface);
+  border: 1px solid var(--gp-line-soft);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gp-pm-tnum {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.gp-pm-budget-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.gp-pm-manage-btn {
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+}
+.gp-pm-team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gp-pm-member-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--gp-line-soft);
+  background: var(--gp-canvas);
+  font-size: 12px;
+  line-height: 16px;
+}
+.gp-pm-member-name {
+  font-weight: 500;
+  color: var(--gp-text);
+}
+.gp-pm-member-role {
+  color: var(--gp-muted);
+  font-size: 11px;
+}
+
+/* Slide-Over Details Sheet (Option B, ~60% of modal body) */
+.gp-details-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(17, 24, 39, 0.16);
+  animation: gp-scrim-in 160ms ease-out;
+}
+.gp-details-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  width: min(60%, 740px);
+  min-width: 460px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--gp-surface);
+  border-left: 1px solid var(--gp-line);
+  box-shadow: -8px 0 28px -6px rgba(15, 23, 42, 0.14);
+  animation: gp-sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gp-ds-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 20px;
+  background: var(--gp-canvas);
+  border-bottom: 1px solid var(--gp-line);
+}
+.gp-ds-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-ds-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--gp-text);
+  overflow-wrap: anywhere;
+}
+.gp-ds-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 24px;
+}
+
+@keyframes gp-scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes gp-sheet-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gp-details-scrim, .gp-details-sheet { animation: none; }
+}
+
+@media (max-width: 1023px) {
+  .gp-project-modal.fui-DialogSurface {
+    width: min(98vw, 100vw);
+    height: min(94dvh, 94dvh);
+    max-height: 94dvh;
+  }
+  .gp-pm-split {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: auto;
+  }
+  .gp-pm-left {
+    border-right: 0;
+    border-bottom: 1px solid var(--gp-line);
+    overflow: visible;
+  }
+  .gp-pm-left-scroll, .gp-pm-right {
+    overflow: visible;
+  }
+  .gp-details-sheet {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+
+
 
