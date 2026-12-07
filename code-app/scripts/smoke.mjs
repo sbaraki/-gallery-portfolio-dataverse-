@@ -69,6 +69,18 @@ async function main() {
     await editDatesBtn.click();
     await shot(page, "admin-roadmap-1440");
 
+    // 1a. Export PDF dialog opens and downloads a valid Tabloid Landscape PDF snapshot.
+    await page.getByRole("button", { name: "Export PDF" }).click();
+    const pdfDlg = page.getByRole("dialog", { name: "Export roadmap PDF" });
+    await pdfDlg.waitFor({ state: "visible", timeout: 10000 });
+    check(await pdfDlg.getByText(/11×17 Tabloid Landscape/).isVisible(), "Export PDF dialog shows 11x17 Tabloid Landscape summary");
+    const [dl] = await Promise.all([
+      page.waitForEvent("download", { timeout: 15000 }),
+      pdfDlg.getByRole("button", { name: "Export PDF" }).click()
+    ]);
+    check(dl.suggestedFilename().endsWith(".pdf"), `Export PDF downloads a .pdf file (${dl.suggestedFilename()})`);
+    await pdfDlg.waitFor({ state: "hidden", timeout: 10000 });
+
     // 1b. Clicking a project opens the 440px Frameless Action Drawer beside the live Roadmap.
     const projRow408 = page.locator(".gp-row-project", { hasText: "408 special exhibition" });
     await projRow408.locator(".gp-namebtn").click();

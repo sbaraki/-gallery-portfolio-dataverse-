@@ -3,7 +3,7 @@ import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, Options16Regular
+  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, DocumentPdf16Regular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -17,6 +17,7 @@ import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
+import { ExportPdfDialog } from "./ExportPdfDialog.tsx";
 import { scrollBehavior } from "./keys.ts";
 import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
@@ -50,6 +51,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
   const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
   const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
+  const [exportOpen, setExportOpen] = useState(false);
   // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
   const changeSort = useCallback((s: SortOrder) => { setSortOrder(s); rememberSort(s); }, []);
@@ -326,6 +328,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 </details>
               </PopoverSurface>
             </Popover>
+            {compact
+              ? <Tooltip content="Export PDF" relationship="label"><Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} /></Tooltip>
+              : <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} disabled={model.shown === 0} onClick={() => setExportOpen(true)}>Export PDF</Button>}
           </div>
           {canEdit && (
             <div className="gp-toolgroup" role="group" aria-label="Actions">
@@ -376,6 +381,22 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>
+      {exportOpen && (
+        <ExportPdfDialog
+          data={data}
+          today={today}
+          filter={filter}
+          sort={sortOrder}
+          sortLabel={SORT_LABEL[sortOrder]}
+          collapsed={collapsed}
+          expanded={expanded}
+          me={ctx.me}
+          defaultShowKeyDates={showKeyDates}
+          onClose={() => setExportOpen(false)}
+          onExported={(fileName, pages) => ctx.toast(`Exported ${fileName} (${pages} ${pages === 1 ? "page" : "pages"}).`, "success")}
+          onError={(msg) => ctx.toast(msg, "error")}
+        />
+      )}
     </div>
   );
 }

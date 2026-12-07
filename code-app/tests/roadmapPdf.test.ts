@@ -1,0 +1,111 @@
+/* Roadmap PDF export tests: Tabloid Landscape layout, pagination & orphan prevention, detail modes,
+ * custom date windows, WinAnsi text sanitization, filename generation, and valid PDF bytes. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PDFDocument } from "pdf-lib";
+import {
+  TABLOID_H, TABLOID_W, buildRoadmapPdf, describeRoadmapFilter, pdfText, planRoadmapPdf, roadmapPdfFileName
+} from "../src/domain/roadmapPdf.ts";
+import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
+
+const TODAY = "2026-11-18";
+const data = normalizePortfolio(JSON.parse(readFileSync(new URL("../src/data/sample-portfolio.json", import.meta.url), "utf8")));
+
+test("pdfText: sanitizes non-WinAnsi glyphs while preserving standard punctuation", () => {
+  assert.equal(pdfText("Gallery A \u00B7 Q1 \u2013 Q4"), "Gallery A \u00B7 Q1 \u2013 Q4");
+  assert.equal(pdfText("Phase 1 \u2192 Phase 2 \u2264 5"), "Phase 1 -> Phase 2 <= 5");
+  assert.equal(pdfText("Launch \u{1F389} Ready"), "Launch  Ready");
+  assert.equal(pdfText("Line 1\nLine 2"), "Line 1 Line 2");
+  assert.equal(pdfText(undefined), "");
+});
+
+test("roadmapPdfFileName and describeRoadmapFilter reflect active scope", () => {
+  assert.equal(roadmapPdfFileName(data, {}, TODAY), `exhibitions-roadmap-${TODAY}.pdf`);
+  const site = data.locations[0];
+  assert.ok(roadmapPdfFileName(data, { site: site.id }, TODAY).endsWith(`-${TODAY}.pdf`));
+  assert.ok(roadmapPdfFileName(data, { site: site.id }, TODAY).includes("exhibitions-roadmap-"));
+  assert.equal(describeRoadmapFilter(data, {}), undefined);
+  assert.equal(describeRoadmapFilter(data, { site: site.id, attention: true }), `${site.name} \u00B7 Needs attention`);
+});
+
+test("buildRoadmapPdf: summary snapshot produces valid 11x17 Tabloid Landscape PDF", async () => {
+  const { bytes, plan, fileName } = await buildRoadmapPdf(
+    data,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "summary", showKeyDates: true, showLegend: true }
+  );
+  assert.equal(fileName, `exhibitions-roadmap-${TODAY}.pdf`);
+  assert.ok(plan.projectCount > 0, "includes seeded projects");
+  assert.ok(plan.pages.length >= 1, "at least one page");
+  assert.equal(plan.pages[plan.pages.length - 1].includeLegend, true, "legend placed on final page");
+
+  // Validate PDF structure via pdf-lib round-trip.
+  const loaded = await PDFDocument.load(bytes);
+  assert.equal(loaded.getPageCount(), plan.pages.length);
+  const first = loaded.getPage(0);
+  assert.equal(first.getWidth(), TABLOID_W);
+  assert.equal(first.getHeight(), TABLOID_H);
+});
+
+test("buildRoadmapPdf: expanded mode includes phases, runs, and paginates cleanly across multiple pages", async () => {
+  const { bytes, plan } = await buildRoadmapPdf(
+    data,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "expanded", showKeyDates: true, showLegend: true }
+  );
+  const hasPhase = plan.model.rows.some((r) => r.kind === "phase");
+  const hasRun = plan.model.rows.some((r) => r.kind === "run");
+  assert.ok(hasPhase, "expanded mode includes phase rows");
+  assert.ok(hasRun, "expanded mode includes public run rows");
+  assert.ok(plan.pages.length >= 2, `expanded seeded portfolio spans multiple pages (got ${plan.pages.length})`);
+
+  // Orphan prevention: no page may end with a lone location header row.
+  for (const p of plan.pages) {
+    if (p.rows.length > 0) {
+      assert.notEqual(p.rows[p.rows.length - 1].kind, "location", `page ${p.index + 1} must not end with an orphan site row`);
+    }
+  }
+
+  const loaded = await PDFDocument.load(bytes);
+  assert.equal(loaded.getPageCount(), plan.pages.length);
+});
+
+test("planRoadmapPdf: custom date range overrides auto-fitted scale", () => {
+  const plan = planRoadmapPdf(
+    data,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "summary", start: "2026-04-01", end: "2027-03-31", showKeyDates: false, showLegend: false }
+  );
+  assert.equal(plan.scale.start, "2026-04-01");
+  assert.equal(plan.scale.end, "2027-03-31");
+  assert.equal(plan.keyDates.length, 0, "hides key dates when showKeyDates is false");
+  assert.equal(plan.pages.every((p) => !p.includeLegend), true, "omits legend when showLegend is false");
+});
+
+test("buildRoadmapPdf: empty portfolio renders a valid 1-page PDF with empty state", async () => {
+  const empty: Portfolio = normalizePortfolio({});
+  const { bytes, plan } = await buildRoadmapPdf(
+    empty,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "summary", showKeyDates: false, showLegend: true }
+  );
+  assert.equal(plan.projectCount, 0);
+  assert.equal(plan.pages.length, 1);
+  const loaded = await PDFDocument.load(bytes);
+  assert.equal(loaded.getPageCount(), 1);
+});
+
+test("buildRoadmapPdf: handles unicode/emoji characters in project names without throwing", async () => {
+  const mutated: Portfolio = {
+    ...data,
+    projects: data.projects.map((p, i) => i === 0 ? { ...p, name: `${p.name} \u2192 \u{1F3A8} Special` } : p)
+  };
+  const { bytes } = await buildRoadmapPdf(
+    mutated,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "summary", showKeyDates: false, showLegend: false }
+  );
+  const loaded = await PDFDocument.load(bytes);
+  assert.ok(loaded.getPageCount() >= 1);
+});
