@@ -102,8 +102,8 @@ export function ExportPdfDialog({
               <Field label="Detail">
                 <RadioGroup value={detail} onChange={(_, d) => setDetail(d.value as PdfDetail)}>
                   <Radio value="current" label="Match current view" />
-                  <Radio value="summary" label="Summary only (10,000 ft overview)" />
-                  <Radio value="expanded" label="All phases expanded" />
+                  <Radio value="summary" label="Collapsed" />
+                  <Radio value="expanded" label="Expanded" />
                 </RadioGroup>
               </Field>
 
