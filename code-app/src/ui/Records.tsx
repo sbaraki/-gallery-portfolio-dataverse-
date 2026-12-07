@@ -276,7 +276,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     // 1a) Project top-level tabs inside the Project Sidebar
     const crumb = fromMyWork && onReturnMyWork ? (
       <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
-        <ArrowLeft16Regular aria-hidden="true" /> My Work
+        <ArrowLeft16Regular aria-hidden="true" /> Assignments
       </button>
     ) : undefined;
 
@@ -366,7 +366,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       {fromMyWork && onReturnMyWork && (
         <>
           <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
-            <ArrowLeft16Regular aria-hidden="true" /> My Work
+            <ArrowLeft16Regular aria-hidden="true" /> Assignments
           </button>
           <span className="gp-crumb-sep" aria-hidden="true">·</span>
         </>
