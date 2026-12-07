@@ -2,7 +2,7 @@
  *  - Unified Stage (Phase + closing Gate via GatePanel)
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
-import { Button, MessageBar, MessageBarBody } from "@fluentui/react-components";
+import { Button } from "@fluentui/react-components";
 import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
@@ -11,7 +11,7 @@ import {
 } from "../domain/choices.ts";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { isOpenRaid, isOverdueRaid, isRaidAlert, removeRaid, saveRaid } from "../domain/project.ts";
-import { summarizeProjects, galleryCollisions } from "../domain/roadmap.ts";
+import { summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
 import { type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio } from "../domain/types.ts";
@@ -172,22 +172,9 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
     .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
   const finished = all.filter(isFinished);
   const projects = showFinished ? all : all.filter((x) => !isFinished(x));
-  const conflicts = galleryCollisions(programmes).get(g.id) ?? [];
 
   return (
     <div className={"gp-details" + (canEdit ? " has-foot" : "")}>
-      {conflicts.length > 0 && (
-        <MessageBar intent="warning" layout="multiline">
-          <MessageBarBody>
-            <b>Gallery conflict</b>
-            {conflicts.map((c) => (
-              <div key={`${c.a.id}:${c.b.id}`}>
-                {c.a.name} &amp; {c.b.name} overlap {fmtRange(c.start, c.end)} ({c.days}d).
-              </div>
-            ))}
-          </MessageBarBody>
-        </MessageBar>
-      )}
       <section className="gp-sec">
         <h3>Projects</h3>
         <ul className="gp-projlist">

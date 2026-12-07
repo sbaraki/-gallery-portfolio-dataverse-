@@ -14,10 +14,9 @@ import {
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
-  gateName, indexPortfolio, openGateConditions, planProject, scheduleVariance,
+  gateName, openGateConditions, scheduleVariance,
   type Programme
 } from "../domain/stageGate.ts";
-import { galleryCollisions } from "../domain/roadmap.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Project, RaidItem } from "../domain/types.ts";
 import { FindBox, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
@@ -197,33 +196,13 @@ export function ProjectBody({ ctx, project, programme, tab, item, editingProject
 function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending }: {
   ctx: Ctx; project: Project; programme: Programme; view: ProjectView; onOpenSpending?(): void;
 }) {
-  const { data, today } = ctx;
   const openConditions = openGateConditions(programme);
   const sv = scheduleVariance(programme);
-  const roomConflicts = useMemo(() => {
-    const gid = project.galleryId;
-    if (!gid) return [];
-    const ix = indexPortfolio(data);
-    const siblings = data.projects
-      .filter((p) => p.galleryId === gid)
-      .map((p) => (p.id === project.id ? programme : planProject(p, ix, today)));
-    return (galleryCollisions(siblings).get(gid) ?? [])
-      .filter((c) => c.a.id === project.id || c.b.id === project.id);
-  }, [data, programme, today, project.galleryId, project.id]);
 
   const hasBaselineSlip = (sv.maxBaselineSlip ?? 0) > 0;
-  const hasExceptions = roomConflicts.length > 0 || view.late || openConditions.length > 0 || hasBaselineSlip;
+  const hasExceptions = view.late || openConditions.length > 0 || hasBaselineSlip;
   const alerts = hasExceptions ? (
     <div className="gp-plan-exceptions" role="status">
-      {roomConflicts.map((c) => {
-        const other = c.a.id === project.id ? c.b : c.a;
-        return (
-          <button key={`rc:${c.a.id}:${c.b.id}`} type="button" className="gp-plan-exc is-warn"
-            onClick={() => ctx.open({ type: "project", id: other.id })}>
-            Gallery conflict with {other.name} ({fmtRange(c.start, c.end)})
-          </button>
-        );
-      })}
       {view.late && (
         <span className="gp-plan-exc is-bad">
           Past end date ({fmtDay(programme.end ?? project.end, true)})

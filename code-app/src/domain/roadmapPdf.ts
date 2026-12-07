@@ -805,20 +805,13 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             }
             const gal = splitGalleryName(row.gallery.name).gallery;
             const st = projectStatusBadge(pr.status);
-            const hasConflict = !!(row.roomConflicts && row.roomConflicts.length > 0);
 
             const nameSize = clamp(7.8 * textScale, 6.4, 9.5);
             const subSize = clamp(6.6 * textScale, 5.5, 7.8);
-            const pillSize = clamp(6.3 * textScale, 5.2, 7.6);
-            const conflictW = hasConflict ? bold.widthOfTextAtSize("Conflict", pillSize) + 8 : 0;
-            const nameMaxW = COL_PROJ - 12 - (hasConflict ? conflictW + 4 : 0);
+            const nameMaxW = COL_PROJ - 12;
             const nameText = fitText(pr.name, bold, nameSize, nameMaxW);
             const textBlockOffset = clamp(rh * 0.17, 3.2, 6.2);
             if (nameText) page.drawText(nameText, { x: MARGIN_X + 7, y: cy + textBlockOffset - nameSize * 0.15, size: nameSize, font: bold, color: unconfirmed ? C.ink2 : C.ink });
-            if (hasConflict) {
-              const nw = bold.widthOfTextAtSize(nameText, nameSize);
-              drawPill(page, MARGIN_X + 10 + nw, cy + textBlockOffset + nameSize * 0.18, "Conflict", "warn", bold, conflictW, textScale);
-            }
             const galText = fitText(gal, regular, subSize, COL_PROJ - 12);
             if (galText) page.drawText(galText, { x: MARGIN_X + 7, y: cy - textBlockOffset - subSize * 0.45, size: subSize, font: regular, color: C.muted });
 

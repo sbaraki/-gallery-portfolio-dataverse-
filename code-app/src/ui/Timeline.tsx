@@ -844,17 +844,6 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                   <span className="gp-gal-line">
                     <span className="gp-gal-name">{pr.name}</span>
                     <ArrowRight12Regular className="gp-proj-arrow" aria-hidden="true" />
-                    {row.roomConflicts && row.roomConflicts.length > 0 && (
-                      <Tooltip
-                        content={row.roomConflicts.map((c) => {
-                          const other = c.a.id === pr.id ? c.b.name : c.a.name;
-                          return `Conflict with ${other} (${fmtRange(c.start, c.end)}, ${c.days}d)`;
-                        }).join(" · ")}
-                        relationship="description"
-                      >
-                        <span className="gp-pill is-warn" style={{ marginLeft: 4 }}>Conflict</span>
-                      </Tooltip>
-                    )}
                   </span>
                   <span className="gp-tlt-galsub">{galName}</span>
                 </button>
