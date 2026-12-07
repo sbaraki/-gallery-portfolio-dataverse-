@@ -465,7 +465,7 @@ function fitText(text: string, font: PDFFont, size: number, maxWidth: number): s
   return lo > 0 ? clean.slice(0, lo).trimEnd() + ell : "";
 }
 
-function drawPill(page: PDFPage, x: number, yCenter: number, label: string, tone: StatusTone, font: PDFFont, maxW: number, scale = 1): void {
+function drawPill(page: PDFPage, x: number, yCenter: number, label: string, tone: StatusTone, font: PDFFont, maxW: number, scale = 1, dashed = false): void {
   const size = clamp(6.3 * scale, 5.2, 7.6);
   const text = fitText(label, font, size, maxW - 7);
   if (!text) return;
@@ -478,9 +478,10 @@ function drawPill(page: PDFPage, x: number, yCenter: number, label: string, tone
     y: yCenter - ph / 2,
     width: pw,
     height: ph,
-    color: bg,
-    borderColor: tone === "bad" ? C.badBorder : undefined,
-    borderWidth: tone === "bad" ? 0.55 : 0
+    color: dashed ? C.surface : bg,
+    borderColor: dashed ? C.line : tone === "bad" ? C.badBorder : undefined,
+    borderWidth: dashed ? 0.6 : tone === "bad" ? 0.55 : 0,
+    borderDashArray: dashed ? [2, 1.5] : undefined
   });
   page.drawText(text, { x: x + (pw - tw) / 2, y: yCenter - size * 0.34, size, font, color: fg });
 }
@@ -765,6 +766,11 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
           if (row.kind === "project") {
             const p = row.programme;
             const pr = p.project;
+            const unconfirmed = pr.status === RecordStatus.Unconfirmed;
+            if (unconfirmed) {
+              page.drawRectangle({ x: MARGIN_X, y: rowBot, width: CONTENT_W, height: rh, color: C.canvas });
+              page.drawRectangle({ x: MARGIN_X, y: rowBot, width: 2.5, height: rh, color: C.line });
+            }
             const gal = splitGalleryName(row.gallery.name).gallery;
             const st = projectStatusBadge(pr.status);
             const hasConflict = !!(row.roomConflicts && row.roomConflicts.length > 0);
@@ -776,7 +782,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const nameMaxW = COL_PROJ - 12 - (hasConflict ? conflictW + 4 : 0);
             const nameText = fitText(pr.name, bold, nameSize, nameMaxW);
             const textBlockOffset = clamp(rh * 0.17, 3.2, 6.2);
-            if (nameText) page.drawText(nameText, { x: MARGIN_X + 7, y: cy + textBlockOffset - nameSize * 0.15, size: nameSize, font: bold, color: C.ink });
+            if (nameText) page.drawText(nameText, { x: MARGIN_X + 7, y: cy + textBlockOffset - nameSize * 0.15, size: nameSize, font: bold, color: unconfirmed ? C.ink2 : C.ink });
             if (hasConflict) {
               const nw = bold.widthOfTextAtSize(nameText, nameSize);
               drawPill(page, MARGIN_X + 10 + nw, cy + textBlockOffset + nameSize * 0.18, "Conflict", "warn", bold, conflictW, textScale);
@@ -787,11 +793,11 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const openSize = clamp(7 * textScale, 5.8, 8.2);
             if (pr.opening) {
               const openStr = pdfText(fmtPdfDay(pr.opening, multiYear));
-              page.drawText(openStr, { x: MARGIN_X + COL_PROJ + 5, y: cy - openSize * 0.34, size: openSize, font: regular, color: C.runInk });
+              page.drawText(openStr, { x: MARGIN_X + COL_PROJ + 5, y: cy - openSize * 0.34, size: openSize, font: regular, color: unconfirmed ? C.ink2 : C.runInk });
             } else {
               page.drawText("\u2014", { x: MARGIN_X + COL_PROJ + 5, y: cy - openSize * 0.34, size: openSize, font: regular, color: C.muted });
             }
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale, unconfirmed);
 
             if (!row.expanded) {
               page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
@@ -916,6 +922,7 @@ function drawProjectLane(
   textScale: number, multiYear: boolean, today: ISODay, regular: PDFFont, bold: PDFFont
 ): void {
   const pr = p.project;
+  const unconfirmed = pr.status === RecordStatus.Unconfirmed;
   const permanent = pr.type === ProjectType.Permanent;
   const rowTop = rowBot + rh;
   const laneY = rowBot + rh * 0.38;
@@ -939,13 +946,14 @@ function drawProjectLane(
       page.drawRectangle({ x: x1, y: by, width: w, height: segH, color: C.surface, borderColor: solid, borderWidth: 0.6 });
       drawHatch(page, x1, by, w, segH, solid, 4, 0.6, 0.4);
     } else if (done) {
-      page.drawRectangle({ x: x1, y: by, width: w, height: segH, color: pale });
+      page.drawRectangle({ x: x1, y: by, width: w, height: segH, color: pale, opacity: unconfirmed ? 0.65 : 1 });
     } else {
       page.drawRectangle({
         x: x1, y: by, width: w, height: segH,
-        color: solid,
-        borderColor: late ? C.bad : ring,
-        borderWidth: late ? 1.1 : ring ? 0.6 : 0
+        color: unconfirmed ? pale : solid,
+        borderColor: late ? C.bad : unconfirmed ? solid : ring,
+        borderWidth: late ? 1.1 : unconfirmed ? 0.7 : ring ? 0.6 : 0,
+        borderDashArray: unconfirmed ? [2.5, 1.5] : undefined
       });
     }
 
@@ -965,7 +973,13 @@ function drawProjectLane(
     const rx2 = chartX0 + scale.x(runEndDay);
     const rw = Math.max(3, rx2 - rx1);
     const by = laneY - segH / 2;
-    page.drawRectangle({ x: rx1, y: by, width: rw, height: segH, color: C.runVeil, borderColor: C.run, borderWidth: 0.5 });
+    page.drawRectangle({
+      x: rx1, y: by, width: rw, height: segH,
+      color: C.runVeil,
+      borderColor: C.run,
+      borderWidth: unconfirmed ? 0.8 : 0.5,
+      borderDashArray: unconfirmed ? [3, 2] : undefined
+    });
 
     const gap = openingGap(p);
     let textStart = rx1 + diaR + 4;

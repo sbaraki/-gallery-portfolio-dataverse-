@@ -1,6 +1,6 @@
 /** Choice values from schema/model.json. The integers are the contract; labels may change. */
 
-export const RecordStatus = { NotStarted: 100000000, InProgress: 100000001, AtRisk: 100000002, Complete: 100000003, Upcoming: 100000004 } as const;
+export const RecordStatus = { NotStarted: 100000000, InProgress: 100000001, AtRisk: 100000002, Complete: 100000003, Unconfirmed: 100000004 } as const;
 export const GateStatus = { Upcoming: 100000000, InReview: 100000001, Passed: 100000002, Failed: 100000003 } as const;
 export const GateDecisionValue = { Approved: 100000000, Conditional: 100000001, Hold: 100000002, Recycle: 100000003 } as const;
 /** A gate requirement's status (muse_criterionstatus). Submitted is legacy (the old submit step) and reads as Open. */
@@ -37,7 +37,7 @@ export const KEY_DATE_TYPE_LABEL: Record<number, string> = {
 export const keyDateKind = (type: number | undefined): number | undefined => type === KeyDateType.Closure ? KeyDateType.Holiday : type;
 export const RECORD_STATUS_LABEL: Record<number, string> = {
   [RecordStatus.NotStarted]: "Not started", [RecordStatus.InProgress]: "In progress", [RecordStatus.AtRisk]: "At risk",
-  [RecordStatus.Complete]: "Complete", [RecordStatus.Upcoming]: "Upcoming"
+  [RecordStatus.Complete]: "Complete", [RecordStatus.Unconfirmed]: "Unconfirmed"
 };
 export const GATE_STATUS_LABEL: Record<number, string> = {
   [GateStatus.Upcoming]: "Upcoming", [GateStatus.InReview]: "In review", [GateStatus.Passed]: "Passed", [GateStatus.Failed]: "Failed"

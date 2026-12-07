@@ -2490,6 +2490,33 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 .gp-pill.is-run { background: color-mix(in srgb, var(--gp-run) 14%, transparent); color: var(--gp-run-strong); font-weight: 600; }
 
+/* Unconfirmed project rows: subtle canvas tint, dashed status pill, and tentative dashed bars so they read as an unconfirmed roadmap rather than a confirmed schedule. */
+.gp-row.is-unconfirmed { background: color-mix(in srgb, var(--gp-subtle) 42%, transparent); }
+.gp-row-project.is-unconfirmed > .gp-cell {
+  background: color-mix(in srgb, var(--gp-subtle) 45%, var(--gp-surface));
+  box-shadow: inset 3px 0 0 var(--gp-line), 2px 0 6px -2px rgba(15, 23, 42, 0.05);
+}
+.gp-row-project.is-unconfirmed .gp-gal-name { color: var(--gp-text2); }
+.gp-row-project.is-unconfirmed .gp-tlt-open .gp-tlt-cellbtn.is-run { color: var(--gp-text2); font-weight: 500; }
+.gp-row-project.is-unconfirmed .gp-tlt-gate .gp-pill.is-neutral {
+  border: 1px dashed var(--gp-line);
+  background: var(--gp-surface);
+  color: var(--gp-text2);
+  padding-inline: 5px;
+}
+.gp-row.is-unconfirmed :is(.gp-seg:not(.gp-seg-run), .gp-phasebar) {
+  opacity: 0.58;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph) 75%, transparent);
+}
+.gp-row.is-unconfirmed .gp-lane .gp-seg.gp-seg-run,
+.gp-row-run.is-unconfirmed .gp-run {
+  background: color-mix(in srgb, var(--gp-run) 11%, var(--gp-surface));
+  color: var(--gp-run-strong);
+  border: 1.5px dashed color-mix(in srgb, var(--gp-run) 72%, transparent);
+  box-shadow: none;
+}
+.gp-row.is-unconfirmed .gp-mile { opacity: 0.78; }
+
 /* Container-query auto-collapse when Action Drawer opens on 1280px laptops */
 @container (max-width: 960px) {
   .gp-tl, .gp-outline-grip { --gp-outline: 420px; }

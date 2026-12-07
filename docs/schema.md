@@ -343,7 +343,7 @@ column and any data in it; the next release then removes it from PROD.
 
 | Choice | Values |
 |---|---|
-| muse_recordstatus | Not started (100000000) · In progress (100000001) · At risk (100000002) · Complete (100000003) · Upcoming (100000004) |
+| muse_recordstatus | Not started (100000000) · In progress (100000001) · At risk (100000002) · Complete (100000003) · Unconfirmed (100000004) |
 | muse_gatestatus | Upcoming · In review · Passed · Failed |
 | muse_gatedecision | Approved · Conditional go · Hold · Recycle |
 | muse_raidtype | Risk · Action · Issue · Decision |

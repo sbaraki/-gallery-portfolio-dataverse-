@@ -496,7 +496,7 @@ test("status badges: never auto-calculate At risk from opening risk or phase sli
   assert.deepEqual(projectStatusBadge(RecordStatus.InProgress), { label: "In progress", tone: "info" });
   assert.deepEqual(projectStatusBadge(RecordStatus.AtRisk), { label: "At risk", tone: "bad" });
   assert.deepEqual(projectStatusBadge(RecordStatus.Complete), { label: "Complete", tone: "ok" });
-  assert.deepEqual(projectStatusBadge(RecordStatus.Upcoming), { label: "Upcoming", tone: "neutral" });
+  assert.deepEqual(projectStatusBadge(RecordStatus.Unconfirmed), { label: "Unconfirmed", tone: "neutral" });
 
   // A project whose last gate lands on opening day has opening.atRisk = true,
   // yet its status badge remains strictly what an admin set on the project.

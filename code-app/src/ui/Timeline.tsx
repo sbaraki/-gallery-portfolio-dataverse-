@@ -628,8 +628,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const lastEnd = ends[ends.length - 1];
       const lastForecastEnd = forecastEnds[forecastEnds.length - 1];
       const hue = PHASE_HUE[row.phaseType] ?? "gp-hue-other";
+      const unconfirmed = row.programme.project.status === RecordStatus.Unconfirmed;
       return (
-        <div className="gp-row gp-row-phasegroup" style={style} {...aria}>
+        <div className={"gp-row gp-row-phasegroup" + (unconfirmed ? " is-unconfirmed" : "")} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
               <div className="gp-namelabel gp-indent">
@@ -661,8 +662,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const sel = (selection?.type === "phase" && selection.id === pl.phase.id) || (selection?.type === "gate" && selection.id === pl.gate?.id);
       const prevPlan = prev?.kind === "phase" ? prev.plan : undefined;
       const st = phaseStatusBadge(pl);
+      const unconfirmed = row.programme.project.status === RecordStatus.Unconfirmed;
       return (
-        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "") + (of ? " is-sub" : "")} style={style} {...aria}>
+        <div className={"gp-row gp-row-phase" + (sel ? " is-selected" : "") + (pl.locked ? " is-locked" : "") + (of ? " is-sub" : "") + (unconfirmed ? " is-unconfirmed" : "")} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
               <div className={"gp-namelabel gp-indent" + (of ? " is-sub" : "")} title={of ? `Part of ${of}` : undefined}>
@@ -719,8 +721,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
         ? { ready: liveRunPreview.ready, days: liveRunPreview.openingSlipDays, preview: true }
         : { ...openingGap(row.programme), preview: false };
       const gx2 = gap.days > 0 ? Math.min(scale.x(gap.ready!) + dl, x2) : 0;
+      const unconfirmed = project.status === RecordStatus.Unconfirmed;
       return (
-        <div className="gp-row gp-row-run" style={style} {...aria}>
+        <div className={"gp-row gp-row-run" + (unconfirmed ? " is-unconfirmed" : "")} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
               <span className="gp-indent gp-run-label">Public run</span>
@@ -785,8 +788,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const project = row.programme.project;
       const dragId = "run:" + project.id;
       const x = scale.x(project.opening!) + shift(dragId).dl;
+      const unconfirmed = project.status === RecordStatus.Unconfirmed;
       return (
-        <div className="gp-row gp-row-run" style={style} {...aria}>
+        <div className={"gp-row gp-row-run" + (unconfirmed ? " is-unconfirmed" : "")} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
               <span className="gp-indent gp-run-label">Opening</span>
@@ -826,8 +830,9 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const galCls = row.sharedGallery ? ` is-gal-group-${row.sharedGallery}` : "";
       const st = projectStatusBadge(pr.status);
       const galName = splitGalleryName(row.gallery.name).gallery;
+      const unconfirmed = pr.status === RecordStatus.Unconfirmed;
       return (
-        <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + galCls} style={style} {...aria}>
+        <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + (unconfirmed ? " is-unconfirmed" : "") + galCls} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
               <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}

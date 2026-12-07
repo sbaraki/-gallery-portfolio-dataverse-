@@ -342,7 +342,7 @@ export function projectStatusBadge(status: number | undefined): { label: string;
   if (status === RecordStatus.Complete) return { label: "Complete", tone: "ok" };
   if (status === RecordStatus.AtRisk) return { label: "At risk", tone: "bad" };
   if (status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
-  if (status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
+  if (status === RecordStatus.Unconfirmed) return { label: "Unconfirmed", tone: "neutral" };
   return { label: RECORD_STATUS_LABEL[status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
 }
 
@@ -354,7 +354,7 @@ export function phaseStatusBadge(pl: PhasePlan): { label: string; tone: StatusTo
   if (pl.assessment?.state === "failed") return { label: "Failed", tone: "bad" };
   if (pl.phase.status === RecordStatus.AtRisk) return { label: "At risk", tone: "bad" };
   if (pl.phase.status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
-  if (pl.phase.status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
+  if (pl.phase.status === RecordStatus.Unconfirmed) return { label: "Unconfirmed", tone: "neutral" };
   return { label: RECORD_STATUS_LABEL[pl.phase.status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
 }
 
@@ -366,7 +366,7 @@ export function phaseGroupStatusBadge(plans: PhasePlan[]): { label: string; tone
   if (plans.some((pl) => pl.phase.status === RecordStatus.AtRisk)) return { label: "At risk", tone: "bad" };
   if (plans.some((pl) => pl.phase.status === RecordStatus.InProgress || pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "In progress", tone: "info" };
   if (plans.every((pl) => pl.locked)) return { label: "Locked", tone: "neutral" };
-  if (plans.some((pl) => pl.phase.status === RecordStatus.Upcoming)) return { label: "Upcoming", tone: "neutral" };
+  if (plans.some((pl) => pl.phase.status === RecordStatus.Unconfirmed)) return { label: "Unconfirmed", tone: "neutral" };
   return { label: "Not started", tone: "neutral" };
 }
 
