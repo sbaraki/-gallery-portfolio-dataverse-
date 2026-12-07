@@ -723,7 +723,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
         if (row.kind === "location") {
           page.drawRectangle({ x: MARGIN_X, y: rowBot, width: CONTENT_W, height: rh, color: C.band });
           const locSize = clamp(8 * textScale, 6.6, 9.6);
-          const locText = fitText(`${row.location.name} (${row.projects})`, bold, locSize, OUTLINE_W - 14);
+          const locText = fitText(row.location.name, bold, locSize, OUTLINE_W - 14);
           if (locText) page.drawText(locText, { x: MARGIN_X + 7, y: cy - locSize * 0.34, size: locSize, font: bold, color: C.ink });
         } else {
           page.drawLine({ start: { x: MARGIN_X, y: rowBot }, end: { x: MARGIN_X + CONTENT_W, y: rowBot }, color: C.lineSoft, thickness: 0.45 });
@@ -788,8 +788,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const pl = row.plan;
             const st = phaseStatusBadge(pl);
             const sz = clamp(7.2 * textScale, 5.8, 8.4);
-            const prefix = pl.locked ? "[L] " : "";
-            const lbl = fitText(prefix + pl.phase.name, regular, sz, COL_PROJ - 22);
+            const lbl = fitText(pl.phase.name, regular, sz, COL_PROJ - 22);
             if (lbl) page.drawText(lbl, { x: MARGIN_X + 16, y: cy - sz * 0.34, size: sz, font: regular, color: pl.locked ? C.muted : C.ink });
             if (pl.forecastEnd) {
               page.drawText(pdfText(fmtDay(pl.forecastEnd, true)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.92, font: regular, color: C.muted });
