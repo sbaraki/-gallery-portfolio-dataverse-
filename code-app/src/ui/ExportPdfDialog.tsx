@@ -36,15 +36,14 @@ export function ExportPdfDialog({
   const [detail, setDetail] = useState<PdfDetail>("current");
   const [rangeMode, setRangeMode] = useState<"full" | "custom">("full");
   const [showKeyDates, setShowKeyDates] = useState(defaultShowKeyDates);
-  const [showLegend, setShowLegend] = useState(true);
   const [busy, setBusy] = useState(false);
 
   // Baseline auto-fitted plan (used to seed custom start/end dates when the user switches to Custom).
   const autoPlan = useMemo(() => planRoadmapPdf(
     data,
     { today, filter, sort, collapsed, expanded, me },
-    { detail, showKeyDates, showLegend, sortLabel }
-  ), [data, today, filter, sort, collapsed, expanded, me, detail, showKeyDates, showLegend, sortLabel]);
+    { detail, showKeyDates, sortLabel }
+  ), [data, today, filter, sort, collapsed, expanded, me, detail, showKeyDates, sortLabel]);
 
   const [customStart, setCustomStart] = useState<string>(() => autoPlan.scale.start);
   const [customEnd, setCustomEnd] = useState<string>(() => autoPlan.scale.end);
@@ -56,9 +55,9 @@ export function ExportPdfDialog({
     return planRoadmapPdf(
       data,
       { today, filter, sort, collapsed, expanded, me },
-      { detail, start: customStart, end: customEnd, showKeyDates, showLegend, sortLabel }
+      { detail, start: customStart, end: customEnd, showKeyDates, sortLabel }
     );
-  }, [autoPlan, rangeMode, rangeValid, data, today, filter, sort, collapsed, expanded, me, detail, customStart, customEnd, showKeyDates, showLegend, sortLabel]);
+  }, [autoPlan, rangeMode, rangeValid, data, today, filter, sort, collapsed, expanded, me, detail, customStart, customEnd, showKeyDates, sortLabel]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -136,10 +135,6 @@ export function ExportPdfDialog({
                 <label className="gp-viewpop-row">
                   <span>Include key dates</span>
                   <Switch checked={showKeyDates} onChange={(_, d) => setShowKeyDates(d.checked)} aria-label="Include key dates" />
-                </label>
-                <label className="gp-viewpop-row">
-                  <span>Include legend</span>
-                  <Switch checked={showLegend} onChange={(_, d) => setShowLegend(d.checked)} aria-label="Include legend" />
                 </label>
               </div>
             </DialogContent>

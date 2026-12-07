@@ -33,13 +33,12 @@ test("buildRoadmapPdf: summary snapshot scales up to fill 11x17 Tabloid Landscap
   const { bytes, plan, fileName } = await buildRoadmapPdf(
     data,
     { today: TODAY, filter: {}, sort: "opening" },
-    { detail: "summary", showKeyDates: true, showLegend: true }
+    { detail: "summary", showKeyDates: true }
   );
   assert.equal(fileName, `exhibitions-roadmap-${TODAY}.pdf`);
   assert.ok(plan.projectCount > 0, "includes seeded projects");
   assert.equal(plan.pages.length, 1, "summary fits on a single 11x17 page");
   assert.ok(plan.rowScale > 1, `summary rows scale up to fill the page (got ${plan.rowScale.toFixed(2)})`);
-  assert.equal(plan.pages[0].includeLegend, true, "legend placed on final page");
 
   const loaded = await PDFDocument.load(bytes);
   assert.equal(loaded.getPageCount(), 1);
@@ -52,7 +51,7 @@ test("buildRoadmapPdf: expanded seeded portfolio auto-fits onto a single 11x17 p
   const { bytes, plan } = await buildRoadmapPdf(
     data,
     { today: TODAY, filter: {}, sort: "opening" },
-    { detail: "expanded", showKeyDates: true, showLegend: true }
+    { detail: "expanded", showKeyDates: true }
   );
   const hasPhase = plan.model.rows.some((r) => r.kind === "phase");
   const hasRun = plan.model.rows.some((r) => r.kind === "run");
@@ -79,7 +78,7 @@ test("buildRoadmapPdf: very large portfolio paginates cleanly without orphan sit
   const { bytes, plan } = await buildRoadmapPdf(
     large,
     { today: TODAY, filter: {}, sort: "opening" },
-    { detail: "expanded", showKeyDates: false, showLegend: true }
+    { detail: "expanded", showKeyDates: false }
   );
   assert.ok(plan.pages.length >= 2, `very large portfolio paginates across multiple pages (got ${plan.pages.length})`);
   for (const p of plan.pages) {
@@ -95,12 +94,11 @@ test("planRoadmapPdf: custom date range overrides auto-fitted scale", () => {
   const plan = planRoadmapPdf(
     data,
     { today: TODAY, filter: {}, sort: "opening" },
-    { detail: "summary", start: "2026-04-01", end: "2027-03-31", showKeyDates: false, showLegend: false }
+    { detail: "summary", start: "2026-04-01", end: "2027-03-31", showKeyDates: false }
   );
   assert.equal(plan.scale.start, "2026-04-01");
   assert.equal(plan.scale.end, "2027-03-31");
   assert.equal(plan.keyDates.length, 0, "hides key dates when showKeyDates is false");
-  assert.equal(plan.pages.every((p) => !p.includeLegend), true, "omits legend when showLegend is false");
 });
 
 test("buildRoadmapPdf: empty portfolio renders a valid 1-page PDF with empty state", async () => {
@@ -108,7 +106,7 @@ test("buildRoadmapPdf: empty portfolio renders a valid 1-page PDF with empty sta
   const { bytes, plan } = await buildRoadmapPdf(
     empty,
     { today: TODAY, filter: {}, sort: "opening" },
-    { detail: "summary", showKeyDates: false, showLegend: true }
+    { detail: "summary", showKeyDates: false }
   );
   assert.equal(plan.projectCount, 0);
   assert.equal(plan.pages.length, 1);
@@ -124,7 +122,7 @@ test("buildRoadmapPdf: handles unicode/emoji characters in project names without
   const { bytes } = await buildRoadmapPdf(
     mutated,
     { today: TODAY, filter: {}, sort: "opening" },
-    { detail: "summary", showKeyDates: false, showLegend: false }
+    { detail: "summary", showKeyDates: false }
   );
   const loaded = await PDFDocument.load(bytes);
   assert.ok(loaded.getPageCount() >= 1);

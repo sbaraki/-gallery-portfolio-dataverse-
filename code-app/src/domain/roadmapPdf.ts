@@ -30,8 +30,6 @@ const CONTENT_W = TABLOID_W - MARGIN_X * 2; // 1176 pt
 
 const HEADER_H = 38;
 const FOOTER_H = 14;
-const LEGEND_H = 32;
-const KEY_DATES_LANE_H = 26;
 
 const OUTLINE_W = 244;
 const COL_PROJ = 142;
@@ -153,14 +151,12 @@ export interface RoadmapPdfOptions {
   start?: ISODay;
   end?: ISODay;
   showKeyDates: boolean;
-  showLegend: boolean;
   sortLabel?: string;
 }
 
 export interface PdfPagePlan {
   index: number;
   rows: Row[];
-  includeLegend: boolean;
   rowScale: number;
 }
 
@@ -172,14 +168,12 @@ export interface RoadmapPdfPlan {
   keyDates: KeyDateMark[];
   pages: PdfPagePlan[];
   axisHeight: number;
-  keyDatesLaneHeight: number;
   rowScale: number;
   projectCount: number;
   atRiskCount: number;
   filterSummary?: string;
   sortLabel: string;
   today: ISODay;
-  showLegend: boolean;
   showKeyDates: boolean;
 }
 
@@ -364,20 +358,18 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
   const axis = buildAxis(scale, zoom);
   const keyDates = opts.showKeyDates ? keyDateMarks(data.keyDates, scale) : [];
   const axisHeight = AXIS_PAD + axis.rows.length * AXIS_ROW_H + 3;
-  const keyDatesLaneHeight = keyDates.length > 0 ? KEY_DATES_LANE_H : 0;
 
-  const totalBodyBudget = TABLOID_H - MARGIN_TOP - MARGIN_BOTTOM - HEADER_H - axisHeight - keyDatesLaneHeight - FOOTER_H;
-  const singlePageBudget = totalBodyBudget - (opts.showLegend ? LEGEND_H + 5 : 0);
+  const bodyBudget = TABLOID_H - MARGIN_TOP - MARGIN_BOTTOM - HEADER_H - axisHeight - FOOTER_H;
 
   const naturalH = model.rows.reduce((sum, r) => sum + BASE_ROW_H[r.kind], 0);
 
   // Auto-scale rows to fit onto 1 single printout whenever possible, or expand to fill the sheet cleanly.
   let rowScale = 1;
   if (naturalH > 0) {
-    if (naturalH <= singlePageBudget) {
-      rowScale = Math.min(MAX_FILL_SCALE, singlePageBudget / naturalH);
-    } else if (singlePageBudget / naturalH >= MIN_SINGLE_PAGE_SCALE) {
-      rowScale = singlePageBudget / naturalH;
+    if (naturalH <= bodyBudget) {
+      rowScale = Math.min(MAX_FILL_SCALE, bodyBudget / naturalH);
+    } else if (bodyBudget / naturalH >= MIN_SINGLE_PAGE_SCALE) {
+      rowScale = bodyBudget / naturalH;
     } else {
       rowScale = MULTI_PAGE_SCALE;
     }
@@ -386,9 +378,9 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
   const scaledRowH = (r: Row) => BASE_ROW_H[r.kind] * rowScale;
 
   const pages: PdfPagePlan[] = [];
-  if (naturalH > 0 && naturalH * rowScale <= singlePageBudget + 0.5) {
+  if (naturalH > 0 && naturalH * rowScale <= bodyBudget + 0.5) {
     // Guaranteed single-page fit
-    pages.push({ index: 0, rows: model.rows, includeLegend: opts.showLegend, rowScale });
+    pages.push({ index: 0, rows: model.rows, rowScale });
   } else {
     let current: Row[] = [];
     let used = 0;
@@ -397,8 +389,8 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
       const h = scaledRowH(row);
       // Orphan prevention: keep a site header row with at least the row immediately after it.
       const nextH = row.kind === "location" && i + 1 < model.rows.length ? scaledRowH(model.rows[i + 1]) : 0;
-      if (current.length > 0 && used + h + nextH > totalBodyBudget) {
-        pages.push({ index: pages.length, rows: current, includeLegend: false, rowScale });
+      if (current.length > 0 && used + h + nextH > bodyBudget) {
+        pages.push({ index: pages.length, rows: current, rowScale });
         current = [];
         used = 0;
       }
@@ -406,11 +398,7 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
       used += h;
     }
     if (current.length > 0 || pages.length === 0) {
-      const legendFits = !opts.showLegend || used + LEGEND_H + 5 <= totalBodyBudget;
-      pages.push({ index: pages.length, rows: current, includeLegend: opts.showLegend && legendFits, rowScale });
-      if (opts.showLegend && !legendFits) {
-        pages.push({ index: pages.length, rows: [], includeLegend: true, rowScale });
-      }
+      pages.push({ index: pages.length, rows: current, rowScale });
     }
   }
 
@@ -425,14 +413,12 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
     keyDates,
     pages,
     axisHeight,
-    keyDatesLaneHeight,
     rowScale,
     projectCount: model.shown,
     atRiskCount,
     filterSummary: describeRoadmapFilter(data, input.filter),
     sortLabel: opts.sortLabel ?? SORT_LABELS[input.sort ?? "opening"],
     today: input.today,
-    showLegend: opts.showLegend,
     showKeyDates: opts.showKeyDates
   };
 }
@@ -588,15 +574,16 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
 
     const titleText = "EXHIBITIONS ROADMAP";
     page.drawText(titleText, { x: MARGIN_X, y: topY - 17, size: 13, font: bold, color: C.ink });
-    if (plan.filterSummary) {
-      const titleW = bold.widthOfTextAtSize(titleText, 13);
-      const sub = fitText(`  \u00B7  ${plan.filterSummary}`, regular, 9.5, CONTENT_W - titleW - 220);
-      if (sub) page.drawText(sub, { x: MARGIN_X + titleW, y: topY - 16.5, size: 9.5, font: regular, color: C.ink2 });
-    }
 
     const rightMeta = pdfText(`As of ${fmtDay(plan.today)}   \u00B7   Page ${pPlan.index + 1} of ${totalPages}`);
     const rmW = regular.widthOfTextAtSize(rightMeta, 8.5);
     page.drawText(rightMeta, { x: MARGIN_X + CONTENT_W - rmW, y: topY - 16, size: 8.5, font: regular, color: C.muted });
+
+    if (plan.filterSummary) {
+      const titleW = bold.widthOfTextAtSize(titleText, 13);
+      const sub = fitText(`  \u00B7  ${plan.filterSummary}`, regular, 9.5, CONTENT_W - titleW - rmW - 20);
+      if (sub) page.drawText(sub, { x: MARGIN_X + titleW, y: topY - 16.5, size: 9.5, font: regular, color: C.ink2 });
+    }
 
     const summaryParts = [
       `${plan.projectCount} ${plan.projectCount === 1 ? "project" : "projects"}`,
@@ -604,13 +591,16 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
       `Sorted by ${plan.sortLabel}`,
       `${fmtDay(plan.scale.start)} \u2013 ${fmtDay(plan.scale.end)}`
     ];
-    page.drawText(pdfText(summaryParts.join("  \u00B7  ")), {
-      x: MARGIN_X,
-      y: topY - 30,
-      size: 8,
-      font: regular,
-      color: C.muted
-    });
+    const summaryLine = fitText(summaryParts.join("  \u00B7  "), regular, 8, CONTENT_W);
+    if (summaryLine) {
+      page.drawText(summaryLine, {
+        x: MARGIN_X,
+        y: topY - 30,
+        size: 8,
+        font: regular,
+        color: C.muted
+      });
+    }
 
     // 2. Table & Axis Header
     const headTop = topY - HEADER_H;
@@ -680,42 +670,8 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
     }
     page.pushOperators(popGraphicsState());
 
-    // 2b. Dedicated Key Dates lane (like the cubicle poster reference)
-    const kdBottom = headBottom - plan.keyDatesLaneHeight;
-    if (plan.keyDatesLaneHeight > 0) {
-      page.drawRectangle({ x: MARGIN_X, y: kdBottom, width: CONTENT_W, height: plan.keyDatesLaneHeight, color: C.surface });
-      page.drawRectangle({ x: MARGIN_X, y: kdBottom, width: CONTENT_W, height: plan.keyDatesLaneHeight, borderColor: C.line, borderWidth: 0.6 });
-      page.drawText("KEY DATES", { x: MARGIN_X + 7, y: kdBottom + plan.keyDatesLaneHeight / 2 - 2.2, size: 6.5, font: bold, color: C.muted });
-
-      page.pushOperators(pushGraphicsState(), rectangle(chartX0, kdBottom, CHART_W, plan.keyDatesLaneHeight), clip(), endPath());
-      let usedRight = -Infinity;
-      for (const kd of plan.keyDates) {
-        const { band, head } = drawKeyDateColors(kd.keyDate.type);
-        const kx = chartX0 + kd.x;
-        const kw = Math.max(2, kd.width);
-        page.drawRectangle({ x: kx, y: kdBottom, width: kw, height: plan.keyDatesLaneHeight, color: band, opacity: 0.7 });
-        page.drawRectangle({ x: kx, y: kdBottom + plan.keyDatesLaneHeight - 2.5, width: kw, height: 2.5, color: head });
-
-        const dateStr = kd.end > kd.start ? `${fmtDay(kd.start, true)}-${fmtDay(kd.end, true)}` : fmtDay(kd.start, true);
-        const cardTitle = fitText(kd.keyDate.name, bold, 5.8, 120);
-        const cardSub = pdfText(dateStr);
-        const cardW = Math.max(bold.widthOfTextAtSize(cardTitle, 5.8), regular.widthOfTextAtSize(cardSub, 5.4)) + 8;
-        const cardX = clamp(kx, chartX0 + 2, chartX0 + CHART_W - cardW - 2);
-        if (cardX > usedRight + 3) {
-          page.drawRectangle({
-            x: cardX, y: kdBottom + 3, width: cardW, height: plan.keyDatesLaneHeight - 6,
-            color: C.surface, borderColor: head, borderWidth: 0.5
-          });
-          page.drawText(cardTitle, { x: cardX + 4, y: kdBottom + plan.keyDatesLaneHeight - 10, size: 5.8, font: bold, color: C.ink });
-          page.drawText(cardSub, { x: cardX + 4, y: kdBottom + 5.5, size: 5.4, font: regular, color: C.muted });
-          usedRight = cardX + cardW;
-        }
-      }
-      page.pushOperators(popGraphicsState());
-    }
-
-    // 3. Body grid + rows
-    const bodyTop = kdBottom;
+    // 3. Body grid + rows (key dates render as subtle vertical coloured bands down the chart)
+    const bodyTop = headBottom;
     const rowH = (r: Row) => BASE_ROW_H[r.kind] * rs;
     const bodyHeight = pPlan.rows.reduce((sum, r) => sum + rowH(r), 0);
     const bodyBottom = bodyTop - bodyHeight;
@@ -769,11 +725,11 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const subSize = clamp(6.6 * textScale, 5.5, 7.8);
             const nameMaxW = COL_PROJ - 12 - (hasConflict ? 30 : 0);
             const nameText = fitText(pr.name, bold, nameSize, nameMaxW);
-            const textBlockOffset = rh * 0.16;
-            if (nameText) page.drawText(nameText, { x: MARGIN_X + 7, y: cy + textBlockOffset - nameSize * 0.1, size: nameSize, font: bold, color: C.ink });
+            const textBlockOffset = clamp(rh * 0.17, 3.2, 7.5);
+            if (nameText) page.drawText(nameText, { x: MARGIN_X + 7, y: cy + textBlockOffset - nameSize * 0.15, size: nameSize, font: bold, color: C.ink });
             if (hasConflict) {
               const nw = bold.widthOfTextAtSize(nameText, nameSize);
-              drawPill(page, MARGIN_X + 9 + nw, cy + textBlockOffset + nameSize * 0.25, "Conflict", "warn", bold, 30, textScale);
+              drawPill(page, MARGIN_X + 9 + nw, cy + textBlockOffset + nameSize * 0.2, "Conflict", "warn", bold, 30, textScale);
             }
             const galText = fitText(gal, regular, subSize, COL_PROJ - 12);
             if (galText) page.drawText(galText, { x: MARGIN_X + 7, y: cy - textBlockOffset - subSize * 0.45, size: subSize, font: regular, color: C.muted });
@@ -900,17 +856,11 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
       page.drawText("No projects match the current filter.", { x: MARGIN_X + 16, y: bodyTop - 26, size: 9, font: regular, color: C.muted });
     }
 
-    // 4. Legend (on the final page when enabled)
-    if (pPlan.includeLegend) {
-      const legY = MARGIN_BOTTOM + FOOTER_H + 3;
-      drawLegend(page, MARGIN_X, legY, CONTENT_W, LEGEND_H, plan.showKeyDates, regular, bold);
-    }
-
-    // 5. Footer
+    // 4. Footer
     const footY = MARGIN_BOTTOM + 3;
     page.drawLine({ start: { x: MARGIN_X, y: footY + 8 }, end: { x: MARGIN_X + CONTENT_W, y: footY + 8 }, color: C.lineSoft, thickness: 0.5 });
-    page.drawText("Exhibitions Roadmap  \u00B7  11\u00D717 Tabloid Landscape", { x: MARGIN_X, y: footY, size: 7, font: regular, color: C.muted });
-    const pageStr = `Page ${pPlan.index + 1} of ${totalPages}`;
+    page.drawText(pdfText("Exhibitions Roadmap  \u00B7  11\u00D717 Tabloid Landscape"), { x: MARGIN_X, y: footY, size: 7, font: regular, color: C.muted });
+    const pageStr = pdfText(`Page ${pPlan.index + 1} of ${totalPages}`);
     page.drawText(pageStr, { x: MARGIN_X + CONTENT_W - regular.widthOfTextAtSize(pageStr, 7), y: footY, size: 7, font: regular, color: C.muted });
   }
 
@@ -1012,7 +962,9 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
       const callout = pdfText([detail, fmtDay(day, true)].filter(Boolean).join(" \u00B7 "));
       if (callout) {
         const cSz = clamp(6.2 * textScale, 5.2, 7.4);
-        page.drawText(callout, { x: gx + gateSz * 0.6 + 2, y: rowBot + rh - cSz - 3, size: cSz, font: bold, color: gateToneColor(a.state) });
+        const cw = bold.widthOfTextAtSize(callout, cSz);
+        const cx = clamp(gx + gateSz * 0.6 + 2, chartX0 + 2, chartX0 + CHART_W - cw - 2);
+        page.drawText(callout, { x: cx, y: rowBot + rh - cSz - 2.5, size: cSz, font: bold, color: gateToneColor(a.state) });
       }
     }
   }
@@ -1030,8 +982,8 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
 function drawPhaseBar(page: PDFPage, pl: PhasePlan, scale: Scale, chartX0: number, rowBot: number, rh: number, textScale: number, regular: PDFFont, bold: PDFFont): void {
   const end = barEnd(pl);
   if (!pl.forecastStart || !end) return;
-  const barYCenter = rowBot + rh * 0.38;
-  const barH = clamp(9.5 * (rh / BASE_ROW_H.phase), 6.5, 13);
+  const barYCenter = rowBot + rh * 0.34;
+  const barH = clamp(8.5 * (rh / BASE_ROW_H.phase), 6, 11.5);
   const by = barYCenter - barH / 2;
 
   const x1 = chartX0 + scale.x(pl.forecastStart);
@@ -1064,143 +1016,67 @@ function drawPhaseBar(page: PDFPage, pl: PhasePlan, scale: Scale, chartX0: numbe
     });
   }
 
-  // Phase name + duration inside bar when there are no milestones colliding and width allows
+  // Internal bar label: only draw when the full label (or duration alone) fits cleanly without truncation, and skip on hatched locked bars.
   const dur = fmtDurationShort(pl.forecastStart, end);
-  if (pl.milestones.length === 0 && w >= 42) {
+  if (!pl.locked && pl.milestones.length === 0) {
     const inSz = clamp(5.8 * textScale, 4.8, 6.8);
-    const inLbl = fitText(`${pl.phase.name} \u00B7 ${dur}`, bold, inSz, w - 10);
-    if (inLbl) {
-      const inCol = pl.locked || done ? C.ink2 : C.surface;
-      page.drawText(inLbl, { x: x1 + 4, y: barYCenter - inSz * 0.34, size: inSz, font: bold, color: inCol });
+    const fullLbl = pdfText(`${pl.phase.name} \u00B7 ${dur}`);
+    const fullW = bold.widthOfTextAtSize(fullLbl, inSz);
+    const durW = bold.widthOfTextAtSize(dur, inSz);
+    const inCol = done ? C.ink2 : C.surface;
+    if (fullW <= w - 10) {
+      page.drawText(fullLbl, { x: x1 + 4, y: barYCenter - inSz * 0.34, size: inSz, font: bold, color: inCol });
+    } else if (durW <= w - 8) {
+      page.drawText(dur, { x: x1 + (w - durW) / 2, y: barYCenter - inSz * 0.34, size: inSz, font: bold, color: inCol });
     }
   }
 
-  if (isHeld(pl)) {
+  const held = isHeld(pl);
+  const ox2 = held ? chartX0 + scale.x(pl.gateForecast!) : 0;
+  if (held) {
     const ox1 = chartX0 + scale.x(gateMarkDay(pl)!);
-    const ox2 = chartX0 + scale.x(pl.gateForecast!);
     if (ox2 > ox1) {
       page.drawLine({ start: { x: ox1, y: barYCenter }, end: { x: ox2, y: barYCenter }, color: C.bad, thickness: 1.6 });
     }
   }
 
+  const gDay = pl.gate ? gateMarkDay(pl) : undefined;
+  const gSz = clamp(10 * textScale, 7.6, 11.5);
+  const gx = pl.gate && gDay ? chartX0 + scale.x(gDay) : undefined;
+  const gateZoneL = gx !== undefined ? gx - gSz * 0.6 - 2 : Infinity;
+  const gateZoneR = gx !== undefined ? Math.max(gx + gSz * 0.6 + 26, ox2 + 2) : -Infinity;
+
   const msMarks = pl.milestones.filter((m) => m.forecast)
     .map((m) => ({ ...m, x: scale.x(m.forecast!) }))
     .sort((a, b) => a.x - b.x);
   const labels = milestoneLabels(msMarks.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })));
-  const msSz = clamp(5.6 * textScale, 4.6, 6.5);
+  const msSz = clamp(5.4 * textScale, 4.6, 6.4);
   for (let i = 0; i < msMarks.length; i++) {
     const m = msMarks[i];
     const mx = chartX0 + m.x;
-    page.drawCircle({ x: mx, y: barYCenter, size: 2.1, color: m.done ? C.surface : C.ink, borderColor: C.surface, borderWidth: 0.7 });
-    if (m.done) page.drawCircle({ x: mx, y: barYCenter, size: 1.8, color: C.surface, borderColor: C.muted, borderWidth: 0.6 });
+    page.drawCircle({ x: mx, y: barYCenter, size: 2.0, color: m.done ? C.surface : C.ink, borderColor: C.surface, borderWidth: 0.7 });
+    if (m.done) page.drawCircle({ x: mx, y: barYCenter, size: 1.7, color: C.surface, borderColor: C.muted, borderWidth: 0.6 });
     const l = labels[i];
     if (l.name) {
       const txt = pdfText(l.date ? `${l.name} \u00B7 ${l.date}` : l.name);
       const tw = regular.widthOfTextAtSize(txt, msSz);
       const lx = l.align === "end" ? mx - tw - 2 : mx + 2;
-      page.drawText(txt, { x: lx, y: rowBot + rh - msSz - 1.5, size: msSz, font: regular, color: m.done ? C.muted : C.ink2 });
+      const inBounds = lx >= chartX0 + 2 && lx + tw <= chartX0 + CHART_W - 2;
+      const hitsGate = gx !== undefined && lx < gateZoneR && lx + tw > gateZoneL;
+      if (inBounds && !hitsGate) {
+        page.drawText(txt, { x: lx, y: rowBot + rh - msSz - 1.2, size: msSz, font: regular, color: m.done ? C.muted : C.ink2 });
+      }
     }
   }
 
-  const gDay = pl.gate ? gateMarkDay(pl) : undefined;
-  if (pl.gate && pl.assessment && gDay) {
-    const gx = chartX0 + scale.x(gDay);
-    const gSz = clamp(10.5 * textScale, 7.8, 12);
+  if (pl.gate && pl.assessment && gDay && gx !== undefined) {
     drawGateMark(page, gx, barYCenter, pl.assessment.state, pl.assessment.readiness, gSz, pl.locked);
     const gTxt = pdfText(fmtDay(gDay, true));
     const gTxtSz = clamp(6 * textScale, 5, 7);
-    page.drawText(gTxt, { x: gx + gSz * 0.6 + 2, y: barYCenter - gTxtSz * 0.34, size: gTxtSz, font: bold, color: gateToneColor(pl.assessment.state) });
-  }
-}
-
-/** Compact Legend strip at the bottom of the final page. */
-function drawLegend(page: PDFPage, x: number, y: number, w: number, h: number, showKeyDates: boolean, regular: PDFFont, bold: PDFFont): void {
-  page.drawRectangle({ x, y, width: w, height: h, color: C.canvas, borderColor: C.line, borderWidth: 0.6 });
-
-  const row1Y = y + h - 11;
-  const row2Y = y + 8;
-  let cx = x + 10;
-
-  page.drawText("PHASES", { x: cx, y: row1Y - 2, size: 6.3, font: bold, color: C.muted });
-  cx += 40;
-  const hues: [string, RGB, RGB?][] = [
-    ["Content", C.phaseContent],
-    ["Design", C.phaseDesign],
-    ["Implementation", C.phaseBuild, C.phaseBuildRing],
-    ["Other", C.phaseOther]
-  ];
-  for (const [label, col, ring] of hues) {
-    page.drawRectangle({ x: cx, y: row1Y - 3, width: 13, height: 6, color: col, borderColor: ring, borderWidth: ring ? 0.6 : 0 });
-    cx += 17;
-    page.drawText(label, { x: cx, y: row1Y - 2, size: 6.8, font: regular, color: C.ink2 });
-    cx += regular.widthOfTextAtSize(label, 6.8) + 13;
-  }
-  page.drawRectangle({ x: cx, y: row1Y - 3, width: 13, height: 6, color: C.runVeil, borderColor: C.run, borderWidth: 0.6 });
-  cx += 17;
-  page.drawText("Public run", { x: cx, y: row1Y - 2, size: 6.8, font: regular, color: C.runInk });
-  cx += regular.widthOfTextAtSize("Public run", 6.8) + 13;
-
-  drawOpeningDiamond(page, cx + 4, row1Y + 0.5, false);
-  cx += 12;
-  page.drawText("Opening", { x: cx, y: row1Y - 2, size: 6.8, font: regular, color: C.ink2 });
-  cx += regular.widthOfTextAtSize("Opening", 6.8) + 20;
-
-  page.drawText("STATE", { x: cx, y: row1Y - 2, size: 6.3, font: bold, color: C.muted });
-  cx += 32;
-
-  page.drawRectangle({ x: cx, y: row1Y - 3, width: 13, height: 6, color: C.phaseContentPale });
-  cx += 17;
-  page.drawText("Done", { x: cx, y: row1Y - 2, size: 6.8, font: regular, color: C.ink2 });
-  cx += regular.widthOfTextAtSize("Done", 6.8) + 11;
-
-  page.drawRectangle({ x: cx, y: row1Y - 3, width: 13, height: 6, color: C.surface, borderColor: C.phaseContent, borderWidth: 0.6 });
-  drawHatch(page, cx, row1Y - 3, 13, 6, C.phaseContent, 3.5, 0.6, 0.45);
-  cx += 17;
-  page.drawText("Locked", { x: cx, y: row1Y - 2, size: 6.8, font: regular, color: C.ink2 });
-  cx += regular.widthOfTextAtSize("Locked", 6.8) + 11;
-
-  page.drawRectangle({ x: cx, y: row1Y - 3, width: 13, height: 6, color: C.phaseContent, borderColor: C.bad, borderWidth: 1.1 });
-  cx += 17;
-  page.drawText("Running late", { x: cx, y: row1Y - 2, size: 6.8, font: regular, color: C.ink2 });
-  cx += regular.widthOfTextAtSize("Running late", 6.8) + 11;
-
-  page.drawRectangle({ x: cx, y: row1Y - 3, width: 13, height: 6, color: C.badWash, borderColor: C.bad, borderWidth: 0.6 });
-  drawHatch(page, cx, row1Y - 3, 13, 6, C.bad, 3.5, 0.6, 0.55);
-  cx += 17;
-  page.drawText("Past opening", { x: cx, y: row1Y - 2, size: 6.8, font: regular, color: C.ink2 });
-
-  let cx2 = x + 10;
-  page.drawText("GATES", { x: cx2, y: row2Y - 2, size: 6.3, font: bold, color: C.muted });
-  cx2 += 40;
-  const gates: [string, GateState, number][] = [
-    ["Passed", "passed", 100],
-    ["With conditions", "conditional", 100],
-    ["Upcoming", "upcoming", 45],
-    ["Overdue", "overdue", 0],
-    ["On hold", "hold", 0]
-  ];
-  for (const [label, st, r] of gates) {
-    drawGateMark(page, cx2 + 4.5, row2Y + 0.5, st, r, 8, false);
-    cx2 += 13;
-    page.drawText(label, { x: cx2, y: row2Y - 2, size: 6.8, font: regular, color: C.ink2 });
-    cx2 += regular.widthOfTextAtSize(label, 6.8) + 13;
-  }
-
-  if (showKeyDates) {
-    cx2 += 12;
-    page.drawText("KEY DATES", { x: cx2, y: row2Y - 2, size: 6.3, font: bold, color: C.muted });
-    cx2 += 48;
-    const kds: [string, RGB, RGB][] = [
-      ["Holiday", C.kdHoliday, C.kdHolidayHead],
-      ["Event", C.kdEvent, C.kdEventHead],
-      ["Other", C.kdOther, C.kdOtherHead]
-    ];
-    for (const [label, bg, bd] of kds) {
-      page.drawRectangle({ x: cx2, y: row2Y - 3, width: 10, height: 6, color: bg, borderColor: bd, borderWidth: 0.5 });
-      cx2 += 14;
-      page.drawText(label, { x: cx2, y: row2Y - 2, size: 6.8, font: regular, color: C.ink2 });
-      cx2 += regular.widthOfTextAtSize(label, 6.8) + 12;
-    }
+    const gTw = bold.widthOfTextAtSize(gTxt, gTxtSz);
+    const labelStart = held && ox2 > gx ? ox2 + 3 : gx + gSz * 0.6 + 2;
+    const gLx = clamp(labelStart, chartX0 + 2, chartX0 + CHART_W - gTw - 2);
+    page.drawText(gTxt, { x: gLx, y: barYCenter - gTxtSz * 0.34, size: gTxtSz, font: bold, color: gateToneColor(pl.assessment.state) });
   }
 }
 
