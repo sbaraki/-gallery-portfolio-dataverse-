@@ -5,8 +5,7 @@
 import { Button, Dialog, DialogBody, DialogSurface, DialogTitle, Dropdown, Input, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
 import {
   Add16Regular, Add20Regular, Checkmark16Regular,
-  ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular, Dismiss20Regular, Edit16Regular,
-  PanelRight16Regular
+  ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular, Dismiss20Regular, Edit16Regular
 } from "@fluentui/react-icons";
 import { Fragment, useMemo, useState } from "react";
 import { KEY_DATE_TYPE_LABEL, KeyDateType, keyDateKind } from "../domain/choices.ts";
@@ -412,24 +411,16 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
                           <td className={"gp-col-num" + (c.active === 0 ? " gp-muted" : "")}>{c.active || "—"}</td>
                           <td className="gp-col-num gp-muted">{c.archived || "—"}</td>
                           <td className="gp-col-setup-act">
-                            <span className="gp-act-inline gp-team-hoveract">
-                              <Tooltip content={`Inspect ${g.name}`} relationship="label">
-                                <button type="button" className="gp-icon-link" aria-label={`Inspect ${g.name}`}
-                                  onClick={() => ctx.open({ type: "gallery", id: g.id })}>
-                                  <PanelRight16Regular />
-                                </button>
-                              </Tooltip>
-                              {admin && (
-                                <>
-                                  <button type="button" className="gp-inline-addbtn" onClick={() => ctx.newProject(g.id)}>+ Project</button>
-                                  <Tooltip content={`Delete ${g.name}`} relationship="label">
-                                    <button type="button" className="gp-icon-link" aria-label={`Delete ${g.name}`} onClick={() => onDeleteGallery(g)}>
-                                      <Delete16Regular />
-                                    </button>
-                                  </Tooltip>
-                                </>
-                              )}
-                            </span>
+                            {admin && (
+                              <span className="gp-act-inline gp-team-hoveract">
+                                <button type="button" className="gp-inline-addbtn" onClick={() => ctx.newProject(g.id)}>+ Project</button>
+                                <Tooltip content={`Delete ${g.name}`} relationship="label">
+                                  <button type="button" className="gp-icon-link" aria-label={`Delete ${g.name}`} onClick={() => onDeleteGallery(g)}>
+                                    <Delete16Regular />
+                                  </button>
+                                </Tooltip>
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );
@@ -474,14 +465,6 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
                 );
               })}
             </tbody>
-            <tfoot>
-              <tr className="gp-sheet-totals">
-                <td className="gp-col-setup-name"><strong className="gp-sc-strong">Totals ({data.locations.length} sites · {data.galleries.length} galleries)</strong></td>
-                <td className="gp-col-num"><strong className="gp-sc-strong">{totals.active}</strong></td>
-                <td className="gp-col-num"><strong className="gp-sc-strong">{totals.archived}</strong></td>
-                <td />
-              </tr>
-            </tfoot>
           </table>
         </div>
       </div>
@@ -580,6 +563,9 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
             Past <span className="gp-count">{past.length}</span>
           </button>
         </div>
+        {admin && !edit && (
+          <Button appearance="primary" size="small" icon={<Add20Regular />} style={{ marginLeft: "auto" }} onClick={() => openEdit(undefined, "name")}>New key date</Button>
+        )}
       </div>
 
       <div className="gp-sheet-frame is-dense">

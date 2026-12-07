@@ -6,7 +6,7 @@ import {
 import { DocumentPdf16Regular } from "@fluentui/react-icons";
 import { useMemo, useState, type FormEvent } from "react";
 import type { Me } from "../domain/access.ts";
-import { fmtDay, isISODay } from "../domain/dates.ts";
+import { isISODay } from "../domain/dates.ts";
 import type { RoadmapFilter, SortOrder } from "../domain/roadmap.ts";
 import {
   planRoadmapPdf, renderRoadmapPdf, roadmapPdfFileName,
@@ -76,9 +76,6 @@ export function ExportPdfDialog({
     }
   };
 
-  const pageWord = plan.pages.length === 1 ? "page" : "pages";
-  const projWord = plan.projectCount === 1 ? "project" : "projects";
-
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onClose(); }}>
       <DialogSurface className="gp-dialog gp-pdf-dialog">
@@ -86,19 +83,6 @@ export function ExportPdfDialog({
           <DialogBody>
             <DialogTitle>Export roadmap PDF</DialogTitle>
             <DialogContent className="gp-form">
-              <div className="gp-pdf-summary" role="status" aria-live="polite">
-                <div className="gp-pdf-summary-main">
-                  <span>{plan.projectCount} {projWord}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{fmtDay(plan.scale.start, true)} – {fmtDay(plan.scale.end, true)}</span>
-                  <span aria-hidden="true">·</span>
-                  <strong>{plan.pages.length} {pageWord}</strong>
-                </div>
-                <div className="gp-pdf-summary-sub">
-                  11×17 Tabloid Landscape{plan.filterSummary ? ` · ${plan.filterSummary}` : ""}
-                </div>
-              </div>
-
               <Field label="Detail">
                 <RadioGroup value={detail} onChange={(_, d) => setDetail(d.value as PdfDetail)}>
                   <Radio value="current" label="Match current view" />

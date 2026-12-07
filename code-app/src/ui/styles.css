@@ -2625,7 +2625,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-sheet-setup { table-layout: fixed; width: 100%; min-width: 600px; }
 .gp-sheet-setup .gp-col-setup-name { width: auto; }
 .gp-sheet-setup .gp-col-setup-num { width: 96px; }
-.gp-sheet-setup .gp-col-setup-act { width: 148px; text-align: right; white-space: nowrap; }
+.gp-sheet-setup .gp-col-setup-act { width: 112px; text-align: right; white-space: nowrap; }
 .gp-sheet-kd { table-layout: fixed; width: 100%; min-width: 680px; }
 .gp-sheet-kd .gp-col-kd-name { width: auto; }
 .gp-sheet-kd .gp-col-kd-type { width: 148px; }
@@ -2634,28 +2634,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 /* Export roadmap PDF dialog */
 .gp-pdf-dialog { max-width: 440px; }
-.gp-pdf-summary {
-  background: var(--gp-canvas);
-  border: 1px solid var(--gp-line-soft);
-  border-radius: var(--gp-radius-md);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.gp-pdf-summary-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--gp-text);
-  font-variant-numeric: tabular-nums;
-}
-.gp-pdf-summary-sub {
-  font-size: 12px;
-  color: var(--gp-muted);
-}
 .gp-pdf-dates {
   display: grid;
   grid-template-columns: 1fr 1fr;

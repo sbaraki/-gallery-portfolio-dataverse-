@@ -73,7 +73,7 @@ async function main() {
     await page.getByRole("button", { name: "Export PDF" }).click();
     const pdfDlg = page.getByRole("dialog", { name: "Export roadmap PDF" });
     await pdfDlg.waitFor({ state: "visible", timeout: 10000 });
-    check(await pdfDlg.getByText(/11×17 Tabloid Landscape/).isVisible(), "Export PDF dialog shows 11x17 Tabloid Landscape summary");
+    check(await pdfDlg.getByRole("radio", { name: "Match current view" }).isVisible(), "Export PDF dialog shows Detail options");
     const [dl] = await Promise.all([
       page.waitForEvent("download", { timeout: 15000 }),
       pdfDlg.getByRole("button", { name: "Export PDF" }).click()
