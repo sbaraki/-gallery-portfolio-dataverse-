@@ -1,5 +1,5 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
-import { PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RecordStatus } from "./choices.ts";
+import { PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RECORD_STATUS_LABEL, RecordStatus } from "./choices.ts";
 import { myProjectIds, type Me } from "./access.ts";
 import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
@@ -335,10 +335,45 @@ export type Row =
 /** Drill-down filter: a site, a gallery, a project, plus quick triage toggles (`mine`, `attention`). */
 export interface RoadmapFilter { site?: string; gallery?: string; project?: string; mine?: boolean; attention?: boolean }
 
-/** True when a project needs immediate attention: at risk, overdue/held gate, or pending spending approvals. */
+export type StatusTone = "ok" | "bad" | "warn" | "info" | "neutral";
+
+/** Project status badge: strictly reflects the project's manual status (set by admins), never auto-calculated. */
+export function projectStatusBadge(status: number | undefined): { label: string; tone: StatusTone } {
+  if (status === RecordStatus.Complete) return { label: "Complete", tone: "ok" };
+  if (status === RecordStatus.AtRisk) return { label: "At risk", tone: "bad" };
+  if (status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
+  if (status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
+  return { label: RECORD_STATUS_LABEL[status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
+}
+
+/** Phase status badge: reflects recorded status and gate state; never auto-calculates "At risk" from schedule slip. */
+export function phaseStatusBadge(pl: PhasePlan): { label: string; tone: StatusTone } {
+  if (pl.phase.status === RecordStatus.Complete || pl.assessment?.open) return { label: "Complete", tone: "ok" };
+  if (pl.locked) return { label: "Locked", tone: "neutral" };
+  if (pl.assessment?.state === "hold") return { label: "On hold", tone: "bad" };
+  if (pl.assessment?.state === "failed") return { label: "Failed", tone: "bad" };
+  if (pl.phase.status === RecordStatus.AtRisk) return { label: "At risk", tone: "bad" };
+  if (pl.phase.status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
+  if (pl.phase.status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
+  return { label: RECORD_STATUS_LABEL[pl.phase.status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
+}
+
+/** Roll-up status badge for a grouped phase (sub-phases of the same type); never auto-calculates "At risk". */
+export function phaseGroupStatusBadge(plans: PhasePlan[]): { label: string; tone: StatusTone } {
+  if (plans.every((pl) => pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "Complete", tone: "ok" };
+  if (plans.some((pl) => pl.assessment?.state === "hold")) return { label: "On hold", tone: "bad" };
+  if (plans.some((pl) => pl.assessment?.state === "failed")) return { label: "Failed", tone: "bad" };
+  if (plans.some((pl) => pl.phase.status === RecordStatus.AtRisk)) return { label: "At risk", tone: "bad" };
+  if (plans.some((pl) => pl.phase.status === RecordStatus.InProgress || pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "In progress", tone: "info" };
+  if (plans.every((pl) => pl.locked)) return { label: "Locked", tone: "neutral" };
+  if (plans.some((pl) => pl.phase.status === RecordStatus.Upcoming)) return { label: "Upcoming", tone: "neutral" };
+  return { label: "Not started", tone: "neutral" };
+}
+
+/** True when a project needs immediate attention: manually marked at risk, schedule/gate issue, or pending spending approvals. */
 export function needsAttention(p: Programme, summary?: ProjectSummary): boolean {
   const state = p.currentGate?.assessment?.state;
-  return programmeHealth(p) === "risk" || state === "overdue" || state === "hold" || (summary?.awaitingApprovals ?? 0) > 0;
+  return p.project.status === RecordStatus.AtRisk || programmeHealth(p) === "risk" || state === "overdue" || state === "hold" || (summary?.awaitingApprovals ?? 0) > 0;
 }
 
 /** How the roadmap orders projects inside their gallery — and the galleries, by their first project. The

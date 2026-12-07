@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, galleryCollisions, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, occupancyWindow, projectRowSignals, PX_PER_DAY, runEnd, splitGalleryName, summarizeProjects, type Zoom } from "../src/domain/roadmap.ts";
+import { buildAxis, buildModel, CHAR_PX, cleanFilter, filterOptions, filterPortfolio, galleryCollisions, isFiltered, fiscalLabel, fiscalQuarterOf, fiscalYearOf, fitLabel, keyDateMarks, makeScale, milestoneLabels, MS_CHAR_PX, needsAttention, occupancyWindow, phaseGroupStatusBadge, phaseStatusBadge, projectRowSignals, projectStatusBadge, PX_PER_DAY, runEnd, splitGalleryName, summarizeProjects, type Zoom } from "../src/domain/roadmap.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { stepWorkdayRange, timelineKeyStep } from "../src/domain/dates.ts";
 import { ExpenseStatus, PhaseType, Priority, ProjectType, RaidStatus, RaidType, RecordStatus } from "../src/domain/choices.ts";
@@ -488,4 +488,42 @@ test("galleryCollisions: detects Implementation-through-Deinstall room overlaps 
   assert.equal(g1[0].start, "2027-06-10");
   assert.equal(g1[0].end, "2027-06-15");
   assert.equal(g1[0].days, 6, "Jun 10..Jun 15 inclusive = 6 days of room conflict during deinstall/install");
+});
+
+test("status badges: never auto-calculate At risk from opening risk or phase slip", () => {
+  assert.deepEqual(projectStatusBadge(undefined), { label: "Not started", tone: "neutral" });
+  assert.deepEqual(projectStatusBadge(RecordStatus.NotStarted), { label: "Not started", tone: "neutral" });
+  assert.deepEqual(projectStatusBadge(RecordStatus.InProgress), { label: "In progress", tone: "info" });
+  assert.deepEqual(projectStatusBadge(RecordStatus.AtRisk), { label: "At risk", tone: "bad" });
+  assert.deepEqual(projectStatusBadge(RecordStatus.Complete), { label: "Complete", tone: "ok" });
+  assert.deepEqual(projectStatusBadge(RecordStatus.Upcoming), { label: "Upcoming", tone: "neutral" });
+
+  // A project whose last gate lands on opening day has opening.atRisk = true,
+  // yet its status badge remains strictly what an admin set on the project.
+  const pf = normalizePortfolio({
+    locations: [{ id: "L", name: "RAM" }],
+    galleries: [{ id: "G", name: "Permanent Galleries", locationId: "L" }],
+    projects: [
+      { id: "ns", name: "Nursing Sisters", galleryId: "G", type: ProjectType.Permanent, status: RecordStatus.NotStarted, opening: "2027-01-13" },
+      { id: "man", name: "Manually At Risk", galleryId: "G", type: ProjectType.Permanent, status: RecordStatus.AtRisk, opening: "2027-06-01" }
+    ],
+    phases: [
+      { id: "ph1", name: "Implementation", projectId: "ns", type: PhaseType.Implementation, sequence: 1, status: RecordStatus.NotStarted, start: "2026-12-01", end: "2027-01-13" }
+    ],
+    gates: [
+      { id: "g1", name: "Implementation gate", projectId: "ns", phaseId: "ph1", due: "2027-01-13" }
+    ],
+    gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
+  } as never);
+  const ix = indexPortfolio(pf);
+  const nsProg = planProject(pf.projects[0], ix, "2026-12-07");
+  assert.equal(nsProg.opening?.atRisk, true, "schedule engine still flags opening overlap");
+  assert.deepEqual(projectStatusBadge(nsProg.project.status), { label: "Not started", tone: "neutral" }, "project status badge stays manual");
+
+  const slippedPlan = { ...nsProg.phases[0], slip: 5 };
+  assert.deepEqual(phaseStatusBadge(slippedPlan), { label: "Not started", tone: "neutral" }, "slipped phase does not auto-calculate At risk");
+  assert.deepEqual(phaseGroupStatusBadge([slippedPlan]), { label: "Not started", tone: "neutral" }, "slipped phase group does not auto-calculate At risk");
+
+  const manualProg = planProject(pf.projects[1], ix, "2026-12-07");
+  assert.equal(needsAttention(manualProg), true, "manually At risk project surfaces in Needs attention");
 });

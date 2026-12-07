@@ -9,7 +9,7 @@ import type { Me } from "../domain/access.ts";
 import { isISODay } from "../domain/dates.ts";
 import type { RoadmapFilter, SortOrder } from "../domain/roadmap.ts";
 import {
-  planRoadmapPdf, renderRoadmapPdf, roadmapPdfFileName,
+  pdfRangePreset, planRoadmapPdf, renderRoadmapPdf, roadmapPdfFileName,
   type PdfDetail
 } from "../domain/roadmapPdf.ts";
 import type { ISODay, Portfolio } from "../domain/types.ts";
@@ -34,7 +34,7 @@ export function ExportPdfDialog({
 }) {
   useReturnFocus();
   const [detail, setDetail] = useState<PdfDetail>("current");
-  const [rangeMode, setRangeMode] = useState<"full" | "custom">("full");
+  const [rangeMode, setRangeMode] = useState<"full" | "18m" | "24m" | "custom">("full");
   const [showKeyDates, setShowKeyDates] = useState(defaultShowKeyDates);
   const [busy, setBusy] = useState(false);
 
@@ -48,10 +48,19 @@ export function ExportPdfDialog({
   const [customStart, setCustomStart] = useState<string>(() => autoPlan.scale.start);
   const [customEnd, setCustomEnd] = useState<string>(() => autoPlan.scale.end);
 
-  const rangeValid = rangeMode === "full" || (isISODay(customStart) && isISODay(customEnd) && customEnd > customStart);
+  const rangeValid = rangeMode !== "custom" || (isISODay(customStart) && isISODay(customEnd) && customEnd > customStart);
 
   const plan = useMemo(() => {
-    if (rangeMode === "full" || !rangeValid) return autoPlan;
+    if (rangeMode === "full") return autoPlan;
+    if (rangeMode === "18m" || rangeMode === "24m") {
+      const { start, end } = pdfRangePreset(today, rangeMode);
+      return planRoadmapPdf(
+        data,
+        { today, filter, sort, collapsed, expanded, me },
+        { detail, start, end, showKeyDates, sortLabel }
+      );
+    }
+    if (!rangeValid) return autoPlan;
     return planRoadmapPdf(
       data,
       { today, filter, sort, collapsed, expanded, me },
@@ -93,7 +102,7 @@ export function ExportPdfDialog({
 
               <Field label="Date range" validationMessage={!rangeValid ? "End date must be after start date." : undefined}>
                 <RadioGroup value={rangeMode} onChange={(_, d) => {
-                  const next = d.value as "full" | "custom";
+                  const next = d.value as "full" | "18m" | "24m" | "custom";
                   if (next === "custom" && (!isISODay(customStart) || !isISODay(customEnd))) {
                     setCustomStart(autoPlan.scale.start);
                     setCustomEnd(autoPlan.scale.end);
@@ -101,6 +110,8 @@ export function ExportPdfDialog({
                   setRangeMode(next);
                 }}>
                   <Radio value="full" label="Fit full range" />
+                  <Radio value="18m" label="Next 18 months" />
+                  <Radio value="24m" label="Next 2 years" />
                   <Radio value="custom" label="Custom range" />
                 </RadioGroup>
                 {rangeMode === "custom" && (

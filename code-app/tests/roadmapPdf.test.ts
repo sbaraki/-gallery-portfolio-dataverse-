@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import {
-  TABLOID_H, TABLOID_W, buildRoadmapPdf, describeRoadmapFilter, pdfText, planRoadmapPdf, roadmapPdfFileName
+  TABLOID_H, TABLOID_W, buildRoadmapPdf, describeRoadmapFilter, fmtPdfDay, fmtPdfRunRange,
+  pdfRangePreset, pdfText, planRoadmapPdf, roadmapPdfFileName
 } from "../src/domain/roadmapPdf.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
 
@@ -38,7 +39,7 @@ test("buildRoadmapPdf: summary snapshot scales up to fill 11x17 Tabloid Landscap
   assert.equal(fileName, `exhibitions-roadmap-${TODAY}.pdf`);
   assert.ok(plan.projectCount > 0, "includes seeded projects");
   assert.equal(plan.pages.length, 1, "summary fits on a single 11x17 page");
-  assert.ok(plan.rowScale > 1, `summary rows scale up to fill the page (got ${plan.rowScale.toFixed(2)})`);
+  assert.ok(plan.rowScale > 1 && plan.rowScale <= 1.30, `summary rows scale crisply within cap (got ${plan.rowScale.toFixed(2)})`);
 
   const loaded = await PDFDocument.load(bytes);
   assert.equal(loaded.getPageCount(), 1);
@@ -126,4 +127,24 @@ test("buildRoadmapPdf: handles unicode/emoji characters in project names without
   );
   const loaded = await PDFDocument.load(bytes);
   assert.ok(loaded.getPageCount() >= 1);
+});
+
+test("fmtPdfDay, fmtPdfRunRange, and pdfRangePreset format multi-year dates and presets cleanly", () => {
+  assert.equal(fmtPdfDay("2028-03-30", false), "Mar 30");
+  assert.equal(fmtPdfDay("2028-03-30", true), "Mar 30, '28");
+
+  const multi = fmtPdfRunRange("2028-03-30", "2029-05-27", true);
+  assert.equal(multi.full, "Mar 30, '28 \u2013 May 27, '29");
+  assert.equal(multi.compact, "Mar '28 \u2013 May '29");
+
+  const single = fmtPdfRunRange("2026-06-01", "2026-10-15", false);
+  assert.equal(single.full, "Jun 1 \u2013 Oct 15");
+  assert.equal(single.compact, "Jun 1 \u2013 Oct 15");
+
+  const openEnded = fmtPdfRunRange("2027-01-13", undefined, true);
+  assert.equal(openEnded.full, "Opens Jan 13, '27");
+  assert.equal(openEnded.compact, "Jan 13, '27");
+
+  assert.deepEqual(pdfRangePreset("2026-12-07", "18m"), { start: "2026-12-01", end: "2028-06-01" });
+  assert.deepEqual(pdfRangePreset("2026-12-07", "24m"), { start: "2026-12-01", end: "2028-12-01" });
 });

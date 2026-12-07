@@ -2,10 +2,10 @@
 import { Tooltip } from "@fluentui/react-components";
 import { ArrowRight12Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
+import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
-import { buildAxis, CHAR_PX, milestoneLabels, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
+import { buildAxis, CHAR_PX, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
@@ -18,38 +18,6 @@ export type Selection =
   | { type: "gate" | "phase" | "gallery"; id: string }
   | { type: "project"; id: string; tab?: ProjectTab }
   | undefined;
-
-type StatusTone = "ok" | "bad" | "warn" | "info" | "neutral";
-
-function phaseStatusBadge(pl: PhasePlan): { label: string; tone: StatusTone } {
-  if (pl.phase.status === RecordStatus.Complete || pl.assessment?.open) return { label: "Complete", tone: "ok" };
-  if (pl.locked) return { label: "Locked", tone: "neutral" };
-  if (pl.assessment?.state === "hold") return { label: "On hold", tone: "bad" };
-  if (pl.assessment?.state === "failed") return { label: "Failed", tone: "bad" };
-  if (pl.phase.status === RecordStatus.AtRisk || pl.slip > 0) return { label: "At risk", tone: "bad" };
-  if (pl.phase.status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
-  if (pl.phase.status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
-  return { label: RECORD_STATUS_LABEL[pl.phase.status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
-}
-
-function phaseGroupStatusBadge(plans: PhasePlan[]): { label: string; tone: StatusTone } {
-  if (plans.every((pl) => pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "Complete", tone: "ok" };
-  if (plans.some((pl) => pl.assessment?.state === "hold")) return { label: "On hold", tone: "bad" };
-  if (plans.some((pl) => pl.assessment?.state === "failed")) return { label: "Failed", tone: "bad" };
-  if (plans.some((pl) => pl.phase.status === RecordStatus.AtRisk || pl.slip > 0)) return { label: "At risk", tone: "bad" };
-  if (plans.some((pl) => pl.phase.status === RecordStatus.InProgress || pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "In progress", tone: "info" };
-  if (plans.every((pl) => pl.locked)) return { label: "Locked", tone: "neutral" };
-  if (plans.some((pl) => pl.phase.status === RecordStatus.Upcoming)) return { label: "Upcoming", tone: "neutral" };
-  return { label: "Not started", tone: "neutral" };
-}
-
-function projectStatusBadge(status: number | undefined, programme: Programme): { label: string; tone: StatusTone } {
-  if (status === RecordStatus.Complete) return { label: "Complete", tone: "ok" };
-  if (status === RecordStatus.AtRisk || programme.opening?.atRisk) return { label: "At risk", tone: "bad" };
-  if (status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
-  if (status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
-  return { label: RECORD_STATUS_LABEL[status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
-}
 
 /** Live cascade preview computed while dragging a phase or gate before committing. */
 export interface DragPreview {
@@ -856,8 +824,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const pr = p.project;
       const sel = selection?.type === "project" && selection.id === pr.id;
       const galCls = row.sharedGallery ? ` is-gal-group-${row.sharedGallery}` : "";
-      const st = projectStatusBadge(pr.status, p);
-      const openRisk = !!p.opening?.atRisk;
+      const st = projectStatusBadge(pr.status);
       const galName = splitGalleryName(row.gallery.name).gallery;
       return (
         <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + galCls} style={style} {...aria}>
@@ -891,7 +858,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             <div className="gp-tlt-c gp-tlt-open">
               <button
                 type="button"
-                className={"gp-tlt-cellbtn" + (openRisk ? " is-bad" : pr.opening ? " is-run" : "")}
+                className={"gp-tlt-cellbtn" + (pr.opening ? " is-run" : "")}
                 onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
               >
                 {pr.opening ? fmtDay(pr.opening, true) : <span className="gp-tlt-muted">—</span>}

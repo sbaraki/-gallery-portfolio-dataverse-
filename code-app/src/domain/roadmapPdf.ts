@@ -8,13 +8,13 @@ import {
 } from "pdf-lib";
 import type { Me } from "./access.ts";
 import { BRAND } from "./brand.ts";
-import { KeyDateType, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus, keyDateKind } from "./choices.ts";
-import { DAY_MS, addDays, daysBetween, fmtDay, toMs } from "./dates.ts";
+import { KeyDateType, PhaseType, ProjectType, RecordStatus, keyDateKind } from "./choices.ts";
+import { DAY_MS, addDays, addMonths, daysBetween, fmtDay, toMs } from "./dates.ts";
 import {
-  buildAxis, buildModel, keyDateMarks, milestoneLabels, runEnd, splitGalleryName,
+  buildAxis, buildModel, keyDateMarks, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName,
   type Axis, type KeyDateMark, type Model, type RoadmapFilter, type Row, type Scale, type SortOrder, type Zoom
 } from "./roadmap.ts";
-import { gateMarkDay, openingGap, programmeHealth, type GateState, type PhasePlan, type Programme } from "./stageGate.ts";
+import { gateMarkDay, openingGap, type GateState, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { ISODay, Portfolio } from "./types.ts";
 
 /* --------------------------------------------------------------- geometry */
@@ -30,11 +30,11 @@ const CONTENT_W = TABLOID_W - MARGIN_X * 2; // 1176 pt
 
 const HEADER_H = 38;
 
-const OUTLINE_W = 244;
-const COL_PROJ = 142;
-const COL_OPEN = 46;
+const OUTLINE_W = 258;
+const COL_PROJ = 144;
+const COL_OPEN = 58;
 const COL_STAT = OUTLINE_W - COL_PROJ - COL_OPEN; // 56
-const CHART_W = CONTENT_W - OUTLINE_W; // 932 pt
+const CHART_W = CONTENT_W - OUTLINE_W; // 918 pt
 
 const AXIS_ROW_H = 13.5;
 const AXIS_PAD = 3;
@@ -50,8 +50,8 @@ const BASE_ROW_H: Record<Row["kind"], number> = {
 
 /** Minimum readable scale factor to fit a full roadmap onto a single 11x17 printout. */
 const MIN_SINGLE_PAGE_SCALE = 0.50;
-/** Maximum scale factor when there are only a few rows so a filtered view fills the poster without looking oversized. */
-const MAX_FILL_SCALE = 2.05;
+/** Maximum scale factor when there are only a few rows so a filtered view stays crisp instead of looking stretched. */
+const MAX_FILL_SCALE = 1.30;
 /** Comfortable density when a roadmap is too large for 1 page even at MIN_SINGLE_PAGE_SCALE. */
 const MULTI_PAGE_SCALE = 0.78;
 
@@ -68,6 +68,7 @@ const C = {
   ink2: hex("#374151"),
   muted: hex("#64748b"),
   surface: hex("#ffffff"),
+  stripe: hex("#f7f9fc"),
   canvas: hex("#f8f9fb"),
   band: hex("#eef1f5"),
   head: hex("#f5f7fa"),
@@ -83,6 +84,7 @@ const C = {
   warnInk: hex("#854d0e"),
   warnWash: hex("#fef9e7"),
   bad: hex("#b42318"),
+  badBorder: hex("#e5a39e"),
   badWash: hex("#fef3f2"),
   run: hex("#6d4fc2"),
   runInk: hex("#52369c"),
@@ -244,36 +246,6 @@ export function roadmapPdfFileName(data: Portfolio, f: RoadmapFilter | undefined
 const isHeld = (pl: PhasePlan) => !!pl.gate && !!pl.gateForecast && gateMarkDay(pl) !== pl.gateForecast;
 const barEnd = (pl: PhasePlan) => (isHeld(pl) ? pl.workEnd ?? pl.forecastEnd : pl.forecastEnd);
 
-function projectStatusBadge(status: number | undefined, programme: Programme): { label: string; tone: StatusTone } {
-  if (status === RecordStatus.Complete) return { label: "Complete", tone: "ok" };
-  if (status === RecordStatus.AtRisk || programme.opening?.atRisk) return { label: "At risk", tone: "bad" };
-  if (status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
-  if (status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
-  return { label: RECORD_STATUS_LABEL[status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
-}
-
-function phaseStatusBadge(pl: PhasePlan): { label: string; tone: StatusTone } {
-  if (pl.phase.status === RecordStatus.Complete || pl.assessment?.open) return { label: "Complete", tone: "ok" };
-  if (pl.locked) return { label: "Locked", tone: "neutral" };
-  if (pl.assessment?.state === "hold") return { label: "On hold", tone: "bad" };
-  if (pl.assessment?.state === "failed") return { label: "Failed", tone: "bad" };
-  if (pl.phase.status === RecordStatus.AtRisk || pl.slip > 0) return { label: "At risk", tone: "bad" };
-  if (pl.phase.status === RecordStatus.InProgress) return { label: "In progress", tone: "info" };
-  if (pl.phase.status === RecordStatus.Upcoming) return { label: "Upcoming", tone: "neutral" };
-  return { label: RECORD_STATUS_LABEL[pl.phase.status ?? RecordStatus.NotStarted] ?? "Not started", tone: "neutral" };
-}
-
-function phaseGroupStatusBadge(plans: PhasePlan[]): { label: string; tone: StatusTone } {
-  if (plans.every((pl) => pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "Complete", tone: "ok" };
-  if (plans.some((pl) => pl.assessment?.state === "hold")) return { label: "On hold", tone: "bad" };
-  if (plans.some((pl) => pl.assessment?.state === "failed")) return { label: "Failed", tone: "bad" };
-  if (plans.some((pl) => pl.phase.status === RecordStatus.AtRisk || pl.slip > 0)) return { label: "At risk", tone: "bad" };
-  if (plans.some((pl) => pl.phase.status === RecordStatus.InProgress || pl.phase.status === RecordStatus.Complete || pl.assessment?.open)) return { label: "In progress", tone: "info" };
-  if (plans.every((pl) => pl.locked)) return { label: "Locked", tone: "neutral" };
-  if (plans.some((pl) => pl.phase.status === RecordStatus.Upcoming)) return { label: "Upcoming", tone: "neutral" };
-  return { label: "Not started", tone: "neutral" };
-}
-
 function pickPdfZoom(pxPerDay: number): Zoom {
   if (pxPerDay >= 16) return "day";
   if (pxPerDay >= 6) return "week";
@@ -300,6 +272,40 @@ function fmtDurationShort(start: ISODay, end: ISODay): string {
   if (days >= 45) return `${Math.round((days / 30.4) * 10) / 10}m`;
   if (days >= 14) return `${Math.round(days / 7)}w`;
   return `${days}d`;
+}
+
+const PDF_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Format a day for the PDF table/chart; appends `'YY` when the roadmap spans multiple calendar years. */
+export function fmtPdfDay(d: ISODay, includeYear: boolean): string {
+  return includeYear ? `${fmtDay(d, true)}, '${d.slice(2, 4)}` : fmtDay(d, true);
+}
+
+/** Compact month-year label ("Mar '28") or month-day ("Mar 30") when single-year. */
+function fmtPdfMonth(d: ISODay, includeYear: boolean): string {
+  return includeYear ? `${PDF_MONTHS[+d.slice(5, 7) - 1]} '${d.slice(2, 4)}` : fmtDay(d, true);
+}
+
+/** Date-only run labels (full + compact fallback) so collapsed bars never repeat the project name. */
+export function fmtPdfRunRange(open: ISODay, close: ISODay | undefined, includeYear: boolean): { full: string; compact: string } {
+  if (close) {
+    return {
+      full: pdfText(`${fmtPdfDay(open, includeYear)} \u2013 ${fmtPdfDay(close, includeYear)}`),
+      compact: pdfText(`${fmtPdfMonth(open, includeYear)} \u2013 ${fmtPdfMonth(close, includeYear)}`)
+    };
+  }
+  return {
+    full: pdfText(`Opens ${fmtPdfDay(open, includeYear)}`),
+    compact: pdfText(fmtPdfDay(open, includeYear))
+  };
+}
+
+export type PdfRangePreset = "18m" | "24m";
+
+/** Near-term date window starting at the 1st of `today`'s month. */
+export function pdfRangePreset(today: ISODay, preset: PdfRangePreset): { start: ISODay; end: ISODay } {
+  const start = `${today.slice(0, 7)}-01`;
+  return { start, end: addMonths(start, preset === "18m" ? 18 : 24) };
 }
 
 /* ---------------------------------------------------------------- planner */
@@ -402,7 +408,7 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
   }
 
   const visibleProjects = model.rows.filter((r): r is Extract<Row, { kind: "project" }> => r.kind === "project");
-  const atRiskCount = visibleProjects.filter((r) => programmeHealth(r.programme) === "risk" || r.programme.opening?.atRisk).length;
+  const atRiskCount = visibleProjects.filter((r) => r.programme.project.status === RecordStatus.AtRisk).length;
 
   return {
     model,
@@ -467,7 +473,15 @@ function drawPill(page: PDFPage, x: number, yCenter: number, label: string, tone
   const pw = Math.min(maxW, tw + 7);
   const ph = clamp(10.5 * scale, 8.5, 13.5);
   const { bg, fg } = pillColors(tone);
-  page.drawRectangle({ x, y: yCenter - ph / 2, width: pw, height: ph, color: bg });
+  page.drawRectangle({
+    x,
+    y: yCenter - ph / 2,
+    width: pw,
+    height: ph,
+    color: bg,
+    borderColor: tone === "bad" ? C.badBorder : undefined,
+    borderWidth: tone === "bad" ? 0.55 : 0
+  });
   page.drawText(text, { x: x + (pw - tw) / 2, y: yCenter - size * 0.34, size, font, color: fg });
 }
 
@@ -685,6 +699,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
     page.pushOperators(popGraphicsState());
 
     // 3. Body grid + rows (key dates render as subtle vertical coloured bands down the chart)
+    const multiYear = plan.scale.start.slice(0, 4) !== plan.scale.end.slice(0, 4);
     const bodyTop = headBottom;
     const rowH = (r: Row) => BASE_ROW_H[r.kind] * rs;
     const bodyHeight = pPlan.rows.reduce((sum, r) => sum + rowH(r), 0);
@@ -692,6 +707,23 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
 
     if (pPlan.rows.length > 0) {
       page.drawRectangle({ x: MARGIN_X, y: bodyBottom, width: CONTENT_W, height: bodyHeight, color: C.surface });
+
+      // Subtle alternating row tint across project rows (painted beneath gridlines and key-date bands)
+      let stripeY = bodyTop;
+      let projStripeIdx = 0;
+      for (const row of pPlan.rows) {
+        const rh = rowH(row);
+        const rowBot = stripeY - rh;
+        if (row.kind === "location") {
+          projStripeIdx = 0;
+        } else if (row.kind === "project") {
+          if (projStripeIdx % 2 === 1) {
+            page.drawRectangle({ x: MARGIN_X, y: rowBot, width: CONTENT_W, height: rh, color: C.stripe });
+          }
+          projStripeIdx++;
+        }
+        stripeY = rowBot;
+      }
 
       page.pushOperators(pushGraphicsState(), rectangle(chartX0, bodyBottom, CHART_W, bodyHeight), clip(), endPath());
       for (const kd of plan.keyDates) {
@@ -727,40 +759,43 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
           if (locText) page.drawText(locText, { x: MARGIN_X + 7, y: cy - locSize * 0.34, size: locSize, font: bold, color: C.ink });
         } else {
           page.drawLine({ start: { x: MARGIN_X, y: rowBot }, end: { x: MARGIN_X + CONTENT_W, y: rowBot }, color: C.lineSoft, thickness: 0.45 });
+          page.drawLine({ start: { x: MARGIN_X + COL_PROJ, y: rowBot }, end: { x: MARGIN_X + COL_PROJ, y: cursorY }, color: C.lineSoft, thickness: 0.45 });
+          page.drawLine({ start: { x: MARGIN_X + COL_PROJ + COL_OPEN, y: rowBot }, end: { x: MARGIN_X + COL_PROJ + COL_OPEN, y: cursorY }, color: C.lineSoft, thickness: 0.45 });
 
           if (row.kind === "project") {
             const p = row.programme;
             const pr = p.project;
             const gal = splitGalleryName(row.gallery.name).gallery;
-            const st = projectStatusBadge(pr.status, p);
+            const st = projectStatusBadge(pr.status);
             const hasConflict = !!(row.roomConflicts && row.roomConflicts.length > 0);
 
             const nameSize = clamp(7.8 * textScale, 6.4, 9.5);
             const subSize = clamp(6.6 * textScale, 5.5, 7.8);
-            const nameMaxW = COL_PROJ - 12 - (hasConflict ? 30 : 0);
+            const pillSize = clamp(6.3 * textScale, 5.2, 7.6);
+            const conflictW = hasConflict ? bold.widthOfTextAtSize("Conflict", pillSize) + 8 : 0;
+            const nameMaxW = COL_PROJ - 12 - (hasConflict ? conflictW + 4 : 0);
             const nameText = fitText(pr.name, bold, nameSize, nameMaxW);
-            const textBlockOffset = clamp(rh * 0.17, 3.2, 7.5);
+            const textBlockOffset = clamp(rh * 0.17, 3.2, 6.2);
             if (nameText) page.drawText(nameText, { x: MARGIN_X + 7, y: cy + textBlockOffset - nameSize * 0.15, size: nameSize, font: bold, color: C.ink });
             if (hasConflict) {
               const nw = bold.widthOfTextAtSize(nameText, nameSize);
-              drawPill(page, MARGIN_X + 9 + nw, cy + textBlockOffset + nameSize * 0.2, "Conflict", "warn", bold, 30, textScale);
+              drawPill(page, MARGIN_X + 10 + nw, cy + textBlockOffset + nameSize * 0.18, "Conflict", "warn", bold, conflictW, textScale);
             }
             const galText = fitText(gal, regular, subSize, COL_PROJ - 12);
             if (galText) page.drawText(galText, { x: MARGIN_X + 7, y: cy - textBlockOffset - subSize * 0.45, size: subSize, font: regular, color: C.muted });
 
             const openSize = clamp(7 * textScale, 5.8, 8.2);
             if (pr.opening) {
-              const openStr = pdfText(fmtDay(pr.opening, true));
-              const openCol = p.opening?.atRisk ? C.bad : C.runInk;
-              page.drawText(openStr, { x: MARGIN_X + COL_PROJ + 5, y: cy - openSize * 0.34, size: openSize, font: p.opening?.atRisk ? bold : regular, color: openCol });
+              const openStr = pdfText(fmtPdfDay(pr.opening, multiYear));
+              page.drawText(openStr, { x: MARGIN_X + COL_PROJ + 5, y: cy - openSize * 0.34, size: openSize, font: regular, color: C.runInk });
             } else {
               page.drawText("\u2014", { x: MARGIN_X + COL_PROJ + 5, y: cy - openSize * 0.34, size: openSize, font: regular, color: C.muted });
             }
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, regular, COL_STAT - 8, textScale);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale);
 
             if (!row.expanded) {
               page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
-              drawProjectLane(page, p, plan.scale, chartX0, rowBot, rh, textScale, regular, bold);
+              drawProjectLane(page, p, plan.scale, chartX0, rowBot, rh, textScale, multiYear, plan.today, regular, bold);
               page.pushOperators(popGraphicsState());
             }
           } else if (row.kind === "phaseGroup") {
@@ -770,9 +805,9 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             if (lbl) page.drawText(lbl, { x: MARGIN_X + 14, y: cy - sz * 0.34, size: sz, font: bold, color: C.ink2 });
             const ends = row.plans.map((pl) => pl.forecastEnd).filter((d): d is ISODay => !!d).sort();
             if (ends.length) {
-              page.drawText(pdfText(fmtDay(ends[ends.length - 1], true)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.muted });
+              page.drawText(pdfText(fmtPdfDay(ends[ends.length - 1], multiYear)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.muted });
             }
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, regular, COL_STAT - 8, textScale);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale);
 
             const starts = row.plans.map((pl) => pl.forecastStart).filter((d): d is ISODay => !!d).sort();
             const barEnds = row.plans.map((pl) => barEnd(pl)).filter((d): d is ISODay => !!d).sort();
@@ -791,9 +826,9 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const lbl = fitText(pl.phase.name, regular, sz, COL_PROJ - 22);
             if (lbl) page.drawText(lbl, { x: MARGIN_X + 16, y: cy - sz * 0.34, size: sz, font: regular, color: pl.locked ? C.muted : C.ink });
             if (pl.forecastEnd) {
-              page.drawText(pdfText(fmtDay(pl.forecastEnd, true)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.92, font: regular, color: C.muted });
+              page.drawText(pdfText(fmtPdfDay(pl.forecastEnd, multiYear)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.92, font: regular, color: C.muted });
             }
-            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, regular, COL_STAT - 8, textScale);
+            drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, st.label, st.tone, st.tone === "bad" ? bold : regular, COL_STAT - 8, textScale);
 
             page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
             drawPhaseBar(page, pl, plan.scale, chartX0, rowBot, rh, textScale, regular, bold);
@@ -807,7 +842,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
               : { label: "Scheduled", tone: "neutral" as StatusTone };
             const sz = clamp(7.2 * textScale, 5.8, 8.4);
             page.drawText("Public run", { x: MARGIN_X + 16, y: cy - sz * 0.34, size: sz, font: regular, color: C.runInk });
-            page.drawText(pdfText(fmtDay(pr.opening!, true)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.runInk });
+            page.drawText(pdfText(fmtPdfDay(pr.opening!, multiYear)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.runInk });
             drawPill(page, MARGIN_X + COL_PROJ + COL_OPEN + 4, cy, runStatus.label, runStatus.tone, regular, COL_STAT - 8, textScale);
 
             page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
@@ -829,11 +864,12 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
               drawHatch(page, x1, barY, gw, barH, C.bad, 4, 0.7, 0.55);
               labelX = gx2 + 4;
             }
-            const barText = pr.closing
-              ? `${pr.name}  \u00B7  ${fmtDay(pr.opening!, true)} \u2013 ${fmtDay(pr.closing, true)}`
-              : `${pr.name}  \u00B7  Opens ${fmtDay(pr.opening!, true)}`;
+            const { full: runFull, compact: runCompact } = fmtPdfRunRange(pr.opening!, pr.closing, multiYear);
             const lblSz = clamp(6.4 * textScale, 5.2, 7.6);
-            const fitted = fitText(barText, bold, lblSz, x2 - labelX - 4);
+            const availRunW = x2 - labelX - 4;
+            const fitted = bold.widthOfTextAtSize(runFull, lblSz) <= availRunW ? runFull
+              : bold.widthOfTextAtSize(runCompact, lblSz) <= availRunW ? runCompact
+              : fitText(runCompact, bold, lblSz, availRunW);
             if (fitted) page.drawText(fitted, { x: labelX, y: barY + barH / 2 - lblSz * 0.34, size: lblSz, font: bold, color: C.runInk });
 
             // OPEN / CLOSE edge callouts above run bar only when strict vertical + horizontal clearance holds
@@ -841,9 +877,9 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
               const tagY = barY + barH + 1.5;
               const rowTop = rowBot + rh;
               const tagTrack = new BandTrack();
-              drawRunEdgeTag(page, x1, tagY, pdfText(`OPEN ${fmtDay(pr.opening!, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, tagTrack);
+              drawRunEdgeTag(page, x1, tagY, pdfText(`OPEN ${fmtPdfDay(pr.opening!, multiYear).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, tagTrack);
               if (closed) {
-                drawRunEdgeTag(page, x2, tagY, pdfText(`CLOSE ${fmtDay(pr.closing!, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, tagTrack);
+                drawRunEdgeTag(page, x2, tagY, pdfText(`CLOSE ${fmtPdfDay(pr.closing!, multiYear).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, tagTrack);
               }
             }
             page.pushOperators(popGraphicsState());
@@ -851,7 +887,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const pr = row.programme.project;
             const sz = clamp(7.2 * textScale, 5.8, 8.4);
             page.drawText("Opening", { x: MARGIN_X + 16, y: cy - sz * 0.34, size: sz, font: regular, color: C.runInk });
-            page.drawText(pdfText(fmtDay(pr.opening!, true)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.runInk });
+            page.drawText(pdfText(fmtPdfDay(pr.opening!, multiYear)), { x: MARGIN_X + COL_PROJ + 5, y: cy - sz * 0.34, size: sz * 0.94, font: regular, color: C.runInk });
             page.drawText("Permanent", { x: MARGIN_X + COL_PROJ + COL_OPEN + 5, y: cy - sz * 0.34, size: sz * 0.9, font: regular, color: C.muted });
 
             page.pushOperators(pushGraphicsState(), rectangle(chartX0, rowBot, CHART_W, rh), clip(), endPath());
@@ -863,8 +899,6 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
       }
 
       page.drawRectangle({ x: MARGIN_X, y: bodyBottom, width: CONTENT_W, height: bodyHeight, borderColor: C.line, borderWidth: 0.7 });
-      page.drawLine({ start: { x: MARGIN_X + COL_PROJ, y: bodyBottom }, end: { x: MARGIN_X + COL_PROJ, y: bodyTop }, color: C.lineSoft, thickness: 0.45 });
-      page.drawLine({ start: { x: MARGIN_X + COL_PROJ + COL_OPEN, y: bodyBottom }, end: { x: MARGIN_X + COL_PROJ + COL_OPEN, y: bodyTop }, color: C.lineSoft, thickness: 0.45 });
       page.drawLine({ start: { x: chartX0, y: bodyBottom }, end: { x: chartX0, y: bodyTop }, color: C.line, thickness: 0.8 });
     } else if (pPlan.index === 0) {
       const emptyH = 44;
@@ -877,12 +911,17 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
 }
 
 /** Draw a collapsed project's summary lane (phase segments, gate diamonds, milestones, public run / opening). */
-function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: number, rowBot: number, rh: number, textScale: number, regular: PDFFont, bold: PDFFont): void {
+function drawProjectLane(
+  page: PDFPage, p: Programme, scale: Scale, chartX0: number, rowBot: number, rh: number,
+  textScale: number, multiYear: boolean, today: ISODay, regular: PDFFont, bold: PDFFont
+): void {
   const pr = p.project;
   const permanent = pr.type === ProjectType.Permanent;
   const rowTop = rowBot + rh;
-  const laneY = rowBot + rh * 0.36;
-  const segH = clamp(9.5 * (rh / BASE_ROW_H.project), 6.5, 15);
+  const laneY = rowBot + rh * 0.38;
+  const segH = clamp(9.5 * (rh / BASE_ROW_H.project), 6.5, 13);
+  const diaR = clamp(4.2 * textScale, 3.2, 5.2);
+  const runSz = clamp(6.2 * textScale, 5.2, 7.6);
   const aboveTrack = new BandTrack();
 
   for (const pl of p.phases) {
@@ -920,6 +959,7 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
   }
 
   const runEndDay = pr.opening && !permanent ? runEnd(pr.opening, pr.closing) : undefined;
+  let outsideRunLabel: { x: number; text: string } | undefined;
   if (pr.opening && runEndDay) {
     const rx1 = chartX0 + scale.x(pr.opening);
     const rx2 = chartX0 + scale.x(runEndDay);
@@ -928,18 +968,25 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
     page.drawRectangle({ x: rx1, y: by, width: rw, height: segH, color: C.runVeil, borderColor: C.run, borderWidth: 0.5 });
 
     const gap = openingGap(p);
-    let textStart = rx1 + 7;
+    let textStart = rx1 + diaR + 4;
     if (gap.days > 0 && gap.ready) {
       const gx2 = Math.min(chartX0 + scale.x(gap.ready), rx2);
       const gw = Math.max(3, gx2 - rx1);
       page.drawRectangle({ x: rx1, y: by, width: gw, height: segH, color: C.badWash, borderColor: C.bad, borderWidth: 0.6 });
       drawHatch(page, rx1, by, gw, segH, C.bad, 3.5, 0.6, 0.55);
-      textStart = gx2 + 4;
+      textStart = Math.max(textStart, gx2 + 4);
     }
-    const runSz = clamp(6.2 * textScale, 5.2, 7.6);
-    const runText = pr.closing ? `${pr.name} \u00B7 ${fmtDay(pr.opening, true)} - ${fmtDay(pr.closing, true)}` : pr.name;
-    const runLbl = fitText(runText, bold, runSz, rx2 - textStart - 4) || fitText(pr.name, bold, runSz, rx2 - textStart - 4);
-    if (runLbl) page.drawText(runLbl, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
+    const hasCloseDia = !!(pr.closing && pr.closing >= pr.opening);
+    const rightPad = hasCloseDia ? diaR + 4 : 4;
+    const availW = rx2 - textStart - rightPad;
+    const { full, compact } = fmtPdfRunRange(pr.opening, pr.closing, multiYear);
+    if (bold.widthOfTextAtSize(full, runSz) <= availW) {
+      page.drawText(full, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
+    } else if (bold.widthOfTextAtSize(compact, runSz) <= availW) {
+      page.drawText(compact, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
+    } else {
+      outsideRunLabel = { x: rx2 + rightPad, text: compact };
+    }
   }
 
   const laneMs = p.phases
@@ -962,7 +1009,8 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
       const a = pl.assessment;
       const detail = a.state === "passed" ? "" : a.open ? (a.state === "conditional" ? "Cond." : a.state === "hold" ? "Hold" : "Sent back")
         : a.total ? `${a.met + a.waived}/${a.total}` : `${a.readiness}%`;
-      const callout = pdfText([detail, fmtDay(day, true)].filter(Boolean).join(" \u00B7 "));
+      const showGateYear = multiYear && day.slice(0, 4) !== today.slice(0, 4);
+      const callout = pdfText([detail, fmtPdfDay(day, showGateYear)].filter(Boolean).join(" \u00B7 "));
       if (callout) {
         const cSz = clamp(6.2 * textScale, 5.2, 7.4);
         const calloutY = laneY + segH / 2 + 3;
@@ -977,22 +1025,23 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
     }
   }
 
-  // Optional OPEN / CLOSE edge tags on collapsed project lanes ONLY when there is generous vertical room AND zero collision with the gate callout
-  if (pr.opening && runEndDay && rh >= 34) {
-    const rx1 = chartX0 + scale.x(pr.opening);
-    const rx2 = chartX0 + scale.x(runEndDay);
-    const tagY = laneY + segH / 2 + 2;
-    drawRunEdgeTag(page, rx1, tagY, pdfText(`OPEN ${fmtDay(pr.opening, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, aboveTrack);
-    if (pr.closing && pr.closing >= pr.opening) {
-      drawRunEdgeTag(page, rx2, tagY, pdfText(`CLOSE ${fmtDay(pr.closing, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, aboveTrack);
-    }
-  }
-
-  const diaR = clamp(4.2 * textScale, 3.2, 5.2);
   if (pr.opening) drawOpeningDiamond(page, chartX0 + scale.x(pr.opening), laneY, false, diaR);
   if (pr.closing && !permanent && pr.closing >= pr.opening!) {
     drawOpeningDiamond(page, chartX0 + scale.x(pr.closing), laneY, true, diaR);
   }
+
+  // Right-of-bar compact label for short public runs, or "Open ..." callout for permanent exhibitions
+  if (outsideRunLabel) {
+    const fitted = fitText(outsideRunLabel.text, bold, runSz, chartX0 + CHART_W - outsideRunLabel.x - 2);
+    if (fitted) page.drawText(fitted, { x: outsideRunLabel.x, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
+  } else if (permanent && pr.opening) {
+    const ox = chartX0 + scale.x(pr.opening);
+    const labelX = ox + diaR + 4;
+    const permText = pdfText(`Open ${fmtPdfDay(pr.opening, multiYear)}`);
+    const fitted = fitText(permText, bold, runSz, chartX0 + CHART_W - labelX - 2);
+    if (fitted) page.drawText(fitted, { x: labelX, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
+  }
+
   // Keep unused `regular` parameter referenced for potential milestone labels if needed later
   void regular;
 }
