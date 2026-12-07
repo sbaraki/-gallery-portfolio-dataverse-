@@ -29,7 +29,6 @@ const MARGIN_BOTTOM = 18;
 const CONTENT_W = TABLOID_W - MARGIN_X * 2; // 1176 pt
 
 const HEADER_H = 38;
-const FOOTER_H = 14;
 
 const OUTLINE_W = 244;
 const COL_PROJ = 142;
@@ -359,7 +358,7 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
   const keyDates = opts.showKeyDates ? keyDateMarks(data.keyDates, scale) : [];
   const axisHeight = AXIS_PAD + axis.rows.length * AXIS_ROW_H + 3;
 
-  const bodyBudget = TABLOID_H - MARGIN_TOP - MARGIN_BOTTOM - HEADER_H - axisHeight - FOOTER_H;
+  const bodyBudget = TABLOID_H - MARGIN_TOP - MARGIN_BOTTOM - HEADER_H - axisHeight;
 
   const naturalH = model.rows.reduce((sum, r) => sum + BASE_ROW_H[r.kind], 0);
 
@@ -429,6 +428,21 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+/** 1D horizontal interval tracker for a single row band: guarantees two labels/tags in the same band never overlap. */
+class BandTrack {
+  private spans: [number, number][] = [];
+  reserve(x1: number, x2: number): void {
+    this.spans.push([x1, x2]);
+  }
+  tryPlace(x1: number, x2: number, pad = 3): boolean {
+    for (const [a, b] of this.spans) {
+      if (x1 - pad < b && x2 + pad > a) return false;
+    }
+    this.spans.push([x1, x2]);
+    return true;
+  }
+}
+
 function fitText(text: string, font: PDFFont, size: number, maxWidth: number): string {
   const clean = pdfText(text);
   if (!clean || maxWidth <= 4) return "";
@@ -457,13 +471,19 @@ function drawPill(page: PDFPage, x: number, yCenter: number, label: string, tone
   page.drawText(text, { x: x + (pw - tw) / 2, y: yCenter - size * 0.34, size, font, color: fg });
 }
 
-/** Draw a tiny OPEN / CLOSE callout tag above a run bar edge (inspired by cubicle wall roadmap). */
-function drawRunEdgeTag(page: PDFPage, cx: number, yBot: number, label: string, font: PDFFont, minX: number, maxX: number): void {
+/** Draw a tiny OPEN / CLOSE callout tag above a run bar edge when it fits strictly within bounds and doesn't collide. */
+function drawRunEdgeTag(
+  page: PDFPage, cx: number, yBot: number, label: string, font: PDFFont,
+  minX: number, maxX: number, rowTop: number, track: BandTrack
+): void {
   const size = 5.2;
+  const ph = 8.5;
+  if (yBot + ph > rowTop - 1.5) return;
   const tw = font.widthOfTextAtSize(label, size);
   const pw = tw + 6;
-  const ph = 8.5;
+  if (pw > maxX - minX) return;
   const x = clamp(cx - pw / 2, minX, maxX - pw);
+  if (!track.tryPlace(x, x + pw, 4)) return;
   page.drawRectangle({ x, y: yBot, width: pw, height: ph, color: C.runVeil, borderColor: C.run, borderWidth: 0.45 });
   page.drawText(label, { x: x + 3, y: yBot + 2.3, size, font, color: C.runInk });
 }
@@ -575,7 +595,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
     const titleText = "EXHIBITIONS ROADMAP";
     page.drawText(titleText, { x: MARGIN_X, y: topY - 17, size: 13, font: bold, color: C.ink });
 
-    const rightMeta = pdfText(`As of ${fmtDay(plan.today)}   \u00B7   Page ${pPlan.index + 1} of ${totalPages}`);
+    const rightMeta = pdfText(totalPages > 1 ? `Issued ${fmtDay(plan.today)}   \u00B7   Page ${pPlan.index + 1} of ${totalPages}` : `Issued ${fmtDay(plan.today)}`);
     const rmW = regular.widthOfTextAtSize(rightMeta, 8.5);
     page.drawText(rightMeta, { x: MARGIN_X + CONTENT_W - rmW, y: topY - 16, size: 8.5, font: regular, color: C.muted });
 
@@ -585,13 +605,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
       if (sub) page.drawText(sub, { x: MARGIN_X + titleW, y: topY - 16.5, size: 9.5, font: regular, color: C.ink2 });
     }
 
-    const summaryParts = [
-      `${plan.projectCount} ${plan.projectCount === 1 ? "project" : "projects"}`,
-      ...(plan.atRiskCount > 0 ? [`${plan.atRiskCount} at risk`] : []),
-      `Sorted by ${plan.sortLabel}`,
-      `${fmtDay(plan.scale.start)} \u2013 ${fmtDay(plan.scale.end)}`
-    ];
-    const summaryLine = fitText(summaryParts.join("  \u00B7  "), regular, 8, CONTENT_W);
+    const summaryLine = fitText(`${fmtDay(plan.scale.start)} \u2013 ${fmtDay(plan.scale.end)}`, regular, 8, CONTENT_W);
     if (summaryLine) {
       page.drawText(summaryLine, {
         x: MARGIN_X,
@@ -801,8 +815,9 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const endDay = runEnd(pr.opening!, pr.closing);
             const x1 = chartX0 + plan.scale.x(pr.opening!);
             const x2 = chartX0 + plan.scale.x(endDay);
-            const barH = clamp(10.5 * rs, 7, 15);
-            const barY = rowBot + rh * 0.14;
+            const showEdgeTags = rh >= 24;
+            const barH = showEdgeTags ? clamp(rh - 14, 7.5, 13) : clamp(10 * rs, 7, 13);
+            const barY = showEdgeTags ? rowBot + 2.5 : cy - barH / 2;
             const bw = Math.max(4, x2 - x1);
             page.drawRectangle({ x: x1, y: barY, width: bw, height: barH, color: C.runVeil, borderColor: C.run, borderWidth: 0.6 });
 
@@ -822,12 +837,14 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
             const fitted = fitText(barText, bold, lblSz, x2 - labelX - 4);
             if (fitted) page.drawText(fitted, { x: labelX, y: barY + barH / 2 - lblSz * 0.34, size: lblSz, font: bold, color: C.runInk });
 
-            // OPEN / CLOSE edge callouts above run bar when vertical space allows
-            if (rh >= 18.5) {
+            // OPEN / CLOSE edge callouts above run bar only when strict vertical + horizontal clearance holds
+            if (showEdgeTags) {
               const tagY = barY + barH + 1.5;
-              drawRunEdgeTag(page, x1, tagY, pdfText(`OPEN ${fmtDay(pr.opening!, true).toUpperCase()}`), bold, chartX0 + 1, chartX0 + CHART_W - 1);
-              if (closed && x2 - x1 >= 70) {
-                drawRunEdgeTag(page, x2, tagY, pdfText(`CLOSE ${fmtDay(pr.closing!, true).toUpperCase()}`), bold, chartX0 + 1, chartX0 + CHART_W - 1);
+              const rowTop = rowBot + rh;
+              const tagTrack = new BandTrack();
+              drawRunEdgeTag(page, x1, tagY, pdfText(`OPEN ${fmtDay(pr.opening!, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, tagTrack);
+              if (closed) {
+                drawRunEdgeTag(page, x2, tagY, pdfText(`CLOSE ${fmtDay(pr.closing!, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, tagTrack);
               }
             }
             page.pushOperators(popGraphicsState());
@@ -855,13 +872,6 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
       page.drawRectangle({ x: MARGIN_X, y: bodyTop - emptyH, width: CONTENT_W, height: emptyH, color: C.surface, borderColor: C.line, borderWidth: 0.7 });
       page.drawText("No projects match the current filter.", { x: MARGIN_X + 16, y: bodyTop - 26, size: 9, font: regular, color: C.muted });
     }
-
-    // 4. Footer
-    const footY = MARGIN_BOTTOM + 3;
-    page.drawLine({ start: { x: MARGIN_X, y: footY + 8 }, end: { x: MARGIN_X + CONTENT_W, y: footY + 8 }, color: C.lineSoft, thickness: 0.5 });
-    page.drawText(pdfText("Exhibitions Roadmap  \u00B7  11\u00D717 Tabloid Landscape"), { x: MARGIN_X, y: footY, size: 7, font: regular, color: C.muted });
-    const pageStr = pdfText(`Page ${pPlan.index + 1} of ${totalPages}`);
-    page.drawText(pageStr, { x: MARGIN_X + CONTENT_W - regular.widthOfTextAtSize(pageStr, 7), y: footY, size: 7, font: regular, color: C.muted });
   }
 
   return doc.save();
@@ -871,8 +881,10 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
 function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: number, rowBot: number, rh: number, textScale: number, regular: PDFFont, bold: PDFFont): void {
   const pr = p.project;
   const permanent = pr.type === ProjectType.Permanent;
+  const rowTop = rowBot + rh;
   const laneY = rowBot + rh * 0.36;
-  const segH = clamp(9.5 * (rh / BASE_ROW_H.project), 6.5, 16);
+  const segH = clamp(9.5 * (rh / BASE_ROW_H.project), 6.5, 15);
+  const aboveTrack = new BandTrack();
 
   for (const pl of p.phases) {
     const end = barEnd(pl);
@@ -929,15 +941,6 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
     const runText = pr.closing ? `${pr.name} \u00B7 ${fmtDay(pr.opening, true)} - ${fmtDay(pr.closing, true)}` : pr.name;
     const runLbl = fitText(runText, bold, runSz, rx2 - textStart - 4) || fitText(pr.name, bold, runSz, rx2 - textStart - 4);
     if (runLbl) page.drawText(runLbl, { x: textStart, y: laneY - runSz * 0.34, size: runSz, font: bold, color: C.runInk });
-
-    // OPEN / CLOSE tags above the run bar when lane is tall enough
-    if (rh >= 30) {
-      const tagY = by + segH + 2;
-      drawRunEdgeTag(page, rx1, tagY, pdfText(`OPEN ${fmtDay(pr.opening, true).toUpperCase()}`), bold, chartX0 + 1, chartX0 + CHART_W - 1);
-      if (pr.closing && pr.closing >= pr.opening && rx2 - rx1 >= 72) {
-        drawRunEdgeTag(page, rx2, tagY, pdfText(`CLOSE ${fmtDay(pr.closing, true).toUpperCase()}`), bold, chartX0 + 1, chartX0 + CHART_W - 1);
-      }
-    }
   }
 
   const laneMs = p.phases
@@ -949,6 +952,7 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
     if (m.done) page.drawCircle({ x: mx, y: laneY, size: 2, color: C.surface, borderColor: C.muted, borderWidth: 0.7 });
   }
 
+  // Gate diamonds + current gate callout above the lane (registered in aboveTrack first so nothing collides with it)
   const gateSz = clamp(9.5 * textScale, 7.5, 11.5);
   for (const pl of p.phases) {
     const day = pl.gate ? gateMarkDay(pl) : undefined;
@@ -962,10 +966,26 @@ function drawProjectLane(page: PDFPage, p: Programme, scale: Scale, chartX0: num
       const callout = pdfText([detail, fmtDay(day, true)].filter(Boolean).join(" \u00B7 "));
       if (callout) {
         const cSz = clamp(6.2 * textScale, 5.2, 7.4);
-        const cw = bold.widthOfTextAtSize(callout, cSz);
-        const cx = clamp(gx + gateSz * 0.6 + 2, chartX0 + 2, chartX0 + CHART_W - cw - 2);
-        page.drawText(callout, { x: cx, y: rowBot + rh - cSz - 2.5, size: cSz, font: bold, color: gateToneColor(a.state) });
+        const calloutY = laneY + segH / 2 + 3;
+        if (calloutY + cSz <= rowTop - 1.5) {
+          const cw = bold.widthOfTextAtSize(callout, cSz);
+          const cx = clamp(gx + gateSz * 0.5 + 2, chartX0 + 2, chartX0 + CHART_W - cw - 2);
+          if (aboveTrack.tryPlace(cx, cx + cw, 4)) {
+            page.drawText(callout, { x: cx, y: calloutY, size: cSz, font: bold, color: gateToneColor(a.state) });
+          }
+        }
       }
+    }
+  }
+
+  // Optional OPEN / CLOSE edge tags on collapsed project lanes ONLY when there is generous vertical room AND zero collision with the gate callout
+  if (pr.opening && runEndDay && rh >= 34) {
+    const rx1 = chartX0 + scale.x(pr.opening);
+    const rx2 = chartX0 + scale.x(runEndDay);
+    const tagY = laneY + segH / 2 + 2;
+    drawRunEdgeTag(page, rx1, tagY, pdfText(`OPEN ${fmtDay(pr.opening, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, aboveTrack);
+    if (pr.closing && pr.closing >= pr.opening) {
+      drawRunEdgeTag(page, rx2, tagY, pdfText(`CLOSE ${fmtDay(pr.closing, true).toUpperCase()}`), bold, chartX0 + 2, chartX0 + CHART_W - 2, rowTop, aboveTrack);
     }
   }
 
@@ -1043,28 +1063,32 @@ function drawPhaseBar(page: PDFPage, pl: PhasePlan, scale: Scale, chartX0: numbe
   const gDay = pl.gate ? gateMarkDay(pl) : undefined;
   const gSz = clamp(10 * textScale, 7.6, 11.5);
   const gx = pl.gate && gDay ? chartX0 + scale.x(gDay) : undefined;
-  const gateZoneL = gx !== undefined ? gx - gSz * 0.6 - 2 : Infinity;
-  const gateZoneR = gx !== undefined ? Math.max(gx + gSz * 0.6 + 26, ox2 + 2) : -Infinity;
+  const msTrack = new BandTrack();
+  if (gx !== undefined) {
+    msTrack.reserve(gx - gSz * 0.6 - 2, Math.max(gx + gSz * 0.6 + 26, ox2 + 2));
+  }
 
+  const rowTop = rowBot + rh;
   const msMarks = pl.milestones.filter((m) => m.forecast)
     .map((m) => ({ ...m, x: scale.x(m.forecast!) }))
     .sort((a, b) => a.x - b.x);
   const labels = milestoneLabels(msMarks.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })));
   const msSz = clamp(5.4 * textScale, 4.6, 6.4);
+  const msY = by + barH + 1.4;
+  const msFitsVertically = msY + msSz <= rowTop - 1;
   for (let i = 0; i < msMarks.length; i++) {
     const m = msMarks[i];
     const mx = chartX0 + m.x;
     page.drawCircle({ x: mx, y: barYCenter, size: 2.0, color: m.done ? C.surface : C.ink, borderColor: C.surface, borderWidth: 0.7 });
     if (m.done) page.drawCircle({ x: mx, y: barYCenter, size: 1.7, color: C.surface, borderColor: C.muted, borderWidth: 0.6 });
     const l = labels[i];
-    if (l.name) {
+    if (l.name && msFitsVertically) {
       const txt = pdfText(l.date ? `${l.name} \u00B7 ${l.date}` : l.name);
       const tw = regular.widthOfTextAtSize(txt, msSz);
       const lx = l.align === "end" ? mx - tw - 2 : mx + 2;
       const inBounds = lx >= chartX0 + 2 && lx + tw <= chartX0 + CHART_W - 2;
-      const hitsGate = gx !== undefined && lx < gateZoneR && lx + tw > gateZoneL;
-      if (inBounds && !hitsGate) {
-        page.drawText(txt, { x: lx, y: rowBot + rh - msSz - 1.2, size: msSz, font: regular, color: m.done ? C.muted : C.ink2 });
+      if (inBounds && msTrack.tryPlace(lx, lx + tw, 3)) {
+        page.drawText(txt, { x: lx, y: msY, size: msSz, font: regular, color: m.done ? C.muted : C.ink2 });
       }
     }
   }

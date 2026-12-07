@@ -328,9 +328,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 </details>
               </PopoverSurface>
             </Popover>
-            {compact
-              ? <Tooltip content="Export PDF" relationship="label"><Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} /></Tooltip>
-              : <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} disabled={model.shown === 0} onClick={() => setExportOpen(true)}>Export PDF</Button>}
+            <Tooltip content="Export PDF" relationship="label">
+              <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} />
+            </Tooltip>
           </div>
           {canEdit && (
             <div className="gp-toolgroup" role="group" aria-label="Actions">
