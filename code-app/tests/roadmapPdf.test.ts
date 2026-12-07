@@ -86,6 +86,7 @@ test("buildRoadmapPdf: very large portfolio paginates cleanly without orphan sit
   for (const p of plan.pages) {
     if (p.rows.length > 0) {
       assert.notEqual(p.rows[p.rows.length - 1].kind, "location", `page ${p.index + 1} must not end with an orphan site row`);
+      assert.ok(p.rows[0].kind === "location" || p.rows[0].kind === "project", `page ${p.index + 1} must start with a site or project row, not ${p.rows[0].kind}`);
     }
   }
   const loaded = await PDFDocument.load(bytes);
