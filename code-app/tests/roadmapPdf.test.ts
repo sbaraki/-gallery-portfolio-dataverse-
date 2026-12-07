@@ -29,7 +29,7 @@ test("roadmapPdfFileName and describeRoadmapFilter reflect active scope", () => 
   assert.equal(describeRoadmapFilter(data, { site: site.id, attention: true }), `${site.name} \u00B7 Needs attention`);
 });
 
-test("buildRoadmapPdf: summary snapshot produces valid 11x17 Tabloid Landscape PDF", async () => {
+test("buildRoadmapPdf: summary snapshot scales up to fill 11x17 Tabloid Landscape page", async () => {
   const { bytes, plan, fileName } = await buildRoadmapPdf(
     data,
     { today: TODAY, filter: {}, sort: "opening" },
@@ -37,18 +37,18 @@ test("buildRoadmapPdf: summary snapshot produces valid 11x17 Tabloid Landscape P
   );
   assert.equal(fileName, `exhibitions-roadmap-${TODAY}.pdf`);
   assert.ok(plan.projectCount > 0, "includes seeded projects");
-  assert.ok(plan.pages.length >= 1, "at least one page");
-  assert.equal(plan.pages[plan.pages.length - 1].includeLegend, true, "legend placed on final page");
+  assert.equal(plan.pages.length, 1, "summary fits on a single 11x17 page");
+  assert.ok(plan.rowScale > 1, `summary rows scale up to fill the page (got ${plan.rowScale.toFixed(2)})`);
+  assert.equal(plan.pages[0].includeLegend, true, "legend placed on final page");
 
-  // Validate PDF structure via pdf-lib round-trip.
   const loaded = await PDFDocument.load(bytes);
-  assert.equal(loaded.getPageCount(), plan.pages.length);
+  assert.equal(loaded.getPageCount(), 1);
   const first = loaded.getPage(0);
   assert.equal(first.getWidth(), TABLOID_W);
   assert.equal(first.getHeight(), TABLOID_H);
 });
 
-test("buildRoadmapPdf: expanded mode includes phases, runs, and paginates cleanly across multiple pages", async () => {
+test("buildRoadmapPdf: expanded seeded portfolio auto-fits onto a single 11x17 printout", async () => {
   const { bytes, plan } = await buildRoadmapPdf(
     data,
     { today: TODAY, filter: {}, sort: "opening" },
@@ -58,15 +58,35 @@ test("buildRoadmapPdf: expanded mode includes phases, runs, and paginates cleanl
   const hasRun = plan.model.rows.some((r) => r.kind === "run");
   assert.ok(hasPhase, "expanded mode includes phase rows");
   assert.ok(hasRun, "expanded mode includes public run rows");
-  assert.ok(plan.pages.length >= 2, `expanded seeded portfolio spans multiple pages (got ${plan.pages.length})`);
+  assert.equal(plan.pages.length, 1, "expanded seeded portfolio compresses to fit on 1 page");
+  assert.ok(plan.rowScale < 1 && plan.rowScale >= 0.50, `rowScale compresses within readable bounds (got ${plan.rowScale.toFixed(2)})`);
 
-  // Orphan prevention: no page may end with a lone location header row.
+  const loaded = await PDFDocument.load(bytes);
+  assert.equal(loaded.getPageCount(), 1);
+});
+
+test("buildRoadmapPdf: very large portfolio paginates cleanly without orphan site headers", async () => {
+  const manyProjects = Array.from({ length: 24 }, (_, idx) => {
+    const base = data.projects[idx % data.projects.length];
+    return { ...base, id: `prj-many-${idx}`, name: `${base.name} #${idx + 1}` };
+  });
+  const manyPhases = manyProjects.flatMap((pr, idx) => {
+    const srcId = data.projects[idx % data.projects.length].id;
+    return data.phases.filter((ph) => ph.projectId === srcId).map((ph) => ({ ...ph, id: `${ph.id}-many-${idx}`, projectId: pr.id }));
+  });
+  const large: Portfolio = { ...data, projects: manyProjects, phases: manyPhases };
+
+  const { bytes, plan } = await buildRoadmapPdf(
+    large,
+    { today: TODAY, filter: {}, sort: "opening" },
+    { detail: "expanded", showKeyDates: false, showLegend: true }
+  );
+  assert.ok(plan.pages.length >= 2, `very large portfolio paginates across multiple pages (got ${plan.pages.length})`);
   for (const p of plan.pages) {
     if (p.rows.length > 0) {
       assert.notEqual(p.rows[p.rows.length - 1].kind, "location", `page ${p.index + 1} must not end with an orphan site row`);
     }
   }
-
   const loaded = await PDFDocument.load(bytes);
   assert.equal(loaded.getPageCount(), plan.pages.length);
 });
