@@ -283,9 +283,9 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     const actions = (
       <>
         {project.libraryUrl && (
-          <Tooltip content="Open SharePoint files" relationship="label">
+          <Tooltip content="Open SharePoint Online" relationship="label">
             <Button as="a" appearance="subtle" size="small" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
-              icon={<Folder16Regular />} aria-label="Open SharePoint files" />
+              icon={<Folder16Regular />} aria-label="Open SharePoint Online" />
           </Tooltip>
         )}
         {canEdit && (
