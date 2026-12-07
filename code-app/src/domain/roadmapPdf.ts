@@ -29,7 +29,6 @@ const MARGIN_BOTTOM = 18;
 const CONTENT_W = TABLOID_W - MARGIN_X * 2; // 1176 pt
 
 const HEADER_H = 38;
-const FOOTER_H = 15;
 
 const OUTLINE_W = 258;
 const COL_PROJ = 144;
@@ -373,7 +372,7 @@ export function planRoadmapPdf(data: Portfolio, input: RoadmapPdfModelInput, opt
   const keyDates = opts.showKeyDates ? keyDateMarks(data.keyDates, scale) : [];
   const axisHeight = AXIS_PAD + axis.rows.length * AXIS_ROW_H + 3;
 
-  const bodyBudget = TABLOID_H - MARGIN_TOP - MARGIN_BOTTOM - HEADER_H - axisHeight - FOOTER_H;
+  const bodyBudget = TABLOID_H - MARGIN_TOP - MARGIN_BOTTOM - HEADER_H - axisHeight;
 
   const naturalH = model.rows.reduce((sum, r) => sum + BASE_ROW_H[r.kind], 0);
 
@@ -664,9 +663,7 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
       if (sub) page.drawText(sub, { x: MARGIN_X + titleW, y: topY - 16.5, size: 9.5, font: regular, color: C.ink2 });
     }
 
-    const projSummary = `${plan.projectCount} ${plan.projectCount === 1 ? "project" : "projects"}${plan.atRiskCount > 0 ? ` (${plan.atRiskCount} at risk)` : ""}`;
-    const summaryText = `${fmtDay(plan.scale.start)} \u2013 ${fmtDay(plan.scale.end)}   \u00B7   ${projSummary}   \u00B7   Sorted by ${plan.sortLabel}`;
-    const summaryLine = fitText(summaryText, regular, 8, CONTENT_W);
+    const summaryLine = fitText(`${fmtDay(plan.scale.start)} \u2013 ${fmtDay(plan.scale.end)}`, regular, 8, CONTENT_W);
     if (summaryLine) {
       page.drawText(summaryLine, {
         x: MARGIN_X,
@@ -993,79 +990,9 @@ export async function renderRoadmapPdf(plan: RoadmapPdfPlan): Promise<Uint8Array
       page.drawRectangle({ x: MARGIN_X, y: bodyTop - emptyH, width: CONTENT_W, height: emptyH, color: C.surface, borderColor: C.line, borderWidth: 0.7 });
       page.drawText("No projects match the current filter.", { x: MARGIN_X + 16, y: bodyTop - 26, size: 9, font: regular, color: C.muted });
     }
-
-    // 4. Print Legend Footer (self-explanatory on real paper without hover tooltips)
-    drawPrintLegend(page, regular, bold, plan.showKeyDates && plan.keyDates.length > 0);
   }
 
   return doc.save();
-}
-
-/** Compact single-line print legend anchored in the bottom margin. */
-function drawPrintLegend(page: PDFPage, regular: PDFFont, bold: PDFFont, hasKeyDates: boolean): void {
-  const yBase = MARGIN_BOTTOM;
-  const lineY = yBase + FOOTER_H - 2;
-  page.drawLine({ start: { x: MARGIN_X, y: lineY }, end: { x: MARGIN_X + CONTENT_W, y: lineY }, color: C.lineSoft, thickness: 0.5 });
-
-  const cy = yBase + 5;
-  const sz = 6.5;
-  const textY = cy - sz * 0.34;
-  let x = MARGIN_X;
-
-  const drawLabel = (txt: string, font = regular, color: RGB = C.muted) => {
-    page.drawText(txt, { x, y: textY, size: sz, font, color });
-    x += font.widthOfTextAtSize(txt, sz);
-  };
-  const drawSwatch = (color: RGB, label: string, hatched = false) => {
-    const w = 9, h = 5.5, sy = cy - h / 2;
-    if (hatched) {
-      drawRoundedRect(page, x, sy, w, h, 1.5, { color: C.surface });
-      drawHatch(page, x, sy, w, h, color, 2.5, 0.5, 0.45);
-      drawRoundedRect(page, x, sy, w, h, 1.5, { borderColor: color, borderWidth: 0.6 });
-    } else {
-      drawRoundedRect(page, x, sy, w, h, 1.5, { color });
-    }
-    x += w + 3;
-    drawLabel(label);
-    x += 10;
-  };
-
-  drawLabel("LEGEND", bold, C.ink2);
-  x += 10;
-  drawSwatch(C.phaseContent, "Content");
-  drawSwatch(C.phaseDesign, "Design");
-  drawSwatch(C.phaseBuild, "Build");
-  drawSwatch(C.phaseOther, "Other");
-  drawSwatch(C.phaseContentEdge, "Locked", true);
-  drawSwatch(C.run, "Public run");
-
-  // Gate diamond samples
-  drawGateMark(page, x + 3.5, cy, "upcoming", 0, 7, false);
-  x += 10;
-  drawLabel("Gate");
-  x += 10;
-
-  drawGateMark(page, x + 3.5, cy, "passed", 100, 7, false);
-  x += 10;
-  drawLabel("Passed");
-  x += 10;
-
-  drawGateMark(page, x + 3.5, cy, "failed", 0, 7, false);
-  x += 10;
-  drawLabel("Hold / Overdue");
-  x += 10;
-
-  // Today line sample
-  page.drawLine({ start: { x: x + 1, y: cy - 3.5 }, end: { x: x + 1, y: cy + 3.5 }, color: C.blue, thickness: 1.1 });
-  x += 5;
-  drawLabel("Today");
-
-  if (hasKeyDates) {
-    x += 10;
-    drawRoundedRect(page, x, cy - 3, 7, 6, 1, { color: C.kdHoliday, borderColor: C.kdHolidayHead, borderWidth: 0.5 });
-    x += 10;
-    drawLabel("Key dates");
-  }
 }
 
 /** Draw a collapsed project's summary lane (phase segments, gate diamonds, milestones, public run / opening). */
