@@ -337,14 +337,14 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 : <Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
             </div>
           )}
-          {/* Assignments drawer toggle: anchored at the far right. */}
+          {/* Assigned to Me drawer toggle: anchored at the far right. */}
           <div className="gp-toolgroup" role="group" aria-label="Sidebar">
             <Tooltip
-              content={workPressed ? "Hide Assignments" : "Assignments"}
+              content={workPressed ? "Hide Assigned to Me" : "Assigned to Me"}
               relationship="description">
               <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>
-                Assignments{workCount > 0 && (
+                Assigned to Me{workCount > 0 && (
                   <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 ? " is-bad" : "")}>
                     {workCount}
                   </span>

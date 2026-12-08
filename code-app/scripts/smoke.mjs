@@ -186,18 +186,18 @@ async function main() {
     await page.keyboard.press("Escape");
     await gateModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1d. Admin Assignments starts closed, opens as one consolidated list with sections (no PM queue tab or 3-tab wall).
-    const myWorkBtn = page.getByRole("button", { name: /^Assignments/i });
-    check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "Assignments starts closed for admin");
+    // 1d. Admin Assigned to Me starts closed, opens as one consolidated list with sections (no PM queue tab or 3-tab wall).
+    const myWorkBtn = page.getByRole("button", { name: /^Assigned to Me/i });
+    check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "Assigned to Me starts closed for admin");
     await myWorkBtn.click();
-    const myWorkPanel = page.getByRole("complementary", { name: "Assignments" });
+    const myWorkPanel = page.getByRole("complementary", { name: "Assigned to Me" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
     const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
     const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
-    check(hasTriage || hasWithEo, "Assignments shows To triage / Pending section for PM");
-    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "Assignments shows Flagged items section for PM");
-    check((await myWorkPanel.getByRole("tab").count()) === 0, "Assignments has no tab bar");
-    await myWorkPanel.getByRole("button", { name: "Close Assignments", exact: true }).click();
+    check(hasTriage || hasWithEo, "Assigned to Me shows To triage / Pending section for PM");
+    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "Assigned to Me shows Flagged items section for PM");
+    check((await myWorkPanel.getByRole("tab").count()) === 0, "Assigned to Me has no tab bar");
+    await myWorkPanel.getByRole("button", { name: "Close Assigned to Me", exact: true }).click();
     await myWorkPanel.waitFor({ state: "hidden", timeout: 5000 });
 
     // 1e. Unified Filter popover on Roadmap creates and clears a Site filter chip.
@@ -242,7 +242,7 @@ async function main() {
     // 2c. Header role preview switcher switches Admin into Member view cleanly and back.
     const viewToggle = page.locator("header .gp-header-end .gp-preview-toggle");
     await viewToggle.click();
-    await page.getByRole("complementary", { name: "Assignments" }).waitFor({ state: "visible", timeout: 10000 });
+    await page.getByRole("complementary", { name: "Assigned to Me" }).waitFor({ state: "visible", timeout: 10000 });
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "previewing member view hides the Settings gear");
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Edit timeline dates" }).count()) === 0,
@@ -276,20 +276,20 @@ async function main() {
     await flowModal.waitFor({ state: "visible", timeout: 15000 });
     check(/Spending/i.test(await flowModal.innerText()), "flow deep link opens the project modal on its Spending tab");
     await page.keyboard.press("Escape");
-    const flowWork = page.getByRole("complementary", { name: "Assignments" });
+    const flowWork = page.getByRole("complementary", { name: "Assigned to Me" });
     await flowWork.waitFor({ state: "visible", timeout: 10000 });
-    check((await page.getByRole("button", { name: /^Assignments/i }).getAttribute("aria-pressed")) === "true", "with the modal closed, ?work=1 shows Assignments");
+    check((await page.getByRole("button", { name: /^Assigned to Me/i }).getAttribute("aria-pressed")) === "true", "with the modal closed, ?work=1 shows Assigned to Me");
 
-    // 5. Member 10-minute loop (?role=member): Roadmap only, Assignments OPEN by default with flat list + quick actions.
+    // 5. Member 10-minute loop (?role=member): Roadmap only, Assigned to Me OPEN by default with flat list + quick actions.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header [role=tab]").count()) === 0, "member view has no nav tabs (Roadmap only)");
     check((await page.locator("header").getByRole("button", { name: "Portfolio" }).count()) === 0, "member view has no Portfolio nav");
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "member view hides Settings gear icon");
-    check((await page.getByRole("button", { name: /^Assignments/i }).getAttribute("aria-pressed")) === "true",
-      "Assignments panel starts OPEN by default for members");
-    const memberWork = page.getByRole("complementary", { name: "Assignments" });
+    check((await page.getByRole("button", { name: /^Assigned to Me/i }).getAttribute("aria-pressed")) === "true",
+      "Assigned to Me panel starts OPEN by default for members");
+    const memberWork = page.getByRole("complementary", { name: "Assigned to Me" });
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
     check(await memberWork.getByRole("button", { name: "Spending request" }).isVisible(), "member My work offers direct Spending request action");

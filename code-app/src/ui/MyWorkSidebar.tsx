@@ -363,15 +363,15 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   return (
     <>
       {desktopDock ? (
-        <aside className="gp-mywork gp-mywork-dock" aria-label="Assignments">
+        <aside className="gp-mywork gp-mywork-dock" aria-label="Assigned to Me">
           <header className="gp-mywork-head">
             <div className="gp-mywork-head-top">
               <div className="gp-mywork-titlewrap">
-                <h2 className="gp-mywork-title">Assignments</h2>
+                <h2 className="gp-mywork-title">Assigned to Me</h2>
                 {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
               </div>
-              <Tooltip content="Hide Assignments" relationship="label">
-                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Assignments" onClick={onClose} />
+              <Tooltip content="Hide Assigned to Me" relationship="label">
+                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Assigned to Me" onClick={onClose} />
               </Tooltip>
             </div>
             {headerControls && <div className="gp-mywork-tabs">{headerControls}</div>}
@@ -384,19 +384,19 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           position="end"
           modalType="non-modal"
           className="gp-mywork gp-mywork-drawer"
-          aria-label="Assignments"
+          aria-label="Assigned to Me"
           onOpenChange={(_, d) => { if (!d.open) onClose(); }}
         >
           <DrawerHeader className="gp-mywork-head">
             <div className="gp-mywork-head-top">
               <div className="gp-mywork-titlewrap">
                 <DrawerHeaderTitle heading={{ as: "h2", className: "gp-mywork-title" }}>
-                  Assignments
+                  Assigned to Me
                 </DrawerHeaderTitle>
                 {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
               </div>
               <Tooltip content="Close" relationship="label">
-                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Assignments" onClick={onClose} />
+                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Assigned to Me" onClick={onClose} />
               </Tooltip>
             </div>
             {headerControls && <div className="gp-mywork-tabs">{headerControls}</div>}

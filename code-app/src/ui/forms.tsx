@@ -183,10 +183,10 @@ export function ExpenseForm({ expense, projectId, projects, today, remaining, re
       </Field>
       <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
       <div className="gp-form-sec">
-        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Finance details</div>
+        <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Details</div>
         <div className="gp-two">
           <Choice label="Payment method" value={method} options={PAYMENT_METHOD_LABEL} onChange={setMethod} required />
-          <Field label="Source of funds" hint="IO or cost centre">
+          <Field label="Source of funds">
             <Input value={io} onChange={(_, d) => setIo(d.value)} />
           </Field>
         </div>
