@@ -3,7 +3,7 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Input, MessageBar,
   MessageBarBody, Radio, RadioGroup, Textarea
 } from "@fluentui/react-components";
-import { useMemo, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useId, useRef, useState, type FormEvent } from "react";
 import { DECISION_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { isISODay } from "../domain/dates.ts";
 import { recordDecision, type GateState, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -17,11 +17,12 @@ const DECISIONS: [number, GateState][] = [
   [GateDecisionValue.Hold, "hold"], [GateDecisionValue.Recycle, "failed"]
 ];
 
-export function DecisionDialog({ plan, programme, today, defaultBy, suggestions, onCancel, onSubmit }: {
+export function DecisionDialog({ plan, programme, today, defaultBy, suggestions, inline, onCancel, onSubmit }: {
   plan: PhasePlan; programme: Programme; today: ISODay; defaultBy: string;
   /** Known deciders for the datalist — the directory's names and the forums gates name. Typing stays free:
    *  deciders are committees too, and a suggestion is only ever a suggestion. */
   suggestions?: string[];
+  inline?: boolean;
   onCancel(): void; onSubmit(outcome: Outcome & { ok: true }): void;
 }) {
   const a = plan.assessment!;
@@ -63,59 +64,88 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
     else if (missingBy) byRef.current?.focus();
     else if (missingWhy) whyRef.current?.focus();
   };
+  useEffect(() => {
+    if (!inline) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [inline, onCancel]);
+
+  const body = (
+    <>
+      <div className="gp-dialog-sub gp-dialog-crit">
+        {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />}
+        <span>
+          {a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}
+          {a.blockers.length > 0 && <> · <b className="gp-dialog-open">{a.blockers.length} open</b></>}
+          {changing && <> · Currently {GATE_STATE_LABEL[a.state].toLowerCase()}</>}
+        </span>
+      </div>
+      <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
+        <RadioGroup className="gp-dtiles" value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
+          {DECISIONS.map(([v, state]) => (
+            <Radio key={v} value={String(v)} className={"gp-dtile is-" + state}
+              label={<span className="gp-dtile-label"><GateMark state={state} size={18} />{DECISION_LABEL[v]}</span>} />
+          ))}
+        </RadioGroup>
+      </Field>
+      <div className="gp-two">
+        <Field label="Date" required validationMessage={tried && dateError ? dateError : undefined}>
+          <Input ref={dateRef} type="date" value={date} max={today} onChange={(_, d) => setDate(d.value)} />
+        </Field>
+        <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
+          <Input ref={byRef} value={by} list={byList} onChange={(_, d) => setBy(d.value)} />
+          <datalist id={byList}>
+            {suggestions?.map((s) => <option key={s} value={s} />)}
+          </datalist>
+        </Field>
+      </div>
+      {decision !== undefined && (
+        <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}
+          validationMessage={tried && missingWhy ? "Required" : undefined}>
+          {needsWhy
+            ? <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
+            : <Input value={rationale} onChange={(_, d) => setRationale(d.value)} />}
+        </Field>
+      )}
+      {preview && (preview.ok ? (
+        <MessageBar intent="info" layout="multiline"><MessageBarBody>{preview.summary.join(" ")}</MessageBarBody></MessageBar>
+      ) : (
+        <MessageBar intent="warning" layout="multiline"><MessageBarBody>{preview.reason}</MessageBarBody></MessageBar>
+      ))}
+    </>
+  );
+
+  if (inline) {
+    return (
+      <form className="gp-inline-form" noValidate onSubmit={submit} ref={formRef}>
+        <div className="gp-inline-form-head">
+          <h3 className="gp-inline-form-title">{changing ? "Update gate decision" : "Record gate decision"}</h3>
+          <span className="gp-inline-form-kicker">{gateTitle(g)} · {programme.project.name}</span>
+        </div>
+        <div className="gp-inline-form-body gp-dialog-body">{body}</div>
+        <div className="gp-panel-foot gp-inline-form-foot">
+          <Button appearance="primary" type="submit" disabled={blocked}>{changing ? "Update decision" : "Close gate"}</Button>
+          <Button onClick={onCancel}>Cancel</Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onCancel(); }}>
-      {/* Centred like every other modal (DESIGN.md · Modals: one rule): the reason field and the preview note
-          appear once a decision is chosen, and the card grows around its centre. */}
       <DialogSurface className="gp-dialog">
         <form noValidate onSubmit={submit} ref={formRef}>
           <DialogBody>
             <DialogTitle>{gateTitle(g)} · {programme.project.name}</DialogTitle>
-            <DialogContent className="gp-dialog-body">
-              <div className="gp-dialog-sub gp-dialog-crit">
-                {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />}
-                <span>
-                  {a.total ? `${a.met + a.waived} of ${a.total} complete` : "No requirements"}
-                  {a.blockers.length > 0 && <> · <b className="gp-dialog-open">{a.blockers.length} open</b></>}
-                  {changing && <> · Currently {GATE_STATE_LABEL[a.state].toLowerCase()}</>}
-                </span>
-              </div>
-              <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
-                {/* Each choice wears the mark the gate will carry once it's recorded, and fills with that state's tone. */}
-                <RadioGroup className="gp-dtiles" value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
-                  {DECISIONS.map(([v, state]) => (
-                    <Radio key={v} value={String(v)} className={"gp-dtile is-" + state}
-                      label={<span className="gp-dtile-label"><GateMark state={state} size={18} />{DECISION_LABEL[v]}</span>} />
-                  ))}
-                </RadioGroup>
-              </Field>
-              <div className="gp-two">
-                <Field label="Date" required validationMessage={tried && dateError ? dateError : undefined}>
-                  <Input ref={dateRef} type="date" value={date} max={today} onChange={(_, d) => setDate(d.value)} />
-                </Field>
-                <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
-                  <Input ref={byRef} value={by} list={byList} onChange={(_, d) => setBy(d.value)} />
-                  <datalist id={byList}>
-                    {suggestions?.map((s) => <option key={s} value={s} />)}
-                  </datalist>
-                </Field>
-              </div>
-              {/* Progressive disclosure: the reason field appears once a decision is chosen — a one-line
-                  optional note for Approve, an expanding required reason for Conditional / Hold / Recycle. */}
-              {decision !== undefined && (
-                <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}
-                  validationMessage={tried && missingWhy ? "Required" : undefined}>
-                  {needsWhy
-                    ? <Textarea ref={whyRef} value={rationale} onChange={(_, d) => setRationale(d.value)} resize="vertical" rows={3} />
-                    : <Input value={rationale} onChange={(_, d) => setRationale(d.value)} />}
-                </Field>
-              )}
-              {preview && (preview.ok ? (
-                <MessageBar intent="info" layout="multiline"><MessageBarBody>{preview.summary.join(" ")}</MessageBarBody></MessageBar>
-              ) : (
-                <MessageBar intent="warning" layout="multiline"><MessageBarBody>{preview.reason}</MessageBarBody></MessageBar>
-              ))}
-            </DialogContent>
+            <DialogContent className="gp-dialog-body">{body}</DialogContent>
             <DialogActions>
               <Button onClick={onCancel}>Cancel</Button>
               <Button appearance="primary" type="submit" disabled={blocked}>{changing ? "Update decision" : "Close gate"}</Button>

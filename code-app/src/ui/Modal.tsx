@@ -342,11 +342,31 @@ export function ProjectModal({
   accent?: string;
   children: ReactNode;
 }) {
+  const contentRef = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const close = useCallback(() => {
     if (hasAnyDrafts()) setLeaving(true);
     else onClose();
   }, [onClose]);
+
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.inert = !!sheet;
+  }, [sheet]);
+
+  useEffect(() => {
+    if (sheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || leaving) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog]")) return;
+      if (document.querySelectorAll("[role=dialog], [role=alertdialog]").length > 1) return;
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [sheet, leaving, close]);
 
   return (
     <>
@@ -375,10 +395,10 @@ export function ProjectModal({
             </div>
           </header>
           <div className="gp-pm-body">
-            {children}
+            <div className="gp-pm-content" ref={contentRef}>{children}</div>
             {sheet}
           </div>
-          {foot && <footer className="gp-modal-foot">{foot}</footer>}
+          {foot !== undefined && <footer className="gp-modal-foot">{foot}</footer>}
         </DialogSurface>
       </Dialog>
       {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
@@ -399,8 +419,19 @@ export function DetailsSheet({
   ariaLabel?: string;
   children: ReactNode;
 }) {
+  const sheetRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null);
   useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey]);
+
+  useEffect(() => {
+    const id = setTimeout(() => sheetRef.current?.focus({ preventScroll: true }), 0);
+    return () => {
+      clearTimeout(id);
+      const prev = returnFocusRef.current;
+      if (prev && prev.isConnected) setTimeout(() => prev.focus({ preventScroll: true }), 0);
+    };
+  }, []);
 
   const [leaving, setLeaving] = useState(false);
   const close = useCallback(() => {
@@ -425,7 +456,7 @@ export function DetailsSheet({
   return (
     <>
       <div className="gp-details-scrim" onClick={close} aria-hidden="true" />
-      <section className="gp-details-sheet" role="region" aria-label={ariaLabel}>
+      <section ref={sheetRef} className="gp-details-sheet" role="region" tabIndex={-1} aria-label={ariaLabel}>
         <header className="gp-ds-head">
           <div className="gp-inspector-bar">
             <div className="gp-inspector-crumb">{crumb}</div>

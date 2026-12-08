@@ -4,7 +4,7 @@ import {
   Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
 import { ArrowDownload16Regular, Copy16Regular, Send16Regular } from "@fluentui/react-icons";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
@@ -248,9 +248,54 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
 
 /** Send the standard "FOR APPROVAL" email to the EO from your Outlook mailbox, or copy/download an .eml draft.
  *  Always marks the request With EO (or updates the sent time on a follow-up). */
-export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, subject, impact, over, ready = true, onCancel, onSend, onCopy, onDraft }: {
+function DecisionShell({ inline, title, busy, onCancel, onSubmit, actions, children }: {
+  inline?: boolean; title: ReactNode; busy?: boolean;
+  onCancel(): void; onSubmit(e: FormEvent<HTMLFormElement>): void; actions: ReactNode; children: ReactNode;
+}) {
+  useEffect(() => {
+    if (!inline) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || busy) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [inline, busy, onCancel]);
+
+  if (inline) {
+    return (
+      <form className="gp-inline-form" onSubmit={onSubmit}>
+        <div className="gp-inline-form-head">
+          <h3 className="gp-inline-form-title">{title}</h3>
+        </div>
+        <div className="gp-inline-form-body gp-dialog-body">{children}</div>
+        <div className="gp-panel-foot gp-inline-form-foot">{actions}</div>
+      </form>
+    );
+  }
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={onSubmit}>
+          <DialogBody>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogContent className="gp-dialog-body">{children}</DialogContent>
+            <DialogActions>{actions}</DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
+  );
+}
+
+export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, subject, impact, over, ready = true, inline, onCancel, onSend, onCopy, onDraft }: {
   expense: Expense; eo: string; eoMissing?: boolean; onOpenSettings?(): void; subject: string; impact: string; over: boolean;
   ready?: boolean;
+  inline?: boolean;
   onCancel(): void;
   onSend?(note: string): Promise<boolean>;
   onCopy?(note: string): Promise<boolean>;
@@ -268,12 +313,38 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
     if (!(await fn(note))) setBusy(false);
   };
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={(e) => { e.preventDefault(); void run(primary); }}>
-          <DialogBody>
-            <DialogTitle>{alreadyWithEo ? `Follow up with EO — ${expense.name}` : `Send to EO — ${expense.name}`}</DialogTitle>
-            <DialogContent className="gp-dialog-body">
+    <DecisionShell
+      inline={inline}
+      title={alreadyWithEo ? `Follow up with EO — ${expense.name}` : `Send to EO — ${expense.name}`}
+      busy={!!busy}
+      onCancel={onCancel}
+      onSubmit={(e) => { e.preventDefault(); void run(primary); }}
+      actions={
+        <>
+          <Button onClick={onCancel} disabled={!!busy}>Cancel</Button>
+          <Button appearance={primary === "draft" ? "primary" : "subtle"} type={primary === "draft" ? "submit" : "button"}
+            disabled={!!busy || !ready || eoMissing}
+            icon={busy === "draft" ? <Spinner size="tiny" /> : <ArrowDownload16Regular />}
+            onClick={primary !== "draft" ? () => { void run("draft"); } : undefined}>
+            {busy === "draft" ? "Downloading…" : ".eml"}
+          </Button>
+          {onCopy && (
+            <Button appearance={primary === "copy" ? "primary" : "secondary"} type={primary === "copy" ? "submit" : "button"}
+              disabled={!!busy || !ready || eoMissing}
+              icon={busy === "copy" ? <Spinner size="tiny" /> : <Copy16Regular />}
+              onClick={primary !== "copy" ? () => { void run("copy"); } : undefined}>
+              {busy === "copy" ? "Copying…" : "Copy"}
+            </Button>
+          )}
+          {onSend && (
+            <Button appearance="primary" type="submit" disabled={!!busy || !ready || eoMissing}
+              icon={busy === "send" ? <Spinner size="tiny" /> : <Send16Regular />}>
+              {busy === "send" ? "Sending…" : "Send email"}
+            </Button>
+          )}
+        </>
+      }
+    >
               <p className="gp-dialog-sub">
                 {money(expense.amount ?? 0, true)}{expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
@@ -296,40 +367,14 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
               <Field label="Note to the EO (optional)">
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" />
               </Field>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={onCancel} disabled={!!busy}>Cancel</Button>
-              <Button appearance={primary === "draft" ? "primary" : "subtle"} type={primary === "draft" ? "submit" : "button"}
-                disabled={!!busy || !ready || eoMissing}
-                icon={busy === "draft" ? <Spinner size="tiny" /> : <ArrowDownload16Regular />}
-                onClick={primary !== "draft" ? () => { void run("draft"); } : undefined}>
-                {busy === "draft" ? "Downloading\u2026" : ".eml"}
-              </Button>
-              {onCopy && (
-                <Button appearance={primary === "copy" ? "primary" : "secondary"} type={primary === "copy" ? "submit" : "button"}
-                  disabled={!!busy || !ready || eoMissing}
-                  icon={busy === "copy" ? <Spinner size="tiny" /> : <Copy16Regular />}
-                  onClick={primary !== "copy" ? () => { void run("copy"); } : undefined}>
-                  {busy === "copy" ? "Copying\u2026" : "Copy"}
-                </Button>
-              )}
-              {onSend && (
-                <Button appearance="primary" type="submit" disabled={!!busy || !ready || eoMissing}
-                  icon={busy === "send" ? <Spinner size="tiny" /> : <Send16Regular />}>
-                  {busy === "send" ? "Sending\u2026" : "Send email"}
-                </Button>
-              )}
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
+    </DecisionShell>
   );
 }
 
 /** Approve one request, recording the EO's emailed approval. The EO's approval email can be attached now or later. */
-export function ApproveEoDialog({ expense, project, eoName, today, impact, over, onCancel, onApprove }: {
+export function ApproveEoDialog({ expense, project, eoName, today, impact, over, inline, onCancel, onApprove }: {
   expense: Expense; project: string; eoName: string; today: ISODay; impact: string; over: boolean;
+  inline?: boolean;
   onCancel(): void; onApprove(x: EoApprovalExtras): Promise<boolean> | void;
 }) {
   const [file, setFile] = useState<File>();
@@ -349,18 +394,27 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
     setFile(f); setFileErr(undefined);
   };
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={async (e) => {
-          e.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          const ok = await onApprove({ file, approvedDate: approvedDate || today, budgetReference: ref, note });
-          if (ok !== true) setBusy(false);
-        }}>
-          <DialogBody>
-            <DialogTitle>Approve {expense.name}?</DialogTitle>
-            <DialogContent className="gp-dialog-body">
+    <DecisionShell
+      inline={inline}
+      title={`Approve ${expense.name}?`}
+      busy={busy}
+      onCancel={onCancel}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        setBusy(true);
+        const ok = await onApprove({ file, approvedDate: approvedDate || today, budgetReference: ref, note });
+        if (ok !== true) setBusy(false);
+      }}
+      actions={
+        <>
+          <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>
+            {busy ? "Approving…" : `Approve ${money(expense.amount ?? 0, true)}`}
+          </Button>
+        </>
+      }
+    >
               <p className="gp-dialog-sub">
                 {money(expense.amount ?? 0, true)} for {project}
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
@@ -404,35 +458,33 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
               <p className="gp-dialog-note">
                 Records the approval and emails the requester.{!file ? " You can attach the EO's email later." : ""}
               </p>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={onCancel} disabled={busy}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>
-                {busy ? "Approving\u2026" : `Approve ${money(expense.amount ?? 0, true)}`}
-              </Button>
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
+    </DecisionShell>
   );
 }
 
 /** Return a request to its requester, saying why. The requester is emailed the decision with the note. */
-export function ReturnDialog({ expense, project, requester, onCancel, onReturn }: {
+export function ReturnDialog({ expense, project, requester, inline, onCancel, onReturn }: {
   expense: Expense; project: string; requester?: string;
+  inline?: boolean;
   onCancel(): void; onReturn(note: string): Promise<boolean>;
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   useReturnFocus();
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onReturn(note))) setBusy(false); }}>
-          <DialogBody>
-            <DialogTitle>Return {expense.name}?</DialogTitle>
-            <DialogContent className="gp-dialog-body">
+    <DecisionShell
+      inline={inline}
+      title={`Return ${expense.name}?`}
+      busy={busy}
+      onCancel={onCancel}
+      onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onReturn(note))) setBusy(false); }}
+      actions={
+        <>
+          <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button appearance="primary" type="submit" disabled={busy || !note.trim()} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Returning…" : "Return request"}</Button>
+        </>
+      }
+    >
               <p className="gp-dialog-sub">
                 {money(expense.amount ?? 0, true)} for {project}
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
@@ -443,15 +495,7 @@ export function ReturnDialog({ expense, project, requester, onCancel, onReturn }
                 <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} resize="vertical" autoFocus />
               </Field>
               <p className="gp-dialog-note">{requester ?? "The requester"} is emailed and can edit and resubmit the request.</p>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={onCancel} disabled={busy}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={busy || !note.trim()} icon={busy ? <Spinner size="tiny" /> : undefined}>{busy ? "Returning\u2026" : "Return request"}</Button>
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
+    </DecisionShell>
   );
 }
 

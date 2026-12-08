@@ -6,19 +6,17 @@
 import { Button, Checkbox } from "@fluentui/react-components";
 import { Clock12Regular } from "@fluentui/react-icons";
 import { useMemo } from "react";
-import { tempId } from "../data/store.ts";
 import { teamOf } from "../domain/access.ts";
 import {
-  BUDGET_LINE_LABEL, CriterionStatus, Priority, RAID_TYPE_LABEL, RaidStatus, RaidType
+  BUDGET_LINE_LABEL, CriterionStatus, Priority, RAID_TYPE_LABEL, RaidType
 } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  isAwaiting, isOpenRaid, isRaidAlert, saveRaid, stageOf, STAGE_LABEL, type ProjectView
+  isAwaiting, isOpenRaid, isRaidAlert, stageOf, STAGE_LABEL, type ProjectView
 } from "../domain/project.ts";
 import { markRequirement, statusOf } from "../domain/requirements.ts";
 import { gateName, gateTiming, sortCriteria, type Programme } from "../domain/stageGate.ts";
-import type { RaidItem } from "../domain/types.ts";
-import { BudgetMeter, money } from "./bits.tsx";
+import { BudgetMeter, MeterKey, money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { myName } from "./Requirements.tsx";
@@ -28,12 +26,14 @@ export function ProjectSummaryRail({
   ctx,
   view,
   programme,
+  activeTab,
   onOpenTab,
   onManageTeam,
 }: {
   ctx: Ctx;
   view: ProjectView;
   programme: Programme;
+  activeTab?: ProjectTab;
   onOpenTab(tab: ProjectTab): void;
   onManageTeam(): void;
 }) {
@@ -69,23 +69,8 @@ export function ProjectSummaryRail({
     ctx.apply(`${req.name} ${done ? "reopened" : "completed"}`, out, "member");
   };
 
-  const resolveRaid = (item: RaidItem) => {
-    if (!canWork) return;
-    const out = saveRaid(item, project.id, {
-      name: item.name,
-      type: item.type ?? RaidType.Action,
-      priority: item.priority ?? Priority.Medium,
-      status: RaidStatus.Closed,
-      assignee: item.assignee ?? who,
-      due: item.due,
-      details: item.details,
-      waitingOnExternal: item.waitingOnExternal
-    }, () => tempId("raid"));
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply(`Resolved “${item.name}”`, out, "member");
-  };
-
   const b = view.budget;
+  const shownPending = activeTab === "spending" ? [] : pendingRequests;
 
   return (
     <div className="gp-pm-rail">
@@ -158,7 +143,7 @@ export function ProjectSummaryRail({
           <div className="gp-ad-gatehead">
             <h3 className="gp-ad-h3">No phases yet</h3>
             {canAdmin ? (
-              <p className="gp-ad-empty">Use Schedule on the left to add phases.</p>
+              <p className="gp-ad-empty">Use the Schedule tab to add phases.</p>
             ) : (
               <p className="gp-ad-empty">No schedule set.</p>
             )}
@@ -182,7 +167,14 @@ export function ProjectSummaryRail({
           </span>
         </div>
         {b.budget > 0 && (
-          <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
+          <>
+            <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
+            <div className="gp-sb-budget-key" style={{ marginTop: 6 }}>
+              <span><MeterKey kind="committed" health={b.health} />Committed</span>
+              <span><MeterKey kind="spent" health={b.health} />Spent {money(b.spent)}</span>
+              {b.inApproval > 0 && <span><MeterKey kind="pending" />Pending</span>}
+            </div>
+          </>
         )}
         <div className="gp-pm-budget-meta">
           <span className={b.remaining < 0 ? "gp-cell-bad" : "gp-muted"}>
@@ -198,14 +190,14 @@ export function ProjectSummaryRail({
         </div>
       </section>
 
-      {/* 3. Open Items (RAID + Pending Spending) */}
+      {/* 3. Open Items (RAID + Pending Spending when not on Spending tab) */}
       <section className="gp-pm-card" aria-label="Open items">
         <div className="gp-ad-sechead">
           <h3 className="gp-ad-h3">Open items</h3>
-          <span className="gp-muted gp-pm-tnum">{openRaids.length + pendingRequests.length}</span>
+          <span className="gp-muted gp-pm-tnum">{openRaids.length + shownPending.length}</span>
         </div>
 
-        {openRaids.length === 0 && pendingRequests.length === 0 ? (
+        {openRaids.length === 0 && shownPending.length === 0 ? (
           <p className="gp-ad-empty">No open items.</p>
         ) : (
           <ul className="gp-ad-items">
@@ -215,12 +207,6 @@ export function ProjectSummaryRail({
               const high = item.priority === Priority.High;
               return (
                 <li key={item.id} className={"gp-ad-itemrow" + (alert ? " is-alert" : "")}>
-                  <Checkbox
-                    className="gp-ad-itemcheck"
-                    aria-label={`Resolve ${item.name}`}
-                    disabled={!canWork}
-                    onChange={() => resolveRaid(item)}
-                  />
                   <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "raid", id: item.id })}>
                     <span className="gp-ad-checktitle">{item.name}</span>
                     <span className="gp-ad-checkmeta">
@@ -238,7 +224,7 @@ export function ProjectSummaryRail({
                 </li>
               );
             })}
-            {pendingRequests.map((exp) => {
+            {shownPending.map((exp) => {
               const st = stageOf(exp);
               const cat = BUDGET_LINE_LABEL[exp.budgetLine ?? -1];
               const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "";

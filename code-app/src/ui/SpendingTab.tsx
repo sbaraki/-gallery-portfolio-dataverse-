@@ -1,11 +1,12 @@
 /** A project's Spending tab: the budget strip, spending requests with inline-expandable ExpenseGrid ledgers
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, Tooltip
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input,
+  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Option, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowDownload16Regular, Attach16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular,
-  Dismiss12Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled, Warning16Regular
+  Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular,
+  Dismiss12Regular, DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled, Warning16Regular
 } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
@@ -437,8 +438,8 @@ function EditAllocationsDialog({ ctx, view, onClose }: { ctx: Ctx; view: Project
 }
 
 /** The three decisions' dialogs, shared by the list's buttons, the request panel and the Portfolio queue. */
-export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
-  ctx: Ctx; view: ProjectView; d: { expense: Expense; kind: "draft" | "approve" | "return" }; budget: typeof view.budget; onClose(): void;
+export function DecisionDialogs({ ctx, view, d, budget, inline, onClose }: {
+  ctx: Ctx; view: ProjectView; d: { expense: Expense; kind: "draft" | "approve" | "return" }; budget: typeof view.budget; inline?: boolean; onClose(): void;
 }) {
   const e = d.expense;
   const over = (e.amount ?? 0) > budget.remaining;
@@ -460,7 +461,7 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
   if (d.kind === "draft") {
     const eoAddr = eoEmailOf(ctx);
     return (
-      <DraftEoDialog expense={e} eo={eoAddr ? `${eoNameOf(ctx)} <${eoAddr}>` : ""} eoMissing={!eoAddr}
+      <DraftEoDialog expense={e} eo={eoAddr ? `${eoNameOf(ctx)} <${eoAddr}>` : ""} eoMissing={!eoAddr} inline={inline}
         onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.openSettings(); } : undefined}
         subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
         onCancel={onClose}
@@ -471,13 +472,13 @@ export function DecisionDialogs({ ctx, view, d, budget, onClose }: {
   }
   if (d.kind === "approve") {
     return (
-      <ApproveEoDialog expense={e} project={view.project.name} eoName={eoNameOf(ctx) ?? "the EO"} today={ctx.today} impact={impact} over={over}
+      <ApproveEoDialog expense={e} project={view.project.name} eoName={eoNameOf(ctx) ?? "the EO"} today={ctx.today} impact={impact} over={over} inline={inline}
         onCancel={onClose}
         onApprove={(x: EoApprovalExtras) => approveEo(ctx, e, budget, x).then((ok) => { if (ok) onClose(); return ok; })} />
     );
   }
   return (
-    <ReturnDialog expense={e} project={view.project.name} requester={requesterOf(ctx, e)?.name ?? e.assignee} onCancel={onClose}
+    <ReturnDialog expense={e} project={view.project.name} requester={requesterOf(ctx, e)?.name ?? e.assignee} inline={inline} onCancel={onClose}
       onReturn={(note) => returnOf(ctx, e, budget, note).then((ok) => { if (ok) onClose(); return ok; })} />
   );
 }
@@ -653,22 +654,28 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
               return <Button key={a.key} appearance={appearance} onClick={() => onDecide(kind)}>{a.label}</Button>;
             })}
             {pm && st === "witheo" && (
-              <>
-                <Button appearance="secondary" onClick={() => onDecide("draft")}>Follow up</Button>
-                <Tooltip content="Pull back to Submitted" relationship="description">
-                  <Button appearance="subtle" onClick={() => {
-                    const out = recallDraft(e);
-                    if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");
-                  }}>Pull back</Button>
-                </Tooltip>
-              </>
+              <Button appearance="secondary" onClick={() => onDecide("draft")}>Follow up</Button>
             )}
             {editable && <Button appearance="subtle" icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>}
-            {isAdmin && (
-              <Tooltip content="Delete request" relationship="label">
-                <Button appearance="subtle" icon={<Delete16Regular />} aria-label="Delete request"
-                  style={{ marginLeft: "auto" }} onClick={() => setConfirm(true)} />
-              </Tooltip>
+            {((pm && st === "witheo") || isAdmin) && (
+              <Menu positioning="below-end">
+                <MenuTrigger disableButtonEnhancement>
+                  <Button appearance="subtle" icon={<MoreHorizontal16Regular />} aria-label="More request actions" style={{ marginLeft: "auto" }} />
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    {pm && st === "witheo" && (
+                      <MenuItem icon={<ArrowUndo16Regular />} onClick={() => {
+                        const out = recallDraft(e);
+                        if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");
+                      }}>Pull back to triage</MenuItem>
+                    )}
+                    {isAdmin && (
+                      <MenuItem icon={<Delete16Regular />} onClick={() => setConfirm(true)}>Delete request</MenuItem>
+                    )}
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
             )}
           </div>
         )}

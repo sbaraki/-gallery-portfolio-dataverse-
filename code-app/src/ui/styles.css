@@ -2898,6 +2898,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   .gp-details-scrim, .gp-details-sheet { animation: none; }
 }
 
+.gp-pm-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 @media (max-width: 1023px) {
   .gp-project-modal.fui-DialogSurface {
     width: min(98vw, 100vw);
@@ -2911,14 +2918,27 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   .gp-pm-left {
     border-right: 0;
     border-bottom: 1px solid var(--gp-line);
+    padding-bottom: 16px;
     overflow: visible;
   }
   .gp-pm-left-scroll, .gp-pm-right {
     overflow: visible;
   }
+  .gp-pm-right {
+    padding-top: 16px;
+  }
   .gp-details-sheet {
     width: 100%;
     min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .gp-two, .gp-three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gp-span-2 {
+    grid-column: auto;
   }
 }
 

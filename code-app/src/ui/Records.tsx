@@ -123,21 +123,18 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               onCancel={() => setLineEdit(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })}
             />
+          ) : reqDeciding && reqProjectView ? (
+            <DecisionDialogs ctx={ctx} view={reqProjectView} d={reqDeciding} budget={reqProjectView.budget} inline onClose={() => setReqDeciding(undefined)} />
           ) : (
             <RequestDetails ctx={ctx} view={reqProjectView} e={expense}
               onDecide={(kind) => setReqDeciding({ expense, kind })}
               onEdit={() => setExpEdit(expense)}
               onLog={(line) => setLineEdit({ expense, line })} />
           )
-        ) : (
-          <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={sub} today={today} canEdit={canEdit}
-            onSelect={(s) => guardNav(() => ctx.open(s))} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
-            onDecide={(plan, programme) => setDeciding({ plan, programme })}
-            onOpenProject={(id) => guardNav(() => ctx.open({ type: "project", id }))} />
-        )}
-        {deciding && (
+        ) : deciding && sub.type === "gate" ? (
           <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
             suggestions={deciderSuggestions}
+            inline
             onCancel={() => setDeciding(undefined)}
             onSubmit={(out) => {
               const g = deciding.plan.gate!;
@@ -145,9 +142,11 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
               setDeciding(undefined);
             }} />
-        )}
-        {reqDeciding && reqProjectView && (
-          <DecisionDialogs ctx={ctx} view={reqProjectView} d={reqDeciding} budget={reqProjectView.budget} onClose={() => setReqDeciding(undefined)} />
+        ) : (
+          <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={sub} today={today} canEdit={canEdit}
+            onSelect={(s) => guardNav(() => ctx.open(s))} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
+            onDecide={(plan, programme) => setDeciding({ plan, programme })}
+            onOpenProject={(id) => guardNav(() => ctx.open({ type: "project", id }))} />
         )}
       </>
     );
@@ -173,7 +172,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     setManagingTeam(open.type === "project" && open.tab === "team");
   }, [open.type, open.id, projTabKey]);
 
-  const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined;
+  const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : <span className="gp-muted gp-small">Saved</span>;
 
   // Resolve parent project for both project opens and standalone sub-record opens (gate, phase, request, raid)
   const resolvedProjectId = open.type === "project"
@@ -210,12 +209,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     const closeSheet = () => {
       if (subInspect) {
         if (open.type === "project") {
-          guardNav(() => (onBackToProject ? onBackToProject() : ctx.open({ type: "project", id: project.id, tab: activeTab })));
+          onBackToProject ? onBackToProject() : ctx.open({ type: "project", id: project.id, tab: activeTab });
         } else {
-          guardNav(() => ctx.open({ type: "project", id: project.id, tab: activeTab }));
+          ctx.open({ type: "project", id: project.id, tab: activeTab });
         }
       } else {
-        guardNav(() => setManagingTeam(false));
+        setManagingTeam(false);
       }
     };
 
@@ -264,7 +263,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           actions={sheetActions}
           onClose={closeSheet}
           recordKey={`project:${project.id}:sheet:${subInspect.type}:${subInspect.id}`}
-          ariaLabel="Inspector"
+          ariaLabel={subExists ? info.title : "Record details"}
         >
           {subExists ? renderInspectorBody(subInspect) : <p className="gp-muted">This record was removed.</p>}
         </DetailsSheet>
@@ -338,7 +337,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           crumb={crumb}
           actions={actions}
           foot={foot}
-          onClose={() => guardNav(onClose)}
+          onClose={onClose}
           sheet={sheetNode}
         >
           <ProjectBody

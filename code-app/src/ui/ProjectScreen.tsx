@@ -171,6 +171,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, editin
             ctx={ctx}
             view={view}
             programme={programme}
+            activeTab={activeTab}
             onOpenTab={onTabChange}
             onManageTeam={onManageTeam}
           />
@@ -300,9 +301,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "alerts"} onClick={() => onFilter("alerts")}>
             Flagged <span className="gp-count">{view.counts.alerts}</span>
           </button>
-          <button type="button" className="gp-seg-btn" aria-pressed={filter === "external"} onClick={() => onFilter("external")}>
-            External <span className="gp-count">{externalCount}</span>
-          </button>
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "closed"} onClick={() => onFilter("closed")}>
             Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
           </button>
@@ -310,6 +308,11 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
             All
           </button>
         </div>
+        {externalCount > 0 && (
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "external"} onClick={() => onFilter(filter === "external" ? "open" : "external")}>
+            External <span className="gp-count">{externalCount}</span>
+          </button>
+        )}
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
       </div>
 

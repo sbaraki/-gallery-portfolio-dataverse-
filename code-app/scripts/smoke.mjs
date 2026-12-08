@@ -112,7 +112,7 @@ async function main() {
     const raidItemBtn = summaryRail.locator(".gp-ad-items .gp-ad-itemrow:not(.gp-ad-spendrow) .gp-ad-itembtn").first();
     if (await raidItemBtn.count()) {
       await raidItemBtn.click();
-      const raidSheet = projModal.getByRole("region", { name: "Inspector" });
+      const raidSheet = projModal.locator(".gp-details-sheet");
       await raidSheet.waitFor({ state: "visible", timeout: 10000 });
       check(await raidSheet.isVisible(), "RAID record opens in the Slide-Over Details Sheet inside the Project Modal");
       await raidSheet.getByRole("button", { name: "Close details" }).click();
@@ -126,7 +126,7 @@ async function main() {
     const pendingRow = summaryRail.locator(".gp-ad-spendrow .gp-ad-itembtn").first();
     await pendingRow.waitFor({ state: "visible", timeout: 5000 });
     await pendingRow.click();
-    const reqSheet = projModal.getByRole("region", { name: "Inspector" });
+    const reqSheet = projModal.locator(".gp-details-sheet");
     await reqSheet.waitFor({ state: "visible", timeout: 5000 });
     const approveBtn = reqSheet.getByRole("button", { name: "Approve", exact: true }).first();
     await approveBtn.waitFor({ state: "visible", timeout: 5000 });
@@ -177,7 +177,7 @@ async function main() {
     await page.locator(".gp-agenda-item").first().click();
     const gateModal = page.getByRole("dialog", { name: "Project" });
     await gateModal.waitFor({ state: "visible", timeout: 10000 });
-    const gateSheet = gateModal.getByRole("region", { name: "Inspector" });
+    const gateSheet = gateModal.locator(".gp-details-sheet");
     await gateSheet.waitFor({ state: "visible", timeout: 10000 });
     check(/Phase checklist/.test(await gateSheet.innerText()), "clicking Next gates item opens Gate inside the Details Sheet");
     await page.keyboard.press("Escape");
@@ -255,7 +255,7 @@ async function main() {
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
     const gateDeepModal = page.getByRole("dialog", { name: "Project" });
     await gateDeepModal.waitFor({ state: "visible", timeout: 20000 });
-    const gateDeep = gateDeepModal.getByRole("region", { name: "Inspector" });
+    const gateDeep = gateDeepModal.locator(".gp-details-sheet");
     await gateDeep.waitFor({ state: "visible", timeout: 20000 });
     const gateText = await gateDeep.innerText();
     check(/Phase checklist/.test(gateText), "gate deep link shows its phase checklist");
@@ -264,7 +264,7 @@ async function main() {
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });
     const reqDeepModal = page.getByRole("dialog", { name: "Project" });
     await reqDeepModal.waitFor({ state: "visible", timeout: 20000 });
-    const reqDeep = reqDeepModal.getByRole("region", { name: "Inspector" });
+    const reqDeep = reqDeepModal.locator(".gp-details-sheet");
     await reqDeep.waitFor({ state: "visible", timeout: 20000 });
     check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in Details Sheet with logged expenses");
 
