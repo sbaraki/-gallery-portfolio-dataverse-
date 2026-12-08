@@ -933,8 +933,25 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .01em; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
 
-.gp-row-project.is-gal-group-start > .gp-cell, .gp-row-project.is-gal-group-cont > .gp-cell { background: color-mix(in srgb, var(--gp-brand) 4%, var(--gp-surface)); }
-.gp-row-project.is-gal-group-cont { border-top-style: dashed; }
+/* Shared-gallery projects: minimal left accent bar instead of row tint. */
+.gp-row-project.is-gal-group-start > .gp-cell::before,
+.gp-row-project.is-gal-group-cont > .gp-cell::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--gp-brand) 42%, transparent);
+  pointer-events: none;
+}
+.gp-row-project.is-gal-group-start > .gp-cell::before {
+  top: 4px;
+  border-top-right-radius: 2px;
+}
+.gp-row-project.is-gal-group-cont {
+  border-top-style: dashed;
+}
 
 /* Settings: a template's phases open on demand. */
 
