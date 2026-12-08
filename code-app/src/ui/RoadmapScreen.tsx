@@ -51,9 +51,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   // Status column on the timeline table: hidden by default, remembered per browser.
   const [showStatus, setShowStatus] = useState(initialShowStatus);
   const toggleStatus = () => setShowStatus((s) => { rememberShowStatus(!s); return !s; });
-  // Phases, gates, and milestones on the roadmap: hidden by default (shows only exhibition runs and permanent opening milestones).
-  const [showPhases, setShowPhases] = useState(initialShowPhases);
-  const togglePhases = () => setShowPhases((s) => { rememberShowPhases(!s); return !s; });
+  // Hide phases, gates, and milestones on the roadmap: off by default (shows only exhibition runs and permanent opening milestones when on).
+  const [hidePhases, setHidePhases] = useState(initialHidePhases);
+  const toggleHidePhases = () => setHidePhases((s) => { rememberHidePhases(!s); return !s; });
   const [exportOpen, setExportOpen] = useState(false);
   // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
@@ -79,7 +79,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
-  const effectiveExpanded = showPhases ? expanded : EMPTY_SET;
+  const effectiveExpanded = hidePhases ? EMPTY_SET : expanded;
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded: effectiveExpanded, filter, sort: sortOrder, minWidth: chartWidth, me: ctx.me }),
     [data, today, zoom, collapsed, effectiveExpanded, filter, sortOrder, chartWidth, ctx.me]);
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
@@ -298,7 +298,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             {/* View popover: display preferences and legend in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || showPhases || sortOrder !== "opening" || (showPhases && allExpanded) ? " has-custom" : "")} icon={<Options16Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || hidePhases || sortOrder !== "opening" || (!hidePhases && allExpanded) ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -315,12 +315,12 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
                   <label className="gp-viewpop-row">
-                    <span>Show phases</span>
-                    <Switch checked={showPhases} onChange={togglePhases} aria-label="Show phases" />
+                    <span>Hide phases</span>
+                    <Switch checked={hidePhases} onChange={toggleHidePhases} aria-label="Hide phases" />
                   </label>
                   <label className="gp-viewpop-row">
                     <span>Expand all phases</span>
-                    <Switch checked={showPhases && allExpanded} disabled={!showPhases} onChange={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} aria-label="Expand all phases" />
+                    <Switch checked={!hidePhases && allExpanded} disabled={hidePhases} onChange={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} aria-label="Expand all phases" />
                   </label>
                   <label className="gp-viewpop-row">
                     <span>Key dates</span>
@@ -381,7 +381,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-            collapsed={collapsed} showStatus={showStatus} showPhases={showPhases} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
+            collapsed={collapsed} showStatus={showStatus} showPhases={!hidePhases} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>
@@ -467,13 +467,13 @@ function rememberShowStatus(show: boolean) {
 
 const EMPTY_SET = new Set<string>();
 
-/* Phases, gates, and milestones on the roadmap, hidden by default; showing them is remembered per browser. */
-const SHOW_PHASES_KEY = "gp.roadmapShowPhases";
-function initialShowPhases(): boolean {
-  try { return localStorage.getItem(SHOW_PHASES_KEY) === "shown"; } catch { return false; }
+/* Hide phases, gates, and milestones on the roadmap: off by default; hiding them is remembered per browser. */
+const HIDE_PHASES_KEY = "gp.roadmapHidePhases";
+function initialHidePhases(): boolean {
+  try { return localStorage.getItem(HIDE_PHASES_KEY) === "hidden"; } catch { return false; }
 }
-function rememberShowPhases(show: boolean) {
-  try { if (show) localStorage.setItem(SHOW_PHASES_KEY, "shown"); else localStorage.removeItem(SHOW_PHASES_KEY); } catch { /* not remembered */ }
+function rememberHidePhases(hide: boolean) {
+  try { if (hide) localStorage.setItem(HIDE_PHASES_KEY, "hidden"); else localStorage.removeItem(HIDE_PHASES_KEY); } catch { /* not remembered */ }
 }
 
 

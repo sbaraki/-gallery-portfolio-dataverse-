@@ -194,7 +194,7 @@ interface Props {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   /** Show the Status column in the left timeline table (hidden by default). */
   showStatus?: boolean;
-  /** Show phase segments, gates, milestones, and phase rows (hidden by default). */
+  /** Show phase segments, gates, milestones, and phase rows (on by default). */
   showPhases?: boolean;
   /** Present when the viewer may change dates by dragging on the chart. */
   edit?: TimelineEdit;
@@ -235,7 +235,7 @@ function saveCols(c: ColWidths) {
   } catch { /* storage off */ }
 }
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, showStatus = false, showPhases = false, edit, onLockedDragAttempt, outline, onOutline }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, showStatus = false, showPhases = true, edit, onLockedDragAttempt, outline, onOutline }: Props) {
   const [cols, setCols] = useState<ColWidths>(readCols);
   const updateCol = useCallback((k: keyof ColWidths, px: number) => {
     setCols((prev) => {

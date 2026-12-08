@@ -568,9 +568,6 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
         )}
       </div>
 
-      <p className="gp-muted gp-kd-hint" style={{ margin: "0 0 8px" }}>
-        Non-working days extend phase schedules and forecasts; key dates are visual markers only.
-      </p>
       <div className="gp-sheet-frame is-dense">
         <div className="gp-sheet-scroll">
           <table className="gp-sheet-table gp-sheet-kd" aria-label="Key dates">
