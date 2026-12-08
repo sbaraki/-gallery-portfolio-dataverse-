@@ -50,6 +50,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
   const [showKeyDates, setShowKeyDates] = useState(initialKeyDates);
   const toggleKeyDates = () => setShowKeyDates((s) => { rememberKeyDates(!s); return !s; });
+  // Status column on the timeline table: hidden by default, remembered per browser.
+  const [showStatus, setShowStatus] = useState(initialShowStatus);
+  const toggleStatus = () => setShowStatus((s) => { rememberShowStatus(!s); return !s; });
   const [exportOpen, setExportOpen] = useState(false);
   // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
@@ -71,7 +74,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [outline, active, workOpen]);
+  }, [outline, active, workOpen, showStatus]);
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
@@ -293,7 +296,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             {/* View popover: display preferences and legend in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || sortOrder !== "opening" || allExpanded ? " has-custom" : "")} icon={<Options16Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || sortOrder !== "opening" || allExpanded ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -316,6 +319,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                   <label className="gp-viewpop-row">
                     <span>Key dates</span>
                     <Switch checked={showKeyDates} onChange={toggleKeyDates} aria-label="Show key dates" />
+                  </label>
+                  <label className="gp-viewpop-row">
+                    <span>Show Status</span>
+                    <Switch checked={showStatus} onChange={toggleStatus} aria-label="Show Status" />
                   </label>
                 </div>
                 <details className="gp-viewpop-details">
@@ -375,7 +382,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-            collapsed={collapsed} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
+            collapsed={collapsed} showStatus={showStatus} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>
@@ -448,6 +455,15 @@ function initialKeyDates(): boolean {
 }
 function rememberKeyDates(show: boolean) {
   try { if (show) localStorage.removeItem(KEY_DATES_KEY); else localStorage.setItem(KEY_DATES_KEY, "hidden"); } catch { /* not remembered */ }
+}
+
+/* Status column on the timeline table, hidden by default; showing it is remembered per browser. */
+const STATUS_COL_KEY = "gp.roadmapShowStatus";
+function initialShowStatus(): boolean {
+  try { return localStorage.getItem(STATUS_COL_KEY) === "shown"; } catch { return false; }
+}
+function rememberShowStatus(show: boolean) {
+  try { if (show) localStorage.setItem(STATUS_COL_KEY, "shown"); else localStorage.removeItem(STATUS_COL_KEY); } catch { /* not remembered */ }
 }
 
 

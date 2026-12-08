@@ -192,6 +192,8 @@ interface Props {
   onToggleProject(id: string): void;
   collapsed: Set<string>;
   scrollRef: React.RefObject<HTMLDivElement | null>;
+  /** Show the Status column in the left timeline table (hidden by default). */
+  showStatus?: boolean;
   /** Present when the viewer may change dates by dragging on the chart. */
   edit?: TimelineEdit;
   /** Called if an admin tries to drag a bar/mark while timeline editing is locked. */
@@ -231,7 +233,7 @@ function saveCols(c: ColWidths) {
   } catch { /* storage off */ }
 }
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, edit, onLockedDragAttempt, outline, onOutline }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, showStatus = false, edit, onLockedDragAttempt, outline, onOutline }: Props) {
   const [cols, setCols] = useState<ColWidths>(readCols);
   const updateCol = useCallback((k: keyof ColWidths, px: number) => {
     setCols((prev) => {
@@ -408,7 +410,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
   }, [updateCol, onOutline]);
   return (
     <DragCtx.Provider value={dragApi}>
-    <div className={"gp-tl-frame" + (edit ? " is-editable" : "")} ref={frameRef} style={frameStyle}>
+    <div className={"gp-tl-frame" + (edit ? " is-editable" : "") + (showStatus ? "" : " no-status")} ref={frameRef} style={frameStyle}>
     <div className="gp-tl" ref={scrollRef} role="grid" aria-label="Roadmap" aria-rowcount={rows.length + 1}
       onPointerDown={(e) => {
         if (edit || !onLockedDragAttempt || e.button !== 0) return;
@@ -444,11 +446,13 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
               <ColGrip label="Resize Opening column" frameRef={frameRef} startWidth={cols.open}
                 onDrag={(dx, w0, c0) => resizeColumn("open", dx, c0, w0)} onReset={() => resetCol("open")} />
             </span>
-            <span className="gp-tlt-col gp-tlt-gate">
-              Status
-              <ColGrip label="Resize Status column" frameRef={frameRef} startWidth={cols.status}
-                onDrag={(dx, w0, c0) => resizeColumn("status", dx, c0, w0)} onReset={() => resetCol("status")} />
-            </span>
+            {showStatus && (
+              <span className="gp-tlt-col gp-tlt-gate">
+                Status
+                <ColGrip label="Resize Status column" frameRef={frameRef} startWidth={cols.status}
+                  onDrag={(dx, w0, c0) => resizeColumn("status", dx, c0, w0)} onReset={() => resetCol("status")} />
+              </span>
+            )}
           </div>
           <div className="gp-tl-axis" style={{ width: scale.width }} role="columnheader" aria-label="Timeline">
             {axis.rows.map((cells, r) => (
@@ -489,7 +493,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             const prevPhaseRow = prevRow?.kind === "phaseGroup" ? rows[i - 2] : prevRow;
             return (
               <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
-                onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} prev={prevPhaseRow}
+                onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} showStatus={showStatus} prev={prevPhaseRow}
                 afterGroup={prevRow?.kind === "phaseGroup"} />
             );
           })}
@@ -499,7 +503,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             <div className="gp-cell gp-tlt-grid">
               <div className="gp-tlt-c gp-tlt-proj" />
               <div className="gp-tlt-c gp-tlt-open" />
-              <div className="gp-tlt-c gp-tlt-gate" />
+              {showStatus && <div className="gp-tlt-c gp-tlt-gate" />}
             </div>
             <div className="gp-chart" />
           </div>
@@ -596,9 +600,9 @@ function OutlineGrip({ frameRef, outline, onOutline, onResetAll }: {
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, prev, afterGroup }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, showStatus, prev, afterGroup }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection, anchor?: HTMLElement | null): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; prev?: Row; afterGroup?: boolean;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; showStatus: boolean; prev?: Row; afterGroup?: boolean;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
@@ -644,9 +648,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             <div className="gp-tlt-c gp-tlt-open">
               {lastForecastEnd && <span className="gp-tlt-muted">{fmtDay(lastForecastEnd, true)}</span>}
             </div>
-            <div className="gp-tlt-c gp-tlt-gate">
-              <span className={"gp-pill is-" + st.tone}>{st.label}</span>
-            </div>
+            {showStatus && (
+              <div className="gp-tlt-c gp-tlt-gate">
+                <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+              </div>
+            )}
           </div>
           <div className="gp-chart" role="gridcell">
             {firstStart && lastEnd && (
@@ -685,15 +691,17 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             <div className="gp-tlt-c gp-tlt-open">
               {pl.forecastEnd && <span className="gp-tlt-muted">{fmtDay(pl.forecastEnd, true)}</span>}
             </div>
-            <div className="gp-tlt-c gp-tlt-gate">
-              <button
-                type="button"
-                className="gp-tlt-cellbtn gp-tlt-statusbtn"
-                onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
-              >
-                <span className={"gp-pill is-" + st.tone}>{st.label}</span>
-              </button>
-            </div>
+            {showStatus && (
+              <div className="gp-tlt-c gp-tlt-gate">
+                <button
+                  type="button"
+                  className="gp-tlt-cellbtn gp-tlt-statusbtn"
+                  onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
+                >
+                  <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+                </button>
+              </div>
+            )}
           </div>
           <div className="gp-chart" role="gridcell">
             <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} afterGroup={afterGroup} scale={scale} today={today} onSelect={onSelect} selection={selection}
@@ -735,14 +743,16 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             <div className="gp-tlt-c gp-tlt-open">
               <span className="gp-run-ink">{fmtDay(project.opening!, true)}</span>
             </div>
-            <div className="gp-tlt-c gp-tlt-gate">
-              <span
-                className={"gp-pill " + (today >= project.opening! && (!closed || today <= project.closing!) ? "is-run" : "is-neutral")}
-                title={closed ? `Through ${fmtDay(project.closing!, true)}` : "Open-ended"}
-              >
-                {today >= project.opening! && (!closed || today <= project.closing!) ? "Open" : closed && today > project.closing! ? "Closed" : "Scheduled"}
-              </span>
-            </div>
+            {showStatus && (
+              <div className="gp-tlt-c gp-tlt-gate">
+                <span
+                  className={"gp-pill " + (today >= project.opening! && (!closed || today <= project.closing!) ? "is-run" : "is-neutral")}
+                  title={closed ? `Through ${fmtDay(project.closing!, true)}` : "Open-ended"}
+                >
+                  {today >= project.opening! && (!closed || today <= project.closing!) ? "Open" : closed && today > project.closing! ? "Closed" : "Scheduled"}
+                </span>
+              </div>
+            )}
           </div>
           <div className="gp-chart" role="gridcell">
             {/* Focusable and named like a key-date head (the only place a closing date shows); an admin's drag
@@ -802,9 +812,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             <div className="gp-tlt-c gp-tlt-open">
               <span className="gp-run-ink">{fmtDay(project.opening!, true)}</span>
             </div>
-            <div className="gp-tlt-c gp-tlt-gate">
-              <span className="gp-tlt-muted">Permanent</span>
-            </div>
+            {showStatus && (
+              <div className="gp-tlt-c gp-tlt-gate">
+                <span className="gp-tlt-muted">Permanent</span>
+              </div>
+            )}
           </div>
           <div className="gp-chart" role="gridcell">
             <button className={"gp-mile is-open" + (api ? " is-draggable" : "")} data-glide={dragId} style={{ left: x }}
@@ -862,15 +874,17 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 {pr.opening ? fmtDay(pr.opening, true) : <span className="gp-tlt-muted">—</span>}
               </button>
             </div>
-            <div className="gp-tlt-c gp-tlt-gate">
-              <button
-                type="button"
-                className="gp-tlt-cellbtn gp-tlt-statusbtn"
-                onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
-              >
-                <span className={"gp-pill is-" + st.tone}>{st.label}</span>
-              </button>
-            </div>
+            {showStatus && (
+              <div className="gp-tlt-c gp-tlt-gate">
+                <button
+                  type="button"
+                  className="gp-tlt-cellbtn gp-tlt-statusbtn"
+                  onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
+                >
+                  <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+                </button>
+              </div>
+            )}
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
           <div className="gp-chart" role="gridcell">

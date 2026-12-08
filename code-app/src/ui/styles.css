@@ -609,14 +609,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 900px) {
-  .gp-theme { --gp-outline: 220px; }
-  .gp-tlt-grid { grid-template-columns: minmax(0, 1fr); }
+  .gp-theme, .gp-tl-frame.no-status { --gp-outline: 220px; }
+  .gp-tlt-grid, .gp-tl-frame.no-status .gp-tlt-grid { grid-template-columns: minmax(0, 1fr); }
   .gp-tlt-open, .gp-tlt-gate { display: none; }
   /* Dates stay with their rows on small screens: the name gives way to them (both truncate) instead of hiding them. */
   .gp-namebtn, .gp-run-label { min-width: 0; }
 }
 @media (max-width: 560px) {
-  .gp-theme { --gp-outline: 190px; }
+  .gp-theme, .gp-tl-frame.no-status { --gp-outline: 190px; }
   .gp-work { padding: 8px; }
   .gp-header { gap: 4px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
   .gp-header::-webkit-scrollbar { display: none; }
@@ -2457,6 +2457,10 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   gap: 0;
   padding: 0;
 }
+.gp-tl-frame.no-status { --gp-outline: 398px; }
+.gp-tl-frame.no-status .gp-tlt-grid {
+  grid-template-columns: minmax(0, 1fr) var(--gp-col-open, 84px);
+}
 .gp-tl-body .gp-cell.gp-tlt-grid {
   gap: 0;
   padding: 0;
@@ -2552,7 +2556,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 @container (max-width: 680px) {
   .gp-tl, .gp-outline-grip { --gp-outline: 240px; }
-  .gp-tlt-grid { grid-template-columns: minmax(0, 1fr); }
+  .gp-tlt-grid, .gp-tl-frame.no-status .gp-tlt-grid { grid-template-columns: minmax(0, 1fr); }
   .gp-tlt-open,
   .gp-tlt-gate { display: none; }
 }
