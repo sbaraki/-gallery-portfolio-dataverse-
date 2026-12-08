@@ -1,8 +1,8 @@
 /** Assignment notifications: the "you've been assigned" email the app sends the moment work lands on someone —
- *  a gate requirement, a milestone, a RAID item or a spending request (the records that carry a muse_assignee
- *  column; a gate decision belongs to a committee, so it has no one person to email). One email per person per
- *  change, sent as whoever made it (ui/notify.ts); the daily digest of what's still open is the Power Automate
- *  flow "Assignee digest" (docs/flows-spec.md). Pure: no React, no Fluent, no mail client. */
+ *  a gate requirement, a milestone or a RAID item (spending request owners are notified once EO approval is
+ *  confirmed, not on assignment). One email per person per change, sent as whoever made it (ui/notify.ts); the
+ *  daily digest of what's still open is the Power Automate flow "Assignee digest" (docs/flows-spec.md).
+ *  Pure: no React, no Fluent, no mail client. */
 import { KIND_LABEL, dueText, type AssignmentKind } from "./assignments.ts";
 import { BODY, CLASSIFICATION, escapeHtml as esc, isEmail, recordDay } from "./approvalRecord.ts";
 import { BRAND } from "./brand.ts";
@@ -17,8 +17,8 @@ const GREY = "#616161";
 /** The email's hairlines (the Hairline First Rule: strokes, not shadows). */
 const LINE = "#e0e0e0";
 
-/** The work collections: their records carry an assignee (muse_assignee). */
-const WORK: Partial<Record<string, AssignmentKind>> = { gateCriteria: "requirement", milestones: "milestone", raidItems: "raid", expenses: "request" };
+/** The work collections that send immediate assignment emails (excludes spending requests, which notify on EO approval). */
+const WORK: Partial<Record<string, AssignmentKind>> = { gateCriteria: "requirement", milestones: "milestone", raidItems: "raid" };
 
 /** The work as the email says it: what it is, where, when it's due, and the hash that opens it. */
 export interface AssignedWork {
@@ -82,15 +82,9 @@ function workOf(kind: AssignmentKind, row: Record<string, unknown>, data: Portfo
     const phase = data.phases.find((p) => p.id === row.phaseId);
     return { kind, name, project: project(phase?.projectId), partOf: phase?.name, due: row.date as ISODay | undefined, open: routeHash({ phase: String(row.phaseId ?? "") }) };
   }
-  if (kind === "raid") {
-    return {
-      kind, name, project: project(row.projectId), partOf: RAID_TYPE_LABEL[row.type as number], due: row.due as ISODay | undefined,
-      open: routeHash({ project: String(row.projectId ?? ""), tab: "raid", item: id })
-    };
-  }
   return {
-    kind, name, project: project(row.projectId), partOf: (row.reference as string | undefined)?.trim() || undefined,
-    open: routeHash({ project: String(row.projectId ?? ""), tab: "spending", item: id })
+    kind, name, project: project(row.projectId), partOf: RAID_TYPE_LABEL[row.type as number], due: row.due as ISODay | undefined,
+    open: routeHash({ project: String(row.projectId ?? ""), tab: "raid", item: id })
   };
 }
 
@@ -176,7 +170,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     + `<p style="margin:12px 0 0">You have ${one ? "a new assignment" : `${work.length} new assignments`}.</p>`;
   const action = appUrl
     ? `<p style="margin:24px 0 0">${button(openLink(appUrl, one ? work[0].open : ASSIGNMENTS_HASH), `Open in ${APP}`)}</p>`
-    : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} in Assignments on the roadmap.</p>`;
+    : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} in Assigned to Me on the roadmap.</p>`;
   return `<div style="${BODY};max-width:600px;margin:0 auto">`
     + `<p style="margin:0 0 12px;font-size:13pt;font-weight:600">${APP}</p>`
     + `<hr style="border:none;border-top:1px solid ${LINE};margin:0">`

@@ -42,12 +42,14 @@ test("newlyAssigned: a created record with an assignee, and a reassignment, are 
   assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: undefined }, prev: { assignee: "Ben Ode" } }] })).length, 0, "taking work off someone tells no one");
   assert.equal(newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { due: "2026-12-31" }, prev: { due: "2026-11-30" } }] })).length, 0, "a change that doesn't touch the assignee tells no one");
   assert.equal(newlyAssigned(d, change({ creates: [{ collection: "keyDates", record: { id: "k", name: "Closure", assignee: "Ana Ruiz" } }] })).length, 0, "only work collections count");
+  assert.equal(newlyAssigned(d, change({ creates: [{ collection: "expenses", record: { id: "e2", name: "Crates", projectId: "p", assignee: "Ana Ruiz" } }] })).length, 0, "creating a spending request with an owner sends no assignment email");
+  assert.equal(newlyAssigned(d, change({ patches: [{ collection: "expenses", id: "e", set: { assignee: "Ana Ruiz" }, prev: { assignee: "Ben Ode" } }] })).length, 0, "reassigning a spending request owner sends no assignment email");
 });
 
 test("assignmentNotices: one email per person, with what they were assigned and who assigned it", () => {
   const c = change({ creates: [
     { collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "ana ruiz" } },
-    { collection: "expenses", record: { id: "e2", name: "Crates", projectId: "p", reference: "MAMMOTH-FY26-27-002", assignee: "Ana Ruiz" } }
+    { collection: "milestones", record: { id: "m2", name: "Crates", phaseId: "ph", date: "2026-12-10", assignee: "Ana Ruiz" } }
   ] });
   const { emails, noEmail } = notice(c, { appUrl: "https://apps.example/" });
   assert.deepEqual(noEmail, []);
@@ -62,7 +64,7 @@ test("assignmentNotices: one email per person, with what they were assigned and 
   assert.match(m.html, /Design gate, Work, Mammoths/, "the meta line reads gate, type (simplified to Work for requirements), project");
   assert.match(m.html, /Due Dec 1, 2026 \(in 6 days\)/);
   assert.match(m.html, /Crates/);
-  assert.match(m.html, /MAMMOTH-FY26-27-002, Spending request, Mammoths/, "a request's context is its reference");
+  assert.match(m.html, /Design, Milestone, Mammoths/, "a milestone's context is its phase");
   assert.match(m.html, /href="https:\/\/apps\.example\?work=1#\/\?work=1"/, "several items: the button opens My Work on the roadmap");
 });
 
@@ -73,7 +75,7 @@ test("assignmentNotices: the button opens the item when there is one, and is lef
 
   const bare = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }));
   assert.ok(!bare.emails[0].html.includes("href="), "no app address set: no button, no link");
-  assert.match(bare.emails[0].html, /in Assignments on the roadmap/, "the closing line says where to look instead");
+  assert.match(bare.emails[0].html, /in Assigned to Me on the roadmap/, "the closing line says where to look instead");
 });
 
 test("assignmentNotices: someone with no directory address is named, not emailed; your own work reaches you too", () => {
