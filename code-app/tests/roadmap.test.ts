@@ -215,8 +215,8 @@ test("sort: projects and their galleries follow the chosen order; the grouping n
   assert.deepEqual(ids(def), ids(buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "opening" })));
   assert.deepEqual(ids(def), ["prj-e214", "prj-e308", "prj-205", "prj-408", "prj-sga", "prj-vis"],
     "East Wing (Oct 3, Dec 12), Main Building (Oct 17, Feb 12), North Annex (Jan 23, Jun 12)");
-  const tl = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "timeline" });
-  for (const m of [def, tl]) {
+  const nm = buildModel(data, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort: "name" });
+  for (const m of [def, nm]) {
     const galOrder = m.rows.flatMap((r) => (r.kind === "project" ? [r.gallery.id] : []));
     assert.ok(galOrder.every((id, i) => galOrder.indexOf(id) === i || galOrder[i - 1] === id), "a gallery's projects stay together");
     assert.ok(m.rows.some((r) => r.kind === "location"), "the outline still groups by site");
@@ -234,14 +234,13 @@ test("sort: within a gallery, opening follows the public date; a project without
     ],
     phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
   } as never);
-  const ids = (sort?: "timeline" | "opening" | "gate" | "risk" | "name") => buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
+  const ids = (sort?: "opening" | "gate" | "name") => buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
     .rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
   assert.deepEqual(ids(), ["early", "late", "undated"], "default (opening): by public date, the undated project last");
-  assert.deepEqual(ids("timeline"), ["late", "undated", "early"], "timeline: by planned start");
   assert.deepEqual(ids("name"), ["undated", "late", "early"], "name: alphabetical by project name");
 });
 
-test("sort: next gate and at-risk-first order projects by urgency", () => {
+test("sort: next gate orders projects by urgency", () => {
   const pf = normalizePortfolio({
     locations: [{ id: "L", name: "Main" }],
     galleries: [{ id: "G", name: "Gallery", locationId: "L" }],
@@ -259,10 +258,9 @@ test("sort: next gate and at-risk-first order projects by urgency", () => {
     ],
     gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
   } as never);
-  const ids = (sort: "gate" | "risk") => buildModel(pf, { today: "2026-04-01", zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
+  const ids = (sort: "gate") => buildModel(pf, { today: "2026-04-01", zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort })
     .rows.flatMap((r) => (r.kind === "project" ? [r.programme.project.id] : []));
   assert.deepEqual(ids("gate"), ["late", "safe"], "gate: soonest open gate first");
-  assert.deepEqual(ids("risk"), ["late", "safe"], "risk: at-risk project first");
 });
 
 test("sort: Royal Alberta Museum is always first, with Feature Gallery always first under it", () => {
@@ -289,7 +287,7 @@ test("sort: Royal Alberta Museum is always first, with Feature Gallery always fi
     ],
     phases: [], gates: [], gateCriteria: [], gateDecisions: [], raidItems: [], expenses: [], expenseLines: []
   } as never);
-  for (const sort of [undefined, "opening", "timeline"] as const) {
+  for (const sort of [undefined, "opening", "name"] as const) {
     const m = buildModel(pf, { today: TODAY, zoom: "quarter", collapsed: new Set(), expanded: new Set(), sort });
     const locIds = m.rows.filter((r) => r.kind === "location").map((r) => r.location.id);
     assert.deepEqual(locIds, ["ram", "alpha", "other"], `${sort ?? "default"}: Royal Alberta Museum is always first`);

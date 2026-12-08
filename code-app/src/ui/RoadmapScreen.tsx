@@ -479,12 +479,10 @@ function rememberHidePhases(hide: boolean) {
 
 
 /* The projects' order inside their galleries, remembered per browser once the viewer chooses; Opening date is the default. */
-const SORTS: SortOrder[] = ["opening", "timeline", "gate", "risk", "name"];
+const SORTS: SortOrder[] = ["opening", "gate", "name"];
 const SORT_LABEL: Record<SortOrder, string> = {
   opening: "Opening date",
-  timeline: "Start date",
   gate: "Next gate",
-  risk: "At risk first",
   name: "Name (A\u2013Z)"
 };
 const SORT_ORDER_KEY = "gp.roadmapSort";

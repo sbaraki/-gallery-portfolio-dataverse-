@@ -937,6 +937,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-seg-run { overflow: clip; display: flex; align-items: center; }
 .gp-seg-name { position: sticky; left: 8px; padding: 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .01em; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .gp-seg-run .gp-seg-name { padding-left: 14px; } /* clear of the opening diamond */
+.gp-seg-dates { font-weight: 400; opacity: 0.9; }
 
 /* Shared-gallery projects: minimal left accent bar instead of row tint. */
 .gp-row-project.is-gal-group-start > .gp-cell::before,
@@ -1633,7 +1634,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-viewpop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--gp-text); cursor: pointer; }
 
 .gp-viewpop-legend .gp-legend { gap: 10px 16px; }
-.gp-legend-note { margin: 2px 0 0; padding-top: 8px; border-top: 1px solid var(--gp-line-soft); font-size: 11.5px; line-height: 16px; color: var(--gp-muted); flex-basis: 100%; }
 
 /* Live Drag Cascade Preview Chip & Projected Run Overrun. */
 .gp-dragchip {
@@ -2161,7 +2161,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-plan-exc.is-warn { color: var(--gp-warn-strong); }
 .gp-plan-exc.is-bad { color: var(--gp-bad); }
 
-.gp-raid-hint { margin: -2px 0 2px; }
 .gp-plan-row {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 9px 6px; margin-inline: -6px; border-radius: var(--gp-radius-md); min-width: 0;
@@ -2642,6 +2641,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   margin-bottom: 10px;
 }
+.gp-tab-filters-end { margin-left: auto; }
 
 /* Simple Project Drawer Team tab */
 .gp-team-add {

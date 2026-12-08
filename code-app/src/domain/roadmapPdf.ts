@@ -186,9 +186,7 @@ export interface RoadmapPdfPlan {
 
 const SORT_LABELS: Record<SortOrder, string> = {
   opening: "Opening date",
-  timeline: "Start date",
   gate: "Next gate",
-  risk: "At risk first",
   name: "Name (A-Z)"
 };
 

@@ -29,7 +29,6 @@ export function LegendContent() {
         [<i className="gp-key-kd is-holiday" />, "Non-working day"],
         [<i className="gp-key-kd is-event" />, "Key date"]
       ]} />
-      <p className="gp-legend-note">Phases stay locked until the previous gate passes. Slips push later phases forward; opening day stays fixed unless changed.</p>
     </div>
   );
 }

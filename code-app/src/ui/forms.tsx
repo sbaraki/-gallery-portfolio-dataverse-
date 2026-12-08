@@ -99,7 +99,6 @@ export function RaidForm({ item, projectId, projectName, projects, checklist, in
           </Dropdown>
         </Field>
       )}
-      {!item && <p className="gp-field-hint gp-raid-hint">Log risks, issues, and decisions — put planned deliverables on a gate.</p>}
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-three">
         <Choice label="Type" value={type} options={RAID_TYPE_LABEL}
@@ -119,7 +118,7 @@ export function RaidForm({ item, projectId, projectName, projects, checklist, in
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
       {checklist && checklist.length > 0 && (
-        <Field label="Checklist item">
+        <Field label="Link to Checklist item">
           <Dropdown value={pickedCritLabel} selectedOptions={[criterionId]}
             onOptionSelect={(_, d) => setCriterionId(d.optionValue ?? "")}>
             <Option value="">None</Option>

@@ -3,7 +3,7 @@ import { PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RaidStatus, Prio
 import { myProjectIds, type Me } from "./access.ts";
 import { addDays, buildNonWorkingSet, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
-import { indexPortfolio, openingGap, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
+import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
 
 export type Zoom = "day" | "week" | "month" | "quarter" | "year";
@@ -310,8 +310,8 @@ export function needsAttention(p: Programme, summary?: ProjectSummary): boolean 
 
 /** How the roadmap orders projects inside their gallery — and the galleries, by their first project. The
  *  site → gallery grouping is the roadmap's shape either way; only the order within it follows the viewer.
- *  `opening` (the default) follows the public opening, undated last; `timeline` follows the planned start. */
-export type SortOrder = "opening" | "timeline" | "gate" | "risk" | "name";
+ *  `opening` (the default) follows the public opening, undated last. */
+export type SortOrder = "opening" | "gate" | "name";
 
 /** `hint` tells look-alike options apart: a gallery's site while every site is listed. */
 export interface FilterOption { id: string; name: string; hint?: string }
@@ -465,20 +465,10 @@ export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; c
   const byOpening = (a: Programme, b: Programme) =>
     (a.project.opening ?? "9999").localeCompare(b.project.opening ?? "9999") || a.project.name.localeCompare(b.project.name);
   const byKey = (a: Programme, b: Programme): number => {
-    if (sort === "timeline") return (a.start ?? "").localeCompare(b.start ?? "") || a.project.name.localeCompare(b.project.name);
     if (sort === "gate") {
       const ga = a.currentGate?.gateForecast ?? a.currentGate?.gate?.due ?? "9999";
       const gb = b.currentGate?.gateForecast ?? b.currentGate?.gate?.due ?? "9999";
       return ga.localeCompare(gb) || byOpening(a, b);
-    }
-    if (sort === "risk") {
-      const ra = Number(needsAttention(a, summaries.get(a.project.id)));
-      const rb = Number(needsAttention(b, summaries.get(b.project.id)));
-      if (ra !== rb) return rb - ra;
-      const ga = openingGap(a).days;
-      const gb = openingGap(b).days;
-      if (ga !== gb) return gb - ga;
-      return byOpening(a, b);
     }
     if (sort === "name") return a.project.name.localeCompare(b.project.name);
     return byOpening(a, b);

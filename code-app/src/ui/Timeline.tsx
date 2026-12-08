@@ -916,6 +916,8 @@ function clearOfToday(c: { x: number; width: number; label?: string }, todayX: n
 function GalleryLane({ p, scale, today, onSelect, selection, showPhases }: { p: Programme; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; showPhases: boolean }) {
   const pr = p.project;
   const permanent = pr.type === ProjectType.Permanent;
+  const unconfirmed = pr.status === RecordStatus.Unconfirmed;
+  const hasClose = !!(pr.opening && pr.closing && pr.closing >= pr.opening);
   const runEndDay = pr.opening && !permanent ? runEnd(pr.opening, pr.closing) : undefined;
   const laneMilestones = showPhases
     ? p.phases
@@ -955,10 +957,18 @@ function GalleryLane({ p, scale, today, onSelect, selection, showPhases }: { p: 
       ))}
       {/* The type decides: an exhibition runs (missing closing -> the provisional year via runEnd); a permanent never. */}
       {pr.opening && runEndDay && (
-        <span className={"gp-seg gp-seg-run" + (pr.closing && pr.closing >= pr.opening ? "" : " is-open")} data-glide={"sr:" + pr.id}
+        <span className={"gp-seg gp-seg-run" + (hasClose ? "" : " is-open")} data-glide={"sr:" + pr.id}
           style={{ left: scale.x(pr.opening), width: Math.max(3, scale.x(runEndDay) - scale.x(pr.opening)) }}
-          title={`${pr.name} · ${pr.closing ? `Open ${fmtRange(pr.opening, pr.closing)}` : `Opens ${fmtDay(pr.opening)}`}`}>
-          <span className="gp-seg-name">{pr.name}</span>
+          title={`${pr.name} · ${unconfirmed ? "TBC – TBC" : hasClose ? `Open ${fmtRange(pr.opening, pr.closing)}` : `Opens ${fmtDay(pr.opening)}`}`}>
+          <span className="gp-seg-name">
+            {pr.name}
+            {!showPhases && (
+              <span className="gp-seg-dates">
+                {" · "}
+                {unconfirmed ? "TBC – TBC" : hasClose ? fmtRange(pr.opening, pr.closing) : `Opens ${fmtDay(pr.opening, true)}`}
+              </span>
+            )}
+          </span>
         </span>
       )}
       {showPhases && p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} on="lane" />)}
@@ -990,7 +1000,7 @@ function GalleryLane({ p, scale, today, onSelect, selection, showPhases }: { p: 
       )}
       {!showPhases && permanent && pr.opening && (
         <span className="gp-mile-label" style={{ left: scale.x(pr.opening) }} aria-hidden="true">
-          {pr.name} · {fmtDay(pr.opening, true)}
+          {pr.name} · {unconfirmed ? "TBC" : fmtDay(pr.opening, true)}
         </span>
       )}
       {pr.closing && !permanent && pr.closing >= pr.opening! && (

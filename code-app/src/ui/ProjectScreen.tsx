@@ -292,17 +292,6 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
 
   return (
     <section className="gp-sb-section">
-      <div className="gp-tab-head">
-        <h3 className="gp-tab-head-title">
-          Log{view.raid.length > 0 && <span className="gp-tab-head-count">{view.raid.length}</span>}
-        </h3>
-        {canEdit && (
-          <div className="gp-tab-head-acts">
-            <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>
-          </div>
-        )}
-      </div>
-
       <div className="gp-tab-filters">
         <div className="gp-seg" role="group" aria-label="Filter log items">
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "open"} onClick={() => onFilter("open")}>
@@ -324,6 +313,11 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
           </button>
         )}
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
+        {canEdit && (
+          <div className="gp-tab-head-acts gp-tab-filters-end">
+            <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>
+          </div>
+        )}
       </div>
 
       {shown.length > 0 ? (
