@@ -2582,7 +2582,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-ad-itemrow:last-child { border-bottom: 0; }
-.gp-ad-itemrow.is-alert, .gp-log-row.is-alert { padding-left: 8px; box-shadow: inset 3px 0 0 var(--gp-bad); }
+.gp-ad-itemrow.is-alert, .gp-log-row.is-alert { padding-left: 8px; border-left: 3px solid var(--gp-bad); border-radius: 0; }
 .gp-ad-itemcheck.fui-Checkbox { flex: none; margin: -5px 0 -5px -8px; }
 .gp-ad-itembtn {
   all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0;
