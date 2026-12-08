@@ -186,7 +186,7 @@ export function SpendingTab({
             <span>By category</span>
           </button>
           {isAdmin && (
-            <Button size="small" appearance="subtle" onClick={() => setEditingAllocs(true)}>Edit allocations</Button>
+            <Button size="small" appearance="subtle" onClick={() => setEditingAllocs(true)}>Edit planned</Button>
           )}
         </div>
         {catOpen && (
