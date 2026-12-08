@@ -28,7 +28,7 @@ import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./forms.tsx";
+import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
@@ -508,7 +508,6 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
   const isAdmin = ctx.can("admin");
   const pm = isPm(ctx);
   const [reopening, setReopening] = useState<Expense>();
-  const [editingFunds, setEditingFunds] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const attachRef = useRef<HTMLInputElement>(null);
   const actions = pm ? approvalActions(e) : [];
@@ -646,11 +645,6 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
                     </Button>
                   </>
                 ) : null}
-                {pm && (
-                  <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditingFunds(true)}>
-                    {fundsLabel(e.sourceOfFunds) ? "Edit funds" : "Add source of funds"}
-                  </Button>
-                )}
               </div>
             )}
           </section>
@@ -697,10 +691,6 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
           </div>
         )}
       </div>
-      {editingFunds && (
-        <FundsDialog expense={e} onCancel={() => setEditingFunds(false)}
-          onSave={(l, c, done) => ctx.apply(l, c, "admin", { onDone: (ok) => { done(ok); if (ok) setEditingFunds(false); } })} />
-      )}
       {confirm && (
         <ConfirmDialog title={`Delete ${e.name}?`} action="Delete request"
           body="The request, its EO approval and its logged expenses go too. Can't be undone."
