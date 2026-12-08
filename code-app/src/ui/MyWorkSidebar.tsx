@@ -1,8 +1,8 @@
-/** My Work panel: one consolidated view with sections — no tabs, no separate "PM queue" switcher.
- *  - The PM (only) sees spending triage sections (To triage, Waiting on EO) and Flagged items at the top.
+/** Assigned to Me centered modal: one consolidated view with sections — no tabs, no separate "PM queue" switcher.
+ *  - The PM (only) sees spending triage sections (To triage, Pending) and Flagged items at the top.
  *  - Everyone sees their own open assignments, plus quiet collapsible disclosures for Waiting / Completed.
- *  - Members on assigned projects get quick actions to raise a spending request or log a risk/issue. */
-import { Button, DrawerBody, DrawerHeader, DrawerHeaderTitle, OverlayDrawer, Tooltip } from "@fluentui/react-components";
+ *  - Members on assigned projects get quick actions to raise a spending request or log an expense. */
+import { Button, Dialog, DialogBody, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
 import { Add16Regular, ArrowRight12Regular, Clock12Regular, Dismiss20Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
@@ -21,24 +21,9 @@ import { isPm } from "./approval.ts";
 import { money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
-import { useDesktopDock } from "./Modal.tsx";
 import { myName } from "./Requirements.tsx";
 import { assignmentInspector, inspectorOfRoute, type InspectorOpen } from "./route.ts";
 import { DecisionDialogs, category } from "./SpendingTab.tsx";
-
-/* My Work rail: open by default for members (until dismissed), closed by default for admins. */
-export function initialWorkOpen(role: Ctx["role"]): boolean {
-  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
-  try {
-    const saved = localStorage.getItem(key);
-    return role === "member" ? saved !== "closed" : saved === "open";
-  } catch { /* storage blocked */ }
-  return role === "member";
-}
-export function rememberWorkOpen(role: Ctx["role"], open: boolean) {
-  const key = role === "member" ? "gp.myWork.member" : "gp.myWork.admin";
-  try { localStorage.setItem(key, open ? "open" : "closed"); } catch { /* not remembered */ }
-}
 
 function matchesInspector(a: Assignment, insp?: InspectorOpen): boolean {
   if (!insp) return false;
@@ -90,7 +75,6 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
 export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
   const { data, today } = ctx;
   const isAdmin = ctx.can("admin");
-  const desktopDock = useDesktopDock();
   const { me, all, counts } = useMyAssignments(ctx);
   const queue = useAdminQueue(ctx, projectIds);
 
@@ -360,50 +344,27 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     </>
   );
 
+  const hasChildDialog = !!(deciding || addingSpend || addingExpense);
+
   return (
     <>
-      {desktopDock ? (
-        <aside className="gp-mywork gp-mywork-dock" aria-label="Assigned to Me">
-          <header className="gp-mywork-head">
-            <div className="gp-mywork-head-top">
-              <div className="gp-mywork-titlewrap">
-                <h2 className="gp-mywork-title">Assigned to Me</h2>
-                {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
-              </div>
-              <Tooltip content="Hide Assigned to Me" relationship="label">
-                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Assigned to Me" onClick={onClose} />
+      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !hasChildDialog) onClose(); }}>
+        <DialogSurface className="gp-dialog gp-dialog-wide gp-mywork gp-mywork-dialog" aria-label="Assigned to Me">
+          <header className="gp-modal-head">
+            <div className="gp-modal-titles">
+              <DialogTitle as="h2" className="gp-modal-title">Assigned to Me</DialogTitle>
+              {subtitle && <div className="gp-modal-sub">{subtitle}</div>}
+            </div>
+            <div className="gp-modal-tools">
+              {headerControls}
+              <Tooltip content="Close (Esc)" relationship="label">
+                <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close Assigned to Me" onClick={onClose} />
               </Tooltip>
             </div>
-            {headerControls && <div className="gp-mywork-tabs">{headerControls}</div>}
           </header>
-          <div className="gp-mywork-body">{bodyContent}</div>
-        </aside>
-      ) : (
-        <OverlayDrawer
-          open
-          position="end"
-          modalType="non-modal"
-          className="gp-mywork gp-mywork-drawer"
-          aria-label="Assigned to Me"
-          onOpenChange={(_, d) => { if (!d.open) onClose(); }}
-        >
-          <DrawerHeader className="gp-mywork-head">
-            <div className="gp-mywork-head-top">
-              <div className="gp-mywork-titlewrap">
-                <DrawerHeaderTitle heading={{ as: "h2", className: "gp-mywork-title" }}>
-                  Assigned to Me
-                </DrawerHeaderTitle>
-                {subtitle && <span className="gp-mywork-subtitle">{subtitle}</span>}
-              </div>
-              <Tooltip content="Close" relationship="label">
-                <Button appearance="subtle" size="small" icon={<Dismiss20Regular />} aria-label="Close Assigned to Me" onClick={onClose} />
-              </Tooltip>
-            </div>
-            {headerControls && <div className="gp-mywork-tabs">{headerControls}</div>}
-          </DrawerHeader>
-          <DrawerBody className="gp-mywork-body">{bodyContent}</DrawerBody>
-        </OverlayDrawer>
-      )}
+          <DialogBody className="gp-mywork-body">{bodyContent}</DialogBody>
+        </DialogSurface>
+      </Dialog>
 
       {deciding && activeView && (
         <DecisionDialogs ctx={ctx} view={activeView} d={deciding} budget={activeView.budget} onClose={() => setDeciding(undefined)} />

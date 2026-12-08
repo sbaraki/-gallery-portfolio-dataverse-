@@ -75,7 +75,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [outline, active, workOpen, showStatus]);
+  }, [outline, active, showStatus]);
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
@@ -343,10 +343,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} />
             </Tooltip>
           </div>
-          {/* Assigned to Me drawer toggle: anchored at the far right. */}
-          <div className="gp-toolgroup" role="group" aria-label="Sidebar">
+          {/* Assigned to Me modal trigger: anchored at the far right. */}
+          <div className="gp-toolgroup" role="group" aria-label="Assigned to Me">
             <Tooltip
-              content={workPressed ? "Hide Assigned to Me" : "Assigned to Me"}
+              content={workPressed ? "Close Assigned to Me" : "Assigned to Me"}
               relationship="description">
               <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>

@@ -1213,10 +1213,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 .gp-roadmap-shell .gp-work { padding: 10px 16px 12px; gap: 8px; }
 
-/* Shell split: main screen on the left, unified fixed-width right-side sidebar on desktop (>=1024px). */
-.gp-shell-split { flex: 1; min-height: 0; display: flex; overflow: hidden; }
-.gp-shell-split > .gp-body { flex: 1; min-width: 0; }
-
 /* Docked Right-Side Inspector Rail (Unified Stage, Project, Gallery, Spending, RAID). */
 .gp-rail {
   --gp-modal-x: 18px;
@@ -1811,23 +1807,20 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-work-toggle[aria-pressed="true"] .gp-toolcount { background: color-mix(in srgb, var(--gp-brand) 16%, var(--gp-surface)); color: var(--gp-brand); }
 .gp-work-toggle[aria-pressed="true"] .gp-toolcount.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); }
 
-.gp-mywork-titlewrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.gp-mywork-title { margin: 0; font-size: 16px; line-height: 22px; font-weight: 600; color: var(--gp-text); }
 .gp-mywork-overdue { color: var(--gp-bad); font-weight: 600; font-variant-numeric: tabular-nums; }
-.gp-mywork-body { flex: 1; min-height: 0; overflow-y: auto; }
-.gp-mywork-empty { padding: 20px 18px; font-size: 13px; color: var(--gp-muted); display: flex; flex-direction: column; gap: 10px; }
+.gp-mywork-empty { padding: 24px 20px; font-size: 13px; color: var(--gp-muted); display: flex; flex-direction: column; gap: 10px; }
 .gp-mywork-empty p { margin: 0; }
 .gp-mywork-sechead {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 18px 6px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+  padding: 10px 20px 6px; font-size: 11px; font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.04em; color: var(--gp-muted); background: var(--gp-canvas);
   border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-mywork-projects { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 1px solid var(--gp-line-soft); }
 .gp-mywork-projects-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gp-muted); }
 .gp-mywork-projects ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.gp-mywork-qcard { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.gp-mywork-qacts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 18px 8px; }
+.gp-mywork-qcard { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gp-mywork-qacts { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 20px 8px 0; }
 
 .gp-plan-preview { font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 6px; background: var(--gp-brand-soft); color: var(--gp-brand); }
 .gp-plan-preview.is-risk { background: var(--gp-bad-bg); color: var(--gp-bad); }
@@ -1852,7 +1845,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-mywork-item.is-selected, .gp-mywork-item.is-selected:hover { background: var(--gp-selected); }
 .gp-mywork-row {
   flex: 1; min-width: 0; text-align: left; background: none; border: 0;
-  padding: 9px 18px; cursor: pointer; font: inherit; color: inherit;
+  padding: 10px 20px; cursor: pointer; font: inherit; color: inherit;
   display: flex; flex-direction: column; gap: 3px;
 }
 .gp-mywork-row:focus-visible { outline: 2px solid var(--gp-brand); outline-offset: -2px; }
@@ -2222,63 +2215,27 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-req-glyph.is-notmet { color: var(--gp-bad); }
 .gp-req-glyph.is-waived { color: var(--gp-warn-strong); }
 
-/* Docked & overlay My Work panel */
-.gp-mywork-dock {
-  width: var(--gp-rail-w);
-  flex: none;
+/* Centered Assigned to Me modal */
+.gp-dialog.gp-mywork-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: min(720px, calc(100vh - 48px));
+  min-height: 280px;
+}
+.gp-dialog.gp-mywork-dialog > .gp-modal-head { flex: none; }
+.gp-dialog.gp-mywork-dialog .gp-mywork-body {
+  display: block;
+  flex: 1 1 auto;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--gp-surface);
-  border-left: 1px solid var(--gp-line);
-  box-shadow: -2px 0 10px rgba(15, 23, 42, 0.05);
-  z-index: 4;
+  overflow-y: auto;
+  padding: 0;
 }
-.gp-mywork-dock .gp-mywork-head {
-  flex: none;
-  padding: 12px 18px 8px;
-  border-bottom: 1px solid var(--gp-line);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: var(--gp-surface);
-}
-.gp-mywork-drawer.fui-Drawer {
-  width: min(540px, 94vw);
-  max-width: min(540px, 94vw);
-  border-left: 1px solid var(--gp-line);
-  box-shadow: var(--shadow16);
-}
-.gp-mywork-head.fui-DrawerHeader {
-  padding: 12px 18px 8px;
-  border-bottom: 1px solid var(--gp-line);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: var(--gp-surface);
-}
-.gp-mywork-head-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-}
-.gp-mywork-subtitle {
-  margin: 0;
-  font-size: 12px;
-  color: var(--gp-muted);
-}
-.gp-mywork-tabs { margin: 2px -8px 0; }
 .gp-mywork-quick {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 2px 4px 0;
 }
-
-.gp-mywork-body.fui-DrawerBody { padding: 0; }
 .gp-mywork-fold { border-top: 1px solid var(--gp-line-soft); }
 .gp-mywork-fold > summary {
   cursor: pointer;
@@ -2287,7 +2244,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 18px;
+  padding: 10px 20px;
   font-size: 12px;
   font-weight: 600;
   color: var(--gp-text2);
@@ -2296,6 +2253,10 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-mywork-fold > summary::-webkit-details-marker { display: none; }
 .gp-mywork-fold > summary:hover { background: var(--gp-hover); color: var(--gp-text); }
 .gp-mywork-fold[open] > summary { border-bottom: 1px solid var(--gp-line-soft); color: var(--gp-text); }
+@media (max-width: 640px) {
+  .gp-mywork-qcard { flex-direction: column; align-items: stretch; gap: 0; }
+  .gp-mywork-qacts { padding: 0 20px 10px; }
+}
 
 /* ============================================================================
    Full-screen Project Workbench (Portfolio takeover) & Spreadsheet Tables
@@ -2675,10 +2636,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-duration-input > * { min-width: 0; }
 
-/* My Work rail: match InspectorDrawer canvas header & left red bar on overdue items */
-.gp-mywork-dock .gp-mywork-head, .gp-mywork-head.fui-DrawerHeader {
-  background: var(--gp-canvas);
-}
+/* Assigned to Me: left red bar on overdue items */
 .gp-mywork-item.is-overdue {
   box-shadow: inset 3px 0 0 var(--gp-bad);
 }

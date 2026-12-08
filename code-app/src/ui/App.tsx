@@ -17,7 +17,7 @@ import { hasDrafts } from "./InlineEdit.tsx";
 import { OpenRecord, type RailRecord } from "./Records.tsx";
 import { DiscardDialog, hasFormDrafts } from "./Modal.tsx";
 import { RoadmapScreen } from "./RoadmapScreen.tsx";
-import { MyWorkSidebar, initialWorkOpen, rememberWorkOpen } from "./MyWorkSidebar.tsx";
+import { MyWorkSidebar } from "./MyWorkSidebar.tsx";
 import { SetupDialog } from "./SetupDialog.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
 import { useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
@@ -71,14 +71,14 @@ export function App({ source }: { source: Source }) {
   const [pendingRoute, setPendingRoute] = useState<Route>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingDates, setEditingDates] = useState(false);
-  // Unified Project Sidebar: projects and sub-records open in the docked right-side rail so the Roadmap stays live.
+  // Centered modals for projects, sub-records, and Assigned to Me; the Roadmap stays full-width behind them.
   const railRecord: RailRecord | undefined = route.select;
   const [fromMyWork, setFromMyWork] = useState(false);
   const routeWork = !!route.work;
-  const [workOpen, setWorkOpen] = useState(() => routeWork || initialWorkOpen(role));
+  const [workOpen, setWorkOpen] = useState(() => routeWork);
   useEffect(() => {
-    setWorkOpen(routeWork || initialWorkOpen(role));
-  }, [role, routeWork]);
+    setWorkOpen(routeWork);
+  }, [routeWork]);
   const here = useCallback((): Route => ({ ...route, filter: isFiltered(filter) ? filter : undefined }), [route, filter]);
   const inspectorOpener = useRef<HTMLElement | null>(null);
   const open = useCallback((o: Open | undefined) => {
@@ -88,7 +88,9 @@ export function App({ source }: { source: Source }) {
       setFromMyWork(false);
     } else if (!railRecord) {
       inspectorOpener.current = activeEl;
-      setFromMyWork(!!activeEl?.closest(".gp-mywork, .is-mywork, .gp-mywork-drawer"));
+      const openedFromWork = !!activeEl?.closest(".gp-mywork, .gp-mywork-dialog");
+      setFromMyWork(openedFromWork);
+      if (openedFromWork && !route.work) setWorkOpen(false);
     }
     if (o && o.type !== "project" && route.select?.type === "project") {
       const sameProject = o.type !== "gallery" && !!store.data && recordProjectId(store.data, o) === route.select.id;
@@ -96,7 +98,7 @@ export function App({ source }: { source: Source }) {
       return;
     }
     go(withOpen(here(), o));
-  }, [go, here, railRecord, route.select, store.data]);
+  }, [go, here, railRecord, route.select, route.work, store.data]);
   const closeInspector = useCallback(() => {
     setFromMyWork(false);
     go(withOpen(here(), undefined));
@@ -106,9 +108,8 @@ export function App({ source }: { source: Source }) {
   }, [go, here]);
   const toggleWork = useCallback((next: boolean) => {
     setWorkOpen(next);
-    rememberWorkOpen(role, next);
     if (!next && route.work) go({ ...route, work: undefined });
-  }, [go, role, route]);
+  }, [go, route]);
   const returnToMyWork = useCallback(() => {
     setFromMyWork(false);
     setWorkOpen(true);
@@ -389,15 +390,13 @@ export function App({ source }: { source: Source }) {
     <div className="gp-app">
       {header}
       <Toaster toasterId={toasterId} position="bottom-end" />
-      <div className="gp-shell-split">
-        <main className="gp-body">
-          <RoadmapScreen ctx={ctx} route={route} active
-            railOpen={false} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
-        </main>
-        {workOpen && (
-          <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
-        )}
-      </div>
+      <main className="gp-body">
+        <RoadmapScreen ctx={ctx} route={route} active
+          railOpen={!!overlayRecord} workOpen={workOpen} onToggleWork={toggleWork} editingDates={editingDates} />
+      </main>
+      {workOpen && !overlayRecord && (
+        <MyWorkSidebar ctx={ctx} projectIds={shownProjectIds} onClose={() => toggleWork(false)} />
+      )}
       {overlayRecord && (
         <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close modal"
           onRecover={closeInspector}>

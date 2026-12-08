@@ -186,11 +186,11 @@ async function main() {
     await page.keyboard.press("Escape");
     await gateModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1d. Admin Assigned to Me starts closed, opens as one consolidated list with sections (no PM queue tab or 3-tab wall).
+    // 1d. Admin Assigned to Me starts closed, opens as a centered modal with sections (no PM queue tab or 3-tab wall).
     const myWorkBtn = page.getByRole("button", { name: /^Assigned to Me/i });
     check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "Assigned to Me starts closed for admin");
     await myWorkBtn.click();
-    const myWorkPanel = page.getByRole("complementary", { name: "Assigned to Me" });
+    const myWorkPanel = page.getByRole("dialog", { name: "Assigned to Me" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
     const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
     const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
@@ -242,7 +242,6 @@ async function main() {
     // 2c. Header role preview switcher switches Admin into Member view cleanly and back.
     const viewToggle = page.locator("header .gp-header-end .gp-preview-toggle");
     await viewToggle.click();
-    await page.getByRole("complementary", { name: "Assigned to Me" }).waitFor({ state: "visible", timeout: 10000 });
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "previewing member view hides the Settings gear");
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Edit timeline dates" }).count()) === 0,
@@ -268,7 +267,7 @@ async function main() {
     await reqDeep.waitFor({ state: "visible", timeout: 20000 });
     check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in Details Sheet with logged expenses");
 
-    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project modal on Spending, My Work docked behind it.
+    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project modal on Spending, Assigned to Me behind it.
     await page.goto(`${BASE}/?work=1&project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
     await page.locator('.gp-tl[role="grid"]').waitFor({ state: "visible", timeout: 15000 });
     check(page.url().includes("work=1"), "?work=1 stays in the link");
@@ -276,26 +275,32 @@ async function main() {
     await flowModal.waitFor({ state: "visible", timeout: 15000 });
     check(/Spending/i.test(await flowModal.innerText()), "flow deep link opens the project modal on its Spending tab");
     await page.keyboard.press("Escape");
-    const flowWork = page.getByRole("complementary", { name: "Assigned to Me" });
+    const flowWork = page.getByRole("dialog", { name: "Assigned to Me" });
     await flowWork.waitFor({ state: "visible", timeout: 10000 });
-    check((await page.getByRole("button", { name: /^Assigned to Me/i }).getAttribute("aria-pressed")) === "true", "with the modal closed, ?work=1 shows Assigned to Me");
+    check(await flowWork.isVisible(), "with the modal closed, ?work=1 shows Assigned to Me");
+    await page.keyboard.press("Escape");
+    await flowWork.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 5. Member 10-minute loop (?role=member): Roadmap only, Assigned to Me OPEN by default with flat list + quick actions.
+    // 5. Member 10-minute loop (?role=member): Roadmap full-width by default, Assigned to Me opens as a centered modal with flat list + quick actions.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header [role=tab]").count()) === 0, "member view has no nav tabs (Roadmap only)");
     check((await page.locator("header").getByRole("button", { name: "Portfolio" }).count()) === 0, "member view has no Portfolio nav");
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "member view hides Settings gear icon");
-    check((await page.getByRole("button", { name: /^Assigned to Me/i }).getAttribute("aria-pressed")) === "true",
-      "Assigned to Me panel starts OPEN by default for members");
-    const memberWork = page.getByRole("complementary", { name: "Assigned to Me" });
+    const memberWorkBtn = page.getByRole("button", { name: /^Assigned to Me/i });
+    check((await memberWorkBtn.getAttribute("aria-pressed")) === "false",
+      "Assigned to Me modal starts closed by default for members");
+    await memberWorkBtn.click();
+    const memberWork = page.getByRole("dialog", { name: "Assigned to Me" });
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
     check(await memberWork.getByRole("button", { name: "Spending request" }).isVisible(), "member My work offers direct Spending request action");
     check(await memberWork.getByRole("button", { name: "Expense" }).isVisible(), "member My work offers direct Expense action");
     check((await memberWork.getByRole("button", { name: "Log risk/issue" }).count()) === 0, "member My work omits Log risk/issue action");
     await shot(page, "member-roadmap-mywork-1440");
+    await page.keyboard.press("Escape");
+    await memberWork.waitFor({ state: "hidden", timeout: 5000 });
 
     // Member filter + zero disabled controls
     check(await page.getByText(/My projects \(\d+\)/).isVisible(), "member view renders My projects toggle");
