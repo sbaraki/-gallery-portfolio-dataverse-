@@ -98,7 +98,7 @@ body { background: var(--gp-page, #f3f5f8); }
 .gp-topnav-item:not(.is-active):not(.is-solo):hover::after { background: var(--gp-line); }
 .gp-topnav-item:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -3px; border-radius: 4px; }
 .gp-topnav-item.is-active { color: var(--gp-text); font-weight: 600; }
-.gp-topnav-item.is-active::after { background: var(--gp-brand); }
+.gp-topnav-item.is-active:not(.is-solo)::after { background: var(--gp-brand); }
 .gp-topnav-home { margin-left: -10px; }
 .gp-topnav-home.is-solo { color: var(--gp-text); }
 .gp-wordmark {
@@ -435,6 +435,11 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-row-run .gp-mile { top: 8px; } /* centred in the 28px run row on the 19px bar */
 .gp-mile:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 .gp-mile.is-close { background: var(--gp-surface); box-shadow: 0 0 0 1.5px var(--gp-surface), inset 0 0 0 1.5px var(--gp-run); }
+.gp-mile-label {
+  position: absolute; top: 50%; transform: translate(11px, -50%);
+  font-size: 11.5px; font-weight: 600; color: var(--gp-run-strong);
+  white-space: nowrap; pointer-events: none;
+}
 
 /* phase bars */
 .gp-phasebar {
@@ -2489,6 +2494,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-tlt-col.gp-tlt-open { justify-content: flex-end; }
 
 .gp-tlt-c.gp-tlt-proj { padding-left: 6px; gap: 2px; overflow: hidden; }
+.gp-tlt-c.gp-tlt-proj.is-flat { padding-left: 12px; }
 .gp-tlt-c.gp-tlt-open { justify-content: flex-end; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .gp-tlt-c.gp-tlt-gate { justify-content: flex-start; font-size: 11.5px; overflow: hidden; }
 
@@ -3112,6 +3118,58 @@ button.gp-req-raidlink.is-closed {
 .gp-cat-budget-table tfoot td {
   font-weight: 600;
   border-top: 1px solid var(--gp-line);
+}
+.gp-cat-col-plan {
+  background: color-mix(in srgb, var(--gp-brand) 4%, transparent);
+  border-right: 1px dashed var(--gp-line);
+}
+.gp-cat-col-tag {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gp-muted);
+  line-height: 1.1;
+}
+.gp-cat-plan-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--gp-line) 90%, transparent);
+  background: var(--gp-surface);
+  transition: border-color 120ms ease;
+}
+.gp-cat-plan-edit:focus-within {
+  border-color: var(--gp-brand);
+  box-shadow: 0 0 0 1px var(--gp-brand);
+}
+.gp-cat-plan-cur {
+  color: var(--gp-muted);
+  font-size: 11px;
+  user-select: none;
+}
+.gp-cat-plan-input {
+  width: 68px;
+  border: 0;
+  outline: 0;
+  padding: 1px 0;
+  background: transparent;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--gp-text);
+}
+.gp-cat-plan-input::placeholder {
+  color: var(--gp-muted);
+}
+.gp-cat-alloc-err {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--gp-bad);
 }
 .gp-alloc-grid {
   display: grid;

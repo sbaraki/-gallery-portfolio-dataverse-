@@ -42,8 +42,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const roadmapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
-  // Under 900px (a tablet held upright, a phone) New project is its icon, so the toolbar keeps to one line.
-  const compact = !useWide(900);
   const canEdit = ctx.can("admin");
   const toggleWork = onToggleWork;
   const myWork = useMyAssignments(ctx);
@@ -53,6 +51,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   // Status column on the timeline table: hidden by default, remembered per browser.
   const [showStatus, setShowStatus] = useState(initialShowStatus);
   const toggleStatus = () => setShowStatus((s) => { rememberShowStatus(!s); return !s; });
+  // Phases, gates, and milestones on the roadmap: hidden by default (shows only exhibition runs and permanent opening milestones).
+  const [showPhases, setShowPhases] = useState(initialShowPhases);
+  const togglePhases = () => setShowPhases((s) => { rememberShowPhases(!s); return !s; });
   const [exportOpen, setExportOpen] = useState(false);
   // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
@@ -78,8 +79,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
   const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
-  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded, filter, sort: sortOrder, minWidth: chartWidth, me: ctx.me }),
-    [data, today, zoom, collapsed, expanded, filter, sortOrder, chartWidth, ctx.me]);
+  const effectiveExpanded = showPhases ? expanded : EMPTY_SET;
+  const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded: effectiveExpanded, filter, sort: sortOrder, minWidth: chartWidth, me: ctx.me }),
+    [data, today, zoom, collapsed, effectiveExpanded, filter, sortOrder, chartWidth, ctx.me]);
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
   // re-renders only when what it draws changes: not on every route change or toast.
@@ -296,7 +298,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             {/* View popover: display preferences and legend in one calm menu. */}
             <Popover positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || sortOrder !== "opening" || allExpanded ? " has-custom" : "")} icon={<Options16Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || showPhases || sortOrder !== "opening" || (showPhases && allExpanded) ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -313,8 +315,12 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
                   <label className="gp-viewpop-row">
+                    <span>Show phases</span>
+                    <Switch checked={showPhases} onChange={togglePhases} aria-label="Show phases" />
+                  </label>
+                  <label className="gp-viewpop-row">
                     <span>Expand all phases</span>
-                    <Switch checked={allExpanded} onChange={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} aria-label="Expand all phases" />
+                    <Switch checked={showPhases && allExpanded} disabled={!showPhases} onChange={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} aria-label="Expand all phases" />
                   </label>
                   <label className="gp-viewpop-row">
                     <span>Key dates</span>
@@ -337,13 +343,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} />
             </Tooltip>
           </div>
-          {canEdit && (
-            <div className="gp-toolgroup" role="group" aria-label="Actions">
-              {compact
-                ? <Tooltip content="New project" relationship="label"><Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} aria-label="New project" onClick={() => ctx.newProject(filter.gallery)} /></Tooltip>
-                : <Button appearance="subtle" size="small" className="gp-newproj-btn" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
-            </div>
-          )}
           {/* Assigned to Me drawer toggle: anchored at the far right. */}
           <div className="gp-toolgroup" role="group" aria-label="Sidebar">
             <Tooltip
@@ -382,7 +381,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-            collapsed={collapsed} showStatus={showStatus} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
+            collapsed={collapsed} showStatus={showStatus} showPhases={showPhases} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>
@@ -464,6 +463,17 @@ function initialShowStatus(): boolean {
 }
 function rememberShowStatus(show: boolean) {
   try { if (show) localStorage.setItem(STATUS_COL_KEY, "shown"); else localStorage.removeItem(STATUS_COL_KEY); } catch { /* not remembered */ }
+}
+
+const EMPTY_SET = new Set<string>();
+
+/* Phases, gates, and milestones on the roadmap, hidden by default; showing them is remembered per browser. */
+const SHOW_PHASES_KEY = "gp.roadmapShowPhases";
+function initialShowPhases(): boolean {
+  try { return localStorage.getItem(SHOW_PHASES_KEY) === "shown"; } catch { return false; }
+}
+function rememberShowPhases(show: boolean) {
+  try { if (show) localStorage.setItem(SHOW_PHASES_KEY, "shown"); else localStorage.removeItem(SHOW_PHASES_KEY); } catch { /* not remembered */ }
 }
 
 

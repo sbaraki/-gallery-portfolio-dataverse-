@@ -194,6 +194,8 @@ interface Props {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   /** Show the Status column in the left timeline table (hidden by default). */
   showStatus?: boolean;
+  /** Show phase segments, gates, milestones, and phase rows (hidden by default). */
+  showPhases?: boolean;
   /** Present when the viewer may change dates by dragging on the chart. */
   edit?: TimelineEdit;
   /** Called if an admin tries to drag a bar/mark while timeline editing is locked. */
@@ -233,7 +235,7 @@ function saveCols(c: ColWidths) {
   } catch { /* storage off */ }
 }
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, showStatus = false, edit, onLockedDragAttempt, outline, onOutline }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, showStatus = false, showPhases = false, edit, onLockedDragAttempt, outline, onOutline }: Props) {
   const [cols, setCols] = useState<ColWidths>(readCols);
   const updateCol = useCallback((k: keyof ColWidths, px: number) => {
     setCols((prev) => {
@@ -493,7 +495,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             const prevPhaseRow = prevRow?.kind === "phaseGroup" ? rows[i - 2] : prevRow;
             return (
               <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
-                onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} showStatus={showStatus} prev={prevPhaseRow}
+                onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} showStatus={showStatus} showPhases={showPhases} prev={prevPhaseRow}
                 afterGroup={prevRow?.kind === "phaseGroup"} />
             );
           })}
@@ -600,9 +602,9 @@ function OutlineGrip({ frameRef, outline, onOutline, onResetAll }: {
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, showStatus, prev, afterGroup }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, showStatus, showPhases, prev, afterGroup }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection, anchor?: HTMLElement | null): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; showStatus: boolean; prev?: Row; afterGroup?: boolean;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; showStatus: boolean; showPhases: boolean; prev?: Row; afterGroup?: boolean;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
@@ -850,11 +852,13 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       return (
         <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + (unconfirmed ? " is-unconfirmed" : "") + galCls} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
-            <div className="gp-tlt-c gp-tlt-proj">
-              <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}
-                onClick={() => onToggleProject(pr.id)}>
-                {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-              </button>
+            <div className={"gp-tlt-c gp-tlt-proj" + (showPhases ? "" : " is-flat")}>
+              {showPhases && (
+                <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}
+                  onClick={() => onToggleProject(pr.id)}>
+                  {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+                </button>
+              )}
               <div className="gp-project-cell-body">
                 <button className="gp-namebtn gp-tlt-projbtn" onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)}>
                   <span className="gp-gal-line">
@@ -888,7 +892,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
           <div className="gp-chart" role="gridcell">
-            {!row.expanded && <GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} />}
+            {!row.expanded && <GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} showPhases={showPhases} />}
           </div>
         </div>
       );
@@ -909,13 +913,15 @@ function clearOfToday(c: { x: number; width: number; label?: string }, todayX: n
 }
 
 /** Project summary: phase segments, gate marks, milestones, the public run (exhibitions) or opening milestone. */
-function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection }) {
+function GalleryLane({ p, scale, today, onSelect, selection, showPhases }: { p: Programme; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; showPhases: boolean }) {
   const pr = p.project;
   const permanent = pr.type === ProjectType.Permanent;
   const runEndDay = pr.opening && !permanent ? runEnd(pr.opening, pr.closing) : undefined;
-  const laneMilestones = p.phases
-    .flatMap((pl) => pl.milestones.filter((m) => m.forecast).map((m) => ({ ...m, pl, x: scale.x(m.forecast!) })))
-    .sort((a, b) => a.x - b.x);
+  const laneMilestones = showPhases
+    ? p.phases
+        .flatMap((pl) => pl.milestones.filter((m) => m.forecast).map((m) => ({ ...m, pl, x: scale.x(m.forecast!) })))
+        .sort((a, b) => a.x - b.x)
+    : [];
   const laneMsLabels = laneMilestones.length
     ? milestoneLabels(laneMilestones.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })))
     : [];
@@ -942,7 +948,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
   }
   return (
     <div className="gp-lane">
-      {p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
+      {showPhases && p.phases.map((pl) => pl.forecastStart && barEnd(pl) && (
         <span key={pl.phase.id} className={"gp-seg " + segClass(pl) + " " + phaseHue(pl)} data-glide={"sg:" + pl.phase.id}
           style={{ left: scale.x(pl.forecastStart), width: Math.max(3, scale.x(barEnd(pl)!) - scale.x(pl.forecastStart)) }}
           title={`${pl.phase.name} · ${fmtRange(pl.forecastStart, barEnd(pl)!)}${pl.slip > 0 ? " · running late" : ""}${pl.locked ? " · locked" : ""}`} />
@@ -955,8 +961,8 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
           <span className="gp-seg-name">{pr.name}</span>
         </span>
       )}
-      {p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} on="lane" />)}
-      {laneMilestones.map(({ milestone: m, forecast, done, pl, x }, i) => (
+      {showPhases && p.phases.filter(isHeld).map((pl) => <Overrun key={"o" + pl.phase.id} pl={pl} scale={scale} on="lane" />)}
+      {showPhases && laneMilestones.map(({ milestone: m, forecast, done, pl, x }, i) => (
         <Fragment key={"lms:" + m.id}>
           {laneMsLabels[i]?.name && (
             <span className={"gp-mslabel gp-lane-mslabel is-" + laneMsLabels[i].align + (done ? " is-done" : "")} style={{ left: x }} aria-hidden="true">
@@ -972,7 +978,7 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
           </Tooltip>
         </Fragment>
       ))}
-      {p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
+      {showPhases && p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
         <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
           selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless
           date={fmtDay(gateMarkDay(pl)!, true)} />
@@ -981,6 +987,11 @@ function GalleryLane({ p, scale, today, onSelect, selection }: { p: Programme; s
         <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)}
           title={`Opens ${fmtDay(pr.opening)}`}
           aria-label={`${pr.name} opens ${fmtDay(pr.opening)}`} />
+      )}
+      {!showPhases && permanent && pr.opening && (
+        <span className="gp-mile-label" style={{ left: scale.x(pr.opening) }} aria-hidden="true">
+          {pr.name} · {fmtDay(pr.opening, true)}
+        </span>
       )}
       {pr.closing && !permanent && pr.closing >= pr.opening! && (
         <button className="gp-mile is-close" data-glide={"lc:" + pr.id} style={{ left: scale.x(pr.closing) }} onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)}

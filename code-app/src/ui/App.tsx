@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular, Eye16Regular, LockClosed20Regular, LockOpen20Filled, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
+import { Add20Regular, ArrowSync20Regular, Eye16Regular, LockClosed20Regular, LockOpen20Filled, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -293,7 +293,7 @@ export function App({ source }: { source: Source }) {
       <div className="gp-topnav">
         <button
           type="button"
-          className="gp-topnav-item gp-topnav-home is-active is-solo"
+          className="gp-topnav-item gp-topnav-home is-solo"
           onClick={() => guardedGo({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}
         >
           <span className="gp-wordmark">Exhibitions Roadmap</span>
@@ -335,6 +335,14 @@ export function App({ source }: { source: Source }) {
         )}
         {role === "admin" && (
           <>
+            <Tooltip content="New project" relationship="label">
+              <Button
+                appearance="subtle"
+                aria-label="New project"
+                icon={<Add20Regular />}
+                onClick={() => newProject(filter.gallery)}
+              />
+            </Tooltip>
             <Tooltip content={editingDates ? "Lock timeline dates" : "Unlock timeline dates"} relationship="label">
               <Button
                 appearance="subtle"

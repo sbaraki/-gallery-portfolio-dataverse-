@@ -1,8 +1,8 @@
 /** A project's Spending tab: the budget strip, spending requests with inline-expandable ExpenseGrid ledgers
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input,
-  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
+  Button, Dropdown,
+  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Option, Tooltip
 } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular,
@@ -32,7 +32,6 @@ import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
-import { DiscardDialog, useFormDraft, useFormSave } from "./Modal.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
@@ -95,11 +94,54 @@ export function SpendingTab({
   };
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const [catFilter, setCatFilter] = useState<number>();
-  const [editingAllocs, setEditingAllocs] = useState(false);
-  const catSummary = useMemo(
-    () => budgetByCategory(view.project, expenses, ctx.data.expenseLines),
-    [view.project, expenses, ctx.data.expenseLines]
+  const initialAllocs = useMemo(() => parseBudgetAllocations(view.project.budgetAllocations), [view.project.budgetAllocations]);
+  const [draftLines, setDraftLines] = useState<Record<number, string>>(() =>
+    Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initialAllocs.lines[cat] ? String(initialAllocs.lines[cat]) : ""]))
   );
+  const [draftCont, setDraftCont] = useState(() => (initialAllocs.contingency ? String(initialAllocs.contingency) : ""));
+  const [allocErr, setAllocErr] = useState<string>();
+  useEffect(() => {
+    setDraftLines(Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initialAllocs.lines[cat] ? String(initialAllocs.lines[cat]) : ""])));
+    setDraftCont(initialAllocs.contingency ? String(initialAllocs.contingency) : "");
+    setAllocErr(undefined);
+  }, [initialAllocs]);
+  const catSummary = useMemo(() => {
+    const draftPayload: BudgetAllocations = {
+      version: 1,
+      ...(draftCont.trim() && Number.isFinite(Number(draftCont.trim())) ? { contingency: Number(draftCont.trim()) } : {}),
+      lines: Object.fromEntries(
+        BUDGET_LINE_ORDER
+          .map((cat) => [cat, (draftLines[cat] ?? "").trim()] as const)
+          .filter(([, raw]) => raw !== "" && Number.isFinite(Number(raw)))
+          .map(([cat, raw]) => [cat, Number(raw)])
+      )
+    };
+    const previewProject = { ...view.project, budgetAllocations: JSON.stringify(draftPayload) };
+    return budgetByCategory(previewProject, expenses, ctx.data.expenseLines);
+  }, [view.project, expenses, ctx.data.expenseLines, draftLines, draftCont]);
+  const commitAllocs = (nextLines: Record<number, string> = draftLines, nextCont: string = draftCont) => {
+    const outLines: Record<number, number> = {};
+    for (const cat of BUDGET_LINE_ORDER) {
+      const raw = (nextLines[cat] ?? "").trim();
+      if (!raw) continue;
+      outLines[cat] = Number(raw);
+    }
+    const cRaw = nextCont.trim();
+    const payload: BudgetAllocations = {
+      version: 1,
+      ...(cRaw ? { contingency: Number(cRaw) } : {}),
+      lines: outLines
+    };
+    const out = saveBudgetAllocations(view.project, payload);
+    if (!out.ok) { setAllocErr(out.reason); return; }
+    setAllocErr(undefined);
+    if (out.patches.length) ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin");
+  };
+  const revertAllocs = () => {
+    setDraftLines(Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initialAllocs.lines[cat] ? String(initialAllocs.lines[cat]) : ""])));
+    setDraftCont(initialAllocs.contingency ? String(initialAllocs.contingency) : "");
+    setAllocErr(undefined);
+  };
   const [catOpen, setCatOpen] = useState(false);
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -185,9 +227,6 @@ export function SpendingTab({
             {catOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
             <span>By category</span>
           </button>
-          {isAdmin && (
-            <Button size="small" appearance="subtle" onClick={() => setEditingAllocs(true)}>Edit planned</Button>
-          )}
         </div>
         {catOpen && (
           <div className="gp-cat-budget-wrap">
@@ -195,7 +234,9 @@ export function SpendingTab({
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th>Planned</th>
+                  <th className="gp-cat-col-plan" title="Editable forecast">
+                    Planned <span className="gp-cat-col-tag">forecast</span>
+                  </th>
                   <th>Committed</th>
                   <th>Spent</th>
                   <th>Left</th>
@@ -213,7 +254,33 @@ export function SpendingTab({
                           {r.label}
                         </button>
                       </td>
-                      <td>{r.allocated !== undefined ? money(r.allocated) : "—"}</td>
+                      <td className="gp-cat-col-plan" onClick={isAdmin ? (e) => e.stopPropagation() : undefined}>
+                        {isAdmin ? (
+                          <span className="gp-cat-plan-edit">
+                            <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              className="gp-cat-plan-input"
+                              aria-label={`Planned ${r.label}`}
+                              placeholder="—"
+                              value={draftLines[r.category] ?? ""}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setDraftLines((p) => ({ ...p, [r.category]: v }));
+                                setAllocErr(undefined);
+                              }}
+                              onBlur={() => commitAllocs()}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
+                                else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
+                              }}
+                            />
+                          </span>
+                        ) : (
+                          r.allocated !== undefined ? money(r.allocated) : "—"
+                        )}
+                      </td>
                       <td>{money(r.committed)}</td>
                       <td>{money(r.spent)}</td>
                       <td className={r.over ? "gp-cell-bad" : undefined}>
@@ -223,27 +290,54 @@ export function SpendingTab({
                     </tr>
                   );
                 })}
-                {catSummary.contingency !== undefined && (
+                {(isAdmin || catSummary.contingency !== undefined) && (
                   <tr className="gp-cat-budget-sub">
                     <td>Contingency</td>
-                    <td>{money(catSummary.contingency)}</td>
+                    <td className="gp-cat-col-plan">
+                      {isAdmin ? (
+                        <span className="gp-cat-plan-edit">
+                          <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            className="gp-cat-plan-input"
+                            aria-label="Planned Contingency"
+                            placeholder="—"
+                            value={draftCont}
+                            onChange={(e) => {
+                              setDraftCont(e.target.value);
+                              setAllocErr(undefined);
+                            }}
+                            onBlur={() => commitAllocs()}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
+                              else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
+                            }}
+                          />
+                        </span>
+                      ) : (
+                        money(catSummary.contingency ?? 0)
+                      )}
+                    </td>
                     <td>—</td>
                     <td>—</td>
-                    <td>{money(catSummary.contingency)}</td>
+                    <td>{catSummary.contingency !== undefined ? money(catSummary.contingency) : "—"}</td>
                   </tr>
                 )}
               </tbody>
-              {catSummary.hasAllocations && b.budget > 0 && catSummary.totalAllocated !== b.budget && (
+              {(catSummary.hasAllocations || isAdmin) && b.budget > 0 && catSummary.totalAllocated !== b.budget && (
                 <tfoot>
                   <tr>
                     <td>{catSummary.unallocated < 0 ? "Over-allocated" : "Unallocated"}</td>
-                    <td className={catSummary.unallocated < 0 ? "gp-cell-bad" : undefined} colSpan={4}>
+                    <td className={"gp-cat-col-plan" + (catSummary.unallocated < 0 ? " gp-cell-bad" : "")}>
                       {catSummary.unallocated < 0 ? `-${money(-catSummary.unallocated)}` : money(catSummary.unallocated)}
                     </td>
+                    <td colSpan={3} />
                   </tr>
                 </tfoot>
               )}
             </table>
+            {allocErr && <div className="gp-cat-alloc-err" role="alert">{allocErr}</div>}
           </div>
         )}
       </section>
@@ -339,115 +433,7 @@ export function SpendingTab({
             if (out.ok) ctx.apply(`${l.name} deleted`, out, "admin");
           }} />
       )}
-      {editingAllocs && (
-        <EditAllocationsDialog
-          ctx={ctx}
-          view={view}
-          onClose={() => setEditingAllocs(false)}
-        />
-      )}
     </div>
-  );
-}
-
-function EditAllocationsDialog({ ctx, view, onClose }: { ctx: Ctx; view: ProjectView; onClose(): void }) {
-  const initial = useMemo(() => parseBudgetAllocations(view.project.budgetAllocations), [view.project.budgetAllocations]);
-  const [lines, setLines] = useState<Record<number, string>>(() =>
-    Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initial.lines[cat] ? String(initial.lines[cat]) : ""]))
-  );
-  const [contingency, setContingency] = useState(() => (initial.contingency ? String(initial.contingency) : ""));
-  const [err, setErr] = useState<string>();
-
-  const nextPayload: BudgetAllocations = useMemo(() => {
-    const outLines: Record<number, number> = {};
-    for (const cat of BUDGET_LINE_ORDER) {
-      const raw = (lines[cat] ?? "").trim();
-      if (!raw) continue;
-      const n = Number(raw);
-      outLines[cat] = n;
-    }
-    const cRaw = contingency.trim();
-    return {
-      version: 1,
-      ...(cRaw ? { contingency: Number(cRaw) } : {}),
-      lines: outLines
-    };
-  }, [lines, contingency]);
-
-  const totalPlanned = useMemo(() => {
-    let sum = Number.isFinite(nextPayload.contingency) ? (nextPayload.contingency ?? 0) : 0;
-    for (const v of Object.values(nextPayload.lines)) if (Number.isFinite(v)) sum += v;
-    return sum;
-  }, [nextPayload]);
-
-  const budget = view.project.budget ?? 0;
-  const diff = budget - totalPlanned;
-  const dirty = contingency !== (initial.contingency ? String(initial.contingency) : "")
-    || BUDGET_LINE_ORDER.some((cat) => (lines[cat] ?? "") !== (initial.lines[cat] ? String(initial.lines[cat]) : ""));
-  useFormDraft(dirty);
-  const [leaving, setLeaving] = useState(false);
-  const saveState = useFormSave(onClose);
-  const close = () => { if (saveState.saving) return; dirty ? setLeaving(true) : onClose(); };
-
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
-    const out = saveBudgetAllocations(view.project, nextPayload);
-    if (!out.ok) { setErr(out.reason); return; }
-    if (!out.patches.length) { onClose(); return; }
-    saveState.run((onDone) => ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin", { onDone }));
-  };
-
-  return (
-    <>
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={save}>
-          <DialogBody>
-            <DialogTitle>Edit category allocations</DialogTitle>
-            <DialogContent className="gp-dialog-body">
-              <div className="gp-alloc-grid">
-                {BUDGET_LINE_ORDER.map((cat) => (
-                  <Field key={cat} label={BUDGET_LINE_LABEL[cat]}>
-                    <Input
-                      size="small"
-                      inputMode="decimal"
-                      contentBefore="$"
-                      value={lines[cat] ?? ""}
-                      onChange={(_, d) => { setLines((p) => ({ ...p, [cat]: d.value })); setErr(undefined); }}
-                    />
-                  </Field>
-                ))}
-                <Field label="Contingency">
-                  <Input
-                    size="small"
-                    inputMode="decimal"
-                    contentBefore="$"
-                    value={contingency}
-                    onChange={(_, d) => { setContingency(d.value); setErr(undefined); }}
-                  />
-                </Field>
-              </div>
-              <div className="gp-alloc-footer">
-                <span>Planned: <strong>{money(totalPlanned)}</strong></span>
-                {budget > 0 && (
-                  <span className={diff < 0 ? "gp-cell-bad" : "gp-muted"}>
-                    {diff < 0 ? `${money(-diff)} over budget` : `${money(diff)} unallocated`}
-                  </span>
-                )}
-              </div>
-              {err && <MessageBar intent="warning"><MessageBarBody>{err}</MessageBarBody></MessageBar>}
-              {saveState.failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
-            </DialogContent>
-            <DialogActions>
-              <Button appearance="secondary" onClick={close} disabled={saveState.saving}>Cancel</Button>
-              <Button appearance="primary" type="submit" disabled={saveState.saving}>Save</Button>
-            </DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
-    {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
-    </>
   );
 }
 
