@@ -1650,6 +1650,16 @@
       "lookupDisplay": "Project",
       "required": true,
       "cascade": true
+    },
+    {
+      "schemaName": "muse_gatecriterion_raiditems",
+      "referenced": "muse_gatecriterion",
+      "referencing": "muse_raiditem",
+      "lookupSchemaName": "muse_CriterionId",
+      "lookupLogical": "muse_criterionid",
+      "lookupDisplay": "Checklist item",
+      "required": false,
+      "cascade": false
     }
   ],
   "retired": {

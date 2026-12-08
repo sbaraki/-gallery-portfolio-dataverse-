@@ -57,7 +57,7 @@ export function AssignMenu({ value, team, canAssign, what, onAssign }: {
   );
 }
 
-export function PlanTab({ ctx, project, programme, alerts }: { ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode }) {
+export function PlanTab({ ctx, project, programme, alerts, onLogItem }: { ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode; onLogItem?(criterionId: string): void }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
   const [expandOverrides, setExpandOverrides] = useState<Record<string, boolean>>({});
@@ -136,7 +136,7 @@ export function PlanTab({ ctx, project, programme, alerts }: { ctx: Ctx; project
         {phases.length > 0 && (
           <PhaseList ctx={ctx} programme={programme} admin={admin} run={run}
             isExpanded={isPhaseExpanded} onToggleExpand={toggleExpand}
-            onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase}
+            onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase} onLogItem={onLogItem}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
         )}
       </section>
@@ -153,10 +153,10 @@ type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
 /** Stacked phase cards for the project workspace: read-only headers expand/collapse checklists, while explicit Edit opens an inline form. */
-function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onEditGate, onRemove, onAddGate }: {
+function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onEditGate, onRemove, onAddGate, onLogItem }: {
   ctx: Ctx; programme: Programme; admin: boolean; run: Run;
   isExpanded(pl: PhasePlan): boolean; onToggleExpand(pl: PhasePlan): void;
-  onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void;
+  onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void; onLogItem?(criterionId: string): void;
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
@@ -370,6 +370,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
                   admin={admin}
                   decided={a.open || a.state === "failed"}
                   run={run}
+                  onLogItem={onLogItem}
                   footerEnd={admin ? (
                     <Button size="small" appearance="subtle" className="gp-plan-editgate" icon={<Edit16Regular />} onClick={() => onEditGate(g)}>Edit gate</Button>
                   ) : undefined}

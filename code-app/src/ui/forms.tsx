@@ -52,8 +52,10 @@ export function Choice({ label, value, options, onChange, required, order }: { l
   );
 }
 
-export function RaidForm({ item, projectId, projectName, projects, users, me, onCancel, onSave, onOpenProject, inline }: {
-  item?: RaidItem; projectId: string; projectName?: string; projects?: Project[]; today?: ISODay; users: User[]; me?: string;
+export function RaidForm({ item, projectId, projectName, projects, checklist, initialCriterionId, users, me, onCancel, onSave, onOpenProject, inline }: {
+  item?: RaidItem; projectId: string; projectName?: string; projects?: Project[];
+  checklist?: { id: string; label: string }[]; initialCriterionId?: string;
+  today?: ISODay; users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void; inline?: boolean;
 }) {
   const [pickedProjectId, setPickedProjectId] = useState(() => projectId || projects?.[0]?.id || "");
@@ -66,6 +68,8 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
   const [details, setDetails] = useState(item?.details ?? "");
   const [assignee, setAssignee] = useState(item?.assignee ?? me ?? "");
   const [waitingOnExternal, setWaitingOnExternal] = useState(!!item?.waitingOnExternal);
+  const initCrit = item?.criterionId ?? initialCriterionId ?? "";
+  const [criterionId, setCriterionId] = useState(initCrit);
   const [tried, setTried] = useState(false);
   // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.
   const [saving, setSaving] = useState(false);
@@ -73,10 +77,11 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (item?.name ?? "") || type !== (item?.type ?? RaidType.Risk) || priority !== (item?.priority ?? Priority.Medium)
     || status !== (item?.status ?? RaidStatus.Open) || due !== (item?.due ?? "") || details !== (item?.details ?? "") || assignee !== (item?.assignee ?? me ?? "")
-    || waitingOnExternal !== !!item?.waitingOnExternal
+    || waitingOnExternal !== !!item?.waitingOnExternal || criterionId !== initCrit
     || (!item && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
-  const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee, waitingOnExternal }, () => tempId("raid")),
-    [item, targetProjectId, name, type, priority, status, due, details, assignee, waitingOnExternal]);
+  const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee, waitingOnExternal, criterionId: criterionId || undefined }, () => tempId("raid")),
+    [item, targetProjectId, name, type, priority, status, due, details, assignee, waitingOnExternal, criterionId]);
+  const pickedCritLabel = checklist?.find((c) => c.id === criterionId)?.label ?? "None";
   const closing = status === RaidStatus.Closed;
   const pickedProjectName = projects?.find((p) => p.id === pickedProjectId)?.name ?? "";
   return (
@@ -113,6 +118,15 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
       <Field label={closing ? "Resolution" : "Details"} required={closing}>
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
+      {checklist && checklist.length > 0 && (
+        <Field label="Checklist item">
+          <Dropdown value={pickedCritLabel} selectedOptions={[criterionId]}
+            onOptionSelect={(_, d) => setCriterionId(d.optionValue ?? "")}>
+            <Option value="">None</Option>
+            {checklist.map((c) => <Option key={c.id} value={c.id} text={c.label}>{c.label}</Option>)}
+          </Dropdown>
+        </Field>
+      )}
       <Checkbox checked={waitingOnExternal} onChange={(_, d) => setWaitingOnExternal(!!d.checked)} label="Waiting on external" />
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}

@@ -1447,6 +1447,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   padding: 2px 0 12px; border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-meta-grid > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.gp-meta-grid > .gp-meta-wide { grid-column: 1 / -1; }
 .gp-meta-grid dt { font-size: 11px; font-weight: 600; color: var(--gp-muted); text-transform: uppercase; letter-spacing: 0.03em; }
 .gp-meta-grid dd { margin: 0; font-size: 12.5px; line-height: 17px; color: var(--gp-text); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
 .gp-meta-grid dd.is-bad { color: var(--gp-bad); font-weight: 600; }
@@ -3014,6 +3015,23 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   gap: 3px;
   color: var(--gp-brand);
   background: var(--gp-brand-tint, #eff6fc);
+}
+button.gp-req-raidlink {
+  border: 0;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+button.gp-req-raidlink:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+button.gp-req-raidlink:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
+}
+button.gp-req-raidlink.is-closed {
+  opacity: 0.7;
 }
 
 .gp-cat-budget {

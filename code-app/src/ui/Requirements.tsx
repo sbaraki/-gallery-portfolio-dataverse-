@@ -8,8 +8,9 @@ import {
   Edit16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
 import { useState, type ReactNode } from "react";
-import { CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
+import { CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
+import { isOpenRaid, isRaidAlert } from "../domain/project.ts";
 import {
   isSettled, markRequirement, markRequirementIncomplete, reopenRequirement, requirementActions, setRequirementExternal, setRequirementLink, statusOf, waiveRequirement, type Actor
 } from "../domain/requirements.ts";
@@ -28,12 +29,14 @@ export const myName = (ctx: Ctx): string | undefined => ctx.user ?? ctx.me.name 
 /** Assigned to me and not yet settled. */
 export const isMineToDeliver = (r: GateRequirement, me: string | undefined) => !isSettled(r) && same(r.assignee, me);
 
-export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true, footerEnd }: {
+export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true, footerEnd, onLogItem }: {
   ctx: Ctx; gate: Gate; criteria: GateRequirement[]; admin: boolean; decided: boolean; run: Run;
   /** Offer Move up / Move down (the Schedule tab); the gate panel leaves ordering to it. */
   reorder?: boolean;
   /** Optional quiet action aligned opposite "+ Checklist item" in the checklist footer. */
   footerEnd?: ReactNode;
+  /** Optional shortcut to log a RAID item linked to a checklist row. */
+  onLogItem?(criterionId: string): void;
 }) {
   const [adding, setAdding] = useState(false);
   const editable = admin && !decided;
@@ -54,7 +57,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
         <ul className="gp-req-list">
           {criteria.map((c, i) => (
             <ChecklistRow key={c.id} ctx={ctx} gate={gate} r={c} first={i === 0} last={i === criteria.length - 1} all={criteria}
-              admin={admin} editable={editable} reorder={reorder} team={team} run={run} />
+              admin={admin} editable={editable} reorder={reorder} team={team} run={run} onLogItem={onLogItem} />
           ))}
         </ul>
       )}
@@ -114,13 +117,20 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
   );
 }
 
-function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, run }: {
+function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, run, onLogItem }: {
   ctx: Ctx; gate: Gate; r: GateRequirement; first: boolean; last: boolean; all: GateRequirement[];
-  admin: boolean; editable: boolean; reorder: boolean; team: string[]; run: Run;
+  admin: boolean; editable: boolean; reorder: boolean; team: string[]; run: Run; onLogItem?(criterionId: string): void;
 }) {
   const status = statusOf(r);
   const settled = isSettled(r);
-  const act = requirementActions(gate, r, { admin, member: ctx.can("member", gate.projectId) });
+  const member = ctx.can("member", gate.projectId);
+  const act = requirementActions(gate, r, { admin, member });
+  const linkedRaid = ctx.data.raidItems.filter((x) => x.criterionId === r.id);
+  const linkedAlert = linkedRaid.some((x) => isRaidAlert(x, ctx.today));
+  const linkedOpen = linkedRaid.some(isOpenRaid);
+  const linkedLabel = linkedRaid.length === 1
+    ? `1 ${(RAID_TYPE_LABEL[linkedRaid[0].type ?? RaidType.Risk] ?? "log item").toLowerCase()}`
+    : `${linkedRaid.length} log items`;
   const [editing, setEditing] = useState(false);
   const [waiving, setWaiving] = useState(false);
   const [markingIncomplete, setMarkingIncomplete] = useState(false);
@@ -188,7 +198,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
               {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
               {r.name}
             </span>
-            {!editable && (act.mark || act.waive || act.reopen) && (
+            {!editable && (act.mark || act.waive || act.reopen || (member && onLogItem)) && (
               <MoreMenu what={r.name}>
                 {act.mark && status !== CriterionStatus.NotMet && (
                   <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Mark incomplete</MenuItem>
@@ -200,6 +210,9 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 )}
                 {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
                 {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
+                {member && onLogItem && (
+                  <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
+                )}
               </MoreMenu>
             )}
             {editable && (
@@ -217,6 +230,9 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 )}
                 {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
                 {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
+                {member && onLogItem && (
+                  <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
+                )}
                 <MenuDivider />
                 <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
               </MoreMenu>
@@ -252,6 +268,37 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 </span>
               )}
               {r.category && <span className="gp-req-cat">{r.category}</span>}
+              {linkedRaid.length === 1 && (
+                <button
+                  type="button"
+                  className={"gp-req-cat gp-req-raidlink" + (linkedAlert ? " is-bad" : linkedOpen ? "" : " is-closed")}
+                  title={linkedRaid[0].name}
+                  onClick={() => ctx.open({ type: "raid", id: linkedRaid[0].id })}
+                >
+                  {linkedLabel}
+                </button>
+              )}
+              {linkedRaid.length > 1 && (
+                <Menu>
+                  <MenuTrigger disableButtonEnhancement>
+                    <button
+                      type="button"
+                      className={"gp-req-cat gp-req-raidlink" + (linkedAlert ? " is-bad" : linkedOpen ? "" : " is-closed")}
+                    >
+                      {linkedLabel}
+                    </button>
+                  </MenuTrigger>
+                  <MenuPopover>
+                    <MenuList>
+                      {linkedRaid.map((x) => (
+                        <MenuItem key={x.id} onClick={() => ctx.open({ type: "raid", id: x.id })}>
+                          {RAID_TYPE_LABEL[x.type ?? RaidType.Risk] ?? "Log"}: {x.name}
+                        </MenuItem>
+                      ))}
+                    </MenuList>
+                  </MenuPopover>
+                </Menu>
+              )}
               <AssignMenu value={r.assignee} team={team} canAssign={editable} what={r.name}
                 onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
               <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label

@@ -17,7 +17,7 @@
  * - RAID alert: an open High risk or issue, or an open action or decision past its due date.
  */
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
-import type { Changes, Outcome, Patch, Removal } from "./stageGate.ts";
+import { gateName, sortCriteria, type Changes, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
 import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
 
@@ -56,7 +56,7 @@ export function raidCounts(items: RaidItem[], today: ISODay): RaidCounts {
   };
 }
 
-export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string; waitingOnExternal?: boolean }
+export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string; waitingOnExternal?: boolean; criterionId?: string }
 
 /** Validate a RAID entry. Closing needs a resolution in Details. */
 export function checkRaid(input: RaidInput): string | undefined {
@@ -73,7 +73,8 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
   const ext = !!input.waitingOnExternal;
   const fields: Record<string, unknown> = {
     name: input.name.trim(), type: input.type, priority: input.priority, status: input.status,
-    due: input.due || undefined, details: input.details?.trim() || undefined, assignee: input.assignee.trim()
+    due: input.due || undefined, details: input.details?.trim() || undefined, assignee: input.assignee.trim(),
+    criterionId: input.criterionId || undefined
   };
   if (!existing) {
     if (ext) fields.waitingOnExternal = true;
@@ -90,6 +91,22 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
   }
   if (!Object.keys(set).length) return { ok: true, patches: [], creates: [], summary: [] };
   return { ok: true, patches: [{ collection: "raidItems", id: existing.id, set, prev }], creates: [], summary: [`Saved “${fields.name}”.`] };
+}
+
+/** Checklist items on a project's gates, ordered by phase sequence then checklist sequence (for linking a log item). */
+export function projectChecklistOptions(data: Portfolio, projectId: string): { id: string; label: string }[] {
+  const phaseSeq = new Map(data.phases.filter((p) => p.projectId === projectId).map((p) => [p.id, p.sequence ?? 999]));
+  const gates = data.gates
+    .filter((g) => g.projectId === projectId)
+    .sort((a, b) => (phaseSeq.get(a.phaseId ?? "") ?? 999) - (phaseSeq.get(b.phaseId ?? "") ?? 999) || gateName(a).localeCompare(gateName(b)));
+  const out: { id: string; label: string }[] = [];
+  for (const g of gates) {
+    const gn = gateName(g);
+    for (const c of sortCriteria(data.gateCriteria.filter((x) => x.gateId === g.id))) {
+      out.push({ id: c.id, label: `${c.name} (${gn})` });
+    }
+  }
+  return out;
 }
 
 /* -------------------------------------------------------------- spending */

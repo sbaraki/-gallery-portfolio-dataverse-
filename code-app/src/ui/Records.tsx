@@ -7,7 +7,7 @@ import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismis
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
-import { canLogExpenses, isAwaiting, nextReference, projectView, spentOf } from "../domain/project.ts";
+import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
@@ -49,6 +49,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const [expEdit, setExpEdit] = useState<Expense>();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [sheetForm, setSheetForm] = useState<"project" | "new-raid" | "new-expense" | "new-line">();
+  const [raidCriterionId, setRaidCriterionId] = useState<string>();
 
   const [leaving, setLeaving] = useState<() => void>();
   const guardNav = useCallback((go: () => void) => {
@@ -67,6 +68,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     setExpEdit(undefined);
     setLineEdit(undefined);
     setSheetForm(undefined);
+    setRaidCriterionId(undefined);
   }, [open.type, open.id, projTabKey, inspectKey]);
 
   const canEdit = ctx.can("admin");
@@ -220,6 +222,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         }
       } else if (sheetForm) {
         setSheetForm(undefined);
+        setRaidCriterionId(undefined);
       } else {
         setManagingTeam(false);
       }
@@ -297,9 +300,10 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               onDeleted={() => { setSheetForm(undefined); onClose(); }} />
           )}
           {sheetForm === "new-raid" && (
-            <RaidForm projectId={project.id} today={today} users={ctx.users} me={ctx.user} inline
-              onCancel={() => setSheetForm(undefined)}
-              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
+            <RaidForm projectId={project.id} checklist={projectChecklistOptions(data, project.id)} initialCriterionId={raidCriterionId}
+              today={today} users={ctx.users} me={ctx.user} inline
+              onCancel={() => { setSheetForm(undefined); setRaidCriterionId(undefined); }}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) { setSheetForm(undefined); setRaidCriterionId(undefined); } } })} />
           )}
           {sheetForm === "new-expense" && (
             <ExpenseForm projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
@@ -400,7 +404,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               setSheetForm(undefined);
               setManagingTeam(true);
             }}
-            onNewRaid={() => setSheetForm("new-raid")}
+            onNewRaid={(criterionId) => { setRaidCriterionId(criterionId); setSheetForm("new-raid"); }}
             onNewExpense={() => setSheetForm("new-expense")}
             onNewLine={() => setSheetForm("new-line")}
           />

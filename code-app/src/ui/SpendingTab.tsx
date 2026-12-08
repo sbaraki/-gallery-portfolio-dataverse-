@@ -21,7 +21,7 @@ import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, recallDraft, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import {
-  approvalFileExt, approveEo, attachEoApproval, copyEoEmail, draftEoEmail, eoEmailOf, eoNameOf,
+  approveEo, attachEoApproval, copyEoEmail, draftEoEmail, eoEmailOf, eoNameOf,
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
@@ -100,11 +100,11 @@ export function SpendingTab({
     () => budgetByCategory(view.project, expenses, ctx.data.expenseLines),
     [view.project, expenses, ctx.data.expenseLines]
   );
-  const [catOpen, setCatOpen] = useState(() => catSummary.hasAllocations);
+  const [catOpen, setCatOpen] = useState(false);
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
     setCatFilter(undefined);
-    setCatOpen(budgetByCategory(view.project, view.expenses, ctx.data.expenseLines).hasAllocations);
+    setCatOpen(false);
   }, [view.project.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!item || handledItem.current === item) return;
@@ -624,7 +624,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
                 {e.approvalFileName ? (
                   <Tooltip relationship="description" content="Open EO approval email">
                     <Button size="small" icon={<DocumentPdf20Regular />} onClick={() => void viewApproval(ctx, e)}>
-                      EO's approval ({approvalFileExt(e.approvalFileName)})
+                      {e.approvalFileName}
                     </Button>
                   </Tooltip>
                 ) : pm ? (

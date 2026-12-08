@@ -6,7 +6,7 @@ import { ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "..
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
   budgetByCategory, fundsLabel, parseBudgetAllocations, saveBudgetAllocations, serializeBudgetAllocations, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
-  applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
+  applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectChecklistOptions, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 
 const TODAY = "2026-11-18";
@@ -36,6 +36,13 @@ test("RAID edits: closing needs a resolution, every item carries an assignee", (
   const add = saveRaid(undefined, "prj-408", { name: "  New risk ", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb" }, id);
   assert.ok(add.ok && add.creates[0].record.name === "New risk" && add.creates[0].record.projectId === "prj-408");
   assert.equal(add.creates[0].record.assignee, "Marcus Webb");
+
+  const opts = projectChecklistOptions(data, "prj-408");
+  assert.ok(opts.length > 0, "projectChecklistOptions lists checklist items for the project");
+  const linked = saveRaid(undefined, "prj-408", { name: "Vendor delay", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb", criterionId: opts[0].id }, id);
+  assert.ok(linked.ok && linked.creates[0].record.criterionId === opts[0].id, "new log item stores criterionId");
+  const unlinked = saveRaid({ id: "r-link", name: "Vendor delay", projectId: "prj-408", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb", criterionId: opts[0].id }, "prj-408", { name: "Vendor delay", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb", criterionId: undefined }, id);
+  assert.ok(unlinked.ok && "criterionId" in unlinked.patches[0].set && unlinked.patches[0].set.criterionId === undefined, "clearing criterionId patches it to undefined");
 });
 
 test("budget: committed, in approval, remaining and health", () => {

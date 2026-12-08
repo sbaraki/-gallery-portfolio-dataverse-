@@ -10,10 +10,10 @@ import {
   PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { isOpenRaid, isOverdueRaid, isRaidAlert, removeRaid, saveRaid } from "../domain/project.ts";
+import { isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions, removeRaid, saveRaid } from "../domain/project.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
-import { type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Portfolio } from "../domain/types.ts";
 import { gateTitle, money } from "./bits.tsx";
 import { isFinished } from "../domain/list.ts";
@@ -213,6 +213,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       <RaidForm
         item={r}
         projectId={r.projectId}
+        checklist={projectChecklistOptions(data, r.projectId)}
         today={today}
         users={ctx.users}
         me={ctx.user}
@@ -222,6 +223,9 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       />
     );
   }
+
+  const linkedCrit = r.criterionId ? data.gateCriteria.find((c) => c.id === r.criterionId) : undefined;
+  const linkedGate = linkedCrit ? data.gates.find((g) => g.id === linkedCrit.gateId) : undefined;
 
   const canWork = ctx.can("member", r.projectId);
   const isAdmin = ctx.can("admin");
@@ -241,7 +245,9 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       status: RaidStatus.Closed,
       due: r.due,
       details: resolution,
-      assignee: r.assignee ?? ctx.user ?? ""
+      assignee: r.assignee ?? ctx.user ?? "",
+      waitingOnExternal: r.waitingOnExternal,
+      criterionId: r.criterionId
     }, () => tempId("raid"));
     if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
     ctx.apply("Log item closed", out, "member");
@@ -256,7 +262,9 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       status: RaidStatus.Open,
       due: r.due,
       details: r.details,
-      assignee: r.assignee ?? ctx.user ?? ""
+      assignee: r.assignee ?? ctx.user ?? "",
+      waitingOnExternal: r.waitingOnExternal,
+      criterionId: r.criterionId
     }, () => tempId("raid"));
     if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
     ctx.apply("Log item reopened", out, "member");
@@ -278,6 +286,16 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       <dl className="gp-meta-grid">
         <div><dt>Owner</dt><dd>{r.assignee || "Unassigned"}</dd></div>
         <div><dt>Due</dt><dd>{r.due ? fmtDay(r.due, true) : "—"}</dd></div>
+        {linkedCrit && linkedGate && (
+          <div className="gp-meta-wide">
+            <dt>Checklist item</dt>
+            <dd>
+              <button type="button" className="gp-link-btn" onClick={() => ctx.open({ type: "gate", id: linkedGate.id })}>
+                {linkedCrit.name} · {gateName(linkedGate)}
+              </button>
+            </dd>
+          </div>
+        )}
       </dl>
 
       <section className="gp-sec">

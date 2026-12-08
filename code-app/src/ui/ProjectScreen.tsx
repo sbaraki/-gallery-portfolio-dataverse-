@@ -12,7 +12,7 @@ import {
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  canLogExpenses, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectView, spentOf,
+  canLogExpenses, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectChecklistOptions, projectView, spentOf,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
@@ -104,7 +104,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   counts: ProjectTabCounts;
   onTabChange(t: ProjectTab): void;
   onManageTeam(): void;
-  onNewRaid(): void;
+  onNewRaid(criterionId?: string): void;
   onNewExpense(): void;
   onNewLine(): void;
 }) {
@@ -155,7 +155,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
             <SaveErrorBar ctx={ctx} />
             <div className="gp-project-tab">
               {activeTab === "plan" && (
-                <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} />
+                <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} onLogItem={onNewRaid} />
               )}
               {activeTab === "spending" && (
                 <>
@@ -192,7 +192,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
       </div>
 
       {raidEdit && (
-        <RaidForm item={raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+        <RaidForm item={raidEdit} projectId={project.id} checklist={projectChecklistOptions(data, project.id)} today={today} users={ctx.users} me={ctx.user}
           onCancel={() => setRaidEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
       )}
@@ -215,8 +215,8 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
 
 /* ----------------------------------------------------- schedule & gates */
 
-function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending }: {
-  ctx: Ctx; project: Project; programme: Programme; view: ProjectView; onOpenSpending?(): void;
+function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending, onLogItem }: {
+  ctx: Ctx; project: Project; programme: Programme; view: ProjectView; onOpenSpending?(): void; onLogItem?(criterionId: string): void;
 }) {
   const openConditions = openGateConditions(programme);
   const sv = scheduleVariance(programme);
@@ -244,7 +244,7 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _o
     </div>
   ) : undefined;
 
-  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} />;
+  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} onLogItem={onLogItem} />;
 }
 
 /* -------------------------------------------------------------------- RAID */

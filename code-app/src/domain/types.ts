@@ -106,6 +106,8 @@ export interface RaidItem {
   assignee?: string;
   /** True when waiting on an external party (vendor, lender, etc.). */
   waitingOnExternal?: boolean;
+  /** Optional linked gate checklist item (muse_gatecriterion). */
+  criterionId?: string;
 }
 
 export interface Expense {
