@@ -199,53 +199,76 @@ export function ProjectSummaryRail({
 
         {openRaids.length === 0 && shownPending.length === 0 ? (
           <p className="gp-ad-empty">No open items.</p>
-        ) : (
-          <ul className="gp-ad-items">
-            {openRaids.map((item) => {
-              const alert = isRaidAlert(item, today);
-              const overdue = !!item.due && item.due < today;
-              const high = item.priority === Priority.High;
-              return (
-                <li key={item.id} className={"gp-ad-itemrow" + (alert ? " is-alert" : "")}>
-                  <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "raid", id: item.id })}>
-                    <span className="gp-ad-checktitle">{item.name}</span>
-                    <span className="gp-ad-checkmeta">
-                      {item.due && (
-                        <span className={overdue ? "gp-req-due is-late" : undefined}>
-                          {fmtDay(item.due, true)}{overdue && " · late"}
+        ) : (() => {
+          const MAX_OPEN = 8;
+          const raidCap = openRaids.slice(0, MAX_OPEN);
+          const spendCap = shownPending.slice(0, Math.max(0, MAX_OPEN - raidCap.length));
+          const hiddenRaids = openRaids.length - raidCap.length;
+          const hiddenSpend = shownPending.length - spendCap.length;
+          return (
+            <>
+              <ul className="gp-ad-items">
+                {raidCap.map((item) => {
+                  const alert = isRaidAlert(item, today);
+                  const overdue = !!item.due && item.due < today;
+                  const high = item.priority === Priority.High;
+                  return (
+                    <li key={item.id} className={"gp-ad-itemrow" + (alert ? " is-alert" : "")}>
+                      <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "raid", id: item.id })}>
+                        <span className="gp-ad-checktitle">{item.name}</span>
+                        <span className="gp-ad-checkmeta">
+                          {item.due && (
+                            <span className={overdue ? "gp-req-due is-late" : undefined}>
+                              {fmtDay(item.due, true)}{overdue && " · late"}
+                            </span>
+                          )}
+                          {high && <span className="gp-req-cat is-bad">High</span>}
+                          {item.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
+                          <span className="gp-req-cat">{RAID_TYPE_LABEL[item.type ?? RaidType.Action]}</span>
+                          {item.assignee && <span>{item.assignee}</span>}
                         </span>
-                      )}
-                      {high && <span className="gp-req-cat is-bad">High</span>}
-                      {item.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
-                      <span className="gp-req-cat">{RAID_TYPE_LABEL[item.type ?? RaidType.Action]}</span>
-                      {item.assignee && <span>{item.assignee}</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-            {shownPending.map((exp) => {
-              const st = stageOf(exp);
-              const cat = BUDGET_LINE_LABEL[exp.budgetLine ?? -1];
-              const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "";
-              return (
-                <li key={exp.id} className="gp-ad-itemrow gp-ad-spendrow">
-                  <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "request", id: exp.id })}>
-                    <span className="gp-ad-itemhead">
-                      <span className="gp-ad-checktitle">{exp.name}</span>
-                      <span className="gp-ad-itemamt">{money(exp.amount ?? 0)}</span>
-                    </span>
-                    <span className="gp-ad-checkmeta">
-                      <span className={"gp-req-cat " + stageTone}>{STAGE_LABEL[st]}</span>
-                      {cat && <span className="gp-req-cat">{cat}</span>}
-                      {exp.assignee && <span>{exp.assignee}</span>}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                      </button>
+                    </li>
+                  );
+                })}
+                {spendCap.map((exp) => {
+                  const st = stageOf(exp);
+                  const cat = BUDGET_LINE_LABEL[exp.budgetLine ?? -1];
+                  const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "";
+                  return (
+                    <li key={exp.id} className="gp-ad-itemrow gp-ad-spendrow">
+                      <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "request", id: exp.id })}>
+                        <span className="gp-ad-itemhead">
+                          <span className="gp-ad-checktitle">{exp.name}</span>
+                          <span className="gp-ad-itemamt">{money(exp.amount ?? 0)}</span>
+                        </span>
+                        <span className="gp-ad-checkmeta">
+                          <span className={"gp-req-cat " + stageTone}>{STAGE_LABEL[st]}</span>
+                          {cat && <span className="gp-req-cat">{cat}</span>}
+                          {exp.assignee && <span>{exp.assignee}</span>}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {(hiddenRaids > 0 || hiddenSpend > 0) && (
+                <div className="gp-pm-budget-meta" style={{ marginTop: 6 }}>
+                  {hiddenRaids > 0 && (
+                    <button type="button" className="gp-link-btn" onClick={() => onOpenTab("raid")}>
+                      View all in Log →
+                    </button>
+                  )}
+                  {hiddenSpend > 0 && (
+                    <button type="button" className="gp-link-btn" onClick={() => onOpenTab("spending")}>
+                      View all in Spending →
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          );
+        })()}
       </section>
 
       {/* 4. Team Roster */}

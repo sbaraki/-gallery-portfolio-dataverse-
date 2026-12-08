@@ -123,8 +123,8 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
           </div>
           <div className="gp-inline-form-body gp-dialog-body" ref={bodyRef}>{children}</div>
           <div className="gp-panel-foot gp-inline-form-foot">
-            {actions}
             <Button onClick={close} disabled={busy}>Cancel</Button>
+            {actions}
           </div>
         </form>
         {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
@@ -342,7 +342,9 @@ export function ProjectModal({
   accent?: string;
   children: ReactNode;
 }) {
+  const headRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLElement>(null);
   const [leaving, setLeaving] = useState(false);
   const close = useCallback(() => {
     if (hasAnyDrafts()) setLeaving(true);
@@ -350,7 +352,10 @@ export function ProjectModal({
   }, [onClose]);
 
   useEffect(() => {
-    if (contentRef.current) contentRef.current.inert = !!sheet;
+    const inert = !!sheet;
+    if (headRef.current) headRef.current.inert = inert;
+    if (contentRef.current) contentRef.current.inert = inert;
+    if (footRef.current) footRef.current.inert = inert;
   }, [sheet]);
 
   useEffect(() => {
@@ -370,13 +375,13 @@ export function ProjectModal({
 
   return (
     <>
-      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
+      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !(sheet && d.type === "escapeKeyDown")) close(); }}>
         <DialogSurface
           className="gp-modal gp-project-modal"
           style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
           aria-label={ariaLabel}
         >
-          <header className="gp-pm-head">
+          <header className="gp-pm-head" ref={headRef}>
             <div className="gp-pm-head-main">
               {(crumb || subtitle) && (
                 <div className="gp-modal-sub gp-pm-sub">
@@ -398,7 +403,7 @@ export function ProjectModal({
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
             {sheet}
           </div>
-          {foot !== undefined && <footer className="gp-modal-foot">{foot}</footer>}
+          {foot !== undefined && <footer className="gp-modal-foot" ref={footRef}>{foot}</footer>}
         </DialogSurface>
       </Dialog>
       {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}

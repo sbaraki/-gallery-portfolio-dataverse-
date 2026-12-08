@@ -7,14 +7,15 @@ import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismis
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
-import { isAwaiting, nextReference, projectView, spentOf } from "../domain/project.ts";
+import { canLogExpenses, isAwaiting, nextReference, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
-import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
+import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
+import { ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
 import { ProjectBody, ProjectMetaLine, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
@@ -47,7 +48,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const [expEdit, setExpEdit] = useState<Expense>();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
-  const [editingProject, setEditingProject] = useState(false);
+  const [sheetForm, setSheetForm] = useState<"project" | "new-raid" | "new-expense" | "new-line">();
 
   const [leaving, setLeaving] = useState<() => void>();
   const guardNav = useCallback((go: () => void) => {
@@ -65,7 +66,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     setReqDeciding(undefined);
     setExpEdit(undefined);
     setLineEdit(undefined);
-    setEditingProject(false);
+    setSheetForm(undefined);
   }, [open.type, open.id, projTabKey, inspectKey]);
 
   const canEdit = ctx.can("admin");
@@ -198,8 +199,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     const rawTab = open.type === "project" ? (open.tab ?? "plan") : inferredSubTab;
     const activeTab: ProjectTab = rawTab === "spending" || rawTab === "raid" ? rawTab : "plan";
 
+    const view = projectView(data, project, today, programme.end);
+    const approvedRequests = view.expenses.filter(canLogExpenses);
+
     const selectTab = (next: ProjectTab) => {
       setManagingTeam(false);
+      setSheetForm(undefined);
       if (open.type === "project" && next === activeTab && !open.inspect) return;
       guardNav(() => ctx.open({ type: "project", id: project.id, tab: next }));
     };
@@ -213,6 +218,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         } else {
           ctx.open({ type: "project", id: project.id, tab: activeTab });
         }
+      } else if (sheetForm) {
+        setSheetForm(undefined);
       } else {
         setManagingTeam(false);
       }
@@ -268,6 +275,47 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           {subExists ? renderInspectorBody(subInspect) : <p className="gp-muted">This record was removed.</p>}
         </DetailsSheet>
       );
+    } else if (sheetForm) {
+      const formTitle = sheetForm === "project" ? "Edit project"
+        : sheetForm === "new-raid" ? "New log item"
+        : sheetForm === "new-expense" ? "New spending request"
+        : "New expense";
+      sheetNode = (
+        <DetailsSheet
+          crumb={
+            <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
+              <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
+            </button>
+          }
+          title={formTitle}
+          onClose={closeSheet}
+          recordKey={`project:${project.id}:sheet:${sheetForm}`}
+          ariaLabel={formTitle}
+        >
+          {sheetForm === "project" && (
+            <ProjectDetailsForm ctx={ctx} project={project} inline onCancel={() => setSheetForm(undefined)}
+              onDeleted={() => { setSheetForm(undefined); onClose(); }} />
+          )}
+          {sheetForm === "new-raid" && (
+            <RaidForm projectId={project.id} today={today} users={ctx.users} me={ctx.user} inline
+              onCancel={() => setSheetForm(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
+          )}
+          {sheetForm === "new-expense" && (
+            <ExpenseForm projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
+              remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
+              onCancel={() => setSheetForm(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
+          )}
+          {sheetForm === "new-line" && approvedRequests[0] && (
+            <ExpenseLineForm expense={approvedRequests[0]} expenses={approvedRequests} today={today} users={ctx.users} me={ctx.user} inline
+              committed={approvedRequests[0].amount ?? 0} spent={spentOf(approvedRequests[0], data.expenseLines).spent}
+              spentFor={(req) => spentOf(req, data.expenseLines).spent}
+              onCancel={() => setSheetForm(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
+          )}
+        </DetailsSheet>
+      );
     } else if (managingTeam) {
       sheetNode = (
         <DetailsSheet
@@ -314,13 +362,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         {canEdit && (
           <Tooltip content="Edit project details" relationship="label">
             <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project"
-              onClick={() => setEditingProject(true)} />
+              onClick={() => setSheetForm("project")} />
           </Tooltip>
         )}
       </>
     );
 
-    const view = projectView(data, project, today, programme.end);
     const tabCounts: ProjectTabCounts = {
       openRaid: view.counts.open,
       raidAlerts: view.counts.alerts,
@@ -347,14 +394,15 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             tab={activeTab}
             item={open.type === "project" ? open.item : undefined}
             counts={tabCounts}
-            editingProject={editingProject}
-            onCloseEdit={() => setEditingProject(false)}
-            onDeleted={() => { setEditingProject(false); onClose(); }}
             onTabChange={selectTab}
             onManageTeam={() => {
               if (open.type === "project" && open.inspect) onBackToProject?.();
+              setSheetForm(undefined);
               setManagingTeam(true);
             }}
+            onNewRaid={() => setSheetForm("new-raid")}
+            onNewExpense={() => setSheetForm("new-expense")}
+            onNewLine={() => setSheetForm("new-line")}
           />
           {deciding && (
             <DecisionDialog

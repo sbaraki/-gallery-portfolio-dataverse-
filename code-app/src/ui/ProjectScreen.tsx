@@ -25,10 +25,11 @@ import { FindBox, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
+import { money } from "./bits.tsx";
+import { GATE_STATE_LABEL } from "./GateMark.tsx";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
-import { ProjectDetailsForm } from "./setupForms.tsx";
 import { ProjectSummaryRail } from "./ProjectActionDrawer.tsx";
 
 /** Concise subtitle for the Project Modal header: open-to-public dates pill. */
@@ -93,25 +94,25 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
   );
 }
 
-/** Main 2-column body for the centered Project Modal + edit/create dialogs. */
-export function ProjectBody({ ctx, project, programme, tab, item, counts, editingProject, onCloseEdit, onDeleted, onTabChange, onManageTeam }: {
+/** Main 2-column body for the centered Project Modal. */
+export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onNewRaid, onNewExpense, onNewLine }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
   tab: ProjectTab;
   item?: string;
   counts: ProjectTabCounts;
-  editingProject: boolean;
-  onCloseEdit(): void;
-  onDeleted(): void;
   onTabChange(t: ProjectTab): void;
   onManageTeam(): void;
+  onNewRaid(): void;
+  onNewExpense(): void;
+  onNewLine(): void;
 }) {
   const { data, today } = ctx;
   const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
   const approvedRequests = useMemo(() => view.expenses.filter(canLogExpenses), [view.expenses]);
-  const [raidEdit, setRaidEdit] = useState<RaidItem | "new">();
-  const [expEdit, setExpEdit] = useState<Expense | "new">();
+  const [raidEdit, setRaidEdit] = useState<RaidItem>();
+  const [expEdit, setExpEdit] = useState<Expense>();
   const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [raidFilter, setRaidFilter] = useState<RaidFilter>("open");
   const [raidSearch, setRaidSearch] = useState("");
@@ -133,10 +134,20 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, editin
     setSpendExpanded(new Set());
   }, [project.id]);
 
+  const curGateState = programme.currentGate?.assessment?.state;
+  const b = view.budget;
+
   return (
     <>
       <div className="gp-pm-split">
         <div className="gp-pm-left">
+          <div className="gp-pm-mobile-pulse">
+            <span>
+              {curGateState ? `Gate: ${GATE_STATE_LABEL[curGateState]}` : "All gates passed"}
+              {b.budget > 0 && ` · ${b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}`}
+            </span>
+            <a href="#gp-pm-summary" className="gp-link-btn">Summary ↓</a>
+          </div>
           <div className="gp-pm-tabs">
             <ProjectTabRail tab={activeTab} counts={counts} onSelect={onTabChange} />
           </div>
@@ -151,22 +162,24 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, editin
                   <h2 className="gp-sr-only">Spending</h2>
                   <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
                     search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
-                    expanded={spendExpanded} onExpanded={setSpendExpanded} onEdit={setExpEdit} onLog={setLineEdit}
+                    expanded={spendExpanded} onExpanded={setSpendExpanded}
+                    onEdit={(e) => { if (e === "new") onNewExpense(); else setExpEdit(e); }}
+                    onLog={setLineEdit}
                     canLogExpense={approvedRequests.length > 0}
-                    onLogNew={() => { if (approvedRequests[0]) setLineEdit({ expense: approvedRequests[0] }); }} />
+                    onLogNew={onNewLine} />
                 </>
               )}
               {activeTab === "raid" && (
                 <>
                   <h2 className="gp-sr-only">Project log</h2>
                   <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
-                    search={raidSearch} onSearch={setRaidSearch} onNew={() => setRaidEdit("new")} spot={item} />
+                    search={raidSearch} onSearch={setRaidSearch} onNew={onNewRaid} spot={item} />
                 </>
               )}
             </div>
           </div>
         </div>
-        <aside className="gp-pm-right" aria-label="Project summary">
+        <aside id="gp-pm-summary" className="gp-pm-right" aria-label="Project summary">
           <ProjectSummaryRail
             ctx={ctx}
             view={view}
@@ -178,16 +191,13 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, editin
         </aside>
       </div>
 
-      {editingProject && (
-        <ProjectDetailsForm ctx={ctx} project={project} onCancel={onCloseEdit} onDeleted={onDeleted} />
-      )}
       {raidEdit && (
-        <RaidForm item={raidEdit === "new" ? undefined : raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
+        <RaidForm item={raidEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user}
           onCancel={() => setRaidEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
       )}
       {expEdit && (
-        <ExpenseForm expense={expEdit === "new" ? undefined : expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
+        <ExpenseForm expense={expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
           remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
           onCancel={() => setExpEdit(undefined)}
           onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })} />

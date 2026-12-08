@@ -132,8 +132,8 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
         </div>
         <div className="gp-inline-form-body gp-dialog-body">{body}</div>
         <div className="gp-panel-foot gp-inline-form-foot">
-          <Button appearance="primary" type="submit" disabled={blocked}>{changing ? "Update decision" : "Close gate"}</Button>
           <Button onClick={onCancel}>Cancel</Button>
+          <Button appearance="primary" type="submit" disabled={blocked}>{changing ? "Update decision" : "Close gate"}</Button>
         </div>
       </form>
     );

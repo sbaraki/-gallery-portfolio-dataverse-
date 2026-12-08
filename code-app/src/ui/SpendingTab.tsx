@@ -2,7 +2,7 @@
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input,
-  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Option, Tooltip
+  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
 } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular,
@@ -32,6 +32,7 @@ import { ApproveEoDialog, DraftEoDialog, FundsDialog, ReturnDialog } from "./for
 import { downloadBytes } from "./files.ts";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
+import { DiscardDialog, useFormDraft, useFormSave } from "./Modal.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
@@ -206,7 +207,12 @@ export function SpendingTab({
                   return (
                     <tr key={r.category} className={(active ? "is-active" : "") + (r.over ? " is-over" : "")}
                       onClick={() => setCatFilter(active ? undefined : r.category)}>
-                      <td>{r.label}</td>
+                      <td>
+                        <button type="button" className="gp-cat-row-btn" aria-pressed={active}
+                          onClick={(e) => { e.stopPropagation(); setCatFilter(active ? undefined : r.category); }}>
+                          {r.label}
+                        </button>
+                      </td>
                       <td>{r.allocated !== undefined ? money(r.allocated) : "—"}</td>
                       <td>{money(r.committed)}</td>
                       <td>{money(r.spent)}</td>
@@ -376,19 +382,24 @@ function EditAllocationsDialog({ ctx, view, onClose }: { ctx: Ctx; view: Project
 
   const budget = view.project.budget ?? 0;
   const diff = budget - totalPlanned;
+  const dirty = contingency !== (initial.contingency ? String(initial.contingency) : "")
+    || BUDGET_LINE_ORDER.some((cat) => (lines[cat] ?? "") !== (initial.lines[cat] ? String(initial.lines[cat]) : ""));
+  useFormDraft(dirty);
+  const [leaving, setLeaving] = useState(false);
+  const saveState = useFormSave(onClose);
+  const close = () => { if (saveState.saving) return; dirty ? setLeaving(true) : onClose(); };
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const out = saveBudgetAllocations(view.project, nextPayload);
     if (!out.ok) { setErr(out.reason); return; }
     if (!out.patches.length) { onClose(); return; }
-    ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin", {
-      onDone: (ok) => { if (ok) onClose(); }
-    });
+    saveState.run((onDone) => ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin", { onDone }));
   };
 
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
+    <>
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) close(); }}>
       <DialogSurface className="gp-dialog">
         <form onSubmit={save}>
           <DialogBody>
@@ -424,16 +435,19 @@ function EditAllocationsDialog({ ctx, view, onClose }: { ctx: Ctx; view: Project
                   </span>
                 )}
               </div>
-              {err && <p className="gp-cell-bad" role="alert">{err}</p>}
+              {err && <MessageBar intent="warning"><MessageBarBody>{err}</MessageBarBody></MessageBar>}
+              {saveState.failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
             </DialogContent>
             <DialogActions>
-              <Button appearance="secondary" onClick={onClose}>Cancel</Button>
-              <Button appearance="primary" type="submit">Save</Button>
+              <Button appearance="secondary" onClick={close} disabled={saveState.saving}>Cancel</Button>
+              <Button appearance="primary" type="submit" disabled={saveState.saving}>Save</Button>
             </DialogActions>
           </DialogBody>
         </form>
       </DialogSurface>
     </Dialog>
+    {leaving && <DiscardDialog onDiscard={onClose} onKeep={() => setLeaving(false)} />}
+    </>
   );
 }
 
@@ -656,7 +670,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
             {pm && st === "witheo" && (
               <Button appearance="secondary" onClick={() => onDecide("draft")}>Follow up</Button>
             )}
-            {editable && <Button appearance="subtle" icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>}
+            {editable && !(pm && st === "witheo") && <Button appearance="subtle" icon={<Edit16Regular />} onClick={onEdit}>Edit</Button>}
             {((pm && st === "witheo") || isAdmin) && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
@@ -664,6 +678,9 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
                 </MenuTrigger>
                 <MenuPopover>
                   <MenuList>
+                    {editable && pm && st === "witheo" && (
+                      <MenuItem icon={<Edit16Regular />} onClick={onEdit}>Edit</MenuItem>
+                    )}
                     {pm && st === "witheo" && (
                       <MenuItem icon={<ArrowUndo16Regular />} onClick={() => {
                         const out = recallDraft(e);

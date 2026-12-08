@@ -244,7 +244,7 @@ export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; te
 
 /* --------------------------------------------------------- project details */
 
-export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx: Ctx; project: Project; onCancel(): void; onDeleted(): void }) {
+export function ProjectDetailsForm({ ctx, project, inline, onCancel, onDeleted }: { ctx: Ctx; project: Project; inline?: boolean; onCancel(): void; onDeleted(): void }) {
   const { data } = ctx;
   const [name, setName] = useState(project.name);
   const [gallery, setGallery] = useState(project.galleryId);
@@ -280,7 +280,7 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
   };
 
   return (
-    <FormModal title="Edit project" onCancel={onCancel} dirty={dirty} busy={save.saving}
+    <FormModal title="Edit project" inline={inline} onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={
         <>
           <Button appearance="subtle" disabled={save.saving} onClick={toggleArchive} style={{ marginRight: "auto" }}>

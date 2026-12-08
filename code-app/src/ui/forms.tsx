@@ -248,47 +248,57 @@ export function FundsDialog({ expense, onCancel, onSave }: { expense: Expense; o
 
 /** Send the standard "FOR APPROVAL" email to the EO from your Outlook mailbox, or copy/download an .eml draft.
  *  Always marks the request With EO (or updates the sent time on a follow-up). */
-function DecisionShell({ inline, title, busy, onCancel, onSubmit, actions, children }: {
-  inline?: boolean; title: ReactNode; busy?: boolean;
+function DecisionShell({ inline, title, busy, dirty, onCancel, onSubmit, actions, children }: {
+  inline?: boolean; title: ReactNode; busy?: boolean; dirty?: boolean;
   onCancel(): void; onSubmit(e: FormEvent<HTMLFormElement>): void; actions: ReactNode; children: ReactNode;
 }) {
+  useFormDraft(!!dirty);
+  const [leaving, setLeaving] = useState(false);
+  const close = () => { if (busy) return; dirty ? setLeaving(true) : onCancel(); };
+
   useEffect(() => {
     if (!inline) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || busy) return;
+      if (e.key !== "Escape" || busy || leaving) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest("[role=listbox], [role=menu], [role=alertdialog]")) return;
       e.preventDefault();
       e.stopPropagation();
-      onCancel();
+      close();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [inline, busy, onCancel]);
+  }, [inline, busy, leaving, dirty]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (inline) {
     return (
-      <form className="gp-inline-form" onSubmit={onSubmit}>
-        <div className="gp-inline-form-head">
-          <h3 className="gp-inline-form-title">{title}</h3>
-        </div>
-        <div className="gp-inline-form-body gp-dialog-body">{children}</div>
-        <div className="gp-panel-foot gp-inline-form-foot">{actions}</div>
-      </form>
+      <>
+        <form className="gp-inline-form" onSubmit={onSubmit}>
+          <div className="gp-inline-form-head">
+            <h3 className="gp-inline-form-title">{title}</h3>
+          </div>
+          <div className="gp-inline-form-body gp-dialog-body">{children}</div>
+          <div className="gp-panel-foot gp-inline-form-foot">{actions}</div>
+        </form>
+        {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
+      </>
     );
   }
   return (
-    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) onCancel(); }}>
-      <DialogSurface className="gp-dialog">
-        <form onSubmit={onSubmit}>
-          <DialogBody>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogContent className="gp-dialog-body">{children}</DialogContent>
-            <DialogActions>{actions}</DialogActions>
-          </DialogBody>
-        </form>
-      </DialogSurface>
-    </Dialog>
+    <>
+      <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !busy) close(); }}>
+        <DialogSurface className="gp-dialog">
+          <form onSubmit={onSubmit}>
+            <DialogBody>
+              <DialogTitle>{title}</DialogTitle>
+              <DialogContent className="gp-dialog-body">{children}</DialogContent>
+              <DialogActions>{actions}</DialogActions>
+            </DialogBody>
+          </form>
+        </DialogSurface>
+      </Dialog>
+      {leaving && <DiscardDialog onDiscard={onCancel} onKeep={() => setLeaving(false)} />}
+    </>
   );
 }
 
@@ -317,6 +327,7 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
       inline={inline}
       title={alreadyWithEo ? `Follow up with EO — ${expense.name}` : `Send to EO — ${expense.name}`}
       busy={!!busy}
+      dirty={note !== ""}
       onCancel={onCancel}
       onSubmit={(e) => { e.preventDefault(); void run(primary); }}
       actions={
@@ -398,6 +409,7 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
       inline={inline}
       title={`Approve ${expense.name}?`}
       busy={busy}
+      dirty={!!file || note !== "" || ref !== "" || approvedDate !== today}
       onCancel={onCancel}
       onSubmit={async (e) => {
         e.preventDefault();
@@ -476,6 +488,7 @@ export function ReturnDialog({ expense, project, requester, inline, onCancel, on
       inline={inline}
       title={`Return ${expense.name}?`}
       busy={busy}
+      dirty={note !== ""}
       onCancel={onCancel}
       onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onReturn(note))) setBusy(false); }}
       actions={
