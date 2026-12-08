@@ -383,6 +383,7 @@ export function ProjectModal({
         >
           <header className="gp-pm-head" ref={headRef}>
             <div className="gp-pm-head-main">
+              <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
               {(crumb || subtitle) && (
                 <div className="gp-modal-sub gp-pm-sub">
                   {crumb}
@@ -390,7 +391,6 @@ export function ProjectModal({
                   {subtitle}
                 </div>
               )}
-              <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
             </div>
             <div className="gp-modal-tools">
               {actions}

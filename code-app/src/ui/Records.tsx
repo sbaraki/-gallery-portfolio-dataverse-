@@ -173,7 +173,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     setManagingTeam(open.type === "project" && open.tab === "team");
   }, [open.type, open.id, projTabKey]);
 
-  const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : <span className="gp-muted gp-small">Saved</span>;
+  const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined;
 
   // Resolve parent project for both project opens and standalone sub-record opens (gate, phase, request, raid)
   const resolvedProjectId = open.type === "project"

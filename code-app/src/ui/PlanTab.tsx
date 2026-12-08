@@ -60,17 +60,16 @@ export function AssignMenu({ value, team, canAssign, what, onAssign }: {
 export function PlanTab({ ctx, project, programme, alerts }: { ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [expandOverrides, setExpandOverrides] = useState<Record<string, boolean>>({});
   const [adding, setAdding] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
-  const toggleExpand = (id: string) => setCollapsed((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
+  const isPhaseExpanded = (pl: PhasePlan) =>
+    expandOverrides[pl.phase.id] ?? !(pl.assessment?.open ?? false);
+  const toggleExpand = (pl: PhasePlan) =>
+    setExpandOverrides((prev) => ({ ...prev, [pl.phase.id]: !isPhaseExpanded(pl) }));
   /** Apply, or explain the refusal: every button goes through the rules. */
   const run = runner(ctx);
   const baseline = () => {
@@ -97,7 +96,7 @@ export function PlanTab({ ctx, project, programme, alerts }: { ctx: Ctx; project
 
   return (
     <div className="gp-plan">
-      <section className="gp-panel gp-panel-flush">
+      <section className="gp-sb-section">
         {/* Stacked phase list with expandable checklists (gate requirements + milestones). */}
         <div className="gp-tab-head">
           <h3 className="gp-tab-head-title">
@@ -136,7 +135,7 @@ export function PlanTab({ ctx, project, programme, alerts }: { ctx: Ctx; project
         )}
         {phases.length > 0 && (
           <PhaseList ctx={ctx} programme={programme} admin={admin} run={run}
-            collapsed={collapsed} onToggleExpand={toggleExpand}
+            isExpanded={isPhaseExpanded} onToggleExpand={toggleExpand}
             onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
         )}
@@ -154,9 +153,9 @@ type PhaseRow = PhasePlan & { id: string };
 type PhaseDraft = { name: string; start: string; end: string; status: number; gateDue: string };
 
 /** Stacked phase cards for the project workspace: read-only headers expand/collapse checklists, while explicit Edit opens an inline form. */
-function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEditGate, onRemove, onAddGate }: {
+function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onEditGate, onRemove, onAddGate }: {
   ctx: Ctx; programme: Programme; admin: boolean; run: Run;
-  collapsed: Set<string>; onToggleExpand(id: string): void;
+  isExpanded(pl: PhasePlan): boolean; onToggleExpand(pl: PhasePlan): void;
   onEditGate(g: Gate): void; onRemove(pl: PhasePlan): void; onAddGate(pl: PhasePlan): void;
 }) {
   const { data } = ctx;
@@ -227,7 +226,7 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
     const a = pl.assessment;
     const hue = phaseHue(pl);
     const editing = grid.edit?.row?.id === pl.id;
-    const isExp = !collapsed.has(pl.id);
+    const isExp = isExpanded(pl);
     const criteria = g ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === g.id)) : [];
     const canDelete = admin && (!g || (!isGateOpen(g) && a?.state !== "failed" && !data.gateDecisions.some((d) => d.gateId === g.id)));
 
@@ -318,7 +317,7 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
               className="gp-plan-row-toggle"
               aria-expanded={isExp}
               aria-label={`${isExp ? "Collapse" : "Expand"} ${ph.name}`}
-              onClick={() => onToggleExpand(pl.id)}
+              onClick={() => onToggleExpand(pl)}
             >
               <span className="gp-expand-btn" aria-hidden="true">
                 {isExp ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
@@ -336,14 +335,6 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
               </span>
             </button>
             <div className="gp-plan-row-end">
-              {g && a ? (
-                <button type="button" className={"gp-plan-gatebtn is-" + a.state} onClick={() => ctx.open({ type: "gate", id: g.id })}>
-                  <GateMark state={a.state} readiness={a.readiness} size={13} locked={pl.locked} />
-                  <span>{a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : GATE_STATE_LABEL[a.state]}</span>
-                </button>
-              ) : admin && isGated(ph.type) ? (
-                <Button size="small" appearance="subtle" onClick={() => onAddGate(pl)}>+ Gate</Button>
-              ) : null}
               {admin && (
                 <span className="gp-plan-row-tools">
                   <Tooltip content={`Edit ${ph.name}`} relationship="label">
@@ -356,6 +347,14 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
                   )}
                 </span>
               )}
+              {g && a ? (
+                <button type="button" className={"gp-plan-gatebtn is-" + a.state} onClick={() => ctx.open({ type: "gate", id: g.id })}>
+                  <GateMark state={a.state} readiness={a.readiness} size={13} locked={pl.locked} />
+                  <span>{a.open ? GATE_STATE_LABEL[a.state] : a.total ? `${a.met + a.waived}/${a.total}` : GATE_STATE_LABEL[a.state]}</span>
+                </button>
+              ) : admin && isGated(ph.type) ? (
+                <Button size="small" appearance="subtle" onClick={() => onAddGate(pl)}>+ Gate</Button>
+              ) : null}
             </div>
           </div>
         )}

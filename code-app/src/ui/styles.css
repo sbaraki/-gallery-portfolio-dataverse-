@@ -1043,6 +1043,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-reqs-empty { margin: 2px 0 4px; font-size: 12.5px; color: var(--gp-muted); }
 .gp-reqs-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .gp-reqs-foot-end { margin-left: auto; display: inline-flex; align-items: center; }
+.gp-reqs-foot-end:only-child { margin-left: -4px; }
 .gp-req-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 /* The divider runs the full width; the content keeps a readable measure. */
 .gp-req { padding: 9px 0; }
@@ -1948,7 +1949,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 2px 0 12px 26px;
+  padding: 2px 0 10px 22px;
   background: transparent;
 }
 .gp-plan-card-body .gp-req { padding: 6px 0; }
@@ -1979,7 +1980,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-plan-runcard {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
   margin: 14px 0;
@@ -1988,6 +1988,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   border: 1px solid color-mix(in srgb, var(--gp-run) 24%, transparent);
   background: color-mix(in srgb, var(--gp-run) 6%, var(--gp-surface));
   font-size: 12.5px;
+}
+.gp-plan-runcard .gp-pill.is-run {
+  margin-left: auto;
 }
 .gp-plan-rundates {
   font-variant-numeric: tabular-nums;
@@ -2764,6 +2767,9 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-bottom: 1px solid var(--gp-line-soft);
   background: var(--gp-surface);
 }
+.gp-pm-tabs .fui-TabList {
+  margin-left: -10px;
+}
 .gp-pm-left-scroll {
   flex: 1;
   min-height: 0;
@@ -2940,6 +2946,17 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-radius: 2px;
 }
 
+@media (min-width: 1024px) {
+  .gp-pm-left .gp-sb-budget {
+    display: none;
+  }
+  .gp-pm-left .gp-cat-budget {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
 @media (max-width: 1023px) {
   .gp-pm-mobile-pulse {
     display: flex;
@@ -2958,10 +2975,12 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
     max-height: 94dvh;
   }
   .gp-pm-split {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
     overflow: auto;
   }
   .gp-pm-left {
+    flex: none;
     border-right: 0;
     border-bottom: 1px solid var(--gp-line);
     padding-bottom: 16px;
@@ -2971,6 +2990,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
     overflow: visible;
   }
   .gp-pm-right {
+    flex: none;
     padding-top: 16px;
   }
   .gp-details-sheet {
