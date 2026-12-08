@@ -23,10 +23,10 @@
  * - The gate counts requirements, not checklist items (stageGate.assessGate).
  * - Legacy: rows marked Submitted (the old workflow) read as Open.
  */
-import { CheckStatus, CriterionStatus, GateDecisionValue, GateStatus } from "./choices.ts";
+import { CriterionStatus, GateDecisionValue, GateStatus } from "./choices.ts";
 import { fmtDay } from "./dates.ts";
 import { gateName, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
-import type { AcceptanceCriterion, Gate, GateRequirement, ISODay } from "./types.ts";
+import type { Gate, GateRequirement, ISODay } from "./types.ts";
 
 type NewId = (prefix: string) => string;
 const ok = (patches: Patch[], creates: NewRecord[], summary: string[], removes: Removal[] = []): Outcome => ({ ok: true, patches, creates, removes, summary });
@@ -54,64 +54,27 @@ const isWaived = (r: Pick<GateRequirement, "status">) => statusOf(r) === Criteri
 /** Who is doing it, for the confirmation stamp. */
 export interface Actor { by: string; today: ISODay }
 
-/* --------------------------------------------------------------- reading */
-
-export function sortChecks(list: AcceptanceCriterion[]): AcceptanceCriterion[] {
-  return [...list].sort((a, b) => (a.sequence ?? 99) - (b.sequence ?? 99) || a.name.localeCompare(b.name));
-}
-
-export const checksOf = (r: Pick<GateRequirement, "id">, all: AcceptanceCriterion[]): AcceptanceCriterion[] =>
-  sortChecks(all.filter((c) => c.requirementId === r.id));
-
-export interface RequirementProgress {
-  total: number; met: number; notApplicable: number; notMet: number; open: number;
-  /** Met + not applicable. */
-  done: number;
-  /** Every item is met or not applicable (true when there are none: nothing to check). */
-  complete: boolean;
-}
-
-export function requirementProgress(checks: AcceptanceCriterion[]): RequirementProgress {
-  const met = checks.filter((c) => c.status === CheckStatus.Met).length;
-  const notApplicable = checks.filter((c) => c.status === CheckStatus.NotApplicable).length;
-  const notMet = checks.filter((c) => c.status === CheckStatus.NotMet).length;
-  const open = checks.length - met - notApplicable - notMet;
-  return { total: checks.length, met, notApplicable, notMet, open, done: met + notApplicable, complete: open === 0 && notMet === 0 };
-}
-
-/** The status a checklist gives its requirement; undefined without a checklist (an admin decides by hand). */
-export function statusFromChecks(checks: AcceptanceCriterion[]): number | undefined {
-  if (!checks.length) return undefined;
-  const p = requirementProgress(checks);
-  return p.complete ? CriterionStatus.Met : p.notMet ? CriterionStatus.NotMet : CriterionStatus.Pending;
-}
+/* --------------------------------------------------------------- actions */
 
 /** What can be done to a requirement now, by whom: the UI shows exactly these actions. */
 export interface RequirementActions {
-  /** Add, change or clear its document link, and its checklist items' links (the project team). */
+  /** Add, change or clear its document link (the project team). */
   link: boolean;
-  /** Mark met / back to open by hand: only a requirement without a checklist. */
+  /** Mark complete / incomplete / back to open directly (admin). */
   mark: boolean;
   waive: boolean;
   /** Undo a waiver. */
   reopen: boolean;
-  /** Add, word, order and remove its checklist items. */
-  shape: boolean;
-  /** Confirm each checklist item. */
-  check: boolean;
 }
 
-export function requirementActions(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], who: { admin: boolean; member: boolean }): RequirementActions {
+export function requirementActions(gate: Gate, r: GateRequirement, who: { admin: boolean; member: boolean }): RequirementActions {
   const open = !frozenFor(gate, r);
   const admin = open && who.admin;
   return {
     link: open && (who.admin || who.member),
-    mark: admin && !isWaived(r) && checks.length === 0,
+    mark: admin && !isWaived(r),
     waive: admin && !isSettled(r),
-    reopen: admin && isWaived(r),
-    // The wording of a condition's checklist is what the gate passed on: only an undecided gate's is shaped.
-    shape: admin && !isWaived(r) && !isDecided(gate),
-    check: admin && !isWaived(r)
+    reopen: admin && isWaived(r)
   };
 }
 
@@ -140,22 +103,27 @@ function toStatus(r: GateRequirement, status: number, who?: Actor): Patch | unde
   return patch(r, set);
 }
 
-/** After a checklist change: the requirement follows the new list (a waived one stays waived). */
-function follow(r: GateRequirement, next: AcceptanceCriterion[], who?: Actor): Patch[] {
-  if (isWaived(r)) return [];
-  const s = statusFromChecks(next);
-  if (s === undefined) return [];
-  const p = toStatus(r, s, who);
-  return p ? [p] : [];
-}
-
-/** Mark a requirement without a checklist met, or back to open (an admin's judgement). */
-export function markRequirement(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], met: boolean, who: Actor): Outcome {
+/** Mark a requirement complete or back to open (an admin's judgement). */
+export function markRequirement(gate: Gate, r: GateRequirement, met: boolean, who: Actor): Outcome {
   if (frozenFor(gate, r)) return no(frozenGate(gate));
   if (isWaived(r)) return no(`${r.name} is waived. Reopen it first.`);
-  if (checks.length) return no(`${r.name} follows its checklist: confirm the items instead.`);
   const p = toStatus(r, met ? CriterionStatus.Met : CriterionStatus.Pending, who);
   return p ? ok([p], [], [`${r.name} ${met ? "complete" : "reopened"}.`]) : nothing();
+}
+
+/** Mark a requirement incomplete with an optional review note. */
+export function markRequirementIncomplete(gate: Gate, r: GateRequirement, note: string, who: Actor): Outcome {
+  if (frozenFor(gate, r)) return no(frozenGate(gate));
+  if (isWaived(r)) return no(`${r.name} is waived. Reopen it first.`);
+  const evidence = note.trim() || undefined;
+  const p = patch(r, {
+    status: CriterionStatus.NotMet,
+    reviewedOn: who.today,
+    reviewedBy: who.by || undefined,
+    evidence,
+    ...(r.status === CriterionStatus.Submitted ? { submittedOn: undefined, submittedBy: undefined } : {})
+  });
+  return Object.keys(p.set).length ? ok([p], [], [`${r.name} marked incomplete.`]) : nothing();
 }
 
 /** Settle a requirement without the work. Needs a reason: it is the record of why. */
@@ -170,12 +138,20 @@ export function waiveRequirement(gate: Gate, r: GateRequirement, reason: string,
   return ok([patch(r, set)], [], [`${r.name} waived.`]);
 }
 
-/** Undo a waiver: the requirement goes back to what its checklist says (Open without one). */
-export function reopenRequirement(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], who?: Actor): Outcome {
+/** Undo a waiver: the requirement goes back to Open. */
+export function reopenRequirement(gate: Gate, r: GateRequirement, who?: Actor): Outcome {
   if (frozenFor(gate, r)) return no(frozenGate(gate));
   if (!isWaived(r)) return nothing();
-  const p = toStatus(r, statusFromChecks(checks) ?? CriterionStatus.Pending, who);
+  const p = toStatus(r, CriterionStatus.Pending, who);
   return p ? ok([p], [], [`${r.name} reopened.`]) : nothing();
+}
+
+/** Set (or clear) the waiting-on-external flag on a gate requirement (admin-only). */
+export function setRequirementExternal(gate: Gate, r: GateRequirement, waitingOnExternal: boolean): Outcome {
+  if (frozenFor(gate, r)) return no(frozenGate(gate));
+  const next = !!waitingOnExternal;
+  if (next === !!r.waitingOnExternal) return nothing();
+  return ok([patch(r, { waitingOnExternal: next })], [], [next ? `${r.name} marked waiting on external.` : `${r.name} no longer waiting on external.`]);
 }
 
 /** Describe the requirement (admins). */
@@ -213,105 +189,21 @@ export function setRequirementLink(gate: Gate, r: GateRequirement, url: string):
   return ok([patch(r, { documentUrl: l.url })], [], [l.url ? `Link ${r.documentUrl ? "changed" : "added"} on ${r.name}.` : `Link removed from ${r.name}.`]);
 }
 
-/** Set (or clear) a checklist item's reference document. `r`, its requirement: an open condition's items stay linkable. */
-export function setCheckLink(gate: Gate, c: AcceptanceCriterion, url: string, r?: Pick<GateRequirement, "status">): Outcome {
-  if (r ? frozenFor(gate, r) : isDecided(gate)) return no(frozenGate(gate));
-  const l = readLink(url);
-  if (l.bad) return no(l.bad);
-  if (l.url === c.documentUrl) return nothing();
-  return ok([{ collection: "acceptanceCriteria", id: c.id, set: { documentUrl: l.url }, prev: { documentUrl: c.documentUrl } }], [],
-    [l.url ? `Link ${c.documentUrl ? "changed" : "added"} on ${c.name}.` : `Link removed from ${c.name}.`]);
-}
-
-/* ------------------------------------------------------------ checklist */
-
-function shapeGuard(gate: Gate, r: GateRequirement): string | undefined {
-  if (isDecided(gate)) return frozenGate(gate);
-  if (isWaived(r)) return `${r.name} is waived: reopen it to change its checklist.`;
-  return undefined;
-}
-
-/** Confirm one item (Met, Not met, N/A or back to Open), with an optional note. The requirement follows. An open
- *  condition's items can be confirmed after its gate passed with conditions. */
-export function checkCriterion(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], c: AcceptanceCriterion, status: number,
-  opts: { note?: string } & Partial<Actor> = {}): Outcome {
-  const bad = frozenFor(gate, r) ? frozenGate(gate) : isWaived(r) ? `${r.name} is waived: reopen it to change its checklist.` : undefined;
-  if (bad) return no(bad);
-  const set: Partial<AcceptanceCriterion> = { status };
-  if (opts.note !== undefined) set.note = opts.note.trim() || undefined;
-  const s: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(set)) if (v !== (c as unknown as Record<string, unknown>)[k]) { s[k] = v; prev[k] = (c as unknown as Record<string, unknown>)[k]; }
-  if (!Object.keys(s).length) return nothing();
-  const next = checks.map((x) => x.id === c.id ? { ...x, ...set } : x);
-  const req = follow(r, next, { by: opts.by ?? "", today: opts.today ?? "" });
-  const summary = req.length ? [`${r.name}: ${statusWord(req[0].set.status as number)}.`] : [];
-  return ok([{ collection: "acceptanceCriteria", id: c.id, set: s, prev }, ...req], [], summary);
-}
-
-const statusWord = (s: number) => s === CriterionStatus.Met ? "complete" : s === CriterionStatus.NotMet ? "incomplete" : "open";
-
-export function addCheck(gate: Gate, r: GateRequirement, existing: AcceptanceCriterion[], name: string, newId: NewId): Outcome {
-  const bad = shapeGuard(gate, r);
-  if (bad) return no(bad);
-  const n = name.trim();
-  if (!n) return no("Say what the work must include.");
-  if (existing.some((c) => c.name.trim().toLowerCase() === n.toLowerCase())) return no(`That's already on the checklist for ${r.name}.`);
-  const sequence = Math.max(0, ...existing.map((c) => c.sequence ?? 0)) + 1;
-  const record: AcceptanceCriterion = { id: newId("chk"), name: n, requirementId: r.id, sequence, status: CheckStatus.Open };
-  return ok(follow(r, [...existing, record]), [{ collection: "acceptanceCriteria", record: record as unknown as NewRecord["record"] }],
-    [`Added to the checklist for ${r.name}.`]);
-}
-
-export function renameCheck(gate: Gate, r: GateRequirement, c: AcceptanceCriterion, existing: AcceptanceCriterion[], name: string): Outcome {
-  const bad = shapeGuard(gate, r);
-  if (bad) return no(bad);
-  const n = name.trim();
-  if (!n) return no("A checklist item needs wording.");
-  if (n === c.name) return nothing();
-  if (existing.some((x) => x.id !== c.id && x.name.trim().toLowerCase() === n.toLowerCase())) return no(`That's already on the checklist for ${r.name}.`);
-  return ok([{ collection: "acceptanceCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Checklist item saved."]);
-}
-
-/** Remove an item; the requirement follows what is left (the last item gone: it keeps its status). */
-export function removeCheck(gate: Gate, r: GateRequirement, checks: AcceptanceCriterion[], c: AcceptanceCriterion, who?: Actor): Outcome {
-  const bad = shapeGuard(gate, r);
-  if (bad) return no(bad);
-  return ok(follow(r, checks.filter((x) => x.id !== c.id), who), [], [`Removed from the checklist for ${r.name}.`], [{ collection: "acceptanceCriteria", id: c.id }]);
-}
-
-export function moveCheck(gate: Gate, r: GateRequirement, list: AcceptanceCriterion[], id: string, dir: -1 | 1): Outcome {
-  const bad = shapeGuard(gate, r);
-  if (bad) return no(bad);
-  const sorted = sortChecks(list);
-  const i = sorted.findIndex((c) => c.id === id);
-  const j = i + dir;
-  if (i < 0 || j < 0 || j >= sorted.length) return nothing();
-  [sorted[i], sorted[j]] = [sorted[j], sorted[i]];
-  const patches: Patch[] = [];
-  sorted.forEach((c, k) => { if (c.sequence !== k + 1) patches.push({ collection: "acceptanceCriteria", id: c.id, set: { sequence: k + 1 }, prev: { sequence: c.sequence } }); });
-  return ok(patches, [], []);
-}
-
 /* ------------------------------------------------------ plan & templates */
 
-/** A requirement as a plan or template carries it: its wording, what it is, and its criteria' wording. A bare string
- *  (older templates) is a requirement with no criteria. */
+/** A requirement as a plan or template carries it. `criteria` is retained as empty for v2 template compatibility. */
 export interface RequirementSpec { name: string; description?: string; criteria: string[] }
 
-/** Read one requirement spec tolerantly: a string, or an object with a name; blank and repeated criteria are dropped. */
+/** Read one requirement spec tolerantly: a string, or an object with a name; legacy checklist/criteria arrays are ignored. */
 export function readRequirementSpec(x: unknown): RequirementSpec | undefined {
   if (typeof x === "string") return x.trim() ? { name: x.trim(), criteria: [] } : undefined;
-  const o = x as { name?: unknown; description?: unknown; criteria?: unknown };
+  const o = x as { name?: unknown; description?: unknown };
   if (!o || typeof o.name !== "string" || !o.name.trim()) return undefined;
-  const seen = new Set<string>();
-  const criteria = (Array.isArray(o.criteria) ? o.criteria : [])
-    .filter((c): c is string => typeof c === "string").map((c) => c.trim())
-    .filter((c) => c && !seen.has(c.toLowerCase()) && seen.add(c.toLowerCase()));
   const description = typeof o.description === "string" && o.description.trim() ? o.description.trim() : undefined;
-  return { name: o.name.trim(), ...(description ? { description } : {}), criteria };
+  return { name: o.name.trim(), ...(description ? { description } : {}), criteria: [] };
 }
 
-/** A gate's requirements with their criteria, as records to create: blank and repeated wording is skipped. */
+/** A gate's requirements as records to create: blank and repeated wording is skipped. */
 export function requirementRecords(specs: (RequirementSpec | string)[] | undefined, gateId: string, newId: NewId): NewRecord[] {
   const seen = new Set<string>();
   const out: NewRecord[] = [];
@@ -322,11 +214,6 @@ export function requirementRecords(specs: (RequirementSpec | string)[] | undefin
     seen.add(spec.name.toLowerCase());
     const id = newId("crit");
     out.push({ collection: "gateCriteria", record: { id, name: spec.name, gateId, sequence: ++seq, status: CriterionStatus.Pending, ...(spec.description ? { description: spec.description } : {}) } });
-    spec.criteria.forEach((name, i) => out.push({ collection: "acceptanceCriteria", record: { id: newId("chk"), name, requirementId: id, sequence: i + 1, status: CheckStatus.Open } }));
   }
   return out;
 }
-
-/** A requirement's acceptance criteria as removals (children first), for deleting it or anything above it. */
-export const checkRemovals = (requirementIds: Set<string>, all: AcceptanceCriterion[]): Removal[] =>
-  all.filter((c) => requirementIds.has(c.requirementId)).map((c) => ({ collection: "acceptanceCriteria" as const, id: c.id }));

@@ -3,14 +3,14 @@
  *  - Everyone sees their own open assignments, plus quiet collapsible disclosures for Waiting / Completed.
  *  - Members on assigned projects get quick actions to raise a spending request or log a risk/issue. */
 import { Button, DrawerBody, DrawerHeader, DrawerHeaderTitle, OverlayDrawer, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, ArrowRight12Regular, Dismiss20Regular } from "@fluentui/react-icons";
+import { Add16Regular, ArrowRight12Regular, Clock12Regular, Dismiss20Regular } from "@fluentui/react-icons";
 import { useMemo, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
 import {
   assignmentCounts, assignments, dueText, filterAssignments, type Assignment
 } from "../domain/assignments.ts";
 import { Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
-import { fmtDay } from "../domain/dates.ts";
+import { buildNonWorkingSet, fmtDay } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import {
   canLogExpenses, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, spentOf, stageOf
@@ -51,7 +51,8 @@ export function useMyAssignments(ctx: Ctx) {
   return useMemo(() => {
     if (!me) return { me: undefined, all: [] as Assignment[], counts: { todo: 0, overdue: 0, review: 0, done: 0 } };
     const ix = indexPortfolio(ctx.data);
-    const list = assignments(ctx.data, ctx.data.projects.map((p) => planProject(p, ix, ctx.today)), ctx.today);
+    const nw = buildNonWorkingSet(ctx.data.keyDates);
+    const list = assignments(ctx.data, ctx.data.projects.map((p) => planProject(p, ix, ctx.today, nw)), ctx.today);
     const all = filterAssignments(list, { status: "all", owner: { kind: "person", name: me } });
     return { me, all, counts: assignmentCounts(all) };
   }, [ctx.data, ctx.today, me]);
@@ -172,6 +173,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               </span>
             ) : null}
             {a.overBudget && <span className="gp-req-cat is-bad">Over budget</span>}
+            {a.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
             {a.project && <span>{a.project}</span>}
             {a.partOf && <span>{a.partOf}</span>}
           </div>

@@ -1,5 +1,24 @@
-/** ISO-day arithmetic on UTC midnights. Working days are Monday–Friday (no holiday calendar yet). Pure. */
-import type { ISODay } from "./types.ts";
+/** ISO-day arithmetic on UTC midnights. Working days are Monday–Friday minus configured non-working days. Pure. */
+import { isNonWorkingKeyDate } from "./choices.ts";
+import type { ISODay, KeyDate } from "./types.ts";
+
+export type NonWorkingDays = ReadonlySet<ISODay>;
+const MAX_NONWORKING_SPAN_DAYS = 400;
+
+/** Expand Non-working day key dates into an inclusive set of ISO days (capped at 400 days per span). */
+export function buildNonWorkingSet(keyDates: readonly KeyDate[]): NonWorkingDays {
+  const out = new Set<ISODay>();
+  for (const k of keyDates) {
+    if (!isNonWorkingKeyDate(k) || !isISODay(k.start)) continue;
+    const end = k.end && isISODay(k.end) && k.end >= k.start ? k.end : k.start;
+    let d = k.start;
+    for (let i = 0; i < MAX_NONWORKING_SPAN_DAYS && d <= end; i++) {
+      out.add(d);
+      d = addDays(d, 1);
+    }
+  }
+  return out;
+}
 
 export const DAY_MS = 86_400_000;
 
@@ -26,41 +45,57 @@ export const minDay = (a: ISODay, b: ISODay): ISODay => (a <= b ? a : b);
 
 /** Day of week on UTC midnights: 0 = Sunday … 6 = Saturday. */
 export const dow = (d: ISODay): number => new Date(toMs(d)).getUTCDay();
-export const isWorkday = (d: ISODay): boolean => dow(d) !== 0 && dow(d) !== 6;
+const isWeekday = (d: ISODay): boolean => dow(d) !== 0 && dow(d) !== 6;
+export const isWorkday = (d: ISODay, nonWorking?: NonWorkingDays): boolean =>
+  isWeekday(d) && !(nonWorking?.has(d));
 
 /** The day itself if it is a working day, else the next one. */
-export function rollForward(d: ISODay): ISODay {
+export function rollForward(d: ISODay, nonWorking?: NonWorkingDays): ISODay {
   let x = d;
-  while (!isWorkday(x)) x = addDays(x, 1);
+  let skipped = 0;
+  while (!isWorkday(x, nonWorking)) {
+    if (++skipped > MAX_NONWORKING_SPAN_DAYS) {
+      let fb = d;
+      while (!isWeekday(fb)) fb = addDays(fb, 1);
+      return fb;
+    }
+    x = addDays(x, 1);
+  }
   return x;
 }
 
 /** n working days after d (n may be negative). */
-export function addWorkdays(d: ISODay, n: number): ISODay {
+export function addWorkdays(d: ISODay, n: number, nonWorking?: NonWorkingDays): ISODay {
   let x = d;
   const step = n < 0 ? -1 : 1;
+  let skipped = 0;
   for (let left = Math.abs(n); left > 0;) {
     x = addDays(x, step);
-    if (isWorkday(x)) left--;
+    if (isWorkday(x, nonWorking)) {
+      left--;
+      skipped = 0;
+    } else if (++skipped > MAX_NONWORKING_SPAN_DAYS) {
+      return addWorkdays(d, n);
+    }
   }
   return x;
 }
 
 /** The working day after d: when the next phase may start once d's gate has passed. */
-export const nextWorkday = (d: ISODay): ISODay => addWorkdays(d, 1);
+export const nextWorkday = (d: ISODay, nonWorking?: NonWorkingDays): ISODay => addWorkdays(d, 1, nonWorking);
 
 /** Working days from a to b, counting b but not a (0 when b <= a). */
-export function workdaysBetween(a: ISODay, b: ISODay): number {
+export function workdaysBetween(a: ISODay, b: ISODay, nonWorking?: NonWorkingDays): number {
   if (b <= a) return 0;
   let n = 0;
-  for (let x = addDays(a, 1); x <= b; x = addDays(x, 1)) if (isWorkday(x)) n++;
+  for (let x = addDays(a, 1); x <= b; x = addDays(x, 1)) if (isWorkday(x, nonWorking)) n++;
   return n;
 }
 
-/** Working days in [a, b] inclusive (0 when b < a or the range contains only weekend days). */
-export function inclusiveWorkdays(a: ISODay, b: ISODay): number {
+/** Working days in [a, b] inclusive (0 when b < a or the range contains only weekend/non-working days). */
+export function inclusiveWorkdays(a: ISODay, b: ISODay, nonWorking?: NonWorkingDays): number {
   if (b < a) return 0;
-  return workdaysBetween(a, b) + (isWorkday(a) ? 1 : 0);
+  return workdaysBetween(a, b, nonWorking) + (isWorkday(a, nonWorking) ? 1 : 0);
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -126,8 +161,8 @@ export function timelineKeyStep(e: { key: string; altKey: boolean; shiftKey?: bo
 }
 
 /** Shift a date range by workdays (moving both start & end, or resizing end without inverting). */
-export function stepWorkdayRange(start: ISODay, end: ISODay, step: KeyboardStep): { start: ISODay; end: ISODay } {
-  if (step.mode === "move") return { start: addWorkdays(start, step.workdays), end: addWorkdays(end, step.workdays) };
-  const nextEnd = addWorkdays(end, step.workdays);
+export function stepWorkdayRange(start: ISODay, end: ISODay, step: KeyboardStep, nonWorking?: NonWorkingDays): { start: ISODay; end: ISODay } {
+  if (step.mode === "move") return { start: addWorkdays(start, step.workdays, nonWorking), end: addWorkdays(end, step.workdays, nonWorking) };
+  const nextEnd = addWorkdays(end, step.workdays, nonWorking);
   return { start, end: nextEnd < start ? start : nextEnd };
 }

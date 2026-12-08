@@ -3,7 +3,7 @@
  *  - Right column (~40%): Persistent ProjectSummaryRail (Current Gate checklist, Budget pulse, Open items, Team)
  *  - TeamTab exported for rendering inside the Slide-Over DetailsSheet. */
 import { Button, Dropdown, Field, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, Delete16Regular } from "@fluentui/react-icons";
+import { Add16Regular, Clock12Regular, Delete16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { assignPerson, MUSEUM_ROLES, teamOf, unassign, updateMemberRole } from "../domain/access.ts";
@@ -238,7 +238,7 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _o
 
 /* -------------------------------------------------------------------- RAID */
 
-type RaidFilter = "open" | "alerts" | "closed" | "all";
+type RaidFilter = "open" | "alerts" | "external" | "closed" | "all";
 
 function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }: {
   ctx: Ctx; view: ProjectView; filter: RaidFilter; onFilter(f: RaidFilter): void;
@@ -248,8 +248,9 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
   const canEdit = ctx.can("member", view.project.id);
   const activeInsp = inspectorOfRoute(ctx.route);
   const openRaidId = activeInsp?.type === "raid" ? activeInsp.id : undefined;
+  const externalCount = useMemo(() => view.raid.filter((r) => isOpenRaid(r) && !!r.waitingOnExternal).length, [view.raid]);
   const rows = useMemo(() => view.raid
-    .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : isOpenRaid(r))
+    .filter((r) => filter === "all" ? true : filter === "closed" ? !isOpenRaid(r) : filter === "alerts" ? isRaidAlert(r, today) : filter === "external" ? isOpenRaid(r) && !!r.waitingOnExternal : isOpenRaid(r))
     .filter((r) => matchesSearch(search, [r.name, r.details, r.assignee, RAID_TYPE_LABEL[r.type ?? 100000000]])),
   [view.raid, filter, search, today]);
   const [showAll, onShowAll] = useShowAll(filter, search);
@@ -299,6 +300,9 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "alerts"} onClick={() => onFilter("alerts")}>
             Flagged <span className="gp-count">{view.counts.alerts}</span>
           </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={filter === "external"} onClick={() => onFilter("external")}>
+            External <span className="gp-count">{externalCount}</span>
+          </button>
           <button type="button" className="gp-seg-btn" aria-pressed={filter === "closed"} onClick={() => onFilter("closed")}>
             Closed <span className="gp-count">{view.raid.length - view.counts.open}</span>
           </button>
@@ -336,6 +340,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                       </span>
                     )}
                     {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
+                    {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
                     <span className="gp-req-cat">{typeName}</span>
                     {!open && <span className="gp-req-cat">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
                     {r.assignee ? <span className="gp-muted">{r.assignee}</span> : <span className="gp-muted">Unassigned</span>}

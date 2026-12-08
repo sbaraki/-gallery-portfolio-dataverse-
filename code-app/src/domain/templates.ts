@@ -8,10 +8,10 @@
  * with the project they came from. The plan is stored as JSON in the template row's `body` (muse_definition).
  */
 import { PHASE_ORDER, PHASE_TYPE_LABEL } from "./choices.ts";
-import { inclusiveWorkdays, isISODay } from "./dates.ts";
+import { inclusiveWorkdays, isISODay, type NonWorkingDays } from "./dates.ts";
 import { DEFAULT_WORKDAYS, draftPlan, isGated, type PlanRow } from "./setup.ts";
 import { byPhaseOrder, sortCriteria, type Outcome } from "./stageGate.ts";
-import { checksOf, readRequirementSpec, type RequirementSpec } from "./requirements.ts";
+import { readRequirementSpec, type RequirementSpec } from "./requirements.ts";
 import type { ISODay, PlanTemplate, Portfolio, Project } from "./types.ts";
 
 export interface TemplatePhase {
@@ -67,32 +67,31 @@ function uniqueSpecs(list: unknown[]): RequirementSpec[] {
 export const writeTemplate = (plan: TemplatePlan): string => JSON.stringify({ version: 2, phases: plan.phases });
 
 /** A project's plan as a template: its phases with their current durations, each gate's approver and requirements. */
-export function templateFromProject(project: Project, data: Pick<Portfolio, "phases" | "gates" | "gateCriteria"> & Partial<Pick<Portfolio, "acceptanceCriteria">>): TemplatePlan {
+export function templateFromProject(project: Project, data: Pick<Portfolio, "phases" | "gates" | "gateCriteria">, nonWorking?: NonWorkingDays): TemplatePlan {
   const phases = data.phases.filter((p) => p.projectId === project.id && p.type !== undefined && PHASE_ORDER.includes(p.type))
     .sort(byPhaseOrder);
   return {
     phases: phases.map((p) => {
       const gate = data.gates.find((g) => g.phaseId === p.id);
-      const days = p.start && p.end && p.end >= p.start ? inclusiveWorkdays(p.start, p.end) : DEFAULT_WORKDAYS[p.type!] ?? 20;
+      const days = p.start && p.end && p.end >= p.start ? inclusiveWorkdays(p.start, p.end, nonWorking) : DEFAULT_WORKDAYS[p.type!] ?? 20;
       return {
         type: p.type!, name: p.name, days: Math.max(1, days),
         approver: gate?.forum?.trim() || undefined,
         requirements: gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)).map((c) => ({
           name: c.name, ...(c.description ? { description: c.description } : {}),
-          criteria: checksOf(c, data.acceptanceCriteria ?? []).map((x) => x.name)
+          criteria: []
         })) : []
       };
     })
   };
 }
 
-/** "4 phases · 9 requirements · 23 checklist items" */
+/** "4 phases · 9 requirements" */
 export function describeTemplate(plan: TemplatePlan): string {
   const n = plan.phases.length;
   const r = plan.phases.reduce((s, p) => s + p.requirements.length, 0);
-  const c = plan.phases.reduce((s, p) => s + p.requirements.reduce((k, q) => k + q.criteria.length, 0), 0);
   if (!n) return "No phases";
-  return `${n} phase${n === 1 ? "" : "s"}${r ? ` · ${r} requirement${r === 1 ? "" : "s"}` : ""}${c ? ` · ${c} checklist item${c === 1 ? "" : "s"}` : ""}`;
+  return `${n} phase${n === 1 ? "" : "s"}${r ? ` · ${r} requirement${r === 1 ? "" : "s"}` : ""}`;
 }
 
 /**
@@ -100,7 +99,7 @@ export function describeTemplate(plan: TemplatePlan): string {
  * both are given, else planned back from the opening, else forward from the start (or the next working day) —
  * the same drafting rules as any plan, at the template's durations.
  */
-export function templateRows(plan: TemplatePlan, when: { start?: ISODay; opening?: ISODay; closing?: ISODay; today: ISODay }): PlanRow[] {
+export function templateRows(plan: TemplatePlan, when: { start?: ISODay; opening?: ISODay; closing?: ISODay; today: ISODay; nonWorking?: NonWorkingDays }): PlanRow[] {
   const rank = (t: number) => PHASE_ORDER.indexOf(t);
   const list = plan.phases.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p.type) - rank(b.p.type) || a.i - b.i).map((x) => x.p);
   const rows = draftPlan({
@@ -108,7 +107,8 @@ export function templateRows(plan: TemplatePlan, when: { start?: ISODay; opening
     start: when.start && isISODay(when.start) ? when.start : undefined,
     opening: when.opening && isISODay(when.opening) ? when.opening : undefined,
     closing: when.closing && isISODay(when.closing) ? when.closing : undefined,
-    today: when.today
+    today: when.today,
+    nonWorking: when.nonWorking
   });
   // draftPlan keeps this same order, so its rows line up with the phases one for one.
   return rows.map((r, i) => {

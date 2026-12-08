@@ -16,9 +16,9 @@
  *   Late items: the project's end has passed and it isn't complete.
  * - RAID alert: an open High risk or issue, or an open action or decision past its due date.
  */
-import { CommentTarget, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
 import type { Changes, Outcome, Patch, Removal } from "./stageGate.ts";
-import type { Comment, Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
+import type { Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
 import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
 
 /* ------------------------------------------------------------------ RAID */
@@ -56,7 +56,7 @@ export function raidCounts(items: RaidItem[], today: ISODay): RaidCounts {
   };
 }
 
-export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string }
+export interface RaidInput { name: string; type: number; priority: number; status: number; due?: ISODay; details?: string; assignee: string; waitingOnExternal?: boolean }
 
 /** Validate a RAID entry. Closing needs a resolution in Details. */
 export function checkRaid(input: RaidInput): string | undefined {
@@ -70,14 +70,23 @@ export function checkRaid(input: RaidInput): string | undefined {
 export function saveRaid(existing: RaidItem | undefined, projectId: string, input: RaidInput, newId: () => string): Outcome {
   const why = checkRaid(input);
   if (why) return { ok: false, reason: why };
-  const fields = { name: input.name.trim(), type: input.type, priority: input.priority, status: input.status, due: input.due || undefined, details: input.details?.trim() || undefined, assignee: input.assignee.trim() };
+  const ext = !!input.waitingOnExternal;
+  const fields: Record<string, unknown> = {
+    name: input.name.trim(), type: input.type, priority: input.priority, status: input.status,
+    due: input.due || undefined, details: input.details?.trim() || undefined, assignee: input.assignee.trim()
+  };
   if (!existing) {
+    if (ext) fields.waitingOnExternal = true;
     return { ok: true, patches: [], creates: [{ collection: "raidItems", record: { id: newId(), projectId, ...fields } }], summary: [`Added “${fields.name}”.`] };
   }
   const set: Record<string, unknown> = {}, prev: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
     const old = (existing as unknown as Record<string, unknown>)[k];
     if (old !== v) { set[k] = v; prev[k] = old; }
+  }
+  if (ext !== !!existing.waitingOnExternal) {
+    set.waitingOnExternal = ext;
+    prev.waitingOnExternal = existing.waitingOnExternal;
   }
   if (!Object.keys(set).length) return { ok: true, patches: [], creates: [], summary: [] };
   return { ok: true, patches: [{ collection: "raidItems", id: existing.id, set, prev }], creates: [], summary: [`Saved “${fields.name}”.`] };
@@ -151,6 +160,145 @@ export function spentWithin(expenses: Expense[], lines?: ExpenseLine[]): number 
 export function spentOf(e: Expense, lines: ExpenseLine[]): { spent: number; over: boolean } {
   const spent = roundCents(lines.filter((l) => l.expenseId === e.id).reduce((s, l) => s + (l.amount ?? 0), 0));
   return { spent, over: spent > (e.amount ?? 0) };
+}
+
+/* ------------------------------------------- category budget allocations */
+
+export interface BudgetAllocations {
+  version: 1;
+  contingency?: number;
+  lines: Record<number, number>;
+}
+
+/** Tolerant parser for `muse_budgetallocations` JSON. */
+export function parseBudgetAllocations(raw?: string): BudgetAllocations {
+  if (!raw?.trim()) return { version: 1, lines: {} };
+  try {
+    const obj = JSON.parse(raw) as { contingency?: unknown; lines?: Record<string, unknown> };
+    if (!obj || typeof obj !== "object") return { version: 1, lines: {} };
+    const lines: Record<number, number> = {};
+    if (obj.lines && typeof obj.lines === "object") {
+      for (const [k, v] of Object.entries(obj.lines)) {
+        const cat = Number(k);
+        const amt = typeof v === "number" ? v : Number(v);
+        if (Number.isInteger(cat) && Number.isFinite(amt) && amt > 0) lines[cat] = roundCents(amt);
+      }
+    }
+    const c = typeof obj.contingency === "number" ? obj.contingency : Number(obj.contingency);
+    const contingency = Number.isFinite(c) && c > 0 ? roundCents(c) : undefined;
+    return { version: 1, ...(contingency !== undefined ? { contingency } : {}), lines };
+  } catch {
+    return { version: 1, lines: {} };
+  }
+}
+
+/** Serialize category allocations, omitting zero/empty entries. Returns undefined when empty. */
+export function serializeBudgetAllocations(a?: BudgetAllocations): string | undefined {
+  if (!a) return undefined;
+  const lines: Record<string, number> = {};
+  for (const [k, v] of Object.entries(a.lines ?? {})) {
+    const cat = Number(k);
+    if (Number.isInteger(cat) && Number.isFinite(v) && v > 0) lines[String(cat)] = roundCents(v);
+  }
+  const contingency = a.contingency !== undefined && Number.isFinite(a.contingency) && a.contingency > 0
+    ? roundCents(a.contingency) : undefined;
+  if (contingency === undefined && Object.keys(lines).length === 0) return undefined;
+  return JSON.stringify({ version: 1, ...(contingency !== undefined ? { contingency } : {}), lines });
+}
+
+/** Save category budget allocations on a project (admin-only; validates non-negative finite numbers, never blocks over-allocation). */
+export function saveBudgetAllocations(project: Project, next: BudgetAllocations): Outcome {
+  if (next.contingency !== undefined && (!Number.isFinite(next.contingency) || next.contingency < 0)) {
+    return { ok: false, reason: "Contingency must be zero or positive." };
+  }
+  for (const [k, v] of Object.entries(next.lines ?? {})) {
+    if (!Number.isFinite(v) || v < 0) {
+      return { ok: false, reason: `${BUDGET_LINE_LABEL[Number(k)] ?? "Category"} allocation must be zero or positive.` };
+    }
+  }
+  const serialized = serializeBudgetAllocations(next);
+  if (serialized === (project.budgetAllocations || undefined)) {
+    return { ok: true, patches: [], creates: [], summary: [] };
+  }
+  return {
+    ok: true,
+    patches: [{ collection: "projects", id: project.id, set: { budgetAllocations: serialized }, prev: { budgetAllocations: project.budgetAllocations } }],
+    creates: [],
+    summary: [`Budget allocations updated for ${project.name}.`]
+  };
+}
+
+export interface CategoryBudgetRow {
+  category: number;
+  label: string;
+  allocated?: number;
+  committed: number;
+  pending: number;
+  spent: number;
+  remaining?: number;
+  over: boolean;
+}
+
+export interface CategoryBudgetSummary {
+  rows: CategoryBudgetRow[];
+  contingency?: number;
+  totalAllocated: number;
+  unallocated: number;
+  hasAllocations: boolean;
+}
+
+/** Compute planned vs. committed/pending/spent per cost category (plus contingency and unallocated). */
+export function budgetByCategory(project: Project, expenses: Expense[], lines: ExpenseLine[]): CategoryBudgetSummary {
+  const parsed = parseBudgetAllocations(project.budgetAllocations);
+  const spentByExp = new Map<string, number>();
+  for (const l of lines) spentByExp.set(l.expenseId, (spentByExp.get(l.expenseId) ?? 0) + (l.amount ?? 0));
+
+  const committedBy = new Map<number, number>();
+  const pendingBy = new Map<number, number>();
+  const spentBy = new Map<number, number>();
+  const extras = new Set<number>();
+
+  for (const k of Object.keys(parsed.lines)) extras.add(Number(k));
+  for (const e of expenses) {
+    const cat = e.budgetLine ?? 100000006; // fallback Other
+    extras.add(cat);
+    if (e.status === ExpenseStatus.Approved) {
+      committedBy.set(cat, roundCents((committedBy.get(cat) ?? 0) + (e.amount ?? 0)));
+      spentBy.set(cat, roundCents((spentBy.get(cat) ?? 0) + (spentByExp.get(e.id) ?? 0)));
+    } else if (isAwaiting(e)) {
+      pendingBy.set(cat, roundCents((pendingBy.get(cat) ?? 0) + (e.amount ?? 0)));
+    }
+  }
+
+  const ordered: number[] = [...BUDGET_LINE_ORDER];
+  for (const cat of [...extras].sort((a, b) => a - b)) {
+    if (!ordered.includes(cat)) ordered.push(cat);
+  }
+
+  let totalAllocated = parsed.contingency ?? 0;
+  const rows: CategoryBudgetRow[] = ordered.map((cat) => {
+    const allocated = parsed.lines[cat];
+    if (allocated !== undefined) totalAllocated = roundCents(totalAllocated + allocated);
+    const committed = committedBy.get(cat) ?? 0;
+    const pending = pendingBy.get(cat) ?? 0;
+    const spent = spentBy.get(cat) ?? 0;
+    const remaining = allocated !== undefined ? roundCents(allocated - committed) : undefined;
+    const over = allocated !== undefined && committed > allocated;
+    return {
+      category: cat,
+      label: BUDGET_LINE_LABEL[cat] ?? `Category ${cat}`,
+      allocated,
+      committed,
+      pending,
+      spent,
+      remaining,
+      over
+    };
+  });
+
+  const hasAllocations = parsed.contingency !== undefined || Object.keys(parsed.lines).length > 0;
+  const unallocated = roundCents((project.budget ?? 0) - totalAllocated);
+  return { rows, contingency: parsed.contingency, totalAllocated, unallocated, hasAllocations };
 }
 
 export interface ApprovalAction { key: "approve" | "return" | "resubmit" | "draft"; label: string; set: Partial<Expense> }
@@ -402,12 +550,9 @@ export function removeExpenseLine(l: ExpenseLine): Outcome {
   return { ok: true, patches: [], creates: [], removes: [{ collection: "expenseLines" as const, id: l.id }], summary: [`${l.name} deleted.`] };
 }
 
-/** Delete a log item — an admin's act (the member role has no Delete). Comments on it go first. Final: deletes can't be undone. */
-export function removeRaid(r: RaidItem, comments: Comment[] = []): Changes {
+/** Delete a log item — an admin's act (the member role has no Delete). Final: deletes can't be undone. */
+export function removeRaid(r: RaidItem): Changes {
   const removes: Removal[] = [
-    ...comments
-      .filter((c) => c.targetType === CommentTarget.Raid && c.targetId === r.id)
-      .map((c) => ({ collection: "comments" as const, id: c.id })),
     { collection: "raidItems" as const, id: r.id }
   ];
   return { ok: true, patches: [], creates: [], removes, summary: [`“${r.name}” deleted.`] };

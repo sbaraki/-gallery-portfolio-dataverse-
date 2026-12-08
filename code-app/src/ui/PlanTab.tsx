@@ -1,26 +1,25 @@
-/** A project's Plan: its phases, each phase's milestones, the gate closing it and the gate's criteria — where admins
+/** A project's Plan: its phases, the gate closing each phase and the gate's requirements — where admins
  *  build and maintain the programme. Rules: domain/setup.ts (structure) and domain/stageGate.ts (dates, status). */
 import {
-  Button, Checkbox, Dropdown, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Option, Tooltip
+  Button, Checkbox, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Checkmark16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, ChevronRight16Regular, Circle16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular
+  Add16Regular, Checkmark16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
-import { fmtDay, fmtRange, inclusiveWorkdays, isISODay } from "../domain/dates.ts";
+import { PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { buildNonWorkingSet, fmtDay, fmtRange, inclusiveWorkdays, isISODay } from "../domain/dates.ts";
 import {
-  addGate, assignableNames, assignMilestone, isGated, isMilestoneDone, removeMilestone,
-  removePhase, renamePhase, saveMilestone, setBaseline, setMilestoneDone, clearBaseline, hasBaseline, subPhaseOf
+  addGate, isGated,
+  removePhase, renamePhase, setBaseline, clearBaseline, hasBaseline, subPhaseOf
 } from "../domain/setup.ts";
 import { indexPortfolio, isGateOpen, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
-import type { Gate, ISODay, Milestone, Phase, Project } from "../domain/types.ts";
+import type { Gate, ISODay, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, combine, ConfirmDialog, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
-import { escapeCloses } from "./InlineEdit.tsx";
 import { useLiveGrid } from "./LiveGrid.tsx";
 import { phaseHue } from "./Timeline.tsx";
 
@@ -162,6 +161,7 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
 }) {
   const { data } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
   const rows: PhaseRow[] = useMemo(() => programme.phases.map((pl) => ({ ...pl, id: pl.phase.id })), [programme.phases]);
   const projectPhases = useMemo(() => programme.phases.map((p) => p.phase), [programme.phases]);
 
@@ -183,16 +183,16 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
     if (datesChanged) {
       if (!d.start || !d.end) return { ok: false, reason: "Enter both start and end dates." };
       if (gateChanged && !d.gateDue) return { ok: false, reason: "Pick a gate date." };
-      outs.push(reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones, gateChanged ? d.gateDue as ISODay : undefined));
+      outs.push(reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones, gateChanged ? d.gateDue as ISODay : undefined, { nonWorking }));
     } else if (gateChanged) {
       if (!d.gateDue) return { ok: false, reason: "Pick a gate date." };
-      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue === ph.end ? undefined : d.gateDue as ISODay, ix.milestones));
+      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue === ph.end ? undefined : d.gateDue as ISODay, ix.milestones, nonWorking));
     }
     if (d.status !== (ph.status ?? RecordStatus.NotStarted)) {
       outs.push(setPhaseStatus(r, d.status));
     }
     return combine(...outs);
-  }, [projectPhases, ix.gateByPhase, ix.milestones]);
+  }, [projectPhases, ix.gateByPhase, ix.milestones, nonWorking]);
 
   const grid = useLiveGrid<PhaseRow, PhaseDraft>({
     ctx, rows, canEdit: admin, need: "admin", makeDraft, validate,
@@ -203,21 +203,22 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
   const editPreview = useMemo(() => {
     if (!grid.edit?.row || !grid.out?.ok || !grid.out.patches.length) return undefined;
     if (!grid.out.patches.some((pt) => pt.collection === "phases" || pt.collection === "gates")) return undefined;
-    const pv = previewScheduleChange(programme, ix, grid.out, ctx.today, grid.edit.row.id);
-    if (!pv.ok || (pv.pushedPhases === 0 && pv.openingSlipDays === 0)) return undefined;
+    const pv = previewScheduleChange(programme, ix, grid.out, ctx.today, grid.edit.row.id, nonWorking);
+    if (!pv.ok || (pv.pushedPhases === 0 && pv.openingSlipDays === 0 && !pv.nonWorkingDaysSpanned)) return undefined;
     const parts: string[] = [];
+    if (pv.nonWorkingDaysSpanned) parts.push(`Spans ${pv.nonWorkingDaysSpanned} non-working ${pv.nonWorkingDaysSpanned === 1 ? "day" : "days"}`);
     if (pv.pushedPhases > 0) parts.push(`Pushes ${pv.pushedPhases} later ${pv.pushedPhases === 1 ? "phase" : "phases"}`);
     if (pv.openingSlipDays > 0) parts.push(`Opening +${pv.openingSlipDays}d late`);
     else if (programme.project.opening) parts.push("Opening on track");
     return { text: parts.join(" · "), risk: pv.openingSlipDays > 0 };
-  }, [grid.edit?.row, grid.out, programme, ix, ctx.today]);
+  }, [grid.edit?.row, grid.out, programme, ix, ctx.today, nonWorking]);
 
   const pr = programme.project;
   const permanent = pr.type === ProjectType.Permanent;
   const after = (pl: PhaseRow) => pl.phase.type === PhaseType.Deinstall;
   const beforeRows = rows.filter((r) => !after(r));
   const afterRows = rows.filter(after);
-  const daysText = (s?: string, e?: string) => (s && e && isISODay(s) && isISODay(e) && e >= s ? `${inclusiveWorkdays(s, e)}d` : undefined);
+  const daysText = (s?: string, e?: string) => (s && e && isISODay(s) && isISODay(e) && e >= s ? `${inclusiveWorkdays(s, e, nonWorking)}d` : undefined);
 
   const renderCard = (pl: PhaseRow) => {
     const ph = pl.phase;
@@ -255,17 +256,15 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
                   onChange={(_, x) => grid.patch({ name: x.value })}
                 />
               </Field>
-              <Field label="Status" className="gp-plan-edit-status">
-                <Dropdown
-                  size="small"
-                  aria-label="Status"
-                  value={RECORD_STATUS_LABEL[grid.edit!.draft.status] ?? ""}
-                  selectedOptions={[String(grid.edit!.draft.status)]}
-                  onOptionSelect={(_, x) => x.optionValue && grid.patch({ status: Number(x.optionValue) })}
-                >
-                  {Object.entries(RECORD_STATUS_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
-                </Dropdown>
-              </Field>
+              {ph.type === PhaseType.Deinstall && !g && (
+                <Field label="Status" className="gp-plan-edit-status">
+                  <Checkbox
+                    checked={grid.edit!.draft.status === RecordStatus.Complete}
+                    label="Mark complete"
+                    onChange={(_, x) => grid.patch({ status: x.checked ? RecordStatus.Complete : RecordStatus.NotStarted })}
+                  />
+                </Field>
+              )}
               <Field label="Start">
                 <Input
                   size="small"
@@ -450,101 +449,3 @@ function PhaseList({ ctx, programme, admin, run, collapsed, onToggleExpand, onEd
 
 /** New gates use the approver the project's other gates use. */
 const PHASE_FORUM = (p: Programme) => p.phases.find((x) => x.gate?.forum)?.gate?.forum;
-
-
-
-/** A phase's milestones: admins add, rename, re-date and remove them; the project's team ticks them off and assigns them. */
-export function Milestones({ ctx, phase, gate, list, admin, run }: {
-  ctx: Ctx; phase: Phase; gate?: Gate; list: Milestone[]; admin: boolean; run: Run;
-}) {
-  const [draft, setDraft] = useState({ name: "", date: "" });
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; name: string; date: string }>();
-  const [removing, setRemoving] = useState<Milestone>();
-  const canTick = ctx.can("member", phase.projectId);
-  const team = assignableNames(ctx.data, phase.projectId);
-  if (!list.length && !admin) return null;
-  const add = () => {
-    const out = saveMilestone(undefined, phase, gate, { name: draft.name, date: draft.date || undefined }, tempId);
-    run("Milestone added", out);
-    if (out.ok) setDraft({ name: "", date: "" }); // the fields stay open for the next one
-  };
-  const save = () => {
-    const m = list.find((x) => x.id === editing?.id);
-    if (!m || !editing) { setEditing(undefined); return; }
-    const out = saveMilestone(m, phase, gate, { name: editing.name, date: editing.date || undefined }, tempId);
-    run("Milestone saved", out);
-    if (out.ok) setEditing(undefined); // a refused save keeps what was typed
-  };
-  return (
-    <div className="gp-plan-ms">
-      <ul>
-        {list.map((m) => editing?.id === m.id ? (
-          <li key={m.id}>
-            <MilestoneFields title="Edit milestone" value={editing} saveLabel="Save" onChange={(v) => setEditing({ ...editing, ...v })} onSave={save} onCancel={() => setEditing(undefined)} />
-          </li>
-        ) : (
-          <li key={m.id} className={isMilestoneDone(m) ? "is-done" : undefined}>
-            {canTick ? (
-              <Checkbox className="gp-ms-check" checked={isMilestoneDone(m)} label={m.name}
-                onChange={(_, d) => run(`${m.name}: ${d.checked ? "done" : "reopened"}`, setMilestoneDone(m, !!d.checked), "member")} />
-            ) : (
-              // Read-only: plain text with a status glyph, not a greyed-out checkbox.
-              <span className="gp-ms-check gp-ms-ro">
-                {isMilestoneDone(m) ? <CheckmarkCircle16Filled className="gp-ms-ro-done" aria-label="Done" /> : <Circle16Regular aria-label="Not done" />}
-                {m.name}
-              </span>
-            )}
-            <AssignMenu value={m.assignee} team={team} canAssign={canTick} what={m.name}
-              onAssign={(who) => run(who ? `${m.name} assigned to ${who}` : `${m.name} unassigned`, assignMilestone(m, team, who), "member")} />
-            {(() => {
-              const late = !isMilestoneDone(m) && !!m.date && m.date < ctx.today;
-              return <span className={"gp-muted gp-small gp-ms-date" + (late ? " is-late" : "")}>{m.date ? fmtDay(m.date, true) : "No date"}{late && " · late"}</span>;
-            })()}
-            {admin && (
-              <Menu positioning="below-end">
-                <MenuTrigger disableButtonEnhancement>
-                  <Button size="small" appearance="subtle" className="gp-more" icon={<MoreHorizontal16Regular />} aria-label={`More actions for ${m.name}`} />
-                </MenuTrigger>
-                <MenuPopover><MenuList>
-                  <MenuItem icon={<Edit16Regular />} onClick={() => setEditing({ id: m.id, name: m.name, date: m.date ?? "" })}>Edit</MenuItem>
-                  <MenuItem icon={<Delete16Regular />} onClick={() => setRemoving(m)}>Remove</MenuItem>
-                </MenuList></MenuPopover>
-              </Menu>
-            )}
-          </li>
-        ))}
-      </ul>
-      {/* A finished phase takes no new milestones. */}
-      {admin && phase.status !== RecordStatus.Complete && (adding ? (
-        <MilestoneFields title="New milestone" value={draft} saveLabel="Add" onChange={(v) => setDraft({ ...draft, ...v })} onSave={add} onCancel={() => setAdding(false)} />
-      ) : (
-        <Button size="small" appearance="subtle" className="gp-add-inline" icon={<Add16Regular />} onClick={() => setAdding(true)}>Milestone</Button>
-      ))}
-      {/* A removal asks first too, like every other delete: it can't be undone. */}
-      {removing && (
-        <ConfirmDialog title={`Remove ${removing.name}?`} action="Remove milestone" body="Can't be undone."
-          onCancel={() => setRemoving(undefined)}
-          onConfirm={() => { const m = removing; setRemoving(undefined); run("Milestone removed", removeMilestone(m)); }} />
-      )}
-    </div>
-  );
-}
-
-
-/** A milestone's name and date, labelled, with Save (or Add) and Cancel. Enter saves; Escape closes just this. */
-function MilestoneFields({ title, value, saveLabel, onChange, onSave, onCancel }: {
-  title: string; value: { name: string; date: string }; saveLabel: string;
-  onChange(v: Partial<{ name: string; date: string }>): void; onSave(): void; onCancel(): void;
-}) {
-  return (
-    <form className="gp-ms-form" aria-label={title} onSubmit={(e) => { e.preventDefault(); if (value.name.trim()) onSave(); }} onKeyDown={escapeCloses(onCancel)}>
-      <Field label="Milestone" className="gp-ms-name"><Input value={value.name} autoFocus onChange={(_, d) => onChange({ name: d.value })} /></Field>
-      <Field label="Date" className="gp-ms-when"><Input type="date" value={value.date} onChange={(_, d) => onChange({ date: d.value })} /></Field>
-      <span className="gp-inline-btns">
-        <Button type="submit" appearance="primary" disabled={!value.name.trim()}>{saveLabel}</Button>
-        <Button onClick={onCancel}>Cancel</Button>
-      </span>
-    </form>
-  );
-}

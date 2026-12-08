@@ -43,10 +43,12 @@ Three focused 16:9 pages over the `muse_` tables — strictly rollups the single
 1. **1. Spending** — 4 KPIs (`Approved Budget`, `Committed`, `Pending Approval`, `Remaining Budget`),
    a **Project × Cost Category** matrix switchable via `_SpendMetric` (`Committed` / `Actual Spent` /
    `Pending Approval`), **Committed Spend by Vendor**, and **Portfolio Spend by Cost Category**.
+   - **Planned vs. Committed by Cost Category:** `muse_project[muse_budgetallocations]` can be expanded read-only in Power Query via `Json.Document` into a `ProjectCategoryBudget` table (`ProjectId`, `BudgetLine`, `PlannedAmount`, plus `Contingency`) to compare planned allocations against committed spend.
 2. **2. Gates** — 4 KPIs (`Gates Passed`, `Overdue Gates`, `Gates In Review`, `Conditional Go Gates`),
    a **Portfolio Gate Progression (Project × Gate 1–4)** matrix with conditional status fills and
    Say-It-Twice glyphs (`✓`, `◔`, `!`, `○`), **Gate Funnel by Stage**, and **Decisions Needed Now**
    (Overdue & Next 30 Days with `Opening Display`).
 3. **3. Log Rollup** — 4 KPIs (`Open RAID Items`, `High Priority RAID`, `Overdue RAID Items`,
    `Open Escalations`), **Open RAID Rollup by Project (Priority)**, **Open Load by Owner (Priority)**,
-   and an **Escalation Rollup** table filtered strictly to High-priority and Overdue items.
+   and an **Escalation Rollup** table filtered strictly to High-priority and Overdue items, with
+   `muse_raiditem[muse_waitingonexternal]` exposed as a Yes/No column and slicer.

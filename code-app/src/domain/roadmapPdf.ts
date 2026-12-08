@@ -621,10 +621,9 @@ function drawOpeningDiamond(page: PDFPage, cx: number, cy: number, hollow = fals
 }
 
 function drawKeyDateColors(type: number | undefined): { band: RGB; head: RGB } {
-  const k = keyDateKind(type);
-  if (k === KeyDateType.Holiday) return { band: C.kdHoliday, head: C.kdHolidayHead };
-  if (k === KeyDateType.SpecialEvent) return { band: C.kdEvent, head: C.kdEventHead };
-  return { band: C.kdOther, head: C.kdOtherHead };
+  return keyDateKind(type) === KeyDateType.Holiday
+    ? { band: C.kdHoliday, head: C.kdHolidayHead }
+    : { band: C.kdEvent, head: C.kdEventHead };
 }
 
 /** Render a RoadmapPdfPlan into a Tabloid Landscape vector PDF. */

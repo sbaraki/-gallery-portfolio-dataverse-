@@ -2922,6 +2922,88 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   }
 }
 
+.gp-req-cat.is-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gp-brand);
+  background: var(--gp-brand-tint, #eff6fc);
+}
+
+.gp-cat-budget {
+  margin: 8px 0 12px;
+  border-top: 1px solid var(--gp-line);
+  border-bottom: 1px solid var(--gp-line);
+  padding: 6px 0;
+}
+.gp-cat-budget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gp-cat-budget-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--gp-text);
+  cursor: pointer;
+}
+.gp-cat-budget-wrap {
+  margin-top: 6px;
+  overflow-x: auto;
+}
+.gp-cat-budget-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.gp-cat-budget-table th,
+.gp-cat-budget-table td {
+  padding: 5px 6px;
+  border-top: 1px solid var(--gp-line);
+  text-align: right;
+  white-space: nowrap;
+}
+.gp-cat-budget-table th:first-child,
+.gp-cat-budget-table td:first-child {
+  text-align: left;
+}
+.gp-cat-budget-table tbody tr {
+  cursor: pointer;
+}
+.gp-cat-budget-table tbody tr:hover {
+  background: var(--gp-canvas);
+}
+.gp-cat-budget-table tbody tr.is-active {
+  background: var(--gp-brand-tint, #eff6fc);
+}
+.gp-cat-budget-table tfoot td {
+  font-weight: 600;
+  border-top: 1px solid var(--gp-line);
+}
+.gp-alloc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.gp-alloc-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--gp-line);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 
 
 

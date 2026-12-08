@@ -18,64 +18,18 @@
  *   template, domain/templates.ts), and none when they gave none.
  */
 import { CriterionStatus, ExpenseStatus, GateStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RecordStatus, isStartedStatus } from "./choices.ts";
-import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween } from "./dates.ts";
+import { addMonths, addWorkdays, fmtDay, isISODay, isWorkday, maxDay, nextWorkday, rollForward, workdaysBetween, type NonWorkingDays } from "./dates.ts";
 import { boundaryOf, byPhaseOrder, gateName, type Changes, type NewRecord, type Outcome, type Patch, type Removal } from "./stageGate.ts";
-import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Milestone, Phase, Portfolio, Project } from "./types.ts";
+import type { Gallery, Gate, GateCriterion, ISODay, KeyDate, Location, Phase, Portfolio, Project } from "./types.ts";
 import { checkCode, cleanCode } from "./project.ts";
-import { checkRemovals, requirementRecords, type RequirementSpec } from "./requirements.ts";
-
-/* ------------------------------------------------------------- milestones */
-
-/** A milestone sits inside its phase: on or after the start, on or before the gate (or the end, ungated). */
-function milestoneDay(phase: Phase, gate: Gate | undefined, date: ISODay | undefined): string | undefined {
-  if (!date || !isISODay(date)) return "Pick a date.";
-  const last = gate?.due ?? phase.end;
-  if (phase.start && date < phase.start) return `Pick a day on or after ${fmtDay(phase.start)}.`;
-  if (last && date > last) return `Pick a day on or before ${fmtDay(last)}.`;
-  return undefined;
-}
-
-export function saveMilestone(m: Milestone | undefined, phase: Phase, gate: Gate | undefined, input: { name: string; date?: ISODay }, newId: NewId): Outcome {
-  const name = input.name.trim();
-  if (!name) return no("Give it a name.");
-  const bad = milestoneDay(phase, gate, input.date);
-  if (bad) return no(bad);
-  if (!m) return ok([], [{ collection: "milestones", record: { id: newId("ms"), name, phaseId: phase.id, date: input.date, status: RecordStatus.NotStarted } }], [`${name} added.`]);
-  const set: Partial<Milestone> = {};
-  const prev: Partial<Milestone> = {};
-  if (name !== m.name) { set.name = name; prev.name = m.name; }
-  if (input.date !== m.date) { set.date = input.date; prev.date = m.date; }
-  if (!Object.keys(set).length) return ok([], [], []);
-  return ok([{ collection: "milestones", id: m.id, set, prev }], [], [`${name} saved.`]);
-}
-
-export const isMilestoneDone = (m: Pick<Milestone, "status">): boolean => m.status === RecordStatus.Complete;
-
-export function setMilestoneDone(m: Milestone, done: boolean): Outcome {
-  const status = done ? RecordStatus.Complete : RecordStatus.NotStarted;
-  if (m.status === status) return ok([], [], []);
-  return ok([{ collection: "milestones", id: m.id, set: { status }, prev: { status: m.status } }], [], [`${m.name} ${done ? "done" : "reopened"}.`]);
-}
-
-export function removeMilestone(m: Milestone): Outcome {
-  return ok([], [], [`${m.name} removed.`], [{ collection: "milestones", id: m.id }]);
-}
+import { requirementRecords, type RequirementSpec } from "./requirements.ts";
 
 /* ------------------------------------------------------------ assignments */
 
-/** Who requirements and milestones can be assigned to: the project's team, by display name, A–Z. */
+/** Who requirements can be assigned to: the project's team, by display name, A–Z. */
 export function assignableNames(data: Pick<Portfolio, "projectMembers">, projectId: string): string[] {
   const names = new Set(data.projectMembers.filter((m) => m.projectId === projectId && m.name.trim()).map((m) => m.name.trim()));
   return [...names].sort((a, b) => a.localeCompare(b));
-}
-
-/** Assign a milestone to someone on the project's team, or clear it (empty name). */
-export function assignMilestone(m: Milestone, team: string[], name: string | undefined): Outcome {
-  const who = name?.trim() || undefined;
-  if (who && !team.includes(who)) return no(`${who} isn't on this project's team. Add them on the Team tab first.`);
-  if (who === (m.assignee || undefined)) return ok([], [], []);
-  return ok([{ collection: "milestones", id: m.id, set: { assignee: who }, prev: { assignee: m.assignee } }], [],
-    [who ? `${m.name} assigned to ${who}.` : `${m.name} unassigned.`]);
 }
 
 /** Assign a gate requirement to someone on the project's team, or clear it. Frozen once the gate is decided. */
@@ -139,11 +93,11 @@ export const DURATION_PRESETS: (Duration & { label: string })[] = [
 
 /** A phase's last day for a duration, from its first: weeks are working weeks (5 workdays each, like DEFAULT_WORKDAYS);
  *  months are calendar months (addMonths), rolled back onto a working day so the gate never sits on a weekend. */
-export function durationEnd(start: ISODay, d: Duration): ISODay {
-  if (d.weeks && d.weeks > 0) return addWorkdays(start, Math.round(d.weeks) * 5 - 1);
+export function durationEnd(start: ISODay, d: Duration, nonWorking?: NonWorkingDays): ISODay {
+  if (d.weeks && d.weeks > 0) return addWorkdays(start, Math.round(d.weeks) * 5 - 1, nonWorking);
   const months = Math.round(d.months ?? 0);
   if (months <= 0) return start;
-  return maxDay(start, rollBack(addMonths(start, months)));
+  return maxDay(start, rollBack(addMonths(start, months), nonWorking));
 }
 
 /** The gate (or end) of the last phase at or before this type that has dates: where a new phase of the type may start after. */
@@ -161,9 +115,9 @@ function prevPhaseEnd(project: Project, data: Pick<Portfolio, "phases" | "gates"
 
 /** The first working day a new phase of this type can start on when no day is picked: after the previous phase's
  *  gate (or end), else the next working day. */
-export function nextPhaseStart(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, today: ISODay): ISODay {
+export function nextPhaseStart(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, today: ISODay, nonWorking?: NonWorkingDays): ISODay {
   const prevEnd = prevPhaseEnd(project, data, type);
-  return prevEnd ? nextWorkday(prevEnd) : nextWorkday(today);
+  return prevEnd ? nextWorkday(prevEnd, nonWorking) : nextWorkday(today, nonWorking);
 }
 
 /* ------------------------------------------------------------ plan drafts */
@@ -184,6 +138,7 @@ export interface DraftInput {
   opening?: ISODay;
   closing?: ISODay;
   today: ISODay;
+  nonWorking?: NonWorkingDays;
 }
 
 /**
@@ -201,12 +156,13 @@ export function draftPlan(input: DraftInput): PlanRow[] {
   const len = (i: number) => Math.max(1, Math.round(list[i].days ?? DEFAULT_WORKDAYS[list[i].type] ?? 20));
   const pre = list.map((_, i) => i).filter((i) => isPreRun(list[i].type));
 
+  const nw = input.nonWorking;
   if (pre.length) {
-    const lastEnd = input.opening ? addWorkdays(input.opening, -(OPENING_FLOAT + 1)) : undefined;
-    const start = input.start ? rollForward(input.start) : undefined;
-    if (lastEnd && start && start <= lastEnd && workdaysBetween(start, lastEnd) + 1 >= pre.length) {
+    const lastEnd = input.opening ? addWorkdays(input.opening, -(OPENING_FLOAT + 1), nw) : undefined;
+    const start = input.start ? rollForward(input.start, nw) : undefined;
+    if (lastEnd && start && start <= lastEnd && workdaysBetween(start, lastEnd, nw) + 1 >= pre.length) {
       // Fit: share the working days available in proportion to the default durations.
-      const available = workdaysBetween(start, lastEnd) + 1;
+      const available = workdaysBetween(start, lastEnd, nw) + 1;
       const total = pre.reduce((s, i) => s + len(i), 0);
       let cursor = start;
       let used = 0;
@@ -215,41 +171,49 @@ export function draftPlan(input: DraftInput): PlanRow[] {
         const maxForThis = available - used - remaining;
         const days = k === pre.length - 1 ? available - used : Math.min(maxForThis, Math.max(1, Math.round((len(i) / total) * available)));
         used += days;
-        const end = addWorkdays(cursor, days - 1);
+        const end = addWorkdays(cursor, days - 1, nw);
         rows[i] = { ...rows[i], start: cursor, end };
-        cursor = nextWorkday(end);
+        cursor = nextWorkday(end, nw);
       });
     } else if (lastEnd) {
-      let end = rollBack(lastEnd);
+      let end = rollBack(lastEnd, nw);
       for (const i of [...pre].reverse()) {
-        const s = addWorkdays(end, -(len(i) - 1));
+        const s = addWorkdays(end, -(len(i) - 1), nw);
         rows[i] = { ...rows[i], start: s, end };
-        end = addWorkdays(s, -1);
+        end = addWorkdays(s, -1, nw);
       }
     } else {
-      let cursor = start ?? nextWorkday(input.today);
+      let cursor = start ?? nextWorkday(input.today, nw);
       for (const i of pre) {
-        const end = addWorkdays(cursor, len(i) - 1);
+        const end = addWorkdays(cursor, len(i) - 1, nw);
         rows[i] = { ...rows[i], start: cursor, end };
-        cursor = nextWorkday(end);
+        cursor = nextWorkday(end, nw);
       }
     }
   }
   if (input.closing) {
-    let cursor = nextWorkday(input.closing);
+    let cursor = nextWorkday(input.closing, nw);
     list.forEach((p, i) => {
       if (isPreRun(p.type)) return;
-      const end = addWorkdays(cursor, len(i) - 1);
+      const end = addWorkdays(cursor, len(i) - 1, nw);
       rows[i] = { ...rows[i], start: cursor, end };
-      cursor = nextWorkday(end);
+      cursor = nextWorkday(end, nw);
     });
   }
   return rows;
 }
 
-function rollBack(d: ISODay): ISODay {
+function rollBack(d: ISODay, nonWorking?: NonWorkingDays): ISODay {
   let x = d;
-  while (!isWorkday(x)) x = addWorkdays(x, -1);
+  let skipped = 0;
+  while (!isWorkday(x, nonWorking)) {
+    if (++skipped > 400) {
+      let fb = d;
+      while (!isWorkday(fb)) fb = addWorkdays(fb, -1);
+      return fb;
+    }
+    x = addWorkdays(x, -1);
+  }
   return x;
 }
 
@@ -486,16 +450,13 @@ export function removeProject(project: Project, data: Portfolio, force = false):
   const expIds = new Set(expenses.map((e) => e.id));
   const reqs = data.gateCriteria.filter((c) => gateIds.has(c.gateId));
   const removes: Removal[] = [
-    ...checkRemovals(new Set(reqs.map((c) => c.id)), data.acceptanceCriteria ?? []),
     ...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })),
     ...data.gateDecisions.filter((d) => gateIds.has(d.gateId)).map((d) => ({ collection: "gateDecisions" as const, id: d.id })),
     ...gates.map((g) => ({ collection: "gates" as const, id: g.id })),
-    ...data.milestones.filter((m) => data.phases.some((p) => p.id === m.phaseId && p.projectId === project.id)).map((m) => ({ collection: "milestones" as const, id: m.id })),
     ...data.phases.filter((p) => p.projectId === project.id).map((p) => ({ collection: "phases" as const, id: p.id })),
     ...data.expenseLines.filter((l) => expIds.has(l.expenseId)).map((l) => ({ collection: "expenseLines" as const, id: l.id })),
     ...expenses.map((e) => ({ collection: "expenses" as const, id: e.id })),
     ...data.raidItems.filter((r) => r.projectId === project.id).map((r) => ({ collection: "raidItems" as const, id: r.id })),
-    ...(data.comments ?? []).filter((c) => c.projectId === project.id).map((c) => ({ collection: "comments" as const, id: c.id })),
     ...data.projectMembers.filter((m) => m.projectId === project.id).map((m) => ({ collection: "projectMembers" as const, id: m.id })),
     { collection: "projects", id: project.id }
   ];
@@ -620,16 +581,18 @@ export function addPhase(project: Project, data: Pick<Portfolio, "phases" | "gat
  * phase's gate, so a quick click always lands somewhere the rules allow; a drawn range is taken as drawn and
  * addPhase refuses it with a reason if it overlaps a neighbour.
  */
-export function placePhase(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, start: ISODay, end?: ISODay, newId: NewId = (p) => p): Outcome {
+export function placePhase(project: Project, data: Pick<Portfolio, "phases" | "gates">, type: number, start: ISODay, end?: ISODay, newId: NewId = (p) => p, nonWorking?: NonWorkingDays): Outcome {
   if (!isISODay(start) || (end !== undefined && !isISODay(end))) return no("Pick a valid date.");
   if (end !== undefined) {
     const [a, b] = start <= end ? [start, end] : [end, start];
-    return addPhase(project, data, { type, start: rollForward(a), end: rollBack(b) < rollForward(a) ? rollForward(a) : rollBack(b) }, newId);
+    const rs = rollForward(a, nonWorking);
+    const re = rollBack(b, nonWorking);
+    return addPhase(project, data, { type, start: rs, end: re < rs ? rs : re }, newId);
   }
   const prevEnd = prevPhaseEnd(project, data, type);
-  let s = rollForward(start);
-  if (prevEnd && s <= prevEnd) s = nextWorkday(prevEnd);
-  return addPhase(project, data, { type, start: s, end: addWorkdays(s, (DEFAULT_WORKDAYS[type] ?? 20) - 1) }, newId);
+  let s = rollForward(start, nonWorking);
+  if (prevEnd && s <= prevEnd) s = nextWorkday(prevEnd, nonWorking);
+  return addPhase(project, data, { type, start: s, end: addWorkdays(s, (DEFAULT_WORKDAYS[type] ?? 20) - 1, nonWorking) }, newId);
 }
 
 /**
@@ -637,10 +600,10 @@ export function placePhase(project: Project, data: Pick<Portfolio, "phases" | "g
  *  end is the duration from there (durationEnd). A duration that doesn't fit between the neighbours is refused by
  *  addPhase with its reason, like a hand-drawn range.
  */
-export function addPhaseByDuration(project: Project, data: Pick<Portfolio, "phases" | "gates">, input: PhaseInput & { duration: Duration; today: ISODay }, newId: NewId): Outcome {
-  const { duration, today, ...rest } = input;
-  const start = rest.start ?? nextPhaseStart(project, data, rest.type, today);
-  return addPhase(project, data, { ...rest, start, end: durationEnd(start, duration) }, newId);
+export function addPhaseByDuration(project: Project, data: Pick<Portfolio, "phases" | "gates">, input: PhaseInput & { duration: Duration; today: ISODay; nonWorking?: NonWorkingDays }, newId: NewId): Outcome {
+  const { duration, today, nonWorking, ...rest } = input;
+  const start = rest.start ?? nextPhaseStart(project, data, rest.type, today, nonWorking);
+  return addPhase(project, data, { ...rest, start, end: durationEnd(start, duration, nonWorking) }, newId);
 }
 
 /** Rename a phase. Dates move through the reschedule rule, status through setPhaseStatus. */
@@ -652,7 +615,7 @@ export function renamePhase(phase: Phase, name: string): Outcome {
 }
 
 /** Remove a phase (with its gate and criteria) that has no history: nothing started, nothing decided. */
-export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions"> & Partial<Pick<Portfolio, "milestones" | "acceptanceCriteria">>): Outcome {
+export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateCriteria" | "gateDecisions">): Outcome {
   if (isStartedStatus(phase.status)) return no(`${phase.name} has started.`);
   const gate = data.gates.find((g) => g.phaseId === phase.id && g.projectId === phase.projectId);
   if (gate && (gate.status === GateStatus.Passed || gate.status === GateStatus.Failed || data.gateDecisions.some((d) => d.gateId === gate.id))) {
@@ -661,11 +624,9 @@ export function removePhase(phase: Phase, data: Pick<Portfolio, "gates" | "gateC
   const removes: Removal[] = [];
   if (gate) {
     const reqs = data.gateCriteria.filter((c) => c.gateId === gate.id);
-    removes.push(...checkRemovals(new Set(reqs.map((c) => c.id)), data.acceptanceCriteria ?? []));
     removes.push(...reqs.map((c) => ({ collection: "gateCriteria" as const, id: c.id })));
     removes.push({ collection: "gates", id: gate.id });
   }
-  removes.push(...(data.milestones ?? []).filter((m) => m.phaseId === phase.id).map((m) => ({ collection: "milestones" as const, id: m.id })));
   removes.push({ collection: "phases", id: phase.id });
   return ok([], [], [`${phase.name} removed${gate ? ` with ${gateName(gate)}` : ""}.`], removes);
 }
@@ -762,10 +723,10 @@ export function renameCriterion(gate: Gate, c: GateCriterion, existing: GateCrit
   return ok([{ collection: "gateCriteria", id: c.id, set: { name: n }, prev: { name: c.name } }], [], ["Requirement saved."]);
 }
 
-/** Remove a requirement, with its acceptance criteria (children first). */
-export function removeCriterion(gate: Gate, c: GateCriterion, checks: Pick<Portfolio, "acceptanceCriteria">["acceptanceCriteria"] = []): Outcome {
+/** Remove a requirement. */
+export function removeCriterion(gate: Gate, c: GateCriterion): Outcome {
   if (decided(gate)) return no(frozen(gate));
-  return ok([], [], [`Requirement removed from ${gateName(gate)}.`], [...checkRemovals(new Set([c.id]), checks), { collection: "gateCriteria", id: c.id }]);
+  return ok([], [], [`Requirement removed from ${gateName(gate)}.`], [{ collection: "gateCriteria", id: c.id }]);
 }
 
 /** Move a criterion up or down the list (swaps sequence with its neighbour). */

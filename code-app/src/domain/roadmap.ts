@@ -1,7 +1,7 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RECORD_STATUS_LABEL, RecordStatus } from "./choices.ts";
 import { myProjectIds, type Me } from "./access.ts";
-import { addDays, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
+import { addDays, buildNonWorkingSet, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
 import { indexPortfolio, openingGap, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
@@ -360,10 +360,11 @@ export function filterPortfolio(data: Portfolio, f: RoadmapFilter, opts?: { me?:
   }
   if (f.attention && opts?.today) {
     const ix = indexPortfolio(data);
+    const nw = buildNonWorkingSet(data.keyDates);
     const sums = summarizeProjects(data, opts.today);
     keep = new Set([...keep].filter((id) => {
       const p = data.projects.find((x) => x.id === id);
-      return !!p && needsAttention(planProject(p, ix, opts.today!), sums.get(id));
+      return !!p && needsAttention(planProject(p, ix, opts.today!, nw), sums.get(id));
     }));
   }
   const projects = data.projects.filter((p) => keep.has(p.id));
@@ -439,8 +440,9 @@ export function summarizeProjects(data: Portfolio, today: ISODay = ""): Map<stri
  */
 export function buildModel(data: Portfolio, opts: { today: ISODay; zoom: Zoom; collapsed: Set<string>; expanded: Set<string>; filter?: RoadmapFilter; sort?: SortOrder; minWidth?: number; me?: Me }): Model {
   const ix = indexPortfolio(data);
+  const nw = buildNonWorkingSet(data.keyDates);
   // A programme per project: the project — almost always an exhibition — carries the phases and gates.
-  const programmes = data.projects.map((p) => planProject(p, ix, opts.today));
+  const programmes = data.projects.map((p) => planProject(p, ix, opts.today, nw));
   const byProject = new Map(programmes.map((p) => [p.project.id, p]));
   const summaries = summarizeProjects(data, opts.today);
   const f = opts.filter ?? {};

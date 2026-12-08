@@ -4,14 +4,14 @@
 import { Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, CheckmarkCircle16Filled,
-  Circle16Regular, Delete16Regular, DismissCircle16Filled, Document16Regular,
+  Circle16Regular, Clock12Regular, Delete16Regular, DismissCircle16Filled, Document16Regular,
   Edit16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
 import { useState, type ReactNode } from "react";
 import { CRITERION_LABEL, CriterionStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import {
-  isSettled, markRequirement, reopenRequirement, requirementActions, setRequirementLink, statusOf, waiveRequirement, type Actor
+  isSettled, markRequirement, markRequirementIncomplete, reopenRequirement, requirementActions, setRequirementExternal, setRequirementLink, statusOf, waiveRequirement, type Actor
 } from "../domain/requirements.ts";
 import { addCriterion, assignableNames, assignCriterion, moveCriterion, removeCriterion, updateCriterionDetails } from "../domain/setup.ts";
 import { gateName, type Outcome } from "../domain/stageGate.ts";
@@ -120,15 +120,16 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
 }) {
   const status = statusOf(r);
   const settled = isSettled(r);
-  const act = requirementActions(gate, r, [], { admin, member: ctx.can("member", gate.projectId) });
+  const act = requirementActions(gate, r, { admin, member: ctx.can("member", gate.projectId) });
   const [editing, setEditing] = useState(false);
   const [waiving, setWaiving] = useState(false);
+  const [markingIncomplete, setMarkingIncomplete] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
 
   const done = (label: string, out: Outcome) => {
     run(label, out);
-    if (out.ok) { setEditing(false); setWaiving(false); }
+    if (out.ok) { setEditing(false); setWaiving(false); setMarkingIncomplete(false); }
   };
 
   const note = status === CriterionStatus.NotMet || status === CriterionStatus.Waived
@@ -170,7 +171,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
             className="gp-req-check"
             checked={status === CriterionStatus.Met}
             aria-label={status === CriterionStatus.Met ? `Mark ${r.name} incomplete` : `Mark ${r.name} complete`}
-            onChange={(_, d) => run(d.checked ? `${r.name} complete` : `${r.name} reopened`, markRequirement(gate, r, [], !!d.checked, who))}
+            onChange={(_, d) => run(d.checked ? `${r.name} complete` : `${r.name} reopened`, markRequirement(gate, r, !!d.checked, who))}
           />
         ) : (
           <span className={"gp-req-glyph is-" + reqClass(status)} role="img" aria-label={CRITERION_LABEL[status]} title={CRITERION_LABEL[status]}>
@@ -187,9 +188,18 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
               {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
               {r.name}
             </span>
-            {!editable && act.waive && (
+            {!editable && (act.mark || act.waive || act.reopen) && (
               <MoreMenu what={r.name}>
-                <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>
+                {act.mark && status !== CriterionStatus.NotMet && (
+                  <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Mark incomplete</MenuItem>
+                )}
+                {act.mark && (
+                  <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
+                    {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
+                  </MenuItem>
+                )}
+                {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
+                {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
               </MoreMenu>
             )}
             {editable && (
@@ -197,8 +207,16 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 <MenuItem icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</MenuItem>
                 {reorder && !first && <MenuItem icon={<ArrowUp16Regular />} onClick={() => run(`${r.name} moved up`, moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
                 {reorder && !last && <MenuItem icon={<ArrowDown16Regular />} onClick={() => run(`${r.name} moved down`, moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
+                {act.mark && status !== CriterionStatus.NotMet && (
+                  <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Mark incomplete</MenuItem>
+                )}
+                {act.mark && (
+                  <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
+                    {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
+                  </MenuItem>
+                )}
                 {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
-                {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, []))}>Reopen</MenuItem>}
+                {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
                 <MenuDivider />
                 <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
               </MoreMenu>
@@ -213,11 +231,24 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 return out.ok ? undefined : false;
               }}
               onCancel={() => setWaiving(false)} />
+          ) : markingIncomplete ? (
+            <InlineText initial={r.evidence ?? ""} label="Review note (optional)" showLabel saveLabel="Mark incomplete"
+              onSave={(text) => {
+                const out = markRequirementIncomplete(gate, r, text, who);
+                done(`${r.name} marked incomplete`, out);
+                return out.ok ? undefined : false;
+              }}
+              onCancel={() => setMarkingIncomplete(false)} />
           ) : (
             <div className="gp-req-meta">
               {r.due && (
                 <span className={"gp-req-due" + (late ? " is-late" : "")}>
                   {fmtDay(r.due, true)}{late && " · late"}
+                </span>
+              )}
+              {r.waitingOnExternal && (
+                <span className="gp-req-cat is-ext" aria-label="Waiting on external">
+                  <Clock12Regular aria-hidden="true" /> External
                 </span>
               )}
               {r.category && <span className="gp-req-cat">{r.category}</span>}
@@ -234,7 +265,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
         <ConfirmDialog title={`Remove "${r.name}"?`} action="Remove"
           body="Removes this item from the phase checklist. Can't be undone."
           onCancel={() => setConfirmingRemove(false)}
-          onConfirm={() => { setConfirmingRemove(false); run(`${r.name} removed`, removeCriterion(gate, r, ctx.data.acceptanceCriteria)); }} />
+          onConfirm={() => { setConfirmingRemove(false); run(`${r.name} removed`, removeCriterion(gate, r)); }} />
       )}
     </li>
   );

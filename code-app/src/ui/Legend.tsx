@@ -26,9 +26,8 @@ export function LegendContent() {
         [<GateMark state="overdue" size={14} />, "Overdue or on hold"]
       ]} />
       <LegendGroup label="Key dates" items={[
-        [<i className="gp-key-kd is-holiday" />, "Holiday"],
-        [<i className="gp-key-kd is-event" />, "Event"],
-        [<i className="gp-key-kd is-other" />, "Other date"]
+        [<i className="gp-key-kd is-holiday" />, "Non-working day"],
+        [<i className="gp-key-kd is-event" />, "Key date"]
       ]} />
       <p className="gp-legend-note">Phases stay locked until the previous gate passes. Slips push later phases forward; opening day stays fixed unless changed.</p>
     </div>

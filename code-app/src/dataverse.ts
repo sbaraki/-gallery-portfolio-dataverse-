@@ -38,7 +38,7 @@ type Opts = { timeoutMs?: number; sleep?: (ms: number) => Promise<void> };
  *  the optional fields an older schema may lack, and the app field fed by createdon. */
 export interface TableSpec {
   entity: string; set: string; order: string[]; unnamed: string;
-  fields: Record<string, [string, "text" | "int" | "num" | "date" | "datetime" | "role"]>;
+  fields: Record<string, [string, "text" | "int" | "num" | "date" | "datetime" | "role" | "bool"]>;
   lookups?: Record<string, [string, Collection | null, "drop" | "clear" | "keep"]>;
   optional?: string[];
   created?: string;
@@ -86,8 +86,9 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : u
 const date = (v: unknown) => (typeof v === "string" && v.length >= 10 ? v.slice(0, 10) : undefined);
 const datetime = (v: unknown) => text(v);
 const id = (v: unknown): string => (typeof v === "string" ? v.toLowerCase() : "");
+const bool = (v: unknown) => (typeof v === "boolean" ? v : undefined);
 const role = (v: unknown) => (typeof v === "number" ? PROJECT_ROLE_LABEL[v] : text(v));
-const READ: Record<"text" | "int" | "num" | "date" | "datetime" | "role", (v: unknown) => unknown> = { text, int: num, num, date, datetime, role };
+const READ: Record<"text" | "int" | "num" | "date" | "datetime" | "role" | "bool", (v: unknown) => unknown> = { text, int: num, num, date, datetime, role, bool };
 
 /**
  * Per collection: entity (logical name; the key is <entity>id), entity set, sort order, the fallback name,
@@ -105,10 +106,11 @@ export const TABLES: Record<Collection, TableSpec> = {
   projects: { entity: "muse_project", set: "muse_projects", order: ["muse_start asc", "muse_name asc"], unnamed: "(unnamed project)",
     fields: { type: ["muse_projecttype", "int"], status: ["muse_status", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"],
       progress: ["muse_progress", "int"], budget: ["muse_budgetapproved", "num"], opening: ["muse_opening", "date"], closing: ["muse_closing", "date"],
-      libraryUrl: ["muse_documentlibraryurl", "text"], code: ["muse_projectcode", "text"] },
+      libraryUrl: ["muse_documentlibraryurl", "text"], code: ["muse_projectcode", "text"],
+      budgetAllocations: ["muse_budgetallocations", "text"] },
     lookups: { galleryId: ["muse_GalleryId", "galleries", "drop"] },
-    // The SharePoint library link (backlog 2.1) and the project code: an environment whose schema predates them still loads.
-    optional: ["libraryUrl", "code"] },
+    // Additive columns: an environment whose schema predates them still loads.
+    optional: ["libraryUrl", "code", "budgetAllocations"] },
   phases: { entity: "muse_phase", set: "muse_phases", order: ["muse_sequence asc", "muse_start asc"], unnamed: "(unnamed phase)",
     fields: { type: ["muse_phasetype", "int"], sequence: ["muse_sequence", "int"], start: ["muse_start", "date"], end: ["muse_end", "date"], baselineStart: ["muse_baselinestart", "date"], baselineEnd: ["muse_baselineend", "date"], status: ["muse_status", "int"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
@@ -124,10 +126,10 @@ export const TABLES: Record<Collection, TableSpec> = {
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_criterionstatus", "int"], evidence: ["muse_evidence", "text"], assignee: ["muse_assignee", "text"],
       description: ["muse_description", "text"], documentUrl: ["muse_documenturl", "text"], submittedOn: ["muse_submittedon", "date"], submittedBy: ["muse_submittedby", "text"],
       reviewedOn: ["muse_reviewedon", "date"], reviewedBy: ["muse_reviewedby", "text"],
-      due: ["muse_duedate", "date"], category: ["muse_category", "text"] },
+      due: ["muse_duedate", "date"], category: ["muse_category", "text"], waitingOnExternal: ["muse_waitingonexternal", "bool"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] },
     // Additive columns: an environment whose schema predates them still loads.
-    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category"] },
+    optional: ["description", "documentUrl", "submittedOn", "submittedBy", "reviewedOn", "reviewedBy", "due", "category", "waitingOnExternal"] },
   /** What a requirement must include: the reviewer checks each one (domain/requirements.ts). */
   acceptanceCriteria: { entity: "muse_requirementcriterion", set: "muse_requirementcriterions", order: ["muse_sequence asc", "muse_name asc"], unnamed: "(unnamed checklist item)",
     fields: { sequence: ["muse_sequence", "int"], status: ["muse_checkstatus", "int"], note: ["muse_note", "text"], documentUrl: ["muse_documenturl", "text"] },
@@ -138,8 +140,10 @@ export const TABLES: Record<Collection, TableSpec> = {
     fields: { decision: ["muse_decision", "int"], date: ["muse_decisiondate", "date"], by: ["muse_decidedby", "text"], rationale: ["muse_rationale", "text"] },
     lookups: { gateId: ["muse_GateId", "gates", "drop"] } },
   raidItems: { entity: "muse_raiditem", set: "muse_raiditems", order: ["muse_duedate asc", "muse_name asc"], unnamed: "(untitled item)",
-    fields: { type: ["muse_raidtype", "int"], priority: ["muse_priority", "int"], status: ["muse_raidstatus", "int"], due: ["muse_duedate", "date"], details: ["muse_details", "text"], assignee: ["muse_assignee", "text"] },
-    lookups: { projectId: ["muse_ProjectId", "projects", "drop"] } },
+    fields: { type: ["muse_raidtype", "int"], priority: ["muse_priority", "int"], status: ["muse_raidstatus", "int"], due: ["muse_duedate", "date"], details: ["muse_details", "text"], assignee: ["muse_assignee", "text"],
+      waitingOnExternal: ["muse_waitingonexternal", "bool"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "drop"] },
+    optional: ["waitingOnExternal"] },
   expenses: { entity: "muse_expense", set: "muse_expenses", order: ["muse_expensedate asc", "muse_name asc"], unnamed: "(untitled expense)",
     fields: { vendor: ["muse_vendor", "text"], budgetLine: ["muse_budgetline", "int"], amount: ["muse_amount", "num"], date: ["muse_expensedate", "date"], status: ["muse_expensestatus", "int"], step: ["muse_approvalstep", "int"],
       justification: ["muse_justification", "text"], assignee: ["muse_assignee", "text"], decisionDate: ["muse_decisiondate", "date"], decisionBy: ["muse_decisionby", "text"],
@@ -183,6 +187,8 @@ export const TABLES: Record<Collection, TableSpec> = {
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
 export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments"]);
+/** Retired tables parked in schema/model.json for safe PROD upgrades: never fetched or written by the code app. */
+export const PARKED_TABLES = new Set<Collection>(["milestones", "comments", "acceptanceCriteria"]);
 
 /** Readable only by admins (schema/security.json adminProbeTable): whether this user can read it decides Admin vs Member. */
 export const ADMIN_PROBE = "templates";
@@ -388,7 +394,7 @@ export async function loadPortfolio(client: Pick<SdkClient, "retrieveMultipleRec
       return rows;
     }, () => { throw err; });
   });
-  const results = await Promise.all(keys.map((k) => read(k).catch((err) => {
+  const results = await Promise.all(keys.map((k) => (PARKED_TABLES.has(k) ? Promise.resolve([]) : read(k)).catch((err) => {
     if (!OPTIONAL_TABLES.has(k)) throw err;
     // Admin-only and not-yet-deployed tables both land here; neither stops the portfolio loading.
     if (!err.accessDenied) console.warn("[exhibitions-roadmap] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");

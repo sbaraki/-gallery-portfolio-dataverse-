@@ -1,6 +1,6 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
-  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
+  Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
   Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
 import { ArrowDownload16Regular, Copy16Regular, Send16Regular } from "@fluentui/react-icons";
@@ -65,6 +65,7 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
   const [due, setDue] = useState(item?.due ?? "");
   const [details, setDetails] = useState(item?.details ?? "");
   const [assignee, setAssignee] = useState(item?.assignee ?? me ?? "");
+  const [waitingOnExternal, setWaitingOnExternal] = useState(!!item?.waitingOnExternal);
   const [tried, setTried] = useState(false);
   // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.
   const [saving, setSaving] = useState(false);
@@ -72,9 +73,10 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (item?.name ?? "") || type !== (item?.type ?? RaidType.Risk) || priority !== (item?.priority ?? Priority.Medium)
     || status !== (item?.status ?? RaidStatus.Open) || due !== (item?.due ?? "") || details !== (item?.details ?? "") || assignee !== (item?.assignee ?? me ?? "")
+    || waitingOnExternal !== !!item?.waitingOnExternal
     || (!item && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
-  const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee }, () => tempId("raid")),
-    [item, targetProjectId, name, type, priority, status, due, details, assignee]);
+  const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee, waitingOnExternal }, () => tempId("raid")),
+    [item, targetProjectId, name, type, priority, status, due, details, assignee, waitingOnExternal]);
   const closing = status === RaidStatus.Closed;
   const pickedProjectName = projects?.find((p) => p.id === pickedProjectId)?.name ?? "";
   return (
@@ -111,6 +113,7 @@ export function RaidForm({ item, projectId, projectName, projects, users, me, on
       <Field label={closing ? "Resolution" : "Details"} required={closing}>
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
+      <Checkbox checked={waitingOnExternal} onChange={(_, d) => setWaitingOnExternal(!!d.checked)} label="Waiting on external" />
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>

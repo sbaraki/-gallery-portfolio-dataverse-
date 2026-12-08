@@ -6,7 +6,7 @@ import { CriterionStatus, GateStatus, KeyDateType, PhaseType, ProjectType, Recor
 import { isWorkday, nextWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { indexPortfolio, planProject, type Changes, type Outcome } from "../src/domain/stageGate.ts";
 import {
-  addCriterion, addPhase, addPhaseByDuration, subPhaseOf, assignableNames, assignCriterion, assignMilestone, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, DURATION_PRESETS, durationEnd, moveCriterion, nextPhaseStart, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
+  addCriterion, addPhase, addPhaseByDuration, subPhaseOf, assignableNames, assignCriterion, checkPlan, createProject, DEFAULT_WORKDAYS, defaultTypes, draftPlan, DURATION_PRESETS, durationEnd, moveCriterion, nextPhaseStart, OPENING_FLOAT, placePhase, removeCriterion, removeGallery,
   clearBaseline, hasBaseline, removeKeyDate, removeLocation, removePhase, removeProject, renameCriterion, saveGallery, saveKeyDate, saveGateDetails, saveLocation, saveProjectDetails, setBaseline, parseLibraryUrl
 } from "../src/domain/setup.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
@@ -377,28 +377,6 @@ test("key dates: a named day or span of a known kind; a one-day span is a day", 
   assert.deepEqual(must(removeKeyDate(kd)).removes, [{ collection: "keyDates", id: kd.id }]);
 });
 
-test("milestones: dated inside their phase (up to its gate), toggled done, removed with their phase", async () => {
-  const { saveMilestone, setMilestoneDone, removeMilestone, removePhase, isMilestoneDone } = await import("../src/domain/setup.ts");
-  const ph = data.phases.find((p) => p.id === "ph-sga-4")!; // Nov 2 – Jan 15, gate set Jan 20
-  const gate = data.gates.find((g) => g.phaseId === ph.id);
-  const add = saveMilestone(undefined, ph, gate, { name: " Labels printed ", date: "2027-01-19" }, newId) as Changes;
-  assert.ok(add.ok, "up to the gate, even past the phase end");
-  assert.equal(add.creates[0].record.name, "Labels printed");
-  assert.equal(add.creates[0].record.status, RecordStatus.NotStarted);
-  assert.equal(saveMilestone(undefined, ph, gate, { name: "x", date: "2026-10-30" }, newId).ok, false, "before the phase starts");
-  assert.equal(saveMilestone(undefined, ph, gate, { name: "x", date: "2027-01-21" }, newId).ok, false, "after its gate");
-  assert.equal(saveMilestone(undefined, ph, gate, { name: "  ", date: "2027-01-05" }, newId).ok, false, "needs a name");
-  const m = { id: "ms-sga-hang", name: "Artworks hung", phaseId: ph.id, date: "2027-01-05", status: RecordStatus.NotStarted };
-  const done = setMilestoneDone(m, true) as Changes;
-  assert.equal(done.patches[0].set.status, RecordStatus.Complete);
-  assert.ok(isMilestoneDone({ status: RecordStatus.Complete }));
-  assert.deepEqual((removeMilestone(m) as Changes).removes, [{ collection: "milestones", id: m.id }]);
-  const plan = data.phases.find((p) => p.id === "ph-vis-4")!;
-  const withMs = { ...data, milestones: [{ id: "ms-vis-cases", name: "Cases", phaseId: plan.id, date: "2027-04-01", status: RecordStatus.NotStarted }] };
-  const out = removePhase(plan, withMs) as Changes;
-  assert.ok(out.removes!.some((r) => r.collection === "milestones" && r.id === "ms-vis-cases"), "removing a phase removes its milestones");
-});
-
 test("gates are named in full: new gates say Gate N, and short labels read from storage become Gate N", async () => {
   const { fullGateLabel, normalizePortfolio } = await import("../src/domain/types.ts");
   assert.equal(fullGateLabel("G1"), "Gate 1");
@@ -410,7 +388,7 @@ test("gates are named in full: new gates say Gate N, and short labels read from 
   assert.equal(p.gates[0].label, "Gate 2");
 });
 
-test("assignments: requirements and milestones go to someone on the project's team, or nobody", () => {
+test("assignments: requirements go to someone on the project's team, or nobody", () => {
   const gate = data.gates.find((g) => g.status !== GateStatus.Passed && g.status !== GateStatus.Failed)!;
   const crit = data.gateCriteria.find((c) => c.gateId === gate.id) ?? { id: "crit-x", name: "Loans signed", gateId: gate.id };
   const team = ["Ana Ruiz", "Sam Okafor"];
@@ -430,11 +408,6 @@ test("assignments: requirements and milestones go to someone on the project's te
   assert.deepEqual(must(assignCriterion(gate, { ...crit, assignee: "Former Person" }, team, undefined)).patches[0].set, { assignee: undefined });
   const passed = data.gates.find((g) => g.status === GateStatus.Passed)!;
   refused(assignCriterion(passed, { id: "c", name: "x", gateId: passed.id }, team, "Ana Ruiz"), /decided|frozen|record/i);
-
-  const ms = { id: "ms-1", name: "Crates arrive", phaseId: "ph-1", date: TODAY };
-  assert.deepEqual(must(assignMilestone(ms, team, " Sam Okafor ")).patches[0].set, { assignee: "Sam Okafor" }, "names are trimmed");
-  refused(assignMilestone(ms, team, "Lee Chan"), /Team tab/);
-  assert.equal(must(assignMilestone(ms, team, undefined)).patches.length, 0, "already unassigned");
 });
 
 test("files: a project links to its SharePoint library, pasted from the browser and trimmed to the library", () => {

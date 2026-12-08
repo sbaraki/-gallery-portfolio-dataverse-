@@ -629,6 +629,13 @@
           "type": "string",
           "maxLength": 20,
           "description": "Short code that starts each spending request's reference (e.g. HOCKEY). Empty: suggested from the name."
+        },
+        {
+          "schemaName": "muse_budgetallocations",
+          "displayName": "Budget allocations",
+          "type": "memo",
+          "maxLength": 4000,
+          "description": "Optional JSON breakdown of planned budget by cost category and contingency."
         }
       ]
     },
@@ -796,6 +803,13 @@
           "type": "string",
           "maxLength": 100,
           "description": "The team member who owns this item (name from the environment's M365 directory)."
+        },
+        {
+          "schemaName": "muse_waitingonexternal",
+          "displayName": "Waiting on external",
+          "type": "boolean",
+          "defaultValue": false,
+          "description": "True when this item is currently waiting on an external party."
         }
       ]
     },
@@ -1147,6 +1161,13 @@
           "type": "string",
           "maxLength": 60,
           "description": "Optional free-text label chosen by the planner (e.g. Document, Meeting, Review, Action)."
+        },
+        {
+          "schemaName": "muse_waitingonexternal",
+          "displayName": "Waiting on external",
+          "type": "boolean",
+          "defaultValue": false,
+          "description": "True when this gate requirement is waiting on an external party."
         }
       ]
     },

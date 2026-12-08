@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
 import {
-  fundsLabel, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
+  budgetByCategory, fundsLabel, parseBudgetAllocations, saveBudgetAllocations, serializeBudgetAllocations, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
   applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 
@@ -191,15 +191,10 @@ test("deleting requests and logged expenses (admin): lines go first, the request
   if (bare.ok) assert.deepEqual(bare.removes, [{ collection: "expenses", id: "a" }], "no lines: just the request");
 });
 
-test("removeRaid deletes a log item and its own comments", () => {
+test("removeRaid deletes a log item", () => {
   const item = { id: "r1", projectId: "p1", name: "Power outage risk" };
-  const comments = [
-    { id: "c1", name: "Comment", projectId: "p1", targetType: 100000003, targetId: "r1", body: "Following up", author: "Alice", createdOn: "2026-12-01" },
-    { id: "c2", name: "Comment", projectId: "p1", targetType: 100000003, targetId: "r2", body: "Other item", author: "Bob", createdOn: "2026-12-01" }
-  ];
-  const out = removeRaid(item, comments);
+  const out = removeRaid(item);
   assert.deepEqual(out.removes, [
-    { collection: "comments", id: "c1" },
     { collection: "raidItems", id: "r1" }
   ]);
   assert.match(out.summary[0], /deleted/);
@@ -281,5 +276,47 @@ test("projectView derives late from programmeEnd when given, ignoring stale proj
   const stale = { ...project("prj-205"), end: "2026-01-01" };
   assert.equal(projectView(data, stale, TODAY).late, true, "fallback uses project.end");
   assert.equal(projectView(data, stale, TODAY, "2027-06-01").late, false, "live programme.end overrides stale project.end");
+});
+
+test("saveRaid tracks waitingOnExternal flag", () => {
+  const added = saveRaid(undefined, "p1", { name: "Lender crate", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Ana", waitingOnExternal: true }, id);
+  assert.ok(added.ok);
+  assert.equal(added.creates[0].record.waitingOnExternal, true);
+  const existing = { id: "r1", projectId: "p1", name: "Lender crate", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Ana", waitingOnExternal: true };
+  const cleared = saveRaid(existing, "p1", { name: "Lender crate", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Ana", waitingOnExternal: false }, id);
+  assert.ok(cleared.ok);
+  assert.equal(cleared.patches[0].set.waitingOnExternal, false);
+});
+
+test("category budget allocations: parse, serialize, save (never blocks over-allocation), and budgetByCategory", () => {
+  assert.deepEqual(parseBudgetAllocations(undefined), { version: 1, lines: {} });
+  assert.deepEqual(parseBudgetAllocations("not json"), { version: 1, lines: {} });
+  const raw = serializeBudgetAllocations({ version: 1, contingency: 25000, lines: { 100000000: 120000, 100000001: 0 } });
+  assert.ok(raw);
+  const parsed = parseBudgetAllocations(raw);
+  assert.equal(parsed.contingency, 25000);
+  assert.deepEqual(parsed.lines, { 100000000: 120000 });
+  assert.equal(serializeBudgetAllocations({ version: 1, contingency: 0, lines: {} }), undefined);
+
+  const p = { id: "p-cat", name: "Cat Show", galleryId: "g1", budget: 100000 };
+  const bad = saveBudgetAllocations(p, { version: 1, contingency: -1, lines: {} });
+  assert.equal(bad.ok, false);
+  const over = saveBudgetAllocations(p, { version: 1, contingency: 20000, lines: { 100000000: 100000 } });
+  assert.ok(over.ok, "over-allocating total budget is allowed");
+  const p2 = { ...p, budgetAllocations: over.patches[0].set.budgetAllocations as string };
+  const exps: Expense[] = [
+    { id: "e1", name: "Fab 1", projectId: "p-cat", budgetLine: 100000000, amount: 110000, status: ExpenseStatus.Approved },
+    { id: "e2", name: "AV 1", projectId: "p-cat", budgetLine: 100000001, amount: 5000, status: ExpenseStatus.Submitted }
+  ];
+  const sum = budgetByCategory(p2, exps, [{ id: "l1", name: "Inv 1", expenseId: "e1", amount: 40000 }]);
+  assert.equal(sum.hasAllocations, true);
+  assert.equal(sum.totalAllocated, 120000);
+  assert.equal(sum.unallocated, -20000);
+  const fab = sum.rows.find((r) => r.category === 100000000)!;
+  assert.equal(fab.allocated, 100000);
+  assert.equal(fab.committed, 110000);
+  assert.equal(fab.spent, 40000);
+  assert.equal(fab.remaining, -10000);
+  assert.equal(fab.over, true);
 });
 

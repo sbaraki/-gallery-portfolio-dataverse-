@@ -3,7 +3,7 @@ import { Tooltip } from "@fluentui/react-components";
 import { ArrowRight12Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
-import { addDays, addWorkdays, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep } from "../domain/dates.ts";
+import { addDays, addWorkdays, buildNonWorkingSet, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep, type NonWorkingDays } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
 import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -26,6 +26,7 @@ export interface DragPreview {
   pushedPhases: number;
   ready?: ISODay;
   openingSlipDays: number;
+  nonWorkingDaysSpanned?: number;
 }
 
 /** Date edits made by dragging on the chart (admins). Each runs the same rules as the phase and gate forms. */
@@ -67,6 +68,7 @@ interface DragApi {
   edit: TimelineEdit;
   store: DragStore;
   pxPerDay: number;
+  nonWorking: NonWorkingDays;
   begin(e: React.PointerEvent, spec: DragSpec): void;
   announce(msg: string): void;
 }
@@ -74,6 +76,7 @@ interface DragApi {
 function formatLiveOutcome(base: string, pv: DragPreview | undefined, hasOpening: boolean): string {
   if (pv && !pv.ok) return pv.reason ?? "Cannot move.";
   const parts = [base];
+  if (pv && pv.nonWorkingDaysSpanned) parts.push(`spans ${pv.nonWorkingDaysSpanned} non-working ${pv.nonWorkingDaysSpanned === 1 ? "day" : "days"}`);
   if (pv && pv.pushedPhases > 0) parts.push(`pushes ${pv.pushedPhases} ${pv.pushedPhases === 1 ? "phase" : "phases"}`);
   if (pv && hasOpening) parts.push(pv.openingSlipDays > 0 ? `Opening +${pv.openingSlipDays}d late` : "Opening on track");
   return parts.join("; ");
@@ -265,8 +268,9 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
     setLiveMsg("");
     requestAnimationFrame(() => setLiveMsg(msg));
   }, []);
-  const dragApi = useMemo<DragApi | undefined>(() => edit ? { store: dragging.store, begin: dragging.begin, pxPerDay: scale.pxPerDay, edit, announce } : undefined,
-    [dragging.store, dragging.begin, scale.pxPerDay, edit, announce]);
+  const nonWorking = useMemo(() => buildNonWorkingSet(model.keyDates.map((m) => m.keyDate)), [model.keyDates]);
+  const dragApi = useMemo<DragApi | undefined>(() => edit ? { store: dragging.store, begin: dragging.begin, pxPerDay: scale.pxPerDay, nonWorking, edit, announce } : undefined,
+    [dragging.store, dragging.begin, scale.pxPerDay, nonWorking, edit, announce]);
   const frameRef = useRef<HTMLDivElement>(null);
   // Bring the selected item into view vertically AND horizontally (accounting for the sticky left pane),
   // so stepping through gates/phases with < > in the inspector keeps the roadmap centered on the active stage.
@@ -760,11 +764,11 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
                 e.preventDefault();
                 e.stopPropagation();
                 if (closed) {
-                  const next = stepWorkdayRange(project.opening!, project.closing!, step);
+                  const next = stepWorkdayRange(project.opening!, project.closing!, step, api.nonWorking);
                   api.edit.run(row.programme, next.start, next.end);
                   api.announce(`${project.name} runs ${fmtRange(next.start, next.end)}`);
                 } else if (step.mode === "move") {
-                  const nextOpen = addWorkdays(project.opening!, step.workdays);
+                  const nextOpen = addWorkdays(project.opening!, step.workdays, api.nonWorking);
                   api.edit.run(row.programme, nextOpen, project.closing);
                   api.announce(`${project.name} opens ${fmtDay(nextOpen)}`);
                 }
@@ -1095,7 +1099,7 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
           if (!step) return;
           e.preventDefault();
           e.stopPropagation();
-          const next = stepWorkdayRange(ph.start!, ph.end!, step);
+          const next = stepWorkdayRange(ph.start!, ph.end!, step, api.nonWorking);
           const pv = api.edit.previewPhase?.(pl, programme, next.start, next.end);
           api.edit.phase(pl, programme, next.start, next.end);
           api.announce(formatLiveOutcome(`${ph.name} moved to ${fmtRange(next.start, next.end)}`, pv, !!programme.project.opening));

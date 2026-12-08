@@ -98,29 +98,24 @@ test("template rows: a split type (Concept, Refinement, Final) keeps its names, 
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i].start! > rows[i - 1].end!, "back to back, no overlap");
 });
 
-test("templates carry each requirement's description and acceptance criteria, and new projects get them", () => {
+test("templates carry each requirement's description (flat), and new projects get them while ignoring legacy criteria", () => {
   const project = data.projects.find((p) => p.id === "prj-sga")!;
   const r0 = data.gateCriteria.find((c) => c.gateId === "gate-sga-g3")!;
   const synth = {
     ...data,
-    gateCriteria: data.gateCriteria.map((c) => c.id === r0.id ? { ...c, description: "The design package the fabricator builds from." } : c),
-    acceptanceCriteria: [
-      { id: "ac-t1", name: "Floor plan and elevations at 1:50", requirementId: r0.id, sequence: 1 },
-      { id: "ac-t2", name: "Case layouts with object numbers", requirementId: r0.id, sequence: 2 }
-    ]
+    gateCriteria: data.gateCriteria.map((c) => c.id === r0.id ? { ...c, description: "The design package the fabricator builds from." } : c)
   };
   const plan = templateFromProject(project, synth);
   const design = plan.phases.flatMap((p) => p.requirements).find((r) => r.name === r0.name)!;
   assert.equal(design.description, "The design package the fabricator builds from.");
-  assert.deepEqual(design.criteria.slice(0, 2), ["Floor plan and elevations at 1:50", "Case layouts with object numbers"]);
-  assert.match(describeTemplate(plan), /· \d+ checklist items$/);
+  assert.deepEqual(design.criteria, []);
+  assert.match(describeTemplate(plan), /\d+ requirements$/);
   const round = readTemplate({ body: writeTemplate(plan) });
   assert.deepEqual(round.phases.flatMap((p) => p.requirements).find((r) => r.name === design.name), design, "survives a save and read");
   const rows = templateRows(round, { start: "2027-01-04", today: TODAY });
   const c = must(createProject({ name: "From SGA", galleryId: "gal-408", type: ProjectType.Traveller }, rows, synth, newId));
   const made = c.creates.find((x) => x.collection === "gateCriteria" && x.record.name === design.name)!;
-  const checks = c.creates.filter((x) => x.collection === "acceptanceCriteria" && x.record.requirementId === made.record.id);
-  assert.deepEqual(checks.map((x) => x.record.name), design.criteria);
-  assert.ok(c.creates.indexOf(made) < c.creates.indexOf(checks[0]), "parent first");
+  const checks = c.creates.filter((x) => x.collection === "acceptanceCriteria");
+  assert.equal(checks.length, 0);
   assert.equal(made.record.description, design.description);
 });

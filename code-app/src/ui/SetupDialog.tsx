@@ -328,6 +328,9 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
         )}
       </div>
 
+      <p className="gp-muted gp-kd-hint" style={{ margin: "0 0 8px" }}>
+        Non-working days extend phase schedules and forecasts; key dates are visual markers only.
+      </p>
       <div className="gp-sheet-frame is-dense">
         <div className="gp-sheet-scroll">
           <table className="gp-sheet-table gp-sheet-setup" aria-label="Sites and galleries">
@@ -528,7 +531,7 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
         </td>
         <td className="gp-col-kd-type">
           <Dropdown size="small" className="gp-sheet-cellselect" aria-label="Type"
-            value={KEY_DATE_TYPE_LABEL[d.type] ?? "Other"} selectedOptions={[String(d.type)]}
+            value={KEY_DATE_TYPE_LABEL[d.type] ?? "Key date"} selectedOptions={[String(d.type)]}
             onOptionSelect={(_, x) => x.optionValue && setEdit({ ...d, type: Number(x.optionValue) })}>
             {Object.entries(KEY_DATE_TYPE_LABEL).map(([v, l]) => <Option key={v} value={v}>{l}</Option>)}
           </Dropdown>
@@ -568,6 +571,9 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
         )}
       </div>
 
+      <p className="gp-muted gp-kd-hint" style={{ margin: "0 0 8px" }}>
+        Non-working days extend phase schedules and forecasts; key dates are visual markers only.
+      </p>
       <div className="gp-sheet-frame is-dense">
         <div className="gp-sheet-scroll">
           <table className="gp-sheet-table gp-sheet-kd" aria-label="Key dates">
@@ -593,7 +599,7 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
                       ) : <span className="gp-sc-strong">{k.name}</span>}
                     </td>
                     <td className="gp-col-kd-type">
-                      <span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[keyDateKind(k.type) ?? 0] ?? "Other"}</span>
+                      <span className={"gp-kd-chip " + keyDateClass(k.type)}>{KEY_DATE_TYPE_LABEL[keyDateKind(k.type) ?? 0] ?? "Key date"}</span>
                     </td>
                     <td className="gp-col-kd-date">
                       {admin ? (

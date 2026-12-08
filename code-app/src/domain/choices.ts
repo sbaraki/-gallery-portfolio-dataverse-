@@ -29,12 +29,17 @@ export const PHASE_ORDER: number[] = [
   PhaseType.IdeaDevelopment, PhaseType.ContentDevelopment, PhaseType.DesignDevelopment, PhaseType.Implementation, PhaseType.Deinstall
 ];
 
-/** The kinds offered. Closure (100000000) is retired, not renumbered: a holiday or "Other" says the same thing, so a
- *  stored closure reads as a holiday everywhere (keyDateKind) and becomes one when it is next saved. */
+/** The two user-facing key-date categories. Closure (100000000) and Other (100000003) are retired, not renumbered:
+ *  Closure reads as Non-working day (100000001) and Other reads as Key date (100000002). */
 export const KEY_DATE_TYPE_LABEL: Record<number, string> = {
-  [KeyDateType.Holiday]: "Holiday", [KeyDateType.SpecialEvent]: "Special event", [KeyDateType.Other]: "Other"
+  [KeyDateType.Holiday]: "Non-working day", [KeyDateType.SpecialEvent]: "Key date"
 };
-export const keyDateKind = (type: number | undefined): number | undefined => type === KeyDateType.Closure ? KeyDateType.Holiday : type;
+export const keyDateKind = (type: number | undefined): number | undefined => {
+  if (type === undefined) return undefined;
+  if (type === KeyDateType.Closure || type === KeyDateType.Holiday) return KeyDateType.Holiday;
+  return KeyDateType.SpecialEvent;
+};
+export const isNonWorkingKeyDate = (k: { type?: number }): boolean => keyDateKind(k.type) === KeyDateType.Holiday;
 export const RECORD_STATUS_LABEL: Record<number, string> = {
   [RecordStatus.NotStarted]: "Not started", [RecordStatus.InProgress]: "In progress", [RecordStatus.AtRisk]: "At risk",
   [RecordStatus.Complete]: "Complete", [RecordStatus.Unconfirmed]: "Unconfirmed"

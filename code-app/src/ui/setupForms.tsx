@@ -9,13 +9,13 @@ import { useMemo, useRef, useState } from "react";
 import { DEFAULT_SITE_COLOUR } from "../domain/brand.ts";
 import { tempId } from "../data/store.ts";
 import {
-  PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RECORD_STATUS_LABEL
+  PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, PROJECT_TYPE_LABEL, PROJECT_TYPE_ORDER, ProjectType, RecordStatus
 } from "../domain/choices.ts";
 import {
   addPhase, archiveProject, createProject, durationEnd, nextPhaseStart, renamePhase, restoreProject, saveGallery, saveGateDetails, saveLocation, saveProjectDetails, parseLibraryUrl, subPhaseOf
 } from "../domain/setup.ts";
 import { isFinished } from "../domain/list.ts";
-import { fmtRange, isISODay } from "../domain/dates.ts";
+import { buildNonWorkingSet, fmtRange, isISODay } from "../domain/dates.ts";
 import { readTemplate, renameTemplate, saveTemplate, templateFromProject, templateRows } from "../domain/templates.ts";
 import { gateName, indexPortfolio, isGateOpen, reschedulePhase, setGateDate, setPhaseStatus, type Changes, type Outcome, type PhasePlan } from "../domain/stageGate.ts";
 import type { Gallery, Gate, Location, PlanTemplate, Portfolio, Project } from "../domain/types.ts";
@@ -100,8 +100,9 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
   const plan = useMemo(() => (template ? readTemplate(template) : undefined), [template]);
   const permanent = type === ProjectType.Permanent;
   const runClosing = permanent ? undefined : closing || undefined;
-  const rows = useMemo(() => (plan ? templateRows(plan, { start: start || undefined, opening: opening || undefined, closing: runClosing, today }) : []),
-    [plan, start, opening, runClosing, today]);
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
+  const rows = useMemo(() => (plan ? templateRows(plan, { start: start || undefined, opening: opening || undefined, closing: runClosing, today, nonWorking }) : []),
+    [plan, start, opening, runClosing, today, nonWorking]);
   const input = { name, galleryId: gallery, type, budget: num(budget), opening: opening || undefined, closing: runClosing };
   const out = useMemo(() => createProject(input, rows, data, tempId), // eslint-disable-line react-hooks/exhaustive-deps
     [JSON.stringify(input), rows, data]);
@@ -163,7 +164,8 @@ export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; proje
   const [leaving, setLeaving] = useState(false);
   useReturnFocus();
   const existing = templates.find((t) => t.id === target);
-  const plan = useMemo(() => templateFromProject(project, data), [project, data]);
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
+  const plan = useMemo(() => templateFromProject(project, data, nonWorking), [project, data, nonWorking]);
   const out = saveTemplate(existing, name, plan, data, tempId);
   const save = useFormSave(onCancel);
   const dirty = target !== "" || name !== "";
@@ -306,7 +308,11 @@ export function ProjectDetailsForm({ ctx, project, onCancel, onDeleted }: { ctx:
           ? <Field label="Closing date"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
           : null}
       </div>
-      <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
+      <Checkbox
+        checked={status === RecordStatus.Unconfirmed}
+        onChange={(_, d) => setStatus(d.checked ? RecordStatus.Unconfirmed : RecordStatus.InProgress)}
+        label="Tentative / Unconfirmed"
+      />
       <div className="gp-two">
         <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
         <Field label="Project code">
@@ -352,6 +358,7 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
   const options = Object.fromEntries(types.map((t) => [t, PHASE_TYPE_LABEL[t]]));
   const save = useFormSave(onCancel);
   const dirty = kind !== defaultKind || type !== initialType || (isSub && !!name.trim()) || !!start || !!end || !!duration;
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
   const pickKind = (next: "phase" | "subphase") => {
     setKind(next);
     if (next === "phase" && type !== undefined && have.has(type) && unusedTypes.length) {
@@ -363,10 +370,10 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
     if (!Number.isInteger(n) || n <= 0 || n > 120) return;
     const s = baseStart !== undefined
       ? (isISODay(baseStart) ? baseStart : "")
-      : (isISODay(start) ? start : nextPhaseStart(project, data, type ?? initialType, ctx.today));
+      : (isISODay(start) ? start : nextPhaseStart(project, data, type ?? initialType, ctx.today, nonWorking));
     if (!s) return;
     if (s !== start) setStart(s);
-    setEnd(durationEnd(s, nextUnit === "weeks" ? { weeks: n } : { months: n }));
+    setEnd(durationEnd(s, nextUnit === "weeks" ? { weeks: n } : { months: n }, nonWorking));
   };
   return (
     <FormModal title={isSub ? "Add sub-phase" : "Add phase"}
@@ -443,13 +450,14 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const [tried, setTried] = useState(false);
   useReturnFocus();
   const ix = useMemo(() => indexPortfolio(data), [data]);
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
   const projectPhases = ix.phasesByProject.get(ph.projectId) ?? [];
   const parentPhase = subPhaseOf(ph, projectPhases);
   const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
   const out = combine(
     renamePhase(ph, name),
     datesChanged
-      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, undefined, { allowOverlap }) : { ok: false, reason: "Add a start and end." })
+      ? (start && end ? reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, undefined, { allowOverlap, nonWorking }) : { ok: false, reason: "Add a start and end." })
       : { ok: true, patches: [], creates: [], summary: [] },
     status !== ph.status && status !== undefined ? setPhaseStatus(plan, status) : { ok: true, patches: [], creates: [], summary: [] }
   );
@@ -468,11 +476,17 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       save.run((onDone) => ctx.apply(`${name.trim()} saved`, out, "admin", { onDone }));
     }}>
       <Field label={parentPhase ? "Sub-phase name" : "Phase name"} required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
-      <div className="gp-three">
+      <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
         <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
-        <Choice label="Status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
       </div>
+      {ph.type === PhaseType.Deinstall && !ix.gateByPhase.get(ph.id) && (
+        <Checkbox
+          checked={status === RecordStatus.Complete}
+          onChange={(_, d) => setStatus(d.checked ? RecordStatus.Complete : RecordStatus.NotStarted)}
+          label="Mark complete"
+        />
+      )}
       {plan.index > 0 && (
         <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
       )}
@@ -507,14 +521,15 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
   const datesChanged = start !== (ph.start ?? "") || end !== (ph.end ?? "");
   const gateDateChanged = !!g && due !== (g.due ?? "");
   const decided = g ? isGateOpen(g) : false;
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
   const scheduleOut: Outcome = (() => {
     if (datesChanged) {
       if (!start || !end) return { ok: false, reason: "Add a start and end date." };
       if (gateDateChanged && !due) return { ok: false, reason: "Pick a gate date." };
-      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap });
+      return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap, nonWorking });
     }
     if (g && gateDateChanged) {
-      return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due === end ? undefined : due, ix.milestones) : { ok: false, reason: "Pick a gate date." };
+      return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due === end ? undefined : due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a gate date." };
     }
     return { ok: true, patches: [], creates: [], summary: [] };
   })();
@@ -545,7 +560,13 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       {plan.index > 0 && !decided && (
         <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
       )}
-      <Choice label="Phase status" value={status} options={RECORD_STATUS_LABEL} onChange={setStatus} />
+      {ph.type === PhaseType.Deinstall && !g && (
+        <Checkbox
+          checked={status === RecordStatus.Complete}
+          onChange={(_, d) => setStatus(d.checked ? RecordStatus.Complete : RecordStatus.NotStarted)}
+          label="Mark complete"
+        />
+      )}
       {g && (
         <>
           <Field label="Gate name" required><Input value={gateTitleVal} onChange={(_, d) => setGateTitleVal(d.value)} /></Field>
@@ -577,11 +598,12 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   const [note, setNote] = useState(gate.criteriaNote ?? "");
   const [tried, setTried] = useState(false);
   useReturnFocus();
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
   const dateChanged = !!phase && due !== (gate.due ?? "");
   const out = combine(
     saveGateDetails(gate, { name, forum, criteriaNote: note }),
     dateChanged
-      ? (due ? setGateDate(ix.phasesByProject.get(gate.projectId) ?? [], ix.gateByPhase, gate.id, due === phase!.end ? undefined : due, ix.milestones) : { ok: false, reason: "Pick a date." })
+      ? (due ? setGateDate(ix.phasesByProject.get(gate.projectId) ?? [], ix.gateByPhase, gate.id, due === phase!.end ? undefined : due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a date." })
       : { ok: true, patches: [], creates: [], summary: [] }
   );
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];

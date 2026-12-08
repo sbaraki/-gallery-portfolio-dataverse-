@@ -7,7 +7,7 @@ import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Reg
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL, RecordStatus
+  PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
 import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import { isOpenRaid, isOverdueRaid, isRaidAlert, removeRaid, saveRaid } from "../domain/project.ts";
@@ -21,7 +21,6 @@ import { phaseHue, segClass } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
 import { RaidForm } from "./forms.tsx";
 import { InlineText } from "./InlineEdit.tsx";
-import { Milestones, runner } from "./PlanTab.tsx";
 import { GatePanel } from "./GatePanel.tsx";
 import { ConfirmDialog } from "./setupForms.tsx";
 import type { InspectorOpen } from "./route.ts";
@@ -110,8 +109,6 @@ function PhaseDetails({ ctx, programmes, selection, canEdit }: DetailsProps) {
   }
 
   const prevPlan = programme.phases[plan.index - 1];
-  const ms = plan.milestones;
-  const msDone = ms.filter((m) => m.done).length;
   const tone = segClass(plan);
   const state = plan.startedEarly ? "Started early" : tone === "is-done" ? "Complete" : tone === "is-locked" ? "Locked"
     : plan.slip > 0 ? "Late" : RECORD_STATUS_LABEL[ph.status ?? 0] ?? "In progress";
@@ -136,13 +133,6 @@ function PhaseDetails({ ctx, programmes, selection, canEdit }: DetailsProps) {
           {plan.slip > 0 && <div><dt>Planned</dt><dd>{fmtRange(ph.start, ph.end)}</dd></div>}
           {ph.baselineEnd && <div><dt>Baseline</dt><dd>{fmtRange(ph.baselineStart, ph.baselineEnd)}</dd></div>}
         </dl>
-      )}
-
-      {(ms.length > 0 || (canEdit && ph.status !== RecordStatus.Complete)) && (
-        <section className="gp-sec">
-          <h3>Milestones {ms.length > 0 && <span className="gp-count">{msDone}/{ms.length}</span>}</h3>
-          <Milestones ctx={ctx} phase={ph} gate={plan.gate} list={ms.map((x) => x.milestone)} admin={canEdit} run={runner(ctx)} />
-        </section>
       )}
 
       {canEdit && (
@@ -325,7 +315,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
             setConfirmDelete(false);
-            ctx.apply("Log item deleted", removeRaid(r, data.comments), "admin", {
+            ctx.apply("Log item deleted", removeRaid(r), "admin", {
               onDone: (ok) => { if (ok) ctx.closeInspector(); }
             });
           }}

@@ -3,17 +3,15 @@ import { Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch, T
 import { ChevronRight16Regular, Dismiss12Regular, Dismiss16Regular, Search16Regular } from "@fluentui/react-icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { KeyDateType, keyDateKind } from "../domain/choices.ts";
+import { isNonWorkingKeyDate } from "../domain/choices.ts";
 import { gateName, type GateAssessment } from "../domain/stageGate.ts";
 import type { ProjectView } from "../domain/project.ts";
 import { formatSaveError, saveText, type Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 
 /** The colour class a key date wears in Settings and on the timeline. */
-export const keyDateClass = (type: number | undefined): string => {
-  const kind = keyDateKind(type);
-  return kind === KeyDateType.Holiday ? "is-holiday" : kind === KeyDateType.SpecialEvent ? "is-event" : "is-other";
-};
+export const keyDateClass = (type: number | undefined): string =>
+  isNonWorkingKeyDate({ type }) ? "is-holiday" : "is-event";
 
 /** A gate goes by its own title ("Design development gate"). Its number ("Gate 3") is never shown: the name is what
  *  people know it by (it stands in only for an old gate with no name). */

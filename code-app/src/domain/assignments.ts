@@ -7,8 +7,7 @@ import { addMonths, daysBetween } from "./dates.ts";
 import { isStale, waitingDays } from "./emailApproval.ts";
 import { isFinished } from "./list.ts";
 import { budgetOf, isRaidAlert, stageOf, STAGE_LABEL } from "./project.ts";
-import { checksOf, hasReferenceLink, isSettled, requirementProgress } from "./requirements.ts";
-import { isMilestoneDone } from "./setup.ts";
+import { hasReferenceLink, isSettled } from "./requirements.ts";
 import { gateName, gateTiming, type GateState, type Programme } from "./stageGate.ts";
 import type { Expense, ISODay, Portfolio } from "./types.ts";
 
@@ -64,6 +63,8 @@ export interface Assignment {
   waitingDays?: number;
   stale?: boolean;
   submittedOn?: ISODay;
+  /** True when the item is waiting on an external party. */
+  waitingOnExternal?: boolean;
   target: AssignmentTarget;
 }
 
@@ -102,27 +103,12 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     if (!g || !pr) continue;
     const s = r.status ?? CriterionStatus.Pending;
     const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";
-    const p = requirementProgress(checksOf(r, data.acceptanceCriteria));
     const linkReady = hasReferenceLink(r);
     const due = r.due ?? g.due;
     out.push({
       key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
       due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(due, state), gateId: g.id,
-      progress: p.total ? `Checklist ${p.done} of ${p.total}` : r.category, target: { type: "gate", id: g.id }
-    });
-  }
-
-
-  const phaseById = new Map(data.phases.map((p) => [p.id, p]));
-  for (const m of data.milestones) {
-    const ph = phaseById.get(m.phaseId);
-    const pr = ph && live.get(ph.projectId);
-    if (!ph || !pr) continue;
-    const state: AssignmentState = isMilestoneDone(m) ? "done" : "todo";
-    const gate = data.gates.find((g) => g.phaseId === ph.id);
-    out.push({
-      key: "ms:" + m.id, kind: "milestone", name: m.name, owner: m.assignee, projectId: pr.id, project: pr.name, partOf: ph.name,
-      due: m.date, state, status: state === "done" ? "Done" : "Open", overdue: late(m.date, state), gateId: gate?.id, target: { type: "phase", id: ph.id }
+      progress: r.category, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
     });
   }
 
@@ -134,7 +120,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     out.push({
       key: "raid:" + r.id, kind: "raid", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
       partOf: RAID_TYPE_LABEL[r.type ?? 100000000], due: r.due, state, status: RAID_STATUS_LABEL[s] ?? "Open",
-      overdue: late(r.due, state), alert: isRaidAlert(r, today), target: { type: "project", id: pr.id, tab: "raid", item: r.id }
+      overdue: late(r.due, state), alert: isRaidAlert(r, today), waitingOnExternal: r.waitingOnExternal, target: { type: "project", id: pr.id, tab: "raid", item: r.id }
     });
   }
 

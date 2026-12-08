@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CheckStatus, CriterionStatus, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "../src/domain/choices.ts";
+import { CriterionStatus, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "../src/domain/choices.ts";
 import { assignmentCounts, assignments, capacityTimeline, dueText, filterAssignments, owners } from "../src/domain/assignments.ts";
 import { indexPortfolio, planProject } from "../src/domain/stageGate.ts";
 import { normalizePortfolio, type Portfolio } from "../src/domain/types.ts";
@@ -27,7 +27,7 @@ test("assignments: every kind of work is listed, with its project and the record
   assert.deepEqual(dated, [...dated].sort(), "soonest due first");
 });
 
-/** A tiny portfolio: one project, one undecided gate with a requirement and two checklist items. */
+/** A tiny portfolio: one project, one undecided gate with a dated requirement and a second overdue dated requirement. */
 function small(): Portfolio {
   const d = normalizePortfolio({
     locations: [{ id: "l", name: "East Wing" }], galleries: [{ id: "gal", name: "Gallery 1", locationId: "l" }],
@@ -35,10 +35,10 @@ function small(): Portfolio {
       { id: "done", name: "Old show", galleryId: "gal", status: RecordStatus.Complete }],
     phases: [{ id: "ph", name: "Design", projectId: "p", type: 100000002, sequence: 1, start: "2026-10-01", end: "2026-12-01" }],
     gates: [{ id: "g", name: "Design gate", projectId: "p", phaseId: "ph", due: "2026-12-01", forum: "Exhibitions committee" }],
-    gateCriteria: [{ id: "r", name: "Final drawings", gateId: "g", assignee: "Ana Ruiz", status: CriterionStatus.Submitted }],
-    acceptanceCriteria: [{ id: "c1", name: "Floor plan", requirementId: "r", status: CheckStatus.Met },
-      { id: "c2", name: "Elevations", requirementId: "r", status: CheckStatus.Open }],
-    milestones: [{ id: "m", name: "Drawings issued", phaseId: "ph", date: "2026-11-20", assignee: "Ana Ruiz" }],
+    gateCriteria: [
+      { id: "r", name: "Final drawings", gateId: "g", assignee: "Ana Ruiz", status: CriterionStatus.Submitted, category: "Design" },
+      { id: "r2", name: "Drawings issued", gateId: "g", assignee: "Ana Ruiz", due: "2026-11-20", status: CriterionStatus.Pending }
+    ],
     raidItems: [{ id: "x", name: "Loan late", projectId: "p", status: RaidStatus.Open, due: "2026-11-30", assignee: "Ben Ode" },
       { id: "y", name: "Old risk", projectId: "done", status: RaidStatus.Open, assignee: "Ben Ode" }],
     expenses: [{ id: "e", name: "Model maker", projectId: "p", amount: 900, status: ExpenseStatus.Returned, assignee: "Ben Ode" }]
@@ -52,13 +52,10 @@ test("assignments: states read from each record; finished projects are left out"
   assert.equal(by("gate:g").owner, "Exhibitions committee", "a gate decision is its approver's");
   assert.equal(by("gate:g").state, "todo");
   assert.equal(by("req:r").state, "todo", "a legacy Submitted requirement is still its owner's to finish");
-  assert.ok(!list.some((x) => x.key.startsWith("check:")), "checklist items are not listed on their own (only an admin ticks them)");
-  assert.equal(by("req:r").progress, "Checklist 1 of 2", "the requirement carries its checklist");
+  assert.equal(by("req:r").progress, "Design", "the requirement carries its category");
+  assert.equal(by("req:r2").overdue, true, "a dated requirement past its due date is late");
   assert.equal(by("gate:g").status, "Upcoming", "a gate's status is its state");
-  assert.equal(by("gate:g").progress, "0 of 1 complete");
-  assert.equal(by("ms:m").gateId, "g", "a milestone leads to its phase's gate");
-  assert.equal(by("ms:m").status, "Open");
-  assert.equal(by("ms:m").overdue, true, "a milestone past its date and not done is late");
+  assert.equal(by("gate:g").progress, "0 of 2 complete");
   assert.equal(by("exp:e").state, "returned");
   assert.ok(!list.some((x) => x.key === "raid:y"), "a finished project's items are not anyone's work now");
 });
@@ -66,9 +63,9 @@ test("assignments: states read from each record; finished projects are left out"
 test("assignments: filters by status, person and kind; counts; owners", () => {
   const list = all(small());
   assert.deepEqual(filterAssignments(list, { status: "todo", owner: { kind: "person", name: "ana ruiz" } }).map((x) => x.key).sort(),
-    ["ms:m", "req:r"], "a person's open work, matched without case");
+    ["req:r", "req:r2"], "a person's open work, matched without case");
   assert.deepEqual(filterAssignments(list, { status: "done", owner: { kind: "all" } }).map((x) => x.key), []);
-  assert.deepEqual(filterAssignments(list, { status: "overdue", owner: { kind: "all" } }).map((x) => x.key), ["ms:m"]);
+  assert.deepEqual(filterAssignments(list, { status: "overdue", owner: { kind: "all" } }).map((x) => x.key), ["req:r2"]);
   assert.deepEqual(filterAssignments(list, { status: "all", owner: { kind: "all" }, kinds: ["raid", "request"] }).map((x) => x.key).sort(), ["exp:e", "raid:x"]);
   assert.equal(filterAssignments(list, { status: "all", owner: { kind: "none" } }).length, 0);
   assert.deepEqual(assignmentCounts(list), { todo: 5, overdue: 1, review: 0, done: 0 });
@@ -177,8 +174,8 @@ test("assignments: spending requests carry amount, over-budget flag, waiting day
 
 test("capacityTimeline: groups person-owned assignments across -3..+6 months", () => {
   const d = small();
-  d.milestones[0].date = "2026-09-15";
-  d.milestones[0].assignee = "Ana Ruiz";
+  d.gateCriteria[1].due = "2026-09-15";
+  d.gateCriteria[1].assignee = "Ana Ruiz";
   d.raidItems = [
     { id: "r1", projectId: "p", type: RaidType.Action, name: "Future task", priority: Priority.Medium, status: RaidStatus.Open, due: "2027-02-10", assignee: "Ben Ode" },
     { id: "r2", projectId: "p", type: RaidType.Action, name: "Too far", priority: Priority.Low, status: RaidStatus.Open, due: "2027-08-01", assignee: "Ben Ode" },
@@ -189,7 +186,7 @@ test("capacityTimeline: groups person-owned assignments across -3..+6 months", (
   assert.equal(tl.months[3].month, "2026-11");
   assert.equal(tl.months[3].isCurrent, true);
   assert.equal(tl.months[9].month, "2027-05");
-  assert.equal(tl.months.find((m) => m.month === "2026-09")?.counts.milestone, 1);
+  assert.equal(tl.months.find((m) => m.month === "2026-09")?.counts.requirement, 1);
   assert.equal(tl.months.find((m) => m.month === "2027-02")?.counts.raid, 1);
   assert.equal(tl.months.find((m) => m.month === "2027-02")?.owners[0]?.name, "Ben Ode");
   assert.ok(tl.totalInWindow >= 2, "only in-window assignments counted");

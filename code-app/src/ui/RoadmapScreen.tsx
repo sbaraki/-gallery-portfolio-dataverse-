@@ -6,12 +6,11 @@ import {
   Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, DocumentPdf16Regular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { tempId } from "../data/store.ts";
 import { myProjectIds } from "../domain/access.ts";
-import { addDays, fmtDay, fmtRange } from "../domain/dates.ts";
+import { addDays, buildNonWorkingSet, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
-import { saveMilestone, updateCriterionDetails } from "../domain/setup.ts";
+import { updateCriterionDetails } from "../domain/setup.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
@@ -81,8 +80,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
   // The chart's callbacks read the latest context through a ref, so they keep one identity and the (memoised) chart
   // re-renders only when what it draws changes: not on every route change or toast.
-  const latest = useRef({ ctx, ix });
-  latest.current = { ctx, ix };
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
+  const latest = useRef({ ctx, ix, nonWorking });
+  latest.current = { ctx, ix, nonWorking };
   // Dragging on the chart runs the same rules as the record modals: refusals explain themselves, cascades preview live before drop.
   const edit = useMemo<TimelineEdit | undefined>(() => {
     if (!canEdit || !editingDates) return undefined;
@@ -93,24 +93,22 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     };
     const phasesOf = (p: Programme) => latest.current.ix.phasesByProject.get(p.project.id) ?? [];
     const summarizePreview = (p: Programme, out: Outcome, movedPhaseId?: string): DragPreview =>
-      previewScheduleChange(p, latest.current.ix, out, latest.current.ctx.today, movedPhaseId);
+      previewScheduleChange(p, latest.current.ix, out, latest.current.ctx.today, movedPhaseId, latest.current.nonWorking);
     return {
-      phase: (pl, p, start, end) => { const { ix } = latest.current; run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
-        reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones)); },
-      previewPhase: (pl, p, start, end) => { const { ix } = latest.current;
-        return summarizePreview(p, reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones), pl.phase.id); },
-      gate: (pl, p, date) => { const { ix } = latest.current; run(`${gateName(pl.gate!)} moved to ${fmtDay(date)}`,
-        setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones)); },
-      previewGate: (pl, p, date) => { const { ix } = latest.current;
-        return summarizePreview(p, setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones), pl.phase.id); },
+      phase: (pl, p, start, end) => { const { ix, nonWorking: nw } = latest.current; run(`${pl.phase.name} moved to ${fmtRange(start, end)}`,
+        reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones, undefined, { nonWorking: nw })); },
+      previewPhase: (pl, p, start, end) => { const { ix, nonWorking: nw } = latest.current;
+        return summarizePreview(p, reschedulePhase(phasesOf(p), ix.gateByPhase, pl.phase.id, start, end, ix.milestones, undefined, { nonWorking: nw }), pl.phase.id); },
+      gate: (pl, p, date) => { const { ix, nonWorking: nw } = latest.current; run(`${gateName(pl.gate!)} moved to ${fmtDay(date)}`,
+        setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones, nw)); },
+      previewGate: (pl, p, date) => { const { ix, nonWorking: nw } = latest.current;
+        return summarizePreview(p, setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones, nw), pl.phase.id); },
       milestone: (pl, m, date) => {
         const crit = pl.gate ? (ix.criteriaByGate.get(pl.gate.id) ?? []).find((c) => c.id === m.id) : undefined;
         if (crit && pl.gate) {
           const all = ix.criteriaByGate.get(pl.gate.id) ?? [];
           run(`${crit.name} moved to ${fmtDay(date)}`, updateCriterionDetails(pl.gate, crit, all, { name: crit.name, due: date, category: crit.category, description: crit.description }));
-          return;
         }
-        run(`${m.name} moved to ${fmtDay(date)}`, saveMilestone(m, pl.phase, pl.gate, { name: m.name, date }, tempId));
       },
       run: (p, opening, closing) => {
         const pr = p.project;

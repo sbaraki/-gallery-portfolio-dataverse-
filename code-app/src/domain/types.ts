@@ -55,6 +55,8 @@ export interface GateCriterion {
   submittedOn?: ISODay; submittedBy?: string;
   /** Who confirmed it complete (or waived it), and when. */
   reviewedOn?: ISODay; reviewedBy?: string;
+  /** True when waiting on an external party (vendor, lender, etc.). */
+  waitingOnExternal?: boolean;
 }
 export type GateRequirement = GateCriterion;
 
@@ -83,6 +85,8 @@ export interface Project {
   libraryUrl?: string;
   /** A short code for references, e.g. HOCKEY (domain/project.ts projectCode). Empty: suggested from the name. */
   code?: string;
+  /** Optional JSON breakdown of planned budget by cost category and contingency. */
+  budgetAllocations?: string;
 }
 
 /** A user from the environment's directory (M365: Dataverse systemusers in live mode). */
@@ -100,6 +104,8 @@ export interface RaidItem {
   id: string; name: string; projectId: string; type?: number; priority?: number; status?: number; due?: ISODay; details?: string;
   /** The team member who owns this item (display name from the environment directory). */
   assignee?: string;
+  /** True when waiting on an external party (vendor, lender, etc.). */
+  waitingOnExternal?: boolean;
 }
 
 export interface Expense {

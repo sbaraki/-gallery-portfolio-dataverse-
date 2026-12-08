@@ -13,8 +13,7 @@
  */
 import type { Outcome, Changes } from "./stageGate.ts";
 import { PROJECT_ROLE_LABEL, PROJECT_ROLE_ORDER } from "./choices.ts";
-import { isOwnComment } from "./comments.ts";
-import type { Comment, Portfolio, ProjectMember, User } from "./types.ts";
+import type { Portfolio, ProjectMember, User } from "./types.ts";
 
 export type Role = "admin" | "member";
 
@@ -85,13 +84,10 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
   return { projects, other };
 }
 
-/** Collections a member may touch only on these fields: the requirement and checklist rows. Members set reference
+/** Collections a member may touch only on these fields: gate requirement rows. Members set reference
  *  links on them and nothing else — status, notes and shaping stay admin-only (the Dataverse role grants the tables
  *  Write, so this app-level check keeps member changes to the same shape). */
-const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"], acceptanceCriteria: ["documentUrl"] };
-
-/** Members can edit only their own comments (body, name, editedOn). */
-const MEMBER_COMMENT_FIELDS = new Set(["name", "body", "editedOn"]);
+const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"] };
 
 /** May this person make this change? Admin changes need an admin; project work needs the project; deletes are
  *  admin-only (the member role has no Delete privilege). */
@@ -101,11 +97,6 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
   // The member role has no Delete privilege: removals are admin-only, whatever the collection.
   if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {
-    if (p.collection === "comments") {
-      const row = rows(data, "comments").find((x) => x.id === p.id) as unknown as Comment | undefined;
-      if (!row || !isOwnComment(row, me)) return false;
-      if (!Object.keys(p.set).every((k) => MEMBER_COMMENT_FIELDS.has(k))) return false;
-    }
     const fields = MEMBER_LINK_ONLY[p.collection];
     if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;
   }

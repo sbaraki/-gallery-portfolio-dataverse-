@@ -97,6 +97,7 @@ projects over time, and each project carries its own run — or, for permanents,
 | muse_closing | Date only | Exhibitions: last public day. Empty for permanents, which run indefinitely after opening |
 | muse_documentlibraryurl | String (1000) | The project's SharePoint library on the exhibitions site. An admin pastes it in Edit project; the app trims it to the library and refuses sharing links, lists and other sites. The project's **Files** button opens it |
 | muse_projectcode | String (20) | Short code that starts each spending request's reference (e.g. HOCKEY). Admins set it in Edit project; empty uses the first word of the name. Unique across projects (app check) |
+| muse_budgetallocations | Memo (4000) | Optional JSON breakdown of planned budget by cost category (`muse_budgetline` choice integers) and `contingency` |
 
 ### muse_phase — one development phase of a project
 | Column | Type | Notes |
@@ -135,24 +136,12 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 ### muse_gatecriterion — a gate requirement
 Shown as **Gate requirement**; the table name predates requirements having criteria and is kept (renaming a deployed
 table is destructive). A requirement is something the team delivers to pass the gate — "Final design documentation
-delivered". Its status follows its checklist (`muse_requirementcriterion`); document links are references to
-the outputs of the work, with no approval tied to them (changed 2026-11-25: there is no submit-and-review step). Rules:
-`code-app/src/domain/requirements.ts`.
+delivered". Requirements are flat and categorized directly on `muse_gatecriterion`; document links are references to
+the outputs of the work, with no approval tied to them. Rules: `code-app/src/domain/requirements.ts`.
 
-```
-checklist items (admin confirms each: Complete · Incomplete · N/A)
-  all Complete or N/A ──▶ Complete (stamped: confirmed by, on)      any Incomplete ──▶ Incomplete      otherwise ──▶ Open
-no checklist: an admin clicks Mark complete (or Mark incomplete)      Waive (admin, with a reason) · Reopen undoes a waiver
-```
-
-- Adding an item to a Met requirement takes it back to Open; removing the last open item can complete it. A waived
-  requirement's checklist is frozen until reopened; a decided gate freezes everything, except the **conditions** of a
-  pass with conditions: requirements still open when the gate passed stay workable (confirm the checklist, mark complete,
-  waive, links) until settled. Their wording and checklist stay as decided. With none left open the gate reads
-  "Conditions met".
-- Links: one on the requirement (`muse_documenturl`) and one on each checklist item. The project team adds, changes or
-  clears them at any status until the gate is decided.
-- The gate counts requirements, not checklist items: readiness = (met + waived) / total.
+- An admin marks each requirement **Complete**, **Incomplete** (with an optional review note), or **Waived** (with a reason), or reopens it. A decided gate freezes everything except the **conditions** of a pass with conditions: requirements still open when the gate passed stay workable until settled.
+- Links: one on the requirement (`muse_documenturl`). The project team adds, changes or clears it at any status until the gate is decided.
+- The gate counts requirements: readiness = (met + waived) / total.
 - Legacy: Submitted (100000004) is no longer set; rows that carry it read as Open (its label is now "Open").
 
 | Column | Type | Notes |
@@ -165,24 +154,17 @@ no checklist: an admin clicks Mark complete (or Mark incomplete)      Waive (adm
 | muse_documenturl | String (1000) | Reference link to an output of the work (normally in the project's SharePoint library); no approval tied to it |
 | muse_submittedon / muse_submittedby | Date only / String (200) | Legacy (the old submit step); cleared when such a row moves on |
 | muse_reviewedon / muse_reviewedby | Date only / String (200) | Who confirmed it met (or waived it), and when |
-| muse_evidence | Memo | Shown as **Review note**: why it was waived (legacy: why it was returned) |
+| muse_evidence | Memo | Shown as **Review note**: why it was waived or marked incomplete |
 | muse_assignee | String (100) | The project team member responsible for meeting it (display name; the app's picker lists the project's team). Can only be changed while the gate is undecided |
+| muse_duedate | Date only | Optional target date; dated items appear as checkpoints on the phase timeline bar |
+| muse_category | String (60) | Optional free-text label chosen by the planner (e.g. Document, Meeting, Review, Action) |
+| muse_waitingonexternal | Boolean | True when this gate requirement is waiting on an external party (admin-only while open) |
 
 Members have Write on this table (they add reference links); adding, removing, confirming and waiving requirements is admin-only, enforced in
 the app (`domain/access.ts` scopes a member's change to their projects).
 
-### muse_requirementcriterion — a checklist item of a requirement
-What the work must include ("Floor plan and elevations at 1:50"). An admin confirms each one; the requirement
-follows. Members have Write too, for the reference link only (the app keeps everything else admin-only).
-
-| Column | Type | Notes |
-|---|---|---|
-| muse_name | String (200) | e.g. "Case layouts with object numbers" |
-| muse_requirementid | Lookup → muse_gatecriterion | Required, cascade delete |
-| muse_sequence | Whole number | Display order |
-| muse_checkstatus | Choice | muse_checkstatus |
-| muse_note | Memo | The reviewer's note on this item |
-| muse_documenturl | String (1000) | Reference link to an output of the work this item confirms (added 2026-11-25) |
+### muse_requirementcriterion — a checklist item of a requirement (parked)
+Retired in the code app (flat gate requirements on `muse_gatecriterion` replaced nested sub-checklists). Kept in `schema/model.json` as **parked** so managed-solution upgrades never perform destructive table drops.
 
 Plan templates (`muse_plantemplate`, version 2) carry each requirement's description and checklist; version 1
 templates (requirements as plain strings) still read.
@@ -284,26 +266,18 @@ Spending terms: `muse_expense.amount` is the **commitment** an admin approves; t
 expenses (`muse_expenseline`) only against approved requests, and every roll-up measures
 **spent of committed** (request → project → gallery → portfolio).
 
-### muse_milestone — a dated checkpoint inside a phase
-| Column | Type | Notes |
-|---|---|---|
-| muse_name | String (200) | e.g. "AV installed" |
-| muse_phaseid | Lookup → muse_phase | Required, cascade delete |
-| muse_date | Date only | On or after the phase start, on or before its gate. Moves with the phase when it is pushed later |
-| muse_status | Choice (muse_recordstatus) | Complete = done; anything else = open |
-| muse_assignee | String (100) | The project team member responsible for it (display name; the app's picker lists the project's team) |
+### muse_milestone — a dated checkpoint inside a phase (parked)
+Retired in the code app (dated gate requirements on `muse_gatecriterion` are the single source of truth for phase checkpoints). Kept in `schema/model.json` as **parked** so managed-solution upgrades never perform destructive table drops.
 
-Admins add, edit and remove milestones on the project's Plan tab; members tick them done. Requirements and milestones
-can each name one person from the project's team (`muse_assignee`), or nobody — a name stays on what it was assigned to
-even after the person leaves the team, until someone reassigns it. Milestones don't gate anything.
+### muse_comment — in-app comment threads (parked)
+Retired in the code app (structured fields such as Gate Decision Rationale, Requirement Review Note, and RAID Details/Resolution are used instead). Kept in `schema/model.json` as **parked**.
 
 ### muse_keydate — a museum-wide notable day or span
-Closures, holidays and special days, kept under **Settings → Key dates** and drawn as shaded bands on the
-roadmap timeline. Standalone: no lookups. Not yet used by the working-day arithmetic (Mon–Fri only).
+Kept under **Settings → Key dates** and drawn as shaded bands on the roadmap timeline. Normalized into two categories: **Non-working day** (`100000001`, plus retired `100000000`) which is excluded from working-day schedule arithmetic, and **Key date** (`100000002`, plus retired `100000003`) which is a visual marker only. Standalone: no lookups.
 | Column | Type | Notes |
 |---|---|---|
 | muse_name | String (200) | e.g. "Winter closure" |
-| muse_keydatetype | Choice (muse_keydatetype) | Holiday · Special event · Other (Closure is retired: stored closures show as holidays) |
+| muse_keydatetype | Choice (muse_keydatetype) | Non-working day (`100000001`, or retired `100000000`) · Key date (`100000002`, or retired `100000003`) |
 | muse_start | Date only | The day, or the first day of a span |
 | muse_end | Date only | Last day of a span (inclusive); empty for a single day |
 
@@ -357,7 +331,7 @@ column and any data in it; the next release then removes it from PROD.
 | muse_checkstatus (Checklist status) | Open (100000000) · Met (100000001, shown "Complete") · Not met (100000002, shown "Incomplete") · Not applicable (100000003) |
 | muse_projecttype | Traveller (100000000, was "Exhibition") · Permanent (100000001) · Capital (100000002) · Other (100000003) |
 | muse_phasetype | Idea development (100000000) · Content development (100000001) · Design development (100000002) · Implementation (100000003) · Deinstall (100000004) |
-| muse_keydatetype | Closure (100000000, retired — shown and saved as Holiday) · Holiday (100000001) · Special event (100000002) · Other (100000003) |
+| muse_keydatetype | Closure (100000000, retired — reads as Non-working day) · Holiday (100000001, shown "Non-working day") · Special event (100000002, shown "Key date") · Other (100000003, retired — reads as Key date) |
 
 All choice values start at 100000000 (the safe custom range, above Microsoft's reserved 0-segment) so seeded integer values are stable across environments.
 

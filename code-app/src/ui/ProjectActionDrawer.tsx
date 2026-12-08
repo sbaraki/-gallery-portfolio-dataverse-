@@ -4,6 +4,7 @@
  *  - Card 3: Open items (1-click resolve RAID items + pending spending requests).
  *  - Card 4: Project team roster with Manage trigger (opens Team in DetailsSheet). */
 import { Button, Checkbox } from "@fluentui/react-components";
+import { Clock12Regular } from "@fluentui/react-icons";
 import { useMemo } from "react";
 import { tempId } from "../data/store.ts";
 import { teamOf } from "../domain/access.ts";
@@ -57,24 +58,13 @@ export function ProjectSummaryRail({
     return sortCriteria(data.gateCriteria.filter((c) => c.gateId === curGate.id));
   }, [curGate, data.gateCriteria]);
 
-  const checksByReq = useMemo(() => {
-    const map = new Map<string, NonNullable<typeof data.acceptanceCriteria>>();
-    for (const c of data.acceptanceCriteria ?? []) {
-      const list = map.get(c.requirementId);
-      if (list) list.push(c);
-      else map.set(c.requirementId, [c]);
-    }
-    return map;
-  }, [data.acceptanceCriteria]);
-
   const toggleRequirement = (reqId: string) => {
     if (!curGate || !canWork) return;
     const req = gateReqs.find((r) => r.id === reqId);
     if (!req) return;
-    const checks = checksByReq.get(req.id) ?? [];
     const st = statusOf(req);
     const done = st === CriterionStatus.Met || st === CriterionStatus.Waived;
-    const out = markRequirement(curGate, req, checks, !done, { by: who, today });
+    const out = markRequirement(curGate, req, !done, { by: who, today });
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
     ctx.apply(`${req.name} ${done ? "reopened" : "completed"}`, out, "member");
   };
@@ -88,7 +78,8 @@ export function ProjectSummaryRail({
       status: RaidStatus.Closed,
       assignee: item.assignee ?? who,
       due: item.due,
-      details: item.details
+      details: item.details,
+      waitingOnExternal: item.waitingOnExternal
     }, () => tempId("raid"));
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
     ctx.apply(`Resolved “${item.name}”`, out, "member");
@@ -130,7 +121,7 @@ export function ProjectSummaryRail({
                   const st = statusOf(r);
                   const done = st === CriterionStatus.Met || st === CriterionStatus.Waived;
                   const late = !done && !!r.due && r.due < today;
-                  const hasMeta = !!(r.due || r.category || r.assignee);
+                  const hasMeta = !!(r.due || r.category || r.assignee || r.waitingOnExternal);
                   return (
                     <li key={r.id} className={"gp-ad-checkrow" + (done ? " is-done" : "")}>
                       <Checkbox
@@ -146,6 +137,7 @@ export function ProjectSummaryRail({
                                     {fmtDay(r.due, true)}{late && " · late"}
                                   </span>
                                 )}
+                                {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
                                 {r.category && <span className="gp-req-cat">{r.category}</span>}
                                 {r.assignee && <span>{r.assignee}</span>}
                               </span>
@@ -238,6 +230,7 @@ export function ProjectSummaryRail({
                         </span>
                       )}
                       {high && <span className="gp-req-cat is-bad">High</span>}
+                      {item.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
                       <span className="gp-req-cat">{RAID_TYPE_LABEL[item.type ?? RaidType.Action]}</span>
                       {item.assignee && <span>{item.assignee}</span>}
                     </span>

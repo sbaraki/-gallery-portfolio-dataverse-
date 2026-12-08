@@ -1,16 +1,20 @@
 /** A project's Spending tab: the budget strip, spending requests with inline-expandable ExpenseGrid ledgers
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
-  Button, Dropdown, Option, Tooltip
+  Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, Tooltip
 } from "@fluentui/react-components";
-import { Add16Regular, ArrowDownload16Regular, Attach16Regular, Delete16Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled } from "@fluentui/react-icons";
+import {
+  Add16Regular, ArrowDownload16Regular, Attach16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular,
+  Dismiss12Regular, DocumentPdf20Regular, Edit16Regular, Warning16Filled, Warning16Regular
+} from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
+import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectSpendingCsv } from "../domain/exportCsv.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fundsLabel, projectCode, removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
-  type ProjectView, type SpendFilter
+  applyApproval, approvalActions, budgetByCategory, canLogExpenses, fiscalLabel, fundsLabel, parseBudgetAllocations, projectCode,
+  removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, saveBudgetAllocations, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  type BudgetAllocations, type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, recallDraft, waitingDays } from "../domain/emailApproval.ts";
@@ -88,7 +92,18 @@ export function SpendingTab({
     (onExpanded ?? setLocalExpanded)(next);
   };
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
+  const [catFilter, setCatFilter] = useState<number>();
+  const [editingAllocs, setEditingAllocs] = useState(false);
+  const catSummary = useMemo(
+    () => budgetByCategory(view.project, expenses, ctx.data.expenseLines),
+    [view.project, expenses, ctx.data.expenseLines]
+  );
+  const [catOpen, setCatOpen] = useState(() => catSummary.hasAllocations);
   const handledItem = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    setCatFilter(undefined);
+    setCatOpen(budgetByCategory(view.project, view.expenses, ctx.data.expenseLines).hasAllocations);
+  }, [view.project.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!item || handledItem.current === item) return;
     const found = view.expenses.find((e) => e.id === item);
@@ -101,8 +116,12 @@ export function SpendingTab({
     }
   }, [item, view.expenses, ctx]);
   const isMember = ctx.can("member", view.project.id);
-  const rows = useMemo(() => spendRows(expenses, filter, search, category), [expenses, filter, search]);
-  const [showAll, onShowAll] = useShowAll(filter, search, year);
+  const isAdmin = ctx.can("admin");
+  const rows = useMemo(() => {
+    const base = spendRows(expenses, filter, search, category);
+    return catFilter === undefined ? base : base.filter((e) => (e.budgetLine ?? 100000006) === catFilter);
+  }, [expenses, filter, search, catFilter]);
+  const [showAll, onShowAll] = useShowAll(filter, search, year, catFilter);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
@@ -158,8 +177,77 @@ export function SpendingTab({
         </div>
       </section>
 
+      <section className="gp-cat-budget" aria-label="Budget by category">
+        <div className="gp-cat-budget-head">
+          <button type="button" className="gp-cat-budget-toggle" aria-expanded={catOpen} onClick={() => setCatOpen((v) => !v)}>
+            {catOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
+            <span>By category</span>
+          </button>
+          {isAdmin && (
+            <Button size="small" appearance="subtle" onClick={() => setEditingAllocs(true)}>Edit allocations</Button>
+          )}
+        </div>
+        {catOpen && (
+          <div className="gp-cat-budget-wrap">
+            <table className="gp-cat-budget-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Planned</th>
+                  <th>Committed</th>
+                  <th>Spent</th>
+                  <th>Left</th>
+                </tr>
+              </thead>
+              <tbody>
+                {catSummary.rows.map((r) => {
+                  const active = catFilter === r.category;
+                  return (
+                    <tr key={r.category} className={(active ? "is-active" : "") + (r.over ? " is-over" : "")}
+                      onClick={() => setCatFilter(active ? undefined : r.category)}>
+                      <td>{r.label}</td>
+                      <td>{r.allocated !== undefined ? money(r.allocated) : "—"}</td>
+                      <td>{money(r.committed)}</td>
+                      <td>{money(r.spent)}</td>
+                      <td className={r.over ? "gp-cell-bad" : undefined}>
+                        {r.over && <Warning16Regular aria-label="Over category allocation" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                        {r.remaining !== undefined ? (r.remaining < 0 ? `-${money(-r.remaining)}` : money(r.remaining)) : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {catSummary.contingency !== undefined && (
+                  <tr className="gp-cat-budget-sub">
+                    <td>Contingency</td>
+                    <td>{money(catSummary.contingency)}</td>
+                    <td>—</td>
+                    <td>—</td>
+                    <td>{money(catSummary.contingency)}</td>
+                  </tr>
+                )}
+              </tbody>
+              {catSummary.hasAllocations && b.budget > 0 && catSummary.totalAllocated !== b.budget && (
+                <tfoot>
+                  <tr>
+                    <td>{catSummary.unallocated < 0 ? "Over-allocated" : "Unallocated"}</td>
+                    <td className={catSummary.unallocated < 0 ? "gp-cell-bad" : undefined} colSpan={4}>
+                      {catSummary.unallocated < 0 ? `-${money(-catSummary.unallocated)}` : money(catSummary.unallocated)}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        )}
+      </section>
+
       <section className="gp-sb-section">
         <div className="gp-tab-filters">
+          {catFilter !== undefined && (
+            <button type="button" className="gp-filter-chip" onClick={() => setCatFilter(undefined)}>
+              {BUDGET_LINE_LABEL[catFilter] ?? "Category"} <Dismiss12Regular aria-hidden="true" />
+            </button>
+          )}
           <div className="gp-seg" role="group" aria-label="Filter spending requests">
             <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
               All <span className="gp-count">{counts.all}</span>
@@ -244,7 +332,107 @@ export function SpendingTab({
             if (out.ok) ctx.apply(`${l.name} deleted`, out, "admin");
           }} />
       )}
+      {editingAllocs && (
+        <EditAllocationsDialog
+          ctx={ctx}
+          view={view}
+          onClose={() => setEditingAllocs(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function EditAllocationsDialog({ ctx, view, onClose }: { ctx: Ctx; view: ProjectView; onClose(): void }) {
+  const initial = useMemo(() => parseBudgetAllocations(view.project.budgetAllocations), [view.project.budgetAllocations]);
+  const [lines, setLines] = useState<Record<number, string>>(() =>
+    Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initial.lines[cat] ? String(initial.lines[cat]) : ""]))
+  );
+  const [contingency, setContingency] = useState(() => (initial.contingency ? String(initial.contingency) : ""));
+  const [err, setErr] = useState<string>();
+
+  const nextPayload: BudgetAllocations = useMemo(() => {
+    const outLines: Record<number, number> = {};
+    for (const cat of BUDGET_LINE_ORDER) {
+      const raw = (lines[cat] ?? "").trim();
+      if (!raw) continue;
+      const n = Number(raw);
+      outLines[cat] = n;
+    }
+    const cRaw = contingency.trim();
+    return {
+      version: 1,
+      ...(cRaw ? { contingency: Number(cRaw) } : {}),
+      lines: outLines
+    };
+  }, [lines, contingency]);
+
+  const totalPlanned = useMemo(() => {
+    let sum = Number.isFinite(nextPayload.contingency) ? (nextPayload.contingency ?? 0) : 0;
+    for (const v of Object.values(nextPayload.lines)) if (Number.isFinite(v)) sum += v;
+    return sum;
+  }, [nextPayload]);
+
+  const budget = view.project.budget ?? 0;
+  const diff = budget - totalPlanned;
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const out = saveBudgetAllocations(view.project, nextPayload);
+    if (!out.ok) { setErr(out.reason); return; }
+    if (!out.patches.length) { onClose(); return; }
+    ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin", {
+      onDone: (ok) => { if (ok) onClose(); }
+    });
+  };
+
+  return (
+    <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open) onClose(); }}>
+      <DialogSurface className="gp-dialog">
+        <form onSubmit={save}>
+          <DialogBody>
+            <DialogTitle>Edit category allocations</DialogTitle>
+            <DialogContent className="gp-dialog-body">
+              <div className="gp-alloc-grid">
+                {BUDGET_LINE_ORDER.map((cat) => (
+                  <Field key={cat} label={BUDGET_LINE_LABEL[cat]}>
+                    <Input
+                      size="small"
+                      inputMode="decimal"
+                      contentBefore="$"
+                      value={lines[cat] ?? ""}
+                      onChange={(_, d) => { setLines((p) => ({ ...p, [cat]: d.value })); setErr(undefined); }}
+                    />
+                  </Field>
+                ))}
+                <Field label="Contingency">
+                  <Input
+                    size="small"
+                    inputMode="decimal"
+                    contentBefore="$"
+                    value={contingency}
+                    onChange={(_, d) => { setContingency(d.value); setErr(undefined); }}
+                  />
+                </Field>
+              </div>
+              <div className="gp-alloc-footer">
+                <span>Planned: <strong>{money(totalPlanned)}</strong></span>
+                {budget > 0 && (
+                  <span className={diff < 0 ? "gp-cell-bad" : "gp-muted"}>
+                    {diff < 0 ? `${money(-diff)} over budget` : `${money(diff)} unallocated`}
+                  </span>
+                )}
+              </div>
+              {err && <p className="gp-cell-bad" role="alert">{err}</p>}
+            </DialogContent>
+            <DialogActions>
+              <Button appearance="secondary" onClick={onClose}>Cancel</Button>
+              <Button appearance="primary" type="submit">Save</Button>
+            </DialogActions>
+          </DialogBody>
+        </form>
+      </DialogSurface>
+    </Dialog>
   );
 }
 

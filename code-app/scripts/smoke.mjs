@@ -86,7 +86,7 @@ async function main() {
     await projRow408.locator(".gp-namebtn").click();
     const projModal = page.getByRole("dialog", { name: "Project" });
     await projModal.waitFor({ state: "visible", timeout: 15000 });
-    check(await page.getByRole("grid", { name: "Roadmap" }).isVisible(), "Roadmap stays live behind the Project Modal");
+    check(await page.getByRole("grid", { name: "Roadmap", includeHidden: true }).isVisible(), "Roadmap stays live behind the Project Modal");
     check((await projModal.getByRole("tab").count()) === 3, "Project Modal shows 3 workspace tabs (Schedule, Spending, Log)");
     const addPhaseBtn = projModal.getByRole("button", { name: "Add phase" });
     await addPhaseBtn.waitFor({ state: "visible", timeout: 5000 });

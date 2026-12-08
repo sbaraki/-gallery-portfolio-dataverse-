@@ -179,6 +179,8 @@ test("an environment without the key-dates table still loads (schema not yet dep
   } finally { console.warn = warn; }
   assert.deepEqual(toDataverse("keyDates", { name: "Gala", type: 100000002, start: "2027-04-24", end: null }),
     { muse_name: "Gala", muse_keydatetype: 100000002, muse_start: "2027-04-24", muse_end: null });
+  assert.deepEqual(toDataverse("raidItems", { name: "Loan", waitingOnExternal: true }),
+    { muse_name: "Loan", muse_waitingonexternal: true });
 });
 
 test("a host that never answers times out instead of hanging", async () => {

@@ -6,6 +6,7 @@ import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/r
 import { ArrowLeft16Regular, ChevronLeft16Regular, ChevronRight16Regular, Dismiss20Regular, Edit16Regular, Folder16Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
+import { buildNonWorkingSet } from "../domain/dates.ts";
 import { isAwaiting, nextReference, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
@@ -39,7 +40,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 }) {
   const { data, today } = ctx;
   const ix = useMemo(() => indexPortfolio(data), [data]);
-  const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today)), [data, ix, today]);
+  const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
+  const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today, nonWorking)), [data, ix, today, nonWorking]);
 
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
