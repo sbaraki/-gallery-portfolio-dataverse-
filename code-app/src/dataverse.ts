@@ -182,11 +182,17 @@ export const TABLES: Record<Collection, TableSpec> = {
     fields: { body: ["muse_body", "text"], targetType: ["muse_targettype", "int"], targetId: ["muse_targetid", "text"],
       author: ["muse_author", "text"], authorId: ["muse_authorid", "text"], editedOn: ["muse_editedon", "datetime"] },
     lookups: { projectId: ["muse_ProjectId", "projects", "drop"] },
+    created: "createdOn", createdFull: true },
+  /** Private per-user tasks in My hub (User-level Dataverse security: each user sees only their own rows). */
+  personalTasks: { entity: "muse_personaltask", set: "muse_personaltasks", order: ["muse_due asc", "createdon desc"], unnamed: "(untitled task)",
+    fields: { due: ["muse_due", "date"], done: ["muse_done", "bool"], pinned: ["muse_pinned", "bool"],
+      notes: ["muse_notes", "text"], doneOn: ["muse_doneon", "date"] },
+    lookups: { projectId: ["muse_ProjectId", "projects", "clear"] },
     created: "createdOn", createdFull: true }
 };
 
 /** Tables added after the first deployment: an environment whose schema predates them still loads, without them. */
-export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments"]);
+export const OPTIONAL_TABLES = new Set(["keyDates", "milestones", "templates", "projectMembers", "settings", "acceptanceCriteria", "comments", "personalTasks"]);
 /** Retired tables parked in schema/model.json for safe PROD upgrades: never fetched or written by the code app. */
 export const PARKED_TABLES = new Set<Collection>(["milestones", "comments", "acceptanceCriteria"]);
 

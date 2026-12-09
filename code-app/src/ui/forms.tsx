@@ -52,20 +52,20 @@ export function Choice({ label, value, options, onChange, required, order }: { l
   );
 }
 
-export function RaidForm({ item, projectId, projectName, projects, checklist, initialCriterionId, users, me, onCancel, onSave, onOpenProject, inline }: {
-  item?: RaidItem; projectId: string; projectName?: string; projects?: Project[];
+export function RaidForm({ item, initial, projectId, projectName, projects, checklist, initialCriterionId, users, me, onCancel, onSave, onOpenProject, inline }: {
+  item?: RaidItem; initial?: { name?: string; due?: ISODay; details?: string; type?: number }; projectId: string; projectName?: string; projects?: Project[];
   checklist?: { id: string; label: string }[]; initialCriterionId?: string;
   today?: ISODay; users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void; inline?: boolean;
 }) {
   const [pickedProjectId, setPickedProjectId] = useState(() => projectId || projects?.[0]?.id || "");
   const targetProjectId = !item && projects?.length ? pickedProjectId : projectId;
-  const [name, setName] = useState(item?.name ?? "");
-  const [type, setType] = useState<number>(item?.type ?? RaidType.Risk);
+  const [name, setName] = useState(item?.name ?? initial?.name ?? "");
+  const [type, setType] = useState<number>(item?.type ?? initial?.type ?? RaidType.Risk);
   const [priority, setPriority] = useState<number>(item?.priority ?? Priority.Medium);
   const [status, setStatus] = useState<number>(item?.status ?? RaidStatus.Open);
-  const [due, setDue] = useState(item?.due ?? "");
-  const [details, setDetails] = useState(item?.details ?? "");
+  const [due, setDue] = useState(item?.due ?? initial?.due ?? "");
+  const [details, setDetails] = useState(item?.details ?? initial?.details ?? "");
   const [assignee, setAssignee] = useState(item?.assignee ?? me ?? "");
   const [waitingOnExternal, setWaitingOnExternal] = useState(!!item?.waitingOnExternal);
   const initCrit = item?.criterionId ?? initialCriterionId ?? "";

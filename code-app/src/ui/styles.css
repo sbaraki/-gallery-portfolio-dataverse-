@@ -2218,13 +2218,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-req-glyph.is-notmet { color: var(--gp-bad); }
 .gp-req-glyph.is-waived { color: var(--gp-warn-strong); }
 
-/* Centered Assigned to Me modal (shares .gp-modal chrome with ProjectModal & Settings) */
+/* Centered My hub modal (shares .gp-modal chrome with ProjectModal & Settings) */
 .gp-modal.gp-mywork-dialog.fui-DialogSurface {
-  --gp-modal-w: 920px;
+  --gp-modal-w: 1060px;
   --gp-modal-x: 20px;
   width: min(94vw, var(--gp-modal-w));
-  height: min(86dvh, 780px);
-  max-height: min(86dvh, 780px);
+  height: min(88dvh, 800px);
+  max-height: min(88dvh, 800px);
   border: 1px solid var(--gp-line);
 }
 .gp-modal.gp-mywork-dialog > .gp-modal-head {
@@ -2240,20 +2240,22 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   overflow: hidden;
 }
 .gp-modal.gp-mywork-dialog .gp-mywork-body {
-  display: block;
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 0;
 }
 .gp-mywork-greeting {
+  flex: none;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px var(--gp-modal-x);
+  padding: 12px var(--gp-modal-x);
   background: linear-gradient(180deg, var(--gp-canvas) 0%, var(--gp-surface) 100%);
-  border-bottom: 1px solid var(--gp-line-soft);
+  border-bottom: 1px solid var(--gp-line);
 }
 .gp-mywork-greeting-main {
   min-width: 0;
@@ -2281,6 +2283,124 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   color: var(--gp-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Two-column My hub workspace: Portfolio work (left) + Private My tasks (right) */
+.gp-myhub-cols {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
+  overflow: hidden;
+}
+.gp-myhub-col {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+.gp-myhub-col-tasks {
+  border-left: 1px solid var(--gp-line);
+  background: var(--gp-surface);
+}
+.gp-myhub-tasks-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.gp-myhub-tasks-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.gp-myhub-private {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--gp-muted);
+}
+.gp-myhub-add {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--gp-line-soft);
+  background: var(--gp-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gp-myhub-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gp-myhub-add-input { flex: 1 1 auto; min-width: 0; }
+.gp-myhub-add-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gp-myhub-add-proj { min-width: 150px; max-width: 220px; }
+.gp-myhub-add-hint { font-size: 11px; color: var(--gp-muted); }
+.gp-pt-pin {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-right: 10px;
+}
+.gp-pt-star { opacity: 0.45; transition: opacity 120ms ease, color 120ms ease; }
+.gp-pt-item:hover .gp-pt-star,
+.gp-pt-star:focus-visible,
+.gp-pt-star.is-pinned { opacity: 1; }
+.gp-pt-star.is-pinned { color: var(--gp-warn-strong); }
+
+/* Personal task details inside DetailsSheet */
+.gp-pt-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gp-pt-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-pt-due-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gp-pt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gp-pt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--gp-line-soft);
+}
+.gp-pt-actions-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 860px) {
+  .gp-modal.gp-mywork-dialog .gp-mywork-body { overflow-y: auto; }
+  .gp-myhub-cols { grid-template-columns: 1fr; overflow: visible; }
+  .gp-myhub-col { overflow-y: visible; }
+  .gp-myhub-col-tasks { border-left: 0; border-top: 1px solid var(--gp-line); }
 }
 .gp-mywork-quick {
   display: flex;

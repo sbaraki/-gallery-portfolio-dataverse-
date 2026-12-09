@@ -112,6 +112,11 @@
           "logicalName": "muse_comment",
           "isHidden": false
         },
+        "muse_personaltasks": {
+          "entitySetName": "muse_personaltasks",
+          "logicalName": "muse_personaltask",
+          "isHidden": false
+        },
         "systemusers": {
           "entitySetName": "systemusers",
           "logicalName": "systemuser",

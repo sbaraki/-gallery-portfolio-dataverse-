@@ -75,7 +75,7 @@ test("assignmentNotices: the button opens the item when there is one, and is lef
 
   const bare = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }));
   assert.ok(!bare.emails[0].html.includes("href="), "no app address set: no button, no link");
-  assert.match(bare.emails[0].html, /in Assigned to Me on the roadmap/, "the closing line says where to look instead");
+  assert.match(bare.emails[0].html, /in My hub on the roadmap/, "the closing line says where to look instead");
 });
 
 test("assignmentNotices: someone with no directory address is named, not emailed; your own work reaches you too", () => {

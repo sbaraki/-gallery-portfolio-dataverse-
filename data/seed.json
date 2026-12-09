@@ -3037,5 +3037,26 @@
       "muse_category": "Key date",
       "muse_duedate": "2027-04-30"
     }
+  },
+  {
+    "table": "muse_personaltasks",
+    "tag": "pt-1",
+    "data": {
+      "muse_name": "Call fabricator about plinth finish sample",
+      "muse_pinned": true,
+      "muse_done": false,
+      "muse_due": "2026-12-10",
+      "muse_notes": "Confirm matte finish matches Gallery 408 wall colour.",
+      "muse_ProjectId@odata.bind": "/muse_projects(@prj-408@)"
+    }
+  },
+  {
+    "table": "muse_personaltasks",
+    "tag": "pt-2",
+    "data": {
+      "muse_name": "Draft Q1 gallery tour talking points",
+      "muse_pinned": false,
+      "muse_done": false
+    }
   }
 ]

@@ -50,7 +50,8 @@ const out = {
   keyDates: [],
   milestones: [],
   projectMembers: [],
-  comments: []
+  comments: [],
+  personalTasks: []
 };
 
 /* The sample directory's user ids (code-app/src/data/sources.ts SAMPLE_TEAM): "Avery Chen" -> "u-avery". The seed
@@ -168,6 +169,18 @@ for (const r of seed) {
         author: s(d.muse_author),
         authorId: d.muse_author ? sampleUserId(d.muse_author) : undefined,
         createdOn: s(d.muse_createdon)
+      });
+      break;
+    case "muse_personaltasks":
+      out.personalTasks.push({
+        id: r.tag,
+        name: d.muse_name,
+        due: s(d.muse_due),
+        done: Boolean(d.muse_done),
+        pinned: Boolean(d.muse_pinned),
+        notes: s(d.muse_notes),
+        doneOn: s(d.muse_doneon),
+        projectId: ref(d["muse_ProjectId@odata.bind"])
       });
       break;
     default:

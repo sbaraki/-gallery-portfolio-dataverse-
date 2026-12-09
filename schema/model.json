@@ -1448,6 +1448,48 @@
           "maxLength": 64
         }
       ]
+    },
+    {
+      "schemaName": "muse_personaltask",
+      "displayName": "Personal task",
+      "displayCollection": "Personal tasks",
+      "entitySet": "muse_personaltasks",
+      "description": "Private per-user tasks in My hub; User-level security ensures each user sees only their own rows.",
+      "audit": false,
+      "primaryName": {
+        "schemaName": "muse_name",
+        "displayName": "Task"
+      },
+      "attributes": [
+        {
+          "schemaName": "muse_due",
+          "displayName": "Due date",
+          "type": "date"
+        },
+        {
+          "schemaName": "muse_done",
+          "displayName": "Done",
+          "type": "boolean",
+          "defaultValue": false
+        },
+        {
+          "schemaName": "muse_pinned",
+          "displayName": "Today",
+          "type": "boolean",
+          "defaultValue": false
+        },
+        {
+          "schemaName": "muse_notes",
+          "displayName": "Notes",
+          "type": "memo",
+          "maxLength": 2000
+        },
+        {
+          "schemaName": "muse_doneon",
+          "displayName": "Completed on",
+          "type": "date"
+        }
+      ]
     }
   ],
   "relationships": [
@@ -1658,6 +1700,16 @@
       "lookupSchemaName": "muse_CriterionId",
       "lookupLogical": "muse_criterionid",
       "lookupDisplay": "Checklist item",
+      "required": false,
+      "cascade": false
+    },
+    {
+      "schemaName": "muse_project_personaltasks",
+      "referenced": "muse_project",
+      "referencing": "muse_personaltask",
+      "lookupSchemaName": "muse_ProjectId",
+      "lookupLogical": "muse_projectid",
+      "lookupDisplay": "Project",
       "required": false,
       "cascade": false
     }

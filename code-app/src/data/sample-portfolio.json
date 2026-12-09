@@ -2387,5 +2387,22 @@
       "role": "Project Coordinator"
     }
   ],
-  "comments": []
+  "comments": [],
+  "personalTasks": [
+    {
+      "id": "pt-1",
+      "name": "Call fabricator about plinth finish sample",
+      "due": "2026-12-10",
+      "done": false,
+      "pinned": true,
+      "notes": "Confirm matte finish matches Gallery 408 wall colour.",
+      "projectId": "prj-408"
+    },
+    {
+      "id": "pt-2",
+      "name": "Draft Q1 gallery tour talking points",
+      "done": false,
+      "pinned": false
+    }
+  ]
 }

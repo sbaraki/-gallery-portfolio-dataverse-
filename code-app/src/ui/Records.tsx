@@ -391,7 +391,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const crumb = fromMyWork && onReturnMyWork ? (
       <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
-        <ArrowLeft16Regular aria-hidden="true" /> Assigned to Me
+        <ArrowLeft16Regular aria-hidden="true" /> My hub
       </button>
     ) : undefined;
 

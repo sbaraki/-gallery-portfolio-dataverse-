@@ -186,6 +186,21 @@ export interface Comment {
   editedOn?: string;
 }
 
+/** A private per-user task in My hub (the `muse_personaltasks` table; User-level Dataverse security). */
+export interface PersonalTask {
+  id: string;
+  name: string;
+  due?: ISODay;
+  done?: boolean;
+  /** Pinned / starred to Today at the top of My tasks. */
+  pinned?: boolean;
+  notes?: string;
+  doneOn?: ISODay;
+  /** Optional linked project (kept private to the user; cleared if the project is removed). */
+  projectId?: string;
+  createdOn?: string;
+}
+
 export interface Portfolio {
   locations: Location[];
   galleries: Gallery[];
@@ -204,11 +219,12 @@ export interface Portfolio {
   projectMembers: ProjectMember[];
   settings: Setting[];
   comments: Comment[];
+  personalTasks: PersonalTask[];
 }
 
 export type Collection = keyof Portfolio;
 export const COLLECTIONS: Collection[] = [
-  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings", "comments"
+  "locations", "galleries", "phases", "milestones", "projects", "gates", "gateCriteria", "acceptanceCriteria", "gateDecisions", "raidItems", "expenses", "expenseLines", "keyDates", "templates", "projectMembers", "settings", "comments", "personalTasks"
 ];
 
 /** Fill missing collections so older payloads (and partial live reads) still load. */

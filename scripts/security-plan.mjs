@@ -67,7 +67,7 @@ function check(roles, security, known) {
   }
   for (const [t, acts] of Object.entries(member.byTable)) {
     if (t !== probe && !acts.includes('Read')) throw new Error(`members must read ${t}`);
-    if (acts.includes('Delete') && !(t === 'muse_presence' && member.depthsByTable[t].Delete === 'Basic')) {
+    if (acts.includes('Delete') && !((t === 'muse_presence' || t === 'muse_personaltask') && member.depthsByTable[t].Delete === 'Basic')) {
       throw new Error(`members never delete (${t})`);
     }
     if ((acts.includes('Create') || acts.includes('Write')) && !acts.includes('Read')) throw new Error(`member can write ${t} without reading it`);

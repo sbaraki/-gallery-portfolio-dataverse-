@@ -186,26 +186,33 @@ async function main() {
     await page.keyboard.press("Escape");
     await gateModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1d. Admin Assigned to Me starts closed, opens as a centered modal with sections (no PM queue tab or 3-tab wall).
-    const myWorkBtn = page.getByRole("button", { name: /^Assigned to Me/i });
-    check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "Assigned to Me starts closed for admin");
+    // 1d. Admin My hub starts closed, opens as a two-column centered modal (Portfolio work + private My tasks).
+    const myWorkBtn = page.getByRole("button", { name: /^My hub/i });
+    check((await myWorkBtn.getAttribute("aria-pressed")) === "false", "My hub starts closed for admin");
     await myWorkBtn.click();
-    const myWorkPanel = page.getByRole("dialog", { name: "Assigned to Me" });
+    const myWorkPanel = page.getByRole("dialog", { name: "My hub" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
+    check(await myWorkPanel.getByRole("region", { name: "Daily summary" }).isVisible(), "My hub shows personalized daily greeting");
     const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
     const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
-    check(hasTriage || hasWithEo, "Assigned to Me shows To triage / Pending section for PM");
-    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "Assigned to Me shows Flagged items section for PM");
-    check((await myWorkPanel.getByRole("tab").count()) === 0, "Assigned to Me has no tab bar");
-    // Clicking an item opens it in an in-modal DetailsSheet without leaving Assigned to Me.
+    check(hasTriage || hasWithEo, "My hub shows To triage / Pending section for PM");
+    check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My hub shows Flagged items section for PM");
+    check(await myWorkPanel.getByRole("region", { name: "My tasks" }).isVisible(), "My hub shows private My tasks column");
+    check((await myWorkPanel.getByRole("tab").count()) === 0, "My hub has no tab bar");
+    // Quick-adding a private task saves immediately inside My tasks.
+    const quickInput = myWorkPanel.getByRole("textbox", { name: "Add a private task" });
+    await quickInput.fill("Confirm crate dimensions due:tomorrow");
+    await quickInput.press("Enter");
+    check(await myWorkPanel.getByText("Confirm crate dimensions").isVisible(), "My hub quick-adds a private task inline");
+    // Clicking an item opens it in an in-modal DetailsSheet without leaving My hub.
     await myWorkPanel.getByRole("region", { name: "Flagged items" }).locator(".gp-mywork-row").first().click();
     const workSheet = myWorkPanel.locator(".gp-details-sheet");
     await workSheet.waitFor({ state: "visible", timeout: 5000 });
-    check((await page.getByRole("dialog", { name: "Project" }).count()) === 0, "clicking an item in Assigned to Me keeps you in Assigned to Me (no Project Modal)");
+    check((await page.getByRole("dialog", { name: "Project" }).count()) === 0, "clicking an item in My hub keeps you in My hub (no Project Modal)");
     await page.keyboard.press("Escape");
     await workSheet.waitFor({ state: "hidden", timeout: 5000 });
-    check(await myWorkPanel.isVisible(), "1st Escape closes Details Sheet while keeping Assigned to Me open");
-    await myWorkPanel.getByRole("button", { name: "Close Assigned to Me", exact: true }).click();
+    check(await myWorkPanel.isVisible(), "1st Escape closes Details Sheet while keeping My hub open");
+    await myWorkPanel.getByRole("button", { name: "Close My hub", exact: true }).click();
     await myWorkPanel.waitFor({ state: "hidden", timeout: 5000 });
 
     // 1e. Unified Filter popover on Roadmap creates and clears a Site filter chip.
@@ -275,7 +282,7 @@ async function main() {
     await reqDeep.waitFor({ state: "visible", timeout: 20000 });
     check(await reqDeep.getByText("Museum-grade glass", { exact: false }).first().isVisible(), "spending request deep link opens in Details Sheet with logged expenses");
 
-    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project modal on Spending, Assigned to Me behind it.
+    // 4b. Flow-style deep link (?work=1&project=…&tab=spending&item=…) resolves: project modal on Spending, My hub behind it.
     await page.goto(`${BASE}/?work=1&project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
     await page.locator('.gp-tl[role="grid"]').waitFor({ state: "visible", timeout: 15000 });
     check(page.url().includes("work=1"), "?work=1 stays in the link");
@@ -283,24 +290,24 @@ async function main() {
     await flowModal.waitFor({ state: "visible", timeout: 15000 });
     check(/Spending/i.test(await flowModal.innerText()), "flow deep link opens the project modal on its Spending tab");
     await page.keyboard.press("Escape");
-    const flowWork = page.getByRole("dialog", { name: "Assigned to Me" });
+    const flowWork = page.getByRole("dialog", { name: "My hub" });
     await flowWork.waitFor({ state: "visible", timeout: 10000 });
-    check(await flowWork.isVisible(), "with the modal closed, ?work=1 shows Assigned to Me");
+    check(await flowWork.isVisible(), "with the modal closed, ?work=1 shows My hub");
     await page.keyboard.press("Escape");
     await flowWork.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 5. Member 10-minute loop (?role=member): Roadmap full-width by default, Assigned to Me opens as a centered modal with flat list + quick actions.
+    // 5. Member 10-minute loop (?role=member): Roadmap full-width by default, My hub opens as a centered modal with flat list + quick actions.
     await page.goto(`${BASE}/?role=member#/`, { waitUntil: "networkidle" });
     await page.getByRole("grid", { name: "Roadmap" }).waitFor({ timeout: 15000 });
     check((await page.locator("header [role=tab]").count()) === 0, "member view has no nav tabs (Roadmap only)");
     check((await page.locator("header").getByRole("button", { name: "Portfolio" }).count()) === 0, "member view has no Portfolio nav");
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "member view hides Settings gear icon");
-    const memberWorkBtn = page.getByRole("button", { name: /^Assigned to Me/i });
+    const memberWorkBtn = page.getByRole("button", { name: /^My hub/i });
     check((await memberWorkBtn.getAttribute("aria-pressed")) === "false",
-      "Assigned to Me modal starts closed by default for members");
+      "My hub modal starts closed by default for members");
     await memberWorkBtn.click();
-    const memberWork = page.getByRole("dialog", { name: "Assigned to Me" });
+    const memberWork = page.getByRole("dialog", { name: "My hub" });
     await memberWork.waitFor({ state: "visible", timeout: 10000 });
     check((await memberWork.getByRole("tab").count()) === 0, "member My work drops the 3-tab wall in favour of a flat list");
     check(await memberWork.getByRole("button", { name: "Spending request" }).isVisible(), "member My work offers direct Spending request action");

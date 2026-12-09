@@ -259,7 +259,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
 
 
   const workPressed = workOpen && !railOpen;
-  const workCount = canEdit ? myWork.counts.todo + adminQueue.total : myWork.counts.todo;
+  const openPersonalCount = useMemo(() => (data.personalTasks ?? []).filter((t) => !t.done).length, [data.personalTasks]);
+  const overduePersonalCount = useMemo(() => (data.personalTasks ?? []).filter((t) => !t.done && !!t.due && t.due < today).length, [data.personalTasks, today]);
+  const workCount = (canEdit ? myWork.counts.todo + adminQueue.total : myWork.counts.todo) + openPersonalCount;
 
   /* Dedicated Roadmap command bar: Filters on the left; view controls, admin actions, and My Work on the right. */
   const tools = (
@@ -343,15 +345,15 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
               <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} />
             </Tooltip>
           </div>
-          {/* Assigned to Me modal trigger: anchored at the far right. */}
-          <div className="gp-toolgroup" role="group" aria-label="Assigned to Me">
+          {/* My hub modal trigger: anchored at the far right. */}
+          <div className="gp-toolgroup" role="group" aria-label="My hub">
             <Tooltip
-              content={workPressed ? "Close Assigned to Me" : "Assigned to Me"}
+              content={workPressed ? "Close My hub" : "My hub"}
               relationship="description">
               <Button appearance="subtle" size="small" className="gp-work-toggle" icon={<ClipboardTaskListLtrRegular fontSize={16} />}
                 aria-pressed={workPressed} onClick={() => toggleWork(!workPressed)}>
-                Assigned to Me{workCount > 0 && (
-                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 ? " is-bad" : "")}>
+                My hub{workCount > 0 && (
+                  <span className={"gp-toolcount" + (myWork.counts.overdue > 0 || adminQueue.raids.length > 0 || overduePersonalCount > 0 ? " is-bad" : "")}>
                     {workCount}
                   </span>
                 )}

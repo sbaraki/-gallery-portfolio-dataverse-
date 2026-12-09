@@ -90,11 +90,18 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
 const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"] };
 
 /** May this person make this change? Admin changes need an admin; project work needs the project; deletes are
- *  admin-only (the member role has no Delete privilege). */
+ *  admin-only (except each user's own private `personalTasks`, which Dataverse scopes via User-level privileges). */
 export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "patches" | "creates" | "removes">, me: Me, need: "admin" | "member"): boolean {
   if (role === "admin") return true;
   if (need === "admin") return false;
-  // The member role has no Delete privilege: removals are admin-only, whatever the collection.
+  // Private personal tasks are owned per user (Dataverse Basic privileges): any signed-in user may create, edit, and delete their own.
+  const allPersonal =
+    change.patches.every((p) => p.collection === "personalTasks") &&
+    change.creates.every((c) => c.collection === "personalTasks") &&
+    (change.removes ?? []).every((r) => r.collection === "personalTasks") &&
+    (change.patches.length + change.creates.length + (change.removes ?? []).length > 0);
+  if (allPersonal) return true;
+  // The member role has no Delete privilege on shared tables: removals are admin-only.
   if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {
     const fields = MEMBER_LINK_ONLY[p.collection];

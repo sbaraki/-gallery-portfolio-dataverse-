@@ -170,7 +170,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     + `<p style="margin:12px 0 0">You have ${one ? "a new assignment" : `${work.length} new assignments`}.</p>`;
   const action = appUrl
     ? `<p style="margin:24px 0 0">${button(openLink(appUrl, one ? work[0].open : ASSIGNMENTS_HASH), `Open in ${APP}`)}</p>`
-    : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} in Assigned to Me on the roadmap.</p>`;
+    : `<p style="margin:12px 0 0">Open ${APP} to see ${one ? "it" : "them"} in My hub on the roadmap.</p>`;
   return `<div style="${BODY};max-width:600px;margin:0 auto">`
     + `<p style="margin:0 0 12px;font-size:13pt;font-weight:600">${APP}</p>`
     + `<hr style="border:none;border-top:1px solid ${LINE};margin:0">`

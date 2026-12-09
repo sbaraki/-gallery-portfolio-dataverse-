@@ -16,13 +16,15 @@ test("both roles cover every table in the model", () => {
   for (const r of roles) assert.deepEqual(Object.keys(r.byTable).sort(), model.tables.map((t) => t.schemaName).sort(), r.name);
 });
 
-test("members change only project work: RAID, spending requests, expenses, milestones, requirement and checklist links, and own presence", () => {
+test("members change only project work: RAID, spending requests, expenses, milestones, requirement and checklist links, own presence, and private personal tasks", () => {
   const writable = Object.entries(role("member").byTable).filter(([, a]) => a.includes("Create") || a.includes("Write")).map(([t]) => t).sort();
-  assert.deepEqual(writable, ["muse_comment", "muse_expense", "muse_expenseline", "muse_gatecriterion", "muse_milestone", "muse_presence", "muse_raiditem", "muse_requirementcriterion"]);
+  assert.deepEqual(writable, ["muse_comment", "muse_expense", "muse_expenseline", "muse_gatecriterion", "muse_milestone", "muse_personaltask", "muse_presence", "muse_raiditem", "muse_requirementcriterion"]);
   // Presence is Org-Read, User-Create/Write/Delete for both roles so every user only manages their own row.
+  // Personal tasks are strictly User-level (Basic) on every action including Read so every user sees only their own tasks.
   for (const r of roles) {
     assert.equal(r.depthsByTable.muse_presence.Read, "Global", r.name);
     for (const a of ["Create", "Write", "Delete"]) assert.equal(r.depthsByTable.muse_presence[a], "Basic", `${r.name} ${a}`);
+    for (const a of ["Read", "Create", "Write", "Delete"]) assert.equal(r.depthsByTable.muse_personaltask[a], "Basic", `${r.name} personaltask ${a}`);
   }
   // Reference links update the requirement and checklist rows; adding, removing or confirming them stays with admins (in the app).
   assert.deepEqual(role("member").byTable.muse_gatecriterion.sort(), ["Read", "Write"]);
@@ -50,7 +52,11 @@ test("privilege names follow Dataverse's prv<Action><table> and both roles can r
   for (const r of roles) {
     assert.ok(r.privileges.every((p) => /^prv(Create|Read|Write|Delete|Append|AppendTo|Assign|Share)muse_\w+$|^prvReadUser$/.test(p.name)), r.name);
     assert.ok(r.privileges.some((p) => p.name === "prvReadUser"));
-    assert.ok(r.privileges.every((p) => (p.name.endsWith("muse_presence") && !p.name.startsWith("prvRead") ? p.depth === "Basic" : p.depth === "Global")), r.name);
+    assert.ok(r.privileges.every((p) => {
+      if (p.name.endsWith("muse_personaltask")) return p.depth === "Basic";
+      if (p.name.endsWith("muse_presence") && !p.name.startsWith("prvRead")) return p.depth === "Basic";
+      return p.depth === "Global";
+    }), r.name);
   }
 });
 
