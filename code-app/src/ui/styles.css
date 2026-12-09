@@ -2218,17 +2218,19 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-req-glyph.is-notmet { color: var(--gp-bad); }
 .gp-req-glyph.is-waived { color: var(--gp-warn-strong); }
 
-/* Centered Assigned to Me modal with in-modal slide-over DetailsSheet */
-.gp-dialog.gp-mywork-dialog {
-  width: min(880px, calc(100vw - 32px));
-  max-width: 880px;
-  height: min(740px, calc(100vh - 48px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+/* Centered Assigned to Me modal (shares .gp-modal chrome with ProjectModal & Settings) */
+.gp-modal.gp-mywork-dialog.fui-DialogSurface {
+  --gp-modal-w: 920px;
+  --gp-modal-x: 20px;
+  width: min(94vw, var(--gp-modal-w));
+  height: min(86dvh, 780px);
+  max-height: min(86dvh, 780px);
+  border: 1px solid var(--gp-line);
 }
-.gp-dialog.gp-mywork-dialog > .gp-modal-head,
-.gp-dialog.gp-mywork-dialog > .gp-modal-foot { flex: none; }
+.gp-modal.gp-mywork-dialog > .gp-modal-head {
+  padding: 14px var(--gp-modal-x) 12px;
+}
+.gp-modal.gp-mywork-dialog > .gp-modal-foot { flex: none; }
 .gp-mywork-stage {
   position: relative;
   flex: 1 1 auto;
@@ -2237,12 +2239,48 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   flex-direction: column;
   overflow: hidden;
 }
-.gp-dialog.gp-mywork-dialog .gp-mywork-body {
+.gp-modal.gp-mywork-dialog .gp-mywork-body {
   display: block;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding: 0;
+}
+.gp-mywork-greeting {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px var(--gp-modal-x);
+  background: linear-gradient(180deg, var(--gp-canvas) 0%, var(--gp-surface) 100%);
+  border-bottom: 1px solid var(--gp-line-soft);
+}
+.gp-mywork-greeting-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-mywork-greeting-hi {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--gp-text);
+}
+.gp-mywork-greeting-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--gp-text2);
+}
+.gp-mywork-greeting-date {
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--gp-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .gp-mywork-quick {
   display: flex;

@@ -29,6 +29,28 @@ import { myName } from "./Requirements.tsx";
 import { assignmentInspector, type InspectorOpen } from "./route.ts";
 import { DecisionDialogs, category } from "./SpendingTab.tsx";
 
+function firstNameOf(fullName?: string): string | undefined {
+  const clean = fullName?.trim();
+  if (!clean) return undefined;
+  return clean.split(/\s+/)[0];
+}
+
+function timeGreeting(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function plural(n: number, one: string, many = one + "s"): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function joinList(parts: string[]): string {
+  if (parts.length <= 1) return parts[0] ?? "";
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+}
+
 function matchesInspector(a: Assignment, insp?: InspectorOpen): boolean {
   if (!insp) return false;
   const target = assignmentInspector(a.target);
@@ -237,11 +259,36 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
   const hasPmSections = queue.total > 0;
   const nothingOpen = !hasPmSections && todoRows.length === 0;
+  const firstName = firstNameOf(me);
+  const greeting = `${timeGreeting(new Date().getHours())}${firstName ? `, ${firstName}` : ""}.`;
+  const summaryParts: string[] = [];
+  if (queue.triage.length > 0) summaryParts.push(`${plural(queue.triage.length, "request")} to triage`);
+  if (queue.withEo.length > 0) summaryParts.push(`${queue.withEo.length} awaiting EO`);
+  if (queue.raids.length > 0) summaryParts.push(plural(queue.raids.length, "flagged item"));
+  if (todoRows.length > 0) summaryParts.push(plural(todoRows.length, "assigned item"));
+  const greetingSummary = summaryParts.length > 0
+    ? `You have ${joinList(summaryParts)}.`
+    : waitingRows.length > 0
+      ? `You're all caught up — ${plural(waitingRows.length, "item")} waiting on approval.`
+      : "You're all caught up — nothing needs your attention right now.";
 
   const bodyContent = !me && !hasPmSections ? (
     <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
   ) : (
     <>
+      <div className="gp-mywork-greeting" role="region" aria-label="Daily summary">
+        <div className="gp-mywork-greeting-main">
+          <p className="gp-mywork-greeting-hi">{greeting}</p>
+          <p className="gp-mywork-greeting-sub">
+            {greetingSummary}
+            {totalOverdue > 0 && (
+              <> <span className="gp-mywork-overdue">{plural(totalOverdue, "item")} overdue.</span></>
+            )}
+          </p>
+        </div>
+        <span className="gp-mywork-greeting-date">{fmtDay(today)}</span>
+      </div>
+
       {queue.triage.length > 0 && (
         <section aria-label="To triage">
           <div className="gp-mywork-sechead">
@@ -547,7 +594,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   return (
     <>
       <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !(sheetNode && d.type === "escapeKeyDown")) closeModal(); }}>
-        <DialogSurface className="gp-dialog gp-mywork gp-mywork-dialog" aria-label="Assigned to Me">
+        <DialogSurface className="gp-modal gp-mywork gp-mywork-dialog" aria-label="Assigned to Me">
           <header className="gp-modal-head" ref={headRef}>
             <div className="gp-modal-titles">
               <DialogTitle as="h2" className="gp-modal-title">Assigned to Me</DialogTitle>
