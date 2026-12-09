@@ -33,57 +33,57 @@ colors:
   stroke-soft: "#e6eaf0"
 typography:
   page-title:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "28px"
     fontWeight: 600
     lineHeight: "36px"
     letterSpacing: "-0.02em"
   kpi-figure:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "32px"
     fontWeight: 600
     lineHeight: "40px"
     letterSpacing: "-0.02em"
     fontFeature: "tnum"
   screen-title:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "20px"
     fontWeight: 600
     lineHeight: "28px"
     letterSpacing: "-0.01em"
   panel-title:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "16px"
     fontWeight: 600
     lineHeight: "22px"
   row-name:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "14px"
     fontWeight: 600
   control:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "13px"
     fontWeight: 500
     lineHeight: "18px"
   body:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "13px"
     fontWeight: 400
   meta:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "12px"
     fontWeight: 400
   overline:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "12px"
     fontWeight: 600
     letterSpacing: "0.04em"
   status-label:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "12px"
     fontWeight: 600
   chart-label:
-    fontFamily: "'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
+    fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
     fontSize: "11px"
     fontWeight: 600
   code:
@@ -182,7 +182,7 @@ components:
 <!-- impeccable:design-map -->
 Name: Exhibitions Roadmap
 Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #6d4fc2; tertiary: passed-green #0e6b2d; phase-content: #1b6f8a; neutral: ink #111827; page: #f3f5f8 (+20 more in the sidecar)
-Fonts: Segoe UI (page-title, kpi-figure, screen-title, panel-title, row-name, control, body, meta, overline, chart-label) + monospace (code: reference IDs, fiscal years)
+Fonts: Aptos (page-title, kpi-figure, screen-title, panel-title, row-name, control, body, meta, overline, chart-label) + monospace (code: reference IDs, fiscal years)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 24px
 Radius: hairline 2px, sm 4px, md 6px, lg 8px, pill 9px
 North Star: "The Opening Night Countdown"
@@ -207,7 +207,7 @@ Elevation:
 Don't:
 - Don't rebuild Fluent's accessible overlays, dialogs, drawers, menus, or tooltips from scratch—use Fluent UI 9 as the behavioral engine.
 - Don't add heavy shadows or shadows on data tables or timeline rows; keep them separated with warm hairlines and tone steps.
-- Don't introduce a second proportional typeface; stay on Segoe UI (plus system monospace strictly for reference IDs/codes).
+- Don't introduce a second proportional typeface; stay on Aptos (plus system monospace strictly for reference IDs/codes).
 - Don't use Communication Blue (#0f6cbd) for timeline phase bars or passive data—keep it exclusively for interactive actions, focus, and selection.
 - Phase bars take their type's hue (Content cerulean-teal #1b6f8a, Design green #107c10, Implementation orange #e8890c with a #a35a00 ring, other phases done-grey); state is the treatment: current solid, done a pale tint, locked stripes, late solid with a red ring.
 - Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.

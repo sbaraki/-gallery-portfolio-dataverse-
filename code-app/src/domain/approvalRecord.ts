@@ -7,8 +7,8 @@ import { fiscalLabel, isFiscalYear } from "./dates.ts";
 import { fundsLabel } from "./project.ts";
 import { BRAND } from "./brand.ts";
 
-/** Email body: Segoe UI in the org's Process Black. Exported so the draft email matches. */
-export const BODY = `font-family:Segoe UI,Arial,sans-serif;font-size:11pt;color:${BRAND.black}`;
+/** Email body: Aptos (with Segoe UI fallback) in the org's Process Black. Exported so the draft email matches. */
+export const BODY = `font-family:Aptos,Segoe UI,Arial,sans-serif;font-size:11pt;color:${BRAND.black}`;
 
 export const CLASSIFICATION = "Protected A";
 /** The museum's time zone: approval times read as Edmonton time wherever they're shown. */
