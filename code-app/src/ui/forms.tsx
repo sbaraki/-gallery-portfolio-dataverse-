@@ -392,9 +392,8 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
   useReturnFocus();
   const pickFile = (f?: File) => {
     if (!f) { setFile(undefined); setFileErr(undefined); return; }
-    const ok = /\.(pdf|eml|msg)$/i.test(f.name)
-      || f.type === "application/pdf" || f.type === "message/rfc822" || f.type === "application/vnd.ms-outlook";
-    if (!ok) { setFile(undefined); setFileErr("Attach a PDF, .eml, or Outlook .msg file."); return; }
+    const ok = /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+    if (!ok) { setFile(undefined); setFileErr("Attach a PDF file."); return; }
     setFile(f); setFileErr(undefined);
   };
   return (
@@ -425,7 +424,7 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
-              <Field label={`${eoName}'s approval (optional \u2014 PDF, .eml, or .msg)`}
+              <Field label={`${eoName}'s approval (optional \u2014 PDF)`}
                 validationState={fileErr ? "error" : undefined} validationMessage={fileErr}>
                 {(fieldProps) => (
                   <div
@@ -435,7 +434,7 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
                     onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
                   >
                     <input {...fieldProps} ref={fileRef} type="file" name="approval-email" className="gp-file-native"
-                      accept=".pdf,.eml,.msg,application/pdf,message/rfc822,application/vnd.ms-outlook"
+                      accept=".pdf,application/pdf"
                       onChange={(e) => pickFile(e.target.files?.[0])} />
                     {file ? (
                       <div className="gp-file-picked">
@@ -445,7 +444,7 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
                     ) : (
                       <div className="gp-file-prompt">
                         <Button size="small" appearance="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>Choose file</Button>
-                        <span className="gp-muted gp-small">or drop PDF, .eml, or .msg here</span>
+                        <span className="gp-muted gp-small">or drop a PDF here</span>
                       </div>
                     )}
                   </div>
@@ -461,7 +460,7 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
               </div>
               <Field label="Note"><Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={2} resize="vertical" /></Field>
               <p className="gp-dialog-note">
-                Records the approval and emails the requester.{!file ? " You can attach the EO's email later." : ""}
+                Records the approval and emails the requester.
               </p>
     </DecisionShell>
   );

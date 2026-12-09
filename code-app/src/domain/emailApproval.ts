@@ -3,7 +3,7 @@
  *  at the push of a button — the app downloads it as an .eml that opens in Outlook, addressed to the EO, and the PM
  *  sends it themselves. The EO's reply lands in the PM's mailbox; nothing is parsed. When the approval arrives, the
  *  When the approval arrives, the PM approves the request in the app and optionally attaches the EO's email
- *  (PDF, .eml, or .msg). The requester is emailed the decision (approve or return) as the signed-in PM.
+ *  (PDF). The requester is emailed the decision (approve or return) as the signed-in PM.
  *  Pure, unit-tested (tests/emailApproval.test.ts). */
 import type { Me, Role } from "./access.ts";
 import { ExpenseStatus } from "./choices.ts";

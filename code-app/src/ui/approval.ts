@@ -78,7 +78,7 @@ export async function sendEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<
 
 /* ------------------------------------------- step 4: the PM records the EO's decision */
 
-/** What the PM adds when approving: optional EO approval attachment (PDF, .eml, or .msg), approval date,
+/** What the PM adds when approving: optional EO approval attachment (PDF), approval date,
  *  budget reference, and note. */
 export interface EoApprovalExtras { approvedDate?: ISODay; budgetReference?: string; note?: string; file?: File }
 

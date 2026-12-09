@@ -614,7 +614,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
                 ) : pm ? (
                   <>
                     <input ref={attachRef} type="file" className="gp-file-native"
-                      accept=".pdf,.eml,.msg,application/pdf,message/rfc822,application/vnd.ms-outlook"
+                      accept=".pdf,application/pdf"
                       onChange={async (ev) => {
                         const file = ev.target.files?.[0];
                         ev.target.value = "";
