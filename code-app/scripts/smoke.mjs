@@ -197,6 +197,14 @@ async function main() {
     check(hasTriage || hasWithEo, "Assigned to Me shows To triage / Pending section for PM");
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "Assigned to Me shows Flagged items section for PM");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "Assigned to Me has no tab bar");
+    // Clicking an item opens it in an in-modal DetailsSheet without leaving Assigned to Me.
+    await myWorkPanel.getByRole("region", { name: "Flagged items" }).locator(".gp-mywork-row").first().click();
+    const workSheet = myWorkPanel.locator(".gp-details-sheet");
+    await workSheet.waitFor({ state: "visible", timeout: 5000 });
+    check((await page.getByRole("dialog", { name: "Project" }).count()) === 0, "clicking an item in Assigned to Me keeps you in Assigned to Me (no Project Modal)");
+    await page.keyboard.press("Escape");
+    await workSheet.waitFor({ state: "hidden", timeout: 5000 });
+    check(await myWorkPanel.isVisible(), "1st Escape closes Details Sheet while keeping Assigned to Me open");
     await myWorkPanel.getByRole("button", { name: "Close Assigned to Me", exact: true }).click();
     await myWorkPanel.waitFor({ state: "hidden", timeout: 5000 });
 

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
 import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
-import { gateName, indexPortfolio, planProject, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateName, indexPortfolio, planProject, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
 import { UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
@@ -31,6 +31,123 @@ const TAB_LABEL: Record<ProjectTab, string> = {
   team: "Team"
 };
 
+export function recordExists(data: Ctx["data"], rec: Open | InspectorOpen): boolean {
+  return rec.type === "project" ? data.projects.some((x) => x.id === rec.id)
+    : rec.type === "gate" ? data.gates.some((x) => x.id === rec.id)
+    : rec.type === "phase" ? data.phases.some((x) => x.id === rec.id)
+    : rec.type === "gallery" ? data.galleries.some((x) => x.id === rec.id)
+    : rec.type === "request" ? data.expenses.some((x) => x.id === rec.id)
+    : data.raidItems.some((x) => x.id === rec.id);
+}
+
+/** Shared inline inspector body for sub-project records (Gate, Phase, Gallery, Spending request, RAID item).
+ *  Used inside DetailsSheet in both the Project Modal and the Assigned to Me modal. */
+export function RecordInspectorBody({
+  ctx, ix, programmes, sub, onSelect, onOpenProject, guardNav
+}: {
+  ctx: Ctx;
+  ix: Index;
+  programmes: Programme[];
+  sub: InspectorOpen;
+  onSelect(s: InspectorOpen): void;
+  onOpenProject(id: string): void;
+  guardNav(go: () => void): void;
+}) {
+  const { data, today } = ctx;
+  const canEdit = ctx.can("admin");
+  const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
+  const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
+  const [expEdit, setExpEdit] = useState<Expense>();
+  const [lineEdit, setLineEdit] = useState<LineEdit>();
+
+  useEffect(() => {
+    setDeciding(undefined);
+    setReqDeciding(undefined);
+    setExpEdit(undefined);
+    setLineEdit(undefined);
+  }, [sub.type, sub.id]);
+
+  const deciderSuggestions = useMemo(
+    () => [...new Set([...ctx.users.map((u) => u.name), ...data.gates.flatMap((g) => (g.forum?.trim() ? [g.forum.trim()] : []))])],
+    [ctx.users, data.gates]
+  );
+
+  const place = recordPlace(ctx, sub, programmes);
+  const parentProject = place.project;
+  const expense = sub.type === "request" ? data.expenses.find((e) => e.id === sub.id) : undefined;
+  const reqProjectView = parentProject && (sub.type === "request" || reqDeciding || expEdit)
+    ? projectView(data, parentProject, today)
+    : undefined;
+
+  if (sub.type === "request" && expense && reqProjectView) {
+    if (expEdit) {
+      return (
+        <ExpenseForm
+          expense={expEdit}
+          projectId={parentProject!.id}
+          today={today}
+          users={ctx.users}
+          me={ctx.user}
+          meId={ctx.me.id}
+          admin={ctx.can("admin")}
+          inline
+          remaining={reqProjectView.budget.remaining - reqProjectView.budget.inApproval}
+          refFor={(fy) => nextReference(parentProject!, fy, data.expenses)}
+          onCancel={() => setExpEdit(undefined)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })}
+        />
+      );
+    }
+    if (lineEdit) {
+      return (
+        <ExpenseLineForm
+          expense={lineEdit.expense}
+          line={lineEdit.line}
+          today={today}
+          users={ctx.users}
+          me={ctx.user}
+          inline
+          committed={lineEdit.expense.amount ?? 0}
+          spent={spentOf(lineEdit.expense, data.expenseLines).spent}
+          onCancel={() => setLineEdit(undefined)}
+          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })}
+        />
+      );
+    }
+    if (reqDeciding && reqProjectView) {
+      return <DecisionDialogs ctx={ctx} view={reqProjectView} d={reqDeciding} budget={reqProjectView.budget} inline onClose={() => setReqDeciding(undefined)} />;
+    }
+    return (
+      <RequestDetails ctx={ctx} view={reqProjectView} e={expense}
+        onDecide={(kind) => setReqDeciding({ expense, kind })}
+        onEdit={() => setExpEdit(expense)}
+        onLog={(line) => setLineEdit({ expense, line })} />
+    );
+  }
+
+  if (deciding && sub.type === "gate") {
+    return (
+      <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
+        suggestions={deciderSuggestions}
+        inline
+        onCancel={() => setDeciding(undefined)}
+        onSubmit={(out) => {
+          const g = deciding.plan.gate!;
+          out.creates.forEach((c) => { c.record.id = tempId("gd"); });
+          ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
+          setDeciding(undefined);
+        }} />
+    );
+  }
+
+  return (
+    <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={sub} today={today} canEdit={canEdit}
+      onSelect={(s) => guardNav(() => onSelect(s))} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
+      onDecide={(plan, programme) => setDeciding({ plan, programme })}
+      onOpenProject={(id) => guardNav(() => onOpenProject(id))} />
+  );
+}
+
 export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, onReturnMyWork }: {
   ctx: Ctx;
   open: RailRecord;
@@ -45,9 +162,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today, nonWorking)), [data, ix, today, nonWorking]);
 
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
-  const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
-  const [expEdit, setExpEdit] = useState<Expense>();
-  const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [sheetForm, setSheetForm] = useState<"project" | "new-raid" | "new-expense" | "new-line">();
   const [raidCriterionId, setRaidCriterionId] = useState<string>();
 
@@ -64,9 +178,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const projTabKey = open.type === "project" ? open.tab : undefined;
   useEffect(() => {
     setDeciding(undefined);
-    setReqDeciding(undefined);
-    setExpEdit(undefined);
-    setLineEdit(undefined);
     setSheetForm(undefined);
     setRaidCriterionId(undefined);
   }, [open.type, open.id, projTabKey, inspectKey]);
@@ -78,82 +189,18 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   );
 
   const activeSub: InspectorOpen | undefined = open.type === "project" ? open.inspect : open;
-  const recordExists = (rec: Open | InspectorOpen): boolean =>
-    rec.type === "project" ? data.projects.some((x) => x.id === rec.id)
-      : rec.type === "gate" ? data.gates.some((x) => x.id === rec.id)
-      : rec.type === "phase" ? data.phases.some((x) => x.id === rec.id)
-      : rec.type === "gallery" ? data.galleries.some((x) => x.id === rec.id)
-      : rec.type === "request" ? data.expenses.some((x) => x.id === rec.id)
-      : data.raidItems.some((x) => x.id === rec.id);
 
-  // Shared renderer for sub-project records (Gate, Phase, Gallery, Spending request, RAID item)
-  const renderInspectorBody = (sub: InspectorOpen) => {
-    const place = recordPlace(ctx, sub, programmes);
-    const parentProject = place.project;
-    const expense = sub.type === "request" ? data.expenses.find((e) => e.id === sub.id) : undefined;
-    const reqProjectView = parentProject && (sub.type === "request" || reqDeciding || expEdit)
-      ? projectView(data, parentProject, today)
-      : undefined;
-
-    return (
-      <>
-        {sub.type === "request" && expense && reqProjectView ? (
-          expEdit ? (
-            <ExpenseForm
-              expense={expEdit}
-              projectId={parentProject!.id}
-              today={today}
-              users={ctx.users}
-              me={ctx.user}
-              meId={ctx.me.id}
-              admin={ctx.can("admin")}
-              inline
-              remaining={reqProjectView.budget.remaining - reqProjectView.budget.inApproval}
-              refFor={(fy) => nextReference(parentProject!, fy, data.expenses)}
-              onCancel={() => setExpEdit(undefined)}
-              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })}
-            />
-          ) : lineEdit ? (
-            <ExpenseLineForm
-              expense={lineEdit.expense}
-              line={lineEdit.line}
-              today={today}
-              users={ctx.users}
-              me={ctx.user}
-              inline
-              committed={lineEdit.expense.amount ?? 0}
-              spent={spentOf(lineEdit.expense, data.expenseLines).spent}
-              onCancel={() => setLineEdit(undefined)}
-              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })}
-            />
-          ) : reqDeciding && reqProjectView ? (
-            <DecisionDialogs ctx={ctx} view={reqProjectView} d={reqDeciding} budget={reqProjectView.budget} inline onClose={() => setReqDeciding(undefined)} />
-          ) : (
-            <RequestDetails ctx={ctx} view={reqProjectView} e={expense}
-              onDecide={(kind) => setReqDeciding({ expense, kind })}
-              onEdit={() => setExpEdit(expense)}
-              onLog={(line) => setLineEdit({ expense, line })} />
-          )
-        ) : deciding && sub.type === "gate" ? (
-          <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
-            suggestions={deciderSuggestions}
-            inline
-            onCancel={() => setDeciding(undefined)}
-            onSubmit={(out) => {
-              const g = deciding.plan.gate!;
-              out.creates.forEach((c) => { c.record.id = tempId("gd"); });
-              ctx.apply(`${gateName(g)} decision recorded`, out, "admin", { undoHint: "removes the recorded decision" });
-              setDeciding(undefined);
-            }} />
-        ) : (
-          <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={sub} today={today} canEdit={canEdit}
-            onSelect={(s) => guardNav(() => ctx.open(s))} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
-            onDecide={(plan, programme) => setDeciding({ plan, programme })}
-            onOpenProject={(id) => guardNav(() => ctx.open({ type: "project", id }))} />
-        )}
-      </>
-    );
-  };
+  const renderInspectorBody = (sub: InspectorOpen) => (
+    <RecordInspectorBody
+      ctx={ctx}
+      ix={ix}
+      programmes={programmes}
+      sub={sub}
+      onSelect={(s) => ctx.open(s)}
+      onOpenProject={(id) => ctx.open({ type: "project", id })}
+      guardNav={guardNav}
+    />
+  );
 
   // Stage stepper helper for Gate / Phase records
   const stageMeta = (sub: InspectorOpen) => {
@@ -230,7 +277,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     let sheetNode: React.ReactNode = undefined;
     if (subInspect) {
-      const subExists = recordExists(subInspect);
+      const subExists = recordExists(data, subInspect);
       const info = detailsTitle(subInspect, data, programmes);
       const { stageFound, stageList, stageIdx, prevStage, nextStage, openStage } = stageMeta(subInspect);
 
@@ -431,7 +478,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   }
 
   // 2) Compact centered Dialog for standalone Gallery records (or missing records)
-  const exists = activeSub ? recordExists(activeSub) : false;
+  const exists = activeSub ? recordExists(data, activeSub) : false;
   const place = activeSub ? recordPlace(ctx, activeSub, programmes) : { where: "" };
   const info = activeSub ? detailsTitle(activeSub, data, programmes) : { title: "Not found" };
 
@@ -462,7 +509,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 }
 
 /** Where a sub-project record lives: its site, gallery, and parent project. */
-function recordPlace(ctx: Ctx, open: InspectorOpen, programmes: Programme[]): { project?: Programme["project"]; where: string } {
+export function recordPlace(ctx: Ctx, open: InspectorOpen, programmes: Programme[]): { project?: Programme["project"]; where: string } {
   const { data } = ctx;
   const projectId = open.type === "gate" ? data.gates.find((g) => g.id === open.id)?.projectId
     : open.type === "phase" ? data.phases.find((p) => p.id === open.id)?.projectId
