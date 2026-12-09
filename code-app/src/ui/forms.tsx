@@ -376,7 +376,7 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
 }
 
 /** Approve one request, recording the EO's emailed approval. The EO's approval email can be attached now or later. */
-export function ApproveEoDialog({ expense, project, eoName, today, impact, over, inline, onCancel, onApprove }: {
+export function ApproveEoDialog({ expense, project, eoName: _eoName, today, impact, over, inline, onCancel, onApprove }: {
   expense: Expense; project: string; eoName: string; today: ISODay; impact: string; over: boolean;
   inline?: boolean;
   onCancel(): void; onApprove(x: EoApprovalExtras): Promise<boolean> | void;
@@ -424,7 +424,7 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
                 {expense.assignee ? ` \u00b7 owner ${expense.assignee}` : ""}
                 <br /><span className={"gp-impact" + (over ? " is-over" : "")}>{impact}</span>
               </p>
-              <Field label={`${eoName}'s approval (optional \u2014 PDF)`}
+              <Field label="Approval PDF"
                 validationState={fileErr ? "error" : undefined} validationMessage={fileErr}>
                 {(fieldProps) => (
                   <div
@@ -444,7 +444,7 @@ export function ApproveEoDialog({ expense, project, eoName, today, impact, over,
                     ) : (
                       <div className="gp-file-prompt">
                         <Button size="small" appearance="secondary" disabled={busy} onClick={() => fileRef.current?.click()}>Choose file</Button>
-                        <span className="gp-muted gp-small">or drop a PDF here</span>
+                        <span className="gp-muted gp-small">Drop here</span>
                       </div>
                     )}
                   </div>

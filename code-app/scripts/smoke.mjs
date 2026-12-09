@@ -196,7 +196,7 @@ async function main() {
     const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
     check(hasTriage || hasWithEo, "My hub shows To triage / Pending section for PM");
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My hub shows Flagged items section for PM");
-    check(await myWorkPanel.getByRole("region", { name: "My tasks" }).isVisible(), "My hub shows private My tasks column");
+    check(await myWorkPanel.getByRole("region", { name: "Private tasks" }).isVisible(), "My hub shows Private tasks column");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "My hub has no tab bar");
     // Adding a private task uses the standard New task -> FormModal inline flow in DetailsSheet.
     await myWorkPanel.getByRole("button", { name: "New task" }).click();

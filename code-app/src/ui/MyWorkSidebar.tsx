@@ -53,10 +53,6 @@ function timeGreeting(hour: number): string {
   return "Good evening";
 }
 
-function plural(n: number, one: string, many = one + "s"): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 function matchesInspector(a: Assignment, insp?: InspectorOpen): boolean {
   if (!insp) return false;
   const target = assignmentInspector(a.target);
@@ -115,7 +111,7 @@ type WorkSheet =
 export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectIds?: Set<string>; onClose(): void }) {
   const { data, today } = ctx;
   const isAdmin = ctx.can("admin");
-  const { me, all, counts } = useMyAssignments(ctx);
+  const { me, all } = useMyAssignments(ctx);
   const queue = useAdminQueue(ctx, projectIds);
 
   const [sheet, setSheet] = useState<WorkSheet>();
@@ -175,10 +171,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     () => sortPersonalTasks(data.personalTasks ?? [], today),
     [data.personalTasks, today]
   );
-  const overduePersonal = useMemo(
-    () => openTasks.filter((t) => !!t.due && t.due < today).length,
-    [openTasks, today]
-  );
 
   const remainingFor = (pid: string) => {
     const pr = projectById.get(pid);
@@ -189,7 +181,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
   const activeInsp = sheet?.kind === "inspect" ? sheet.item : undefined;
   const activeTaskId = sheet?.kind === "task" ? sheet.id : undefined;
-  const totalOverdue = counts.overdue + queue.raids.filter((r) => isOverdueRaid(r, today)).length + overduePersonal;
   const who = me || ctx.user?.trim() || "Team member";
 
   const toggleRequirement = (reqId: string, projectId: string) => {
@@ -325,36 +316,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const nothingOpen = !hasPmSections && todoRows.length === 0;
   const firstName = firstNameOf(me);
   const greeting = `${timeGreeting(new Date().getHours())}${firstName ? `, ${firstName}` : ""}`;
-  const summaryParts: string[] = [];
-  if (queue.triage.length > 0) summaryParts.push(`${queue.triage.length} to triage`);
-  if (queue.withEo.length > 0) summaryParts.push(`${queue.withEo.length} awaiting EO`);
-  if (queue.raids.length > 0) summaryParts.push(`${queue.raids.length} flagged`);
-  if (todoRows.length > 0) summaryParts.push(`${todoRows.length} assigned`);
-  if (openTasks.length > 0) summaryParts.push(plural(openTasks.length, "task"));
-  const headerSub = (
-    <>
-      <span>My hub</span>
-      <span>·</span>
-      <span>{fmtDay(today)}</span>
-      {summaryParts.length > 0 ? (
-        <>
-          <span>·</span>
-          <span>{summaryParts.join(" · ")}</span>
-        </>
-      ) : (
-        <>
-          <span>·</span>
-          <span>All caught up</span>
-        </>
-      )}
-      {totalOverdue > 0 && (
-        <>
-          <span>·</span>
-          <span className="gp-mywork-overdue">{totalOverdue} overdue</span>
-        </>
-      )}
-    </>
-  );
 
   const portfolioColumn = !me && !hasPmSections ? (
     <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
@@ -487,7 +448,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </section>
       ) : nothingOpen ? (
         <div className="gp-mywork-empty">
-          <p>Nothing due on your projects right now.</p>
+          <p>Nothing yet.</p>
           {assignedProjects.length > 0 && (
             <div className="gp-mywork-projects">
               <div className="gp-mywork-projects-label">Your projects</div>
@@ -528,14 +489,12 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   );
 
   const tasksColumn = (
-    <section className="gp-myhub-tasks" aria-label="My tasks">
+    <section className="gp-myhub-tasks" aria-label="Private tasks">
       <div className="gp-mywork-sechead gp-myhub-tasks-head">
-        <span className="gp-myhub-tasks-title">
-          <span>My tasks</span>
+        <span className="gp-myhub-tasks-title" title="Only you can see these tasks">
+          <LockClosed12Regular aria-hidden="true" />
+          <span>Private tasks</span>
           {openTasks.length > 0 && <span className="gp-tabcount">{openTasks.length}</span>}
-          <span className="gp-myhub-private" title="Only you can see these tasks">
-            <LockClosed12Regular aria-hidden="true" /> Private to you
-          </span>
         </span>
         <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-task" })}>
           New task
@@ -755,7 +714,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           <header className="gp-modal-head" ref={headRef}>
             <div className="gp-modal-titles">
               <DialogTitle as="h2" className="gp-modal-title">{greeting}</DialogTitle>
-              <div className="gp-modal-sub">{headerSub}</div>
+              <div className="gp-modal-sub">{fmtDay(today)}</div>
             </div>
             <div className="gp-modal-tools">
               {headerControls}
