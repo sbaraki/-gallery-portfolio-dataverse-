@@ -2306,6 +2306,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   position: sticky;
   top: 0;
   z-index: 2;
+  padding-top: 6px;
+  padding-bottom: 6px;
 }
 .gp-myhub-tasks-title {
   display: inline-flex;
@@ -2322,29 +2324,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   letter-spacing: 0;
   color: var(--gp-muted);
 }
-.gp-myhub-add {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--gp-line-soft);
-  background: var(--gp-canvas);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.gp-myhub-add-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.gp-myhub-add-input { flex: 1 1 auto; min-width: 0; }
-.gp-myhub-add-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.gp-myhub-add-proj { min-width: 150px; max-width: 220px; }
-.gp-myhub-add-hint { font-size: 11px; color: var(--gp-muted); }
 .gp-pt-pin {
   flex: none;
   display: flex;

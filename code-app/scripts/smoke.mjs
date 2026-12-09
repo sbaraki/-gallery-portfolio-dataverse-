@@ -192,18 +192,20 @@ async function main() {
     await myWorkBtn.click();
     const myWorkPanel = page.getByRole("dialog", { name: "My hub" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
-    check(await myWorkPanel.getByRole("region", { name: "Daily summary" }).isVisible(), "My hub shows personalized daily greeting");
     const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
     const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
     check(hasTriage || hasWithEo, "My hub shows To triage / Pending section for PM");
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My hub shows Flagged items section for PM");
     check(await myWorkPanel.getByRole("region", { name: "My tasks" }).isVisible(), "My hub shows private My tasks column");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "My hub has no tab bar");
-    // Quick-adding a private task saves immediately inside My tasks.
-    const quickInput = myWorkPanel.getByRole("textbox", { name: "Add a private task" });
-    await quickInput.fill("Confirm crate dimensions due:tomorrow");
-    await quickInput.press("Enter");
-    check(await myWorkPanel.getByText("Confirm crate dimensions").isVisible(), "My hub quick-adds a private task inline");
+    // Adding a private task uses the standard New task -> FormModal inline flow in DetailsSheet.
+    await myWorkPanel.getByRole("button", { name: "New task" }).click();
+    const newTaskSheet = myWorkPanel.locator(".gp-details-sheet");
+    await newTaskSheet.waitFor({ state: "visible", timeout: 5000 });
+    await newTaskSheet.getByLabel("Task").fill("Confirm crate dimensions");
+    await newTaskSheet.getByRole("button", { name: "Add task" }).click();
+    await newTaskSheet.waitFor({ state: "hidden", timeout: 5000 });
+    check(await myWorkPanel.getByText("Confirm crate dimensions").isVisible(), "My hub adds a private task via standard DetailsSheet form");
     // Clicking an item opens it in an in-modal DetailsSheet without leaving My hub.
     await myWorkPanel.getByRole("region", { name: "Flagged items" }).locator(".gp-mywork-row").first().click();
     const workSheet = myWorkPanel.locator(".gp-details-sheet");
