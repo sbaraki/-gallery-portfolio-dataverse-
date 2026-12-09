@@ -2,18 +2,17 @@
  *
  *  1. A team member submits a request (Submitted — new intake).
  *  2. Only the designated PM (isPm) triages it against the project budget and sends the standard "FOR APPROVAL"
- *     email to the EO — directly via Outlook as the PM, or by copying/downloading an .eml draft. Marking it With EO
- *     happens automatically.
+ *     email to the EO directly via Outlook as the PM. Marking it With EO happens automatically.
  *  3. The EO replies in the PM's mailbox. When the approval arrives, the PM records it (optionally attaching the
  *     EO's email now or later), and the requester is emailed the decision as the PM.
  *  4. Returning a request requires a note and emails the requester so they can edit and resubmit. */
 import {
-  SETTING, attachApprovalFile, decisionNotice, draftName, emlOf, eoUser, forApprovalEmail, isSpendingPm,
+  SETTING, attachApprovalFile, decisionNotice, eoUser, forApprovalEmail, isSpendingPm,
   markDrafted, recordEoApproval, returnRequest, settingOf
 } from "../domain/emailApproval.ts";
 import type { Budget } from "../domain/project.ts";
 import type { Expense, ISODay } from "../domain/types.ts";
-import { downloadBytes, showBytes } from "./files.ts";
+import { showBytes } from "./files.ts";
 import type { Ctx } from "./ctx.ts";
 
 /** The EO's emailed approval the PM attaches: the file column on muse_expense. */
@@ -60,7 +59,7 @@ async function markSentToEo(ctx: Ctx, e: Expense, successToast: string): Promise
 /** Send the "FOR APPROVAL" email directly to the EO from the PM's own Outlook mailbox, and mark the request With EO. */
 export async function sendEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
   if (!isPm(ctx)) { ctx.toast("Only the PM can send EO approval emails.", "warning"); return false; }
-  if (!ctx.source.mail) { ctx.toast("Outlook isn't connected — copy or download the .eml instead.", "error"); return false; }
+  if (!ctx.source.mail) { ctx.toast("Outlook isn't connected.", "error"); return false; }
   let m: Awaited<ReturnType<typeof forApprovalDraft>>;
   try {
     m = await forApprovalDraft(ctx, e, note);
@@ -75,52 +74,6 @@ export async function sendEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<
     return false;
   }
   return markSentToEo(ctx, e, `Sent to ${eoNameOf(ctx)} from your Outlook.`);
-}
-
-/** Download the EO email as an .eml (opens in Outlook, ready to send), and mark the request With EO. */
-export async function draftEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
-  if (!isPm(ctx)) { ctx.toast("Only the PM can draft EO approval emails.", "warning"); return false; }
-  let m: Awaited<ReturnType<typeof forApprovalDraft>>;
-  try {
-    m = await forApprovalDraft(ctx, e, note);
-  } catch (err) {
-    ctx.toast(`${e.name} wasn't drafted. ${(err as Error).message}`, "error");
-    return false;
-  }
-  downloadBytes(emlOf(m), draftName(e, projectName(ctx, e)), "message/rfc822");
-  return markSentToEo(ctx, e, `Draft downloaded — send it to ${eoNameOf(ctx)} from Outlook.`);
-}
-
-/** Copy the EO approval email (rich HTML when supported, plain text fallback) to the clipboard and mark With EO. */
-export async function copyEoEmail(ctx: Ctx, e: Expense, note?: string): Promise<boolean> {
-  if (!isPm(ctx)) { ctx.toast("Only the PM can copy EO approval emails.", "warning"); return false; }
-  let m: Awaited<ReturnType<typeof forApprovalDraft>>;
-  try {
-    m = await forApprovalDraft(ctx, e, note);
-  } catch (err) {
-    ctx.toast(`${e.name} wasn't copied. ${(err as Error).message}`, "error");
-    return false;
-  }
-  const plain = `To: ${m.to}\nSubject: ${m.subject}\n\n${m.text}`;
-  try {
-    if (typeof navigator === "undefined" || !navigator.clipboard) throw new Error("Clipboard unavailable");
-    if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          "text/html": new Blob([m.html], { type: "text/html" }),
-          "text/plain": new Blob([plain], { type: "text/plain" })
-        })
-      ]);
-    } else if (navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(plain);
-    } else {
-      throw new Error("Clipboard unavailable");
-    }
-  } catch {
-    ctx.toast("Couldn't copy to clipboard — download the .eml file instead.", "error");
-    return false;
-  }
-  return markSentToEo(ctx, e, `Copied EO email — paste and send it to ${eoNameOf(ctx)} in Outlook.`);
 }
 
 /* ------------------------------------------- step 4: the PM records the EO's decision */

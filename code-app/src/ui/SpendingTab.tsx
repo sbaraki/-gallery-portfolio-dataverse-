@@ -21,7 +21,7 @@ import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, recallDraft, waitingDays } from "../domain/emailApproval.ts";
 import type { Expense, ExpenseLine, ISODay } from "../domain/types.ts";
 import {
-  approveEo, attachEoApproval, copyEoEmail, draftEoEmail, eoEmailOf, eoNameOf,
+  approveEo, attachEoApproval, eoEmailOf, eoNameOf,
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
@@ -445,7 +445,7 @@ export function DecisionDialogs({ ctx, view, d, budget, inline, onClose }: {
   const over = (e.amount ?? 0) > budget.remaining;
   const impact = approveImpact(e.amount ?? 0, budget.remaining, budget.budget);
   // The draft preview needs the environment's DEV flag (the subject says [DEV] there), so it arrives a beat later:
-  // until then the preview stays covered and the download waits, so no half-empty subject ever flashes.
+  // until then the preview stays covered and sending waits, so no half-empty subject ever flashes.
   const [preview, setPreview] = useState<ForApprovalEmail>();
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -465,9 +465,7 @@ export function DecisionDialogs({ ctx, view, d, budget, inline, onClose }: {
         onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.openSettings(); } : undefined}
         subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
         onCancel={onClose}
-        onSend={ctx.source.mail ? (note) => sendEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; }) : undefined}
-        onCopy={(note) => copyEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })}
-        onDraft={(note) => draftEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />
+        onSend={(note) => sendEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />
     );
   }
   if (d.kind === "approve") {

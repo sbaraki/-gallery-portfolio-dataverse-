@@ -3,7 +3,7 @@ import {
   Button, Checkbox, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
   Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
-import { ArrowDownload16Regular, Copy16Regular, Send16Regular } from "@fluentui/react-icons";
+import { Send16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
@@ -315,57 +315,37 @@ function DecisionShell({ inline, title, busy, dirty, onCancel, onSubmit, actions
   );
 }
 
-export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, subject, impact, over, ready = true, inline, onCancel, onSend, onCopy, onDraft }: {
+export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, subject, impact, over, ready = true, inline, onCancel, onSend }: {
   expense: Expense; eo: string; eoMissing?: boolean; onOpenSettings?(): void; subject: string; impact: string; over: boolean;
   ready?: boolean;
   inline?: boolean;
   onCancel(): void;
-  onSend?(note: string): Promise<boolean>;
-  onCopy?(note: string): Promise<boolean>;
-  onDraft(note: string): Promise<boolean>;
+  onSend(note: string): Promise<boolean>;
 }) {
   const [note, setNote] = useState("");
   const alreadyWithEo = stageOf(expense) === "witheo";
-  const [busy, setBusy] = useState<"send" | "copy" | "draft" | false>(false);
+  const [busy, setBusy] = useState(false);
   useReturnFocus();
-  const primary: "send" | "copy" | "draft" = onSend ? "send" : onCopy ? "copy" : "draft";
-  const run = async (kind: "send" | "copy" | "draft") => {
+  const submit = async () => {
     if (eoMissing || !ready || busy) return;
-    setBusy(kind);
-    const fn = kind === "send" && onSend ? onSend : kind === "copy" && onCopy ? onCopy : onDraft;
-    if (!(await fn(note))) setBusy(false);
+    setBusy(true);
+    if (!(await onSend(note))) setBusy(false);
   };
   return (
     <DecisionShell
       inline={inline}
       title={alreadyWithEo ? `Follow up with EO — ${expense.name}` : `Send to EO — ${expense.name}`}
-      busy={!!busy}
+      busy={busy}
       dirty={note !== ""}
       onCancel={onCancel}
-      onSubmit={(e) => { e.preventDefault(); void run(primary); }}
+      onSubmit={(e) => { e.preventDefault(); void submit(); }}
       actions={
         <>
-          <Button onClick={onCancel} disabled={!!busy}>Cancel</Button>
-          <Button appearance={primary === "draft" ? "primary" : "subtle"} type={primary === "draft" ? "submit" : "button"}
-            disabled={!!busy || !ready || eoMissing}
-            icon={busy === "draft" ? <Spinner size="tiny" /> : <ArrowDownload16Regular />}
-            onClick={primary !== "draft" ? () => { void run("draft"); } : undefined}>
-            {busy === "draft" ? "Downloading…" : ".eml"}
+          <Button onClick={onCancel} disabled={busy}>Cancel</Button>
+          <Button appearance="primary" type="submit" disabled={busy || !ready || eoMissing}
+            icon={busy ? <Spinner size="tiny" /> : <Send16Regular />}>
+            {busy ? "Sending…" : "Send email"}
           </Button>
-          {onCopy && (
-            <Button appearance={primary === "copy" ? "primary" : "secondary"} type={primary === "copy" ? "submit" : "button"}
-              disabled={!!busy || !ready || eoMissing}
-              icon={busy === "copy" ? <Spinner size="tiny" /> : <Copy16Regular />}
-              onClick={primary !== "copy" ? () => { void run("copy"); } : undefined}>
-              {busy === "copy" ? "Copying…" : "Copy"}
-            </Button>
-          )}
-          {onSend && (
-            <Button appearance="primary" type="submit" disabled={!!busy || !ready || eoMissing}
-              icon={busy === "send" ? <Spinner size="tiny" /> : <Send16Regular />}>
-              {busy === "send" ? "Sending…" : "Send email"}
-            </Button>
-          )}
         </>
       }
     >

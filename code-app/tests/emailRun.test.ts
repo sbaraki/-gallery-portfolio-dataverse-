@@ -1,32 +1,19 @@
-/* The emailed approval route end to end, with a fake store, Dataverse and mailbox: draft the .eml (it downloads and
- * the request goes With EO) → the EO answers by email → the PM approves, attaching the EO's approval (kept on the
- * request) and the requester is emailed → a return emails the requester with the note. */
+/* The emailed approval route end to end, with a fake store, Dataverse and mailbox: send the email to the EO (via
+ * Outlook and the request goes With EO) → the EO answers by email → the PM approves, attaching the EO's approval
+ * (kept on the request) and the requester is emailed → a return emails the requester with the note. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ExpenseStatus, PaymentMethod } from "../src/domain/choices.ts";
 import { SETTING } from "../src/domain/emailApproval.ts";
 import { budgetOf } from "../src/domain/project.ts";
 import type { Expense } from "../src/domain/types.ts";
-import { approveEo, attachEoApproval, copyEoEmail, draftEoEmail, returnOf, sendEoEmail, type EoApprovalExtras } from "../src/ui/approval.ts";
+import { approveEo, attachEoApproval, returnOf, sendEoEmail, type EoApprovalExtras } from "../src/ui/approval.ts";
 import type { ApplyOptions, Ctx } from "../src/ui/ctx.ts";
 
 const waiting: Expense = {
   id: "3f2a9c1b-0000-4000-8000-000000000001", name: "Smudging Honorarium", projectId: "p1", amount: 600, status: ExpenseStatus.Submitted, step: 1,
   paymentMethod: PaymentMethod.PO, sourceOfFunds: "1009093", assignee: "Krystal Newcombe", ownerId: "u-kn", requestedById: "u-kn", budgetLine: 100000011
 };
-
-/** The browser bits the draft download needs, stubbed: a download is a click on a made-up anchor. */
-const downloads: { name: string; type: string }[] = [];
-let lastBlobType = "";
-// Stubs for the browser's DOM and URL, just enough of them for a download.
-globalThis.document = {
-  body: { appendChild: (node: unknown) => node },
-  createElement: () => {
-    const el = { href: "", download: "", click() { downloads.push({ name: el.download, type: lastBlobType }); }, remove() {} };
-    return el;
-  }
-} as unknown as typeof document;
-globalThis.URL = { createObjectURL: (b: Blob) => { lastBlobType = b.type; return "blob:x"; }, revokeObjectURL() {} } as unknown as typeof URL;
 
 function fakeCtx({ eo = "michael.thome@gov.ab.ca", pm = "sana.iqbal@gov.ab.ca", role = "admin" as "admin" | "member", saves = true, mailWorks = true } = {}) {
   const applied: { label: string; set: Record<string, unknown>; opts?: ApplyOptions }[] = [];
@@ -67,25 +54,10 @@ function fakeCtx({ eo = "michael.thome@gov.ab.ca", pm = "sana.iqbal@gov.ab.ca", 
 /** The EO's approval the PM attaches: a PDF file as the browser hands it over. */
 const eoApproval = (name = "EO approval.pdf") => ({ name, arrayBuffer: async () => new TextEncoder().encode("%PDF-1.4 approved").buffer });
 
-test("draft: the .eml downloads, and the request goes With EO stamped with the moment and its reference", async () => {
-  const { ctx, applied, toasts } = fakeCtx();
-  downloads.length = 0;
-  assert.equal(await draftEoEmail(ctx, waiting, "Vetted: fits the fabrication line."), true);
-  assert.equal(downloads.length, 1);
-  assert.equal(downloads[0].type, "message/rfc822");
-  assert.match(downloads[0].name, /^FOR APPROVAL - Hockey - Smudging Honorarium\.eml$/);
-  const set = applied[0].set;
-  assert.equal(set.status, ExpenseStatus.InReview);
-  assert.equal(set.reference, "EXP-3F2A9C1B", "the reference the email carried is stored");
-  assert.ok(typeof set.sentToEoAt === "string" && set.sentToEoAt);
-  assert.ok(toasts.some((t) => t.includes("send it to Michael Thome")), "the toast says the PM sends it");
-});
-
-test("draft with no EO address: said out loud, nothing downloaded, nothing changed", async () => {
-  const { ctx, applied, toasts } = fakeCtx({ eo: "" });
-  downloads.length = 0;
-  assert.equal(await draftEoEmail(ctx, waiting), false);
-  assert.equal(downloads.length, 0);
+test("sendEoEmail with no EO address: said out loud, nothing sent, nothing changed", async () => {
+  const { ctx, applied, sent, toasts } = fakeCtx({ eo: "" });
+  assert.equal(await sendEoEmail(ctx, waiting), false);
+  assert.equal(sent.length, 0);
   assert.equal(applied.length, 0);
   assert.ok(toasts.some((t) => t.includes("Set the EO's email address in Settings")));
 });
@@ -146,25 +118,6 @@ test("attachEoApproval: attaches EO email on an already-approved request", async
   assert.equal(files.size, 1);
   assert.equal(applied[0].set.approvalFileName, "Late approval.pdf");
   assert.equal(applied[0].opts?.unchecked, true);
-});
-
-test("copyEoEmail: copies formatted email to clipboard and marks With EO", async () => {
-  const { ctx, applied, toasts } = fakeCtx();
-  let copied = "";
-  const prevNav = globalThis.navigator;
-  Object.defineProperty(globalThis, "navigator", {
-    configurable: true,
-    value: { clipboard: { writeText: async (s: string) => { copied = s; } } }
-  });
-  try {
-    assert.equal(await copyEoEmail(ctx, waiting, "Vetted."), true);
-    assert.match(copied, /^To: michael\.thome@gov\.ab\.ca\nSubject: FOR APPROVAL - Hockey - Smudging Honorarium\n/);
-    assert.equal(applied.length, 1);
-    assert.equal(applied[0].set.status, ExpenseStatus.InReview);
-    assert.ok(toasts.some((t) => t.includes("Copied EO email")));
-  } finally {
-    Object.defineProperty(globalThis, "navigator", { configurable: true, value: prevNav });
-  }
 });
 
 test("approve when the attachment won't save: the decision never happens half-way", async () => {
