@@ -2351,51 +2351,10 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   align-items: center;
   padding-right: 10px;
 }
-.gp-pt-star { opacity: 0.45; transition: opacity 120ms ease, color 120ms ease; }
+.gp-pt-star { color: var(--gp-muted); transition: color 120ms ease; }
 .gp-pt-item:hover .gp-pt-star,
-.gp-pt-star:focus-visible,
-.gp-pt-star.is-pinned { opacity: 1; }
+.gp-pt-star:focus-visible { color: var(--gp-text2); }
 .gp-pt-star.is-pinned { color: var(--gp-warn-strong); }
-
-/* Personal task details inside DetailsSheet */
-.gp-pt-details {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.gp-pt-status-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--gp-line-soft);
-}
-.gp-pt-due-row {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.gp-pt-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.gp-pt-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid var(--gp-line-soft);
-}
-.gp-pt-actions-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
 @media (max-width: 860px) {
   .gp-modal.gp-mywork-dialog .gp-mywork-body { overflow-y: auto; }
   .gp-myhub-cols { grid-template-columns: 1fr; overflow: visible; }

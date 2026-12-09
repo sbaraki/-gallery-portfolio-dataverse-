@@ -6,8 +6,8 @@ import {
   Button, Checkbox, Dialog, DialogBody, DialogSurface, DialogTitle, Dropdown, Field, Input, Option, Textarea, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowLeft16Regular, ArrowRight12Regular, Clock12Regular, Delete16Regular, Dismiss20Regular,
-  LockClosed12Regular, Send16Regular, Star16Filled, Star16Regular
+  Add16Regular, ArrowLeft16Regular, ArrowRight12Regular, ArrowUndo16Regular, Checkmark16Regular,
+  Clock12Regular, Delete16Regular, Dismiss20Regular, Edit16Regular, LockClosed12Regular, Star16Filled, Star16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { tempId } from "../data/store.ts";
@@ -15,8 +15,8 @@ import { myProjectIds } from "../domain/access.ts";
 import {
   assignmentCounts, assignments, dueText, filterAssignments, type Assignment
 } from "../domain/assignments.ts";
-import { CriterionStatus, Priority, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
-import { addDays, buildNonWorkingSet, fmtDay } from "../domain/dates.ts";
+import { CriterionStatus, Priority, RAID_TYPE_LABEL } from "../domain/choices.ts";
+import { buildNonWorkingSet, daysBetween, fmtDay, relDays } from "../domain/dates.ts";
 import { isStale, waitingDays } from "../domain/emailApproval.ts";
 import { isFinished } from "../domain/list.ts";
 import {
@@ -24,7 +24,7 @@ import {
   togglePersonalTaskDone, togglePersonalTaskPinned, updatePersonalTask
 } from "../domain/personalTasks.ts";
 import {
-  canLogExpenses, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectChecklistOptions, projectView, spentOf, stageOf
+  canLogExpenses, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, spentOf, stageOf
 } from "../domain/project.ts";
 import { markRequirement, statusOf } from "../domain/requirements.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
@@ -33,8 +33,9 @@ import { isPm } from "./approval.ts";
 import { money, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { detailsTitle } from "./Details.tsx";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
-import { DetailsSheet, DiscardDialog, hasAnyDrafts, useFormDraft } from "./Modal.tsx";
+import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
+import { DetailsSheet, DiscardDialog, FormModal, hasAnyDrafts, SaveRefusedNote, useFormSave } from "./Modal.tsx";
+import { ConfirmDialog } from "./setupForms.tsx";
 import { RecordInspectorBody, recordExists, recordPlace } from "./Records.tsx";
 import { myName } from "./Requirements.tsx";
 import { assignmentInspector, type InspectorOpen } from "./route.ts";
@@ -112,7 +113,6 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
 type WorkSheet =
   | { kind: "inspect"; item: InspectorOpen }
   | { kind: "task"; id: string }
-  | { kind: "promote"; task: PersonalTask }
   | { kind: "decide"; expense: Expense; action: "draft" | "approve" | "return" }
   | { kind: "new-spend" }
   | { kind: "new-expense" };
@@ -128,6 +128,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const [quickTitle, setQuickTitle] = useState("");
   const [quickProjectId, setQuickProjectId] = useState("");
   const [quickPinned, setQuickPinned] = useState(false);
+  const [quickExpanded, setQuickExpanded] = useState(false);
 
   const headRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -186,7 +187,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     return data.projects.filter((p) => ids.has(p.id));
   }, [data, ctx.me]);
   const assignedIds = useMemo(() => new Set(assignedProjects.map((p) => p.id)), [assignedProjects]);
-  const workableProjects = isAdmin ? activeProjects : assignedProjects;
   const approvedRequests = useMemo(
     () => data.expenses.filter((e) => assignedIds.has(e.projectId) && canLogExpenses(e)),
     [data.expenses, assignedIds]
@@ -241,10 +241,14 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
       },
       tempId("pt")
     );
-    if (!out.ok) return;
+    if (!out.ok) {
+      ctx.toast(out.reason, "warning");
+      return;
+    }
     ctx.apply(`Added "${parsed.name}"`, out, "member");
     setQuickTitle("");
     setQuickPinned(false);
+    setQuickProjectId("");
     quickInputRef.current?.focus();
   };
 
@@ -579,42 +583,42 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             size="small"
             className="gp-myhub-add-input"
             value={quickTitle}
-            placeholder="Add a private task… (try due:tomorrow)"
+            placeholder="Add a private task…"
             aria-label="Add a private task"
+            onFocus={() => setQuickExpanded(true)}
             onChange={(_, d) => setQuickTitle(d.value)}
           />
-          <Tooltip content={quickPinned ? "Pinned to Today" : "Pin to Today"} relationship="label">
-            <Button
-              type="button"
-              size="small"
-              appearance="subtle"
-              className={"gp-pt-star" + (quickPinned ? " is-pinned" : "")}
-              icon={quickPinned ? <Star16Filled /> : <Star16Regular />}
-              aria-label="Pin new task to Today"
-              aria-pressed={quickPinned}
-              onClick={() => setQuickPinned((v) => !v)}
-            />
-          </Tooltip>
           <Button type="submit" size="small" appearance="primary" disabled={!quickTitle.trim()}>
             Add
           </Button>
         </div>
-        {activeProjects.length > 0 && (
+        {(quickExpanded || quickTitle.trim() || quickProjectId || quickPinned) && (
           <div className="gp-myhub-add-meta">
-            <Dropdown
+            {activeProjects.length > 0 && (
+              <Dropdown
+                size="small"
+                className="gp-myhub-add-proj"
+                aria-label="Link task to project"
+                value={quickProjectLabel}
+                selectedOptions={[quickProjectId]}
+                onOptionSelect={(_, d) => setQuickProjectId(d.optionValue ?? "")}
+              >
+                <Option value="">No project</Option>
+                {activeProjects.map((p) => (
+                  <Option key={p.id} value={p.id}>{p.name}</Option>
+                ))}
+              </Dropdown>
+            )}
+            <Button
+              type="button"
               size="small"
-              className="gp-myhub-add-proj"
-              aria-label="Link task to project"
-              value={quickProjectLabel}
-              selectedOptions={[quickProjectId]}
-              onOptionSelect={(_, d) => setQuickProjectId(d.optionValue ?? "")}
+              appearance={quickPinned ? "secondary" : "subtle"}
+              icon={quickPinned ? <Star16Filled /> : <Star16Regular />}
+              aria-pressed={quickPinned}
+              onClick={() => setQuickPinned((v) => !v)}
             >
-              <Option value="">No project</Option>
-              {activeProjects.map((p) => (
-                <Option key={p.id} value={p.id}>{p.name}</Option>
-              ))}
-            </Dropdown>
-            <span className="gp-myhub-add-hint">Press N to capture · Enter to save</span>
+              {quickPinned ? "Today" : "Pin to Today"}
+            </Button>
           </div>
         )}
       </form>
@@ -690,7 +694,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     );
   } else if (sheet?.kind === "task") {
     const task = (data.personalTasks ?? []).find((t) => t.id === sheet.id);
-    const canPromote = workableProjects.length > 0 && (!task?.projectId || ctx.can("member", task.projectId));
     sheetNode = (
       <DetailsSheet
         crumb={
@@ -710,52 +713,11 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             task={task}
             today={today}
             projects={activeProjects}
-            canPromote={canPromote}
-            onPromote={() => setSheet({ kind: "promote", task })}
             onDeleted={closeSheet}
           />
         ) : (
           <p className="gp-muted">This task was deleted.</p>
         )}
-      </DetailsSheet>
-    );
-  } else if (sheet?.kind === "promote" && workableProjects.length > 0) {
-    const task = sheet.task;
-    const defaultProjId = (task.projectId && workableProjects.some((p) => p.id === task.projectId))
-      ? task.projectId
-      : workableProjects[0].id;
-    sheetNode = (
-      <DetailsSheet
-        crumb={
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => setSheet({ kind: "task", id: task.id })}>
-            <ArrowLeft16Regular aria-hidden="true" /> Private task
-          </button>
-        }
-        title="Promote to project log"
-        onClose={closeSheet}
-        recordKey={`myhub:promote:${task.id}`}
-        ariaLabel="Promote to project log"
-      >
-        <RaidForm
-          projectId={defaultProjId}
-          projects={workableProjects}
-          initial={{ name: task.name, due: task.due, details: task.notes, type: RaidType.Action }}
-          checklist={projectChecklistOptions(data, defaultProjId)}
-          today={today}
-          users={ctx.users}
-          me={ctx.user}
-          inline
-          onCancel={() => setSheet({ kind: "task", id: task.id })}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", {
-            onDone: (ok) => {
-              done(ok);
-              if (ok) {
-                if (!task.done) ctx.apply(`Completed "${task.name}"`, togglePersonalTaskDone(task, today), "member", { quiet: true });
-                closeSheet();
-              }
-            }
-          })}
-        />
       </DetailsSheet>
     );
   } else if (sheet?.kind === "decide") {
@@ -891,89 +853,173 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   );
 }
 
-/** Inline editor for one private personal task inside the My hub DetailsSheet. */
+/** Read-first inspector + inline FormModal editor for one private personal task, matching RaidDetails in Details.tsx. */
 function PersonalTaskDetails({
-  ctx, task, today, projects, canPromote, onPromote, onDeleted
+  ctx, task, today, projects, onDeleted
 }: {
   ctx: Ctx;
   task: PersonalTask;
   today: ISODay;
   projects: Project[];
-  canPromote: boolean;
-  onPromote(): void;
   onDeleted(): void;
 }) {
-  const [name, setName] = useState(task.name);
-  const [due, setDue] = useState(task.due ?? "");
-  const [pinned, setPinned] = useState(!!task.pinned);
-  const [projectId, setProjectId] = useState(task.projectId ?? "");
-  const [notes, setNotes] = useState(task.notes ?? "");
+  const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  useEffect(() => {
-    setName(task.name);
-    setDue(task.due ?? "");
-    setPinned(!!task.pinned);
-    setProjectId(task.projectId ?? "");
-    setNotes(task.notes ?? "");
-  }, [task.id, task.name, task.due, task.pinned, task.projectId, task.notes]);
+  if (editing) {
+    return (
+      <PersonalTaskEditForm
+        ctx={ctx}
+        task={task}
+        projects={projects}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
 
-  const dirty = name.trim() !== task.name || (due || undefined) !== task.due
-    || pinned !== !!task.pinned || (projectId || undefined) !== task.projectId
-    || (notes.trim() || undefined) !== task.notes;
-  useFormDraft(dirty);
-
-  const save = (e?: FormEvent) => {
-    e?.preventDefault();
-    const out = updatePersonalTask(task, {
-      name,
-      due: due || undefined,
-      pinned,
-      projectId: projectId || undefined,
-      notes: notes.trim() || undefined
-    });
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    if (out.patches.length) ctx.apply(out.summary[0] ?? "Updated task", out, "member");
-  };
-
-  const pickedProjName = projectId ? (projects.find((p) => p.id === projectId)?.name ?? "Project") : "None";
-  const tomorrow = addDays(today, 1);
-  const nextWeek = addDays(today, 7);
+  const done = !!task.done;
+  const overdue = !done && !!task.due && task.due < today;
+  const band = done ? "is-passed" : overdue ? "is-hold" : task.pinned ? "is-due-soon" : "is-quiet";
+  const when = !task.due ? undefined : !done ? relDays(daysBetween(today, task.due)) : fmtDay(task.due, true);
+  const linkedProject = task.projectId ? projects.find((p) => p.id === task.projectId) : undefined;
 
   return (
-    <form className="gp-pt-details" onSubmit={save}>
-      <div className="gp-pt-status-bar">
-        <Checkbox
-          checked={!!task.done}
-          label={task.done ? "Completed" : "Mark complete"}
-          onChange={() => ctx.apply(task.done ? `Reopened "${task.name}"` : `Completed "${task.name}"`, togglePersonalTaskDone(task, today), "member")}
-        />
+    <div className="gp-details has-foot">
+      <div className={"gp-stage-strip " + band}>
+        <div className="gp-stage-strip-row">
+          <span className="gp-pill is-neutral">Private</span>
+          <span className="gp-stage-strip-state">{done ? "Completed" : "Open"}</span>
+          {when && <span className="gp-stage-strip-when">{when}</span>}
+          {!done && task.pinned && (
+            <span className="gp-pill is-warn" style={{ marginLeft: "auto" }}>Today</span>
+          )}
+        </div>
+      </div>
+
+      <dl className="gp-meta-grid">
+        <div><dt>Due</dt><dd>{task.due ? fmtDay(task.due, true) : "—"}</dd></div>
+        <div><dt>Project</dt><dd>{linkedProject ? linkedProject.name : "—"}</dd></div>
+      </dl>
+
+      <section className="gp-sec">
+        <h3>Notes</h3>
+        {task.notes ? (
+          <p className="gp-request-why">{task.notes}</p>
+        ) : (
+          <p className="gp-muted">No notes yet.</p>
+        )}
+      </section>
+
+      <div className="gp-panel-foot">
+        {!done ? (
+          <Button
+            appearance="primary"
+            icon={<Checkmark16Regular />}
+            onClick={() => ctx.apply(`Completed "${task.name}"`, togglePersonalTaskDone(task, today), "member")}
+          >
+            Mark complete
+          </Button>
+        ) : (
+          <Button
+            appearance="secondary"
+            icon={<ArrowUndo16Regular />}
+            onClick={() => ctx.apply(`Reopened "${task.name}"`, togglePersonalTaskDone(task, today), "member")}
+          >
+            Reopen
+          </Button>
+        )}
+        <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>
+        {!done && (
+          <Button
+            appearance="subtle"
+            icon={task.pinned ? <Star16Filled /> : <Star16Regular />}
+            onClick={() => ctx.apply(task.pinned ? `Unpinned "${task.name}"` : `Pinned "${task.name}"`, togglePersonalTaskPinned(task), "member")}
+          >
+            {task.pinned ? "Unpin" : "Pin to Today"}
+          </Button>
+        )}
         <Button
-          type="button"
-          size="small"
-          appearance={pinned ? "secondary" : "subtle"}
-          icon={pinned ? <Star16Filled /> : <Star16Regular />}
-          onClick={() => setPinned((v) => !v)}
+          appearance="subtle"
+          icon={<Delete16Regular />}
+          style={{ marginLeft: "auto" }}
+          onClick={() => setConfirmDelete(true)}
         >
-          {pinned ? "Pinned to Today" : "Pin to Today"}
+          Delete
         </Button>
       </div>
 
-      <Field label="Task">
+      {confirmDelete && (
+        <ConfirmDialog
+          title={`Delete ${task.name}?`}
+          action="Delete task"
+          body="Can't be undone."
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={() => {
+            setConfirmDelete(false);
+            ctx.apply(`Deleted "${task.name}"`, removePersonalTask(task), "member", {
+              onDone: (ok) => { if (ok) onDeleted(); }
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Inline FormModal editor for one private personal task, matching RaidForm / EditPhaseForm. */
+function PersonalTaskEditForm({
+  ctx, task, projects, onCancel
+}: {
+  ctx: Ctx;
+  task: PersonalTask;
+  projects: Project[];
+  onCancel(): void;
+}) {
+  const [name, setName] = useState(task.name);
+  const [due, setDue] = useState(task.due ?? "");
+  const [projectId, setProjectId] = useState(task.projectId ?? "");
+  const [notes, setNotes] = useState(task.notes ?? "");
+  const [tried, setTried] = useState(false);
+  const { saving, failed, run } = useFormSave(onCancel);
+
+  const dirty = name !== task.name || (due || undefined) !== task.due
+    || (projectId || undefined) !== task.projectId || (notes.trim() || undefined) !== task.notes;
+  const out = useMemo(() => updatePersonalTask(task, {
+    name,
+    due: due || undefined,
+    projectId: projectId || undefined,
+    notes: notes.trim() || undefined
+  }), [task, name, due, projectId, notes]);
+
+  const pickedProjName = projectId ? (projects.find((p) => p.id === projectId)?.name ?? "Project") : "None";
+
+  return (
+    <FormModal
+      title="Edit task"
+      inline
+      dirty={dirty}
+      busy={saving}
+      onCancel={onCancel}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTried(true);
+        if (!out.ok) return;
+        if (!out.patches.length) { onCancel(); return; }
+        run((done) => ctx.apply(out.summary[0] ?? "Updated task", out, "member", { onDone: done }));
+      }}
+      actions={
+        <Button type="submit" appearance="primary" disabled={saving || !out.ok || !dirty}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      }
+    >
+      {failed && <SaveRefusedNote />}
+      <Field label="Task" required validationMessage={tried && !out.ok ? out.reason : undefined}>
         <Input value={name} onChange={(_, d) => setName(d.value)} />
       </Field>
-
       <Field label="Due date">
-        <div className="gp-pt-due-row">
-          <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
-          <div className="gp-pt-chips">
-            <Button type="button" size="small" appearance={due === today ? "secondary" : "subtle"} onClick={() => setDue(today)}>Today</Button>
-            <Button type="button" size="small" appearance={due === tomorrow ? "secondary" : "subtle"} onClick={() => setDue(tomorrow)}>Tomorrow</Button>
-            <Button type="button" size="small" appearance={due === nextWeek ? "secondary" : "subtle"} onClick={() => setDue(nextWeek)}>Next week</Button>
-            {due && <Button type="button" size="small" appearance="subtle" onClick={() => setDue("")}>Clear</Button>}
-          </div>
-        </div>
+        <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
       </Field>
-
       {projects.length > 0 && (
         <Field label="Linked project (private)">
           <Dropdown
@@ -988,33 +1034,9 @@ function PersonalTaskDetails({
           </Dropdown>
         </Field>
       )}
-
       <Field label="Notes">
         <Textarea rows={4} value={notes} placeholder="Private scratchpad notes…" onChange={(_, d) => setNotes(d.value)} />
       </Field>
-
-      <div className="gp-pt-actions">
-        <div className="gp-pt-actions-left">
-          <Button type="submit" appearance="primary" disabled={!dirty || !name.trim()}>Save changes</Button>
-          {canPromote && (
-            <Button type="button" appearance="secondary" icon={<Send16Regular />} onClick={onPromote}>
-              Promote to project log
-            </Button>
-          )}
-        </div>
-        <Button
-          type="button"
-          appearance="subtle"
-          icon={<Delete16Regular />}
-          aria-label="Delete task"
-          onClick={() => {
-            ctx.apply(`Deleted "${task.name}"`, removePersonalTask(task), "member");
-            onDeleted();
-          }}
-        >
-          Delete
-        </Button>
-      </div>
-    </form>
+    </FormModal>
   );
 }
