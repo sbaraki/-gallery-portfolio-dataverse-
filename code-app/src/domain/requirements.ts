@@ -191,22 +191,96 @@ export function setRequirementLink(gate: Gate, r: GateRequirement, url: string):
 
 /* ----------------------------------------------------- success criteria */
 
-const LEADING_BULLET_RE = /^[-*•–—](?:\s+|$)/;
+export interface SuccessCriterionItem { text: string; done: boolean }
 
-/** Read a checklist item's structured success criteria from its `description` memo (one criterion per line;
- *  leading bullet markers are stripped; backwards-compatible with existing single-line notes). */
-export function parseSuccessCriteria(text?: string): string[] {
+const LEADING_BULLET_RE = /^[-*•–—](?:\s+|$)/;
+const CHECK_PREFIX_RE = /^\[([xX ])\]\s*/;
+
+/** Read a checklist item's structured success criteria from its `description` memo, including optional
+ *  `[x] ` completion markers. Backwards-compatible with plain lines and leading bullets. */
+export function parseSuccessCriteriaItems(text?: string): SuccessCriterionItem[] {
   if (!text) return [];
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(LEADING_BULLET_RE, "").trim())
-    .filter(Boolean);
+  const out: SuccessCriterionItem[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    let line = rawLine.trim().replace(LEADING_BULLET_RE, "").trim();
+    let done = false;
+    const m = line.match(CHECK_PREFIX_RE);
+    if (m) {
+      done = m[1].toLowerCase() === "x";
+      line = line.slice(m[0].length).trim();
+    }
+    if (line) out.push({ text: line, done });
+  }
+  return out;
 }
 
-/** Serialize structured success criteria back into the `description` memo (newline-separated, undefined when empty). */
+/** Serialize structured success criteria (preserving `[x] ` markers on completed items) back into `description`. */
+export function formatSuccessCriteriaItems(items: readonly { text: string; done?: boolean }[]): string | undefined {
+  const lines: string[] = [];
+  for (const item of items) {
+    for (const parsed of parseSuccessCriteriaItems(item.text)) {
+      const done = item.done ?? parsed.done;
+      lines.push(done ? `[x] ${parsed.text}` : parsed.text);
+    }
+  }
+  return lines.length ? lines.join("\n") : undefined;
+}
+
+/** Read a checklist item's structured success criteria text lines (without completion markers). */
+export function parseSuccessCriteria(text?: string): string[] {
+  return parseSuccessCriteriaItems(text).map((item) => item.text);
+}
+
+/** Serialize plain success criteria lines back into the `description` memo (newline-separated, undefined when empty). */
 export function formatSuccessCriteria(items: readonly string[]): string | undefined {
-  const cleaned = items.flatMap((item) => parseSuccessCriteria(item));
-  return cleaned.length ? cleaned.join("\n") : undefined;
+  return formatSuccessCriteriaItems(items.map((text) => ({ text, done: false })));
+}
+
+/** Toggle one success criterion's visual completion marker on an open checklist item (admin or project member). */
+export function toggleSuccessCriterion(gate: Gate, r: GateRequirement, index: number): Outcome {
+  if (frozenFor(gate, r)) return no(frozenGate(gate));
+  const items = parseSuccessCriteriaItems(r.description);
+  if (index < 0 || index >= items.length) return nothing();
+  const next = items.map((item, i) => (i === index ? { ...item, done: !item.done } : item));
+  const description = formatSuccessCriteriaItems(next);
+  if (description === (r.description || undefined)) return nothing();
+  return ok([patch(r, { description })], [], [`Updated criteria on ${r.name}.`]);
+}
+
+/* --------------------------------------------------------- label tones */
+
+export type LabelTone = "blue" | "teal" | "green" | "amber" | "purple" | "red";
+
+export const LABEL_TONES: { tone: LabelTone; label: string; swatch: string }[] = [
+  { tone: "blue", label: "Blue", swatch: "#0f6cbd" },
+  { tone: "teal", label: "Teal", swatch: "#1b6f8a" },
+  { tone: "green", label: "Green", swatch: "#0e6b2d" },
+  { tone: "amber", label: "Amber", swatch: "#d39300" },
+  { tone: "purple", label: "Purple", swatch: "#6d4fc2" },
+  { tone: "red", label: "Red", swatch: "#b42318" }
+];
+
+const LABEL_TONE_SET = new Set<string>(LABEL_TONES.map((t) => t.tone));
+const LABEL_PREFIX_RE = /^\[([a-z]+)\]\s*(.*)$/;
+
+/** Read a checklist item's label and optional subtle colour tone from `category` (`[tone]Text` or plain `Text`). */
+export function parseLabel(raw?: string): { text: string; tone?: LabelTone } {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return { text: "" };
+  const m = trimmed.match(LABEL_PREFIX_RE);
+  if (m && LABEL_TONE_SET.has(m[1])) {
+    return { text: m[2].trim(), tone: m[1] as LabelTone };
+  }
+  return { text: trimmed };
+}
+
+/** Encode a checklist label and optional tone within the 60-character `muse_category` column. */
+export function formatLabel(text: string, tone?: LabelTone): string | undefined {
+  const clean = text.trim();
+  if (!clean) return undefined;
+  if (!tone || !LABEL_TONE_SET.has(tone)) return clean.slice(0, 60);
+  const prefix = `[${tone}]`;
+  return `${prefix}${clean.slice(0, 60 - prefix.length)}`;
 }
 
 /* ------------------------------------------------------ plan & templates */

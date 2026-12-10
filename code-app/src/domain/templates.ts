@@ -11,7 +11,7 @@ import { PHASE_ORDER, PHASE_TYPE_LABEL } from "./choices.ts";
 import { inclusiveWorkdays, isISODay, type NonWorkingDays } from "./dates.ts";
 import { DEFAULT_WORKDAYS, draftPlan, isGated, type PlanRow } from "./setup.ts";
 import { byPhaseOrder, sortCriteria, type Outcome } from "./stageGate.ts";
-import { readRequirementSpec, type RequirementSpec } from "./requirements.ts";
+import { formatSuccessCriteria, parseSuccessCriteria, readRequirementSpec, type RequirementSpec } from "./requirements.ts";
 import type { ISODay, PlanTemplate, Portfolio, Project } from "./types.ts";
 
 export interface TemplatePhase {
@@ -77,10 +77,13 @@ export function templateFromProject(project: Project, data: Pick<Portfolio, "pha
       return {
         type: p.type!, name: p.name, days: Math.max(1, days),
         approver: gate?.forum?.trim() || undefined,
-        requirements: gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)).map((c) => ({
-          name: c.name, ...(c.description ? { description: c.description } : {}),
-          criteria: []
-        })) : []
+        requirements: gate ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === gate.id)).map((c) => {
+          const cleanDescription = formatSuccessCriteria(parseSuccessCriteria(c.description));
+          return {
+            name: c.name, ...(cleanDescription ? { description: cleanDescription } : {}),
+            criteria: []
+          };
+        }) : []
       };
     })
   };

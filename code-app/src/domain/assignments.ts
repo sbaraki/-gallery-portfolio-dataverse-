@@ -7,7 +7,7 @@ import { addMonths, daysBetween } from "./dates.ts";
 import { isStale, waitingDays } from "./emailApproval.ts";
 import { isFinished } from "./list.ts";
 import { budgetOf, isRaidAlert, stageOf, STAGE_LABEL } from "./project.ts";
-import { hasReferenceLink, isSettled } from "./requirements.ts";
+import { hasReferenceLink, isSettled, parseLabel } from "./requirements.ts";
 import { gateName, gateTiming, type GateState, type Programme } from "./stageGate.ts";
 import type { Expense, ISODay, Portfolio } from "./types.ts";
 
@@ -108,7 +108,7 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     out.push({
       key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name, partOf: gateName(g),
       due, state, status: linkReady ? "Link added" : (CRITERION_LABEL[s] ?? "Open"), overdue: late(due, state), gateId: g.id,
-      progress: r.category, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
+      progress: parseLabel(r.category).text || undefined, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
     });
   }
 

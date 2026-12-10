@@ -14,7 +14,7 @@ import { fmtDay } from "../domain/dates.ts";
 import {
   isAwaiting, isOpenRaid, isRaidAlert, stageOf, STAGE_LABEL, type ProjectView
 } from "../domain/project.ts";
-import { markRequirement, statusOf } from "../domain/requirements.ts";
+import { markRequirement, parseLabel, statusOf } from "../domain/requirements.ts";
 import { gateName, gateTiming, sortCriteria, type Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, MeterKey, money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
@@ -106,7 +106,8 @@ export function ProjectSummaryRail({
                   const st = statusOf(r);
                   const done = st === CriterionStatus.Met || st === CriterionStatus.Waived;
                   const late = !done && !!r.due && r.due < today;
-                  const hasMeta = !!(r.due || r.category || r.assignee || r.waitingOnExternal);
+                  const label = parseLabel(r.category);
+                  const hasMeta = !!(r.due || label.text || r.assignee || r.waitingOnExternal);
                   return (
                     <li key={r.id} className={"gp-ad-checkrow" + (done ? " is-done" : "")}>
                       <Checkbox
@@ -123,7 +124,7 @@ export function ProjectSummaryRail({
                                   </span>
                                 )}
                                 {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
-                                {r.category && <span className="gp-req-cat">{r.category}</span>}
+                                {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
                                 {r.assignee && <span>{r.assignee}</span>}
                               </span>
                             )}

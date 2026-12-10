@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CriterionStatus, GateDecisionValue, GateStatus } from "../src/domain/choices.ts";
 import {
-  formatSuccessCriteria, markRequirement, markRequirementIncomplete, parseSuccessCriteria, readRequirementSpec,
-  reopenRequirement, requirementActions, requirementLine, requirementRecords, setRequirementExternal,
-  setRequirementLink, statusOf, waiveRequirement
+  formatLabel, formatSuccessCriteria, formatSuccessCriteriaItems, markRequirement, markRequirementIncomplete,
+  parseLabel, parseSuccessCriteria, parseSuccessCriteriaItems, readRequirementSpec, reopenRequirement,
+  requirementActions, requirementLine, requirementRecords, setRequirementExternal, setRequirementLink,
+  statusOf, toggleSuccessCriterion, waiveRequirement
 } from "../src/domain/requirements.ts";
 import { removeCriterion, removePhase } from "../src/domain/setup.ts";
 import { assessGate, type Changes, type Outcome } from "../src/domain/stageGate.ts";
@@ -154,4 +155,35 @@ test("parseSuccessCriteria and formatSuccessCriteria round-trip structured lines
     formatSuccessCriteria(["Curatorial summary", "• Visitor objectives\nAudience targets"]),
     "Curatorial summary\nVisitor objectives\nAudience targets"
   );
+});
+
+test("parseLabel and formatLabel encode optional subtle colour tones within 60 chars and stay backwards-compatible", () => {
+  assert.deepEqual(parseLabel(undefined), { text: "" });
+  assert.deepEqual(parseLabel("Documentation"), { text: "Documentation" });
+  assert.deepEqual(parseLabel("[teal]Capstone Deliverable"), { text: "Capstone Deliverable", tone: "teal" });
+  assert.deepEqual(parseLabel("[unknown]Review"), { text: "[unknown]Review" });
+  assert.equal(formatLabel("  ", "blue"), undefined);
+  assert.equal(formatLabel("Documentation"), "Documentation");
+  assert.equal(formatLabel("Documentation", "purple"), "[purple]Documentation");
+  const long = "A".repeat(70);
+  const encoded = formatLabel(long, "purple")!;
+  assert.equal(encoded.length, 60);
+  assert.deepEqual(parseLabel(encoded), { text: "A".repeat(60 - "[purple]".length), tone: "purple" });
+});
+
+test("parseSuccessCriteriaItems and toggleSuccessCriterion track per-criterion checks without touching gate status", () => {
+  const parsed = parseSuccessCriteriaItems("[x] Curatorial summary\n[ ] Visitor objectives\nDesign intentions");
+  assert.deepEqual(parsed, [
+    { text: "Curatorial summary", done: true },
+    { text: "Visitor objectives", done: false },
+    { text: "Design intentions", done: false }
+  ]);
+  assert.equal(formatSuccessCriteriaItems(parsed), "[x] Curatorial summary\nVisitor objectives\nDesign intentions");
+  const r = req(CriterionStatus.Pending, { description: "Curatorial summary\nVisitor objectives" });
+  const toggled = must(toggleSuccessCriterion(gate, r, 1));
+  assert.equal(reqSet(toggled)?.description, "Curatorial summary\n[x] Visitor objectives");
+  assert.equal("status" in (reqSet(toggled) ?? {}), false);
+  const untoggled = must(toggleSuccessCriterion(gate, after(r, toggled), 1));
+  assert.equal(reqSet(untoggled)?.description, "Curatorial summary\nVisitor objectives");
+  refused(toggleSuccessCriterion(decided, r, 0), /decided/);
 });

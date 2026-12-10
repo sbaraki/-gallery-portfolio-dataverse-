@@ -1,7 +1,7 @@
 /** A phase's unified checklist: every item that must be settled before its gate closes (documents, actions,
  *  meetings/reviews, key dates). Dated items automatically appear as checkpoints on the phase's timeline bar.
  *  Rules: domain/requirements.ts (confirming, waiving, reference links) and domain/setup.ts (adding, editing, ordering, removing). */
-import { Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components";
+import { Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Tooltip } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, CheckmarkCircle16Filled,
   Circle16Regular, Clock12Regular, Delete16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular,
@@ -12,8 +12,9 @@ import { CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../
 import { fmtDay } from "../domain/dates.ts";
 import { isOpenRaid, isRaidAlert } from "../domain/project.ts";
 import {
-  formatSuccessCriteria, isSettled, markRequirement, markRequirementIncomplete, parseSuccessCriteria, reopenRequirement,
-  requirementActions, setRequirementExternal, setRequirementLink, statusOf, waiveRequirement, type Actor
+  formatLabel, formatSuccessCriteriaItems, isSettled, LABEL_TONES, markRequirement, markRequirementIncomplete,
+  parseLabel, parseSuccessCriteriaItems, reopenRequirement, requirementActions, setRequirementExternal,
+  setRequirementLink, statusOf, toggleSuccessCriterion, waiveRequirement, type Actor, type LabelTone, type SuccessCriterionItem
 } from "../domain/requirements.ts";
 import { addCriterion, assignableNames, assignCriterion, moveCriterion, removeCriterion, updateCriterionDetails } from "../domain/setup.ts";
 import { gateName, type Outcome } from "../domain/stageGate.ts";
@@ -92,13 +93,21 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
   initial?: ItemDraft; title: string; saveLabel: string; clearOnSave?: boolean;
   onSave(d: ItemDraft): boolean; onCancel(): void;
 }) {
-  const [draft, setDraft] = useState<ItemDraft>(initial ?? { name: "", category: "", due: "", description: "" });
-  const [criteria, setCriteria] = useState<string[]>(() => parseSuccessCriteria(initial?.description));
+  const initLabel = parseLabel(initial?.category);
+  const [draft, setDraft] = useState<ItemDraft>(() => ({
+    name: initial?.name ?? "",
+    category: initLabel.text,
+    due: initial?.due ?? "",
+    description: initial?.description ?? ""
+  }));
+  const [labelTone, setLabelTone] = useState<LabelTone | undefined>(initLabel.tone);
+  const [swatchOpen, setSwatchOpen] = useState(false);
+  const [criteria, setCriteria] = useState<SuccessCriterionItem[]>(() => parseSuccessCriteriaItems(initial?.description));
   const [pendingCriterion, setPendingCriterion] = useState("");
   const criterionInputRef = useRef<HTMLInputElement | null>(null);
 
   const appendCriteria = (raw: string) => {
-    const parsed = parseSuccessCriteria(raw);
+    const parsed = parseSuccessCriteriaItems(raw);
     if (!parsed.length) return;
     setCriteria((prev) => [...prev, ...parsed]);
     setPendingCriterion("");
@@ -106,7 +115,7 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
   };
 
   const updateCriterion = (index: number, value: string) => {
-    setCriteria((prev) => prev.map((item, i) => (i === index ? value : item)));
+    setCriteria((prev) => prev.map((item, i) => (i === index ? { ...item, text: value } : item)));
   };
 
   const removeCriterionAt = (index: number) => {
@@ -115,23 +124,63 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
 
   const submit = () => {
     if (!draft.name.trim()) return;
-    const description = formatSuccessCriteria([...criteria, pendingCriterion]) ?? "";
-    if (onSave({ ...draft, description })) {
+    const extra = pendingCriterion.trim() ? parseSuccessCriteriaItems(pendingCriterion) : [];
+    const description = formatSuccessCriteriaItems([...criteria, ...extra]) ?? "";
+    const category = formatLabel(draft.category, labelTone) ?? "";
+    if (onSave({ ...draft, category, description })) {
       if (clearOnSave) {
         setDraft({ name: "", category: "", due: "", description: "" });
+        setLabelTone(undefined);
         setCriteria([]);
         setPendingCriterion("");
       }
     }
   };
+  const activeSwatch = LABEL_TONES.find((t) => t.tone === labelTone);
   return (
     <form className="gp-check-form" aria-label={title} onSubmit={(e) => { e.preventDefault(); submit(); }}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
       <Input size="small" autoFocus placeholder="Item" aria-label="Checklist item"
         value={draft.name} onChange={(_, d) => setDraft({ ...draft, name: d.value })} />
       <div className="gp-check-form-meta">
-        <Input size="small" className="gp-check-form-cat" placeholder="Label" aria-label="Label"
-          value={draft.category} onChange={(_, d) => setDraft({ ...draft, category: d.value })} />
+        <div className="gp-check-form-catwrap">
+          <Input size="small" className="gp-check-form-cat" placeholder="Label" aria-label="Label"
+            value={draft.category} onChange={(_, d) => setDraft({ ...draft, category: d.value })} />
+          <Popover open={swatchOpen} onOpenChange={(_, d) => setSwatchOpen(d.open)} positioning="below-end">
+            <PopoverTrigger disableButtonEnhancement>
+              <Tooltip content={activeSwatch ? `Label colour: ${activeSwatch.label}` : "Label colour"} relationship="label">
+                <button
+                  type="button"
+                  className={"gp-swatch-btn" + (activeSwatch ? " has-tone" : "")}
+                  aria-label="Choose label colour"
+                  style={activeSwatch ? { "--gp-swatch": activeSwatch.swatch } as React.CSSProperties : undefined}
+                >
+                  <span className="gp-swatch-dot" aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </PopoverTrigger>
+            <PopoverSurface className="gp-swatch-pop" aria-label="Label colour swatches">
+              <button
+                type="button"
+                className={"gp-swatch-opt is-none" + (!labelTone ? " is-selected" : "")}
+                aria-label="Default (neutral)"
+                title="Default"
+                onClick={() => { setLabelTone(undefined); setSwatchOpen(false); }}
+              />
+              {LABEL_TONES.map((t) => (
+                <button
+                  key={t.tone}
+                  type="button"
+                  className={"gp-swatch-opt" + (labelTone === t.tone ? " is-selected" : "")}
+                  aria-label={t.label}
+                  title={t.label}
+                  style={{ "--gp-swatch": t.swatch } as React.CSSProperties}
+                  onClick={() => { setLabelTone(t.tone); setSwatchOpen(false); }}
+                />
+              ))}
+            </PopoverSurface>
+          </Popover>
+        </div>
         <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
           value={draft.due} onChange={(_, d) => setDraft({ ...draft, due: d.value })} />
       </div>
@@ -146,12 +195,12 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
                   type="text"
                   className="gp-sc-edit-input"
                   aria-label={`Success criterion ${idx + 1}`}
-                  value={item}
+                  value={item.text}
                   onChange={(e) => updateCriterion(idx, e.target.value)}
                   onBlur={(e) => { if (!e.target.value.trim()) removeCriterionAt(idx); }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") { e.preventDefault(); criterionInputRef.current?.focus(); }
-                    if (e.key === "Backspace" && !item) { e.preventDefault(); removeCriterionAt(idx); }
+                    if (e.key === "Backspace" && !item.text) { e.preventDefault(); removeCriterionAt(idx); }
                   }}
                 />
                 <button
@@ -171,8 +220,8 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
             ref={criterionInputRef}
             size="small"
             className="gp-sc-add-input"
-            placeholder="Add a success criterion…"
-            aria-label="Add a success criterion"
+            placeholder="Add criteria"
+            aria-label="Add criteria"
             value={pendingCriterion}
             onChange={(_, d) => setPendingCriterion(d.value)}
             onKeyDown={(e) => {
@@ -240,7 +289,10 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
   };
 
   const reviewNote = status === CriterionStatus.NotMet || status === CriterionStatus.Waived ? r.evidence : undefined;
-  const successCriteria = parseSuccessCriteria(r.description);
+  const successCriteria = parseSuccessCriteriaItems(r.description);
+  const criteriaDone = successCriteria.filter((c) => c.done).length;
+  const canCheckCriteria = act.mark || act.link;
+  const label = parseLabel(r.category);
   const when = settled && r.reviewedOn
     ? fmtDay(r.reviewedOn, true) + (r.reviewedBy && !same(r.reviewedBy, r.assignee) ? ` · ${r.reviewedBy}` : "")
     : undefined;
@@ -338,10 +390,41 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
           {reviewNote && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{reviewNote}</span>}
           {successCriteria.length > 0 && (
             <div className={"gp-sc" + (settled ? " is-muted" : "")}>
-              <span className="gp-sc-label">Success criteria</span>
+              <span className="gp-sc-label">
+                Success criteria
+                <span className="gp-sc-count" aria-label={`${criteriaDone} of ${successCriteria.length} criteria complete`}>
+                  {criteriaDone}/{successCriteria.length}
+                </span>
+              </span>
               <ul className="gp-sc-list">
                 {successCriteria.map((item, idx) => (
-                  <li key={idx}>{item}</li>
+                  <li key={idx} className={"gp-sc-item" + (item.done ? " is-done" : "")}>
+                    {canCheckCriteria ? (
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={item.done}
+                        className="gp-sc-check"
+                        onClick={() => run(
+                          item.done ? `Unchecked criterion on ${r.name}` : `Checked criterion on ${r.name}`,
+                          toggleSuccessCriterion(gate, r, idx),
+                          act.mark ? "admin" : "member"
+                        )}
+                      >
+                        <span className="gp-sc-box" aria-hidden="true">
+                          {item.done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+                        </span>
+                        <span className="gp-sc-text">{item.text}</span>
+                      </button>
+                    ) : (
+                      <span className="gp-sc-static">
+                        <span className="gp-sc-box" aria-hidden="true">
+                          {item.done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
+                        </span>
+                        <span className="gp-sc-text">{item.text}</span>
+                      </span>
+                    )}
+                  </li>
                 ))}
               </ul>
             </div>
@@ -374,7 +457,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                   <Clock12Regular aria-hidden="true" /> External
                 </span>
               )}
-              {r.category && <span className="gp-req-cat">{r.category}</span>}
+              {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
               {linkedRaid.length === 1 && (
                 <button
                   type="button"

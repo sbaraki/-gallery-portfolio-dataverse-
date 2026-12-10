@@ -3,7 +3,7 @@ import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, DocumentPdf16Regular, Mail16Regular, Options16Regular
+  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, DocumentPdf16Regular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
@@ -17,8 +17,6 @@ import { saveText } from "./ctx.ts";
 import { SaveErrorBar } from "./bits.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { ExportPdfDialog } from "./ExportPdfDialog.tsx";
-import { WeeklyDigestDialog } from "./WeeklyDigestDialog.tsx";
-import { isPm } from "./approval.ts";
 import { scrollBehavior } from "./keys.ts";
 import { inspectorOfRoute, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
@@ -57,8 +55,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const [hidePhases, setHidePhases] = useState(initialHidePhases);
   const toggleHidePhases = () => setHidePhases((s) => { rememberHidePhases(!s); return !s; });
   const [exportOpen, setExportOpen] = useState(false);
-  const [digestOpen, setDigestOpen] = useState(false);
-  const pm = isPm(ctx);
   // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
   const changeSort = useCallback((s: SortOrder) => { setSortOrder(s); rememberSort(s); }, []);
@@ -348,11 +344,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             <Tooltip content="Export PDF" relationship="label">
               <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} />
             </Tooltip>
-            {pm && (
-              <Tooltip content="Weekly portfolio digest" relationship="label">
-                <Button appearance="subtle" size="small" icon={<Mail16Regular />} aria-label="Weekly portfolio digest" onClick={() => setDigestOpen(true)} />
-              </Tooltip>
-            )}
           </div>
           {/* My hub modal trigger: anchored at the far right. */}
           <div className="gp-toolgroup" role="group" aria-label="My hub">
@@ -411,9 +402,6 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           onExported={(fileName, pages) => ctx.toast(`Exported ${fileName} (${pages} ${pages === 1 ? "page" : "pages"}).`, "success")}
           onError={(msg) => ctx.toast(msg, "error")}
         />
-      )}
-      {digestOpen && (
-        <WeeklyDigestDialog ctx={ctx} onClose={() => setDigestOpen(false)} />
       )}
     </div>
   );
