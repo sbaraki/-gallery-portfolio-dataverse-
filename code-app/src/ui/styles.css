@@ -3299,6 +3299,36 @@ button.gp-req-raidlink.is-closed {
   margin-right: 10px;
 }
 
+/* Weekly portfolio digest dialog */
+.gp-digest-dialog {
+  max-width: 720px;
+  width: min(720px, calc(100vw - 32px));
+}
+.gp-digest-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--gp-muted);
+}
+.gp-digest-preview-wrap {
+  border: 1px solid var(--gp-line);
+  border-radius: var(--gp-r-sm, 6px);
+  overflow: hidden;
+  background: #fff;
+}
+.gp-digest-subject {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--gp-line);
+  background: var(--gp-surface, #faf9f8);
+}
+.gp-digest-preview {
+  display: block;
+  width: 100%;
+  height: 360px;
+  border: 0;
+  background: #fff;
+}
+
 
 
 
