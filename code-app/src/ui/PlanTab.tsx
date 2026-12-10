@@ -67,8 +67,12 @@ export function PlanTab({ ctx, project, programme, alerts, onLogItem }: { ctx: C
   const [editGate, setEditGate] = useState<Gate>();
   const [confirm, setConfirm] = useState<Confirm>();
   const phases = programme.phases;
+  // Default view: open only the phase currently underway; collapse closed and upcoming phases.
+  const currentPhaseId =
+    programme.currentGate?.phase.id
+    ?? phases.find((pl) => !pl.locked && pl.phase.status !== RecordStatus.Complete)?.phase.id;
   const isPhaseExpanded = (pl: PhasePlan) =>
-    expandOverrides[pl.phase.id] ?? !(pl.assessment?.open ?? false);
+    expandOverrides[pl.phase.id] ?? (pl.phase.id === currentPhaseId);
   const toggleExpand = (pl: PhasePlan) =>
     setExpandOverrides((prev) => ({ ...prev, [pl.phase.id]: !isPhaseExpanded(pl) }));
   /** Apply, or explain the refusal: every button goes through the rules. */
