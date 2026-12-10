@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CriterionStatus, GateDecisionValue, GateStatus } from "../src/domain/choices.ts";
 import {
-  markRequirement, markRequirementIncomplete, readRequirementSpec, reopenRequirement, requirementActions,
-  requirementLine, requirementRecords, setRequirementExternal, setRequirementLink, statusOf, waiveRequirement
+  formatSuccessCriteria, markRequirement, markRequirementIncomplete, parseSuccessCriteria, readRequirementSpec,
+  reopenRequirement, requirementActions, requirementLine, requirementRecords, setRequirementExternal,
+  setRequirementLink, statusOf, waiveRequirement
 } from "../src/domain/requirements.ts";
 import { removeCriterion, removePhase } from "../src/domain/setup.ts";
 import { assessGate, type Changes, type Outcome } from "../src/domain/stageGate.ts";
@@ -137,4 +138,20 @@ test("setRequirementExternal toggles waitingOnExternal while open and refuses on
   const off = must(setRequirementExternal(gate, { ...r, waitingOnExternal: true }, false));
   assert.equal(reqSet(off)?.waitingOnExternal, false);
   refused(setRequirementExternal(decided, r, true), /decided/);
+});
+
+test("parseSuccessCriteria and formatSuccessCriteria round-trip structured lines and stay compatible with single-line notes", () => {
+  assert.deepEqual(parseSuccessCriteria(undefined), []);
+  assert.deepEqual(parseSuccessCriteria("   \n  "), []);
+  assert.deepEqual(parseSuccessCriteria("Curatorial summary approved"), ["Curatorial summary approved"]);
+  assert.deepEqual(
+    parseSuccessCriteria("- Curatorial summary\n• Visitor objectives\r\n* Design intentions\n\n  Audience targets  "),
+    ["Curatorial summary", "Visitor objectives", "Design intentions", "Audience targets"]
+  );
+  assert.equal(formatSuccessCriteria([]), undefined);
+  assert.equal(formatSuccessCriteria(["  ", "-  "]), undefined);
+  assert.equal(
+    formatSuccessCriteria(["Curatorial summary", "• Visitor objectives\nAudience targets"]),
+    "Curatorial summary\nVisitor objectives\nAudience targets"
+  );
 });

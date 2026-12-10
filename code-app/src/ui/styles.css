@@ -1127,6 +1127,123 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-check-form-due { width: 138px; flex: none; }
 .gp-check-form-acts { display: flex; gap: 6px; align-items: center; padding-top: 2px; }
 
+/* Structured Success Criteria display on checklist rows + inline list builder in Add/Edit form. */
+.gp-sc {
+  margin: 2px 0 1px;
+  padding-left: 9px;
+  border-left: 2px solid var(--gp-line);
+}
+.gp-sc-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  color: var(--gp-muted);
+  margin-bottom: 2px;
+}
+.gp-sc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gp-sc-list li {
+  position: relative;
+  padding-left: 11px;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--gp-text2);
+  overflow-wrap: anywhere;
+}
+.gp-sc-list li::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gp-muted);
+}
+.gp-sc.is-muted { border-left-color: var(--gp-line-soft); }
+.gp-sc.is-muted .gp-sc-label,
+.gp-sc.is-muted .gp-sc-list li { color: var(--gp-muted); }
+.gp-sc.is-muted .gp-sc-list li::before { background: var(--gp-line); }
+
+.gp-sc-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 2px;
+}
+.gp-sc-form-label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  color: var(--gp-muted);
+}
+.gp-sc-edit-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--gp-surface);
+  border: 1px solid var(--gp-line-soft);
+  border-radius: 4px;
+}
+.gp-sc-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 4px 1px 8px;
+}
+.gp-sc-edit-row + .gp-sc-edit-row { border-top: 1px solid var(--gp-line-soft); }
+.gp-sc-dot {
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gp-muted);
+}
+.gp-sc-edit-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 22px;
+  color: var(--gp-text);
+  padding: 1px 2px;
+}
+.gp-sc-edit-input:focus { outline: none; }
+.gp-sc-edit-row:focus-within { background: var(--gp-hover); }
+.gp-sc-remove {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--gp-muted);
+  cursor: pointer;
+}
+.gp-sc-remove:hover { background: var(--gp-subtle); color: var(--gp-text); }
+.gp-sc-remove:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-sc-add-row { display: flex; gap: 4px; align-items: center; }
+.gp-sc-add-input { flex: 1; min-width: 0; }
+.gp-sc-add-btn.fui-Button { flex: none; min-width: 26px; width: 26px; height: 24px; padding: 0; }
+
 /* Hover-reveal quiet admin affordances (⋯, empty Assign, Add link, Edit link) so checklists stay calm at rest. */
 .gp-more.fui-Button { flex: none; min-width: 22px; width: 22px; height: 22px; padding: 0; margin: -1px -4px 0 0; color: var(--gp-muted); }
 .gp-req-row .gp-more { opacity: 0; transition: opacity .1s; }

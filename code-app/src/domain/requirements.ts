@@ -189,6 +189,26 @@ export function setRequirementLink(gate: Gate, r: GateRequirement, url: string):
   return ok([patch(r, { documentUrl: l.url })], [], [l.url ? `Link ${r.documentUrl ? "changed" : "added"} on ${r.name}.` : `Link removed from ${r.name}.`]);
 }
 
+/* ----------------------------------------------------- success criteria */
+
+const LEADING_BULLET_RE = /^[-*•–—](?:\s+|$)/;
+
+/** Read a checklist item's structured success criteria from its `description` memo (one criterion per line;
+ *  leading bullet markers are stripped; backwards-compatible with existing single-line notes). */
+export function parseSuccessCriteria(text?: string): string[] {
+  if (!text) return [];
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(LEADING_BULLET_RE, "").trim())
+    .filter(Boolean);
+}
+
+/** Serialize structured success criteria back into the `description` memo (newline-separated, undefined when empty). */
+export function formatSuccessCriteria(items: readonly string[]): string | undefined {
+  const cleaned = items.flatMap((item) => parseSuccessCriteria(item));
+  return cleaned.length ? cleaned.join("\n") : undefined;
+}
+
 /* ------------------------------------------------------ plan & templates */
 
 /** A requirement as a plan or template carries it. `criteria` is retained as empty for v2 template compatibility. */

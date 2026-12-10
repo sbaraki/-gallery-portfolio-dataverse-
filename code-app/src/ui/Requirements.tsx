@@ -4,15 +4,16 @@
 import { Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, CheckmarkCircle16Filled,
-  Circle16Regular, Clock12Regular, Delete16Regular, DismissCircle16Filled, Document16Regular,
+  Circle16Regular, Clock12Regular, Delete16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular,
   Edit16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isOpenRaid, isRaidAlert } from "../domain/project.ts";
 import {
-  isSettled, markRequirement, markRequirementIncomplete, reopenRequirement, requirementActions, setRequirementExternal, setRequirementLink, statusOf, waiveRequirement, type Actor
+  formatSuccessCriteria, isSettled, markRequirement, markRequirementIncomplete, parseSuccessCriteria, reopenRequirement,
+  requirementActions, setRequirementExternal, setRequirementLink, statusOf, waiveRequirement, type Actor
 } from "../domain/requirements.ts";
 import { addCriterion, assignableNames, assignCriterion, moveCriterion, removeCriterion, updateCriterionDetails } from "../domain/setup.ts";
 import { gateName, type Outcome } from "../domain/stageGate.ts";
@@ -88,10 +89,35 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
   onSave(d: ItemDraft): boolean; onCancel(): void;
 }) {
   const [draft, setDraft] = useState<ItemDraft>(initial ?? { name: "", category: "", due: "", description: "" });
+  const [criteria, setCriteria] = useState<string[]>(() => parseSuccessCriteria(initial?.description));
+  const [pendingCriterion, setPendingCriterion] = useState("");
+  const criterionInputRef = useRef<HTMLInputElement | null>(null);
+
+  const appendCriteria = (raw: string) => {
+    const parsed = parseSuccessCriteria(raw);
+    if (!parsed.length) return;
+    setCriteria((prev) => [...prev, ...parsed]);
+    setPendingCriterion("");
+    criterionInputRef.current?.focus();
+  };
+
+  const updateCriterion = (index: number, value: string) => {
+    setCriteria((prev) => prev.map((item, i) => (i === index ? value : item)));
+  };
+
+  const removeCriterionAt = (index: number) => {
+    setCriteria((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const submit = () => {
     if (!draft.name.trim()) return;
-    if (onSave(draft)) {
-      if (clearOnSave) setDraft({ name: "", category: "", due: "", description: "" });
+    const description = formatSuccessCriteria([...criteria, pendingCriterion]) ?? "";
+    if (onSave({ ...draft, description })) {
+      if (clearOnSave) {
+        setDraft({ name: "", category: "", due: "", description: "" });
+        setCriteria([]);
+        setPendingCriterion("");
+      }
     }
   };
   return (
@@ -105,10 +131,72 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
         <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
           value={draft.due} onChange={(_, d) => setDraft({ ...draft, due: d.value })} />
       </div>
-      {initial && (
-        <Input size="small" placeholder="Notes" aria-label="Notes"
-          value={draft.description} onChange={(_, d) => setDraft({ ...draft, description: d.value })} />
-      )}
+      <div className="gp-sc-builder">
+        <span className="gp-sc-form-label">Success criteria</span>
+        {criteria.length > 0 && (
+          <ul className="gp-sc-edit-list">
+            {criteria.map((item, idx) => (
+              <li key={idx} className="gp-sc-edit-row">
+                <span className="gp-sc-dot" aria-hidden="true" />
+                <input
+                  type="text"
+                  className="gp-sc-edit-input"
+                  aria-label={`Success criterion ${idx + 1}`}
+                  value={item}
+                  onChange={(e) => updateCriterion(idx, e.target.value)}
+                  onBlur={(e) => { if (!e.target.value.trim()) removeCriterionAt(idx); }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); criterionInputRef.current?.focus(); }
+                    if (e.key === "Backspace" && !item) { e.preventDefault(); removeCriterionAt(idx); }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="gp-sc-remove"
+                  aria-label={`Remove success criterion ${idx + 1}`}
+                  onClick={() => removeCriterionAt(idx)}
+                >
+                  <Dismiss12Regular aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="gp-sc-add-row">
+          <Input
+            ref={criterionInputRef}
+            size="small"
+            className="gp-sc-add-input"
+            placeholder="Add a success criterion…"
+            aria-label="Add a success criterion"
+            value={pendingCriterion}
+            onChange={(_, d) => setPendingCriterion(d.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && pendingCriterion.trim()) {
+                e.preventDefault();
+                appendCriteria(pendingCriterion);
+              }
+            }}
+            onPaste={(e) => {
+              const text = e.clipboardData.getData("text");
+              if (/\r?\n/.test(text)) {
+                e.preventDefault();
+                appendCriteria(text);
+              }
+            }}
+          />
+          <Button
+            size="small"
+            appearance="subtle"
+            type="button"
+            className="gp-sc-add-btn"
+            icon={<Add16Regular />}
+            aria-label="Add criterion"
+            disabled={!pendingCriterion.trim()}
+            onClick={() => appendCriteria(pendingCriterion)}
+          />
+        </div>
+      </div>
       <div className="gp-check-form-acts">
         <Button size="small" appearance="primary" type="submit" disabled={!draft.name.trim()}>{saveLabel}</Button>
         <Button size="small" appearance="subtle" onClick={onCancel}>Cancel</Button>
@@ -142,9 +230,8 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
     if (out.ok) { setEditing(false); setWaiving(false); setMarkingIncomplete(false); }
   };
 
-  const note = status === CriterionStatus.NotMet || status === CriterionStatus.Waived
-    ? r.evidence
-    : status === CriterionStatus.Pending ? r.description : undefined;
+  const reviewNote = status === CriterionStatus.NotMet || status === CriterionStatus.Waived ? r.evidence : undefined;
+  const successCriteria = parseSuccessCriteria(r.description);
   const when = settled && r.reviewedOn
     ? fmtDay(r.reviewedOn, true) + (r.reviewedBy && !same(r.reviewedBy, r.assignee) ? ` · ${r.reviewedBy}` : "")
     : undefined;
@@ -238,7 +325,17 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
               </MoreMenu>
             )}
           </div>
-          {note && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{note}</span>}
+          {reviewNote && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{reviewNote}</span>}
+          {successCriteria.length > 0 && (
+            <div className={"gp-sc" + (settled ? " is-muted" : "")}>
+              <span className="gp-sc-label">Success criteria</span>
+              <ul className="gp-sc-list">
+                {successCriteria.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {waiving ? (
             <InlineText initial="" label="Why it is waived" showLabel saveLabel="Waive"
               onSave={(text) => {
