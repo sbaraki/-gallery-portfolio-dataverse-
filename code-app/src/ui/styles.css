@@ -19,24 +19,24 @@ body { background: var(--gp-page, #f3f5f8); }
    keep this rule free of layout. Layout lives on .gp-root, a plain div inside the provider. */
 .gp-theme {
   --gp-surface: #ffffff;
-  --gp-canvas: #f8f9fb; /* whisper-cool neutral well & sticky header tint */
-  --gp-page: #f3f5f8; /* crisp gallery neutral backdrop so white work surfaces lift cleanly */
-  --gp-band: #eef1f5; /* site-group bands and pinned totals */
-  --gp-head: #f5f7fa; /* table header tint */
-  --gp-subtle: #ebeff4; /* tracks and neutral chips */
-  --gp-hover: #f1f4f8;
+  --gp-canvas: #f4f6fa; /* cool gallery well & sticky header tint */
+  --gp-page: #eef1f6; /* crisp gallery neutral backdrop so white work surfaces lift cleanly */
+  --gp-band: #e6ebf2; /* site-group bands, parent phase headers, and pinned totals */
+  --gp-head: #edf1f7; /* table and timeline header tint */
+  --gp-subtle: #e5eaf1; /* tracks and neutral chips */
+  --gp-hover: #edf2f8;
   --gp-selected: var(--colorBrandBackground2);
-  --gp-line: #d5dbe3; /* crisp structural hairlines */
-  --gp-line-soft: #e6eaf0; /* quiet row rules and gridlines */
-  --gp-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.05);
+  --gp-line: #c7d0dc; /* crisp structural hairlines */
+  --gp-line-soft: #dfe5ee; /* quiet row rules and gridlines */
+  --gp-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.04);
   --gp-radius-sm: 4px;
   --gp-radius-md: 6px;
   --gp-radius-lg: 8px;
   --gp-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  --gp-link: #94a3b8; /* gate-to-phase links */
-  --gp-text: #111827; /* crisp charcoal ink (~17.5:1 on white) */
-  --gp-text2: #374151; /* secondary ink (~10.3:1 on white) */
-  --gp-muted: #64748b; /* calm slate metadata (~4.75:1 on white) */
+  --gp-link: #8796ab; /* gate-to-phase links */
+  --gp-text: #0f172a; /* deep charcoal ink (~17.8:1 on white) */
+  --gp-text2: #2b3544; /* rich secondary ink (~11.9:1 on white) */
+  --gp-muted: #526074; /* high-legibility slate metadata (~6.2:1 on white, >5.3:1 on canvas) */
   --gp-brand: var(--colorBrandForeground1);
   --gp-brand-bg: var(--colorBrandBackground);
   --gp-brand-soft: var(--colorBrandBackground2);
@@ -82,6 +82,8 @@ body { background: var(--gp-page, #f3f5f8); }
 .gp-header {
   display: flex; align-items: stretch; gap: 12px; height: 48px; padding: 0 16px; flex: none;
   background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  z-index: 2;
 }
 .gp-topnav { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
 .gp-topnav-item {
@@ -246,6 +248,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-tl {
   flex: 1; min-height: 0; min-width: 0; overflow: auto; background: var(--gp-surface);
   border: 1px solid var(--gp-line); border-radius: 8px; position: relative;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 .gp-tl-inner { position: relative; min-height: 100%; display: flex; flex-direction: column; padding-right: 160px; box-sizing: content-box; }
 .gp-tl-head { flex: none; }
@@ -283,14 +286,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* Layers: chart marks (1-3) < the sticky outline column (5) < the sticky axis head (7) < the corner (8). */
 .gp-tl-head {
   position: sticky; top: 0; z-index: 7; display: flex; height: calc(var(--gp-axis-rows, 3) * 24px + 8px);
-  background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
+  background: var(--gp-head); border-bottom: 1px solid var(--gp-line);
 }
 .gp-tl-corner {
   position: sticky; left: 0; z-index: 8; width: var(--gp-outline); flex: none; box-sizing: border-box;
   padding: 0; display: grid; align-items: stretch;
-  font-size: 11px; font-weight: 600; color: var(--gp-text2); background: var(--gp-canvas);
+  font-size: 11px; font-weight: 600; color: var(--gp-text2); background: var(--gp-head);
   border-right: 1px solid var(--gp-line);
-  box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.06);
+  box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
 }
 
 /* Names the axis rows, aligned with them: fiscal · calendar · finest division. */
@@ -368,10 +371,11 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 .gp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
-.gp-row-location { background: var(--gp-canvas); border-bottom-color: var(--gp-line-soft); }
-.gp-row-location .gp-cell { background: var(--gp-canvas); }
+.gp-row-location { background: var(--gp-band); border-top: 1px solid var(--gp-line); border-bottom-color: var(--gp-line); }
+.gp-row-location:first-child { border-top: 0; }
+.gp-row-location .gp-cell { background: var(--gp-band); }
 .gp-row-location .gp-tlt-proj { grid-column: 1 / -1; border-right: 0; padding-right: 10px; }
-.gp-loc-name { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--gp-text2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-loc-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--gp-text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Site (overline) → project (13px, the row you work in; its gallery a quiet label at the right) → phase (12.5px).
    Lines between projects only: a project's own rows read as one block. */
 .gp-row-project { border-top: 1px solid var(--gp-line); border-bottom: 0; }
@@ -536,13 +540,13 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 /* pills */
 /* Calm, borderless status tags: low-saturation tinted fills with crisp ink; 600 weight reserved for risk/blocked states. */
-.gp-pill { display: inline-flex; align-items: center; height: 19px; box-sizing: border-box; padding: 0 6px; border-radius: 5px; font-size: 11.5px; font-weight: 500; white-space: nowrap; flex: none; }
-.gp-pill.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); }
-.gp-pill.is-warn { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
-.gp-pill.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; }
-.gp-pill.is-neutral { background: var(--gp-subtle); color: var(--gp-text2); }
-.gp-pill.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); }
-.gp-pill.is-perm { background: var(--gp-subtle); color: var(--gp-text2); }
+.gp-pill { display: inline-flex; align-items: center; height: 20px; box-sizing: border-box; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; flex: none; }
+.gp-pill.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-ok) 22%, transparent); }
+.gp-pill.is-warn { background: var(--gp-warn-bg); color: var(--gp-warn-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-warn-strong) 24%, transparent); }
+.gp-pill.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-bad) 26%, transparent); }
+.gp-pill.is-neutral { background: var(--gp-subtle); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line-soft); }
+.gp-pill.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-brand) 22%, transparent); }
+.gp-pill.is-perm { background: var(--gp-subtle); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line-soft); }
 .gp-tlt-gate .gp-pill.is-neutral { background: transparent; color: var(--gp-muted); padding-inline: 2px; }
 
 /* ----------------------------------------------------------------- status */
@@ -1088,21 +1092,22 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-req-when { color: var(--gp-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gp-req-cat {
   display: inline-flex; align-items: center;
-  padding: 0 6px; border-radius: 4px;
-  font-size: 11px; font-weight: 500; line-height: 17px;
+  padding: 0 7px; border-radius: 4px;
+  font-size: 11px; font-weight: 600; line-height: 18px;
   color: var(--gp-text2); background: var(--gp-subtle);
+  box-shadow: inset 0 0 0 1px var(--gp-line-soft);
   white-space: nowrap;
 }
-.gp-req-cat.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; }
-.gp-req-cat.is-warn { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
-.gp-req-cat.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); }
-.gp-req-cat.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); }
-.gp-req-cat.is-tone-blue { background: var(--gp-brand-soft); color: var(--gp-brand); }
-.gp-req-cat.is-tone-teal { background: #e6f4f7; color: #1b6f8a; }
-.gp-req-cat.is-tone-green { background: var(--gp-ok-bg); color: var(--gp-ok); }
-.gp-req-cat.is-tone-amber { background: var(--gp-warn-bg); color: var(--gp-warn-strong); }
-.gp-req-cat.is-tone-purple { background: #f3effc; color: #52369c; }
-.gp-req-cat.is-tone-red { background: var(--gp-bad-bg); color: var(--gp-bad); }
+.gp-req-cat.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-bad) 24%, transparent); }
+.gp-req-cat.is-warn { background: var(--gp-warn-bg); color: var(--gp-warn-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-warn-strong) 24%, transparent); }
+.gp-req-cat.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-brand) 22%, transparent); }
+.gp-req-cat.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-ok) 22%, transparent); }
+.gp-req-cat.is-tone-blue { background: var(--gp-brand-soft); color: var(--gp-brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-brand) 22%, transparent); }
+.gp-req-cat.is-tone-teal { background: #e3f2f6; color: #155c74; box-shadow: inset 0 0 0 1px rgba(21, 92, 116, 0.22); }
+.gp-req-cat.is-tone-green { background: var(--gp-ok-bg); color: var(--gp-ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-ok) 22%, transparent); }
+.gp-req-cat.is-tone-amber { background: var(--gp-warn-bg); color: var(--gp-warn-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-warn-strong) 24%, transparent); }
+.gp-req-cat.is-tone-purple { background: #f0eafc; color: #4b2f94; box-shadow: inset 0 0 0 1px rgba(75, 47, 148, 0.22); }
+.gp-req-cat.is-tone-red { background: var(--gp-bad-bg); color: var(--gp-bad); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-bad) 24%, transparent); }
 .gp-req-meta .gp-assign.fui-Button {
   height: 18px; min-height: 18px; padding: 0 4px; margin: 0 -4px;
   font-size: 12px; line-height: 18px; max-width: 180px;
@@ -1187,9 +1192,11 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 
 /* Structured Success Criteria display on checklist rows + inline list builder in Add/Edit form. */
 .gp-sc {
-  margin: 2px 0 1px;
-  padding-left: 9px;
+  margin: 4px 0 2px;
+  padding: 5px 8px 6px 10px;
   border-left: 2px solid var(--gp-line);
+  border-radius: 0 6px 6px 0;
+  background: var(--gp-canvas);
 }
 .gp-sc-label {
   display: flex;
@@ -1248,7 +1255,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-sc-check:hover .gp-sc-box { color: var(--gp-brand); }
 .gp-sc-item.is-done .gp-sc-box { color: var(--gp-ok); }
 .gp-sc-item.is-done .gp-sc-text { color: var(--gp-muted); text-decoration: line-through; }
-.gp-sc.is-muted { border-left-color: var(--gp-line-soft); }
+.gp-sc.is-muted { border-left-color: var(--gp-line-soft); background: transparent; padding-block: 2px; }
 .gp-sc.is-muted .gp-sc-label,
 .gp-sc.is-muted .gp-sc-item { color: var(--gp-muted); }
 .gp-sc.is-muted .gp-sc-item.is-done .gp-sc-box { color: var(--gp-muted); }
@@ -2111,7 +2118,12 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 }
 .gp-plan-card:last-child { border-bottom: 0; }
 .gp-plan-card.is-expanded {
-  background: transparent;
+  margin-block: 6px;
+  padding: 2px 10px 4px;
+  border: 1px solid var(--gp-line);
+  border-radius: var(--gp-radius-lg);
+  background: var(--gp-surface);
+  box-shadow: var(--gp-shadow-card);
 }
 .gp-plan-group {
   display: flex;
@@ -2121,14 +2133,16 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-plan-group + .gp-plan-group,
 .gp-plan-card + .gp-plan-group,
 .gp-plan-group + .gp-plan-card {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .gp-plan-group-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 0 7px;
-  border-bottom: 1px solid var(--gp-line);
+  padding: 5px 10px;
+  border-radius: var(--gp-radius-md);
+  background: var(--gp-band);
+  margin-bottom: 2px;
 }
 .gp-plan-group-name {
   font-size: 13px;
@@ -2268,10 +2282,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 30px;
-  padding: 2px 0 6px;
-  border-bottom: 1px solid var(--gp-line-soft);
+  gap: 10px;
+  min-height: 32px;
+  padding: 2px 0 4px;
   min-width: 0;
 }
 .gp-agenda-head {
@@ -2281,18 +2294,19 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   flex: none;
 }
 .gp-agenda-label {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--gp-muted);
+  letter-spacing: 0.05em;
+  color: var(--gp-text2);
 }
 .gp-agenda-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 1px 0;
   display: flex;
   align-items: center;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   overflow-x: auto;
@@ -2308,11 +2322,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   align-items: center;
   flex: none;
 }
-.gp-agenda-list li + li {
-  margin-left: 8px;
-  padding-left: 8px;
-  border-left: 1px solid var(--gp-line-soft);
-}
 .gp-agenda-item {
   all: unset;
   box-sizing: border-box;
@@ -2320,16 +2329,34 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 6px;
-  border-radius: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--gp-surface);
+  border: 1px solid var(--gp-line);
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04);
   font-size: 12.5px;
-  line-height: 18px;
+  line-height: 17px;
   white-space: nowrap;
-  transition: background-color 120ms;
+  transition: background-color 120ms, border-color 120ms, box-shadow 120ms;
 }
-.gp-agenda-item:hover { background: var(--gp-hover); }
+.gp-agenda-item:hover { background: var(--gp-hover); border-color: var(--gp-muted); }
+.gp-agenda-item:has(.is-overdue),
+.gp-agenda-item:has(.is-hold),
+.gp-agenda-item:has(.is-failed) {
+  background: var(--gp-bad-bg);
+  border-color: color-mix(in srgb, var(--gp-bad) 30%, var(--gp-surface));
+}
+.gp-agenda-item:has(.is-overdue):hover,
+.gp-agenda-item:has(.is-hold):hover,
+.gp-agenda-item:has(.is-failed):hover {
+  border-color: color-mix(in srgb, var(--gp-bad) 50%, var(--gp-surface));
+}
+.gp-agenda-item:has(.is-due-soon) {
+  background: var(--gp-warn-bg);
+  border-color: color-mix(in srgb, var(--gp-warn-strong) 30%, var(--gp-surface));
+}
 .gp-agenda-item:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
-.gp-agenda-item.is-selected { background: var(--gp-selected); }
+.gp-agenda-item.is-selected { background: var(--gp-selected); border-color: var(--gp-brand); }
 .gp-agenda-proj { font-weight: 600; color: var(--gp-text); }
 .gp-agenda-when { font-size: 12px; color: var(--gp-muted); font-variant-numeric: tabular-nums; }
 .gp-agenda-when.is-overdue, .gp-agenda-when.is-hold, .gp-agenda-when.is-failed { color: var(--gp-bad); font-weight: 600; }
@@ -3064,9 +3091,9 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-tabs {
   flex: none;
-  padding: 6px var(--gp-modal-x) 0;
-  border-bottom: 1px solid var(--gp-line-soft);
-  background: var(--gp-surface);
+  padding: 4px var(--gp-modal-x) 0;
+  border-bottom: 1px solid var(--gp-line);
+  background: var(--gp-canvas);
 }
 .gp-pm-tabs .fui-TabList {
   margin-left: -10px;
@@ -3082,7 +3109,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  background: var(--gp-canvas);
+  background: var(--gp-page);
   padding: 14px 16px 24px;
 }
 .gp-pm-rail {
@@ -3092,9 +3119,10 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-card {
   background: var(--gp-surface);
-  border: 1px solid var(--gp-line-soft);
+  border: 1px solid var(--gp-line);
   border-radius: 8px;
-  padding: 12px 14px;
+  padding: 13px 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3145,7 +3173,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   position: absolute;
   inset: 0;
   z-index: 10;
-  background: rgba(17, 24, 39, 0.16);
+  background: rgba(15, 23, 42, 0.24);
   animation: gp-scrim-in 160ms ease-out;
 }
 .gp-details-sheet {
