@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentInspector, formatRoute, inspectorOfRoute, parseRoute, projectOfRoute, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
+import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -117,6 +117,23 @@ test("route: withoutInspector closes only the drawer while preserving an open pr
   assert.deepEqual(onRetired, { view: "roadmap", select: { type: "gallery", id: "gal-1" } });
   assert.equal(formatRoute(onRetired), "#/?gallery=gal-1");
   assert.equal(formatRoute(withoutInspector(onRetired)), "#/");
+});
+
+test("route: itemLink builds Power-Apps- and hash-compatible deep links without forcing My Hub", () => {
+  const playUrl = "https://apps.powerapps.com/play/e/env-1/a/app-1/";
+  const raidUrl = itemLink(playUrl, { type: "raid", id: "rd 1" });
+  assert.equal(raidUrl, "https://apps.powerapps.com/play/e/env-1/a/app-1?raid=rd+1#/?raid=rd+1");
+  const u = new URL(raidUrl);
+  assert.deepEqual(routeFromQuery(u.search), { view: "roadmap", select: { type: "raid", id: "rd 1" } });
+  assert.deepEqual(parseRoute(u.hash), { view: "roadmap", select: { type: "raid", id: "rd 1" } });
+
+  const projUrl = itemLink("https://apps.powerapps.com/play/e/env-1/a/app-1?tenantId=t1", { type: "project", id: "p1", tab: "spending" });
+  assert.equal(projUrl, "https://apps.powerapps.com/play/e/env-1/a/app-1?tenantId=t1&project=p1&tab=spending#/?project=p1&tab=spending");
+  const pu = new URL(projUrl);
+  assert.deepEqual(routeFromQuery(pu.search), { view: "roadmap", select: { type: "project", id: "p1", tab: "spending" } });
+
+  assert.equal(resolveAppBase("  https://example.com/app  "), "https://example.com/app");
+  assert.equal(resolveAppBase("   "), "");
 });
 
 test("route: assignmentInspector maps every assignment target to its inspector drawer", () => {

@@ -30,7 +30,7 @@ import { markRequirement, statusOf } from "../domain/requirements.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, ISODay, PersonalTask, Project, RaidItem } from "../domain/types.ts";
 import { isPm } from "./approval.ts";
-import { money, UndoLink } from "./bits.tsx";
+import { ItemLink, money, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { detailsTitle } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
@@ -260,6 +260,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             {a.partOf && <span>{a.partOf}</span>}
           </div>
         </button>
+        <ItemLink className="gp-item-link-row" ctx={ctx} target={assignmentInspector(a.target)} label={a.name} />
       </li>
     );
   };
@@ -353,6 +354,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                       <Button size="small" appearance="subtle" onClick={() => setSheet({ kind: "decide", expense: e, action: "return" })}>
                         Return
                       </Button>
+                      <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
                     </div>
                   </div>
                 </li>
@@ -395,6 +397,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                       <Button size="small" appearance="secondary" onClick={() => setSheet({ kind: "decide", expense: e, action: "approve" })}>
                         Approve
                       </Button>
+                      <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
                     </div>
                   </div>
                 </li>
@@ -431,6 +434,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                       {r.assignee && <span>{r.assignee}</span>}
                     </div>
                   </button>
+                  <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "raid", id: r.id }} label={r.name} />
                 </li>
               );
             })}
@@ -556,6 +560,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         crumb={crumb}
         title={exists ? info.title : "Not found"}
         subtitle={exists ? info.subtitle : undefined}
+        actions={exists ? <ItemLink ctx={ctx} target={sub} label={info.title} /> : undefined}
         onClose={closeSheet}
         recordKey={`myhub:${sub.type}:${sub.id}`}
         ariaLabel={exists ? info.title : "Item details"}

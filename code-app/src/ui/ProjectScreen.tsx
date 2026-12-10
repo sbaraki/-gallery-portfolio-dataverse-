@@ -21,7 +21,7 @@ import {
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Project, RaidItem } from "../domain/types.ts";
-import { FindBox, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
+import { FindBox, ItemLink, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
@@ -353,6 +353,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     {r.assignee ? <span className="gp-muted">{r.assignee}</span> : <span className="gp-muted">Unassigned</span>}
                   </div>
                 </div>
+                <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "raid", id: r.id }} label={r.name} />
               </li>
             );
           })}

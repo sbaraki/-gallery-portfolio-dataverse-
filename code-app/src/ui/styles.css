@@ -3255,6 +3255,50 @@ button.gp-req-raidlink.is-closed {
   font-variant-numeric: tabular-nums;
 }
 
+/* Compact item hyperlink (for sharing in MS Teams) */
+.gp-item-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--gp-r-sm, 6px);
+  color: var(--gp-muted);
+  text-decoration: none;
+  flex: none;
+  transition: color 0.12s ease, background-color 0.12s ease, opacity 0.12s ease;
+}
+.gp-item-link:hover,
+.gp-item-link:focus-visible {
+  color: var(--gp-ink, var(--gp-text));
+  background: var(--gp-hover, rgba(0, 0, 0, 0.05));
+}
+.gp-item-link:focus-visible {
+  outline: 2px solid var(--gp-focus, #0f6cbd);
+  outline-offset: 1px;
+}
+.gp-item-link.is-copied {
+  color: var(--gp-ok, #107c10);
+}
+.gp-item-link-row {
+  opacity: 0;
+}
+*:hover > .gp-item-link-row,
+*:focus-within > .gp-item-link-row,
+.gp-item-link-row:focus-visible,
+.gp-item-link-row.is-copied {
+  opacity: 1;
+}
+@media (hover: none) {
+  .gp-item-link-row {
+    opacity: 0.78;
+  }
+}
+.gp-mywork-item > .gp-item-link {
+  align-self: center;
+  margin-right: 10px;
+}
+
 
 
 

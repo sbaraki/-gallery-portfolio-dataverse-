@@ -10,7 +10,7 @@ import { buildNonWorkingSet } from "../domain/dates.ts";
 import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { Expense } from "../domain/types.ts";
-import { UndoLink } from "./bits.tsx";
+import { ItemLink, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
@@ -299,18 +299,23 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         </>
       );
 
-      const sheetActions = stageFound && stageList.length > 1 ? (
-        <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
-          <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
-            <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
-              aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
-          </Tooltip>
-          <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
-            <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
-              aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
-          </Tooltip>
-        </div>
-      ) : undefined;
+      const sheetActions = (
+        <>
+          {subExists && <ItemLink ctx={ctx} target={subInspect} label={info.title} />}
+          {stageFound && stageList.length > 1 && (
+            <div className="gp-stage-stepper" role="group" aria-label="Switch phase">
+              <Tooltip content={prevStage ? `Previous: ${prevStage.phase.name}` : "First phase"} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ChevronLeft16Regular />} disabled={!prevStage}
+                  aria-label="Previous phase" onClick={() => prevStage && openStage(prevStage)} />
+              </Tooltip>
+              <Tooltip content={nextStage ? `Next: ${nextStage.phase.name}` : "Last phase"} relationship="label">
+                <Button appearance="subtle" size="small" icon={<ChevronRight16Regular />} disabled={!nextStage}
+                  aria-label="Next phase" onClick={() => nextStage && openStage(nextStage)} />
+              </Tooltip>
+            </div>
+          )}
+        </>
+      );
 
       sheetNode = (
         <DetailsSheet
@@ -404,6 +409,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
     const actions = (
       <>
+        <ItemLink ctx={ctx} target={{ type: "project", id: project.id, tab: activeTab }} label={project.name} />
         {project.libraryUrl && (
           <Tooltip content="Open SharePoint Online" relationship="label">
             <Button as="a" appearance="subtle" size="small" href={project.libraryUrl} target="_blank" rel="noopener noreferrer"
@@ -492,6 +498,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               <DialogTitle as="h2" className="gp-modal-title">{exists ? info.title : "Not found"}</DialogTitle>
             </div>
             <div className="gp-modal-tools">
+              {exists && activeSub && <ItemLink ctx={ctx} target={activeSub} label={info.title} />}
               <Tooltip content="Close (Esc)" relationship="label">
                 <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={() => guardNav(onClose)} />
               </Tooltip>

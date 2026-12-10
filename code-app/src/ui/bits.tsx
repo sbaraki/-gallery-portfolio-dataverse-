@@ -1,13 +1,15 @@
 /** Small shared pieces. */
 import { Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch, Tooltip } from "@fluentui/react-components";
-import { ChevronRight16Regular, Dismiss12Regular, Dismiss16Regular, Search16Regular } from "@fluentui/react-icons";
-import type { ReactNode } from "react";
+import { Checkmark16Regular, ChevronRight16Regular, Dismiss12Regular, Dismiss16Regular, Link16Regular, Search16Regular } from "@fluentui/react-icons";
+import type { MouseEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { isNonWorkingKeyDate } from "../domain/choices.ts";
+import { SETTING, settingOf } from "../domain/emailApproval.ts";
 import { gateName, type GateAssessment } from "../domain/stageGate.ts";
 import type { ProjectView } from "../domain/project.ts";
 import { formatSaveError, saveText, type Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
+import { itemLink, resolveAppBase, type Open } from "./route.ts";
 
 /** The colour class a key date wears in Settings and on the timeline. */
 export const keyDateClass = (type: number | undefined): string =>
@@ -224,4 +226,76 @@ export function ShowAll({ more, total, onShow }: { more: number; total: number; 
 export function FinishedSwitch({ count, on, onChange }: { count: number; on: boolean; onChange(on: boolean): void }) {
   if (!count) return null;
   return <Switch className="gp-finished-switch" checked={on} onChange={(_, d) => onChange(d.checked)} label={`Show finished (${count})`} />;
+}
+
+async function copyToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  }
+  if (typeof document === "undefined") return false;
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function resolveTarget(ctx: Ctx, target: Open): Open {
+  if (target.type === "project") {
+    return {
+      ...target,
+      id: ctx.resolveId(target.id),
+      ...(target.item ? { item: ctx.resolveId(target.item) } : {}),
+      ...(target.inspect ? { inspect: { ...target.inspect, id: ctx.resolveId(target.inspect.id) } } : {})
+    };
+  }
+  return { ...target, id: ctx.resolveId(target.id) };
+}
+
+/** A compact hyperlink to an item so users can copy/refer to it in MS Teams. */
+export function ItemLink({ ctx, target, label, className }: {
+  ctx: Ctx;
+  target: Open;
+  label?: string;
+  className?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  const base = resolveAppBase(settingOf(ctx.data.settings ?? [], SETTING.appUrl));
+  const href = itemLink(base, resolveTarget(ctx, target));
+  const aria = label ? `Copy link to ${label}` : "Copy link";
+
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void copyToClipboard(href).then((ok) => {
+      if (!ok) { ctx.toast("Couldn't copy link — right-click the link icon to copy.", "warning"); return; }
+      setCopied(true);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1800);
+      ctx.toast("Link copied — paste in Teams to share", "info");
+    });
+  };
+
+  return (
+    <Tooltip content={copied ? "Link copied" : "Copy link for Teams"} relationship="label">
+      <a
+        href={href}
+        className={"gp-item-link" + (copied ? " is-copied" : "") + (className ? " " + className : "")}
+        aria-label={aria}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={onClick}
+      >
+        {copied ? <Checkmark16Regular aria-hidden="true" /> : <Link16Regular aria-hidden="true" />}
+      </a>
+    </Tooltip>
+  );
 }

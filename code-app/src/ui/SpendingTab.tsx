@@ -25,7 +25,7 @@ import {
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { BudgetMeter, FindBox, MeterKey, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, ItemLink, MeterKey, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -414,6 +414,7 @@ export function SpendingTab({
                         {e.assignee && <span className="gp-muted">{e.assignee}</span>}
                       </div>
                     </div>
+                    <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
                   </div>
                 </li>
               );

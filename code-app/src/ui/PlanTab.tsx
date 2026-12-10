@@ -17,6 +17,7 @@ import { indexPortfolio, isGateOpen, previewScheduleChange, reschedulePhase, set
 import { tempId } from "../data/store.ts";
 import type { Gate, ISODay, Project } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
+import { ItemLink } from "./bits.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, combine, ConfirmDialog, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
@@ -335,6 +336,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
               </span>
             </button>
             <div className="gp-plan-row-end">
+              <ItemLink className="gp-item-link-row" ctx={ctx} target={g ? { type: "gate", id: g.id } : { type: "phase", id: ph.id }} label={ph.name} />
               {admin && (
                 <span className="gp-plan-row-tools">
                   <Tooltip content={`Edit ${ph.name}`} relationship="label">

@@ -179,6 +179,23 @@ export function routeFromQuery(query: string): Route | undefined {
   return undefined;
 }
 
+/** Build a shareable deep link for a record (Project, Gate, Phase, Gallery, Spending Request, or RAID item)
+ *  using both query params (Power Apps player) and hash (direct web). */
+export function itemLink(baseUrl: string, target: Open): string {
+  const base = baseUrl.trim().replace(/\/+$/, "");
+  const qs = formatRoute({ view: "roadmap", select: target }).replace(/^#\/?\??/, "");
+  if (!qs) return base ? `${base}#/` : "#/";
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}${qs}#/?${qs}`;
+}
+
+export function resolveAppBase(configuredUrl?: string): string {
+  const trimmed = configuredUrl?.trim();
+  if (trimmed) return trimmed;
+  if (typeof window !== "undefined") return `${window.location.origin}${window.location.pathname}`;
+  return "";
+}
+
 export function useRoute(): [Route, (r: Route) => void] {
   const [route, setRoute] = useState<Route>(() => {
     const fromHash = parseRoute(location.hash);
@@ -186,16 +203,20 @@ export function useRoute(): [Route, (r: Route) => void] {
     return !fromHash.select && !fromHash.work ? routeFromQuery(location.search) ?? fromHash : fromHash;
   });
   useEffect(() => {
-    const on = () => {
-      const parsed = parseRoute(location.hash);
+    const sync = (allowQuery: boolean) => {
+      const fromHash = parseRoute(location.hash);
+      const parsed = allowQuery && !fromHash.select && !fromHash.work
+        ? routeFromQuery(location.search) ?? fromHash
+        : fromHash;
       setRoute(parsed);
       // Retired paths (#/portfolio, #/settings, …) rewrite themselves to the Roadmap link, query params intact.
       const h = formatRoute(parsed);
       if (location.hash !== h) location.hash = h;
     };
-    on();
-    window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
+    sync(true);
+    const onHash = () => sync(false);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = useCallback((r: Route) => {
     const h = formatRoute(r);
