@@ -142,3 +142,10 @@ test("route: assignmentInspector maps every assignment target to its inspector d
   assert.deepEqual(assignmentInspector({ type: "project", id: "p1", tab: "raid", item: "r1" }), { type: "raid", id: "r1" });
   assert.deepEqual(assignmentInspector({ type: "project", id: "p1", tab: "spending", item: "e1" }), { type: "request", id: "e1" });
 });
+
+test("checklist item deep links carry gate + item through itemLink, parseRoute and routeFromQuery", () => {
+  const url = itemLink("https://apps.powerapps.com/play/e/env/a/app", { type: "gate", id: "g1", item: "crit-1" });
+  assert.equal(url, "https://apps.powerapps.com/play/e/env/a/app?gate=g1&item=crit-1#/?gate=g1&item=crit-1");
+  assert.deepEqual(parseRoute("#/?gate=g1&item=crit-1"), { view: "roadmap", select: { type: "gate", id: "g1", item: "crit-1" } });
+  assert.deepEqual(routeFromQuery("?gate=g1&item=crit-1"), { view: "roadmap", select: { type: "gate", id: "g1", item: "crit-1" } });
+});

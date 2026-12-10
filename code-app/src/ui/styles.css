@@ -1248,6 +1248,14 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-more.fui-Button { flex: none; min-width: 22px; width: 22px; height: 22px; padding: 0; margin: -1px -4px 0 0; color: var(--gp-muted); }
 .gp-req-row .gp-more { opacity: 0; transition: opacity .1s; }
 .gp-req-row:hover .gp-more, .gp-req-row:focus-within .gp-more, .gp-more[aria-expanded="true"] { opacity: 1; }
+.gp-req-head .gp-item-link { width: 22px; height: 22px; margin-top: -1px; }
+.gp-req-row:hover .gp-item-link-row, .gp-req-row:focus-within .gp-item-link-row { opacity: 1; }
+.gp-req.is-highlighted {
+  background: var(--gp-brand-soft);
+  border-radius: 6px;
+  margin: 0 -8px;
+  padding: 9px 8px;
+}
 @media (hover: hover) {
   .gp-req:not(:hover):not(:focus-within) .gp-assign.is-empty:not([aria-expanded="true"]), .gp-req:not(:hover):not(:focus-within) .gp-ref-edit { opacity: 0; }
   .gp-req .gp-assign.is-empty, .gp-req .gp-ref-edit { transition: opacity 100ms; }

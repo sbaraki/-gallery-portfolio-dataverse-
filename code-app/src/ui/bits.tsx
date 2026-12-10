@@ -252,10 +252,20 @@ function resolveTarget(ctx: Ctx, target: Open): Open {
       ...target,
       id: ctx.resolveId(target.id),
       ...(target.item ? { item: ctx.resolveId(target.item) } : {}),
-      ...(target.inspect ? { inspect: { ...target.inspect, id: ctx.resolveId(target.inspect.id) } } : {})
+      ...(target.inspect ? {
+        inspect: {
+          ...target.inspect,
+          id: ctx.resolveId(target.inspect.id),
+          ...(target.inspect.item ? { item: ctx.resolveId(target.inspect.item) } : {})
+        }
+      } : {})
     };
   }
-  return { ...target, id: ctx.resolveId(target.id) };
+  return {
+    ...target,
+    id: ctx.resolveId(target.id),
+    ...(target.item ? { item: ctx.resolveId(target.item) } : {})
+  };
 }
 
 /** A compact hyperlink to an item so users can copy/refer to it in MS Teams. */

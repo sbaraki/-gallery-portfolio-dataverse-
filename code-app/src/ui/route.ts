@@ -22,7 +22,7 @@ const TABS: ProjectTab[] = ["plan", "raid", "spending", "team"];
 
 export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
 const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
-export type InspectorOpen = { type: InspectorType; id: string };
+export type InspectorOpen = { type: InspectorType; id: string; /** Optional child item to highlight (e.g. a checklist item inside a gate). */ item?: string };
 
 /** A record open over the active screen. A project opens in the docked Project Sidebar and may carry a
  *  drilled-in sub-record (`inspect`), so inspecting a gate, phase, request or RAID item never exits the project
@@ -73,25 +73,32 @@ function appendOpen(q: URLSearchParams, select?: Open) {
     q.set("project", select.id);
     if (select.tab && select.tab !== "overview") q.set("tab", select.tab);
     if (select.item) q.set("item", select.item);
-    if (select.inspect) q.set(select.inspect.type, select.inspect.id);
+    if (select.inspect) {
+      q.set(select.inspect.type, select.inspect.id);
+      if (select.inspect.item && !select.item) q.set("item", select.inspect.item);
+    }
   } else {
     q.set(select.type, select.id);
+    if (select.item) q.set("item", select.item);
   }
 }
 
-function parseInspector(q: URLSearchParams): InspectorOpen | undefined {
+function parseInspector(q: URLSearchParams, includeItem = false): InspectorOpen | undefined {
   for (const type of INSPECTOR_TYPES) {
     const id = q.get(type);
-    if (id) return { type, id };
+    if (id) {
+      const item = includeItem ? q.get("item") ?? undefined : undefined;
+      return { type, id, ...(item ? { item } : {}) };
+    }
   }
   return undefined;
 }
 
 function parseOpen(query: string): Open | undefined {
   const q = new URLSearchParams(query);
-  const inspect = parseInspector(q);
   const project = q.get("project");
   if (project) {
+    const inspect = parseInspector(q);
     const tab = TABS.find((t) => t === q.get("tab"));
     const item = q.get("item") ?? undefined;
     return {
@@ -102,7 +109,7 @@ function parseOpen(query: string): Open | undefined {
       ...(inspect ? { inspect } : {})
     };
   }
-  return inspect;
+  return parseInspector(q, true);
 }
 
 function parseFilter(query: string): RouteFilter | undefined {

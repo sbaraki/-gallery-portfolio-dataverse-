@@ -7,7 +7,7 @@ import {
   Circle16Regular, Clock12Regular, Delete16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular,
   Edit16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { isOpenRaid, isRaidAlert } from "../domain/project.ts";
@@ -19,6 +19,7 @@ import { addCriterion, assignableNames, assignCriterion, moveCriterion, removeCr
 import { gateName, type Outcome } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
 import type { Gate, GateRequirement, ISODay } from "../domain/types.ts";
+import { ItemLink } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { InlineText } from "./InlineEdit.tsx";
 import { AssignMenu, type Run } from "./PlanTab.tsx";
@@ -30,7 +31,7 @@ export const myName = (ctx: Ctx): string | undefined => ctx.user ?? ctx.me.name 
 /** Assigned to me and not yet settled. */
 export const isMineToDeliver = (r: GateRequirement, me: string | undefined) => !isSettled(r) && same(r.assignee, me);
 
-export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true, footerEnd, onLogItem }: {
+export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder = true, footerEnd, onLogItem, highlightId }: {
   ctx: Ctx; gate: Gate; criteria: GateRequirement[]; admin: boolean; decided: boolean; run: Run;
   /** Offer Move up / Move down (the Schedule tab); the gate panel leaves ordering to it. */
   reorder?: boolean;
@@ -38,6 +39,8 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
   footerEnd?: ReactNode;
   /** Optional shortcut to log a RAID item linked to a checklist row. */
   onLogItem?(criterionId: string): void;
+  /** Optional checklist item id to highlight and scroll into view (deep link). */
+  highlightId?: string;
 }) {
   const [adding, setAdding] = useState(false);
   const editable = admin && !decided;
@@ -58,7 +61,8 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
         <ul className="gp-req-list">
           {criteria.map((c, i) => (
             <ChecklistRow key={c.id} ctx={ctx} gate={gate} r={c} first={i === 0} last={i === criteria.length - 1} all={criteria}
-              admin={admin} editable={editable} reorder={reorder} team={team} run={run} onLogItem={onLogItem} />
+              admin={admin} editable={editable} reorder={reorder} team={team} run={run} onLogItem={onLogItem}
+              highlighted={!!highlightId && c.id === highlightId} />
           ))}
         </ul>
       )}
@@ -205,10 +209,15 @@ function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onC
   );
 }
 
-function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, run, onLogItem }: {
+function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder, team, run, onLogItem, highlighted }: {
   ctx: Ctx; gate: Gate; r: GateRequirement; first: boolean; last: boolean; all: GateRequirement[];
   admin: boolean; editable: boolean; reorder: boolean; team: string[]; run: Run; onLogItem?(criterionId: string): void;
+  highlighted?: boolean;
 }) {
+  const rowRef = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    if (highlighted) rowRef.current?.scrollIntoView?.({ block: "center", inline: "nearest" });
+  }, [highlighted]);
   const status = statusOf(r);
   const settled = isSettled(r);
   const member = ctx.can("member", gate.projectId);
@@ -261,7 +270,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
   }
 
   return (
-    <li className={"gp-req is-" + reqClass(status)}>
+    <li ref={rowRef} className={"gp-req is-" + reqClass(status) + (highlighted ? " is-highlighted" : "")}>
       <div className="gp-req-row">
         {act.mark ? (
           <Checkbox
@@ -285,6 +294,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
               {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
               {r.name}
             </span>
+            <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "gate", id: gate.id, item: r.id }} label={r.name} />
             {!editable && (act.mark || act.waive || act.reopen || (member && onLogItem)) && (
               <MoreMenu what={r.name}>
                 {act.mark && status !== CriterionStatus.NotMet && (

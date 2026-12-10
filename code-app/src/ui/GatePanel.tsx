@@ -52,7 +52,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
           {a.notMet > 0 && <span className="gp-count is-bad">{a.notMet} incomplete</span>}
         </h3>
         {g.criteriaNote && !criteria.length && <p className="gp-muted gp-small">{g.criteriaNote}</p>}
-        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} />
+        <Requirements ctx={ctx} gate={g} criteria={criteria} admin={canEdit} decided={decided} run={run} reorder={false} highlightId={selection.item} />
       </section>
 
       {trail.length > 0 && (
