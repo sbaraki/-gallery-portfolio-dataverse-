@@ -186,7 +186,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
       outs.push(reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones, gateChanged ? d.gateDue as ISODay : undefined, { nonWorking }));
     } else if (gateChanged) {
       if (!d.gateDue) return { ok: false, reason: "Pick a gate date." };
-      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue === ph.end ? undefined : d.gateDue as ISODay, ix.milestones, nonWorking));
+      outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue as ISODay, ix.milestones, nonWorking));
     }
     if (d.status !== (ph.status ?? RecordStatus.NotStarted)) {
       outs.push(setPhaseStatus(r, d.status));
@@ -282,7 +282,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
                   aria-label="End date"
                   disabled={!!g && isGateOpen(g)}
                   value={grid.edit!.draft.end}
-                  onChange={(_, x) => grid.patch({ end: x.value })}
+                  onChange={(_, x) => grid.patch({ end: x.value, ...(g ? { gateDue: x.value } : {}) })}
                 />
               </Field>
               {g && (
@@ -293,7 +293,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
                     aria-label="Gate date"
                     disabled={isGateOpen(g)}
                     value={grid.edit!.draft.gateDue}
-                    onChange={(_, x) => grid.patch({ gateDue: x.value })}
+                    onChange={(_, x) => grid.patch({ gateDue: x.value, end: x.value })}
                   />
                 </Field>
               )}

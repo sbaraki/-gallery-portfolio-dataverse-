@@ -529,7 +529,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       return reschedulePhase(projectPhases, ix.gateByPhase, ph.id, start, end, ix.milestones, gateDateChanged ? due : undefined, { allowOverlap, nonWorking });
     }
     if (g && gateDateChanged) {
-      return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due === end ? undefined : due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a gate date." };
+      return due ? setGateDate(projectPhases, ix.gateByPhase, g.id, due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a gate date." };
     }
     return { ok: true, patches: [], creates: [], summary: [] };
   })();
@@ -555,7 +555,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       <Field label="Phase name" required><Input value={phaseName} onChange={(_, d) => setPhaseName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} disabled={decided} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="End"><Input type="date" value={end} disabled={decided} onChange={(_, d) => setEnd(d.value)} /></Field>
+        <Field label="End"><Input type="date" value={end} disabled={decided} onChange={(_, d) => { setEnd(d.value); if (g) setDue(d.value); }} /></Field>
       </div>
       {plan.index > 0 && !decided && (
         <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
@@ -571,10 +571,8 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
         <>
           <Field label="Gate name" required><Input value={gateTitleVal} onChange={(_, d) => setGateTitleVal(d.value)} /></Field>
           <div className="gp-two">
-            <Field label="Gate date" hint={end && due !== end && !decided
-              ? <Button appearance="transparent" size="small" className="gp-inline-btn" onClick={() => setDue(end)}>Use phase end</Button>
-              : undefined}>
-              <Input type="date" value={due} disabled={decided} onChange={(_, d) => setDue(d.value)} />
+            <Field label="Gate date">
+              <Input type="date" value={due} disabled={decided} onChange={(_, d) => { setDue(d.value); setEnd(d.value); }} />
             </Field>
             <Field label="Approver"><Input value={forum} onChange={(_, d) => setForum(d.value)} /></Field>
           </div>
@@ -603,7 +601,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
   const out = combine(
     saveGateDetails(gate, { name, forum, criteriaNote: note }),
     dateChanged
-      ? (due ? setGateDate(ix.phasesByProject.get(gate.projectId) ?? [], ix.gateByPhase, gate.id, due === phase!.end ? undefined : due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a date." })
+      ? (due ? setGateDate(ix.phasesByProject.get(gate.projectId) ?? [], ix.gateByPhase, gate.id, due, ix.milestones, nonWorking) : { ok: false, reason: "Pick a date." })
       : { ok: true, patches: [], creates: [], summary: [] }
   );
   const pushes = out.ok ? out.summary.filter((x) => / moves /.test(x)) : [];
@@ -622,9 +620,7 @@ export function GateForm({ ctx, gate, onCancel }: { ctx: Ctx; gate: Gate; onCanc
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         {phase ? (
-          <Field label="Gate date" hint={phase.end && due !== phase.end && !decided
-            ? <Button appearance="transparent" size="small" className="gp-inline-btn" onClick={() => setDue(phase.end!)}>Use phase end</Button>
-            : undefined}>
+          <Field label="Gate date">
             <Input type="date" value={due} disabled={decided} onChange={(_, d) => setDue(d.value)} />
           </Field>
         ) : <span />}

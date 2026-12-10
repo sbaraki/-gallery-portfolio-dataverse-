@@ -8,7 +8,7 @@ import { CriterionStatus, GateDecisionValue, GateStatus, PhaseType, ProjectType,
 import { addWorkdays, inclusiveWorkdays, isWorkday, workdaysBetween } from "../src/domain/dates.ts";
 import { normalizePortfolio, type Gate, type ISODay, type Milestone, type Phase } from "../src/domain/types.ts";
 import {
-  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, isGateOverride, planProject, previewScheduleChange, programmeHealth, recordDecision, reschedulePhase, scheduleVariance, setCriterion, setGateDate,
+  assessGate, decisionsDue, gateCardLines, gateMarkDay, gateTiming, gateUnlocks, indexPortfolio, openingGap, openGateConditions, planProject, previewScheduleChange, programmeHealth, recordDecision, reschedulePhase, scheduleVariance, setCriterion, setGateDate,
   setPhaseStatus
 } from "../src/domain/stageGate.ts";
 
@@ -30,11 +30,11 @@ test("seed: the museum's canonical phases run idea → content → design → im
   const deinstall = data.phases.filter((p) => p.type === 100000004);
   assert.equal(deinstall.length, 4, "each exhibition closes through a deinstall phase");
   for (const ph of deinstall) assert.equal(ix.gateByPhase.has(ph.id), false, "the small deinstall phase carries no gate");
-  // Every gated phase: its gate sits on the last day by default; the seed overrides one (sga Gate 4, set after install).
+  // Every gated phase: its gate closes the phase on its last day (phase.end === gate.due).
   for (const ph of data.phases) {
     const g = ix.gateByPhase.get(ph.id);
     if (!g) continue;
-    assert.equal(isGateOverride(g, ph), g.id === "gate-sga-g4", ph.id + " gate date");
+    assert.equal(g.due, ph.end, ph.id + " gate date matches phase end");
     assert.equal(g.projectId, ph.projectId, ph.id + " gate belongs to the phase's project");
   }
   for (const p of data.projects) assert.deepEqual(planProject(p, ix, TODAY).warnings.filter((w) => w.includes("not on")), [],
@@ -532,21 +532,27 @@ const apply = <T extends { id: string }>(rows: T[], out: ReturnType<typeof setGa
     return patch ? { ...r, ...patch.set } : r;
   });
 
-test("gate date: defaults to the phase end; an earlier override stands and leaves later phases alone", () => {
-  const { phases, gates, milestones, ix } = smallProject();
-  assert.equal(isGateOverride(gates[0], phases[0]), false, "seeded on the last day");
+test("gate date: setting a gate earlier shrinks its phase and leaves later phases alone", () => {
+  const { phases, milestones, ix } = smallProject();
   const out = setGateDate(phases, ix.gateByPhase, "ga", "2027-01-22", milestones);
   assert.ok(out.ok);
-  assert.deepEqual(out.patches.map((x) => `${x.collection}:${x.id}`), ["gates:ga"], "earlier: nothing later moves");
-  assert.equal(isGateOverride({ due: "2027-01-22" }, phases[0]), true);
-  const reset = setGateDate(phases, new Map([...ix.gateByPhase].map(([k, g]) => [k, g.id === "ga" ? { ...g, due: "2027-01-22" } : g])), "ga", undefined);
-  assert.ok(reset.ok && reset.patches[0].set.due === "2027-01-29", "reset puts it back on the phase end");
+  assert.deepEqual(out.patches.map((x) => `${x.collection}:${x.id}`), ["gates:ga", "phases:a"], "earlier: shrinks phase a, nothing later moves");
+  assert.equal(apply(phases, out, "phases").find((x) => x.id === "a")!.end, "2027-01-22");
+  assert.equal(apply(phases, out, "gates" as never).length, 3);
+  const aAfter = apply(phases, out, "phases");
+  const gAfter = apply(ix.gatesByProject.get("p")!, out, "gates");
+  const ixAfter = indexPortfolio({ phases: aAfter, gates: gAfter, gateCriteria: [], gateDecisions: [] });
+  const restore = setGateDate(aAfter, ixAfter.gateByPhase, "ga", "2027-01-29", milestones);
+  assert.ok(restore.ok);
+  assert.equal(apply(aAfter, restore, "phases").find((x) => x.id === "a")!.end, "2027-01-29", "phase end stretches back to gate date");
 });
 
-test("gate date: a later override pushes the next phases, their gates and milestones forward", () => {
+test("gate date: a later gate date extends its phase and pushes the next phases, their gates and milestones forward", () => {
   const { phases, milestones, ix } = smallProject();
   const out = setGateDate(phases, ix.gateByPhase, "ga", "2027-02-05", milestones);
   assert.ok(out.ok);
+  const a = apply(phases, out, "phases").find((x) => x.id === "a")!;
+  assert.equal(a.end, "2027-02-05", "phase a extends to meet the gate date");
   const b = apply(phases, out, "phases").find((x) => x.id === "b")!;
   assert.equal(b.start, "2027-02-08", "next phase starts the working day after the gate");
   assert.equal(workdaysBetween(b.start!, b.end!), workdaysBetween("2027-02-01", "2027-02-26"), "keeps its duration");
@@ -556,18 +562,19 @@ test("gate date: a later override pushes the next phases, their gates and milest
   assert.equal(refuse.ok, false, "a gate can't sit before its phase starts");
 });
 
-test("gate date: an override stays put when its phase moves, keeps its offset when pushed, and isn't a slip", () => {
+test("gate date: moving a phase moves its gate with it, and planProject lets gate.due govern phase end on legacy data", () => {
   const { p, phases, gates, ix } = smallProject();
-  const g2 = { ...gates[1], due: "2027-03-05" }; // set a week after Content development ends
-  const moved = reschedulePhase(phases, new Map([...ix.gateByPhase].map(([k, g]) => [k, g.id === "gb" ? g2 : g])), "b", "2027-02-01", "2027-02-19");
+  const moved = reschedulePhase(phases, ix.gateByPhase, "b", "2027-02-01", "2027-02-19");
   assert.ok(moved.ok);
-  assert.ok(!moved.patches.some((x) => x.id === "gb"), "the override keeps its day when the phase is shortened");
+  assert.equal(moved.patches.find((x) => x.collection === "gates" && x.id === "gb")?.set.due, "2027-02-19", "gate moves with its phase end");
+  // Legacy record where gate.due is later than phase.end: planProject treats gate.due as the planned phase end (no slip).
+  const g2 = { ...gates[1], due: "2027-03-05" };
   const ix2 = indexPortfolio({ phases, gates: gates.map((g) => g.id === "gb" ? g2 : g), gateCriteria: [], gateDecisions: [] });
   const prog = planProject(p, ix2, "2026-11-18");
   const content = prog.phases[1];
   assert.equal(content.slip, 0, "a planned late gate is not a slip");
   assert.equal(content.gateForecast, "2027-03-05");
-  assert.ok(!prog.warnings.some((w) => /last day/.test(w)), "no warning for an override");
+  assert.equal(content.forecastEnd, "2027-03-05", "phase forecast end reacts to gate date");
   assert.equal(prog.phases[2].forecastStart, "2027-03-08", "the next phase waits for the gate");
 });
 
@@ -579,11 +586,12 @@ test("half-typed dates are refused, never thrown", () => {
   }
 });
 
-test("reschedulePhase with explicit gateDue updates both phase and gate without duplicate patches", () => {
+test("reschedulePhase with explicit gateDue aligns both phase end and gate due without duplicate patches", () => {
   const { phases, ix } = smallProject();
-  // Move phase a end to 2027-02-05 and explicitly set gate ga to 2027-02-05 (or a custom later date 2027-02-12)
   const out = reschedulePhase(phases, ix.gateByPhase, "a", "2027-01-04", "2027-02-05", [], "2027-02-12");
   assert.ok(out.ok);
+  const phasePatch = out.patches.find((p) => p.collection === "phases" && p.id === "a");
+  assert.equal(phasePatch?.set.end, "2027-02-12", "phase end reacts to explicit gateDue");
   const gatePatches = out.patches.filter((p) => p.collection === "gates" && p.id === "ga");
   assert.equal(gatePatches.length, 1, "only one patch for gate ga");
   assert.equal(gatePatches[0].set.due, "2027-02-12");

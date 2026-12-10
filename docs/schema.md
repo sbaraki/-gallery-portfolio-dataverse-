@@ -106,7 +106,7 @@ projects over time, and each project carries its own run — or, for permanents,
 | muse_projectid | Lookup → muse_project | Required, cascade delete |
 | muse_phasetype | Choice | Idea development / Content development / Design development / Implementation / Deinstall. The phase; repeats when the phase is split into sub-phases. It places the row and decides whether it has a gate (all but Deinstall) |
 | muse_sequence | Whole number | 1, 2, 3… — the stage-gate order; renumbered when a phase is inserted |
-| muse_start / muse_end | Date only | The phase's gate is dated on its last day by default |
+| muse_start / muse_end | Date only | For a gated phase, `muse_end` matches its closing gate's `muse_scheduledate` |
 | muse_baselinestart / muse_baselineend | Date only | |
 | muse_status | Choice | muse_recordstatus. A phase can't be started while the gate before it is undecided |
 
@@ -123,7 +123,7 @@ opening milestone gate. A deinstall after the run can never threaten the opening
 | muse_projectid | Lookup → muse_project | Required, cascade delete — gates belong to projects |
 | muse_gateowner | Lookup → systemuser | |
 | muse_label | String (10) | Gate lane label: G1… G4 |
-| muse_scheduledate | Date only | Decision due. Defaults to the phase's last day; an admin may set another day (an override: it stays put when the phase moves, shifts with it when pushed, and the next phase still starts after it) |
+| muse_scheduledate | Date only | Decision due. Defines the end of its phase (`muse_end` reacts to match); moving a gate later pushes later phases forward |
 | muse_gatestatus | Choice | Upcoming / In review / Passed / Failed |
 | muse_readiness | Whole number | 0-100, drives the gate chip fill |
 | muse_gatedecision | Choice | Approved / Conditional go / Hold / Recycle. A decision is never dated after today; a passed gate can't be held or sent back while a later gate has been decided |

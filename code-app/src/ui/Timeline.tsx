@@ -6,7 +6,7 @@ import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, k
 import { addDays, addWorkdays, buildNonWorkingSet, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep, type NonWorkingDays } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
-import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, isGateOverride, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
+import { gateCardLines, gateMarkDay, gateTiming, gateUnlocks, openingGap, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Milestone } from "../domain/types.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { gateTitle, keyDateClass } from "./bits.tsx";
@@ -1094,7 +1094,11 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
   // A phase whose gate has passed is history: its dates are the record. Undated phases are set in the phase's modal.
   const movable = !!api && !!ph.start && !!ph.end && !(pl.gate && pl.assessment?.open);
   const dragId = "ph:" + ph.id;
-  const { dl, dr } = shift(dragId);
+  const gateId = pl.gate ? "gate:" + pl.gate.id : "";
+  const { dl, dr: phaseDr } = shift(dragId);
+  const gateDrag = shift(gateId);
+  // Gate and phase end are tied together: dragging the gate moves the phase's end, and dragging the phase's end moves the gate.
+  const dr = phaseDr + (pl.gate ? gateDrag.dl : 0);
   const x1 = scale.x(pl.forecastStart) + dl, x2 = scale.x(end) + dr;
   const phaseSpec = (mode: DragMode): DragSpec => ({
     id: dragId, projectId: programme.project.id, hasOpening: !!programme.project.opening, mode,
@@ -1102,10 +1106,7 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
     preview: (d) => api?.edit.previewPhase?.(pl, programme, mode === "end" ? ph.start! : addDays(ph.start!, d), mode === "start" ? ph.end! : addDays(ph.end!, d)),
     commit: (d) => api!.edit.phase(pl, programme, mode === "end" ? ph.start! : addDays(ph.start!, d), mode === "start" ? ph.end! : addDays(ph.end!, d))
   });
-  // A gate on its phase's last day follows the end while the bar is dragged; a gate set on another day stays put.
-  const gateFollows = !!pl.gate && !isGateOverride(pl.gate, ph);
-  const gateId = pl.gate ? "gate:" + pl.gate.id : "";
-  const gateShift = gateFollows ? dr : shift(gateId).dl;
+  const gateShift = pl.gate ? (phaseDr || gateDrag.dl) : 0;
   const gateMovable = !!api && !!pl.gate && !pl.assessment?.open && !!(pl.gate.due ?? ph.end);
   // The label's date is where the mark sits: the committed day, plus whatever the drag in flight has moved it to.
   const markDay = gateMarkDay(pl);

@@ -25,8 +25,8 @@ remove adapter; the sample adapter (`code-app/src/data/sources.ts`) follows the 
   `code-app/tests/choices.test.ts` cross-checks every choice against `model.json`, so neither side can drift.
 - **`code-app/src/data/sample-portfolio.json` is generated** from `data/seed.json`
   (`cd code-app && npm run sample`). Never hand-edit it; regenerate instead. `npm run check` detects drift.
-- **Stage-gate rules are the contract for gates.** A phase's gate sits on its last day by default (an admin can set another day; it
-  then keeps that day when the phase moves); phase N+1 is locked until gate N passes; slips push later phases forward only; the opening
+- **Stage-gate rules are the contract for gates.** A phase is the length it takes to close its gate (`phase.end === gate.due`:
+  setting a gate date moves the phase's end to match, and moving a phase moves its gate with it); phase N+1 is locked until gate N passes; slips push later phases forward only; the opening
   never moves by itself. Change them in `code-app/src/domain/stageGate.ts` with tests, and keep `docs/schema.md` in step.
 - **Never expose sandbox or dev resources publicly** — servers here bind loopback (127.0.0.1).
   Never commit secrets, tokens, or environment URLs with credentials. That includes the browser

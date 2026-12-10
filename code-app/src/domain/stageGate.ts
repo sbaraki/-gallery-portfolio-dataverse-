@@ -5,9 +5,9 @@
  * - A project — almost always an exhibition — belongs to a site and a gallery within it.
  * - It runs through ordered phases from the canonical set (Idea development → Content development → Design
  *   development → Implementation → Deinstall), then opens to the public between `opening` and `closing`.
- * - Each phase is closed by one gate, dated on the phase's last day by default: the gate IS the phase boundary.
- *   An admin may set the gate on another day (an override, see setGateDate): it is then left where it is when its
- *   phase moves, keeps its offset when the phase is pushed, and the next phase still starts after it.
+ * - Each phase is closed by one gate, and its length is the time it takes to close that gate (`phase.end === gate.due`):
+ *   the gate IS the phase boundary. Setting a gate's date (`setGateDate`) moves the phase's end to match; moving a
+ *   phase moves its gate with it.
  * - Phases may hold milestones (dated checkpoints inside the phase). They don't gate anything; they move with their
  *   phase when it is pushed later.
  * - Hard stage-gate: phase N+1 is locked until phase N's gate passes (Approved or Conditional go). Work may not be
@@ -328,19 +328,22 @@ export function planProject(project: Project, ix: Index, today: ISODay, nonWorki
       if (assessment?.open) gateForecast = gate.decisionDate ?? gate.due;
       else {
         const planned = gate.due ?? phase.end;
-        // Pushed with its phase by the same working days (an override keeps its offset from the phase end),
-        // and never in the past: an undecided gate can't be decided before today.
+        // Pushed with its phase by the same working days, and never in the past: an undecided gate can't be decided before today.
         let f = planned && shift ? shiftAfter(planned, shift, nonWorking) : planned;
+        if (shift && forecastStart && f && f < forecastStart) f = forecastStart;
         if (f && f < today) f = rollForward(today, nonWorking);
         gateForecast = f;
       }
     }
-    const workEnd = forecastEnd;
-    if (gate && gateForecast && forecastEnd && gateForecast > forecastEnd && !assessment?.open) forecastEnd = gateForecast;
-    // Slip is measured from the planned boundary: a gate set after the phase end is the plan, not a slip.
-    const plannedEnd = gate && !assessment?.open && gate.due && phase.end && gate.due > phase.end ? gate.due : phase.end;
+    // A phase is the length it takes to close its gate: when undecided and dated, the gate date governs the phase end.
+    let workEnd = gate && !assessment?.open && gate.due
+      ? (shift ? shiftAfter(gate.due, shift, nonWorking) : gate.due)
+      : forecastEnd;
+    if (shift && forecastStart && workEnd && workEnd < forecastStart) workEnd = forecastStart;
+    if (gate && gateForecast && !assessment?.open) forecastEnd = gateForecast;
+    const plannedEnd = gate && !assessment?.open && gate.due ? gate.due : phase.end;
     const slip = !phaseDone && plannedEnd && forecastEnd ? workdaysBetween(plannedEnd, forecastEnd, nonWorking) : 0;
-    const baselineSlip = phase.baselineEnd && phase.end ? daysBetween(phase.baselineEnd, phase.end) : undefined;
+    const baselineSlip = phase.baselineEnd && plannedEnd ? daysBetween(phase.baselineEnd, plannedEnd) : undefined;
     const startedEarly = locked && isStartedStatus(phase.status);
     if (startedEarly) warnings.push(`${phase.name} started before ${prevGate ? gateName(prevGate) : "the previous gate"} passed.`);
     if (fastTracked) warnings.push(`${phase.name} fast-tracks ahead of ${prevGate ? gateName(prevGate) : "the previous phase"} (overlap).`);
@@ -370,7 +373,7 @@ export function planProject(project: Project, ix: Index, today: ISODay, nonWorki
       forecastStart, forecastEnd, workEnd, gateForecast, slip, baselineSlip: baselineSlip || undefined, startedEarly, fastTracked, milestones });
 
     prevGateForecast = gateForecast ?? forecastEnd ?? prevGateForecast;
-    prevPhaseEnd = phase.end ?? prevPhaseEnd;
+    prevPhaseEnd = (gate && !assessment?.open ? gate.due : undefined) ?? phase.end ?? prevPhaseEnd;
     if (gate) prevGate = gate;
     prevOpen = !!assessment?.open || (!gate && prevOpen);
   });
@@ -438,16 +441,13 @@ export type Outcome = Changes | Refusal;
 const pick = <T extends object>(obj: T, keys: (keyof T)[]): Partial<T> =>
   Object.fromEntries(keys.map((k) => [k, obj[k]])) as Partial<T>;
 
-/** A gate is overridden when an admin dated it off its phase's last day. */
-export const isGateOverride = (g: Pick<Gate, "due">, phase: Pick<Phase, "end">): boolean => !!g.due && !!phase.end && g.due !== phase.end;
-
 /** The day a phase hands over to the next: its gate's decision (passed), its gate's date, or its own end. */
 export const boundaryOf = (p: Phase, g: Gate | undefined): ISODay | undefined =>
   g && isGateOpen(g) ? (g.decisionDate ?? g.due ?? p.end) : (g?.due ?? p.end);
 
 /** Push the phases after `from` forward so each starts the working day after the boundary before it, each keeping
- *  its duration (push-forward only: slack absorbs a move). Open milestones and gate overrides move by the same days.
- *  Returns a refusal reason if a later phase whose gate has already passed would be pushed. */
+ *  its duration (push-forward only: slack absorbs a move). Open milestones move by the same days and each gate stays
+ *  on its phase's last day. Returns a refusal reason if a later phase whose gate has already passed would be pushed. */
 function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined, gateByPhase: Map<string, Gate>,
   milestones: Milestone[], patches: Patch[], summary: string[], nonWorking?: NonWorkingDays): string | undefined {
   for (let j = from + 1; j < ordered.length && boundary; j++) {
@@ -463,15 +463,15 @@ function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined,
     if (g && isGateOpen(g)) {
       return `${gateName(g)} has passed; ${p.name} can't be pushed.`;
     }
-    const len = workdaysBetween(effectiveStart, p.end, nonWorking);
+    const pEnd = g?.due ?? p.end;
+    const len = workdaysBetween(effectiveStart, pEnd, nonWorking);
     const moved = workdaysBetween(effectiveStart, earliest, nonWorking);
     const ne = shiftWorkdays(earliest, len, nonWorking);
     summary.push(`${p.name} moves to ${fmtDay(earliest, true)} – ${fmtDay(ne)}.`);
     patches.push({ collection: "phases", id: p.id, set: { start: earliest, end: ne }, prev: pick(p, ["start", "end"]) });
     if (g) {
-      const due = isGateOverride(g, p) ? shiftAfter(g.due!, moved, nonWorking) : ne;
-      if (due !== g.due) patches.push({ collection: "gates", id: g.id, set: { due }, prev: pick(g, ["due"]) });
-      boundary = due;
+      if (ne !== g.due) patches.push({ collection: "gates", id: g.id, set: { due: ne }, prev: pick(g, ["due"]) });
+      boundary = ne;
     } else boundary = ne;
     for (const m of milestones) {
       if (m.phaseId === p.id && m.date && m.status !== RecordStatus.Complete) {
@@ -483,14 +483,13 @@ function pushLater(ordered: Phase[], from: number, boundary: ISODay | undefined,
 }
 
 /**
- * Move a phase to new dates. Its gate follows the phase's last day unless it was set on another day; open milestones
- * on the phase move or stay inside its bounds; later phases are pushed forward just enough to start the working day
- * after the gate before them, each keeping its duration.
+ * Move a phase to new dates. Its gate moves with the phase's last day (if an explicit `gateDue` is given, the phase's
+ * end reacts to match it); open milestones on the phase move or stay inside its bounds; later phases are pushed forward
+ * just enough to start the working day after the gate before them, each keeping its duration.
  */
 export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>, phaseId: string, start: ISODay, end: ISODay,
   milestones: Milestone[] = [], gateDue?: ISODay, opts?: { allowOverlap?: boolean; nonWorking?: NonWorkingDays }): Outcome {
   if (!isISODay(start) || !isISODay(end)) return { ok: false, reason: "Pick a valid date." };
-  if (end < start) return { ok: false, reason: "End is before start." };
   if (gateDue !== undefined && !isISODay(gateDue)) return { ok: false, reason: "Pick a valid gate date." };
   const ordered = [...phases].sort(byPhaseOrder);
   const i = ordered.findIndex((p) => p.id === phaseId);
@@ -499,6 +498,10 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
   const own = gateByPhase.get(ph.id);
   if (own && isGateOpen(own)) {
     return { ok: false, reason: `${gateName(own)} has passed. Move the next phase instead.` };
+  }
+  const phaseEnd = own && gateDue !== undefined ? gateDue : end;
+  if (phaseEnd < start) {
+    return { ok: false, reason: own && gateDue !== undefined ? `${gateName(own)} (${fmtDay(phaseEnd)}) would be before ${ph.name} starts.` : "End is before start." };
   }
   let prevPhase: Phase | undefined;
   let prevGate: Gate | undefined;
@@ -515,18 +518,14 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
   const patches: Patch[] = [];
   const summary: string[] = [];
   if (fastTracked) summary.push(`${ph.name} fast-tracks ahead of ${prevGate ? gateName(prevGate) : prevPhase!.name} (overlap).`);
-  if (ph.start !== start || ph.end !== end) patches.push({ collection: "phases", id: ph.id, set: { start, end }, prev: pick(ph, ["start", "end"]) });
-  let boundary: ISODay = end;
-  if (own) {
-    // Explicit gateDue wins; otherwise an override stays on its day and a default gate follows the phase's last day.
-    const due = gateDue ?? (isGateOverride(own, ph) ? own.due! : end);
-    if (due < start) return { ok: false, reason: `${gateName(own)} (${fmtDay(due)}) would be before ${ph.name} starts. Change the gate date first.` };
-    if (due !== own.due) patches.push({ collection: "gates", id: own.id, set: { due }, prev: pick(own, ["due"]) });
-    boundary = due;
+  if (ph.start !== start || ph.end !== phaseEnd) patches.push({ collection: "phases", id: ph.id, set: { start, end: phaseEnd }, prev: pick(ph, ["start", "end"]) });
+  const boundary: ISODay = phaseEnd;
+  if (own && phaseEnd !== own.due) {
+    patches.push({ collection: "gates", id: own.id, set: { due: phaseEnd }, prev: pick(own, ["due"]) });
   }
   // Open milestones on this phase stay inside [start, boundary]; if the whole phase moved, they move with it.
   const nw = opts?.nonWorking;
-  const movedWhole = !!ph.start && !!ph.end && start !== ph.start && end !== ph.end;
+  const movedWhole = !!ph.start && !!ph.end && start !== ph.start && phaseEnd !== ph.end;
   const delta = movedWhole
     ? (rollForward(start, nw) >= rollForward(ph.start!, nw)
       ? workdaysBetween(rollForward(ph.start!, nw), rollForward(start, nw), nw)
@@ -545,8 +544,9 @@ export function reschedulePhase(phases: Phase[], gateByPhase: Map<string, Gate>,
 }
 
 /**
- * Set a gate's date. `date` undefined puts it back on its phase's last day. A later date pushes the phases after it
- * forward (push-forward only); an earlier date leaves them where they are (and clamps open milestones on its phase).
+ * Set a gate's date. The phase reacts so its end matches the gate date (`phase.end === gate.due`).
+ * A later date pushes the phases after it forward (push-forward only); an earlier date shrinks the phase
+ * and leaves later phases where they are (and clamps open milestones on its phase).
  */
 export function setGateDate(phases: Phase[], gateByPhase: Map<string, Gate>, gateId: string, date: ISODay | undefined,
   milestones: Milestone[] = [], nonWorking?: NonWorkingDays): Outcome {
@@ -560,8 +560,10 @@ export function setGateDate(phases: Phase[], gateByPhase: Map<string, Gate>, gat
   const due = date ?? ph.end;
   if (!due) return { ok: false, reason: `${ph.name} has no end date.` };
   if (ph.start && due < ph.start) return { ok: false, reason: `Pick a day on or after ${ph.name} starts (${fmtDay(ph.start)}).` };
-  if (due === g.due) return { ok: true, patches: [], creates: [], summary: [] };
-  const patches: Patch[] = [{ collection: "gates", id: g.id, set: { due }, prev: pick(g, ["due"]) }];
+  if (due === g.due && due === ph.end) return { ok: true, patches: [], creates: [], summary: [] };
+  const patches: Patch[] = [];
+  if (due !== g.due) patches.push({ collection: "gates", id: g.id, set: { due }, prev: pick(g, ["due"]) });
+  if (due !== ph.end) patches.push({ collection: "phases", id: ph.id, set: { end: due }, prev: pick(ph, ["end"]) });
   const summary: string[] = [];
   for (const m of milestones) {
     if (m.phaseId === ph.id && m.date && m.status !== RecordStatus.Complete && m.date > due) {
