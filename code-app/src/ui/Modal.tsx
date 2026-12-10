@@ -73,7 +73,7 @@ export const SaveRefusedNote = () => (
   <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>
 );
 
-export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate, formRef, wide, dirty, busy, inline, children }: {
+export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValidate = true, formRef, wide, dirty, busy, inline, children }: {
   title: ReactNode;
   /** One quiet line above or below the title: what the record belongs to. */
   kicker?: ReactNode;
@@ -345,6 +345,17 @@ export function ProjectModal({
   const headRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
+  const hadSheetOnMount = useRef(!!sheet);
+  useEffect(() => {
+    if (hadSheetOnMount.current) return;
+    const id = setTimeout(() => {
+      if (headRef.current?.inert) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && contentRef.current?.contains(active)) return;
+      headRef.current?.querySelector<HTMLElement>(".gp-modal-title")?.focus({ preventScroll: true });
+    }, 50);
+    return () => clearTimeout(id);
+  }, []);
   const [leaving, setLeaving] = useState(false);
   const close = useCallback(() => {
     if (hasAnyDrafts()) setLeaving(true);
@@ -383,7 +394,7 @@ export function ProjectModal({
         >
           <header className="gp-pm-head" ref={headRef}>
             <div className="gp-pm-head-main">
-              <DialogTitle as="h2" className="gp-modal-title">{title}</DialogTitle>
+              <DialogTitle as="h2" className="gp-modal-title" tabIndex={-1}>{title}</DialogTitle>
               {(crumb || subtitle) && (
                 <div className="gp-modal-sub gp-pm-sub">
                   {crumb}

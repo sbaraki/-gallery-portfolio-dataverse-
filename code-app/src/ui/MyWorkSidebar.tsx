@@ -120,6 +120,15 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const headRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (headRef.current?.inert) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && listRef.current?.contains(active)) return;
+      headRef.current?.querySelector<HTMLElement>(".gp-modal-title")?.focus({ preventScroll: true });
+    }, 50);
+    return () => clearTimeout(id);
+  }, []);
 
   const guardNav = useCallback((go: () => void) => {
     if (hasAnyDrafts()) setLeaving(() => go);
@@ -718,7 +727,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         <DialogSurface className="gp-modal gp-mywork gp-mywork-dialog" aria-label="My hub">
           <header className="gp-modal-head" ref={headRef}>
             <div className="gp-modal-titles">
-              <DialogTitle as="h2" className="gp-modal-title">{greeting}</DialogTitle>
+              <DialogTitle as="h2" className="gp-modal-title" tabIndex={-1}>{greeting}</DialogTitle>
               <div className="gp-modal-sub">{fmtDay(today)}</div>
             </div>
             <div className="gp-modal-tools">

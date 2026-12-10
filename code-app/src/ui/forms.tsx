@@ -21,7 +21,7 @@ export function AssigneeField({ users, me, value, onChange, label = "Assignee", 
   users: User[]; me?: string; value: string | undefined; onChange(v: string): void; label?: string; required?: boolean;
 }) {
   const text = (u: User) => u.title ? `${u.name} · ${u.title}` : u.name;
-  const known = value && users.some((u) => u.name === value);
+  const matched = value ? users.find((u) => u.name === value) : undefined;
   if (!users.length) {
     return (
       <Field label={label} required={required}>
@@ -31,8 +31,9 @@ export function AssigneeField({ users, me, value, onChange, label = "Assignee", 
   }
   return (
     <Field label={label} required={required}>
-      <Dropdown value={known || !value ? users.find((u) => u.name === value)?.name ?? me ?? "" : value ?? ""}
-        selectedOptions={known ? [value!] : []}
+      <Dropdown value={matched ? matched.name : value ?? ""}
+        placeholder={me ? undefined : "Select person"}
+        selectedOptions={matched ? [matched.id] : []}
         onOptionSelect={(_, d) => onChange(users.find((u) => u.id === d.optionValue)?.name ?? d.optionValue ?? "")}>
         {users.map((u) => <Option key={u.id} value={u.id} text={u.name}>{text(u)}</Option>)}
       </Dropdown>
@@ -192,7 +193,7 @@ export function ExpenseForm({ expense, projectId, projects, today, remaining, re
       <Field label="Title" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <Field label="Total cost" required
         validationState={over && !saving ? "warning" : undefined} validationMessage={over && !saving ? `Only ${money(projRemaining)} remaining` : undefined}>
-        <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="numeric" contentBefore="$" />
+        <Input value={amount} onChange={(_, d) => setAmount(d.value)} inputMode="decimal" contentBefore="$" />
       </Field>
       <Field label="Rationale"><Textarea value={why} onChange={(_, d) => setWhy(d.value)} rows={3} resize="vertical" /></Field>
       <div className="gp-form-sec">
@@ -549,7 +550,7 @@ export function ExpenseLineForm({ expense, expenses, line, today, committed, spe
   useReturnFocus(); // closing returns focus to the row that opened this
   const dirty = name !== (line?.name ?? "") || amount !== (line?.amount ? String(line.amount) : "") || date !== (line?.date ?? today)
     || vendor !== (line?.vendor ?? target.vendor ?? "") || reference !== (line?.reference ?? "") || notes !== (line?.notes ?? "")
-    || assignee !== (line?.assignee ?? me ?? "") || fy !== (line?.fiscalYear ?? fiscalYearOf(today))
+    || assignee !== (line?.assignee ?? me ?? "") || fy !== (line?.fiscalYear ?? fiscalYearOf(line?.date ?? today))
     || (!line && !!expenses?.length && pickedId !== expense.id);
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const out = useMemo(() => saveLine(target, { name, amount: n, date, vendor, reference, notes, assignee, fiscalYear: fy }, () => tempId("line"), line),

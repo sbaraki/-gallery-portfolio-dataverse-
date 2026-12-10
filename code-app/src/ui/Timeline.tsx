@@ -563,9 +563,21 @@ function ColGrip({ label, frameRef, startWidth = 0, onDrag, onReset }: {
     window.addEventListener("pointerup", up);
     document.body.classList.add("gp-resizing");
   };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      e.stopPropagation();
+      const step = (e.shiftKey ? 24 : 8) * (e.key === "ArrowLeft" ? -1 : 1);
+      onDrag(step, currentOutline(frameRef.current), startWidth);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      onReset();
+    }
+  };
   return (
-    <span className="gp-tlt-col-grip" role="separator" aria-orientation="vertical" aria-label={label}
-      onPointerDown={down} onDoubleClick={(e) => { e.stopPropagation(); onReset(); }} />
+    <span className="gp-tlt-col-grip" role="separator" tabIndex={0} aria-orientation="vertical" aria-label={label}
+      onPointerDown={down} onKeyDown={onKeyDown} onDoubleClick={(e) => { e.stopPropagation(); onReset(); }} />
   );
 }
 
@@ -988,11 +1000,16 @@ function GalleryLane({ p, scale, today, onSelect, selection, showPhases }: { p: 
           </Tooltip>
         </Fragment>
       ))}
-      {showPhases && p.phases.map((pl) => pl.gate && gateMarkDay(pl) && (
-        <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gateMarkDay(pl)!)} size={14} onSelect={onSelect}
-          selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless
-          date={fmtDay(gateMarkDay(pl)!, true)} />
-      ))}
+      {showPhases && p.phases.map((pl) => {
+        const gd = pl.gate ? gateMarkDay(pl) : undefined;
+        if (!pl.gate || !gd) return null;
+        const onRun = !!(pr.opening && runEndDay && gd >= pr.opening && gd <= runEndDay);
+        return (
+          <GateButton key={pl.gate.id} pl={pl} today={today} x={scale.x(gd)} size={14} onSelect={onSelect}
+            selected={selection?.type === "gate" && selection.id === pl.gate.id} showLabel={pl === p.currentGate} nameless
+            onRun={onRun} date={fmtDay(gd, true)} />
+        );
+      })}
       {pr.opening && (
         <button className="gp-mile" data-glide={"lo:" + pr.id} style={{ left: scale.x(pr.opening) }} onClick={(e) => onSelect({ type: "project", id: pr.id }, e.currentTarget)}
           title={`Opens ${fmtDay(pr.opening)}`}
@@ -1289,12 +1306,14 @@ function gateButtonName(pl: PhasePlan, today: ISODay): string {
     pl.locked ? `waits on ${gateTitle(pl.waitsOn)}` : undefined].filter(Boolean).join(", ");
 }
 
-function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, extra, date, onPointerDown, onKeyDown }: {
+function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameless, onRun, extra, date, onPointerDown, onKeyDown }: {
   pl: PhasePlan; today: ISODay; x: number; size: number; onSelect(s: Selection, anchor?: HTMLElement | null): void; selected: boolean; showLabel?: boolean; extra?: string;
   /** The day the mark sits on, shown beside the label the way milestone labels carry their date. */
   date?: string;
   /** A collapsed project row: the status alone, no name (the expanded rows carry it). */
   nameless?: boolean;
+  /** True when the gate falls inside the public run bar, nudging it to the bar's bottom edge so the title stays legible. */
+  onRun?: boolean;
   onPointerDown?: (e: React.PointerEvent) => void;
   onKeyDown?: (e: React.KeyboardEvent) => void;
 }) {
@@ -1308,7 +1327,7 @@ function GateButton({ pl, today, x, size, onSelect, selected, showLabel, nameles
       {/* The card mounts only while shown (dozens of gates stay cheap); the button's name says what it says. */}
       <Tooltip content={{ className: "gp-gatetip", children: <GateCard pl={pl} today={today} /> }}
         relationship="inaccessible" withArrow>
-        <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onPointerDown ? " is-draggable" : "")} data-glide={"gt:" + (nameless ? "lane:" : "") + g.id} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
+        <button className={"gp-gatebtn is-" + a.state + (selected ? " is-selected" : "") + (onRun ? " is-on-run" : "") + (onPointerDown ? " is-draggable" : "")} data-glide={"gt:" + (nameless ? "lane:" : "") + g.id} style={{ left: x - size / 2 - 3, width: size + 6, height: size + 6 }}
           onPointerDown={onPointerDown}
           onKeyDown={onKeyDown}
           onClick={(e) => { e.stopPropagation(); onSelect({ type: "gate", id: g.id }, e.currentTarget); }} aria-label={gateButtonName(pl, today)}>

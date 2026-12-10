@@ -284,6 +284,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
                   size="small"
                   type="date"
                   aria-label="End date"
+                  min={grid.edit!.draft.start || undefined}
                   disabled={!!g && isGateOpen(g)}
                   value={grid.edit!.draft.end}
                   onChange={(_, x) => grid.patch({ end: x.value, ...(g ? { gateDue: x.value } : {}) })}

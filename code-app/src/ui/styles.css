@@ -7,9 +7,9 @@ body { background: var(--gp-page, #f3f5f8); }
 
 /* The browser's own surfaces carry the design too: the selection tint, the caret, and hairline scrollbar thumbs.
    (Firefox takes scrollbar-color on the app; everyone gets the Webkit rules.) */
-.gp-app ::selection { background: var(--gp-brand-soft); }
-.gp-app input, .gp-app textarea, .gp-app select { caret-color: var(--gp-brand); }
-.gp-app { scrollbar-color: var(--gp-line) transparent; }
+.gp-theme ::selection { background: var(--gp-brand-soft); }
+.gp-theme input, .gp-theme textarea, .gp-theme select { caret-color: var(--gp-brand); }
+.gp-theme { scrollbar-color: var(--gp-line) transparent; }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--gp-line); border: 3px solid transparent; background-clip: content-box; border-radius: 6px; }
@@ -139,7 +139,8 @@ body { background: var(--gp-page, #f3f5f8); }
 .gp-modal.fui-DialogSurface {
   --gp-modal-w: 640px; --gp-modal-x: 24px;
   padding: 0; max-width: none; width: min(var(--gp-modal-w), calc(100vw - 48px)); max-height: calc(100dvh - 48px);
-  display: flex; flex-direction: column; overflow: hidden;
+  display: flex; flex-direction: column; overflow: hidden; background: var(--gp-surface);
+  opacity: 1 !important; transition: none !important; animation: none !important;
 }
 /* A dialog opened over a record (a form, a decision, Send to EO) dims the record behind it, lightly: Fluent leaves a
    nested dialog's backdrop clear, so the record read as still active. The first modal keeps its own backdrop. */
@@ -318,7 +319,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-axis-row.is-r2 > span { color: var(--gp-text); }
 .gp-axis-row.is-last > span { color: var(--gp-muted); font-weight: 400; }
 .gp-today-flag {
-  position: absolute; z-index: 3; transform: translateX(-50%); font-size: 10.5px; font-weight: 600; line-height: 15px;
+  position: absolute; z-index: 3; transform: translateX(-50%); font-size: 11px; font-weight: 600; line-height: 15px;
   padding: 1px 6px; border-radius: 4px; background: var(--gp-brand-bg); color: var(--colorNeutralForegroundOnBrand);
   box-shadow: 0 0 0 1.5px var(--gp-surface); letter-spacing: 0.02em;
 }
@@ -516,6 +517,9 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-gatelabel.is-passed, .gp-gatelabel.is-passed b { font-weight: 400; color: var(--gp-muted); }
 .gp-row-project .gp-gatelabel { top: 2px; transform: none; font-size: 11px; line-height: 13px; }
 .gp-row-project .gp-gatebtn { top: 24.5px; }
+.gp-row-project .gp-gatebtn.is-on-run { top: 36px; border-radius: 50%; background: var(--gp-surface); box-shadow: 0 0 0 1px var(--gp-surface); }
+.gp-row-project .gp-gatebtn.is-on-run:hover { background: var(--gp-subtle); }
+.gp-row-project .gp-gatebtn.is-on-run.is-selected { background: var(--gp-brand-soft); box-shadow: 0 0 0 1px var(--gp-brand); }
 
 /* run + projects */
 /* The public run: taller than a phase bar, a crisp violet bar with the name in white and a subtle lift, so it is the
@@ -624,9 +628,16 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   /* Dates stay with their rows on small screens: the name gives way to them (both truncate) instead of hiding them. */
   .gp-namebtn, .gp-run-label { min-width: 0; }
 }
+@media (max-width: 640px) {
+  .gp-roadmap-tools { gap: 6px 8px; }
+  .gp-toolgroup + .gp-toolgroup { padding-left: 0; }
+  .gp-toolgroup + .gp-toolgroup::before { display: none; }
+}
 @media (max-width: 560px) {
   .gp-theme, .gp-tl-frame.no-status { --gp-outline: 190px; }
-  .gp-work { padding: 8px; }
+  .gp-work { padding: 8px; gap: 6px; }
+  .gp-agenda-bar { padding: 0 0 2px; gap: 8px; min-height: 28px; }
+  .gp-agenda-item { padding: 3px 8px; font-size: 12px; }
   .gp-header { gap: 4px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
   .gp-header::-webkit-scrollbar { display: none; }
   .gp-topnav-item { padding: 0 6px; font-size: 12px; }
@@ -637,7 +648,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   .gp-header-end .fui-Button { min-width: 28px; padding-inline: 4px; }
   .gp-header-end .fui-Badge, .gp-header-end .fui-ToggleButton { display: none; }
   .gp-toolgroup { flex-wrap: wrap; gap: 4px; }
-  
 }
 
 /* ------------------------------------------------------------ pages (project, portfolio) */
@@ -792,6 +802,8 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 }
 /* Team expenses logged against an approved request (spending tab): the button lines up with the sub-row text. */
 
+.gp-dialog-body .fui-Dropdown, .gp-dialog-body .fui-Combobox, .gp-dialog-body .fui-Input, .gp-dialog-body .fui-Textarea { min-width: 0; width: 100%; }
+.gp-theme input[type="date"], .gp-theme input[inputmode="numeric"], .gp-theme input[inputmode="decimal"] { font-variant-numeric: tabular-nums; }
 .gp-two .fui-Dropdown, .gp-three .fui-Dropdown, .gp-two .fui-Input, .gp-three .fui-Input { min-width: 0; width: 100%; }
 .gp-two > *, .gp-three > * { min-width: 0; }
 /* A field spanning two of a form's columns, so one grid holds the whole form and every column edge lines up. */
@@ -1081,7 +1093,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .gp-req-head { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
 .gp-req-name { flex: 1; min-width: 0; font-size: 13.5px; line-height: 19px; font-weight: 500; color: var(--gp-text); overflow-wrap: anywhere; }
-.gp-req.is-met .gp-req-name { font-weight: 400; color: var(--gp-muted); text-decoration: line-through; }
+.gp-req.is-met .gp-req-name { font-weight: 400; color: var(--gp-muted); }
 .gp-req.is-waived .gp-req-name { font-weight: 400; color: var(--gp-muted); }
 .gp-req-note { font-size: 12.5px; line-height: 17px; color: var(--gp-text2); overflow-wrap: anywhere; }
 .gp-req-note.is-bad { color: var(--gp-bad); }
@@ -2375,13 +2387,23 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 7px 12px;
-  margin-bottom: 10px;
+  gap: 4px 12px;
+  padding: 5px 10px;
+  margin-bottom: 6px;
   border-radius: 6px;
   background: var(--gp-canvas);
   border: 1px solid var(--gp-line-soft);
-  font-size: 12.5px;
+  font-size: 12px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.gp-plan-exceptions:has(.is-bad) {
+  background: var(--gp-bad-bg);
+  border-color: color-mix(in srgb, var(--gp-bad) 24%, var(--gp-surface));
+}
+.gp-plan-exceptions:not(:has(.is-bad)):has(.is-warn) {
+  background: var(--gp-warn-bg);
+  border-color: color-mix(in srgb, var(--gp-warn-strong) 24%, var(--gp-surface));
 }
 .gp-plan-exc { font-weight: 600; }
 button.gp-plan-exc { all: unset; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
@@ -2429,6 +2451,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-plan-row-tools { display: inline-flex; align-items: center; gap: 1px; opacity: 0; transition: opacity 120ms; }
 .gp-plan-row:hover .gp-plan-row-tools, .gp-plan-row:focus-within .gp-plan-row-tools { opacity: 1; }
 @media (pointer: coarse) { .gp-plan-row-tools { opacity: 1; } }
+@media (max-width: 560px) {
+  .gp-plan-row { flex-wrap: wrap; row-gap: 4px; }
+  .gp-plan-row-toggle { flex: 1 1 180px; min-width: min(180px, 100%); }
+  .gp-plan-row-dates { white-space: nowrap; }
+  .gp-plan-row-end { margin-left: 22px; }
+  .gp-plan-row-end .gp-plan-gatebtn { order: -1; }
+}
 
 .gp-spend-stat { font-size: 12px; font-weight: 500; color: var(--gp-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gp-spend-stat.is-bad { color: var(--gp-bad); font-weight: 600; }
@@ -2568,7 +2597,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-pt-star.is-pinned { color: var(--gp-warn-strong); }
 @media (max-width: 860px) {
   .gp-modal.gp-mywork-dialog .gp-mywork-body { overflow-y: auto; }
-  .gp-myhub-cols { grid-template-columns: 1fr; overflow: visible; }
+  .gp-myhub-cols { flex: 0 0 auto; grid-template-columns: 1fr; overflow: visible; }
   .gp-myhub-col { overflow-y: visible; }
   .gp-myhub-col-tasks { border-left: 0; border-top: 1px solid var(--gp-line); }
 }
@@ -2791,7 +2820,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   position: absolute; top: 0; right: -4px; bottom: 0; width: 7px; z-index: 2;
   cursor: col-resize; touch-action: none;
 }
-.gp-tlt-col-grip:hover { background: color-mix(in srgb, var(--gp-brand) 40%, transparent); }
+.gp-tlt-col-grip::after {
+  content: ""; position: absolute; left: 3px; top: 25%; bottom: 25%; width: 1px;
+  background: var(--gp-line-soft); transition: background-color 120ms;
+}
+.gp-tlt-col-grip:hover, .gp-tlt-col-grip:focus-visible { background: color-mix(in srgb, var(--gp-brand) 35%, transparent); }
+.gp-tlt-col-grip:hover::after, .gp-tlt-col-grip:focus-visible::after { background: var(--gp-brand); }
+.gp-tlt-col-grip:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -1px; border-radius: 2px; }
 .gp-tlt-col.gp-tlt-proj { padding-left: 12px; }
 .gp-tlt-col.gp-tlt-open { justify-content: flex-end; }
 
@@ -3056,8 +3091,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-radius: 9px;
   font-size: 11px;
   font-weight: 600;
-  background: var(--gp-run-bg);
-  color: var(--gp-run-ink);
+  background: var(--gp-run-soft);
+  color: var(--gp-run-strong);
 }
 
 .gp-pm-body {
@@ -3332,7 +3367,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   .gp-two, .gp-three {
     grid-template-columns: minmax(0, 1fr);
   }
-  .gp-span-2 {
+  .gp-three > .gp-span-2,
+  .gp-three > :first-child {
     grid-column: auto;
   }
 }
@@ -3342,7 +3378,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   align-items: center;
   gap: 3px;
   color: var(--gp-brand);
-  background: var(--gp-brand-tint, #eff6fc);
+  background: var(--gp-brand-soft);
 }
 button.gp-req-raidlink {
   border: 0;
@@ -3495,7 +3531,7 @@ button.gp-req-raidlink.is-closed {
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: var(--gp-r-sm, 6px);
+  border-radius: var(--gp-radius-sm, 4px);
   color: var(--gp-muted);
   text-decoration: none;
   flex: none;
@@ -3503,7 +3539,7 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-item-link:hover,
 .gp-item-link:focus-visible {
-  color: var(--gp-ink, var(--gp-text));
+  color: var(--gp-text);
   background: var(--gp-hover, rgba(0, 0, 0, 0.05));
 }
 .gp-item-link:focus-visible {

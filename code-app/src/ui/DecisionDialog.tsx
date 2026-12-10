@@ -102,10 +102,10 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
         </Field>
         <Field label="Decided by" required validationMessage={tried && missingBy ? "Required" : undefined}>
           <Input ref={byRef} value={by} list={byList} onChange={(_, d) => setBy(d.value)} />
-          <datalist id={byList}>
-            {suggestions?.map((s) => <option key={s} value={s} />)}
-          </datalist>
         </Field>
+        <datalist id={byList}>
+          {suggestions?.map((s) => <option key={s} value={s} />)}
+        </datalist>
       </div>
       {decision !== undefined && (
         <Field label={needsWhy ? "Reason" : "Notes"} required={needsWhy}

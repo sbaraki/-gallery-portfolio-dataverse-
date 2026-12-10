@@ -142,12 +142,18 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const adminQueue = useAdminQueue(ctx, shownProjectIds);
   const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
 
+  const todayScrollLeft = useCallback((el: HTMLElement) => {
+    const col = parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) || 0;
+    const chartW = Math.max(0, el.clientWidth - col);
+    return Math.max(0, Math.round(model.scale.x(today) - chartW * 0.35));
+  }, [model.scale, today]);
+
   const scrolled = useRef(false);
   useEffect(() => {
     if (!active || scrolled.current || !scrollRef.current) return;
     scrolled.current = true;
-    scrollRef.current.scrollLeft = Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35));
-  }, [model, today, active]);
+    scrollRef.current.scrollLeft = todayScrollLeft(scrollRef.current);
+  }, [todayScrollLeft, active]);
   // PageDown / PageUp scrolls the roadmap vertically; T jumps to Today, +/- zooms in and out.
   useEffect(() => {
     if (!active) return;
@@ -164,7 +170,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
         el.scrollBy({ top: e.key === "PageDown" ? step : -step, behavior: scrollBehavior() });
       } else if ((e.key === "t" || e.key === "T") && !e.shiftKey) {
         e.preventDefault();
-        if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: scrollBehavior() });
+        if (scrollRef.current) scrollRef.current.scrollTo({ left: todayScrollLeft(scrollRef.current), behavior: scrollBehavior() });
       } else if (e.key === "+" || e.key === "=") {
         e.preventDefault();
         changeZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)]);
@@ -175,7 +181,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, model.scale, today, zoom, changeZoom]);
+  }, [active, todayScrollLeft, zoom, changeZoom]);
   // A new zoom (or a scale that starts elsewhere) keeps the day in the middle of the chart in the middle, instead of
   // leaving the scroll offset pointing at a different date.
   const prevScale = useRef(model.scale);
@@ -237,7 +243,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const toggleLocation = useCallback((id: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
   const toggleProject = useCallback((id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
 
-  const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: Math.max(0, Math.round(model.scale.x(today) - scrollRef.current.clientWidth * 0.35)), behavior: scrollBehavior() }); };
+  const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: todayScrollLeft(scrollRef.current), behavior: scrollBehavior() }); };
   const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
 
   // The save status, for sighted viewers only (the header's sr-only live region announces it to assistive tech,

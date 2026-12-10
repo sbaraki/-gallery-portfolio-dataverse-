@@ -134,10 +134,10 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
       </div>
       <div className="gp-two">
         <Field label="Opening date"><Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} /></Field>
-        {!permanent && <Field label="Closing date"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>}
+        {!permanent && <Field label="Closing date"><Input type="date" value={closing} min={opening || undefined} onChange={(_, d) => setClosing(d.value)} /></Field>}
       </div>
       <div className="gp-two">
-        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
+        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="decimal" contentBefore="$" /></Field>
         <Field label="Plan template">
           <Dropdown value={template?.name ?? "None"} selectedOptions={[templateId]} onOptionSelect={(_, d) => setTemplateId(d.optionValue ?? "")}>
             <Option value="" text="None">None</Option>
@@ -298,14 +298,15 @@ export function ProjectDetailsForm({ ctx, project, inline, onCancel, onDeleted }
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <GalleryField data={data} value={gallery} onChange={setGallery} />
-        <Choice label="Type" value={type} options={PROJECT_TYPE_LABEL} order={PROJECT_TYPE_ORDER} onChange={(v) => setType(v ?? ProjectType.Traveller)} required />
+        <Choice label="Type" value={type} options={PROJECT_TYPE_LABEL} order={PROJECT_TYPE_ORDER}
+          onChange={(v) => { const t = v ?? ProjectType.Traveller; setType(t); if (t === ProjectType.Permanent) setClosing(""); }} required />
       </div>
       <div className="gp-two">
         <Field label="Opening date">
           <Input type="date" value={opening} onChange={(_, d) => setOpening(d.value)} />
         </Field>
         {type !== ProjectType.Permanent
-          ? <Field label="Closing date"><Input type="date" value={closing} onChange={(_, d) => setClosing(d.value)} /></Field>
+          ? <Field label="Closing date"><Input type="date" value={closing} min={opening || undefined} onChange={(_, d) => setClosing(d.value)} /></Field>
           : null}
       </div>
       <Checkbox
@@ -314,7 +315,7 @@ export function ProjectDetailsForm({ ctx, project, inline, onCancel, onDeleted }
         label="Tentative / Unconfirmed"
       />
       <div className="gp-two">
-        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="numeric" contentBefore="$" /></Field>
+        <Field label="Budget"><Input value={budget} onChange={(_, d) => setBudget(d.value)} inputMode="decimal" contentBefore="$" /></Field>
         <Field label="Project code">
           <Input value={code} onChange={(_, d) => setCode(cleanCode(d.value))} placeholder={suggestCode(name)} maxLength={12} />
         </Field>
@@ -396,7 +397,7 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel }: { ctx: Ctx
           <Input type="date" value={start} onChange={(_, d) => { setStart(d.value); applyDuration(duration, unit, d.value); }} />
         </Field>
         <Field label="End">
-          <Input type="date" value={end} onChange={(_, d) => { setEnd(d.value); setDuration(""); }} />
+          <Input type="date" value={end} min={start || undefined} onChange={(_, d) => { setEnd(d.value); setDuration(""); }} />
         </Field>
       </div>
       <Field label="Duration">
@@ -478,7 +479,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       <Field label={parentPhase ? "Sub-phase name" : "Phase name"} required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="End"><Input type="date" value={end} onChange={(_, d) => setEnd(d.value)} /></Field>
+        <Field label="End"><Input type="date" value={end} min={start || undefined} onChange={(_, d) => setEnd(d.value)} /></Field>
       </div>
       {ph.type === PhaseType.Deinstall && !ix.gateByPhase.get(ph.id) && (
         <Checkbox
@@ -555,7 +556,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       <Field label="Phase name" required><Input value={phaseName} onChange={(_, d) => setPhaseName(d.value)} autoFocus /></Field>
       <div className="gp-two">
         <Field label="Start"><Input type="date" value={start} disabled={decided} onChange={(_, d) => setStart(d.value)} /></Field>
-        <Field label="End"><Input type="date" value={end} disabled={decided} onChange={(_, d) => { setEnd(d.value); if (g) setDue(d.value); }} /></Field>
+        <Field label="End"><Input type="date" value={end} min={start || undefined} disabled={decided} onChange={(_, d) => { setEnd(d.value); if (g) setDue(d.value); }} /></Field>
       </div>
       {plan.index > 0 && !decided && (
         <Checkbox checked={allowOverlap} onChange={(_, d) => setAllowOverlap(!!d.checked)} label="Allow overlap with previous phase (fast-track)" />
