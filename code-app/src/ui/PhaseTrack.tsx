@@ -4,9 +4,8 @@
  * using the Roadmap's phase hues; full timing/status on hover; click any phase to open DetailsSheet.
  */
 import { Tooltip } from "@fluentui/react-components";
-import { PhaseType, RecordStatus } from "../domain/choices.ts";
+import { PHASE_TYPE_LABEL, PhaseType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
-import { subPhaseOf } from "../domain/setup.ts";
 import { gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay, Phase } from "../domain/types.ts";
 
@@ -59,9 +58,15 @@ function lineTone(state: StepState): "done" | "warn" | "late" | "run" | "todo" {
   return "todo";
 }
 
-function phaseTip(pl: PhasePlan, today: ISODay, programme: Programme, projectPhases: Phase[]): string {
-  const parent = subPhaseOf(pl.phase, projectPhases);
-  const prefix = parent && !pl.phase.name.toLowerCase().startsWith(parent.toLowerCase()) ? `${parent} · ` : "";
+function masterPhaseOf(ph: Phase, typeCounts: Map<number, number>): string | undefined {
+  if (ph.type === undefined || (typeCounts.get(ph.type) ?? 0) <= 1) return undefined;
+  return PHASE_TYPE_LABEL[ph.type];
+}
+
+function phaseTip(pl: PhasePlan, today: ISODay, programme: Programme, typeCounts: Map<number, number>): string {
+  const parent = masterPhaseOf(pl.phase, typeCounts);
+  const sameAsParent = parent && pl.phase.name.trim().toLowerCase() === parent.toLowerCase();
+  const prefix = parent && !sameAsParent && !pl.phase.name.toLowerCase().startsWith(parent.toLowerCase()) ? `${parent} · ` : "";
   const t = gateTiming(pl, today, programme);
   if (t) return `${prefix}${pl.phase.name} · ${t.short}`;
   if (pl.forecastStart && pl.forecastEnd) return `${prefix}${pl.phase.name} · ${fmtDay(pl.forecastStart, true)} – ${fmtDay(pl.forecastEnd, true)}`;
@@ -81,15 +86,18 @@ export function PhaseTrack({
 
   const { project, phases, currentGate } = programme;
   const currentId = currentGate?.phase.id;
-  const projectPhases = phases.map((pl) => pl.phase);
+  const typeCounts = new Map<number, number>();
+  for (const pl of phases) {
+    if (pl.phase.type !== undefined) typeCounts.set(pl.phase.type, (typeCounts.get(pl.phase.type) ?? 0) + 1);
+  }
 
   const steps: TrackStep[] = phases.map((pl) => {
-    const parent = subPhaseOf(pl.phase, projectPhases);
+    const parent = masterPhaseOf(pl.phase, typeCounts);
     return {
       key: pl.phase.id,
       label: pl.phase.name,
       state: phaseState(pl, currentId),
-      tip: phaseTip(pl, today, programme, projectPhases),
+      tip: phaseTip(pl, today, programme, typeCounts),
       ...(parent ? { groupLabel: parent, groupHue: phaseHueClass(pl.phase.type) } : {}),
       plan: pl
     };
@@ -130,23 +138,20 @@ export function PhaseTrack({
 
   return (
     <nav className="gp-pm-track" aria-label="Exhibition phases">
-      <div className="gp-pm-track-groups">
+      <div className={`gp-pm-track-groups${hasMasterGroups ? " has-groups" : ""}`}>
         {groups.map((grp) => {
           const isActiveGroup = grp.steps.some(({ step }) => step.state === "active" || step.state === "late");
+          const isDoneGroup = !!grp.label && grp.steps.every(({ step }) => step.state === "done");
           return (
             <div
               key={grp.key}
-              className={`gp-pm-group${grp.hue ? ` ${grp.hue}` : ""}${grp.label ? " has-master" : ""}${isActiveGroup ? " is-active-group" : ""}`}
+              className={`gp-pm-group${grp.hue ? ` ${grp.hue}` : ""}${grp.label ? " has-master" : ""}${isActiveGroup ? " is-active-group" : ""}${isDoneGroup ? " is-done-group" : ""}`}
               style={{ flex: `${grp.steps.length} 1 0` }}
             >
-              {hasMasterGroups && (
-                <div className="gp-pm-group-head" aria-hidden={!grp.label}>
-                  {grp.label && (
-                    <>
-                      <span className="gp-pm-group-label">{grp.label}</span>
-                      <span className="gp-pm-group-bar" aria-hidden="true" />
-                    </>
-                  )}
+              {grp.label && (
+                <div className="gp-pm-group-head">
+                  <span className="gp-pm-group-dot" aria-hidden="true" />
+                  <span className="gp-pm-group-label">{grp.label}</span>
                 </div>
               )}
               <ol className="gp-pm-track-list">
