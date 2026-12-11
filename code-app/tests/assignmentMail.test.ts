@@ -97,7 +97,8 @@ test("assignmentNotices: the button opens the item when there is one, and is lef
     }]
   }), { appUrl: "https://apps.example/", assignedBy: "Spencer Baraki" });
   assert.match(one.emails[0].html, /Spencer Baraki assigned you a new item\./);
-  assert.match(one.emails[0].html, /Document/, "shows category pill");
+  assert.ok(!one.emails[0].html.includes(">Work<"), "omits Work pill");
+  assert.ok(!one.emails[0].html.includes(">Document<"), "omits category pill");
   assert.match(one.emails[0].html, /Due<\/td>.*Nov 28, 2026.*in 3 days · Gate due Dec 1, 2026/s, "uses item due date and notes gate due date when different");
   assert.match(one.emails[0].html, /Confirm final weave and fire-rating certificate\./);
   assert.match(one.emails[0].html, /Fabric_Specs\.pdf/);
@@ -124,10 +125,10 @@ test("assignmentNotices: someone with no directory address is named, not emailed
   assert.match(mine.html, /You have a new assignment\./);
 });
 
-test("noticeSubject and dev: one item names it; DEV emails say so in the subject", () => {
+test("noticeSubject and dev: one item names project and task; DEV emails say so in the subject", () => {
   const w = { kind: "requirement" as const, name: "Final drawings", project: "Mammoths", open: "#/?gate=g" };
-  assert.equal(noticeSubject([w]), "Assigned to you: Final drawings (Mammoths)");
-  assert.equal(noticeSubject([w], true), "[DEV] Assigned to you: Final drawings (Mammoths)");
+  assert.equal(noticeSubject([w]), "Assigned to you: Mammoths - Final drawings");
+  assert.equal(noticeSubject([w], true), "[DEV] Assigned to you: Mammoths - Final drawings");
   const { emails } = notice(change({ creates: [{ collection: "milestones", record: { id: "m2", name: "Paint", phaseId: "ph", assignee: "Ana Ruiz" } }] }), { dev: true });
   assert.match(emails[0].subject, /^\[DEV\] /);
 });

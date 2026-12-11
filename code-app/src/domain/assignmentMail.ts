@@ -3,7 +3,7 @@
  *  confirmed, not on assignment). One email per person per change, sent as whoever made it (ui/notify.ts); the
  *  daily digest of what's still open is the Power Automate flow "Assignee digest" (docs/flows-spec.md).
  *  Pure: no React, no Fluent, no mail client. */
-import { KIND_LABEL, dueText, type AssignmentKind } from "./assignments.ts";
+import { dueText, type AssignmentKind } from "./assignments.ts";
 import { BODY, escapeHtml as esc, isEmail, recordDay } from "./approvalRecord.ts";
 import { BRAND } from "./brand.ts";
 import { Priority, RAID_TYPE_LABEL } from "./choices.ts";
@@ -176,10 +176,10 @@ export function assignmentNotices(
   return { emails, noEmail };
 }
 
-/** One item: "Assigned to you: Final drawings (Mammoths)". Several: include project when all share one. */
+/** One item: "Assigned to you: Mammoths - Final drawings". Several: include project when all share one. */
 export function noticeSubject(work: AssignedWork[], dev?: boolean): string {
   const singleProject = work.length > 1 && work.every((w) => w.project === work[0].project) ? ` (${work[0].project})` : "";
-  const what = work.length === 1 ? `${work[0].name} (${work[0].project})` : `${work.length} items${singleProject}`;
+  const what = work.length === 1 ? `${work[0].project} - ${work[0].name}` : `${work.length} items${singleProject}`;
   return `${dev ? "[DEV] " : ""}Assigned to you: ${what}`;
 }
 
@@ -192,6 +192,13 @@ const INK = "#111827";
 const pill = (text: string, fg: string, bg: string, gap = false) =>
   `<span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:8.5pt;font-weight:600;color:${fg};background:${bg};white-space:nowrap${gap ? ";margin-left:4px" : ""}">${esc(text)}</span>`;
 
+const flagPills = (w: AssignedWork) => {
+  const items: [string, string, string][] = [];
+  if (w.highPriority) items.push(["High priority", "#b91c1c", "#fdecec"]);
+  if (w.waitingOnExternal) items.push(["Waiting on external", "#854d0e", "#fef9c3"]);
+  return items.map(([text, fg, bg], i) => pill(text, fg, bg, i > 0)).join("");
+};
+
 const clip = (text: string, max = 240) => {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
@@ -202,12 +209,6 @@ const docLabel = (url: string) => {
   const last = clean.split("/").pop();
   if (!last) return "Open reference document";
   try { return decodeURIComponent(last); } catch { return last; }
-};
-
-const kindBadge = (w: AssignedWork) => {
-  if (w.kind === "requirement") return pill("Work", "#1b6f8a", "#e8f4f8");
-  if (w.kind === "milestone") return pill(KIND_LABEL.milestone, "#107c10", "#e8f5e9");
-  return pill(w.partOf || KIND_LABEL.raid, "#9a3412", "#fff1e6");
 };
 
 const ctaLabel = (w: AssignedWork) =>
@@ -245,12 +246,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
   };
 
   const singleCard = (w: AssignedWork) => {
-    const badges = [
-      kindBadge(w),
-      w.category ? pill(w.category, "#526071", "#eef1f5", true) : "",
-      w.highPriority ? pill("High priority", "#b91c1c", "#fdecec", true) : "",
-      w.waitingOnExternal ? pill("Waiting on external", "#854d0e", "#fef9c3", true) : ""
-    ].filter(Boolean).join("");
+    const badges = flagPills(w);
 
     const partRow = w.kind !== "raid" && w.partOf
       ? `<tr><td style="width:92px;padding:3px 8px 3px 0;color:${GREY};vertical-align:top">${w.kind === "requirement" ? "Gate" : "Phase"}</td><td style="padding:3px 0;color:${INK}">${esc(w.partOf)}</td></tr>`
@@ -270,7 +266,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
 
     return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:18px 0 0;border:1px solid ${BORDER};background:#ffffff">`
       + `<tr><td style="padding:14px 16px 12px;background:${SURFACE};border-bottom:1px solid ${SOFT_LINE}">`
-      + `<div style="margin:0 0 6px">${badges}</div>`
+      + (badges ? `<div style="margin:0 0 6px">${badges}</div>` : "")
       + `<div style="font-size:12pt;font-weight:600;color:${INK}">${esc(w.name)}</div>`
       + `</td></tr>`
       + `<tr><td style="padding:12px 16px">`
@@ -294,13 +290,13 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
       const title = url
         ? `<a href="${esc(url)}" style="color:${BLUE};text-decoration:none">${esc(w.name)}</a>`
         : esc(w.name);
-      const flags = [
-        w.highPriority ? pill("High priority", "#b91c1c", "#fdecec", true) : "",
-        w.waitingOnExternal ? pill("Waiting on external", "#854d0e", "#fef9c3", true) : ""
-      ].filter(Boolean).join("");
+      const flags = flagPills(w);
       const meta = [w.partOf, w.project].filter((x): x is string => !!x).map(esc).join(" · ");
+      const headerRow = flags || meta
+        ? `<div style="margin:0 0 4px">${flags}${meta ? `<span style="font-size:9pt;color:${GREY}${flags ? ";margin-left:6px" : ""}">${meta}</span>` : ""}</div>`
+        : "";
       return `<tr><td style="padding:12px 16px;${border}">`
-        + `<div style="margin:0 0 4px">${kindBadge(w)}${flags}${meta ? `<span style="font-size:9pt;color:${GREY};margin-left:6px">${meta}</span>` : ""}</div>`
+        + headerRow
         + `<div style="font-size:10.5pt;font-weight:600;color:${INK}">${title}</div>`
         + (w.due ? `<div style="margin-top:3px;font-size:9pt;color:${late ? BRAND.red : GREY}${late ? ";font-weight:600" : ""}">Due ${recordDay(w.due)} (${esc(rel)})</div>` : "")
         + `</td></tr>`;
