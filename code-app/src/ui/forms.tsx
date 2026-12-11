@@ -5,11 +5,12 @@ import {
 } from "@fluentui/react-components";
 import { Send16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { teamUsers } from "../domain/access.ts";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, setSourceOfFunds, stageOf } from "../domain/project.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine, ISODay, Project, RaidItem, User } from "../domain/types.ts";
+import type { Expense, ExpenseLine, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
 import { tempId } from "../data/store.ts";
 import { money, useReturnFocus } from "./bits.tsx";
 import type { EoApprovalExtras } from "./approval.ts";
@@ -53,8 +54,9 @@ export function Choice({ label, value, options, onChange, required, order }: { l
   );
 }
 
-export function RaidForm({ item, projectId, projectName, projects, checklist, initialCriterionId, users, me, onCancel, onSave, onOpenProject, inline }: {
+export function RaidForm({ item, projectId, projectName, projects, projectMembers, checklist, initialCriterionId, users, me, onCancel, onSave, onOpenProject, inline }: {
   item?: RaidItem; projectId: string; projectName?: string; projects?: Project[];
+  projectMembers?: ProjectMember[];
   checklist?: { id: string; label: string }[]; initialCriterionId?: string;
   today?: ISODay; users: User[]; me?: string;
   onCancel(): void; onSave(label: string, c: Changes, done: (ok: boolean) => void): void; onOpenProject?(): void; inline?: boolean;
@@ -83,6 +85,10 @@ export function RaidForm({ item, projectId, projectName, projects, checklist, in
     || (!item && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
   const out = useMemo(() => saveRaid(item, targetProjectId, { name, type, priority, status, due: due || undefined, details, assignee, waitingOnExternal, criterionId: criterionId || undefined }, () => tempId("raid")),
     [item, targetProjectId, name, type, priority, status, due, details, assignee, waitingOnExternal, criterionId]);
+  const ownerOptions = useMemo(
+    () => (projectMembers ? teamUsers({ projectMembers }, users, targetProjectId) : users),
+    [projectMembers, users, targetProjectId]
+  );
   const pickedCritLabel = checklist?.find((c) => c.id === criterionId)?.label ?? "None";
   const closing = status === RaidStatus.Closed;
   const pickedProjectName = projects?.find((p) => p.id === pickedProjectId)?.name ?? "";
@@ -111,7 +117,7 @@ export function RaidForm({ item, projectId, projectName, projects, checklist, in
       </div>
       {/* Same three columns as the row above: Owner spans two, so every column edge lines up. */}
       <div className="gp-three">
-        <div className="gp-span-2"><AssigneeField users={users} me={me} value={assignee} onChange={setAssignee} label="Owner" /></div>
+        <div className="gp-span-2"><AssigneeField users={ownerOptions} me={me} value={assignee} onChange={setAssignee} label="Owner" /></div>
         <Field label="Due date">
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
@@ -137,8 +143,8 @@ export function RaidForm({ item, projectId, projectName, projects, checklist, in
 
 /** A spending request grouped as the core ask first (Title, Total cost, Rationale), followed by Finance details
  *  (Payment method, Source of funds, Owner, Category, Vendor, Fiscal year). */
-export function ExpenseForm({ expense, projectId, projects, today, remaining, remainingFor, users, me, meId, admin, refFor, onCancel, onSave, inline }: {
-  expense?: Expense; projectId: string; projects?: Project[]; today: ISODay; remaining: number;
+export function ExpenseForm({ expense, projectId, projects, projectMembers, today, remaining, remainingFor, users, me, meId, admin, refFor, onCancel, onSave, inline }: {
+  expense?: Expense; projectId: string; projects?: Project[]; projectMembers?: ProjectMember[]; today: ISODay; remaining: number;
   remainingFor?(projectId: string): number;
   users: User[]; me?: string; meId?: string; admin?: boolean;
   /** The reference a new request in this fiscal year gets (domain/project.ts nextReference). */
@@ -169,6 +175,10 @@ export function ExpenseForm({ expense, projectId, projects, today, remaining, re
     || (!expense && !!projects?.length && pickedProjectId !== (projectId || projects[0]?.id || ""));
   const n = Number(amount.replace(/[$,\s]/g, ""));
   const ownerId = users.find((u) => u.name === owner)?.id ?? (owner === expense?.assignee ? expense?.ownerId : undefined);
+  const ownerOptions = useMemo(
+    () => (projectMembers ? teamUsers({ projectMembers }, users, targetProjectId) : users),
+    [projectMembers, users, targetProjectId]
+  );
   const out = useMemo(() => saveExpense(expense, targetProjectId, {
     name, amount: n, paymentMethod: method, sourceOfFunds: io, justification: why, assignee: owner, ownerId, budgetLine: line, vendor, date,
     fiscalYear: fy, requestedById: meId, reference: expense ? undefined : refFor?.(fy, targetProjectId)
@@ -206,7 +216,7 @@ export function ExpenseForm({ expense, projectId, projects, today, remaining, re
           </Field>
         </div>
         <div className="gp-two">
-          <AssigneeField users={users} me={me} value={owner} onChange={setOwner} label="Owner" />
+          <AssigneeField users={ownerOptions} me={me} value={owner} onChange={setOwner} label="Owner" />
           <Choice label="Category" value={line} options={BUDGET_LINE_LABEL} order={categories} onChange={setLine} required />
         </div>
         <div className="gp-two">

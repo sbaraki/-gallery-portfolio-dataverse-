@@ -20,7 +20,7 @@ import { RoadmapScreen } from "./RoadmapScreen.tsx";
 import { MyWorkSidebar } from "./MyWorkSidebar.tsx";
 import { SetupDialog } from "./SetupDialog.tsx";
 import { NewProjectForm } from "./setupForms.tsx";
-import { useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
+import { routeFromParams, useRoute, withoutInspector, withOpen, type Open, type Route } from "./route.ts";
 import { notifyAssignees } from "./notify.ts";
 import { filterPortfolio, isFiltered } from "../domain/roadmap.ts";
 import { useSharedFilter } from "./Filters.tsx";
@@ -43,6 +43,20 @@ export function App({ source }: { source: Source }) {
   // Any routing counts as a choice made: the member landing (below) fires only while the opening screen is still untouched.
   const routed = useRef(false);
   const go = useCallback((r: Route) => { routed.current = true; goRoute(r); }, [goRoute]);
+  const routeRef = useRef(route);
+  routeRef.current = route;
+  useEffect(() => {
+    if (!source.launchParams) return;
+    let live = true;
+    source.launchParams().then((params) => {
+      if (!live || !params || routed.current) return;
+      const cur = routeRef.current;
+      if (cur.select || cur.work) return;
+      const launched = routeFromParams(params);
+      if (launched) go(launched);
+    }, () => {});
+    return () => { live = false; };
+  }, [source, go]);
   const [filter, setFilter] = useSharedFilter(store.data, route);
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
   // security roles; it is never the boundary itself. The maker/customizer can toggle "View as member" to preview member UX.
@@ -410,7 +424,7 @@ export function App({ source }: { source: Source }) {
           onRecover={closeInspector}>
           <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
             onClose={closeInspector}
-            onBackToProject={backToProject} fromMyWork={fromMyWork} onReturnMyWork={returnToMyWork} />
+            onBackToProject={backToProject} fromMyWork={fromMyWork || routeWork} onReturnMyWork={returnToMyWork} />
         </ErrorBoundary>
       )}
       {creating && (

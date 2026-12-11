@@ -1,7 +1,7 @@
 /* Who can change what: admins everywhere, members on the projects they're assigned to; assigning people. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignPerson, canWorkOn, isMe, myProjectIds, teamOf, unassign, updateMemberRole } from "../src/domain/access.ts";
+import { assignPerson, canWorkOn, isMe, myProjectIds, teamOf, teamUsers, unassign, updateMemberRole } from "../src/domain/access.ts";
 import type { ProjectMember } from "../src/domain/types.ts";
 
 const members: ProjectMember[] = [
@@ -125,4 +125,16 @@ test("updateMemberRole clears role to undefined for local store deletion", () =>
   const out = updateMemberRole(m, "");
   assert.equal(out.patches[0].set.role, undefined);
   assert.equal(out.patches[0].prev.role, "Registrar");
+});
+
+test("teamUsers returns only the project's members resolved against the directory", () => {
+  const dir = [
+    { id: "u-priya", name: "Priya Raghavan", title: "Registrar", email: "priya@gov.ab.ca" },
+    { id: "u-avery", name: "Avery Chen", title: "Curatorial", email: "avery@gov.ab.ca" },
+    { id: "u-other", name: "Not On Team", title: "Director", email: "other@gov.ab.ca" }
+  ];
+  assert.deepEqual(teamUsers(data, dir, "p1").map((u) => u.name), ["Avery Chen", "Priya Raghavan"]);
+  assert.equal(teamUsers(data, dir, "p1")[0].email, "avery@gov.ab.ca");
+  assert.deepEqual(teamUsers(data, dir, "p3"), [{ id: "m4", name: "Marcus Webb" }], "falls back when a member has no directory row");
+  assert.deepEqual(teamUsers(data, dir, "missing"), []);
 });

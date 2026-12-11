@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
+import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromParams, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -148,4 +148,17 @@ test("checklist item deep links carry gate + item through itemLink, parseRoute a
   assert.equal(url, "https://apps.powerapps.com/play/e/env/a/app?gate=g1&item=crit-1#/?gate=g1&item=crit-1");
   assert.deepEqual(parseRoute("#/?gate=g1&item=crit-1"), { view: "roadmap", select: { type: "gate", id: "g1", item: "crit-1" } });
   assert.deepEqual(routeFromQuery("?gate=g1&item=crit-1"), { view: "roadmap", select: { type: "gate", id: "g1", item: "crit-1" } });
+});
+
+test("routeFromParams extracts Power Apps host queryParams into a deep-link route", () => {
+  assert.equal(routeFromParams(undefined), undefined);
+  assert.equal(routeFromParams({ tenantId: "t1", hidenavbar: "true" }), undefined);
+  assert.deepEqual(
+    routeFromParams({ work: "1", gate: "g-1", tenantId: "t1" }),
+    { view: "roadmap", work: true, select: { type: "gate", id: "g-1" } }
+  );
+  assert.deepEqual(
+    routeFromParams({ work: "1", project: "p-1", tab: "raid", item: "r-1" }),
+    { view: "roadmap", work: true, select: { type: "project", id: "p-1", tab: "raid", item: "r-1" } }
+  );
 });

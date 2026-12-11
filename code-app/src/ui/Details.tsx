@@ -234,6 +234,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       <RaidForm
         item={r}
         projectId={r.projectId}
+        projectMembers={data.projectMembers}
         checklist={projectChecklistOptions(data, r.projectId)}
         today={today}
         users={ctx.users}

@@ -669,6 +669,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         <ExpenseForm
           projectId={assignedProjects[0].id}
           projects={assignedProjects}
+          projectMembers={data.projectMembers}
           today={today}
           users={ctx.users}
           me={ctx.user}

@@ -27,6 +27,9 @@ export interface Source {
   /** Decision emails go out as the signed-in user (live only). `dev` is true in the DEV environment, whose emails
    *  say [DEV] so test approvals stand apart in the mailbox. */
   mail?: Mailbox;
+  /** Play-URL query parameters forwarded by the Power Apps host (`ctx.app.queryParams`), since the code app
+   *  runs inside an iframe whose own `location.search` does not carry them. */
+  launchParams?(): Promise<Record<string, string> | undefined>;
 }
 
 /** Sending mail (live: Outlook; sample: data/sampleMail.ts). */
@@ -51,7 +54,7 @@ export function pickSource(): Source {
 function dataverseSource(): Source {
   type Sdk = {
     getContext: () => Promise<{
-      app?: { environmentId?: string; dataverseOrgUrl?: string };
+      app?: { environmentId?: string; dataverseOrgUrl?: string; queryParams?: Record<string, string> };
       host?: { sessionId?: string };
       user?: { fullName?: string; userPrincipalName?: string; systemUserId?: string; objectId?: string };
     }>;
@@ -125,6 +128,10 @@ function dataverseSource(): Source {
         id = (await listSystemUsers(client).catch(() => [] as User[])).find((x) => x.objectId === oid)?.id;
       }
       return { role, me: { id, name: u.fullName || u.userPrincipalName } };
+    },
+    async launchParams() {
+      const ctx = await (await ensureHost()).getContext();
+      return ctx?.app?.queryParams;
     }
   };
 }

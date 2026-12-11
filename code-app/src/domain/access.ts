@@ -33,6 +33,23 @@ export function teamOf(data: Pick<Portfolio, "projectMembers">, projectId: strin
   return data.projectMembers.filter((m) => m.projectId === projectId).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** A project's team resolved against the directory, for Owner pickers: A–Z by name. */
+export function teamUsers(data: Pick<Portfolio, "projectMembers">, users: User[], projectId: string): User[] {
+  const seen = new Set<string>();
+  const out: User[] = [];
+  for (const m of teamOf(data, projectId)) {
+    const dir = (m.userId ? users.find((u) => same(u.id, m.userId)) : undefined)
+      ?? users.find((u) => same(u.name, m.name));
+    const user: User | undefined = dir ?? (m.name.trim() ? { id: m.userId || m.id, name: m.name.trim() } : undefined);
+    if (!user) continue;
+    const key = user.name.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(user);
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** The projects I'm assigned to. */
 export function myProjectIds(data: Pick<Portfolio, "projectMembers">, me: Me): Set<string> {
   return new Set(data.projectMembers.filter((m) => isMe(m, me)).map((m) => m.projectId));

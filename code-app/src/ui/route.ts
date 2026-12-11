@@ -186,6 +186,16 @@ export function routeFromQuery(query: string): Route | undefined {
   return undefined;
 }
 
+/** Parse Power Apps host `app.queryParams` (key-value map from the outer play URL) into a Route. */
+export function routeFromParams(params: Record<string, string> | undefined): Route | undefined {
+  if (!params) return undefined;
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (typeof v === "string" && v !== "") q.set(k, v);
+  }
+  return routeFromQuery(q.toString());
+}
+
 /** Build a shareable deep link for a record (Project, Gate, Phase, Gallery, Spending Request, or RAID item)
  *  using both query params (Power Apps player) and hash (direct web). */
 export function itemLink(baseUrl: string, target: Open): string {

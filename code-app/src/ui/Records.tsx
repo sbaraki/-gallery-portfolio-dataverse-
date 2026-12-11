@@ -86,6 +86,7 @@ export function RecordInspectorBody({
         <ExpenseForm
           expense={expEdit}
           projectId={parentProject!.id}
+          projectMembers={data.projectMembers}
           today={today}
           users={ctx.users}
           me={ctx.user}
@@ -379,13 +380,13 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             <GateForm ctx={ctx} gate={sheetForm.gate} inline onCancel={() => setSheetForm(undefined)} />
           )}
           {sheetForm === "new-raid" && (
-            <RaidForm projectId={project.id} checklist={projectChecklistOptions(data, project.id)} initialCriterionId={raidCriterionId}
+            <RaidForm projectId={project.id} projectMembers={data.projectMembers} checklist={projectChecklistOptions(data, project.id)} initialCriterionId={raidCriterionId}
               today={today} users={ctx.users} me={ctx.user} inline
               onCancel={() => { setSheetForm(undefined); setRaidCriterionId(undefined); }}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) { setSheetForm(undefined); setRaidCriterionId(undefined); } } })} />
           )}
           {sheetForm === "new-expense" && (
-            <ExpenseForm projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
+            <ExpenseForm projectId={project.id} projectMembers={data.projectMembers} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
               remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
               onCancel={() => setSheetForm(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
@@ -398,7 +399,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
           )}
           {typeof sheetForm !== "string" && sheetForm.type === "edit-expense" && (
-            <ExpenseForm expense={sheetForm.expense} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
+            <ExpenseForm expense={sheetForm.expense} projectId={project.id} projectMembers={data.projectMembers} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
               remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
               onCancel={() => setSheetForm(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
