@@ -158,7 +158,7 @@ async function main() {
     check(await newProjModal.getByText("No phases yet.").isVisible(), "new project opens on Schedule tab showing empty state");
     check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Schedule shows only the top Add phase button");
     await newProjModal.getByRole("button", { name: "Add phase" }).click();
-    const addPhaseDlg = page.getByRole("dialog", { name: "Add phase" });
+    const addPhaseDlg = newProjModal.getByRole("region", { name: "Add phase" });
     await addPhaseDlg.waitFor({ state: "visible", timeout: 10000 });
     check(await addPhaseDlg.getByRole("textbox", { name: "Duration amount" }).isVisible(), "Add phase uses a simple numeric duration input");
     check((await addPhaseDlg.locator(".gp-chip").count()) === 0, "Add phase removes duration preset chips");

@@ -20,7 +20,7 @@ import {
   type Programme
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
-import type { Expense, Project } from "../domain/types.ts";
+import type { Expense, Gate, Project } from "../domain/types.ts";
 import { FindBox, ItemLink, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -94,7 +94,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }
 
 /** Main 2-column body for the centered Project Modal. */
-export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
+export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onAddPhase, onEditGate, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
@@ -103,6 +103,8 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   counts: ProjectTabCounts;
   onTabChange(t: ProjectTab): void;
   onManageTeam(): void;
+  onAddPhase?(): void;
+  onEditGate?(gate: Gate): void;
   onNewRaid(criterionId?: string): void;
   onNewExpense(): void;
   onNewLine(): void;
@@ -150,7 +152,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
             <SaveErrorBar ctx={ctx} />
             <div className="gp-project-tab">
               {activeTab === "plan" && (
-                <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} onLogItem={onNewRaid} />
+                <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} onAddPhase={onAddPhase} onEditGate={onEditGate} onLogItem={onNewRaid} />
               )}
               {activeTab === "spending" && (
                 <>
@@ -189,8 +191,8 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
 
 /* ----------------------------------------------------- schedule & gates */
 
-function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending, onLogItem }: {
-  ctx: Ctx; project: Project; programme: Programme; view: ProjectView; onOpenSpending?(): void; onLogItem?(criterionId: string): void;
+function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _onOpenSpending, onAddPhase, onEditGate, onLogItem }: {
+  ctx: Ctx; project: Project; programme: Programme; view: ProjectView; onOpenSpending?(): void; onAddPhase?(): void; onEditGate?(gate: Gate): void; onLogItem?(criterionId: string): void;
 }) {
   const openConditions = openGateConditions(programme);
   const sv = scheduleVariance(programme);
@@ -218,7 +220,7 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, onOpenSpending: _o
     </div>
   ) : undefined;
 
-  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} onLogItem={onLogItem} />;
+  return <PlanTab ctx={ctx} project={project} programme={programme} alerts={alerts} onAddPhase={onAddPhase} onEditGate={onEditGate} onLogItem={onLogItem} />;
 }
 
 /* -------------------------------------------------------------------- RAID */

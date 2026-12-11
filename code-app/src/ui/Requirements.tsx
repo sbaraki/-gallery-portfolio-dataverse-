@@ -68,10 +68,7 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
         </ul>
       )}
       {editable && adding ? (
-        <ChecklistItemForm
-          title="New checklist item"
-          saveLabel="Add"
-          clearOnSave
+        <QuickAddChecklistItem
           onSave={add}
           onCancel={() => setAdding(false)}
         />
@@ -88,6 +85,34 @@ export function Requirements({ ctx, gate, criteria, admin, decided, run, reorder
 }
 
 type ItemDraft = { name: string; category: string; due: string; description: string };
+
+/** Lightweight 1-line quick-add for adding checklist items inline without inflating the phase card. */
+function QuickAddChecklistItem({ onSave, onCancel }: {
+  onSave(d: ItemDraft): boolean; onCancel(): void;
+}) {
+  const [name, setName] = useState("");
+  const [due, setDue] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const submit = () => {
+    if (!name.trim()) return;
+    if (onSave({ name, category: "", due, description: "" })) {
+      setName("");
+      setDue("");
+      inputRef.current?.focus();
+    }
+  };
+  return (
+    <form className="gp-check-quickadd" aria-label="New checklist item" onSubmit={(e) => { e.preventDefault(); submit(); }}
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
+      <Input ref={inputRef} size="small" autoFocus className="gp-check-quickadd-name" placeholder="Checklist item" aria-label="Checklist item"
+        value={name} onChange={(_, d) => setName(d.value)} />
+      <Input size="small" type="date" className="gp-check-form-due" aria-label="Due date"
+        value={due} onChange={(_, d) => setDue(d.value)} />
+      <Button size="small" appearance="primary" type="submit" disabled={!name.trim()}>Add</Button>
+      <Button size="small" appearance="subtle" onClick={onCancel}>Cancel</Button>
+    </form>
+  );
+}
 
 function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, onSave, onCancel }: {
   initial?: ItemDraft; title: string; saveLabel: string; clearOnSave?: boolean;

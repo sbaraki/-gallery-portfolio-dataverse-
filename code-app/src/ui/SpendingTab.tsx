@@ -127,7 +127,6 @@ export function SpendingTab({
   );
   const [allocErr, setAllocErr] = useState<string>();
   const [draftDirty, setDraftDirty] = useState(false);
-  const revertingRef = useRef(false);
 
   useEffect(() => {
     setDraftByYear(buildDrafts(initialAllocs, singleFy));
@@ -199,14 +198,7 @@ export function SpendingTab({
     setYear(targetFy);
   };
 
-  const handleAllocBlur = () => {
-    if (revertingRef.current) { revertingRef.current = false; return; }
-    if (!draftDirty) return;
-    commitAllocs();
-  };
-
   const revertAllocs = () => {
-    revertingRef.current = true;
     setDraftByYear(buildDrafts(initialAllocs, singleFy));
     setAllocErr(undefined);
     setDraftDirty(false);
@@ -498,9 +490,8 @@ export function SpendingTab({
                               placeholder="—"
                               value={draftVal}
                               onChange={(e) => setDraftLine(editingFy!, r.category, e.target.value)}
-                              onBlur={handleAllocBlur}
                               onKeyDown={(e) => {
-                                if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
+                                if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
                                 else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
                               }}
                             />
@@ -533,9 +524,8 @@ export function SpendingTab({
                             placeholder="—"
                             value={draftByYear[editingFy!]?.contingency ?? ""}
                             onChange={(e) => setDraftContingency(editingFy!, e.target.value)}
-                            onBlur={handleAllocBlur}
                             onKeyDown={(e) => {
-                              if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
+                              if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
                               else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
                             }}
                           />
@@ -571,6 +561,15 @@ export function SpendingTab({
                 )}
               </tfoot>
             </table>
+            {canEditForecast && draftDirty && (
+              <div className="gp-cat-dirty-bar" role="status" aria-live="polite">
+                <span className="gp-muted">Unsaved forecast changes</span>
+                <div className="gp-cat-dirty-acts">
+                  <Button size="small" appearance="subtle" onClick={revertAllocs}>Discard</Button>
+                  <Button size="small" appearance="primary" onClick={() => commitAllocs()}>Save forecast</Button>
+                </div>
+              </div>
+            )}
             {allocErr && <div className="gp-cat-alloc-err" role="alert">{allocErr}</div>}
           </div>
         )}

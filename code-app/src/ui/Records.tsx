@@ -9,13 +9,13 @@ import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
 import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { Expense, ExpenseLine } from "../domain/types.ts";
+import type { Expense, ExpenseLine, Gate } from "../domain/types.ts";
 import { ItemLink, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
 import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
-import { ProjectDetailsForm } from "./setupForms.tsx";
+import { AddPhaseForm, GateForm, ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
 import { PhaseTrack } from "./PhaseTrack.tsx";
 import { ProjectBody, ProjectMetaLine, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
@@ -164,9 +164,11 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
 
   type SheetForm =
     | "project"
+    | "new-phase"
     | "new-raid"
     | "new-expense"
     | "new-line"
+    | { type: "edit-gate"; gate: Gate }
     | { type: "edit-expense"; expense: Expense }
     | { type: "edit-line"; expense: Expense; line?: ExpenseLine };
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
@@ -340,16 +342,20 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       );
     } else if (sheetForm) {
       const formTitle = sheetForm === "project" ? "Edit project"
+        : sheetForm === "new-phase" ? "Add phase"
         : sheetForm === "new-raid" ? "New log item"
         : sheetForm === "new-expense" ? "New spending request"
         : sheetForm === "new-line" ? "New expense"
+        : sheetForm.type === "edit-gate" ? "Edit gate"
         : sheetForm.type === "edit-expense" ? "Edit request"
         : sheetForm.line ? "Edit expense" : "New expense";
       const formKey = typeof sheetForm === "string"
         ? sheetForm
-        : sheetForm.type === "edit-expense"
-          ? `edit-expense:${sheetForm.expense.id}`
-          : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
+        : sheetForm.type === "edit-gate"
+          ? `edit-gate:${sheetForm.gate.id}`
+          : sheetForm.type === "edit-expense"
+            ? `edit-expense:${sheetForm.expense.id}`
+            : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
       sheetNode = (
         <DetailsSheet
           crumb={
@@ -365,6 +371,12 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           {sheetForm === "project" && (
             <ProjectDetailsForm ctx={ctx} project={project} inline onCancel={() => setSheetForm(undefined)}
               onDeleted={() => { setSheetForm(undefined); onClose(); }} />
+          )}
+          {sheetForm === "new-phase" && (
+            <AddPhaseForm ctx={ctx} project={project} inline onCancel={() => setSheetForm(undefined)} />
+          )}
+          {typeof sheetForm !== "string" && sheetForm.type === "edit-gate" && (
+            <GateForm ctx={ctx} gate={sheetForm.gate} inline onCancel={() => setSheetForm(undefined)} />
           )}
           {sheetForm === "new-raid" && (
             <RaidForm projectId={project.id} checklist={projectChecklistOptions(data, project.id)} initialCriterionId={raidCriterionId}
@@ -498,6 +510,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               setSheetForm(undefined);
               setManagingTeam(true);
             }}
+            onAddPhase={() => setSheetForm("new-phase")}
+            onEditGate={(gate) => setSheetForm({ type: "edit-gate", gate })}
             onNewRaid={(criterionId) => { setRaidCriterionId(criterionId); setSheetForm("new-raid"); }}
             onNewExpense={() => setSheetForm("new-expense")}
             onNewLine={() => setSheetForm("new-line")}

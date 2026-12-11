@@ -58,7 +58,7 @@ export function AssignMenu({ value, team, canAssign, what, onAssign }: {
   );
 }
 
-export function PlanTab({ ctx, project, programme, alerts, onLogItem }: { ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode; onLogItem?(criterionId: string): void }) {
+export function PlanTab({ ctx, project, programme, alerts, onAddPhase, onEditGate, onLogItem }: { ctx: Ctx; project: Project; programme: Programme; alerts?: ReactNode; onAddPhase?(): void; onEditGate?(gate: Gate): void; onLogItem?(criterionId: string): void }) {
   const { data } = ctx;
   const admin = ctx.can("admin");
   const [expandOverrides, setExpandOverrides] = useState<Record<string, boolean>>({});
@@ -120,7 +120,7 @@ export function PlanTab({ ctx, project, programme, alerts, onLogItem }: { ctx: C
                   </MenuList></MenuPopover>
                 </Menu>
               )}
-              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => setAdding(true)}>Add phase</Button>
+              <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => onAddPhase ? onAddPhase() : setAdding(true)}>Add phase</Button>
             </div>
           )}
         </div>
@@ -138,7 +138,7 @@ export function PlanTab({ ctx, project, programme, alerts, onLogItem }: { ctx: C
         {phases.length > 0 && (
           <PhaseList ctx={ctx} programme={programme} admin={admin} run={run}
             isExpanded={isPhaseExpanded} onToggleExpand={toggleExpand}
-            onEditGate={(g) => setEditGate(g)} onRemove={askRemovePhase} onLogItem={onLogItem}
+            onEditGate={(g) => onEditGate ? onEditGate(g) : setEditGate(g)} onRemove={askRemovePhase} onLogItem={onLogItem}
             onAddGate={(pl) => run(`Gate added to ${pl.phase.name}`, addGate(pl.phase, data, tempId, PHASE_FORUM(programme)))} />
         )}
       </section>

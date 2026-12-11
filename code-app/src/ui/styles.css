@@ -3819,6 +3819,34 @@ button.gp-req-raidlink.is-closed {
   font-size: 11.5px;
   color: var(--gp-bad);
 }
+.gp-cat-dirty-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--gp-line);
+  border-radius: 6px;
+  background: var(--gp-canvas);
+  font-size: 12px;
+}
+.gp-cat-dirty-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gp-check-quickadd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+.gp-check-quickadd-name {
+  flex: 1 1 180px;
+  min-width: 0;
+}
 .gp-alloc-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
