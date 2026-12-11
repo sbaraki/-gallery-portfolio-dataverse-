@@ -269,8 +269,18 @@ expenses (`muse_expenseline`) only against approved requests, and every roll-up 
 ### muse_milestone — a dated checkpoint inside a phase (parked)
 Retired in the code app (dated gate requirements on `muse_gatecriterion` are the single source of truth for phase checkpoints). Kept in `schema/model.json` as **parked** so managed-solution upgrades never perform destructive table drops.
 
-### muse_comment — in-app comment threads (parked)
-Retired in the code app (structured fields such as Gate Decision Rationale, Requirement Review Note, and RAID Details/Resolution are used instead). Kept in `schema/model.json` as **parked**.
+### muse_comment — item update log
+Append-only dated updates on project log (RAID) items (`muse_targettype = 100000003`), ordered newest first in the RAID inspector. Members and admins can log updates on their projects; admins can delete them, and deleting a RAID item removes its updates.
+| Column | Type | Notes |
+|---|---|---|
+| muse_name | String (200) | First line summary of the update |
+| muse_body | Memo (4000) | Update text |
+| muse_targettype | Choice (muse_commenttarget) | Item kind (`100000003` = RAID; other options reserved) |
+| muse_targetid | String (100) | Target item ID (`muse_raiditem` id) |
+| muse_projectid | Lookup → muse_project | Required, cascade delete |
+| muse_author | String (200) | Author display name |
+| muse_authorid | String (100) | Author Dataverse user ID |
+| muse_editedon | Date and time | Unused (updates are append-only) |
 
 ### muse_keydate — a museum-wide notable day or span
 Kept under **Settings → Key dates** and drawn as shaded bands on the roadmap timeline. Normalized into two categories: **Non-working day** (`100000001`, plus retired `100000000`) which is excluded from working-day schedule arithmetic, and **Key date** (`100000002`, plus retired `100000003`) which is a visual marker only. Standalone: no lookups.

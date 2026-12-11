@@ -2,10 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
-import { normalizePortfolio, type Expense } from "../src/domain/types.ts";
+import { CommentTarget, ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
+import { normalizePortfolio, type Comment, type Expense, type RaidItem } from "../src/domain/types.ts";
 import {
-  budgetByCategory, fundsLabel, parseBudgetAllocations, saveBudgetAllocations, serializeBudgetAllocations, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
+  addRaidUpdate, budgetByCategory, fundsLabel, MAX_UPDATE_LENGTH, parseBudgetAllocations, raidUpdates,
+  removeRaidUpdate, saveBudgetAllocations, serializeBudgetAllocations, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
   applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectChecklistOptions, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
 
@@ -326,4 +327,46 @@ test("category budget allocations: parse, serialize, save (never blocks over-all
   assert.equal(fab.remaining, -10000);
   assert.equal(fab.over, true);
 });
+
+test("RAID item updates: append-only log, newest first, validation, delete, and cascade on RAID delete", () => {
+  const item: RaidItem = { id: "r-tent", projectId: "p-1", name: "Canvas tent sizing", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.InProgress };
+
+  assert.equal(addRaidUpdate(item, "   ", { name: "Spencer Baraki" }, id).ok, false, "blank update refused");
+  assert.equal(addRaidUpdate(item, "x".repeat(MAX_UPDATE_LENGTH + 1), { name: "Spencer Baraki" }, id).ok, false, "over-length update refused");
+
+  const u1 = addRaidUpdate(item, "Vendor confirmed revised dimensions.\nShipping next week.", { name: "Spencer Baraki", id: "u-1" }, () => "c-1", "2026-12-10T16:00:00.000Z");
+  assert.ok(u1.ok);
+  const rec1 = u1.creates[0].record as unknown as Comment;
+  assert.equal(rec1.targetType, CommentTarget.Raid);
+  assert.equal(rec1.targetId, "r-tent");
+  assert.equal(rec1.projectId, "p-1");
+  assert.equal(rec1.name, "Vendor confirmed revised dimensions.");
+  assert.equal(rec1.author, "Spencer Baraki");
+  assert.equal(rec1.authorId, "u-1");
+
+  const u2 = addRaidUpdate(item, "Revised tent arrived and passed inspection.", { name: "Ana Silva" }, () => "c-2", "2026-12-11T18:30:00.000Z");
+  assert.ok(u2.ok);
+  const rec2 = u2.creates[0].record as unknown as Comment;
+
+  const unrelated: Comment = {
+    id: "c-other", name: "Other", body: "Other item", targetType: CommentTarget.Raid, targetId: "r-other", projectId: "p-1", createdOn: "2026-12-12T00:00:00.000Z"
+  };
+  const nonRaid: Comment = {
+    id: "c-gate", name: "Gate", body: "Gate note", targetType: CommentTarget.Gate, targetId: "r-tent", projectId: "p-1", createdOn: "2026-12-12T00:00:00.000Z"
+  };
+
+  const list = raidUpdates([rec1, unrelated, rec2, nonRaid], "r-tent");
+  assert.deepEqual(list.map((c) => c.id), ["c-2", "c-1"], "scoped to RAID item and sorted newest first");
+
+  const delOne = removeRaidUpdate(rec1);
+  assert.deepEqual(delOne.removes, [{ collection: "comments", id: "c-1" }]);
+
+  const delRaid = removeRaid(item, [rec1, unrelated, rec2, nonRaid]);
+  assert.deepEqual(delRaid.removes, [
+    { collection: "comments", id: "c-1" },
+    { collection: "comments", id: "c-2" },
+    { collection: "raidItems", id: "r-tent" }
+  ], "deleting a RAID item cascades its logged updates without touching other items");
+});
+
 

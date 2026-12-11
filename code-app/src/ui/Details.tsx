@@ -2,15 +2,18 @@
  *  - Unified Stage (Phase + closing Gate via GatePanel)
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
-import { Button } from "@fluentui/react-components";
+import { Button, Textarea } from "@fluentui/react-components";
 import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
   PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
-import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
-import { isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions, removeRaid, saveRaid } from "../domain/project.ts";
+import { daysBetween, fmtDay, fmtRange, isISODay, relDays, todayISO } from "../domain/dates.ts";
+import {
+  addRaidUpdate, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
+  raidUpdates, removeRaid, removeRaidUpdate, saveRaid
+} from "../domain/project.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
 import { gateName, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -201,10 +204,28 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
 
 /* ------------------------------------------------------------------ raid */
 
+function fmtUpdateDate(createdOn: string | undefined, today: ISODay): string {
+  if (!createdOn) return fmtDay(today, true);
+  let day: ISODay | undefined;
+  const parsed = isISODay(createdOn) ? undefined : new Date(createdOn);
+  if (isISODay(createdOn)) {
+    day = createdOn;
+  } else if (parsed && !Number.isNaN(parsed.getTime())) {
+    day = todayISO(parsed);
+  } else {
+    const prefix = String(createdOn).slice(0, 10);
+    if (isISODay(prefix)) day = prefix;
+  }
+  if (!day) return fmtDay(today, true);
+  return fmtDay(day, day.slice(0, 4) === today.slice(0, 4));
+}
+
 function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [updateDraft, setUpdateDraft] = useState("");
+  const [confirmDeleteUpdateId, setConfirmDeleteUpdateId] = useState<string>();
   const r = data.raidItems.find((x) => x.id === selection.id);
   if (!r) return <p className="gp-muted">Log item not found.</p>;
 
@@ -270,6 +291,21 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
     ctx.apply("Log item reopened", out, "member");
   };
 
+  const updates = raidUpdates(data.comments, r.id);
+
+  const logUpdate = () => {
+    const out = addRaidUpdate(
+      r,
+      updateDraft,
+      { name: ctx.user ?? ctx.me.name, id: ctx.me.id },
+      () => tempId("upd")
+    );
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply("Update logged", out, "member", {
+      onDone: (ok) => { if (ok) setUpdateDraft(""); }
+    });
+  };
+
   return (
     <div className={"gp-details" + (canWork || isAdmin ? " has-foot" : "")}>
       <div className={"gp-stage-strip " + band}>
@@ -310,6 +346,84 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
         )}
       </section>
 
+      <section className="gp-sec gp-sec-rule">
+        <h3>
+          Updates
+          {updates.length > 0 && <span className="gp-update-count">{updates.length}</span>}
+        </h3>
+        {canWork && (
+          <div className="gp-update-compose">
+            <Textarea
+              size="small"
+              resize="vertical"
+              rows={2}
+              placeholder="Add an update…"
+              aria-label="Add an update"
+              value={updateDraft}
+              onChange={(_, d) => setUpdateDraft(d.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && updateDraft.trim()) {
+                  e.preventDefault();
+                  logUpdate();
+                }
+              }}
+            />
+            <div className="gp-update-compose-foot">
+              <span className="gp-muted">Ctrl+Enter to log</span>
+              <Button size="small" appearance="secondary" disabled={!updateDraft.trim()} onClick={logUpdate}>
+                Log update
+              </Button>
+            </div>
+          </div>
+        )}
+        {updates.length > 0 ? (
+          <ul className="gp-update-list">
+            {updates.map((u) => {
+              const confirming = confirmDeleteUpdateId === u.id;
+              return (
+                <li key={u.id} className="gp-update-row">
+                  <div className="gp-update-head">
+                    <span className="gp-update-meta">
+                      {fmtUpdateDate(u.createdOn, today)}
+                      {u.author ? ` · ${u.author}` : ""}
+                    </span>
+                    {isAdmin && (confirming ? (
+                      <span className="gp-update-confirm">
+                        <Button
+                          size="small"
+                          appearance="subtle"
+                          onClick={() => {
+                            setConfirmDeleteUpdateId(undefined);
+                            ctx.apply("Update deleted", removeRaidUpdate(u), "admin", { final: true });
+                          }}
+                        >
+                          Delete
+                        </Button>
+                        <Button size="small" appearance="subtle" onClick={() => setConfirmDeleteUpdateId(undefined)}>
+                          Cancel
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button
+                        size="small"
+                        appearance="subtle"
+                        className="gp-update-del"
+                        icon={<Delete16Regular />}
+                        aria-label="Delete update"
+                        onClick={() => setConfirmDeleteUpdateId(u.id)}
+                      />
+                    ))}
+                  </div>
+                  <p className="gp-update-body">{u.body}</p>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="gp-muted">No updates yet.</p>
+        )}
+      </section>
+
       {(canWork || isAdmin) && (
         <div className="gp-panel-foot">
           {canWork && (open ? (
@@ -333,7 +447,7 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => {
             setConfirmDelete(false);
-            ctx.apply("Log item deleted", removeRaid(r), "admin", {
+            ctx.apply("Log item deleted", removeRaid(r, data.comments), "admin", {
               onDone: (ok) => { if (ok) ctx.closeInspector(); }
             });
           }}
