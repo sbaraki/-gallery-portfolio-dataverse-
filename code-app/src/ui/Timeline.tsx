@@ -1,8 +1,8 @@
 /** The roadmap grid: a sticky outline on the left, the time chart on the right, one row per item. */
-import { Tooltip } from "@fluentui/react-components";
+import { Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip } from "@fluentui/react-components";
 import { ArrowRight12Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { CriterionStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { CriterionStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RECORD_STATUS_LABEL, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, buildNonWorkingSet, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep, type NonWorkingDays } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
@@ -37,6 +37,38 @@ export interface TimelineEdit {
   previewGate?(pl: PhasePlan, p: Programme, date: ISODay): DragPreview;
   milestone(pl: PhasePlan, m: Milestone, date: ISODay): void;
   run(p: Programme, opening: ISODay, closing?: ISODay): void;
+  projectStatus?(p: Programme, status: number): void;
+  phaseStatus?(pl: PhasePlan, status: number): void;
+}
+
+const STATUS_CHOICES = [
+  RecordStatus.NotStarted,
+  RecordStatus.InProgress,
+  RecordStatus.AtRisk,
+  RecordStatus.Complete,
+  RecordStatus.Unconfirmed
+] as const;
+
+function StatusMenu({ status, label, tone, onPick }: {
+  status: number | undefined; label: string; tone: string; onPick(next: number): void;
+}) {
+  const cur = String(status ?? RecordStatus.NotStarted);
+  return (
+    <Menu checkedValues={{ status: [cur] }} onCheckedValueChange={(_, d) => { const v = Number(d.checkedItems[0]); if (Number.isFinite(v)) onPick(v); }}>
+      <MenuTrigger disableButtonEnhancement>
+        <button type="button" className="gp-tlt-cellbtn gp-tlt-statusbtn is-editable" aria-label={`Change status (${label})`}>
+          <span className={"gp-pill is-" + tone}>{label}</span>
+        </button>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          {STATUS_CHOICES.map((s) => (
+            <MenuItemRadio key={s} name="status" value={String(s)}>{RECORD_STATUS_LABEL[s]}</MenuItemRadio>
+          ))}
+        </MenuList>
+      </MenuPopover>
+    </Menu>
+  );
 }
 
 /* ------------------------------------------------------------- dragging */
@@ -707,13 +739,17 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </div>
             {showStatus && (
               <div className="gp-tlt-c gp-tlt-gate">
-                <button
-                  type="button"
-                  className="gp-tlt-cellbtn gp-tlt-statusbtn"
-                  onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
-                >
-                  <span className={"gp-pill is-" + st.tone}>{st.label}</span>
-                </button>
+                {api?.edit?.phaseStatus ? (
+                  <StatusMenu status={pl.phase.status} label={st.label} tone={st.tone} onPick={(next) => api.edit!.phaseStatus!(pl, next)} />
+                ) : (
+                  <button
+                    type="button"
+                    className="gp-tlt-cellbtn gp-tlt-statusbtn"
+                    onClick={(e) => onSelect({ type: "phase", id: pl.phase.id }, e.currentTarget)}
+                  >
+                    <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -893,13 +929,17 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
             </div>
             {showStatus && (
               <div className="gp-tlt-c gp-tlt-gate">
-                <button
-                  type="button"
-                  className="gp-tlt-cellbtn gp-tlt-statusbtn"
-                  onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
-                >
-                  <span className={"gp-pill is-" + st.tone}>{st.label}</span>
-                </button>
+                {api?.edit?.projectStatus ? (
+                  <StatusMenu status={pr.status} label={st.label} tone={st.tone} onPick={(next) => api.edit!.projectStatus!(p, next)} />
+                ) : (
+                  <button
+                    type="button"
+                    className="gp-tlt-cellbtn gp-tlt-statusbtn"
+                    onClick={(e) => onSelect({ type: "project", id: pr.id, tab: "plan" }, e.currentTarget)}
+                  >
+                    <span className={"gp-pill is-" + st.tone}>{st.label}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

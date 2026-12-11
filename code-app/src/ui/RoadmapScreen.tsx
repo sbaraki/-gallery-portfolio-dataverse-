@@ -7,9 +7,10 @@ import {
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
+import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { addDays, buildNonWorkingSet, fmtDay, fmtRange } from "../domain/dates.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
-import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, type Outcome, type Programme } from "../domain/stageGate.ts";
+import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { updateCriterionDetails } from "../domain/setup.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
@@ -123,6 +124,18 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           ok: true, creates: [], summary: [],
           patches: [{ collection: "projects", id: pr.id, set: { opening, closing }, prev: { opening: pr.opening, closing: pr.closing } }]
         });
+      },
+      projectStatus: (p, status) => {
+        const pr = p.project;
+        if (pr.status === status) return;
+        run(`${pr.name} marked ${RECORD_STATUS_LABEL[status] ?? "updated"}`, {
+          ok: true, creates: [], summary: [],
+          patches: [{ collection: "projects", id: pr.id, set: { status }, prev: { status: pr.status } }]
+        });
+      },
+      phaseStatus: (pl, status) => {
+        if (pl.phase.status === status) return;
+        run(`${pl.phase.name} marked ${RECORD_STATUS_LABEL[status] ?? "updated"}`, setPhaseStatus(pl, status));
       }
     };
   }, [canEdit, editingDates]);

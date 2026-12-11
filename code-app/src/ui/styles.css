@@ -604,13 +604,14 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 /* The viewer's empty work list: an orientation (their projects, what shows up here), not a dead end. */
 
 /* pills */
-/* Calm, borderless status tags: low-saturation tinted fills with crisp ink; 600 weight reserved for risk/blocked states. */
-.gp-pill { display: inline-flex; align-items: center; height: 20px; box-sizing: border-box; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 600; white-space: nowrap; flex: none; }
-.gp-pill.is-ok { background: var(--gp-ok-bg); color: var(--gp-ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-ok) 22%, transparent); }
-.gp-pill.is-warn { background: var(--gp-warn-bg); color: var(--gp-warn-strong); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-warn-strong) 24%, transparent); }
+/* Status tags stay monochrome/neutral so they never compete with master phase hues (grey, blue, green, orange);
+   crimson (--gp-bad) is reserved strictly for risk/blocked states. */
+.gp-pill { display: inline-flex; align-items: center; height: 20px; box-sizing: border-box; padding: 0 7px; border-radius: 5px; font-size: 11.5px; font-weight: 500; white-space: nowrap; flex: none; }
+.gp-pill.is-ok { background: var(--gp-surface); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line); }
+.gp-pill.is-warn { background: #fdf8eb; color: #6b4e16; box-shadow: inset 0 0 0 1px #e5d4a6; }
 .gp-pill.is-bad { background: var(--gp-bad-bg); color: var(--gp-bad); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-bad) 26%, transparent); }
-.gp-pill.is-neutral { background: var(--gp-subtle); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line-soft); }
-.gp-pill.is-info { background: var(--gp-brand-soft); color: var(--gp-brand); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gp-brand) 22%, transparent); }
+.gp-pill.is-neutral { background: transparent; color: var(--gp-muted); box-shadow: none; padding-inline: 2px; }
+.gp-pill.is-info { background: var(--gp-subtle); color: var(--gp-text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--gp-line-soft); }
 .gp-pill.is-perm { background: var(--gp-subtle); color: var(--gp-text2); box-shadow: inset 0 0 0 1px var(--gp-line-soft); }
 .gp-tlt-gate .gp-pill.is-neutral { background: transparent; color: var(--gp-muted); padding-inline: 2px; }
 
