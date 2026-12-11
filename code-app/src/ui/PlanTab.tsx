@@ -184,7 +184,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
     if (datesChanged) {
       if (!d.start || !d.end) return { ok: false, reason: "Enter both start and end dates." };
       if (gateChanged && !d.gateDue) return { ok: false, reason: "Pick a gate date." };
-      outs.push(reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones, gateChanged ? d.gateDue as ISODay : undefined, { nonWorking }));
+      outs.push(reschedulePhase(projectPhases, ix.gateByPhase, ph.id, d.start as ISODay, d.end as ISODay, ix.milestones, gateChanged ? d.gateDue as ISODay : undefined, { allowOverlap: r.fastTracked, nonWorking }));
     } else if (gateChanged) {
       if (!d.gateDue) return { ok: false, reason: "Pick a gate date." };
       outs.push(setGateDate(projectPhases, ix.gateByPhase, r.gate!.id, d.gateDue as ISODay, ix.milestones, nonWorking));
