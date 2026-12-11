@@ -1211,6 +1211,20 @@
       "settingsFile": "alm/settings/prod.json",
       "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.85.0 True",
       "notes": ""
+    },
+    {
+      "date": "2026-12-11",
+      "solution": "dataversepmo",
+      "version": "1.0.86.0",
+      "managed": true,
+      "kind": "upgrade",
+      "commit": "90475d1",
+      "package": "alm/out/dataversepmo_1_0_86_0_managed.zip",
+      "sha256": "a51bea23585919100438c4f05417ca079aa3a060295f36272fdeafd71f0fbc5d",
+      "exportedFrom": "https://ts-htg-project-dev.crm3.dynamics.com",
+      "settingsFile": "alm/settings/prod.json",
+      "readback": "pac solution list: dataversepmo dataverse-pmo 1.0.86.0 True",
+      "notes": ""
     }
   ]
 }
