@@ -74,8 +74,9 @@ test("assignmentNotices: one email per person, with what they were assigned and 
   assert.match(m.html, /Due Dec 1, 2026 \(in 6 days\)/);
   assert.match(m.html, /Crates/);
   assert.match(m.html, /Design · Mammoths/, "a milestone's context is its phase");
-  assert.match(m.html, /href="https:\/\/apps\.example\?work=1#\/\?work=1"/, "several items: the button opens My Work on the roadmap");
-  assert.match(m.html, /Open My hub \(2 items\)/);
+  assert.match(m.html, /href="https:\/\/apps\.example\?work=1#\/\?work=1"/, "the button opens My hub on the roadmap");
+  assert.match(m.html, />Open<\/a>/);
+  assert.ok(!m.html.includes("Reply to this email"), "omits reply hint line");
   assert.ok(!m.html.includes("Assignment notice"), "header omits assignment notice copy");
   assert.ok(!m.html.includes("Classification:"), "footer is omitted");
 });
@@ -102,9 +103,10 @@ test("assignmentNotices: the button opens the item when there is one, and is lef
   assert.match(one.emails[0].html, /Due<\/td>.*Nov 28, 2026.*in 3 days · Gate due Dec 1, 2026/s, "uses item due date and notes gate due date when different");
   assert.match(one.emails[0].html, /Confirm final weave and fire-rating certificate\./);
   assert.match(one.emails[0].html, /Fabric_Specs\.pdf/);
-  assert.match(one.emails[0].html, /href="https:\/\/apps\.example\?work=1&amp;gate=g#\/\?work=1&amp;gate=g"/, "one item: the button opens it in My Work, by query and by hash");
-  assert.match(one.emails[0].html, /Open gate checklist</);
-  assert.match(one.emails[0].html, /View all in My hub</);
+  assert.match(one.emails[0].html, /href="https:\/\/apps\.example\?work=1#\/\?work=1"/, "one item: the single CTA button opens My hub on the roadmap");
+  assert.match(one.emails[0].html, />Open<\/a>/);
+  assert.ok(!one.emails[0].html.includes("View all in My hub"), "omits secondary View all link");
+  assert.ok(!one.emails[0].html.includes("Reply to this email"), "omits reply hint line");
 
   const bare = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }));
   assert.ok(!bare.emails[0].html.includes("href="), "no app address set: no button, no link");

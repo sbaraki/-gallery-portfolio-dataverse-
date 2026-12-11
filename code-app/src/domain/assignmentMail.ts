@@ -211,11 +211,6 @@ const docLabel = (url: string) => {
   try { return decodeURIComponent(last); } catch { return last; }
 };
 
-const ctaLabel = (w: AssignedWork) =>
-  w.kind === "requirement" ? "Open gate checklist"
-  : w.kind === "milestone" ? "Open phase"
-  : "Open log item";
-
 /** Fluent's primary button as email HTML: blue fill, white text, 4px radius. Outlook draws it square; that
  *  reads as the same button. */
 const button = (url: string, label: string) =>
@@ -312,15 +307,8 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
   const intro = `<p style="margin:20px 0 0">Hi ${first},</p><p style="margin:10px 0 0">${introLine}</p>`;
 
   const action = appUrl
-    ? (one
-      ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 0;border-collapse:collapse"><tr>`
-        + `<td>${button(openLink(appUrl, work[0].open), ctaLabel(work[0]))}</td>`
-        + `<td style="padding-left:14px;font-size:9.5pt"><a href="${esc(openLink(appUrl, ASSIGNMENTS_HASH))}" style="color:${BLUE};text-decoration:none;font-weight:500">View all in My hub</a></td>`
-        + `</tr></table>`
-      : `<p style="margin:20px 0 0">${button(openLink(appUrl, ASSIGNMENTS_HASH), `Open My hub (${work.length} items)`)}</p>`)
+    ? `<p style="margin:20px 0 0">${button(openLink(appUrl, ASSIGNMENTS_HASH), "Open")}</p>`
     : `<p style="margin:16px 0 0">Open ${APP} to see ${one ? "it" : "them"} in My hub on the roadmap.</p>`;
-
-  const hint = `<p style="margin:20px 0 0;font-size:9pt;color:${GREY}">Reply to this email with questions, or open ${one ? "the item" : "any item above"} in ${APP} to update its status.</p>`;
 
   return `<div style="${BODY};line-height:1.45;max-width:600px;margin:0 auto">`
     + `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(preheaderText)}</div>`
@@ -332,6 +320,5 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     + intro
     + (one ? singleCard(work[0]) : multiTable())
     + action
-    + hint
     + `</div>`;
 }
