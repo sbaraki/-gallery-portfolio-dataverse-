@@ -200,7 +200,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-modal.is-small { --gp-modal-w: 640px; }
 .gp-modal.is-medium { --gp-modal-w: 800px; }
 .gp-modal.is-large { --gp-modal-w: 1040px; }
-.gp-modal.is-full { --gp-modal-w: 1240px; height: calc(100dvh - 48px); }
+.gp-modal.is-full { --gp-modal-w: 1380px; width: min(var(--gp-modal-w), calc(100vw - 32px)); height: calc(100dvh - 32px); max-height: calc(100dvh - 32px); }
 .gp-modal-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 18px 20px 14px var(--gp-modal-x); border-bottom: 1px solid var(--gp-line); background: var(--gp-surface); }
 
 .gp-modal-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }

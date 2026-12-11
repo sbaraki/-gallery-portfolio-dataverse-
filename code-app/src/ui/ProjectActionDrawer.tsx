@@ -207,7 +207,7 @@ export function ProjectSummaryRail({
         {shownRaids.length === 0 && shownPending.length === 0 ? (
           <p className="gp-ad-empty">No open items.</p>
         ) : (() => {
-          const MAX_OPEN = 8;
+          const MAX_OPEN = 4;
           const raidCap = shownRaids.slice(0, MAX_OPEN);
           const spendCap = shownPending.slice(0, Math.max(0, MAX_OPEN - raidCap.length));
           const hiddenRaids = shownRaids.length - raidCap.length;
@@ -218,21 +218,20 @@ export function ProjectSummaryRail({
                 {raidCap.map((item) => {
                   const alert = isRaidAlert(item, today);
                   const overdue = !!item.due && item.due < today;
-                  const high = item.priority === Priority.High;
+                  const typeLabel = RAID_TYPE_LABEL[item.type ?? RaidType.Action];
                   return (
-                    <li key={item.id} className={"gp-ad-itemrow" + (alert ? " is-alert" : "")}>
+                    <li key={item.id} className="gp-ad-itemrow">
                       <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "raid", id: item.id })}>
                         <span className="gp-ad-checktitle">{item.name}</span>
                         <span className="gp-ad-checkmeta">
+                          <span>{typeLabel}</span>
+                          {item.priority === Priority.High && <span className="gp-cell-bad">· High</span>}
                           {item.due && (
-                            <span className={overdue ? "gp-req-due is-late" : undefined}>
-                              {fmtDay(item.due, true)}{overdue && " · late"}
+                            <span className={overdue || alert ? "gp-req-due is-late" : undefined}>
+                              · {fmtDay(item.due, true)}{overdue && " late"}
                             </span>
                           )}
-                          {high && <span className="gp-req-cat is-bad">High</span>}
-                          {item.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
-                          <span className="gp-req-cat">{RAID_TYPE_LABEL[item.type ?? RaidType.Action]}</span>
-                          {item.assignee && <span>{item.assignee}</span>}
+                          {item.waitingOnExternal && <span>· External</span>}
                         </span>
                       </button>
                     </li>
@@ -241,7 +240,6 @@ export function ProjectSummaryRail({
                 {spendCap.map((exp) => {
                   const st = stageOf(exp);
                   const cat = BUDGET_LINE_LABEL[exp.budgetLine ?? -1];
-                  const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "";
                   return (
                     <li key={exp.id} className="gp-ad-itemrow gp-ad-spendrow">
                       <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "request", id: exp.id })}>
@@ -250,9 +248,10 @@ export function ProjectSummaryRail({
                           <span className="gp-ad-itemamt">{money(exp.amount ?? 0)}</span>
                         </span>
                         <span className="gp-ad-checkmeta">
-                          <span className={"gp-req-cat " + stageTone}>{STAGE_LABEL[st]}</span>
-                          {cat && <span className="gp-req-cat">{cat}</span>}
-                          {exp.assignee && <span>{exp.assignee}</span>}
+                          <span className={st === "returned" ? "gp-cell-bad" : st === "witheo" ? "gp-cell-warn" : undefined}>
+                            {STAGE_LABEL[st]}
+                          </span>
+                          {cat && <span>· {cat}</span>}
                         </span>
                       </button>
                     </li>
