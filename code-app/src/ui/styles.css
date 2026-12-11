@@ -3000,9 +3000,14 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-ad-itemrow:last-child { border-bottom: 0; }
-.gp-ad-itemrow.is-alert, .gp-log-row.is-alert {
+.gp-ad-itemrow.is-alert {
   background: var(--gp-bad-bg);
+  margin-inline: -8px;
   padding-inline: 8px;
+  border-radius: 6px;
+}
+.gp-log-row.is-alert {
+  background: var(--gp-bad-bg);
   border-radius: 6px;
 }
 .gp-ad-itemcheck.fui-Checkbox { flex: none; margin: -5px 0 -5px -8px; }

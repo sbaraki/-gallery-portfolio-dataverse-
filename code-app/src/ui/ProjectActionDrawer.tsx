@@ -70,7 +70,10 @@ export function ProjectSummaryRail({
   };
 
   const b = view.budget;
+  const showBudgetCard = activeTab !== "spending";
   const shownPending = activeTab === "spending" ? [] : pendingRequests;
+  const shownRaids = activeTab === "raid" ? [] : openRaids;
+  const showOpenItemsCard = activeTab !== "raid" || shownPending.length > 0;
 
   return (
     <div className="gp-pm-rail">
@@ -159,8 +162,9 @@ export function ProjectSummaryRail({
         )}
       </section>
 
-      {/* 2. Budget Pulse */}
-      <section className="gp-pm-card" aria-label="Budget summary">
+      {/* 2. Budget Pulse (hidden on Spending tab where the full Budget summary is at the top) */}
+      {showBudgetCard && (
+        <section className="gp-pm-card" aria-label="Budget summary">
         <div className="gp-ad-sechead">
           <h3 className="gp-ad-h3">Budget</h3>
           <span className="gp-pm-tnum gp-muted">
@@ -190,21 +194,23 @@ export function ProjectSummaryRail({
           )}
         </div>
       </section>
+      )}
 
-      {/* 3. Open Items (RAID + Pending Spending when not on Spending tab) */}
+      {/* 3. Open Items (cross-tab context: omits items already listed on the active tab) */}
+      {showOpenItemsCard && (
       <section className="gp-pm-card" aria-label="Open items">
         <div className="gp-ad-sechead">
           <h3 className="gp-ad-h3">Open items</h3>
-          <span className="gp-muted gp-pm-tnum">{openRaids.length + shownPending.length}</span>
+          <span className="gp-muted gp-pm-tnum">{shownRaids.length + shownPending.length}</span>
         </div>
 
-        {openRaids.length === 0 && shownPending.length === 0 ? (
+        {shownRaids.length === 0 && shownPending.length === 0 ? (
           <p className="gp-ad-empty">No open items.</p>
         ) : (() => {
           const MAX_OPEN = 8;
-          const raidCap = openRaids.slice(0, MAX_OPEN);
+          const raidCap = shownRaids.slice(0, MAX_OPEN);
           const spendCap = shownPending.slice(0, Math.max(0, MAX_OPEN - raidCap.length));
-          const hiddenRaids = openRaids.length - raidCap.length;
+          const hiddenRaids = shownRaids.length - raidCap.length;
           const hiddenSpend = shownPending.length - spendCap.length;
           return (
             <>
@@ -271,6 +277,7 @@ export function ProjectSummaryRail({
           );
         })()}
       </section>
+      )}
 
       {/* 4. Team Roster */}
       <section className="gp-pm-card" aria-label="Team">

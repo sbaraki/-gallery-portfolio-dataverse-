@@ -283,7 +283,7 @@ export function SpendingTab({
     <div className="gp-sb-spend">
       <div className="gp-tab-head">
         <h3 className="gp-tab-head-title">
-          Spending{counts.all > 0 && <span className="gp-tab-head-count">{counts.all}</span>}
+          Requests{counts.all > 0 && <span className="gp-tab-head-count">{counts.all}</span>}
         </h3>
         <div className="gp-tab-head-acts">
           <Menu positioning="below-end">
