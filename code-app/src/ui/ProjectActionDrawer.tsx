@@ -12,7 +12,7 @@ import { fmtDay } from "../domain/dates.ts";
 import type { ProjectView } from "../domain/project.ts";
 import { markRequirement, parseLabel, statusOf } from "../domain/requirements.ts";
 import { gateName, gateTiming, sortCriteria, type Programme } from "../domain/stageGate.ts";
-import { BudgetMeter, MeterKey, money } from "./bits.tsx";
+import { BudgetMeter, MeterKey, money, Person, UserAvatar } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { myName } from "./Requirements.tsx";
@@ -113,7 +113,7 @@ export function ProjectSummaryRail({
                                 )}
                                 {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
                                 {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
-                                {r.assignee && <span>{r.assignee}</span>}
+                                {r.assignee && <Person name={r.assignee} users={ctx.users} size={16} />}
                               </span>
                             )}
                           </span>
@@ -186,6 +186,7 @@ export function ProjectSummaryRail({
           <div className="gp-pm-team-chips">
             {team.map((m) => (
               <span key={m.id} className="gp-pm-member-chip">
+                <UserAvatar name={m.name} users={ctx.users} size={20} />
                 <span className="gp-pm-member-name">{m.name}</span>
                 {m.role && <span className="gp-pm-member-role">{m.role}</span>}
               </span>

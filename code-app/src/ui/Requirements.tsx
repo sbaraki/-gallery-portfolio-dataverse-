@@ -514,7 +514,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                   </MenuPopover>
                 </Menu>
               )}
-              <AssignMenu value={r.assignee} team={team} canAssign={editable} what={r.name}
+              <AssignMenu value={r.assignee} team={team} users={ctx.users} canAssign={editable} what={r.name}
                 onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
               <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
                 onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />

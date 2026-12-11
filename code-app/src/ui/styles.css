@@ -80,6 +80,9 @@ body { background: var(--gp-page, #fafafa); }
 .gp-muted { color: var(--gp-muted); }
 .gp-small { font-size: 12px; }
 .gp-spacer { flex: 1; }
+.gp-person { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.gp-person-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-avatar { flex: none; }
 
 /* ---------------------------------------------------------------- header */
 /* Dark studio charcoal top bar: anchors the viewport with a quiet Pantone 1795 mark and crisp white utilities. */

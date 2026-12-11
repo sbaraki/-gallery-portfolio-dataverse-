@@ -1,15 +1,43 @@
 /** Small shared pieces. */
-import { Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch, Tooltip } from "@fluentui/react-components";
+import { Avatar, Button, Input, MessageBar, MessageBarActions, MessageBarBody, Switch, Tooltip } from "@fluentui/react-components";
 import { Checkmark16Regular, ChevronRight16Regular, Dismiss12Regular, Dismiss16Regular, Link16Regular, Search16Regular } from "@fluentui/react-icons";
 import type { MouseEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { findUser, useUserPhoto } from "../data/userPhotos.ts";
 import { isNonWorkingKeyDate } from "../domain/choices.ts";
 import { SETTING, settingOf } from "../domain/emailApproval.ts";
 import { gateName, type GateAssessment } from "../domain/stageGate.ts";
 import type { ProjectView } from "../domain/project.ts";
+import type { User } from "../domain/types.ts";
 import { formatSaveError, saveText, type Ctx } from "./ctx.ts";
 import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 import { itemLink, resolveAppBase, type Open } from "./route.ts";
+
+/** Circular M365/Teams-style user avatar (photo when available, deterministic coloured initials otherwise). */
+export function UserAvatar({ name, users, size = 20 }: { name: string; users?: readonly User[]; size?: 16 | 20 | 24 }) {
+  const user = findUser(users, name);
+  const photo = useUserPhoto(user?.email ?? user?.objectId);
+  return (
+    <Avatar
+      name={user?.name ?? name}
+      image={photo ? { src: photo } : undefined}
+      size={size}
+      color="colorful"
+      aria-hidden="true"
+      className="gp-avatar"
+    />
+  );
+}
+
+/** Person name paired with their circular M365 avatar. */
+export function Person({ name, users, size = 16, className }: { name: string; users?: readonly User[]; size?: 16 | 20 | 24; className?: string }) {
+  return (
+    <span className={"gp-person" + (className ? ` ${className}` : "")}>
+      <UserAvatar name={name} users={users} size={size} />
+      <span className="gp-person-name">{name}</span>
+    </span>
+  );
+}
 
 /** The colour class a key date wears in Settings and on the timeline. */
 export const keyDateClass = (type: number | undefined): string =>

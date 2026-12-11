@@ -15,9 +15,9 @@ import {
 } from "../domain/setup.ts";
 import { indexPortfolio, isGateOpen, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import { tempId } from "../data/store.ts";
-import type { Gate, ISODay, Project } from "../domain/types.ts";
+import type { Gate, ISODay, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
-import { ItemLink } from "./bits.tsx";
+import { ItemLink, Person } from "./bits.tsx";
 import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, combine, ConfirmDialog, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
@@ -35,21 +35,25 @@ export const runner = (ctx: Ctx): Run => (label, out, need = "admin") => {
 
 /** Who is responsible: a quiet button showing the person (or "Assign"); the menu lists the project's team.
  *  Someone who has left the team still shows on what they held, and can be replaced or cleared. */
-export function AssignMenu({ value, team, canAssign, what, onAssign }: {
-  value?: string; team: string[]; canAssign: boolean; what: string; onAssign(name: string | undefined): void;
+export function AssignMenu({ value, team, users, canAssign, what, onAssign }: {
+  value?: string; team: string[]; users?: readonly User[]; canAssign: boolean; what: string; onAssign(name: string | undefined): void;
 }) {
-  if (!canAssign) return value ? <span className="gp-assign is-ro">{value}</span> : null;
+  if (!canAssign) return value ? <span className="gp-assign is-ro"><Person name={value} users={users} size={16} /></span> : null;
   const names = value && !team.includes(value) ? [...team, value] : team;
   return (
     <Menu checkedValues={{ who: [value ?? ""] }} onCheckedValueChange={(_, d) => onAssign(d.checkedItems[0] || undefined)}>
       <MenuTrigger disableButtonEnhancement>
         <Button size="small" appearance="subtle" className={"gp-assign" + (value ? "" : " is-empty")}
-          aria-label={value ? `${what}: assigned to ${value}. Change` : `Assign ${what}`}>{value ?? "Assign"}</Button>
+          aria-label={value ? `${what}: assigned to ${value}. Change` : `Assign ${what}`}>
+          {value ? <Person name={value} users={users} size={16} /> : "Assign"}
+        </Button>
       </MenuTrigger>
       <MenuPopover><MenuList>
         {!team.length && <MenuItem disabled>No one on this project's team yet</MenuItem>}
         {names.map((n) => (
-          <MenuItemRadio key={n} name="who" value={n} disabled={!team.includes(n)}>{team.includes(n) ? n : `${n} (not on the team)`}</MenuItemRadio>
+          <MenuItemRadio key={n} name="who" value={n} disabled={!team.includes(n)}>
+            {team.includes(n) ? <Person name={n} users={users} size={16} /> : `${n} (not on the team)`}
+          </MenuItemRadio>
         ))}
         {value && <MenuDivider />}
         {value && <MenuItemRadio name="who" value="">Unassigned</MenuItemRadio>}

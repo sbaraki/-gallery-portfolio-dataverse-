@@ -21,10 +21,9 @@ import {
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gate, Project } from "../domain/types.ts";
-import { FindBox, ItemLink, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
+import { FindBox, ItemLink, money, Person, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { money } from "./bits.tsx";
 import { GATE_STATE_LABEL } from "./GateMark.tsx";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
@@ -326,7 +325,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
                     <span className="gp-req-cat">{typeName}</span>
                     {!open && <span className="gp-req-cat">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
-                    {r.assignee ? <span className="gp-muted">{r.assignee}</span> : <span className="gp-muted">Unassigned</span>}
+                    {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">Unassigned</span>}
                   </div>
                 </div>
                 <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "raid", id: r.id }} label={r.name} />
@@ -420,7 +419,7 @@ export function TeamTab({ ctx, project }: { ctx: Ctx; project: Project }) {
         <ul className="gp-sb-list gp-team-list" aria-label="Project team">
           {members.map((m) => (
             <li key={m.id} className="gp-team-row">
-              <span className="gp-team-name">{m.name}</span>
+              <span className="gp-team-name"><Person name={m.name} users={ctx.users} size={24} /></span>
               {admin ? (
                 <div className="gp-team-controls">
                   <Dropdown

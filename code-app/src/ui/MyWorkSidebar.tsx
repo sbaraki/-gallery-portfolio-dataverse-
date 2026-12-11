@@ -30,7 +30,7 @@ import { markRequirement, statusOf } from "../domain/requirements.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, ISODay, PersonalTask, Project, RaidItem } from "../domain/types.ts";
 import { isPm } from "./approval.ts";
-import { ItemLink, money, UndoLink } from "./bits.tsx";
+import { ItemLink, money, Person, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { detailsTitle } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm } from "./forms.tsx";
@@ -353,7 +353,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                       <div className="gp-ad-checkmeta">
                         {pr?.name && <span>{pr.name}</span>}
                         {cat && <span>{cat}</span>}
-                        {e.assignee && <span>{e.assignee}</span>}
+                        {e.assignee && <Person name={e.assignee} users={ctx.users} size={16} />}
                       </div>
                     </button>
                     <div className="gp-mywork-qacts">
@@ -440,7 +440,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
                       {r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
                       <span>{RAID_TYPE_LABEL[r.type ?? 100000000]}</span>
                       {pr?.name && <span>{pr.name}</span>}
-                      {r.assignee && <span>{r.assignee}</span>}
+                      {r.assignee && <Person name={r.assignee} users={ctx.users} size={16} />}
                     </div>
                   </button>
                   <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "raid", id: r.id }} label={r.name} />
