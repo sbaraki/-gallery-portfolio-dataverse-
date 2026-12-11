@@ -31,7 +31,16 @@ test("newlyAssigned: a created record with an assignee, and a reassignment, are 
   const d = data();
   const created = newlyAssigned(d, change({ creates: [{ collection: "milestones", record: { id: "m2", name: "Cases built", phaseId: "ph", date: "2026-12-15", assignee: "Ana Ruiz" } }] }));
   assert.equal(created.length, 1);
-  assert.deepEqual(created[0].work, { kind: "milestone", name: "Cases built", project: "Mammoths", partOf: "Design", due: "2026-12-15", open: "#/?work=1&phase=ph" }, "each item opens its record in My Work on the roadmap");
+  assert.deepEqual(created[0].work, {
+    kind: "milestone",
+    name: "Cases built",
+    project: "Mammoths",
+    gallery: undefined,
+    opening: undefined,
+    partOf: "Design",
+    due: "2026-12-15",
+    open: "#/?work=1&phase=ph"
+  }, "each item opens its record in My Work on the roadmap");
 
   const moved = newlyAssigned(d, change({ patches: [{ collection: "raidItems", id: "x", set: { assignee: "Ana Ruiz" }, prev: { assignee: "Ben Ode" } }] }));
   assert.equal(moved.length, 1, "a reassignment tells the new owner");
@@ -51,27 +60,49 @@ test("assignmentNotices: one email per person, with what they were assigned and 
     { collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "ana ruiz" } },
     { collection: "milestones", record: { id: "m2", name: "Crates", phaseId: "ph", date: "2026-12-10", assignee: "Ana Ruiz" } }
   ] });
-  const { emails, noEmail } = notice(c, { appUrl: "https://apps.example/" });
+  const { emails, noEmail } = notice(c, { appUrl: "https://apps.example/", assignedBy: "Spencer Baraki" });
   assert.deepEqual(noEmail, []);
   assert.equal(emails.length, 1, "both items, one email — the name matches whatever case it was typed in");
   const m = emails[0];
   assert.equal(m.name, "Ana Ruiz", "the directory's spelling, for the greeting");
   assert.equal(m.to, "ana.ruiz@gov.ab.ca");
-  assert.equal(m.subject, "Assigned to you: 2 items");
+  assert.equal(m.subject, "Assigned to you: 2 items (Mammoths)");
   assert.match(m.html, /Hi Ana,/, "greets the person by first name");
-  assert.match(m.html, /You have 2 new assignments\./);
+  assert.match(m.html, /Spencer Baraki assigned you <strong>2 items<\/strong> on Mammoths\./);
   assert.match(m.html, /Fabric samples/);
-  assert.match(m.html, /Design gate, Work, Mammoths/, "the meta line reads gate, type (simplified to Work for requirements), project");
+  assert.match(m.html, /Design gate · Mammoths/, "the meta line reads gate and project");
   assert.match(m.html, /Due Dec 1, 2026 \(in 6 days\)/);
   assert.match(m.html, /Crates/);
-  assert.match(m.html, /Design, Milestone, Mammoths/, "a milestone's context is its phase");
+  assert.match(m.html, /Design · Mammoths/, "a milestone's context is its phase");
   assert.match(m.html, /href="https:\/\/apps\.example\?work=1#\/\?work=1"/, "several items: the button opens My Work on the roadmap");
+  assert.match(m.html, /Open My hub \(2 items\)/);
+  assert.ok(!m.html.includes("Classification:"), "footer is omitted");
 });
 
 test("assignmentNotices: the button opens the item when there is one, and is left out without the app's address", () => {
-  const one = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }), { appUrl: "https://apps.example/" });
+  const one = notice(change({
+    creates: [{
+      collection: "gateCriteria",
+      record: {
+        id: "r2",
+        name: "Fabric samples",
+        gateId: "g",
+        due: "2026-11-28",
+        category: "Document",
+        description: "Confirm final weave and fire-rating certificate.",
+        documentUrl: "https://sp.example/sites/exhibitions/Fabric_Specs.pdf",
+        assignee: "Ana Ruiz"
+      }
+    }]
+  }), { appUrl: "https://apps.example/", assignedBy: "Spencer Baraki" });
+  assert.match(one.emails[0].html, /Spencer Baraki assigned you a new item\./);
+  assert.match(one.emails[0].html, /Document/, "shows category pill");
+  assert.match(one.emails[0].html, /Due<\/td>.*Nov 28, 2026.*in 3 days · Gate due Dec 1, 2026/s, "uses item due date and notes gate due date when different");
+  assert.match(one.emails[0].html, /Confirm final weave and fire-rating certificate\./);
+  assert.match(one.emails[0].html, /Fabric_Specs\.pdf/);
   assert.match(one.emails[0].html, /href="https:\/\/apps\.example\?work=1&amp;gate=g#\/\?work=1&amp;gate=g"/, "one item: the button opens it in My Work, by query and by hash");
-  assert.match(one.emails[0].html, /Open in Exhibitions Roadmap</);
+  assert.match(one.emails[0].html, /Open gate checklist</);
+  assert.match(one.emails[0].html, /View all in My hub</);
 
   const bare = notice(change({ creates: [{ collection: "gateCriteria", record: { id: "r2", name: "Fabric samples", gateId: "g", assignee: "Ana Ruiz" } }] }));
   assert.ok(!bare.emails[0].html.includes("href="), "no app address set: no button, no link");
