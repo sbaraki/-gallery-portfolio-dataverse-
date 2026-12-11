@@ -81,11 +81,11 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
           <div className="gp-settings-tabrow">
             <TabList className="gp-page-tabs" selectedValue={tab} aria-label="Settings sections"
               onTabSelect={(_, d) => setTab(d.value as SettingsTab)}>
-              <Tab value="places">Sites &amp; galleries <span className="gp-tabcount">{data.galleries.length}</span></Tab>
-              <Tab value="keydates">Key dates <span className="gp-tabcount">{upcomingKeyDates.length}</span></Tab>
-              <Tab value="templates">Templates <span className="gp-tabcount">{templates.length}</span></Tab>
-              <Tab value="archive">Archive <span className="gp-tabcount">{archivedProjects.length}</span></Tab>
-              <Tab value="email">Email &amp; notifications</Tab>
+              <Tab value="places">Sites &amp; galleries</Tab>
+              <Tab value="keydates">Org dates</Tab>
+              <Tab value="templates">Templates</Tab>
+              <Tab value="archive">Project archive</Tab>
+              <Tab value="email">Configuration</Tab>
             </TabList>
           </div>
         </div>

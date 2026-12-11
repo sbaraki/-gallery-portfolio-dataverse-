@@ -249,10 +249,10 @@ async function main() {
     const settingsDlg = page.getByRole("dialog", { name: "Settings" });
     await settingsDlg.waitFor({ state: "visible", timeout: 10000 });
     check(await page.locator('.gp-tl[role="grid"]').isVisible(), "Roadmap stays live behind the Settings dialog");
-    for (const tab of ["Sites & galleries", "Key dates", "Templates", "Archive", "Email & notifications"]) {
+    for (const tab of ["Sites & galleries", "Org dates", "Templates", "Project archive", "Configuration"]) {
       check(await settingsDlg.getByRole("tab", { name: new RegExp("^" + tab) }).isVisible(), `Settings dialog: ${tab} tab`);
     }
-    await settingsDlg.getByRole("tab", { name: /^Email & notifications/ }).click();
+    await settingsDlg.getByRole("tab", { name: /^Configuration/ }).click();
     check(await settingsDlg.getByText(/PM|EO/, { exact: false }).first().isVisible().catch(() => false), "Settings dialog: EO/PM email settings render");
     await settingsDlg.getByRole("button", { name: "Close Settings" }).click();
     await settingsDlg.waitFor({ state: "hidden", timeout: 5000 });
