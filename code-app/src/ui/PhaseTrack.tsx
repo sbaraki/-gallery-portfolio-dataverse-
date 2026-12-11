@@ -16,16 +16,8 @@ interface TrackStep {
   label: string;
   state: StepState;
   tip: string;
-  groupLabel?: string;
-  groupHue?: string;
+  hueClass?: string;
   plan?: PhasePlan;
-}
-
-interface TrackGroup {
-  key: string;
-  label?: string;
-  hue?: string;
-  steps: { step: TrackStep; index: number }[];
 }
 
 function phaseHueClass(type: number | undefined): string {
@@ -91,17 +83,14 @@ export function PhaseTrack({
     if (pl.phase.type !== undefined) typeCounts.set(pl.phase.type, (typeCounts.get(pl.phase.type) ?? 0) + 1);
   }
 
-  const steps: TrackStep[] = phases.map((pl) => {
-    const parent = masterPhaseOf(pl.phase, typeCounts);
-    return {
-      key: pl.phase.id,
-      label: pl.phase.name,
-      state: phaseState(pl, currentId),
-      tip: phaseTip(pl, today, programme, typeCounts),
-      ...(parent ? { groupLabel: parent, groupHue: phaseHueClass(pl.phase.type) } : {}),
-      plan: pl
-    };
-  });
+  const steps: TrackStep[] = phases.map((pl) => ({
+    key: pl.phase.id,
+    label: pl.phase.name,
+    state: phaseState(pl, currentId),
+    tip: phaseTip(pl, today, programme, typeCounts),
+    hueClass: phaseHueClass(pl.phase.type),
+    plan: pl
+  }));
 
   if (project.opening) {
     const isPastClose = !!project.closing && today > project.closing;
@@ -119,92 +108,58 @@ export function PhaseTrack({
     else steps.push(openStep);
   }
 
-  const groups: TrackGroup[] = [];
-  for (let i = 0; i < steps.length; i++) {
-    const step = steps[i];
-    const last = groups[groups.length - 1];
-    if (step.groupLabel && last && last.label === step.groupLabel) {
-      last.steps.push({ step, index: i });
-    } else {
-      groups.push({
-        key: step.groupLabel ? `m:${step.groupLabel}:${i}` : `s:${step.key}`,
-        label: step.groupLabel,
-        hue: step.groupHue,
-        steps: [{ step, index: i }]
-      });
-    }
-  }
-  const hasMasterGroups = groups.some((g) => !!g.label);
-
   return (
     <nav className="gp-pm-track" aria-label="Exhibition phases">
-      <div className={`gp-pm-track-groups${hasMasterGroups ? " has-groups" : ""}`}>
-        {groups.map((grp) => {
-          const isActiveGroup = grp.steps.some(({ step }) => step.state === "active" || step.state === "late");
-          const isDoneGroup = !!grp.label && grp.steps.every(({ step }) => step.state === "done");
-          return (
-            <div
-              key={grp.key}
-              className={`gp-pm-group${grp.hue ? ` ${grp.hue}` : ""}${grp.label ? " has-master" : ""}${isActiveGroup ? " is-active-group" : ""}${isDoneGroup ? " is-done-group" : ""}`}
-              style={{ flex: `${grp.steps.length} 1 0` }}
-            >
-              {grp.label && (
-                <div className="gp-pm-group-head">
-                  <span className="gp-pm-group-dot" aria-hidden="true" />
-                  <span className="gp-pm-group-label">{grp.label}</span>
-                </div>
+      <ol className="gp-pm-track-list">
+        {steps.map((st, idx) => {
+          const prev = steps[idx - 1];
+          const leftTone = prev ? (prev.state === "done" || prev.state === "cond" || prev.state === "run-live" ? lineTone(prev.state) : "todo") : "";
+          const rightTone = st.state === "done" || st.state === "cond" || st.state === "run-live" ? lineTone(st.state) : "todo";
+          const left = leftTone ? `is-l-${leftTone}` : "";
+          const right = `is-r-${rightTone}`;
+          const edge = `${idx === 0 ? " is-first" : ""}${idx === steps.length - 1 ? " is-last" : ""}`;
+          const isCurrent = st.state === "active" || st.state === "late" || st.state === "run-live";
+          const dot = (
+            <span className="gp-pm-node-dot" aria-hidden="true">
+              {st.state === "done" && (
+                <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2.5 6.3 5 8.8 9.5 3.5" />
+                </svg>
               )}
-              <ol className="gp-pm-track-list">
-                {grp.steps.map(({ step: st, index: idx }) => {
-                  const prev = steps[idx - 1];
-                  const leftTone = prev ? (prev.state === "done" || prev.state === "cond" || prev.state === "run-live" ? lineTone(prev.state) : "todo") : "";
-                  const rightTone = st.state === "done" || st.state === "cond" || st.state === "run-live" ? lineTone(st.state) : "todo";
-                  const left = leftTone ? `is-l-${leftTone}` : "";
-                  const right = `is-r-${rightTone}`;
-                  const edge = `${idx === 0 ? " is-first" : ""}${idx === steps.length - 1 ? " is-last" : ""}`;
-                  const isCurrent = st.state === "active" || st.state === "late" || st.state === "run-live";
-                  const dot = (
-                    <span className="gp-pm-node-dot" aria-hidden="true">
-                      {st.state === "done" && (
-                        <svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M2.5 6.3 5 8.8 9.5 3.5" />
-                        </svg>
-                      )}
-                      {st.state === "cond" && "!"}
-                    </span>
-                  );
-                  const inner = (
-                    <>
-                      {dot}
-                      <span className="gp-pm-node-label">{st.label}</span>
-                    </>
-                  );
-                  return (
-                    <li key={st.key} className={`gp-pm-node is-${st.state} ${left} ${right}${edge}`}>
-                      <Tooltip content={st.tip} relationship="description">
-                        {st.plan ? (
-                          <button
-                            type="button"
-                            className="gp-pm-node-btn"
-                            aria-current={isCurrent ? "step" : undefined}
-                            onClick={() => onSelectPhase(st.plan!)}
-                          >
-                            {inner}
-                          </button>
-                        ) : (
-                          <span className="gp-pm-node-static" aria-current={isCurrent ? "step" : undefined}>
-                            {inner}
-                          </span>
-                        )}
-                      </Tooltip>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
+              {st.state === "cond" && "!"}
+            </span>
+          );
+          const inner = (
+            <>
+              {dot}
+              <span className="gp-pm-node-labelwrap">
+                {st.hueClass && <span className="gp-pm-node-phase" aria-hidden="true" />}
+                <span className="gp-pm-node-label">{st.label}</span>
+              </span>
+            </>
+          );
+          return (
+            <li key={st.key} className={`gp-pm-node${st.hueClass ? ` ${st.hueClass}` : ""} is-${st.state} ${left} ${right}${edge}`}>
+              <Tooltip content={st.tip} relationship="description">
+                {st.plan ? (
+                  <button
+                    type="button"
+                    className="gp-pm-node-btn"
+                    aria-current={isCurrent ? "step" : undefined}
+                    onClick={() => onSelectPhase(st.plan!)}
+                  >
+                    {inner}
+                  </button>
+                ) : (
+                  <span className="gp-pm-node-static" aria-current={isCurrent ? "step" : undefined}>
+                    {inner}
+                  </span>
+                )}
+              </Tooltip>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </nav>
   );
 }

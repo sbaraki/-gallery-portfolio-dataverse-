@@ -262,12 +262,12 @@ export function ProjectSummaryRail({
                 <div className="gp-pm-budget-meta" style={{ marginTop: 6 }}>
                   {hiddenRaids > 0 && (
                     <button type="button" className="gp-link-btn" onClick={() => onOpenTab("raid")}>
-                      View all in Log →
+                      +{hiddenRaids} more in Log →
                     </button>
                   )}
                   {hiddenSpend > 0 && (
                     <button type="button" className="gp-link-btn" onClick={() => onOpenTab("spending")}>
-                      View all in Spending →
+                      +{hiddenSpend} more in Spending →
                     </button>
                   )}
                 </div>
