@@ -1905,6 +1905,8 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-viewpop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--gp-text); cursor: pointer; }
 
 .gp-viewpop-legend .gp-legend { gap: 10px 16px; }
+.gp-viewpop-actions { padding-top: 10px; border-top: 1px solid var(--gp-line-soft); }
+.gp-viewpop-actions .fui-Button { justify-content: flex-start; width: 100%; }
 
 /* Live Drag Cascade Preview Chip & Projected Run Overrun. */
 .gp-dragchip {
@@ -3016,7 +3018,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 /* Unified Project Drawer tab header & filter strip (Schedule, Spending, Log) */
 .gp-tab-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
   min-height: 28px; padding: 0 0 10px; margin-bottom: 10px;
   border-bottom: 1px solid var(--gp-line-soft);
 }
@@ -3028,7 +3030,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   font-size: 12px; font-weight: 500; color: var(--gp-muted); font-variant-numeric: tabular-nums;
 }
 .gp-tab-head-acts {
-  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px;
 }
 .gp-tab-filters {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
@@ -3728,14 +3730,14 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-fy-pill:hover {
   background: var(--gp-canvas);
-  border-color: var(--gp-line-strong, var(--gp-line));
+  border-color: color-mix(in srgb, var(--gp-text) 28%, var(--gp-line));
 }
 .gp-fy-pill:focus-visible {
-  outline: 2px solid var(--gp-brand);
+  outline: 2px solid var(--colorStrokeFocus2);
   outline-offset: 2px;
 }
 .gp-fy-pill.is-active {
-  background: var(--gp-brand-tint, #ebf3fc);
+  background: var(--gp-brand-soft);
   border-color: var(--gp-brand);
   color: var(--gp-brand);
   font-weight: 600;
@@ -3751,16 +3753,26 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-fy-summary-table {
   margin-bottom: 12px;
+  border-collapse: separate;
+  border-spacing: 0;
   border: 1px solid var(--gp-line);
   border-radius: 6px;
   overflow: hidden;
+}
+.gp-fy-summary-table th,
+.gp-fy-summary-table td {
+  padding: 6px 8px;
 }
 .gp-fy-summary-table thead th {
   border-top: 0;
   background: var(--gp-canvas);
 }
+.gp-fy-summary-table tbody td {
+  border-top: 1px solid var(--gp-line-soft);
+}
 .gp-fy-summary-table tfoot td {
-  background: var(--gp-band, var(--gp-canvas));
+  border-top: 1px solid var(--gp-line);
+  background: var(--gp-band);
 }
 .gp-fy-row-btn {
   font-weight: 500;
@@ -3809,14 +3821,14 @@ button.gp-req-raidlink.is-closed {
   background: var(--gp-canvas);
 }
 .gp-cat-budget-table tbody tr.is-active {
-  background: var(--gp-brand-tint, #eff6fc);
+  background: var(--gp-brand-soft);
 }
 .gp-cat-budget-table tfoot td {
   font-weight: 600;
   border-top: 1px solid var(--gp-line);
 }
 .gp-cat-col-plan {
-  background: color-mix(in srgb, var(--gp-brand) 4%, transparent);
+  background: color-mix(in srgb, var(--gp-canvas) 85%, transparent);
   border-right: 1px dashed var(--gp-line);
 }
 .gp-cat-col-tag {

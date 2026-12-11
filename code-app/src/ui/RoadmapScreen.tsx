@@ -55,6 +55,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const [hidePhases, setHidePhases] = useState(initialHidePhases);
   const toggleHidePhases = () => setHidePhases((s) => { rememberHidePhases(!s); return !s; });
   const [exportOpen, setExportOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
   // How the projects order inside their galleries (site → gallery grouping stays): remembered per browser.
   const [sortOrder, setSortOrder] = useState<SortOrder>(initialSort);
   const changeSort = useCallback((s: SortOrder) => { setSortOrder(s); rememberSort(s); }, []);
@@ -303,8 +304,8 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                 ))}
               </Dropdown>
             </div>
-            {/* View popover: display preferences and legend in one calm menu. */}
-            <Popover positioning="below-end">
+            {/* View popover: display preferences, legend, and PDF export in one calm menu. */}
+            <Popover open={viewOpen} onOpenChange={(_, d) => setViewOpen(d.open)} positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
                 <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || hidePhases || sortOrder !== "opening" || (!hidePhases && allExpanded) ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
@@ -345,11 +346,19 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                     <LegendContent />
                   </div>
                 </details>
+                <div className="gp-viewpop-sec gp-viewpop-actions">
+                  <Button
+                    appearance="subtle"
+                    size="small"
+                    icon={<DocumentPdf16Regular />}
+                    disabled={model.shown === 0}
+                    onClick={() => { setViewOpen(false); setExportOpen(true); }}
+                  >
+                    Export PDF
+                  </Button>
+                </div>
               </PopoverSurface>
             </Popover>
-            <Tooltip content="Export PDF" relationship="label">
-              <Button appearance="subtle" size="small" icon={<DocumentPdf16Regular />} aria-label="Export PDF" disabled={model.shown === 0} onClick={() => setExportOpen(true)} />
-            </Tooltip>
           </div>
           {/* My hub modal trigger: anchored at the far right. */}
           <div className="gp-toolgroup" role="group" aria-label="My hub">

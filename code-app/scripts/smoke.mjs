@@ -69,7 +69,8 @@ async function main() {
     await editDatesBtn.click();
     await shot(page, "admin-roadmap-1440");
 
-    // 1a. Export PDF dialog opens and downloads a valid Tabloid Landscape PDF snapshot.
+    // 1a. Export PDF dialog opens (from the View popover) and downloads a valid Tabloid Landscape PDF snapshot.
+    await page.getByRole("button", { name: "View", exact: true }).click();
     await page.getByRole("button", { name: "Export PDF" }).click();
     const pdfDlg = page.getByRole("dialog", { name: "Export roadmap PDF" });
     await pdfDlg.waitFor({ state: "visible", timeout: 10000 });
