@@ -753,7 +753,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
         <div className={"gp-row gp-row-run" + (unconfirmed ? " is-unconfirmed" : "")} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
             <div className="gp-tlt-c gp-tlt-proj">
-              <span className="gp-indent gp-run-label">Public run</span>
+              <span className="gp-indent gp-run-label">Open to public</span>
             </div>
             <div className="gp-tlt-c gp-tlt-open">
               <span className="gp-run-ink">{fmtDay(project.opening!, true)}</span>
