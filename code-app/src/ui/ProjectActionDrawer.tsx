@@ -186,7 +186,7 @@ export function ProjectSummaryRail({
           <div className="gp-pm-team-chips">
             {team.map((m) => (
               <span key={m.id} className="gp-pm-member-chip">
-                <UserAvatar name={m.name} users={ctx.users} size={20} />
+                <UserAvatar name={m.name} users={ctx.users} size={16} />
                 <span className="gp-pm-member-name">{m.name}</span>
                 {m.role && <span className="gp-pm-member-role">{m.role}</span>}
               </span>
