@@ -299,8 +299,8 @@ export function App({ source }: { source: Source }) {
         >
           <svg className="gp-brand-mark" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
             <rect x="1.5" y="2.5" width="7" height="2.4" rx="1" fill="currentColor" />
-            <rect x="4.5" y="6.8" width="8" height="2.4" rx="1" fill="currentColor" opacity="0.82" />
-            <rect x="7" y="11.1" width="6.5" height="2.4" rx="1" fill="#fafaf9" opacity="0.88" />
+            <rect x="4.5" y="6.8" width="8" height="2.4" rx="1" fill="currentColor" />
+            <rect x="7" y="11.1" width="6.5" height="2.4" rx="1" fill="currentColor" />
           </svg>
           <span className="gp-wordmark">Exhibitions Roadmap</span>
         </button>

@@ -519,14 +519,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           {openTasks.map(renderPersonalTask)}
         </ul>
       ) : (
-        <div className="gp-mywork-empty">
-          <p>No private tasks yet.</p>
-          <div>
-            <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-task" })}>
-              New task
-            </Button>
-          </div>
-        </div>
+        <p className="gp-mywork-empty-inline">No private tasks yet.</p>
       )}
 
       {doneTasks.length > 0 && (
@@ -739,13 +732,9 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           </header>
           <div className="gp-mywork-stage">
             <DialogBody className="gp-mywork-body" ref={listRef}>
-              <div className="gp-myhub-cols">
-                <div className="gp-myhub-col gp-myhub-col-work" aria-label="Portfolio work">
-                  {portfolioColumn}
-                </div>
-                <div className="gp-myhub-col gp-myhub-col-tasks">
-                  {tasksColumn}
-                </div>
+              <div className="gp-myhub-stream" aria-label="Portfolio work">
+                {portfolioColumn}
+                {tasksColumn}
               </div>
             </DialogBody>
             {sheetNode}

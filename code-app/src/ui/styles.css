@@ -2494,11 +2494,11 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 /* Centered My hub modal (shares .gp-modal chrome with ProjectModal & Settings) */
 .gp-modal.gp-mywork-dialog.fui-DialogSurface {
-  --gp-modal-w: 1060px;
-  --gp-modal-x: 20px;
+  --gp-modal-w: 920px;
+  --gp-modal-x: 24px;
   width: min(94vw, var(--gp-modal-w));
-  height: min(88dvh, 800px);
-  max-height: min(88dvh, 800px);
+  height: min(88dvh, 820px);
+  max-height: min(88dvh, 820px);
   border: 1px solid var(--gp-line);
 }
 .gp-modal.gp-mywork-dialog > .gp-modal-head {
@@ -2559,44 +2559,31 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   white-space: nowrap;
 }
 
-/* Two-column My hub workspace: Portfolio work (left) + Private My tasks (right) */
-.gp-myhub-cols {
+/* Single full-width My hub stream */
+.gp-myhub-stream {
   flex: 1 1 auto;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
-  overflow: hidden;
-}
-.gp-myhub-col {
-  min-width: 0;
-  min-height: 0;
   overflow-y: auto;
-}
-.gp-myhub-col-tasks {
-  border-left: 1px solid var(--gp-line);
   background: var(--gp-surface);
 }
+.gp-myhub-tasks {
+  border-top: 1px solid var(--gp-line);
+}
 .gp-myhub-tasks-head {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 7px;
+  padding-bottom: 7px;
 }
 .gp-myhub-tasks-title {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
-.gp-myhub-private {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
+.gp-mywork-empty-inline {
+  margin: 0;
+  padding: 14px 20px;
+  font-size: 13px;
   color: var(--gp-muted);
+  border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-pt-pin {
   flex: none;
@@ -2608,12 +2595,6 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-pt-item:hover .gp-pt-star,
 .gp-pt-star:focus-visible { color: var(--gp-text2); }
 .gp-pt-star.is-pinned { color: var(--gp-warn-strong); }
-@media (max-width: 860px) {
-  .gp-modal.gp-mywork-dialog .gp-mywork-body { overflow-y: auto; }
-  .gp-myhub-cols { flex: 0 0 auto; grid-template-columns: 1fr; overflow: visible; }
-  .gp-myhub-col { overflow-y: visible; }
-  .gp-myhub-col-tasks { border-left: 0; border-top: 1px solid var(--gp-line); }
-}
 .gp-mywork-quick {
   display: flex;
   align-items: center;
