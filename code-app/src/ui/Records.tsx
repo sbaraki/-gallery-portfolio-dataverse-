@@ -17,6 +17,7 @@ import { Details, detailsTitle, findPlan } from "./Details.tsx";
 import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
+import { PhaseTrack } from "./PhaseTrack.tsx";
 import { ProjectBody, ProjectMetaLine, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
@@ -460,6 +461,18 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       waitingSpend: view.expenses.filter(isAwaiting).length
     };
 
+    const phaseStrip = (
+      <PhaseTrack
+        programme={programme}
+        today={today}
+        onSelectPhase={(pl) => guardNav(() => {
+          setManagingTeam(false);
+          setSheetForm(undefined);
+          ctx.open(pl.gate ? { type: "gate", id: pl.gate.id } : { type: "phase", id: pl.phase.id });
+        })}
+      />
+    );
+
     return (
       <>
         <ProjectModal
@@ -467,6 +480,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           subtitle={subtitle}
           crumb={crumb}
           actions={actions}
+          strip={phaseStrip}
           foot={foot}
           onClose={onClose}
           sheet={sheetNode}

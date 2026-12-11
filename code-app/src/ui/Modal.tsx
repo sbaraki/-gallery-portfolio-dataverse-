@@ -329,19 +329,20 @@ export function InspectorDrawer({
 
 /** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet. */
 export function ProjectModal({
-  title, subtitle, crumb, actions, foot, onClose, sheet, ariaLabel, children
+  title, subtitle, crumb, actions, strip, foot, onClose, sheet, ariaLabel, children
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   crumb?: ReactNode;
   actions?: ReactNode;
+  strip?: ReactNode;
   foot?: ReactNode;
   onClose(): void;
   sheet?: ReactNode;
   ariaLabel?: string;
   children: ReactNode;
 }) {
-  const headRef = useRef<HTMLElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const footRef = useRef<HTMLElement>(null);
   const hadSheetOnMount = useRef(!!sheet);
@@ -390,24 +391,27 @@ export function ProjectModal({
           className="gp-modal gp-project-modal"
           aria-label={ariaLabel}
         >
-          <header className="gp-pm-head" ref={headRef}>
-            <div className="gp-pm-head-main">
-              <DialogTitle as="h2" className="gp-modal-title" tabIndex={-1}>{title}</DialogTitle>
-              {(crumb || subtitle) && (
-                <div className="gp-modal-sub gp-pm-sub">
-                  {crumb}
-                  {crumb && subtitle && <span className="gp-crumb-sep" aria-hidden="true">·</span>}
-                  {subtitle}
-                </div>
-              )}
-            </div>
-            <div className="gp-modal-tools">
-              {actions}
-              <Tooltip content="Close (Esc)" relationship="label">
-                <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
-              </Tooltip>
-            </div>
-          </header>
+          <div className="gp-pm-top" ref={headRef}>
+            <header className="gp-pm-head">
+              <div className="gp-pm-head-main">
+                <DialogTitle as="h2" className="gp-modal-title" tabIndex={-1}>{title}</DialogTitle>
+                {(crumb || subtitle) && (
+                  <div className="gp-modal-sub gp-pm-sub">
+                    {crumb}
+                    {crumb && subtitle && <span className="gp-crumb-sep" aria-hidden="true">·</span>}
+                    {subtitle}
+                  </div>
+                )}
+              </div>
+              <div className="gp-modal-tools">
+                {actions}
+                <Tooltip content="Close (Esc)" relationship="label">
+                  <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} />
+                </Tooltip>
+              </div>
+            </header>
+            {strip}
+          </div>
           <div className="gp-pm-body">
             <div className="gp-pm-content" ref={contentRef}>{children}</div>
             {sheet}
