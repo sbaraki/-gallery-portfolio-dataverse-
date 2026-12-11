@@ -512,7 +512,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             }}
             onAddPhase={() => setSheetForm("new-phase")}
             onEditGate={(gate) => setSheetForm({ type: "edit-gate", gate })}
-            onNewRaid={(criterionId) => { setRaidCriterionId(criterionId); setSheetForm("new-raid"); }}
+            onNewRaid={(criterionId) => { setRaidCriterionId(typeof criterionId === "string" ? criterionId : undefined); setSheetForm("new-raid"); }}
             onNewExpense={() => setSheetForm("new-expense")}
             onNewLine={() => setSheetForm("new-line")}
             onEditExpense={(expense) => setSheetForm({ type: "edit-expense", expense })}

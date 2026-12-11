@@ -169,7 +169,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
                 <>
                   <h2 className="gp-sr-only">Project log</h2>
                   <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
-                    search={raidSearch} onSearch={setRaidSearch} onNew={onNewRaid} spot={item} />
+                    search={raidSearch} onSearch={setRaidSearch} onNew={() => onNewRaid()} spot={item} />
                 </>
               )}
             </div>
@@ -290,7 +290,7 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
         {(view.raid.length > SEARCH_FROM || search) && <FindBox label="Find" value={search} onChange={onSearch} />}
         {canEdit && (
           <div className="gp-tab-head-acts gp-tab-filters-end">
-            <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={onNew}>New item</Button>
+            <Button appearance="primary" size="small" icon={<Add16Regular />} onClick={() => onNew()}>New item</Button>
           </div>
         )}
       </div>
