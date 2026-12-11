@@ -5,32 +5,37 @@ colors:
   communication-blue: "#0f6cbd"
   communication-blue-wash: "#ebf3fc"
   link-blue: "#115ea3"
-  gallery-amethyst: "#6d4fc2"
-  gallery-amethyst-ink: "#52369c"
-  gallery-amethyst-veil: "rgba(109, 79, 194, 0.16)"
-  passed-green: "#0e6b2d"
-  passed-green-wash: "#ecf9f0"
+  gallery-amethyst: "#5b3a9e"
+  gallery-amethyst-ink: "#45297c"
+  gallery-amethyst-veil: "rgba(91, 58, 158, 0.14)"
+  passed-green: "#157347"
+  passed-green-wash: "#eef8f2"
   marigold: "#d39300"
   marigold-ink: "#854d0e"
   caution-wash: "#fef9e7"
-  hold-red: "#b42318"
-  hold-red-wash: "#fef3f2"
-  ink: "#111827"
-  ink-secondary: "#374151"
-  ink-muted: "#64748b"
+  hold-red: "#be123c"
+  hold-red-wash: "#fff1f2"
+  ink: "#111111"
+  ink-secondary: "#3f3f46"
+  ink-muted: "#686870"
+  header-charcoal: "#18191c"
+  header-ink: "#fafaf9"
   surface: "#ffffff"
-  canvas: "#f8f9fb"
-  page: "#f3f5f8"
-  band: "#eef1f5"
-  hover: "#f1f4f8"
-  subtle: "#ebeff4"
-  phase-content: "#1b6f8a"
-  done-grey: "#64748b"
-  hatch-grey: "#94a3b8"
-  link-grey: "#94a3b8"
+  canvas: "#f7f7f8"
+  page: "#fafafa"
+  band: "#f4f4f5"
+  hover: "#f4f4f6"
+  subtle: "#ededef"
+  phase-content: "#15616d"
+  phase-design: "#1b7a43"
+  phase-build: "#d97706"
+  done-grey: "#71717a"
+  hatch-grey: "#8e8e96"
+  link-grey: "#8e8e96"
   brand-red: "#d22630"
-  stroke: "#d5dbe3"
-  stroke-soft: "#e6eaf0"
+  stroke: "#d4d4d8"
+  stroke-soft: "#e9e9ec"
+  head-rule: "#18181b"
 typography:
   page-title:
     fontFamily: "'Aptos', 'Segoe UI', 'Segoe UI Web (West European)', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', sans-serif"
@@ -172,7 +177,8 @@ components:
     rounded: "{rounded.sm}"
     height: "16px"
   header:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.header-charcoal}"
+    textColor: "{colors.header-ink}"
     height: "48px"
     padding: "0 16px"
 ---
@@ -181,21 +187,21 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Exhibitions Roadmap
-Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #6d4fc2; tertiary: passed-green #0e6b2d; phase-content: #1b6f8a; neutral: ink #111827; page: #f3f5f8 (+20 more in the sidecar)
+Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #5b3a9e; tertiary: passed-green #157347; phase-content: #15616d; header: header-charcoal #18191c; neutral: ink #111111; page: #fafafa (+25 more in the sidecar)
 Fonts: Aptos (page-title, kpi-figure, screen-title, panel-title, row-name, control, body, meta, overline, chart-label) + monospace (code: reference IDs, fiscal years)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 24px
 Radius: hairline 2px, sm 4px, md 6px, lg 8px, pill 9px
 North Star: "The Opening Night Countdown"
-Positioning: "Fluent-Native, Crisp Gallery Neutral" — Fluent UI 9 for interaction, overlays, and accessibility; airy cool-neutral gallery surfaces, crisp slate hairlines, and visual calm tailored for exhibition roadmaps.
+Positioning: "Exhibition Catalog + Dark Studio Header" — Fluent UI 9 for interaction, overlays, and accessibility; a deep charcoal top bar (`#18191c`) with a quiet Pantone 1795 brand mark anchoring a pure alabaster paper workspace (`#fafafa` page, `#ffffff` surfaces, `1.5px` ink axis rule, true-neutral hairlines) and harmonized mineral/jewel chart pigments.
 Rules:
 - The Brand Palette Rule. The org palette carries identity, finished work, sites and records; Fluent carries meaning.
-- The One Warm Note Rule. Gallery Amethyst marks the public run and its opening/closing milestones only.
-- The Action vs. Data Rule. Communication Blue (#0f6cbd) is reserved strictly for interactive actions, focus, and selection; timeline phase bars use distinct semantic hues (Content cerulean-teal #1b6f8a, Design green #107c10, Implementation amber-ochre #e8890c) so bars never compete with CTAs or gate alerts.
-- The Text-Safe Ink Rule. Amber and violet have separate text inks (Marigold Ink, Gallery Amethyst Ink).
+- The One Warm Note Rule. Curatorial Violet (`#5b3a9e`) marks the public run and its opening/closing milestones only.
+- The Action vs. Data Rule. Communication Blue (#0f6cbd) is reserved strictly for interactive actions, focus, and selection; timeline phase bars use harmonized mineral/jewel hues (Content petrol teal #15616d, Design botanical pine #1b7a43, Implementation burnt amber #d97706) so bars never compete with CTAs or gate alerts.
+- The Text-Safe Ink Rule. Amber and violet have separate text inks (Marigold Ink `#854d0e`, Curatorial Violet Ink `#45297c`).
 - The Say It Twice Rule. No state is colour alone: gate states carry a glyph (✓ ‖ ↺ !) and a label, criteria bars carry counts.
 - The Tabular Figures Rule. Every money, count and percentage figure uses `font-variant-numeric: tabular-nums`.
 - The Three Weights Rule. 400 for body and metadata, 500 for interactive controls, tabs, and table headers, and 600 for titles, KPI figures, and primary emphasis; monospace (`code`) is reserved for reference IDs and fiscal codes.
-- The Crisp Gallery Surface & Hairline Rule. Cool-neutral gallery surfaces (`#f3f5f8` page, `#f8f9fb` canvas, `#ffffff` work surfaces, `#e6eaf0` soft hairlines, `#d5dbe3` structural hairlines) frame the workspace cleanly without competing with Fluent 2's cool neutrals; separate tables and the timeline with 1px hairlines, and keep card lift whisper-quiet.
+- The Exhibition Catalog Surface & Hairline Rule. Pure paper-neutral surfaces (`#fafafa` page, `#f7f7f8` canvas, `#ffffff` work surfaces and timeline axis header with a `1.5px` `#18181b` bottom rule, `#f4f4f5` site bands, `#e9e9ec` soft hairlines, `#d4d4d8` structural hairlines) replace cool blue-grey chrome so the exhibition timeline reads like an authored museum catalog.
 - The Quiet Workspace Control Rule. High-density toolbar filters, segmented triage controls, and `LiveGrid` inputs stay borderless or softly tinted at rest (`control-quiet`) and reveal crisp strokes on hover/focus.
 - The Spreadsheet-First Workspace Rule. Data-dense management surfaces (Roadmap left table, Plan schedule grid, Settings tables) share one full-width 1px cell hairline language: sticky `--gp-canvas` column headers, slim 1-line summary strips, pinned `--gp-band` `<tfoot>` totals rows, explicit ✓/× inline cell editing (never saving on blur), keyboard row navigation, and toggleable conditional formatting (`Highlights`) paired with text/glyphs.
 - The Docked Record Rail Rule. The Roadmap is the single workspace; clicking a project opens the docked right-side record rail (Action Drawer, 440px default, frameless hairlines on white) for 1-click gate check-offs, open item resolution, inline quick-adds, and in-place drill-down into gates and phases, while cross-project rollups live in Power BI over Dataverse.
@@ -209,7 +215,7 @@ Don't:
 - Don't add heavy shadows or shadows on data tables or timeline rows; keep them separated with warm hairlines and tone steps.
 - Don't introduce a second proportional typeface; stay on Aptos (plus system monospace strictly for reference IDs/codes).
 - Don't use Communication Blue (#0f6cbd) for timeline phase bars or passive data—keep it exclusively for interactive actions, focus, and selection.
-- Phase bars take their type's hue (Content cerulean-teal #1b6f8a, Design green #107c10, Implementation orange #e8890c with a #a35a00 ring, other phases done-grey); state is the treatment: current solid, done a pale tint, locked stripes, late solid with a red ring.
+- Phase bars take their type's hue (Content petrol teal #15616d, Design botanical pine #1b7a43, Implementation burnt amber #d97706 with a #9a5200 ring, other phases neutral done-grey #71717a); state is the treatment: current solid, done a pale tint, locked stripes, late solid with a crimson ring.
 - Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
 - Projects open in a docked, resizable right-side **Project Sidebar** (620–720 px default, resizable 480–960 px, with top horizontal Fluent 2 tabs for Overview, Plan, Project log, Spending, and Team) so the Roadmap stays live underneath; sub-records (Gates, Phases, Spending requests, and RAID items) drill in-place inside that sidebar (or open in a compact Inspector drawer when opened standalone from the Roadmap or other screens) so you never lose your place; centered Dialogs are reserved strictly for explicit action forms and confirmations (Cancel left, Primary right).
 - Don't save text on blur: typing in place has explicit Save/Add and Cancel (Enter saves, Escape cancels) via `InlineText` or `LiveGrid`.

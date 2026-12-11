@@ -1,9 +1,9 @@
-/* Exhibitions Roadmap — Fluent 2, Crisp Gallery Neutral. Colours flow through the --gp-* aliases below;
-   nothing else hard-codes a surface colour except the public-run hue. */
+/* Exhibitions Roadmap — Exhibition Catalog + Dark Studio Header (Fluent 2).
+   Colours flow through the --gp-* aliases below; nothing else hard-codes a surface colour. */
 
 html, body, #app { height: 100%; margin: 0; }
 /* Dark mode is off for now: the background stays light even when the OS prefers dark. */
-body { background: var(--gp-page, #f3f5f8); }
+body { background: var(--gp-page, #fafafa); }
 
 /* The browser's own surfaces carry the design too: the selection tint, the caret, and hairline scrollbar thumbs.
    (Firefox takes scrollbar-color on the app; everyone gets the Webkit rules.) */
@@ -19,43 +19,47 @@ body { background: var(--gp-page, #f3f5f8); }
    keep this rule free of layout. Layout lives on .gp-root, a plain div inside the provider. */
 .gp-theme {
   --gp-surface: #ffffff;
-  --gp-canvas: #f4f6fa; /* cool gallery well & sticky header tint */
-  --gp-page: #eef1f6; /* crisp gallery neutral backdrop so white work surfaces lift cleanly */
-  --gp-band: #e6ebf2; /* site-group bands, parent phase headers, and pinned totals */
-  --gp-head: #edf1f7; /* table and timeline header tint */
-  --gp-subtle: #e5eaf1; /* tracks and neutral chips */
-  --gp-hover: #edf2f8;
+  --gp-canvas: #f7f7f8; /* crisp neutral well & sticky table header tint */
+  --gp-page: #fafafa; /* pure alabaster paper backdrop */
+  --gp-band: #f4f4f5; /* true neutral site-group bands, parent phase headers, and pinned totals */
+  --gp-head: #ffffff; /* clean white timeline axis header anchored by an ink rule */
+  --gp-head-rule: #18181b; /* sharp editorial bottom rule under the timeline axis */
+  --gp-header-bg: #18191c; /* dark studio charcoal top bar */
+  --gp-header-ink: #fafaf9;
+  --gp-header-muted: #d4d4d8;
+  --gp-subtle: #ededef; /* tracks and neutral chips */
+  --gp-hover: #f4f4f6;
   --gp-selected: var(--colorBrandBackground2);
-  --gp-line: #c7d0dc; /* crisp structural hairlines */
-  --gp-line-soft: #dfe5ee; /* quiet row rules and gridlines */
-  --gp-shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --gp-line: #d4d4d8; /* crisp neutral structural hairlines */
+  --gp-line-soft: #e9e9ec; /* quiet row rules and gridlines */
+  --gp-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 1px rgba(0, 0, 0, 0.04);
   --gp-radius-sm: 4px;
   --gp-radius-md: 6px;
   --gp-radius-lg: 8px;
   --gp-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  --gp-link: #8796ab; /* gate-to-phase links */
-  --gp-text: #0f172a; /* deep charcoal ink (~17.8:1 on white) */
-  --gp-text2: #2b3544; /* rich secondary ink (~11.9:1 on white) */
-  --gp-muted: #526074; /* high-legibility slate metadata (~6.2:1 on white, >5.3:1 on canvas) */
+  --gp-link: #8e8e96; /* gate-to-phase links */
+  --gp-text: #111111; /* true printing ink (~18.8:1 on white) */
+  --gp-text2: #3f3f46; /* rich neutral charcoal secondary ink (~10.4:1 on white) */
+  --gp-muted: #686870; /* high-legibility neutral metadata (~5.5:1 on white) */
   --gp-brand: var(--colorBrandForeground1);
   --gp-brand-bg: var(--colorBrandBackground);
   --gp-brand-soft: var(--colorBrandBackground2);
-  --gp-ok: #0e6b2d;
-  --gp-ok-bg: #ecf9f0;
+  --gp-ok: #157347;
+  --gp-ok-bg: #eef8f2;
   --gp-warn: var(--colorPaletteMarigoldForeground1, var(--colorStatusWarningForeground1));
   --gp-warn-strong: #854d0e; /* text-only amber (~6.5:1 on white) */
   --gp-warn-bg: #fef9e7;
-  --gp-bad: #b42318;
-  --gp-bad-bg: #fef3f2;
+  --gp-bad: #be123c;
+  --gp-bad-bg: #fff1f2;
   --gp-on-solid: #fff;
-  --gp-run: #6d4fc2;
-  --gp-run-strong: #52369c; /* text-only violet (~7.8:1 on white) */
-  --gp-run-soft: rgba(109, 79, 194, 0.16);
-  /* Done phases sit in cool slate; every other phase takes its type's hue (see .gp-hue-*). */
-  --gp-done: #64748b;
-  /* The org's Pantone 1795: the mammoth only. Never a state (the app's red for risk is Fluent's danger). */
+  --gp-run: #5b3a9e;
+  --gp-run-strong: #45297c; /* text-only violet (~10.1:1 on white) */
+  --gp-run-soft: rgba(91, 58, 158, 0.14);
+  /* Done/other phases sit in true neutral grey; every other phase takes its type's hue (see .gp-hue-*). */
+  --gp-done: #71717a;
+  /* The org's Pantone 1795: the brand mark only. Never a state (the app's red for risk is --gp-bad). */
   --gp-mammoth: #D22630;
-  --gp-passed-green: #0e6b2d;
+  --gp-passed-green: #157347;
   --gp-outline: 506px;
   --gp-rail-w: min(440px, 42vw);
   /* Form rhythm: rows within a group, columns in a pair, groups apart (DESIGN.md · Layout). */
@@ -78,36 +82,40 @@ body { background: var(--gp-page, #f3f5f8); }
 .gp-spacer { flex: 1; }
 
 /* ---------------------------------------------------------------- header */
-/* Slim white top bar: wordmark acts as Home (Roadmap), separated by a hairline from Portfolio (admins), utilities on the right. */
+/* Dark studio charcoal top bar: anchors the viewport with a quiet Pantone 1795 mark and crisp white utilities. */
 .gp-header {
   display: flex; align-items: stretch; gap: 12px; height: 48px; padding: 0 16px; flex: none;
-  background: var(--gp-surface); border-bottom: 1px solid var(--gp-line);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  background: var(--gp-header-bg); color: var(--gp-header-ink); border-bottom: 1px solid #111214;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
   z-index: 2;
 }
 .gp-topnav { display: flex; align-items: stretch; gap: 2px; min-width: 0; }
 .gp-topnav-item {
   all: unset; box-sizing: border-box; position: relative; cursor: pointer;
-  display: inline-flex; align-items: center; height: 100%; padding: 0 10px;
-  font-size: 13px; font-weight: 500; color: var(--gp-text2); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 9px; height: 100%; padding: 0 10px;
+  font-size: 13px; font-weight: 500; color: var(--gp-header-muted); white-space: nowrap;
   transition: color 120ms ease;
 }
 .gp-topnav-item::after {
   content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px;
   border-radius: 2px 2px 0 0; background: transparent; transition: background-color 120ms ease;
 }
-.gp-topnav-item:hover { color: var(--gp-text); }
-.gp-topnav-item:not(.is-active):not(.is-solo):hover::after { background: var(--gp-line); }
-.gp-topnav-item:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: -3px; border-radius: 4px; }
-.gp-topnav-item.is-active { color: var(--gp-text); font-weight: 600; }
+.gp-topnav-item:hover { color: #ffffff; }
+.gp-topnav-item:not(.is-active):not(.is-solo):hover::after { background: rgba(255, 255, 255, 0.35); }
+.gp-topnav-item:focus-visible { outline: 2px solid #ffffff; outline-offset: -3px; border-radius: 4px; }
+.gp-topnav-item.is-active { color: #ffffff; font-weight: 600; }
 .gp-topnav-item.is-active:not(.is-solo)::after { background: var(--gp-brand); }
 .gp-topnav-home { margin-left: -10px; }
-.gp-topnav-home.is-solo { color: var(--gp-text); }
+.gp-topnav-home.is-solo { color: var(--gp-header-ink); }
+.gp-brand-mark {
+  width: 9px; height: 9px; border-radius: 2px; flex: none;
+  background: var(--gp-mammoth);
+}
 .gp-wordmark {
-  font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   color: inherit; white-space: nowrap; line-height: 1;
 }
-.gp-header-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.gp-header-end { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 /* DEV marker: Fluent's warning fill (dark ink on amber), loud on purpose, beside the mark. */
 .gp-envtag {
   align-self: center; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 4px;
@@ -115,20 +123,52 @@ body { background: var(--gp-page, #f3f5f8); }
   background: var(--colorStatusWarningBackground3, #f7630c); color: var(--colorNeutralForeground1Static, #242424);
 }
 .gp-header-end > * { white-space: nowrap; flex: none; }
-.gp-header-end .gp-icon-active.fui-Button { color: var(--gp-brand); background: var(--gp-hover); }
+.gp-header-end .fui-Badge {
+  background: rgba(255, 255, 255, 0.11);
+  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.gp-header-end .fui-Button,
+.gp-header-end .fui-ToggleButton {
+  color: var(--gp-header-muted);
+}
+.gp-header-end .fui-Button:hover:not(:disabled),
+.gp-header-end .fui-ToggleButton:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+.gp-header-end .fui-Button:active:not(:disabled),
+.gp-header-end .fui-ToggleButton:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.17);
+  color: #ffffff;
+}
+.gp-header-end .fui-Button:focus-visible,
+.gp-header-end .fui-ToggleButton:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+.gp-header-end .fui-Button:disabled {
+  color: rgba(255, 255, 255, 0.35);
+}
+.gp-header-end .gp-icon-active.fui-Button { color: #ffffff; background: rgba(255, 255, 255, 0.18); }
 .gp-header-end .gp-editdates-pill.fui-Button {
   height: 26px;
   padding: 0 10px 0 8px;
   border-radius: 999px;
-  background: var(--gp-brand-soft);
-  color: var(--gp-brand);
+  background: var(--gp-brand-bg);
+  color: #ffffff;
   font-size: 12px;
   font-weight: 600;
 }
 .gp-header-end .gp-editdates-pill.fui-Button:hover {
-  background: color-mix(in srgb, var(--gp-brand) 16%, transparent);
+  background: var(--colorBrandBackgroundHover, #115ea3);
+  color: #ffffff;
 }
-.gp-header-end .gp-preview-toggle.fui-ToggleButton[aria-pressed="true"] { background: var(--gp-brand-soft); color: var(--gp-brand); font-weight: 600; }
+.gp-header-end .gp-preview-toggle.fui-ToggleButton[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-weight: 600;
+}
 /* The smallest phones (under 400px): the header keeps every control on one line by dropping the toggle's "view". */
 @media (max-width: 400px) { .gp-hide-xs { display: none; } .gp-header-end { gap: 4px; } }
 
@@ -261,7 +301,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-tl {
   flex: 1; min-height: 0; min-width: 0; overflow: auto; background: var(--gp-surface);
   border: 1px solid var(--gp-line); border-radius: 8px; position: relative;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 .gp-tl-inner { position: relative; min-height: 100%; display: flex; flex-direction: column; padding-right: 160px; box-sizing: content-box; }
 .gp-tl-head { flex: none; }
@@ -299,14 +339,14 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 /* Layers: chart marks (1-3) < the sticky outline column (5) < the sticky axis head (7) < the corner (8). */
 .gp-tl-head {
   position: sticky; top: 0; z-index: 7; display: flex; height: calc(var(--gp-axis-rows, 3) * 24px + 8px);
-  background: var(--gp-head); border-bottom: 1px solid var(--gp-line);
+  background: var(--gp-head); border-bottom: 1.5px solid var(--gp-head-rule);
 }
 .gp-tl-corner {
   position: sticky; left: 0; z-index: 8; width: var(--gp-outline); flex: none; box-sizing: border-box;
   padding: 0; display: grid; align-items: stretch;
   font-size: 11px; font-weight: 600; color: var(--gp-text2); background: var(--gp-head);
   border-right: 1px solid var(--gp-line);
-  box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+  box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.06);
 }
 
 /* Names the axis rows, aligned with them: fiscal · calendar · finest division. */
@@ -467,10 +507,10 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 /* A phase changing state (done, late) eases into its new colour while glide.ts moves it to its new dates. */
 .gp-phasebar, .gp-seg { transition: background-color .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s cubic-bezier(.16, 1, .3, 1); }
 /* Phase colour = phase type (Timeline.tsx phaseHue), on the chart's bars, the gallery lane, the phase modal and the
-   legend. --ph is the hue; --ph-ring lifts a light hue's solid edge past 3:1 on white (orange alone is ~2.4:1). */
-.gp-hue-content { --ph: #1b6f8a; }
-.gp-hue-design { --ph: #107c10; }
-.gp-hue-build { --ph: #e8890c; --ph-ring: #a35a00; }
+   legend. --ph is the hue; --ph-ring lifts a light hue's solid edge past 3:1 on white (amber alone is ~2.8:1). */
+.gp-hue-content { --ph: #15616d; }
+.gp-hue-design { --ph: #1b7a43; }
+.gp-hue-build { --ph: #d97706; --ph-ring: #9a5200; }
 .gp-hue-other { --ph: var(--gp-done); }
 /* State is the treatment of the hue: current solid · done a pale tint · locked faint stripes · late solid with a red ring. */
 :is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-active { background: var(--ph); box-shadow: inset 0 0 0 1px var(--ph-ring, transparent); }
@@ -1455,7 +1495,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
   flex: none; min-height: 0; display: flex; flex-direction: column;
   background: var(--gp-surface); border-left: 1px solid var(--gp-line);
   overflow: hidden; box-sizing: border-box;
-  box-shadow: -4px 0 16px -4px rgba(15, 23, 42, 0.07);
+  box-shadow: -4px 0 16px -4px rgba(0, 0, 0, 0.07);
 }
 .gp-rail.is-size-project {
   width: 440px;
@@ -2356,7 +2396,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
   border-radius: 6px;
   background: var(--gp-surface);
   border: 1px solid var(--gp-line);
-  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
   font-size: 12.5px;
   line-height: 17px;
   white-space: nowrap;
@@ -2724,10 +2764,10 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 
 /* Conditional formatting (.has-condfmt) — Say It Twice */
-.has-condfmt .gp-sheet-row.is-cf-bad > td:first-child { box-shadow: inset 3px 0 0 var(--gp-bad); }
-.has-condfmt .gp-sheet-row.is-cf-warn > td:first-child { box-shadow: inset 3px 0 0 var(--gp-warn); }
-.has-condfmt .gp-sheet-row.is-cf-ok > td:first-child { box-shadow: inset 3px 0 0 var(--gp-ok); }
-.has-condfmt .gp-sheet-row.is-cf-info > td:first-child { box-shadow: inset 3px 0 0 var(--gp-brand); }
+.has-condfmt .gp-sheet-row.is-cf-bad { background: color-mix(in srgb, var(--gp-bad) 4.5%, var(--gp-surface)); }
+.has-condfmt .gp-sheet-row.is-cf-warn { background: color-mix(in srgb, var(--gp-warn) 6%, var(--gp-surface)); }
+.has-condfmt .gp-sheet-row.is-cf-ok { background: color-mix(in srgb, var(--gp-ok) 4.5%, var(--gp-surface)); }
+.has-condfmt .gp-sheet-row.is-cf-info { background: color-mix(in srgb, var(--gp-brand) 4.5%, var(--gp-surface)); }
 .has-condfmt td.is-cf-bad-cell { background: color-mix(in srgb, var(--gp-bad) 5%, var(--gp-surface)); }
 .has-condfmt td.is-cf-warn-cell { background: color-mix(in srgb, var(--gp-warn) 7%, var(--gp-surface)); }
 .has-condfmt td.is-cf-ok-cell { background: color-mix(in srgb, var(--gp-ok) 5%, var(--gp-surface)); }
@@ -2812,7 +2852,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   gap: 0;
   padding: 0;
   overflow: hidden;
-  box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.05);
+  box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.04);
 }
 .gp-tl-body .gp-row-phase > .gp-cell.gp-tlt-grid {
   padding-top: 9px;
@@ -2881,7 +2921,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-row.is-unconfirmed { background: color-mix(in srgb, var(--gp-subtle) 42%, transparent); }
 .gp-row-project.is-unconfirmed > .gp-cell {
   background: color-mix(in srgb, var(--gp-subtle) 45%, var(--gp-surface));
-  box-shadow: inset 3px 0 0 var(--gp-line), 2px 0 6px -2px rgba(15, 23, 42, 0.05);
+  box-shadow: 2px 0 6px -2px rgba(0, 0, 0, 0.04);
 }
 .gp-row-project.is-unconfirmed .gp-gal-name { color: var(--gp-text2); }
 .gp-row-project.is-unconfirmed .gp-tlt-open .gp-tlt-cellbtn.is-run { color: var(--gp-text2); font-weight: 500; }
@@ -2958,7 +2998,11 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-bottom: 1px solid var(--gp-line-soft);
 }
 .gp-ad-itemrow:last-child { border-bottom: 0; }
-.gp-ad-itemrow.is-alert, .gp-log-row.is-alert { padding-left: 8px; border-left: 3px solid var(--gp-bad); border-radius: 0; }
+.gp-ad-itemrow.is-alert, .gp-log-row.is-alert {
+  background: var(--gp-bad-bg);
+  padding-inline: 8px;
+  border-radius: 6px;
+}
 .gp-ad-itemcheck.fui-Checkbox { flex: none; margin: -5px 0 -5px -8px; }
 .gp-ad-itembtn {
   all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0;
@@ -3368,7 +3412,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border: 1px solid var(--gp-line);
   border-radius: 8px;
   padding: 13px 14px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3419,7 +3463,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   position: absolute;
   inset: 0;
   z-index: 10;
-  background: rgba(15, 23, 42, 0.24);
+  background: rgba(17, 17, 17, 0.24);
   animation: gp-scrim-in 160ms ease-out;
 }
 .gp-details-sheet {
@@ -3435,7 +3479,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   flex-direction: column;
   background: var(--gp-surface);
   border-left: 1px solid var(--gp-line);
-  box-shadow: -8px 0 28px -6px rgba(15, 23, 42, 0.14);
+  box-shadow: -8px 0 28px -6px rgba(0, 0, 0, 0.14);
   animation: gp-sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .gp-ds-head {

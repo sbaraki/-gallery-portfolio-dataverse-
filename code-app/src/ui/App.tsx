@@ -297,6 +297,7 @@ export function App({ source }: { source: Source }) {
           className="gp-topnav-item gp-topnav-home is-solo"
           onClick={() => guardedGo({ view: "roadmap", filter: isFiltered(filter) ? filter : undefined })}
         >
+          <span className="gp-brand-mark" aria-hidden="true" />
           <span className="gp-wordmark">Exhibitions Roadmap</span>
         </button>
         {isDev && (
