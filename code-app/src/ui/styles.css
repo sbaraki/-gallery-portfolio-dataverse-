@@ -108,8 +108,8 @@ body { background: var(--gp-page, #fafafa); }
 .gp-topnav-home { margin-left: -10px; }
 .gp-topnav-home.is-solo { color: var(--gp-header-ink); }
 .gp-brand-mark {
-  width: 9px; height: 9px; border-radius: 2px; flex: none;
-  background: var(--gp-mammoth);
+  width: 16px; height: 16px; flex: none;
+  color: var(--gp-mammoth);
 }
 .gp-wordmark {
   font-size: 12.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
@@ -3618,6 +3618,13 @@ button.gp-req-raidlink.is-closed {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 28px;
+}
+.gp-cat-budget-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
 }
 .gp-cat-budget-toggle {
   display: inline-flex;
@@ -3739,10 +3746,17 @@ button.gp-req-raidlink.is-closed {
 }
 .gp-cat-budget-table {
   width: 100%;
+  min-width: 460px;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
+.gp-cat-budget-table th:nth-child(1) { width: 34%; }
+.gp-cat-budget-table th:nth-child(2) { width: 22%; }
+.gp-cat-budget-table th:nth-child(3) { width: 15%; }
+.gp-cat-budget-table th:nth-child(4) { width: 14%; }
+.gp-cat-budget-table th:nth-child(5) { width: 15%; }
 .gp-cat-budget-table th,
 .gp-cat-budget-table td {
   padding: 5px 6px;
@@ -3753,6 +3767,8 @@ button.gp-req-raidlink.is-closed {
 .gp-cat-budget-table th:first-child,
 .gp-cat-budget-table td:first-child {
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .gp-cat-budget-table tbody tr {
   cursor: pointer;
@@ -3785,6 +3801,9 @@ button.gp-req-raidlink.is-closed {
   align-items: center;
   justify-content: flex-end;
   gap: 2px;
+  width: 100%;
+  max-width: 104px;
+  box-sizing: border-box;
   padding: 1px 5px;
   border-radius: 4px;
   border: 1px solid color-mix(in srgb, var(--gp-line) 90%, transparent);
@@ -3801,7 +3820,9 @@ button.gp-req-raidlink.is-closed {
   user-select: none;
 }
 .gp-cat-plan-input {
-  width: 68px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
   border: 0;
   outline: 0;
   padding: 1px 0;

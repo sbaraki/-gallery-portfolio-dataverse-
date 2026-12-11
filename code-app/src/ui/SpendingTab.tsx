@@ -349,25 +349,33 @@ export function SpendingTab({
               {plan.totals.hasAllocations && ` · Forecast ${money(plan.totals.totalAllocated)}`}
             </span>
           </button>
-          {isAdmin && catOpen && addableYears.length > 0 && (
-            <Menu positioning="below-end">
-              <MenuTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" icon={<Add16Regular />} className="gp-fy-add-btn">FY</Button>
-              </MenuTrigger>
-              <MenuPopover>
-                <MenuList>
-                  {addableYears.map((fy) => (
-                    <MenuItem key={fy} onClick={() => {
-                      setExtraYears((prev) => (prev.includes(fy) ? prev : [...prev, fy]));
-                      setYear(fy);
-                    }}>
-                      Add {fiscalLabel(fy)}
-                    </MenuItem>
-                  ))}
-                </MenuList>
-              </MenuPopover>
-            </Menu>
-          )}
+          <div className="gp-cat-budget-acts">
+            {canEditForecast && draftDirty && (
+              <>
+                <Button size="small" appearance="subtle" onClick={revertAllocs}>Discard</Button>
+                <Button size="small" appearance="primary" onClick={() => commitAllocs()}>Save forecast</Button>
+              </>
+            )}
+            {isAdmin && catOpen && addableYears.length > 0 && (
+              <Menu positioning="below-end">
+                <MenuTrigger disableButtonEnhancement>
+                  <Button appearance="subtle" size="small" icon={<Add16Regular />} className="gp-fy-add-btn">FY</Button>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    {addableYears.map((fy) => (
+                      <MenuItem key={fy} onClick={() => {
+                        setExtraYears((prev) => (prev.includes(fy) ? prev : [...prev, fy]));
+                        setYear(fy);
+                      }}>
+                        Add {fiscalLabel(fy)}
+                      </MenuItem>
+                    ))}
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            )}
+          </div>
         </div>
         {catOpen && (
           <div className="gp-cat-budget-wrap">
@@ -390,7 +398,6 @@ export function SpendingTab({
                     onClick={() => setYear(y.fy)}
                   >
                     <span>{y.shortLabel}</span>
-                    {y.hasForecast && <span className="gp-fy-pill-amt">{money(y.forecast)}</span>}
                   </button>
                 ))}
               </div>
@@ -489,6 +496,7 @@ export function SpendingTab({
                               aria-label={`Forecast ${r.label} (${fiscalLabel(editingFy!)})`}
                               placeholder="—"
                               value={draftVal}
+                              onFocus={(e) => e.currentTarget.select()}
                               onChange={(e) => setDraftLine(editingFy!, r.category, e.target.value)}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
@@ -523,6 +531,7 @@ export function SpendingTab({
                             aria-label={`Forecast Contingency (${fiscalLabel(editingFy!)})`}
                             placeholder="—"
                             value={draftByYear[editingFy!]?.contingency ?? ""}
+                            onFocus={(e) => e.currentTarget.select()}
                             onChange={(e) => setDraftContingency(editingFy!, e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
@@ -561,15 +570,6 @@ export function SpendingTab({
                 )}
               </tfoot>
             </table>
-            {canEditForecast && draftDirty && (
-              <div className="gp-cat-dirty-bar" role="status" aria-live="polite">
-                <span className="gp-muted">Unsaved forecast changes</span>
-                <div className="gp-cat-dirty-acts">
-                  <Button size="small" appearance="subtle" onClick={revertAllocs}>Discard</Button>
-                  <Button size="small" appearance="primary" onClick={() => commitAllocs()}>Save forecast</Button>
-                </div>
-              </div>
-            )}
             {allocErr && <div className="gp-cat-alloc-err" role="alert">{allocErr}</div>}
           </div>
         )}
