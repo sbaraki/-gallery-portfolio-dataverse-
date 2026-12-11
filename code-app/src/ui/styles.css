@@ -909,6 +909,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
  *  The body is block (not Fluent's grid) so tables and strips stretch to the full dialog width.
  *  The frame itself is a fixed height — switching tabs never resizes the modal, content just scrolls. */
 .gp-dialog.gp-settings-dialog.fui-DialogSurface {
+  --gp-modal-x: 20px;
   display: flex; flex-direction: column; padding: 0; overflow: hidden;
   max-width: none;
   width: min(94vw, 1240px);
