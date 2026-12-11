@@ -393,45 +393,9 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
     );
   };
 
-  const renderGrouped = (list: PhaseRow[]) => {
-    const out: ReturnType<typeof renderCard>[] = [];
-    let i = 0;
-    while (i < list.length) {
-      const parent = subPhaseOf(list[i].phase, projectPhases);
-      if (!parent) {
-        out.push(renderCard(list[i]));
-        i++;
-        continue;
-      }
-      const group: PhaseRow[] = [];
-      while (i < list.length && subPhaseOf(list[i].phase, projectPhases) === parent) {
-        group.push(list[i]);
-        i++;
-      }
-      const firstStart = group.map((r) => r.phase.start).filter(Boolean).sort()[0];
-      const lastEnd = group.map((r) => r.phase.end).filter(Boolean).sort().at(-1);
-      const groupHue = phaseHue(group[0]);
-      out.push(
-        <div key={`group-${parent}-${group[0].id}`} className="gp-plan-group">
-          <div className="gp-plan-group-head">
-            <span className={"gp-plan-dot " + groupHue} aria-hidden="true" />
-            <span className="gp-plan-group-name">{parent}</span>
-            {firstStart && lastEnd && (
-              <span className="gp-plan-group-dates">{fmtRange(firstStart, lastEnd)}</span>
-            )}
-          </div>
-          <div className="gp-plan-group-items">
-            {group.map(renderCard)}
-          </div>
-        </div>
-      );
-    }
-    return out;
-  };
-
   return (
     <div className="gp-plan-list" role="list" aria-label="Project phases">
-      {renderGrouped(beforeRows)}
+      {beforeRows.map(renderCard)}
       {pr.opening && (
         <div className="gp-plan-runcard" role="listitem">
           <span className="gp-plan-runlabel">
@@ -446,7 +410,7 @@ function PhaseList({ ctx, programme, admin, run, isExpanded, onToggleExpand, onE
           <span className="gp-pill is-run">{permanent ? "Permanent" : "Exhibition run"}</span>
         </div>
       )}
-      {renderGrouped(afterRows)}
+      {afterRows.map(renderCard)}
     </div>
   );
 }

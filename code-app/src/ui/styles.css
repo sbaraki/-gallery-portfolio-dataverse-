@@ -2190,45 +2190,6 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
   background: var(--gp-surface);
   box-shadow: var(--gp-shadow-card);
 }
-.gp-plan-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.gp-plan-group + .gp-plan-group,
-.gp-plan-card + .gp-plan-group,
-.gp-plan-group + .gp-plan-card {
-  margin-top: 16px;
-}
-.gp-plan-group-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 5px 10px;
-  border-radius: var(--gp-radius-md);
-  background: var(--gp-band);
-  margin-bottom: 2px;
-}
-.gp-plan-group-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--gp-text);
-}
-.gp-plan-group-dates {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--gp-muted);
-  font-variant-numeric: tabular-nums;
-}
-.gp-plan-group-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.gp-plan-card.is-sub {
-  margin-left: 0;
-  background: transparent;
-}
 .gp-plan-card.is-locked .gp-plan-row-name { color: var(--gp-text2); }
 .gp-plan-card.is-editing {
   border: 1px solid var(--gp-brand);
@@ -2241,8 +2202,8 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 }
 
 .gp-plan-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex: none;
   background: var(--ph, var(--gp-done));
@@ -3145,7 +3106,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-track {
   flex: none;
-  padding: 7px var(--gp-modal-x) 10px;
+  padding: 8px var(--gp-modal-x) 10px;
   background: var(--gp-canvas);
   border-bottom: 1px solid var(--gp-line);
   overflow-x: auto;
@@ -3153,7 +3114,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-track-groups {
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   min-width: min-content;
 }
 .gp-pm-group {
@@ -3161,38 +3122,47 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   flex-direction: column;
   min-width: max-content;
 }
+.gp-pm-track-groups.has-groups > .gp-pm-group:not(.has-master) {
+  padding-top: 33px;
+}
+.gp-pm-group.has-master {
+  position: relative;
+  padding: 5px 6px 7px;
+  margin: 0 2px;
+  background: var(--gp-surface);
+  border: 1px solid color-mix(in srgb, var(--ph, var(--gp-line)) 30%, var(--gp-line));
+  border-radius: var(--gp-radius-lg);
+}
+.gp-pm-group.has-master.is-active-group {
+  border-color: color-mix(in srgb, var(--ph, var(--gp-brand)) 55%, var(--gp-line));
+}
 .gp-pm-group-head {
-  height: 18px;
+  box-sizing: border-box;
+  height: 21px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  margin: 0 10px 6px;
+  gap: 5px;
+  padding: 0 4px 4px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ph, var(--gp-line)) 14%, var(--gp-line-soft));
+}
+.gp-pm-group-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ph, var(--gp-muted));
 }
 .gp-pm-group-label {
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 600;
   line-height: 1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ph-ring, var(--ph, var(--gp-muted)));
-  opacity: 0.85;
+  letter-spacing: 0.01em;
+  color: var(--ph-ring, var(--ph, var(--gp-text2)));
   white-space: nowrap;
 }
-.gp-pm-group.is-active-group .gp-pm-group-label {
-  opacity: 1;
-  font-weight: 700;
-}
-.gp-pm-group-bar {
-  display: block;
-  width: 100%;
-  height: 2px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--ph, var(--gp-line)) 36%, transparent);
-}
-.gp-pm-group.is-active-group .gp-pm-group-bar {
-  background: color-mix(in srgb, var(--ph, var(--gp-brand)) 72%, transparent);
+.gp-pm-group.is-done-group .gp-pm-group-label {
+  color: var(--gp-text2);
 }
 .gp-pm-track-list {
   display: flex;
@@ -3204,21 +3174,28 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-node {
   flex: 1 1 0;
-  min-width: 92px;
+  min-width: 88px;
   position: relative;
   display: flex;
   justify-content: center;
+}
+.gp-pm-group.has-master .gp-pm-node {
+  min-width: 78px;
 }
 .gp-pm-node::before,
 .gp-pm-node::after {
   content: "";
   position: absolute;
-  top: 11px;
+  top: 10px;
   height: 2px;
   z-index: 0;
 }
 .gp-pm-node::before { left: 0; right: calc(50% + 11px); }
 .gp-pm-node::after  { left: calc(50% + 11px); right: 0; }
+.gp-pm-group.has-master .gp-pm-node::before { right: calc(50% + 9px); }
+.gp-pm-group.has-master .gp-pm-node::after  { left: calc(50% + 9px); }
+.gp-pm-group.has-master .gp-pm-node:first-child:not(.is-first)::before { left: -7px; }
+.gp-pm-group.has-master .gp-pm-node:last-child:not(.is-last)::after  { right: -7px; }
 .gp-pm-node.is-first::before,
 .gp-pm-node.is-last::after { display: none; }
 
@@ -3272,6 +3249,28 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   transition: transform 120ms;
 }
 .gp-pm-node-btn:hover .gp-pm-node-dot { transform: scale(1.08); }
+.gp-pm-group.has-master .gp-pm-node-dot {
+  width: 14px;
+  height: 14px;
+  margin: 2px 0;
+  font-size: 9.5px;
+}
+.gp-pm-group.has-master .gp-pm-node.is-done .gp-pm-node-dot svg {
+  width: 8px;
+  height: 8px;
+}
+.gp-pm-group.has-master .gp-pm-node.is-active .gp-pm-node-dot,
+.gp-pm-group.has-master .gp-pm-node.is-late .gp-pm-node-dot {
+  box-shadow: 0 0 0 2.5px var(--gp-brand-soft);
+}
+.gp-pm-group.has-master .gp-pm-node.is-late .gp-pm-node-dot {
+  box-shadow: 0 0 0 2.5px var(--gp-bad-bg);
+}
+.gp-pm-group.has-master .gp-pm-node.is-active .gp-pm-node-dot::after,
+.gp-pm-group.has-master .gp-pm-node.is-late .gp-pm-node-dot::after {
+  width: 4px;
+  height: 4px;
+}
 
 .gp-pm-node.is-done .gp-pm-node-dot {
   background: var(--gp-ok);
@@ -3330,6 +3329,10 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 140px;
+}
+.gp-pm-group.has-master .gp-pm-node-label {
+  font-size: 11px;
+  max-width: 120px;
 }
 .gp-pm-node.is-active .gp-pm-node-label { font-weight: 600; color: var(--gp-text); }
 .gp-pm-node.is-late .gp-pm-node-label   { font-weight: 600; color: var(--gp-bad); }
