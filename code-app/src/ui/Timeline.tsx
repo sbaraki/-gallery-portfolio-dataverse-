@@ -2,7 +2,7 @@
 import { Tooltip } from "@fluentui/react-components";
 import { ArrowRight12Regular, ChevronRight16Regular, ChevronDown16Regular, LockClosed12Regular, Warning12Filled } from "@fluentui/react-icons";
 import { createContext, Fragment, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { CRITERION_LABEL, CriterionStatus, DECIDED_LABEL, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
+import { CriterionStatus, KEY_DATE_TYPE_LABEL, keyDateKind, PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
 import { addDays, addWorkdays, buildNonWorkingSet, fmtDay, fmtRange, rollForward, stepWorkdayRange, timelineKeyStep, type NonWorkingDays } from "../domain/dates.ts";
 import { DEFAULT_WORKDAYS, subPhaseOf } from "../domain/setup.ts";
 import { buildAxis, CHAR_PX, milestoneLabels, phaseGroupStatusBadge, phaseStatusBadge, projectStatusBadge, runEnd, splitGalleryName, type Model, type Row, type Scale, type Zoom } from "../domain/roadmap.ts";
@@ -1251,8 +1251,6 @@ function Overrun({ pl, scale, on }: { pl: PhasePlan; scale: Scale; on: "lane" | 
 }
 
 const TONE_PILL = { success: "is-ok", warning: "is-warn", danger: "is-bad", info: "is-info", neutral: "is-neutral" } as const;
-const CRIT_PILL = (s?: number) => s === CriterionStatus.Met ? "is-ok" : s === CriterionStatus.NotMet ? "is-bad" : s === CriterionStatus.Waived ? "is-warn"
-  : "is-neutral";
 
 /** What hovering (or focusing) a gate shows: its status and date, its requirements with who has each, the last
  *  decision. Read-only; a click opens the gate panel. */
@@ -1262,40 +1260,45 @@ function GateCard({ pl, today }: { pl: PhasePlan; today: ISODay }) {
   const label = gateTitle(g);
   const t = gateTiming(pl, today)!;
   const { lines, more } = gateCardLines(a);
+  const who = a.latest?.by;
   return (
     <div className="gp-gatecard">
       <div className="gp-gc-head">
         <GateMark state={a.state} readiness={a.readiness} size={14} locked={pl.locked} />
         <b>{label}</b>
+        <span className={"gp-pill " + TONE_PILL[a.tone]}>{GATE_STATE_LABEL[a.state]}</span>
       </div>
       <div className="gp-gc-meta">
-        <span className={"gp-pill " + TONE_PILL[a.tone]}>{GATE_STATE_LABEL[a.state]}</span>
-        <span>{t.dateLabel} {t.date ? fmtDay(t.date) : "undated"}{!a.open && t.date ? ` · ${t.phrase}` : ""}</span>
+        <span>
+          {t.dateLabel} {t.date ? fmtDay(t.date) : "undated"}
+          {!a.open && t.date ? ` · ${t.phrase}` : ""}
+          {who ? ` · ${who}` : ""}
+        </span>
       </div>
       {t.note && <div className="gp-gc-muted">{t.note[0].toUpperCase() + t.note.slice(1)}.</div>}
       {a.total ? (
         <>
           <div className="gp-gc-count">
-            <span>{a.met + a.waived} of {a.total} requirements complete</span>
+            <span>{a.met + a.waived} of {a.total} complete</span>
             <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />
           </div>
           <ul className="gp-gc-list">
-            {lines.map((c) => (
-              <li key={c.id}>
-                <span className={"gp-pill " + CRIT_PILL(c.status)}>{CRITERION_LABEL[c.status ?? CriterionStatus.Pending]}</span>
-                <span className="gp-gc-name">{c.name}</span>
-                <span className={"gp-gc-who" + (c.assignee ? "" : " is-none")}>{c.assignee ?? "Unassigned"}</span>
-              </li>
-            ))}
+            {lines.map((c) => {
+              const st = c.status ?? CriterionStatus.Pending;
+              const isMet = st === CriterionStatus.Met || st === CriterionStatus.Waived;
+              const isBad = st === CriterionStatus.NotMet;
+              return (
+                <li key={c.id} className={isMet ? "is-done" : isBad ? "is-bad" : undefined}>
+                  <span className="gp-gc-glyph" aria-hidden="true">{isMet ? "✓" : isBad ? "!" : "○"}</span>
+                  <span className="gp-gc-name">{c.name}</span>
+                  {c.assignee && <span className="gp-gc-who">{c.assignee}</span>}
+                </li>
+              );
+            })}
           </ul>
           {more > 0 && <div className="gp-gc-muted">+{more} more</div>}
         </>
       ) : <div className="gp-gc-muted">No requirements yet.</div>}
-      {a.latest?.decision !== undefined && (
-        <div className="gp-gc-decision">
-          Last decision: <b>{DECIDED_LABEL[a.latest.decision]}</b>{a.latest.date ? ` · ${fmtDay(a.latest.date)}` : ""}{a.latest.by ? ` · ${a.latest.by}` : ""}
-        </div>
-      )}
     </div>
   );
 }
