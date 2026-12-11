@@ -719,7 +719,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     );
   }
 
-  const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined;
+  const foot = <><span>{saveText(ctx.save) || "All changes saved"}</span><UndoLink ctx={ctx} /></>;
 
   return (
     <>

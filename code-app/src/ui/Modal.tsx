@@ -143,8 +143,8 @@ export function FormModal({ title, kicker, onCancel, onSubmit, actions, noValida
               {kicker && <div className="gp-modal-sub">{kicker}</div>}
             </div>
             <div className="gp-modal-tools">
-              <Tooltip content="Close" relationship="label">
-                <Button appearance="subtle" icon={<Dismiss20Regular />} onClick={close} disabled={busy} />
+              <Tooltip content="Close (Esc)" relationship="label">
+                <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close" onClick={close} disabled={busy} />
               </Tooltip>
             </div>
           </header>
@@ -329,7 +329,7 @@ export function InspectorDrawer({
 
 /** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet. */
 export function ProjectModal({
-  title, subtitle, crumb, actions, foot, onClose, sheet, ariaLabel = "Project", accent, children
+  title, subtitle, crumb, actions, foot, onClose, sheet, ariaLabel, children
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -339,7 +339,6 @@ export function ProjectModal({
   onClose(): void;
   sheet?: ReactNode;
   ariaLabel?: string;
-  accent?: string;
   children: ReactNode;
 }) {
   const headRef = useRef<HTMLElement>(null);
@@ -389,7 +388,6 @@ export function ProjectModal({
       <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !(sheet && d.type === "escapeKeyDown")) close(); }}>
         <DialogSurface
           className="gp-modal gp-project-modal"
-          style={accent ? { "--gp-rail-accent": accent } as CSSProperties : undefined}
           aria-label={ariaLabel}
         >
           <header className="gp-pm-head" ref={headRef}>
@@ -441,7 +439,14 @@ export function DetailsSheet({
   useLayoutEffect(() => { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [recordKey]);
 
   useEffect(() => {
-    const id = setTimeout(() => sheetRef.current?.focus({ preventScroll: true }), 0);
+    const id = setTimeout(() => {
+      const sheet = sheetRef.current;
+      if (!sheet) return;
+      const first = sheet.querySelector<HTMLElement>(
+        "input:not([type=hidden]):not([disabled]), textarea:not([disabled]), [role=combobox]:not([aria-disabled=true]), .gp-ds-title"
+      );
+      (first ?? sheet).focus({ preventScroll: true });
+    }, 0);
     return () => {
       clearTimeout(id);
       const prev = returnFocusRef.current;
@@ -457,10 +462,28 @@ export function DetailsSheet({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Tab" && !leaving && sheetRef.current) {
+        const focusable = Array.from(sheetRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter((el) => el.offsetParent !== null);
+        if (focusable.length > 0) {
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          const active = document.activeElement as HTMLElement | null;
+          if (e.shiftKey && (active === first || !sheetRef.current.contains(active))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && (active === last || !sheetRef.current.contains(active))) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
       if (e.key !== "Escape" || leaving) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog]")) return;
-      if (document.querySelectorAll("[role=dialog], [role=alertdialog]").length > 1) return;
+      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog], [aria-expanded=true], .fui-PopoverSurface, .fui-Calendar")) return;
+      if (document.querySelectorAll(".fui-DialogSurface").length > 1 || document.querySelector("[role=alertdialog]")) return;
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -485,7 +508,7 @@ export function DetailsSheet({
           </div>
           {(title || subtitle) && (
             <div className="gp-ds-hero">
-              {title && <h3 className="gp-ds-title">{title}</h3>}
+              {title && <h3 className="gp-ds-title" tabIndex={-1}>{title}</h3>}
               {subtitle && <p className="gp-inspector-meta">{subtitle}</p>}
             </div>
           )}

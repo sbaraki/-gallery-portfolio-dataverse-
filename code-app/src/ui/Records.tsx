@@ -9,7 +9,7 @@ import { tempId } from "../data/store.ts";
 import { buildNonWorkingSet } from "../domain/dates.ts";
 import { canLogExpenses, isAwaiting, nextReference, projectChecklistOptions, projectView, spentOf } from "../domain/project.ts";
 import { gateName, indexPortfolio, planProject, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { Expense } from "../domain/types.ts";
+import type { Expense, ExpenseLine } from "../domain/types.ts";
 import { ItemLink, UndoLink } from "./bits.tsx";
 import { saveText, type Ctx } from "./ctx.ts";
 import { DecisionDialog } from "./DecisionDialog.tsx";
@@ -161,8 +161,15 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   const nonWorking = useMemo(() => buildNonWorkingSet(data.keyDates), [data.keyDates]);
   const programmes = useMemo(() => data.projects.map((p) => planProject(p, ix, today, nonWorking)), [data, ix, today, nonWorking]);
 
+  type SheetForm =
+    | "project"
+    | "new-raid"
+    | "new-expense"
+    | "new-line"
+    | { type: "edit-expense"; expense: Expense }
+    | { type: "edit-line"; expense: Expense; line?: ExpenseLine };
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
-  const [sheetForm, setSheetForm] = useState<"project" | "new-raid" | "new-expense" | "new-line">();
+  const [sheetForm, setSheetForm] = useState<SheetForm>();
   const [raidCriterionId, setRaidCriterionId] = useState<string>();
 
   const [leaving, setLeaving] = useState<() => void>();
@@ -222,7 +229,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     setManagingTeam(open.type === "project" && open.tab === "team");
   }, [open.type, open.id, projTabKey]);
 
-  const foot = saveText(ctx.save) || ctx.canUndo ? <><span>{saveText(ctx.save)}</span><UndoLink ctx={ctx} /></> : undefined;
+  const foot = <><span>{saveText(ctx.save) || "All changes saved"}</span><UndoLink ctx={ctx} /></>;
 
   // Resolve parent project for both project opens and standalone sub-record opens (gate, phase, request, raid)
   const resolvedProjectId = open.type === "project"
@@ -238,7 +245,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
   if (open.type === "project" || (resolvedProjectId && project && programme)) {
     if (!project || !programme) {
       return (
-        <ProjectModal title="Not found" ariaLabel="Project" onClose={onClose}>
+        <ProjectModal title="Not found" onClose={onClose}>
           <div className="gp-pm-notfound"><p className="gp-muted">This project was removed.</p></div>
         </ProjectModal>
       );
@@ -334,7 +341,14 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
       const formTitle = sheetForm === "project" ? "Edit project"
         : sheetForm === "new-raid" ? "New log item"
         : sheetForm === "new-expense" ? "New spending request"
-        : "New expense";
+        : sheetForm === "new-line" ? "New expense"
+        : sheetForm.type === "edit-expense" ? "Edit request"
+        : sheetForm.line ? "Edit expense" : "New expense";
+      const formKey = typeof sheetForm === "string"
+        ? sheetForm
+        : sheetForm.type === "edit-expense"
+          ? `edit-expense:${sheetForm.expense.id}`
+          : `edit-line:${sheetForm.expense.id}:${sheetForm.line?.id ?? "new"}`;
       sheetNode = (
         <DetailsSheet
           crumb={
@@ -344,7 +358,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           }
           title={formTitle}
           onClose={closeSheet}
-          recordKey={`project:${project.id}:sheet:${sheetForm}`}
+          recordKey={`project:${project.id}:sheet:${formKey}`}
           ariaLabel={formTitle}
         >
           {sheetForm === "project" && (
@@ -366,6 +380,20 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
           {sheetForm === "new-line" && approvedRequests[0] && (
             <ExpenseLineForm expense={approvedRequests[0]} expenses={approvedRequests} today={today} users={ctx.users} me={ctx.user} inline
               committed={approvedRequests[0].amount ?? 0} spent={spentOf(approvedRequests[0], data.expenseLines).spent}
+              spentFor={(req) => spentOf(req, data.expenseLines).spent}
+              onCancel={() => setSheetForm(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
+          )}
+          {typeof sheetForm !== "string" && sheetForm.type === "edit-expense" && (
+            <ExpenseForm expense={sheetForm.expense} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id} inline
+              remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
+              onCancel={() => setSheetForm(undefined)}
+              onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
+          )}
+          {typeof sheetForm !== "string" && sheetForm.type === "edit-line" && (
+            <ExpenseLineForm expense={sheetForm.expense} expenses={!sheetForm.line ? approvedRequests : undefined} line={sheetForm.line}
+              today={today} users={ctx.users} me={ctx.user} inline
+              committed={sheetForm.expense.amount ?? 0} spent={spentOf(sheetForm.expense, data.expenseLines).spent}
               spentFor={(req) => spentOf(req, data.expenseLines).spent}
               onCancel={() => setSheetForm(undefined)}
               onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setSheetForm(undefined); } })} />
@@ -435,7 +463,6 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     return (
       <>
         <ProjectModal
-          ariaLabel="Project"
           title={project.name}
           subtitle={subtitle}
           crumb={crumb}
@@ -460,6 +487,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
             onNewRaid={(criterionId) => { setRaidCriterionId(criterionId); setSheetForm("new-raid"); }}
             onNewExpense={() => setSheetForm("new-expense")}
             onNewLine={() => setSheetForm("new-line")}
+            onEditExpense={(expense) => setSheetForm({ type: "edit-expense", expense })}
+            onEditLine={(edit) => setSheetForm({ type: "edit-line", expense: edit.expense, line: edit.line })}
           />
           {deciding && (
             <DecisionDialog
@@ -494,8 +523,8 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         <DialogSurface className="gp-modal is-small" aria-label="Inspector">
           <header className="gp-modal-head">
             <div className="gp-modal-titles">
-              {place.where && <div className="gp-modal-sub">{place.where}</div>}
               <DialogTitle as="h2" className="gp-modal-title">{exists ? info.title : "Not found"}</DialogTitle>
+              {place.where && <div className="gp-modal-sub">{place.where}</div>}
             </div>
             <div className="gp-modal-tools">
               {exists && activeSub && <ItemLink ctx={ctx} target={activeSub} label={info.title} />}

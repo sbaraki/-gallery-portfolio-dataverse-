@@ -144,7 +144,7 @@ body { background: var(--gp-page, #f3f5f8); }
 }
 /* A dialog opened over a record (a form, a decision, Send to EO) dims the record behind it, lightly: Fluent leaves a
    nested dialog's backdrop clear, so the record read as still active. The first modal keeps its own backdrop. */
-body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color: rgba(0, 0, 0, .18); }
+body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { background-color: rgba(0, 0, 0, .18); }
 .gp-modal.is-small { --gp-modal-w: 640px; }
 .gp-modal.is-medium { --gp-modal-w: 800px; }
 .gp-modal.is-large { --gp-modal-w: 1040px; }
@@ -846,7 +846,7 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 /* The admin Settings dialog: fixed title + tab strip, only the section content scrolls.
  *  The body is block (not Fluent's grid) so tables and strips stretch to the full dialog width.
  *  The frame itself is a fixed height — switching tabs never resizes the modal, content just scrolls. */
-.gp-dialog.gp-settings-dialog { display: flex; flex-direction: column; height: min(760px, calc(100vh - 48px)); }
+.gp-dialog.gp-settings-dialog { display: flex; flex-direction: column; height: min(760px, calc(100dvh - 48px)); }
 .gp-dialog.gp-settings-dialog > .gp-modal-head { flex: none; }
 .gp-dialog.gp-settings-dialog .gp-settings-tabs { flex: none; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
 .gp-dialog.gp-settings-dialog .gp-settings-tabrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px 0; }
@@ -1010,7 +1010,6 @@ body > div:has(.gp-modal) ~ div .fui-DialogSurface__backdrop { background-color:
 .gp-draft-pending { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--gp-line); border-radius: 6px; font-size: 12px; color: var(--gp-muted); }
 
 .gp-person-opt { display: flex; flex-direction: column; min-width: 0; }
-.gp-dialog-wide { max-width: 640px; }
 
 /* Portfolio → Sites: each site on a soft band with its totals, its galleries indented under it. */
 
@@ -3360,6 +3359,18 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   .gp-details-sheet {
     width: 100%;
     min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .gp-project-modal.fui-DialogSurface,
+  .gp-modal.gp-mywork-dialog.fui-DialogSurface {
+    --gp-modal-x: 16px;
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: 0;
   }
 }
 

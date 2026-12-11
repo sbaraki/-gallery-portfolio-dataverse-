@@ -84,7 +84,7 @@ async function main() {
     // 1b. Clicking a project opens the Centered 2-Column Project Modal over the live Roadmap.
     const projRow408 = page.locator(".gp-row-project", { hasText: "408 special exhibition" });
     await projRow408.locator(".gp-namebtn").click();
-    const projModal = page.getByRole("dialog", { name: "Project" });
+    const projModal = page.getByRole("dialog", { name: /408 special exhibition/i });
     await projModal.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("grid", { name: "Roadmap", includeHidden: true }).isVisible(), "Roadmap stays live behind the Project Modal");
     check((await projModal.getByRole("tab").count()) === 3, "Project Modal shows 3 workspace tabs (Schedule, Spending, Log)");
@@ -151,7 +151,7 @@ async function main() {
     await page.getByRole("option").first().click();
     await newProjDlg.getByRole("button", { name: "Create project" }).click();
     await newProjDlg.waitFor({ state: "hidden", timeout: 10000 });
-    const newProjModal = page.getByRole("dialog", { name: "Project" });
+    const newProjModal = page.getByRole("dialog", { name: "Smoke test exhibition" });
     await newProjModal.waitFor({ state: "visible", timeout: 10000 });
     check(await newProjModal.getByText("No phases yet.").isVisible(), "new project opens on Schedule tab showing empty state");
     check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Schedule shows only the top Add phase button");
@@ -175,7 +175,7 @@ async function main() {
 
     // 1c. Next gates agenda click opens Project Modal + Gate Details Sheet; Escape closes sheet then modal.
     await page.locator(".gp-agenda-item").first().click();
-    const gateModal = page.getByRole("dialog", { name: "Project" });
+    const gateModal = page.locator(".gp-project-modal");
     await gateModal.waitFor({ state: "visible", timeout: 10000 });
     const gateSheet = gateModal.locator(".gp-details-sheet");
     await gateSheet.waitFor({ state: "visible", timeout: 10000 });
@@ -210,7 +210,7 @@ async function main() {
     await myWorkPanel.getByRole("region", { name: "Flagged items" }).locator(".gp-mywork-row").first().click();
     const workSheet = myWorkPanel.locator(".gp-details-sheet");
     await workSheet.waitFor({ state: "visible", timeout: 5000 });
-    check((await page.getByRole("dialog", { name: "Project" }).count()) === 0, "clicking an item in My hub keeps you in My hub (no Project Modal)");
+    check((await page.locator(".gp-project-modal").count()) === 0, "clicking an item in My hub keeps you in My hub (no Project Modal)");
     await page.keyboard.press("Escape");
     await workSheet.waitFor({ state: "hidden", timeout: 5000 });
     check(await myWorkPanel.isVisible(), "1st Escape closes Details Sheet while keeping My hub open");
@@ -269,7 +269,7 @@ async function main() {
 
     // 4. Deep links (gate + request) open in Project Modal + Details Sheet.
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
-    const gateDeepModal = page.getByRole("dialog", { name: "Project" });
+    const gateDeepModal = page.locator(".gp-project-modal");
     await gateDeepModal.waitFor({ state: "visible", timeout: 20000 });
     const gateDeep = gateDeepModal.locator(".gp-details-sheet");
     await gateDeep.waitFor({ state: "visible", timeout: 20000 });
@@ -278,7 +278,7 @@ async function main() {
     check(/Decisions/.test(gateText), "gate deep link shows the decision trail");
 
     await page.goto(`${BASE}/?request=ex-408m-case`, { waitUntil: "networkidle" });
-    const reqDeepModal = page.getByRole("dialog", { name: "Project" });
+    const reqDeepModal = page.locator(".gp-project-modal");
     await reqDeepModal.waitFor({ state: "visible", timeout: 20000 });
     const reqDeep = reqDeepModal.locator(".gp-details-sheet");
     await reqDeep.waitFor({ state: "visible", timeout: 20000 });
@@ -288,7 +288,7 @@ async function main() {
     await page.goto(`${BASE}/?work=1&project=prj-408&tab=spending&item=ex-408m-case`, { waitUntil: "networkidle" });
     await page.locator('.gp-tl[role="grid"]').waitFor({ state: "visible", timeout: 15000 });
     check(page.url().includes("work=1"), "?work=1 stays in the link");
-    const flowModal = page.getByRole("dialog", { name: "Project" });
+    const flowModal = page.locator(".gp-project-modal");
     await flowModal.waitFor({ state: "visible", timeout: 15000 });
     check(/Spending/i.test(await flowModal.innerText()), "flow deep link opens the project modal on its Spending tab");
     await page.keyboard.press("Escape");
@@ -337,12 +337,12 @@ async function main() {
 
     // Assigned vs unassigned RAID editing holds cleanly.
     await page.goto(`${BASE}/?role=member&project=prj-408&tab=raid`, { waitUntil: "networkidle" });
-    const assignedModal = page.getByRole("dialog", { name: "Project" });
+    const assignedModal = page.locator(".gp-project-modal");
     await assignedModal.waitFor({ state: "visible", timeout: 15000 });
     check(await assignedModal.getByRole("button", { name: "New item" }).isVisible(), "member can add log item on an assigned project");
 
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
-    const unassignedModal = page.getByRole("dialog", { name: "Project" });
+    const unassignedModal = page.locator(".gp-project-modal");
     await unassignedModal.waitFor({ state: "visible", timeout: 15000 });
     check((await unassignedModal.getByRole("button", { name: "New item" }).count()) === 0, "member cannot add log item on an unassigned project");
 

@@ -72,7 +72,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
             <DialogTitle as="h2" className="gp-modal-title">Settings</DialogTitle>
           </div>
           <div className="gp-modal-tools">
-            <Tooltip content="Close" relationship="label">
+            <Tooltip content="Close (Esc)" relationship="label">
               <Button appearance="subtle" icon={<Dismiss20Regular />} aria-label="Close Settings" onClick={close} />
             </Tooltip>
           </div>

@@ -12,7 +12,7 @@ import {
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
-  canLogExpenses, isOpenRaid, nextReference, isRaidAlert, isOverdueRaid, projectChecklistOptions, projectView, spentOf,
+  canLogExpenses, isOpenRaid, isRaidAlert, isOverdueRaid, projectView,
   type ProjectView, type SpendFilter
 } from "../domain/project.ts";
 import {
@@ -20,11 +20,10 @@ import {
   type Programme
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
-import type { Expense, Project, RaidItem } from "../domain/types.ts";
+import type { Expense, Project } from "../domain/types.ts";
 import { FindBox, ItemLink, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { money } from "./bits.tsx";
 import { GATE_STATE_LABEL } from "./GateMark.tsx";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
@@ -95,7 +94,7 @@ export function ProjectTabRail({ tab, counts, onSelect }: {
 }
 
 /** Main 2-column body for the centered Project Modal. */
-export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onNewRaid, onNewExpense, onNewLine }: {
+export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabChange, onManageTeam, onNewRaid, onNewExpense, onNewLine, onEditExpense, onEditLine }: {
   ctx: Ctx;
   project: Project;
   programme: Programme;
@@ -107,13 +106,12 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   onNewRaid(criterionId?: string): void;
   onNewExpense(): void;
   onNewLine(): void;
+  onEditExpense(expense: Expense): void;
+  onEditLine(edit: LineEdit): void;
 }) {
   const { data, today } = ctx;
   const view = useMemo(() => projectView(data, project, today, programme.end), [data, project, today, programme.end]);
   const approvedRequests = useMemo(() => view.expenses.filter(canLogExpenses), [view.expenses]);
-  const [raidEdit, setRaidEdit] = useState<RaidItem>();
-  const [expEdit, setExpEdit] = useState<Expense>();
-  const [lineEdit, setLineEdit] = useState<LineEdit>();
   const [raidFilter, setRaidFilter] = useState<RaidFilter>("open");
   const [raidSearch, setRaidSearch] = useState("");
   const [spendFilter, setSpendFilter] = useState<SpendFilter>("all");
@@ -123,9 +121,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const activeTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
 
   useEffect(() => {
-    setRaidEdit(undefined);
-    setExpEdit(undefined);
-    setLineEdit(undefined);
     setRaidFilter("open");
     setRaidSearch("");
     setSpendFilter("all");
@@ -163,8 +158,8 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
                   <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
                     search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
                     expanded={spendExpanded} onExpanded={setSpendExpanded}
-                    onEdit={(e) => { if (e === "new") onNewExpense(); else setExpEdit(e); }}
-                    onLog={setLineEdit}
+                    onEdit={(e) => { if (e === "new") onNewExpense(); else onEditExpense(e); }}
+                    onLog={onEditLine}
                     canLogExpense={approvedRequests.length > 0}
                     onLogNew={onNewLine} />
                 </>
@@ -190,25 +185,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
           />
         </aside>
       </div>
-
-      {raidEdit && (
-        <RaidForm item={raidEdit} projectId={project.id} checklist={projectChecklistOptions(data, project.id)} today={today} users={ctx.users} me={ctx.user}
-          onCancel={() => setRaidEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setRaidEdit(undefined); } })} />
-      )}
-      {expEdit && (
-        <ExpenseForm expense={expEdit} projectId={project.id} today={today} users={ctx.users} me={ctx.user} meId={ctx.me.id}
-          remaining={view.budget.remaining - view.budget.inApproval} refFor={(fy) => nextReference(project, fy, data.expenses)}
-          onCancel={() => setExpEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setExpEdit(undefined); } })} />
-      )}
-      {lineEdit && (
-        <ExpenseLineForm expense={lineEdit.expense} expenses={!lineEdit.line ? approvedRequests : undefined} line={lineEdit.line} today={today} users={ctx.users} me={ctx.user}
-          committed={lineEdit.expense.amount ?? 0} spent={spentOf(lineEdit.expense, data.expenseLines).spent}
-          spentFor={(req) => spentOf(req, data.expenseLines).spent}
-          onCancel={() => setLineEdit(undefined)}
-          onSave={(l, c, done) => ctx.apply(l, c, "member", { onDone: (ok) => { done(ok); if (ok) setLineEdit(undefined); } })} />
-      )}
     </>
   );
 }
