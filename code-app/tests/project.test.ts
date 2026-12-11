@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { CommentTarget, ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio, type Comment, type Expense, type RaidItem } from "../src/domain/types.ts";
 import {
-  addRaidUpdate, budgetByCategory, fundsLabel, MAX_UPDATE_LENGTH, parseBudgetAllocations, raidUpdates,
+  addRaidUpdate, budgetByCategory, fiscalPlanOf, fundsLabel, MAX_UPDATE_LENGTH, parseBudgetAllocations, projectFiscalYears, raidUpdates,
   removeRaidUpdate, saveBudgetAllocations, serializeBudgetAllocations, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
   applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectChecklistOptions, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
@@ -367,6 +367,85 @@ test("RAID item updates: append-only log, newest first, validation, delete, and 
     { collection: "comments", id: "c-2" },
     { collection: "raidItems", id: "r-tent" }
   ], "deleting a RAID item cascades its logged updates without touching other items");
+});
+
+test("multi-FY fiscal planning: v2 allocations, projectFiscalYears, cross-FY spent attribution, and legacy v1 handling", () => {
+  // v2 parse & serialize rolls up totals into .lines and .contingency for backward compatibility
+  const rawV2 = serializeBudgetAllocations({
+    version: 2,
+    lines: {},
+    byYear: {
+      2026: { contingency: 10000, lines: { 100000000: 50000, 100000001: 0 } },
+      2027: { contingency: 15000, lines: { 100000000: 70000, 100000003: 20000 } }
+    }
+  });
+  assert.ok(rawV2);
+  const parsedV2 = parseBudgetAllocations(rawV2);
+  assert.equal(parsedV2.version, 2);
+  assert.equal(parsedV2.contingency, 25000);
+  assert.deepEqual(parsedV2.lines, { 100000000: 120000, 100000003: 20000 });
+  assert.deepEqual(parsedV2.byYear?.[2026], { contingency: 10000, lines: { 100000000: 50000 } });
+  assert.deepEqual(parsedV2.byYear?.[2027], { contingency: 15000, lines: { 100000000: 70000, 100000003: 20000 } });
+
+  // Validation rejects negative FY values
+  const p = { id: "p-fy", name: "Multi-FY Show", galleryId: "g1", budget: 200000, opening: "2027-11-03", closing: "2028-04-17" };
+  assert.equal(saveBudgetAllocations(p, { version: 2, lines: {}, byYear: { 2026: { lines: { 100000000: -5 } } } }).ok, false);
+
+  // projectFiscalYears derives contiguous schedule span (Apr 1 – Mar 31): Dec 2026 -> Apr 2028 = FY26, FY27, FY28
+  const phases = [{ id: "ph1", name: "Concept", projectId: "p-fy", start: "2026-12-01", end: "2027-04-03" }];
+  const gates = [{ id: "g1", name: "Concept gate", projectId: "p-fy", due: "2027-04-03" }];
+  assert.deepEqual(projectFiscalYears(p, phases, gates, [], [], TODAY), [2026, 2027, 2028]);
+
+  // Undated project defaults to current FY
+  assert.deepEqual(projectFiscalYears({ id: "p-empty", name: "Empty", galleryId: "g1" }, [], [], [], [], TODAY), [2026]);
+
+  // fiscalPlanOf: committed uses requestYear, spent uses lineYear (even when an invoice lands in the next FY!)
+  const pWithV2 = { ...p, budgetAllocations: rawV2 };
+  const exps: Expense[] = [
+    { id: "e1", name: "Fab PO", projectId: "p-fy", budgetLine: 100000000, amount: 60000, status: ExpenseStatus.Approved, fiscalYear: 2026 },
+    { id: "e2", name: "Graphics PO", projectId: "p-fy", budgetLine: 100000003, amount: 12000, status: ExpenseStatus.Submitted, fiscalYear: 2027 }
+  ];
+  const lines = [
+    { id: "l1", name: "Deposit", expenseId: "e1", amount: 25000, date: "2027-02-15", fiscalYear: 2026 },
+    { id: "l2", name: "Final invoice", expenseId: "e1", amount: 35000, date: "2027-05-10", fiscalYear: 2027 }
+  ];
+  const plan = fiscalPlanOf(pWithV2, phases, gates, exps, lines, TODAY);
+  assert.equal(plan.multiYear, true);
+  assert.equal(plan.hasLegacyUnassigned, false);
+  assert.deepEqual(plan.years, [2026, 2027, 2028]);
+
+  const fy26 = plan.byYear.find((y) => y.fy === 2026)!;
+  assert.equal(fy26.forecast, 60000, "50k Fab + 10k contingency");
+  assert.equal(fy26.committed, 60000);
+  assert.equal(fy26.spent, 25000, "only the FY26 invoice lands in FY26 spent");
+  assert.equal(fy26.left, 0);
+  assert.equal(fy26.rows.find((r) => r.category === 100000000)!.over, true, "60k committed > 50k Fab forecast");
+
+  const fy27 = plan.byYear.find((y) => y.fy === 2027)!;
+  assert.equal(fy27.forecast, 105000, "70k Fab + 20k Graphics + 15k contingency");
+  assert.equal(fy27.committed, 0);
+  assert.equal(fy27.pending, 12000);
+  assert.equal(fy27.spent, 35000, "FY27 invoice against FY26 PO lands in FY27 spent");
+
+  // Totals across all FYs reconcile cleanly
+  assert.equal(plan.totals.totalAllocated, 165000);
+  assert.equal(plan.totals.committed, 60000);
+  assert.equal(plan.totals.spent, 60000);
+  assert.equal(plan.totals.unallocated, 35000);
+
+  // Legacy v1 flat allocations on a multi-FY project flag hasLegacyUnassigned while preserving totals
+  const rawV1 = serializeBudgetAllocations({ version: 1, contingency: 10000, lines: { 100000000: 90000 } });
+  const legacyMulti = fiscalPlanOf({ ...p, budgetAllocations: rawV1 }, phases, gates, [], [], TODAY);
+  assert.equal(legacyMulti.hasLegacyUnassigned, true);
+  assert.equal(legacyMulti.totals.totalAllocated, 100000);
+  assert.equal(legacyMulti.byYear[0].hasForecast, false);
+
+  // Legacy v1 on a single-FY project maps seamlessly to that single FY
+  const singleProject = { id: "p-one", name: "One FY", galleryId: "g1", start: "2026-06-01", end: "2027-02-01", budgetAllocations: rawV1 };
+  const legacySingle = fiscalPlanOf(singleProject, [], [], [], [], TODAY);
+  assert.equal(legacySingle.multiYear, false);
+  assert.equal(legacySingle.hasLegacyUnassigned, false);
+  assert.equal(legacySingle.byYear[0].forecast, 100000);
 });
 
 

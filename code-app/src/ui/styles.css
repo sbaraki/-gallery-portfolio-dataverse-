@@ -3636,7 +3636,7 @@ button.gp-req-raidlink.is-closed {
 .gp-cat-budget-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   background: none;
   border: 0;
   padding: 2px 0;
@@ -3644,6 +3644,98 @@ button.gp-req-raidlink.is-closed {
   font-weight: 600;
   color: var(--gp-text);
   cursor: pointer;
+}
+.gp-cat-budget-meta {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--gp-muted);
+  font-variant-numeric: tabular-nums;
+  margin-left: 4px;
+}
+.gp-fy-add-btn {
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+.gp-fy-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.gp-fy-pill {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--gp-line);
+  background: var(--gp-surface);
+  color: var(--gp-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.gp-fy-pill:hover {
+  background: var(--gp-canvas);
+  border-color: var(--gp-line-strong, var(--gp-line));
+}
+.gp-fy-pill:focus-visible {
+  outline: 2px solid var(--gp-brand);
+  outline-offset: 2px;
+}
+.gp-fy-pill.is-active {
+  background: var(--gp-brand-tint, #ebf3fc);
+  border-color: var(--gp-brand);
+  color: var(--gp-brand);
+  font-weight: 600;
+}
+.gp-fy-pill-amt {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--gp-muted);
+}
+.gp-fy-pill.is-active .gp-fy-pill-amt {
+  color: var(--gp-brand);
+  opacity: 0.85;
+}
+.gp-fy-summary-table {
+  margin-bottom: 12px;
+  border: 1px solid var(--gp-line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.gp-fy-summary-table thead th {
+  border-top: 0;
+  background: var(--gp-canvas);
+}
+.gp-fy-summary-table tfoot td {
+  background: var(--gp-band, var(--gp-canvas));
+}
+.gp-fy-row-btn {
+  font-weight: 500;
+  color: var(--gp-brand);
+}
+.gp-fy-note,
+.gp-fy-hint {
+  font-size: 11.5px;
+  color: var(--gp-muted);
+  margin: 0 0 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+.gp-cat-budget-foot-sub td {
+  font-weight: 500 !important;
+  color: var(--gp-muted);
+  font-size: 11.5px;
 }
 .gp-cat-budget-wrap {
   margin-top: 6px;

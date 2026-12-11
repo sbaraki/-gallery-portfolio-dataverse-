@@ -1,21 +1,22 @@
 /** A project's Spending tab: the budget strip, spending requests with inline-expandable ExpenseGrid ledgers
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
-  Button, Dropdown,
-  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Option, Tooltip
+  Button,
+  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip
 } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular,
   Dismiss12Regular, DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled, Warning16Regular
 } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
+import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectSpendingCsv } from "../domain/exportCsv.ts";
+import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
-  applyApproval, approvalActions, budgetByCategory, canLogExpenses, fiscalLabel, fundsLabel, parseBudgetAllocations, projectCode,
-  removeExpense, removeExpenseLine, requestLines, requestYear, requestYears, saveBudgetAllocations, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
-  type BudgetAllocations, type ProjectView, type SpendFilter
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, parseBudgetAllocations, projectCode,
+  removeExpense, removeExpenseLine, requestLines, requestYear, saveBudgetAllocations, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
+  type BudgetAllocations, type ProjectView, type SpendFilter, type YearAllocations
 } from "../domain/project.ts";
 import { recordMoment } from "../domain/approvalRecord.ts";
 import { isStale, recallDraft, waitingDays } from "../domain/emailApproval.ts";
@@ -73,11 +74,10 @@ export function SpendingTab({
   canLogExpense?: boolean; onLogNew?(): void;
 }) {
   const b = view.budget;
-  // Costs carry a fiscal year: once a project spans more than one, the list can show one year at a time.
-  const years = requestYears(view.expenses, ctx.today);
   const [localYear, setLocalYear] = useState<number>();
   const year = onYear ? propYear : localYear;
   const setYear = onYear ?? setLocalYear;
+  const [extraYears, setExtraYears] = useState<number[]>([]);
   const expenses = year === undefined ? view.expenses : view.expenses.filter((e) => requestYear(e, ctx.today) === year);
   const counts = spendCounts(expenses);
   const [localFilter, setLocalFilter] = useState<SpendFilter>("all");
@@ -95,58 +95,121 @@ export function SpendingTab({
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const [catFilter, setCatFilter] = useState<number>();
   const initialAllocs = useMemo(() => parseBudgetAllocations(view.project.budgetAllocations), [view.project.budgetAllocations]);
-  const [draftLines, setDraftLines] = useState<Record<number, string>>(() =>
-    Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initialAllocs.lines[cat] ? String(initialAllocs.lines[cat]) : ""]))
+
+  const basePlan = useMemo(
+    () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears),
+    [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears]
   );
-  const [draftCont, setDraftCont] = useState(() => (initialAllocs.contingency ? String(initialAllocs.contingency) : ""));
-  const [allocErr, setAllocErr] = useState<string>();
-  useEffect(() => {
-    setDraftLines(Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initialAllocs.lines[cat] ? String(initialAllocs.lines[cat]) : ""])));
-    setDraftCont(initialAllocs.contingency ? String(initialAllocs.contingency) : "");
-    setAllocErr(undefined);
-  }, [initialAllocs]);
-  const catSummary = useMemo(() => {
-    const draftPayload: BudgetAllocations = {
-      version: 1,
-      ...(draftCont.trim() && Number.isFinite(Number(draftCont.trim())) ? { contingency: Number(draftCont.trim()) } : {}),
-      lines: Object.fromEntries(
-        BUDGET_LINE_ORDER
-          .map((cat) => [cat, (draftLines[cat] ?? "").trim()] as const)
-          .filter(([, raw]) => raw !== "" && Number.isFinite(Number(raw)))
-          .map(([cat, raw]) => [cat, Number(raw)])
-      )
-    };
-    const previewProject = { ...view.project, budgetAllocations: JSON.stringify(draftPayload) };
-    return budgetByCategory(previewProject, expenses, ctx.data.expenseLines);
-  }, [view.project, expenses, ctx.data.expenseLines, draftLines, draftCont]);
-  const commitAllocs = (nextLines: Record<number, string> = draftLines, nextCont: string = draftCont) => {
-    const outLines: Record<number, number> = {};
-    for (const cat of BUDGET_LINE_ORDER) {
-      const raw = (nextLines[cat] ?? "").trim();
-      if (!raw) continue;
-      outLines[cat] = Number(raw);
+
+  // Build editable draft map per FY: { [fy]: { lines: { [cat]: string }, contingency: string } }.
+  const buildDrafts = (allocs: BudgetAllocations, singleFy?: number): Record<number, { lines: Record<number, string>; contingency: string }> => {
+    const out: Record<number, { lines: Record<number, string>; contingency: string }> = {};
+    if (allocs.byYear && Object.keys(allocs.byYear).length > 0) {
+      for (const [yk, yb] of Object.entries(allocs.byYear)) {
+        const fy = Number(yk);
+        out[fy] = {
+          lines: Object.fromEntries(Object.entries(yb.lines).map(([c, v]) => [Number(c), String(v)])),
+          contingency: yb.contingency ? String(yb.contingency) : ""
+        };
+      }
+    } else if (singleFy !== undefined && (allocs.contingency !== undefined || Object.keys(allocs.lines).length > 0)) {
+      out[singleFy] = {
+        lines: Object.fromEntries(Object.entries(allocs.lines).map(([c, v]) => [Number(c), String(v)])),
+        contingency: allocs.contingency ? String(allocs.contingency) : ""
+      };
     }
-    const cRaw = nextCont.trim();
+    return out;
+  };
+
+  const singleFy = basePlan.multiYear ? undefined : basePlan.years[0];
+  const [draftByYear, setDraftByYear] = useState<Record<number, { lines: Record<number, string>; contingency: string }>>(
+    () => buildDrafts(initialAllocs, singleFy)
+  );
+  const [allocErr, setAllocErr] = useState<string>();
+  const [draftDirty, setDraftDirty] = useState(false);
+
+  useEffect(() => {
+    setDraftByYear(buildDrafts(initialAllocs, singleFy));
+    setAllocErr(undefined);
+    setDraftDirty(false);
+  }, [initialAllocs, singleFy]);
+
+  // Live preview of the fiscal plan reflecting any in-progress typed numbers.
+  const plan = useMemo(() => {
+    if (!draftDirty) return basePlan;
+    const byYear: Record<number, YearAllocations> = {};
+    for (const [yk, yd] of Object.entries(draftByYear)) {
+      const fy = Number(yk);
+      const lines: Record<number, number> = {};
+      for (const [ck, raw] of Object.entries(yd.lines)) {
+        const t = raw.trim();
+        if (t !== "" && Number.isFinite(Number(t))) lines[Number(ck)] = Number(t);
+      }
+      const cRaw = yd.contingency.trim();
+      const contingency = cRaw !== "" && Number.isFinite(Number(cRaw)) ? Number(cRaw) : undefined;
+      if (contingency !== undefined || Object.keys(lines).length > 0) {
+        byYear[fy] = { ...(contingency !== undefined ? { contingency } : {}), lines };
+      }
+    }
+    const previewProject = { ...view.project, budgetAllocations: JSON.stringify({ version: 2, byYear }) };
+    return fiscalPlanOf(previewProject, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears);
+  }, [basePlan, draftDirty, draftByYear, view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, extraYears]);
+
+  const commitAllocs = (nextDrafts: Record<number, { lines: Record<number, string>; contingency: string }> = draftByYear) => {
+    const byYear: Record<number, YearAllocations> = {};
+    for (const [yk, yd] of Object.entries(nextDrafts)) {
+      const fy = Number(yk);
+      const lines: Record<number, number> = {};
+      for (const [ck, raw] of Object.entries(yd.lines)) {
+        const t = raw.trim();
+        if (!t) continue;
+        lines[Number(ck)] = Number(t);
+      }
+      const cRaw = yd.contingency.trim();
+      const contingency = cRaw ? Number(cRaw) : undefined;
+      if (contingency !== undefined || Object.keys(lines).length > 0) {
+        byYear[fy] = { ...(contingency !== undefined ? { contingency } : {}), lines };
+      }
+    }
+    const payload: BudgetAllocations = { version: 2, lines: {}, byYear };
+    const out = saveBudgetAllocations(view.project, payload);
+    if (!out.ok) { setAllocErr(out.reason); return; }
+    setAllocErr(undefined);
+    setDraftDirty(false);
+    if (out.patches.length) ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin");
+  };
+
+  const assignLegacyToYear = (targetFy: number) => {
     const payload: BudgetAllocations = {
-      version: 1,
-      ...(cRaw ? { contingency: Number(cRaw) } : {}),
-      lines: outLines
+      version: 2,
+      lines: {},
+      byYear: {
+        [targetFy]: {
+          ...(initialAllocs.contingency !== undefined ? { contingency: initialAllocs.contingency } : {}),
+          lines: { ...initialAllocs.lines }
+        }
+      }
     };
     const out = saveBudgetAllocations(view.project, payload);
     if (!out.ok) { setAllocErr(out.reason); return; }
     setAllocErr(undefined);
-    if (out.patches.length) ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin");
+    setDraftDirty(false);
+    if (out.patches.length) ctx.apply(`Assigned forecast to ${fiscalLabel(targetFy)}`, out, "admin");
+    setYear(targetFy);
   };
+
   const revertAllocs = () => {
-    setDraftLines(Object.fromEntries(BUDGET_LINE_ORDER.map((cat) => [cat, initialAllocs.lines[cat] ? String(initialAllocs.lines[cat]) : ""])));
-    setDraftCont(initialAllocs.contingency ? String(initialAllocs.contingency) : "");
+    setDraftByYear(buildDrafts(initialAllocs, singleFy));
     setAllocErr(undefined);
+    setDraftDirty(false);
   };
-  const [catOpen, setCatOpen] = useState(false);
+
+  const [catOpen, setCatOpen] = useState(true);
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
     setCatFilter(undefined);
-    setCatOpen(false);
+    setExtraYears([]);
+    setCatOpen(true);
   }, [view.project.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!item || handledItem.current === item) return;
@@ -170,6 +233,44 @@ export function SpendingTab({
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
 
+  // Which FY is currently being viewed/edited in the Fiscal Plan table?
+  const activeFyPlan = year !== undefined ? plan.byYear.find((y) => y.fy === year) : undefined;
+  const editingFy = activeFyPlan ? activeFyPlan.fy : (!plan.multiYear ? plan.years[0] : undefined);
+  const tableRows = activeFyPlan ? activeFyPlan.rows : plan.totals.rows;
+  const tableCont = activeFyPlan ? activeFyPlan.contingency : plan.totals.contingency;
+  const tableForecast = activeFyPlan ? (activeFyPlan.hasForecast ? activeFyPlan.forecast : undefined) : (plan.totals.hasAllocations ? plan.totals.totalAllocated : undefined);
+  const tableCommitted = activeFyPlan ? activeFyPlan.committed : plan.totals.committed;
+  const tableSpent = activeFyPlan ? activeFyPlan.spent : plan.totals.spent;
+  const tableLeft = activeFyPlan ? activeFyPlan.left : plan.totals.left;
+  const tableOver = activeFyPlan ? activeFyPlan.over : plan.totals.over;
+  const canEditForecast = isAdmin && editingFy !== undefined;
+  const addableYears = useMemo(() => {
+    const minY = plan.years[0];
+    const maxY = plan.years[plan.years.length - 1];
+    const candidates = [minY - 1, maxY + 1, maxY + 2];
+    return [...new Set(candidates)].filter((y) => !plan.years.includes(y)).sort((a, b) => a - b);
+  }, [plan.years]);
+  const fySpanLabel = plan.years.length > 1
+    ? `${fiscalLabel(plan.years[0], true)} – ${fiscalLabel(plan.years[plan.years.length - 1], true)}`
+    : fiscalLabel(plan.years[0]);
+
+  const setDraftLine = (fy: number, cat: number, value: string) => {
+    setDraftDirty(true);
+    setAllocErr(undefined);
+    setDraftByYear((prev) => {
+      const cur = prev[fy] ?? { lines: {}, contingency: "" };
+      return { ...prev, [fy]: { ...cur, lines: { ...cur.lines, [cat]: value } } };
+    });
+  };
+  const setDraftContingency = (fy: number, value: string) => {
+    setDraftDirty(true);
+    setAllocErr(undefined);
+    setDraftByYear((prev) => {
+      const cur = prev[fy] ?? { lines: {}, contingency: "" };
+      return { ...prev, [fy]: { ...cur, contingency: value } };
+    });
+  };
+
   return (
     <div className="gp-sb-spend">
       <div className="gp-tab-head">
@@ -177,14 +278,31 @@ export function SpendingTab({
           Spending{counts.all > 0 && <span className="gp-tab-head-count">{counts.all}</span>}
         </h3>
         <div className="gp-tab-head-acts">
-          {rows.length > 0 && (
-            <Tooltip content="Export CSV" relationship="label">
-              <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} aria-label="Export CSV" onClick={() => {
-                const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
-                downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
-              }} />
-            </Tooltip>
-          )}
+          <Menu positioning="below-end">
+            <MenuTrigger disableButtonEnhancement>
+              <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} aria-label="Export spending data">
+                Export
+              </Button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem onClick={() => {
+                  const bytes = projectFiscalXlsx(view, plan, ctx.data.expenseLines, ctx.today);
+                  downloadBytes(bytes, `${projectCode(view.project).toLowerCase()}-fiscal-plan-${ctx.today}.xlsx`, XLSX_MIME);
+                }}>
+                  Export Excel (.xlsx)
+                </MenuItem>
+                {rows.length > 0 && (
+                  <MenuItem onClick={() => {
+                    const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
+                    downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
+                  }}>
+                    Export requests (.csv)
+                  </MenuItem>
+                )}
+              </MenuList>
+            </MenuPopover>
+          </Menu>
           {isMember && canLogExpense && onLogNew && (
             <Button appearance="secondary" size="small" icon={<Add16Regular />} onClick={onLogNew}>New expense</Button>
           )}
@@ -221,21 +339,126 @@ export function SpendingTab({
         </div>
       </section>
 
-      <section className="gp-cat-budget" aria-label="Budget by category">
+      <section className="gp-cat-budget" aria-label="Fiscal plan">
         <div className="gp-cat-budget-head">
           <button type="button" className="gp-cat-budget-toggle" aria-expanded={catOpen} onClick={() => setCatOpen((v) => !v)}>
             {catOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-            <span>By category</span>
+            <span>Fiscal plan</span>
+            <span className="gp-cat-budget-meta">
+              {fySpanLabel}
+              {plan.totals.hasAllocations && ` · Forecast ${money(plan.totals.totalAllocated)}`}
+            </span>
           </button>
+          {isAdmin && catOpen && addableYears.length > 0 && (
+            <Menu positioning="below-end">
+              <MenuTrigger disableButtonEnhancement>
+                <Button appearance="subtle" size="small" icon={<Add16Regular />} className="gp-fy-add-btn">FY</Button>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  {addableYears.map((fy) => (
+                    <MenuItem key={fy} onClick={() => {
+                      setExtraYears((prev) => (prev.includes(fy) ? prev : [...prev, fy]));
+                      setYear(fy);
+                    }}>
+                      Add {fiscalLabel(fy)}
+                    </MenuItem>
+                  ))}
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          )}
         </div>
         {catOpen && (
           <div className="gp-cat-budget-wrap">
-            <table className="gp-cat-budget-table">
+            {plan.multiYear && (
+              <div className="gp-fy-bar" role="group" aria-label="Fiscal year scope">
+                <button
+                  type="button"
+                  className={"gp-fy-pill" + (year === undefined ? " is-active" : "")}
+                  aria-pressed={year === undefined}
+                  onClick={() => setYear(undefined)}
+                >
+                  All FYs
+                </button>
+                {plan.byYear.map((y) => (
+                  <button
+                    key={y.fy}
+                    type="button"
+                    className={"gp-fy-pill" + (year === y.fy ? " is-active" : "")}
+                    aria-pressed={year === y.fy}
+                    onClick={() => setYear(y.fy)}
+                  >
+                    <span>{y.shortLabel}</span>
+                    {y.hasForecast && <span className="gp-fy-pill-amt">{money(y.forecast)}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {plan.multiYear && year === undefined && (
+              <table className="gp-cat-budget-table gp-fy-summary-table" aria-label="Spending by fiscal year">
+                <thead>
+                  <tr>
+                    <th>Fiscal year</th>
+                    <th className="gp-cat-col-plan">Forecast</th>
+                    <th>Committed</th>
+                    <th>Spent</th>
+                    <th>Left</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plan.byYear.map((y) => (
+                    <tr key={y.fy} className={y.over ? "is-over" : undefined} onClick={() => setYear(y.fy)}>
+                      <td>
+                        <button type="button" className="gp-cat-row-btn gp-fy-row-btn" onClick={(e) => { e.stopPropagation(); setYear(y.fy); }}>
+                          {y.label}
+                        </button>
+                      </td>
+                      <td className="gp-cat-col-plan">{y.hasForecast ? money(y.forecast) : "—"}</td>
+                      <td>{money(y.committed)}</td>
+                      <td>{money(y.spent)}</td>
+                      <td className={y.over ? "gp-cell-bad" : undefined}>
+                        {y.over && <Warning16Regular aria-label="Over fiscal year forecast" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                        {y.left !== undefined ? (y.left < 0 ? `-${money(-y.left)}` : money(y.left)) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    <td className="gp-cat-col-plan">{plan.totals.hasAllocations ? money(plan.totals.totalAllocated) : "—"}</td>
+                    <td>{money(plan.totals.committed)}</td>
+                    <td>{money(plan.totals.spent)}</td>
+                    <td className={plan.totals.over ? "gp-cell-bad" : undefined}>
+                      {plan.totals.left !== undefined ? (plan.totals.left < 0 ? `-${money(-plan.totals.left)}` : money(plan.totals.left)) : "—"}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            )}
+
+            {plan.hasLegacyUnassigned && year === undefined && isAdmin && (
+              <div className="gp-fy-note">
+                <span>Existing forecast isn&apos;t split by fiscal year yet. Select a year above to plan by FY, or</span>
+                <button type="button" className="gp-link-btn" onClick={() => assignLegacyToYear(plan.years[0])}>
+                  assign to {fiscalLabel(plan.years[0])}
+                </button>
+                <span>.</span>
+              </div>
+            )}
+
+            {plan.multiYear && year === undefined && isAdmin && !plan.hasLegacyUnassigned && (
+              <div className="gp-fy-hint">Select a fiscal year above to edit category forecasts by year.</div>
+            )}
+
+            <table className="gp-cat-budget-table" aria-label={activeFyPlan ? `By category (${activeFyPlan.label})` : "By category"}>
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th className="gp-cat-col-plan" title="Editable forecast">
-                    Planned <span className="gp-cat-col-tag">forecast</span>
+                  <th className="gp-cat-col-plan" title={canEditForecast ? `Editable forecast (${fiscalLabel(editingFy!)})` : "Sum of fiscal year forecasts"}>
+                    Forecast <span className="gp-cat-col-tag">{activeFyPlan ? activeFyPlan.shortLabel : plan.multiYear ? "All FYs" : fiscalLabel(plan.years[0], true)}</span>
                   </th>
                   <th>Committed</th>
                   <th>Spent</th>
@@ -243,8 +466,9 @@ export function SpendingTab({
                 </tr>
               </thead>
               <tbody>
-                {catSummary.rows.map((r) => {
+                {tableRows.map((r) => {
                   const active = catFilter === r.category;
+                  const draftVal = editingFy !== undefined ? (draftByYear[editingFy]?.lines[r.category] ?? "") : "";
                   return (
                     <tr key={r.category} className={(active ? "is-active" : "") + (r.over ? " is-over" : "")}
                       onClick={() => setCatFilter(active ? undefined : r.category)}>
@@ -254,22 +478,18 @@ export function SpendingTab({
                           {r.label}
                         </button>
                       </td>
-                      <td className="gp-cat-col-plan" onClick={isAdmin ? (e) => e.stopPropagation() : undefined}>
-                        {isAdmin ? (
+                      <td className="gp-cat-col-plan" onClick={canEditForecast ? (e) => e.stopPropagation() : undefined}>
+                        {canEditForecast ? (
                           <span className="gp-cat-plan-edit">
                             <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
                             <input
                               type="text"
                               inputMode="decimal"
                               className="gp-cat-plan-input"
-                              aria-label={`Planned ${r.label}`}
+                              aria-label={`Forecast ${r.label} (${fiscalLabel(editingFy!)})`}
                               placeholder="—"
-                              value={draftLines[r.category] ?? ""}
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                setDraftLines((p) => ({ ...p, [r.category]: v }));
-                                setAllocErr(undefined);
-                              }}
+                              value={draftVal}
+                              onChange={(e) => setDraftLine(editingFy!, r.category, e.target.value)}
                               onBlur={() => commitAllocs()}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
@@ -284,30 +504,27 @@ export function SpendingTab({
                       <td>{money(r.committed)}</td>
                       <td>{money(r.spent)}</td>
                       <td className={r.over ? "gp-cell-bad" : undefined}>
-                        {r.over && <Warning16Regular aria-label="Over category allocation" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                        {r.over && <Warning16Regular aria-label="Over category forecast" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
                         {r.remaining !== undefined ? (r.remaining < 0 ? `-${money(-r.remaining)}` : money(r.remaining)) : "—"}
                       </td>
                     </tr>
                   );
                 })}
-                {(isAdmin || catSummary.contingency !== undefined) && (
+                {(canEditForecast || tableCont !== undefined) && (
                   <tr className="gp-cat-budget-sub">
                     <td>Contingency</td>
                     <td className="gp-cat-col-plan">
-                      {isAdmin ? (
+                      {canEditForecast ? (
                         <span className="gp-cat-plan-edit">
                           <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
                           <input
                             type="text"
                             inputMode="decimal"
                             className="gp-cat-plan-input"
-                            aria-label="Planned Contingency"
+                            aria-label={`Forecast Contingency (${fiscalLabel(editingFy!)})`}
                             placeholder="—"
-                            value={draftCont}
-                            onChange={(e) => {
-                              setDraftCont(e.target.value);
-                              setAllocErr(undefined);
-                            }}
+                            value={draftByYear[editingFy!]?.contingency ?? ""}
+                            onChange={(e) => setDraftContingency(editingFy!, e.target.value)}
                             onBlur={() => commitAllocs()}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
@@ -316,26 +533,35 @@ export function SpendingTab({
                           />
                         </span>
                       ) : (
-                        money(catSummary.contingency ?? 0)
+                        money(tableCont ?? 0)
                       )}
                     </td>
                     <td>—</td>
                     <td>—</td>
-                    <td>{catSummary.contingency !== undefined ? money(catSummary.contingency) : "—"}</td>
+                    <td>{tableCont !== undefined ? money(tableCont) : "—"}</td>
                   </tr>
                 )}
               </tbody>
-              {(catSummary.hasAllocations || isAdmin) && b.budget > 0 && catSummary.totalAllocated !== b.budget && (
-                <tfoot>
-                  <tr>
-                    <td>{catSummary.unallocated < 0 ? "Over-allocated" : "Unallocated"}</td>
-                    <td className={"gp-cat-col-plan" + (catSummary.unallocated < 0 ? " gp-cell-bad" : "")}>
-                      {catSummary.unallocated < 0 ? `-${money(-catSummary.unallocated)}` : money(catSummary.unallocated)}
+              <tfoot>
+                <tr>
+                  <td>{activeFyPlan ? `Total (${activeFyPlan.shortLabel})` : "Total"}</td>
+                  <td className="gp-cat-col-plan">{tableForecast !== undefined ? money(tableForecast) : "—"}</td>
+                  <td>{money(tableCommitted)}</td>
+                  <td>{money(tableSpent)}</td>
+                  <td className={tableOver ? "gp-cell-bad" : undefined}>
+                    {tableLeft !== undefined ? (tableLeft < 0 ? `-${money(-tableLeft)}` : money(tableLeft)) : "—"}
+                  </td>
+                </tr>
+                {!activeFyPlan && (plan.totals.hasAllocations || isAdmin) && b.budget > 0 && plan.totals.totalAllocated !== b.budget && (
+                  <tr className="gp-cat-budget-foot-sub">
+                    <td>{plan.totals.unallocated < 0 ? "Over-allocated vs budget" : "Unallocated vs budget"}</td>
+                    <td className={"gp-cat-col-plan" + (plan.totals.unallocated < 0 ? " gp-cell-bad" : "")}>
+                      {plan.totals.unallocated < 0 ? `-${money(-plan.totals.unallocated)}` : money(plan.totals.unallocated)}
                     </td>
                     <td colSpan={3} />
                   </tr>
-                </tfoot>
-              )}
+                )}
+              </tfoot>
             </table>
             {allocErr && <div className="gp-cat-alloc-err" role="alert">{allocErr}</div>}
           </div>
@@ -344,6 +570,11 @@ export function SpendingTab({
 
       <section className="gp-sb-section">
         <div className="gp-tab-filters">
+          {year !== undefined && (
+            <button type="button" className="gp-filter-chip" onClick={() => setYear(undefined)}>
+              {fiscalLabel(year)} <Dismiss12Regular aria-hidden="true" />
+            </button>
+          )}
           {catFilter !== undefined && (
             <button type="button" className="gp-filter-chip" onClick={() => setCatFilter(undefined)}>
               {BUDGET_LINE_LABEL[catFilter] ?? "Category"} <Dismiss12Regular aria-hidden="true" />
@@ -365,13 +596,6 @@ export function SpendingTab({
               </button>
             )}
           </div>
-          {(years.length > 1 || year !== undefined) && (
-            <Dropdown size="small" className="gp-filter" aria-label="Fiscal year" value={year === undefined ? "All years" : fiscalLabel(year)}
-              selectedOptions={[year === undefined ? "" : String(year)]} onOptionSelect={(_, d) => setYear(d.optionValue ? Number(d.optionValue) : undefined)}>
-              <Option value="" text="All years">All years</Option>
-              {years.map((y) => <Option key={y} value={String(y)} text={fiscalLabel(y)}>{fiscalLabel(y)}</Option>)}
-            </Dropdown>
-          )}
           {view.expenses.length > SEARCH_FROM && (
             <FindBox label="Find a request" value={search} onChange={setSearch} />
           )}

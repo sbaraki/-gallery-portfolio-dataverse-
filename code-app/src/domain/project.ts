@@ -18,8 +18,8 @@
  */
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, CommentTarget, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
 import { gateName, sortCriteria, type Changes, type Outcome, type Patch, type Removal } from "./stageGate.ts";
-import type { Comment, Expense, ExpenseLine, ISODay, Portfolio, Project, RaidItem } from "./types.ts";
-import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
+import type { Comment, Expense, ExpenseLine, Gate, ISODay, Phase, Portfolio, Project, RaidItem } from "./types.ts";
+import { fiscalLabel, fiscalYearOf, isFiscalYear, isISODay } from "./dates.ts";
 
 /* ------------------------------------------------------------------ RAID */
 
@@ -181,37 +181,101 @@ export function spentOf(e: Expense, lines: ExpenseLine[]): { spent: number; over
 
 /* ------------------------------------------- category budget allocations */
 
-export interface BudgetAllocations {
-  version: 1;
+export interface YearAllocations {
   contingency?: number;
   lines: Record<number, number>;
 }
 
-/** Tolerant parser for `muse_budgetallocations` JSON. */
+export interface BudgetAllocations {
+  version: 1 | 2;
+  /** Flat (v1) or rolled-up total across all FYs (v2). */
+  contingency?: number;
+  /** Flat (v1) or rolled-up category totals across all FYs (v2). */
+  lines: Record<number, number>;
+  /** Per-fiscal-year planned forecasts (key = FY start year, e.g. 2026 for FY 2026-27). */
+  byYear?: Record<number, YearAllocations>;
+}
+
+function parseYearBlock(raw: unknown): YearAllocations | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const obj = raw as { contingency?: unknown; lines?: Record<string, unknown> };
+  const lines: Record<number, number> = {};
+  if (obj.lines && typeof obj.lines === "object") {
+    for (const [k, v] of Object.entries(obj.lines)) {
+      const cat = Number(k);
+      const amt = typeof v === "number" ? v : Number(v);
+      if (Number.isInteger(cat) && Number.isFinite(amt) && amt > 0) lines[cat] = roundCents(amt);
+    }
+  }
+  const c = typeof obj.contingency === "number" ? obj.contingency : Number(obj.contingency);
+  const contingency = Number.isFinite(c) && c > 0 ? roundCents(c) : undefined;
+  if (contingency === undefined && Object.keys(lines).length === 0) return undefined;
+  return { ...(contingency !== undefined ? { contingency } : {}), lines };
+}
+
+/** Tolerant parser for `muse_budgetallocations` JSON (supports v1 flat and v2 per-fiscal-year). */
 export function parseBudgetAllocations(raw?: string): BudgetAllocations {
   if (!raw?.trim()) return { version: 1, lines: {} };
   try {
-    const obj = JSON.parse(raw) as { contingency?: unknown; lines?: Record<string, unknown> };
+    const obj = JSON.parse(raw) as { contingency?: unknown; lines?: Record<string, unknown>; byYear?: Record<string, unknown> };
     if (!obj || typeof obj !== "object") return { version: 1, lines: {} };
-    const lines: Record<number, number> = {};
-    if (obj.lines && typeof obj.lines === "object") {
-      for (const [k, v] of Object.entries(obj.lines)) {
-        const cat = Number(k);
-        const amt = typeof v === "number" ? v : Number(v);
-        if (Number.isInteger(cat) && Number.isFinite(amt) && amt > 0) lines[cat] = roundCents(amt);
+    if (obj.byYear && typeof obj.byYear === "object") {
+      const byYear: Record<number, YearAllocations> = {};
+      const totalLines: Record<number, number> = {};
+      let totalCont = 0;
+      let hasCont = false;
+      for (const [yk, yv] of Object.entries(obj.byYear)) {
+        const fy = Number(yk);
+        if (!isFiscalYear(fy)) continue;
+        const block = parseYearBlock(yv);
+        if (!block) continue;
+        byYear[fy] = block;
+        for (const [ck, amt] of Object.entries(block.lines)) {
+          const cat = Number(ck);
+          totalLines[cat] = roundCents((totalLines[cat] ?? 0) + amt);
+        }
+        if (block.contingency !== undefined) {
+          totalCont = roundCents(totalCont + block.contingency);
+          hasCont = true;
+        }
+      }
+      if (Object.keys(byYear).length > 0) {
+        return { version: 2, ...(hasCont ? { contingency: totalCont } : {}), lines: totalLines, byYear };
       }
     }
-    const c = typeof obj.contingency === "number" ? obj.contingency : Number(obj.contingency);
-    const contingency = Number.isFinite(c) && c > 0 ? roundCents(c) : undefined;
-    return { version: 1, ...(contingency !== undefined ? { contingency } : {}), lines };
+    const flat = parseYearBlock(obj);
+    if (!flat) return { version: 1, lines: {} };
+    return { version: 1, ...(flat.contingency !== undefined ? { contingency: flat.contingency } : {}), lines: flat.lines };
   } catch {
     return { version: 1, lines: {} };
   }
 }
 
-/** Serialize category allocations, omitting zero/empty entries. Returns undefined when empty. */
+/** Serialize category allocations (v2 when `byYear` has entries, else v1 flat), omitting zero/empty entries. Returns undefined when empty. */
 export function serializeBudgetAllocations(a?: BudgetAllocations): string | undefined {
   if (!a) return undefined;
+  if (a.byYear && typeof a.byYear === "object") {
+    const outByYear: Record<string, { contingency?: number; lines: Record<string, number> }> = {};
+    for (const [yk, yv] of Object.entries(a.byYear)) {
+      const fy = Number(yk);
+      if (!isFiscalYear(fy) || !yv) continue;
+      const lines: Record<string, number> = {};
+      for (const [k, v] of Object.entries(yv.lines ?? {})) {
+        const cat = Number(k);
+        if (Number.isInteger(cat) && Number.isFinite(v) && v > 0) lines[String(cat)] = roundCents(v);
+      }
+      const contingency = yv.contingency !== undefined && Number.isFinite(yv.contingency) && yv.contingency > 0
+        ? roundCents(yv.contingency) : undefined;
+      if (contingency !== undefined || Object.keys(lines).length > 0) {
+        outByYear[String(fy)] = { ...(contingency !== undefined ? { contingency } : {}), lines };
+      }
+    }
+    if (Object.keys(outByYear).length > 0) {
+      return JSON.stringify({ version: 2, byYear: outByYear });
+    }
+    // If byYear was explicitly provided (v2) and all entries were cleared, return undefined (empty).
+    if (a.version === 2) return undefined;
+  }
   const lines: Record<string, number> = {};
   for (const [k, v] of Object.entries(a.lines ?? {})) {
     const cat = Number(k);
@@ -231,6 +295,20 @@ export function saveBudgetAllocations(project: Project, next: BudgetAllocations)
   for (const [k, v] of Object.entries(next.lines ?? {})) {
     if (!Number.isFinite(v) || v < 0) {
       return { ok: false, reason: `${BUDGET_LINE_LABEL[Number(k)] ?? "Category"} allocation must be zero or positive.` };
+    }
+  }
+  if (next.byYear) {
+    for (const [yk, yv] of Object.entries(next.byYear)) {
+      const fy = Number(yk);
+      if (!isFiscalYear(fy)) return { ok: false, reason: `Invalid fiscal year (${yk}).` };
+      if (yv.contingency !== undefined && (!Number.isFinite(yv.contingency) || yv.contingency < 0)) {
+        return { ok: false, reason: `Contingency (${fiscalLabel(fy, true)}) must be zero or positive.` };
+      }
+      for (const [k, v] of Object.entries(yv.lines ?? {})) {
+        if (!Number.isFinite(v) || v < 0) {
+          return { ok: false, reason: `${BUDGET_LINE_LABEL[Number(k)] ?? "Category"} (${fiscalLabel(fy, true)}) forecast must be zero or positive.` };
+        }
+      }
     }
   }
   const serialized = serializeBudgetAllocations(next);
@@ -262,6 +340,287 @@ export interface CategoryBudgetSummary {
   totalAllocated: number;
   unallocated: number;
   hasAllocations: boolean;
+}
+
+export interface FiscalYearPlan {
+  fy: number;
+  label: string;
+  shortLabel: string;
+  rows: CategoryBudgetRow[];
+  contingency?: number;
+  forecast: number;
+  hasForecast: boolean;
+  committed: number;
+  pending: number;
+  spent: number;
+  left?: number;
+  over: boolean;
+}
+
+export interface FiscalPlan {
+  years: number[];
+  multiYear: boolean;
+  /** True when a multi-FY project has legacy v1 flat allocations not yet assigned to individual FYs. */
+  hasLegacyUnassigned: boolean;
+  byYear: FiscalYearPlan[];
+  totals: CategoryBudgetSummary & {
+    committed: number;
+    pending: number;
+    spent: number;
+    left?: number;
+    over: boolean;
+  };
+}
+
+const MAX_FY_SPAN = 15;
+
+/** All fiscal years a project spans (ascending): contiguous schedule range (project, phases, gates, opening/closing)
+ *  plus any FYs present on its requests, logged expenses, or saved FY forecasts. Defaults to current FY if undated. */
+export function projectFiscalYears(
+  project: Project,
+  phases: readonly Phase[],
+  gates: readonly Gate[],
+  expenses: readonly Expense[],
+  lines: readonly ExpenseLine[],
+  today: ISODay
+): number[] {
+  const scheduleYears: number[] = [];
+  const addDate = (d?: ISODay) => { if (isISODay(d)) scheduleYears.push(fiscalYearOf(d)); };
+  addDate(project.start);
+  addDate(project.end);
+  addDate(project.opening);
+  addDate(project.closing);
+  for (const p of phases) {
+    if (p.projectId !== project.id) continue;
+    addDate(p.start);
+    addDate(p.end);
+  }
+  for (const g of gates) {
+    if (g.projectId !== project.id) continue;
+    addDate(g.due);
+  }
+
+  const years = new Set<number>();
+  if (scheduleYears.length > 0) {
+    const minY = Math.min(...scheduleYears);
+    const maxY = Math.min(Math.max(...scheduleYears), minY + MAX_FY_SPAN - 1);
+    for (let y = minY; y <= maxY; y++) years.add(y);
+  }
+
+  const expIds = new Set<string>();
+  for (const e of expenses) {
+    if (e.projectId !== project.id) continue;
+    expIds.add(e.id);
+    years.add(requestYear(e, today));
+  }
+  for (const l of lines) {
+    if (!expIds.has(l.expenseId)) continue;
+    years.add(lineYear(l, today));
+  }
+
+  const parsed = parseBudgetAllocations(project.budgetAllocations);
+  if (parsed.byYear) {
+    for (const k of Object.keys(parsed.byYear)) {
+      const fy = Number(k);
+      if (isFiscalYear(fy)) years.add(fy);
+    }
+  }
+
+  if (years.size === 0) years.add(fiscalYearOf(today));
+  return [...years].sort((a, b) => a - b);
+}
+
+/** Full multi-FY fiscal plan for a project: Forecast, Committed (by request FY), Pending, Spent (by expense line FY),
+ *  and Left — broken down by fiscal year and rolled up across all FYs. */
+export function fiscalPlanOf(
+  project: Project,
+  phases: readonly Phase[],
+  gates: readonly Gate[],
+  expenses: readonly Expense[],
+  lines: readonly ExpenseLine[],
+  today: ISODay,
+  extraYears: readonly number[] = []
+): FiscalPlan {
+  const yearSet = new Set(projectFiscalYears(project, phases, gates, expenses, lines, today));
+  for (const y of extraYears) if (isFiscalYear(y)) yearSet.add(y);
+  const years = [...yearSet].sort((a, b) => a - b);
+  const multiYear = years.length > 1;
+
+  const parsed = parseBudgetAllocations(project.budgetAllocations);
+  const hasByYear = !!parsed.byYear && Object.keys(parsed.byYear).length > 0;
+  const hasLegacyFlat = !hasByYear && (parsed.contingency !== undefined || Object.keys(parsed.lines).length > 0);
+  const hasLegacyUnassigned = hasLegacyFlat && multiYear;
+
+  const projExpenses = expenses.filter((e) => e.projectId === project.id);
+  const expById = new Map(projExpenses.map((e) => [e.id, e]));
+
+  const extras = new Set<number>();
+  for (const k of Object.keys(parsed.lines)) extras.add(Number(k));
+  if (parsed.byYear) {
+    for (const yb of Object.values(parsed.byYear)) {
+      for (const k of Object.keys(yb.lines)) extras.add(Number(k));
+    }
+  }
+  for (const e of projExpenses) extras.add(e.budgetLine ?? 100000006);
+
+  const ordered: number[] = [...BUDGET_LINE_ORDER];
+  for (const cat of [...extras].sort((a, b) => a - b)) {
+    if (!ordered.includes(cat)) ordered.push(cat);
+  }
+
+  // Bucket committed & pending by (fy, cat) using requestYear, and spent by (fy, cat) using lineYear.
+  const key = (fy: number, cat: number) => `${fy}:${cat}`;
+  const committedBy = new Map<string, number>();
+  const pendingBy = new Map<string, number>();
+  const spentBy = new Map<string, number>();
+
+  for (const e of projExpenses) {
+    const cat = e.budgetLine ?? 100000006;
+    const fy = requestYear(e, today);
+    const k = key(fy, cat);
+    if (e.status === ExpenseStatus.Approved) {
+      committedBy.set(k, roundCents((committedBy.get(k) ?? 0) + (e.amount ?? 0)));
+    } else if (isAwaiting(e)) {
+      pendingBy.set(k, roundCents((pendingBy.get(k) ?? 0) + (e.amount ?? 0)));
+    }
+  }
+
+  for (const l of lines) {
+    const parent = expById.get(l.expenseId);
+    if (!parent || parent.status !== ExpenseStatus.Approved) continue;
+    const cat = parent.budgetLine ?? 100000006;
+    const fy = lineYear(l, today);
+    const k = key(fy, cat);
+    spentBy.set(k, roundCents((spentBy.get(k) ?? 0) + (l.amount ?? 0)));
+  }
+
+  const byYear: FiscalYearPlan[] = years.map((fy) => {
+    const yearAlloc: YearAllocations | undefined = hasByYear
+      ? parsed.byYear![fy]
+      : !multiYear && hasLegacyFlat
+        ? { lines: parsed.lines, contingency: parsed.contingency }
+        : undefined;
+    let forecast = yearAlloc?.contingency ?? 0;
+    let hasForecast = yearAlloc?.contingency !== undefined;
+    let committed = 0;
+    let pending = 0;
+    let spent = 0;
+
+    const rows: CategoryBudgetRow[] = ordered.map((cat) => {
+      const allocated = yearAlloc?.lines[cat];
+      if (allocated !== undefined) {
+        forecast = roundCents(forecast + allocated);
+        hasForecast = true;
+      }
+      const c = committedBy.get(key(fy, cat)) ?? 0;
+      const p = pendingBy.get(key(fy, cat)) ?? 0;
+      const s = spentBy.get(key(fy, cat)) ?? 0;
+      committed = roundCents(committed + c);
+      pending = roundCents(pending + p);
+      spent = roundCents(spent + s);
+      const remaining = allocated !== undefined ? roundCents(allocated - c) : undefined;
+      const over = allocated !== undefined && c > allocated;
+      return {
+        category: cat,
+        label: BUDGET_LINE_LABEL[cat] ?? `Category ${cat}`,
+        allocated,
+        committed: c,
+        pending: p,
+        spent: s,
+        remaining,
+        over
+      };
+    });
+
+    const left = hasForecast ? roundCents(forecast - committed) : undefined;
+    return {
+      fy,
+      label: fiscalLabel(fy),
+      shortLabel: fiscalLabel(fy, true),
+      rows,
+      contingency: yearAlloc?.contingency,
+      forecast,
+      hasForecast,
+      committed,
+      pending,
+      spent,
+      left,
+      over: hasForecast && committed > forecast
+    };
+  });
+
+  // Project-wide totals across all FYs.
+  let totalCommitted = 0;
+  let totalPending = 0;
+  let totalSpent = 0;
+  let totalCont = 0;
+  let hasCont = false;
+  if (hasLegacyUnassigned) {
+    if (parsed.contingency !== undefined) { totalCont = parsed.contingency; hasCont = true; }
+  } else {
+    for (const y of byYear) {
+      if (y.contingency !== undefined) { totalCont = roundCents(totalCont + y.contingency); hasCont = true; }
+    }
+  }
+
+  let totalAllocated = hasCont ? totalCont : 0;
+  const totalRows: CategoryBudgetRow[] = ordered.map((cat, idx) => {
+    let allocSum = 0;
+    let hasAlloc = false;
+    let c = 0;
+    let p = 0;
+    let s = 0;
+    for (const y of byYear) {
+      const r = y.rows[idx];
+      if (!hasLegacyUnassigned && r.allocated !== undefined) {
+        allocSum = roundCents(allocSum + r.allocated);
+        hasAlloc = true;
+      }
+      c = roundCents(c + r.committed);
+      p = roundCents(p + r.pending);
+      s = roundCents(s + r.spent);
+    }
+    const allocated = hasLegacyUnassigned ? parsed.lines[cat] : (hasAlloc ? allocSum : undefined);
+    if (allocated !== undefined) totalAllocated = roundCents(totalAllocated + allocated);
+    totalCommitted = roundCents(totalCommitted + c);
+    totalPending = roundCents(totalPending + p);
+    totalSpent = roundCents(totalSpent + s);
+    const remaining = allocated !== undefined ? roundCents(allocated - c) : undefined;
+    const over = allocated !== undefined && c > allocated;
+    return {
+      category: cat,
+      label: BUDGET_LINE_LABEL[cat] ?? `Category ${cat}`,
+      allocated,
+      committed: c,
+      pending: p,
+      spent: s,
+      remaining,
+      over
+    };
+  });
+
+  const hasAllocations = hasByYear || hasLegacyFlat;
+  const unallocated = roundCents((project.budget ?? 0) - totalAllocated);
+  const left = hasAllocations ? roundCents(totalAllocated - totalCommitted) : undefined;
+
+  return {
+    years,
+    multiYear,
+    hasLegacyUnassigned,
+    byYear,
+    totals: {
+      rows: totalRows,
+      contingency: hasCont ? totalCont : undefined,
+      totalAllocated,
+      unallocated,
+      hasAllocations,
+      committed: totalCommitted,
+      pending: totalPending,
+      spent: totalSpent,
+      left,
+      over: hasAllocations && totalCommitted > totalAllocated
+    }
+  };
 }
 
 /** Compute planned vs. committed/pending/spent per cost category (plus contingency and unallocated). */
