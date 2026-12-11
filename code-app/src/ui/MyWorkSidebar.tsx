@@ -733,8 +733,8 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           <div className="gp-mywork-stage">
             <DialogBody className="gp-mywork-body" ref={listRef}>
               <div className="gp-myhub-stream" aria-label="Portfolio work">
-                {portfolioColumn}
                 {tasksColumn}
+                {portfolioColumn}
               </div>
             </DialogBody>
             {sheetNode}
