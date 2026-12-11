@@ -495,8 +495,8 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             const prevPhaseRow = prevRow?.kind === "phaseGroup" ? rows[i - 2] : prevRow;
             return (
               <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
-                onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} showStatus={showStatus} showPhases={showPhases} prev={prevPhaseRow}
-                afterGroup={prevRow?.kind === "phaseGroup"} />
+                onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} showStatus={showStatus} showPhases={showPhases}
+                hideMsLabels={zoom === "quarter" || zoom === "year"} prev={prevPhaseRow} afterGroup={prevRow?.kind === "phaseGroup"} />
             );
           })}
           {!rows.length && <div className="gp-empty">{model.total ? "No matching projects." : "No projects yet."}</div>}
@@ -614,9 +614,9 @@ function OutlineGrip({ frameRef, outline, onOutline, onResetAll }: {
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, showStatus, showPhases, prev, afterGroup }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, showStatus, showPhases, hideMsLabels, prev, afterGroup }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection, anchor?: HTMLElement | null): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; showStatus: boolean; showPhases: boolean; prev?: Row; afterGroup?: boolean;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; showStatus: boolean; showPhases: boolean; hideMsLabels?: boolean; prev?: Row; afterGroup?: boolean;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
@@ -719,6 +719,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
           </div>
           <div className="gp-chart" role="gridcell">
             <PhaseBar pl={pl} programme={row.programme} prev={prevPlan} afterGroup={afterGroup} scale={scale} today={today} onSelect={onSelect} selection={selection}
+              hideMsLabels={hideMsLabels}
               linkAcrossRun={!!prevPlan && gateUnlocks(prevPlan, row.programme)?.kind === "opening"} />
           </div>
         </div>
@@ -904,7 +905,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
           <div className="gp-chart" role="gridcell">
-            {!row.expanded && <GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} showPhases={showPhases} />}
+            {!row.expanded && <GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} showPhases={showPhases} hideMsLabels={hideMsLabels} />}
           </div>
         </div>
       );
@@ -925,7 +926,7 @@ function clearOfToday(c: { x: number; width: number; label?: string }, todayX: n
 }
 
 /** Project summary: phase segments, gate marks, milestones, the public run (exhibitions) or opening milestone. */
-function GalleryLane({ p, scale, today, onSelect, selection, showPhases }: { p: Programme; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; showPhases: boolean }) {
+function GalleryLane({ p, scale, today, onSelect, selection, showPhases, hideMsLabels }: { p: Programme; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; showPhases: boolean; hideMsLabels?: boolean }) {
   const pr = p.project;
   const permanent = pr.type === ProjectType.Permanent;
   const unconfirmed = pr.status === RecordStatus.Unconfirmed;
@@ -936,7 +937,7 @@ function GalleryLane({ p, scale, today, onSelect, selection, showPhases }: { p: 
         .flatMap((pl) => pl.milestones.filter((m) => m.forecast).map((m) => ({ ...m, pl, x: scale.x(m.forecast!) })))
         .sort((a, b) => a.x - b.x)
     : [];
-  const laneMsLabels = laneMilestones.length
+  const laneMsLabels = !hideMsLabels && laneMilestones.length
     ? milestoneLabels(laneMilestones.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })))
     : [];
   // Keep lane milestone labels from colliding with the current gate's status+date label in the same above-lane band.
@@ -1091,8 +1092,8 @@ export const phaseHue = (pl: PhasePlan) => PHASE_HUE[pl.phase.type ?? 0] ?? "gp-
 export const segClass = (pl: PhasePlan) =>
   pl.assessment?.open ? "is-done" : pl.locked ? "is-locked" : pl.slip > 0 || pl.phase.status === RecordStatus.AtRisk ? "is-late" : "is-active";
 
-function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, selection, linkAcrossRun }: {
-  pl: PhasePlan; programme: Programme; prev?: PhasePlan; afterGroup?: boolean; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; linkAcrossRun?: boolean;
+function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, selection, linkAcrossRun, hideMsLabels }: {
+  pl: PhasePlan; programme: Programme; prev?: PhasePlan; afterGroup?: boolean; scale: Scale; today: ISODay; onSelect(s: Selection, anchor?: HTMLElement | null): void; selection: Selection; linkAcrossRun?: boolean; hideMsLabels?: boolean;
 }) {
   const api = useDragApi();
   const shift = useShift(api, ["ph:" + pl.phase.id, pl.gate ? "gate:" + pl.gate.id : "", ...pl.milestones.map((m) => "ms:" + m.milestone.id)]);
@@ -1137,7 +1138,9 @@ function PhaseBar({ pl, programme, prev, afterGroup, scale, today, onSelect, sel
   const msMarks = pl.milestones.filter((m) => m.forecast)
     .map((m) => ({ ...m, x: scale.x(m.forecast!) + shift("ms:" + m.milestone.id).dl }))
     .sort((a, b) => a.x - b.x);
-  const msLabels = milestoneLabels(msMarks.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })));
+  const msLabels = !hideMsLabels
+    ? milestoneLabels(msMarks.map((m) => ({ x: m.x, name: m.milestone.name, date: fmtDay(m.forecast!, true) })))
+    : msMarks.map(() => ({ name: "", date: "", align: "start" as const }));
   return (
     <>
       {prevGateX !== undefined && x1 > prevGateX && !linkAcrossRun && (

@@ -116,6 +116,18 @@ body { background: var(--gp-page, #f3f5f8); }
 }
 .gp-header-end > * { white-space: nowrap; flex: none; }
 .gp-header-end .gp-icon-active.fui-Button { color: var(--gp-brand); background: var(--gp-hover); }
+.gp-header-end .gp-editdates-pill.fui-Button {
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  background: var(--gp-brand-soft);
+  color: var(--gp-brand);
+  font-size: 12px;
+  font-weight: 600;
+}
+.gp-header-end .gp-editdates-pill.fui-Button:hover {
+  background: color-mix(in srgb, var(--gp-brand) 16%, transparent);
+}
 .gp-header-end .gp-preview-toggle.fui-ToggleButton[aria-pressed="true"] { background: var(--gp-brand-soft); color: var(--gp-brand); font-weight: 600; }
 /* The smallest phones (under 400px): the header keeps every control on one line by dropping the toggle's "view". */
 @media (max-width: 400px) { .gp-hide-xs { display: none; } .gp-header-end { gap: 4px; } }
@@ -1204,9 +1216,9 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 /* Structured Success Criteria display on checklist rows + inline list builder in Add/Edit form. */
 .gp-sc {
   margin: 4px 0 2px;
-  padding: 5px 8px 6px 10px;
-  border-left: 2px solid var(--gp-line);
-  border-radius: 0 6px 6px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--gp-line-soft);
+  border-radius: var(--gp-radius-md);
   background: var(--gp-canvas);
 }
 .gp-sc-label {

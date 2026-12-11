@@ -344,15 +344,18 @@ export function App({ source }: { source: Source }) {
                 onClick={() => newProject(filter.gallery)}
               />
             </Tooltip>
-            <Tooltip content={editingDates ? "Lock timeline dates" : "Unlock timeline dates"} relationship="label">
+            <Tooltip content={editingDates ? "Timeline dates unlocked — click to lock" : "Unlock timeline dates"} relationship="label">
               <Button
                 appearance="subtle"
-                className={editingDates ? "gp-icon-active" : undefined}
+                size={editingDates ? "small" : undefined}
+                className={editingDates ? "gp-editdates-pill" : undefined}
                 aria-label="Edit timeline dates"
                 aria-pressed={editingDates}
                 icon={editingDates ? <LockOpen20Filled /> : <LockClosed20Regular />}
                 onClick={() => setEditingDates((v) => !v)}
-              />
+              >
+                {editingDates ? "Editing dates" : undefined}
+              </Button>
             </Tooltip>
             <Tooltip content="Settings" relationship="label">
               <Button
