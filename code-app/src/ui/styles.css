@@ -3779,11 +3779,11 @@ button.gp-req-raidlink.is-closed {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.gp-cat-budget-table th:nth-child(1) { width: 34%; }
-.gp-cat-budget-table th:nth-child(2) { width: 22%; }
-.gp-cat-budget-table th:nth-child(3) { width: 15%; }
-.gp-cat-budget-table th:nth-child(4) { width: 14%; }
-.gp-cat-budget-table th:nth-child(5) { width: 15%; }
+.gp-cat-budget-table th:nth-child(1) { width: 27%; }
+.gp-cat-budget-table th:nth-child(2) { width: 23%; }
+.gp-cat-budget-table th:nth-child(3) { width: 17%; }
+.gp-cat-budget-table th:nth-child(4) { width: 16%; }
+.gp-cat-budget-table th:nth-child(5) { width: 17%; }
 .gp-cat-budget-table th,
 .gp-cat-budget-table td {
   padding: 5px 6px;
