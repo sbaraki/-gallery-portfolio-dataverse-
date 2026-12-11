@@ -189,7 +189,7 @@ export function routeFromQuery(query: string): Route | undefined {
 /** Build a shareable deep link for a record (Project, Gate, Phase, Gallery, Spending Request, or RAID item)
  *  using both query params (Power Apps player) and hash (direct web). */
 export function itemLink(baseUrl: string, target: Open): string {
-  const base = baseUrl.trim().replace(/\/+$/, "");
+  const base = baseUrl.trim().split("#")[0].replace(/\/+$/, "");
   const qs = formatRoute({ view: "roadmap", select: target }).replace(/^#\/?\??/, "");
   if (!qs) return base ? `${base}#/` : "#/";
   const sep = base.includes("?") ? "&" : "?";

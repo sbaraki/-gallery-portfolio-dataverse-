@@ -68,12 +68,13 @@ export const ASSIGNMENTS_HASH = "#/?work=1";
  *  (the app's own routes, for when it opens directly) — so whichever form survives the trip, My Work and the
  *  record's modal open (ui/route.ts routeFromQuery reads the first, parseRoute the second). */
 export function openLink(appUrl: string, open: string): string {
-  const base = appUrl.trim().replace(/\/+$/, "");
+  const base = appUrl.trim().split("#")[0].replace(/\/+$/, "");
   const clean = open.replace(/^#\/\?/, "");
   const params = new URLSearchParams(clean.includes("=") ? clean : "");
   if (!params.has("work")) params.set("work", "1");
   const qs = params.toString();
-  return `${base}?${qs}#/?${qs}`;
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}${qs}#/?${qs}`;
 }
 
 /** The record as the email reads it, from the row as it now stands (a patch merged over what it was). */

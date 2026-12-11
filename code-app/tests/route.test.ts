@@ -127,7 +127,7 @@ test("route: itemLink builds Power-Apps- and hash-compatible deep links without 
   assert.deepEqual(routeFromQuery(u.search), { view: "roadmap", select: { type: "raid", id: "rd 1" } });
   assert.deepEqual(parseRoute(u.hash), { view: "roadmap", select: { type: "raid", id: "rd 1" } });
 
-  const projUrl = itemLink("https://apps.powerapps.com/play/e/env-1/a/app-1?tenantId=t1", { type: "project", id: "p1", tab: "spending" });
+  const projUrl = itemLink("https://apps.powerapps.com/play/e/env-1/a/app-1?tenantId=t1#/", { type: "project", id: "p1", tab: "spending" });
   assert.equal(projUrl, "https://apps.powerapps.com/play/e/env-1/a/app-1?tenantId=t1&project=p1&tab=spending#/?project=p1&tab=spending");
   const pu = new URL(projUrl);
   assert.deepEqual(routeFromQuery(pu.search), { view: "roadmap", select: { type: "project", id: "p1", tab: "spending" } });

@@ -141,4 +141,8 @@ test("userByName: the directory lookup the email needs, by name, ignoring case a
 test("openLink: always includes work=1 so My Work sidebar opens", () => {
   assert.equal(openLink("https://apps.example/", "#/?gate=g1"), "https://apps.example?gate=g1&work=1#/?gate=g1&work=1");
   assert.equal(openLink("https://apps.example/", ""), "https://apps.example?work=1#/?work=1");
+  assert.equal(
+    openLink("https://apps.powerapps.com/play/e/env-1/app/app-1?tenantId=t1#/", "#/?work=1&gate=g1"),
+    "https://apps.powerapps.com/play/e/env-1/app/app-1?tenantId=t1&work=1&gate=g1#/?work=1&gate=g1"
+  );
 });
