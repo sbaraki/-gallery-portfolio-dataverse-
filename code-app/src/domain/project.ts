@@ -19,7 +19,7 @@
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, CommentTarget, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
 import { gateName, sortCriteria, type Changes, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Comment, Expense, ExpenseLine, Gate, ISODay, Phase, Portfolio, Project, RaidItem } from "./types.ts";
-import { fiscalLabel, fiscalYearOf, isFiscalYear, isISODay } from "./dates.ts";
+import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
 
 /* ------------------------------------------------------------------ RAID */
 
@@ -372,40 +372,17 @@ export interface FiscalPlan {
   };
 }
 
-const MAX_FY_SPAN = 15;
-
-/** All fiscal years a project spans (ascending): contiguous schedule range (project, phases, gates, opening/closing)
- *  plus any FYs present on its requests, logged expenses, or saved FY forecasts. Defaults to current FY if undated. */
+/** Fiscal years for a project: starts with the current FY only, plus any FYs that have
+ *  saved allocations, spending requests, or logged expense lines (and any manually added FYs in UI). */
 export function projectFiscalYears(
   project: Project,
-  phases: readonly Phase[],
-  gates: readonly Gate[],
+  _phases: readonly Phase[],
+  _gates: readonly Gate[],
   expenses: readonly Expense[],
   lines: readonly ExpenseLine[],
   today: ISODay
 ): number[] {
-  const scheduleYears: number[] = [];
-  const addDate = (d?: ISODay) => { if (isISODay(d)) scheduleYears.push(fiscalYearOf(d)); };
-  addDate(project.start);
-  addDate(project.end);
-  addDate(project.opening);
-  addDate(project.closing);
-  for (const p of phases) {
-    if (p.projectId !== project.id) continue;
-    addDate(p.start);
-    addDate(p.end);
-  }
-  for (const g of gates) {
-    if (g.projectId !== project.id) continue;
-    addDate(g.due);
-  }
-
-  const years = new Set<number>();
-  if (scheduleYears.length > 0) {
-    const minY = Math.min(...scheduleYears);
-    const maxY = Math.min(Math.max(...scheduleYears), minY + MAX_FY_SPAN - 1);
-    for (let y = minY; y <= maxY; y++) years.add(y);
-  }
+  const years = new Set<number>([fiscalYearOf(today)]);
 
   const expIds = new Set<string>();
   for (const e of expenses) {
@@ -426,7 +403,6 @@ export function projectFiscalYears(
     }
   }
 
-  if (years.size === 0) years.add(fiscalYearOf(today));
   return [...years].sort((a, b) => a - b);
 }
 
@@ -912,10 +888,14 @@ export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => strin
 /* ------------------------------------------------------- deletions (admin) */
 
 /** Delete a spending request — an admin's act (the member role has no Delete). Its expense lines go first, and the
- *  approval record goes with the request: the decision lives on the request itself. Final: deletes can't be undone. */
-export function removeExpense(e: Expense, lines: ExpenseLine[]): Outcome {
+ *  approval record goes with the request: the decision lives on the request itself. Final: deletes can't be undone.
+ *  Also removes any logged updates belonging to the request. */
+export function removeExpense(e: Expense, lines: ExpenseLine[], comments: readonly Comment[] = []): Outcome {
   const removes: Removal[] = [
     ...lines.filter((l) => l.expenseId === e.id).map((l) => ({ collection: "expenseLines" as const, id: l.id })),
+    ...comments
+      .filter((c) => c.targetType === CommentTarget.SpendingRequest && c.targetId === e.id)
+      .map((c) => ({ collection: "comments" as const, id: c.id })),
     { collection: "expenses" as const, id: e.id }
   ];
   return { ok: true, patches: [], creates: [], removes, summary: [`${e.name} deleted.`] };
@@ -938,17 +918,116 @@ export function removeRaid(r: RaidItem, comments: readonly Comment[] = []): Chan
   return { ok: true, patches: [], creates: [], removes, summary: [`“${r.name}” deleted.`] };
 }
 
-/* ----------------------------------------------------- RAID item updates */
+/* ----------------------------------------------------- work item updates */
 
 export const MAX_UPDATE_LENGTH = 4000;
 
-/** Updates logged on one RAID item, newest first. */
-export function raidUpdates(comments: readonly Comment[], raidId: string): Comment[] {
+export interface UpdateTarget {
+  targetType: number;
+  targetId: string;
+  projectId: string;
+  name: string;
+}
+
+function buildUpdateRecord(
+  target: UpdateTarget,
+  cleanBody: string,
+  author: { name?: string; id?: string },
+  newId: () => string,
+  nowIso: string
+): Comment {
+  const firstLine = cleanBody.split(/\r?\n/, 1)[0].replace(/\s+/g, " ").trim();
+  const summaryName = firstLine.length > 120 ? `${firstLine.slice(0, 119)}…` : (firstLine || target.name.slice(0, 120));
+  return {
+    id: newId(),
+    name: summaryName,
+    body: cleanBody,
+    targetType: target.targetType,
+    targetId: target.targetId,
+    projectId: target.projectId,
+    ...(author.name?.trim() ? { author: author.name.trim() } : {}),
+    ...(author.id ? { authorId: author.id } : {}),
+    createdOn: nowIso
+  };
+}
+
+/** Updates logged on one work item (Gate, Requirement, RAID item, or Spending request), newest first. */
+export function itemUpdates(comments: readonly Comment[], targetType: number, targetId: string): Comment[] {
   return comments
     .map((c, idx) => ({ c, idx }))
-    .filter(({ c }) => c.targetType === CommentTarget.Raid && c.targetId === raidId)
+    .filter(({ c }) => c.targetType === targetType && c.targetId === targetId)
     .sort((a, b) => (b.c.createdOn ?? "").localeCompare(a.c.createdOn ?? "") || b.idx - a.idx)
     .map(({ c }) => c);
+}
+
+/** Append a dated update to any work item (backed by `muse_comment`). */
+export function addItemUpdate(
+  target: UpdateTarget,
+  body: string,
+  author: { name?: string; id?: string },
+  newId: () => string,
+  nowIso = new Date().toISOString()
+): Outcome {
+  const clean = body.trim();
+  if (!clean) return { ok: false, reason: "Write an update first." };
+  if (clean.length > MAX_UPDATE_LENGTH) return { ok: false, reason: "Keep each update under 4,000 characters." };
+  const record = buildUpdateRecord(target, clean, author, newId, nowIso);
+  return {
+    ok: true,
+    patches: [],
+    creates: [{ collection: "comments", record: record as unknown as Record<string, unknown> & { id: string } }],
+    summary: [`Update logged on “${target.name}”.`]
+  };
+}
+
+/** Delete one logged update — an admin's act (the member role has no Delete). Final. */
+export function removeItemUpdate(entry: Comment): Changes {
+  return {
+    ok: true,
+    patches: [],
+    creates: [],
+    removes: [{ collection: "comments", id: entry.id }],
+    summary: ["Update deleted."]
+  };
+}
+
+/** Close a log item without overwriting its details, optionally recording a closure note as an update. */
+export function closeRaid(
+  item: RaidItem,
+  closureNote: string,
+  author: { name?: string; id?: string },
+  newId: () => string,
+  nowIso = new Date().toISOString()
+): Outcome {
+  const clean = closureNote.trim();
+  const noteBody = clean ? `Closure note: ${clean}` : "";
+  if (noteBody.length > MAX_UPDATE_LENGTH) return { ok: false, reason: "Keep each update under 4,000 characters." };
+  const patches: Patch[] = item.status === RaidStatus.Closed
+    ? []
+    : [{ collection: "raidItems", id: item.id, set: { status: RaidStatus.Closed }, prev: { status: item.status } }];
+  const creates = noteBody
+    ? [{
+        collection: "comments" as const,
+        record: buildUpdateRecord(
+          { targetType: CommentTarget.Raid, targetId: item.id, projectId: item.projectId, name: item.name },
+          noteBody,
+          author,
+          newId,
+          nowIso
+        ) as unknown as Record<string, unknown> & { id: string }
+      }]
+    : [];
+  return {
+    ok: true,
+    patches,
+    creates,
+    summary: [`Closed “${item.name}”.`]
+  };
+}
+
+/** Updates logged on one RAID item, newest first. */
+export function raidUpdates(comments: readonly Comment[], raidId: string): Comment[] {
+  return itemUpdates(comments, CommentTarget.Raid, raidId);
 }
 
 /** Append a dated update to a RAID item (backed by `muse_comment`). */
@@ -959,39 +1038,12 @@ export function addRaidUpdate(
   newId: () => string,
   nowIso = new Date().toISOString()
 ): Outcome {
-  const clean = body.trim();
-  if (!clean) return { ok: false, reason: "Write an update first." };
-  if (clean.length > MAX_UPDATE_LENGTH) return { ok: false, reason: "Keep each update under 4,000 characters." };
-  const firstLine = clean.split(/\r?\n/, 1)[0].replace(/\s+/g, " ").trim();
-  const summaryName = firstLine.length > 120 ? `${firstLine.slice(0, 119)}…` : (firstLine || item.name.slice(0, 120));
-  const record: Comment = {
-    id: newId(),
-    name: summaryName,
-    body: clean,
-    targetType: CommentTarget.Raid,
-    targetId: item.id,
-    projectId: item.projectId,
-    ...(author.name?.trim() ? { author: author.name.trim() } : {}),
-    ...(author.id ? { authorId: author.id } : {}),
-    createdOn: nowIso
-  };
-  return {
-    ok: true,
-    patches: [],
-    creates: [{ collection: "comments", record: record as unknown as Record<string, unknown> & { id: string } }],
-    summary: [`Update logged on “${item.name}”.`]
-  };
+  return addItemUpdate({ targetType: CommentTarget.Raid, targetId: item.id, projectId: item.projectId, name: item.name }, body, author, newId, nowIso);
 }
 
 /** Delete one logged update — an admin's act (the member role has no Delete). Final. */
 export function removeRaidUpdate(entry: Comment): Changes {
-  return {
-    ok: true,
-    patches: [],
-    creates: [],
-    removes: [{ collection: "comments", id: entry.id }],
-    summary: ["Update deleted."]
-  };
+  return removeItemUpdate(entry);
 }
 
 /* ---------------------------------------------------------------- health */

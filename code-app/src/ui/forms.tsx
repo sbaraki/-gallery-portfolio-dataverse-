@@ -90,7 +90,6 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
     [projectMembers, users, targetProjectId]
   );
   const pickedCritLabel = checklist?.find((c) => c.id === criterionId)?.label ?? "None";
-  const closing = status === RaidStatus.Closed;
   const pickedProjectName = projects?.find((p) => p.id === pickedProjectId)?.name ?? "";
   return (
     <FormModal title={item ? "Edit log item" : "New log item"} inline={inline}
@@ -122,7 +121,7 @@ export function RaidForm({ item, projectId, projectName, projects, projectMember
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
       </div>
-      <Field label={closing ? "Resolution" : "Details"} required={closing}>
+      <Field label="Details">
         <Textarea value={details} onChange={(_, d) => setDetails(d.value)} rows={4} resize="vertical" />
       </Field>
       {checklist && checklist.length > 0 && (

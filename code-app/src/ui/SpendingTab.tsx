@@ -9,7 +9,7 @@ import {
   Dismiss12Regular, DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled, Warning16Regular
 } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BUDGET_LINE_LABEL, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
+import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectSpendingCsv } from "../domain/exportCsv.ts";
 import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
@@ -27,6 +27,7 @@ import {
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
 import { BudgetMeter, FindBox, ItemLink, MeterKey, Person, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
+import { UpdatesSection } from "./UpdatesSection.tsx";
 import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
@@ -247,7 +248,7 @@ export function SpendingTab({
   const addableYears = useMemo(() => {
     const minY = plan.years[0];
     const maxY = plan.years[plan.years.length - 1];
-    const candidates = [minY - 1, maxY + 1, maxY + 2];
+    const candidates = [minY - 1, maxY + 1, maxY + 2, maxY + 3];
     return [...new Set(candidates)].filter((y) => !plan.years.includes(y)).sort((a, b) => a - b);
   }, [plan.years]);
   const fySpanLabel = plan.years.length > 1
@@ -866,6 +867,8 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
           </section>
         )}
 
+        <UpdatesSection ctx={ctx} target={{ targetType: CommentTarget.SpendingRequest, targetId: e.id, projectId: e.projectId, name: e.name }} />
+
         {hasFoot && (
           <div className="gp-panel-foot">
             {actions.map((a) => {
@@ -913,7 +916,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
           onCancel={() => setConfirm(false)}
           onConfirm={() => {
             setConfirm(false); ctx.closeInspector();
-            const out = removeExpense(e, ctx.data.expenseLines);
+            const out = removeExpense(e, ctx.data.expenseLines, ctx.data.comments);
             if (out.ok) ctx.apply(`${e.name} deleted`, out, "admin");
           }} />
       )}

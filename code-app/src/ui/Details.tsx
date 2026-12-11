@@ -2,17 +2,17 @@
  *  - Unified Stage (Phase + closing Gate via GatePanel)
  *  - Standalone Phase (when a phase has no closing gate)
  *  - Gallery & RAID item (distilled copy, in-place Edit mode) */
-import { Button, Textarea } from "@fluentui/react-components";
-import { Add16Regular, ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
+import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Field, Textarea } from "@fluentui/react-components";
+import { ArrowUndo16Regular, Checkmark16Regular, ChevronRight16Regular, Delete16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { tempId } from "../data/store.ts";
 import {
-  PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
+  CommentTarget, PRIORITY_LABEL, Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType, RECORD_STATUS_LABEL
 } from "../domain/choices.ts";
-import { daysBetween, fmtDay, fmtRange, isISODay, relDays, todayISO } from "../domain/dates.ts";
+import { daysBetween, fmtDay, fmtRange, relDays } from "../domain/dates.ts";
 import {
-  addRaidUpdate, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
-  raidUpdates, removeRaid, removeRaidUpdate, saveRaid
+  closeRaid, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
+  removeRaid, saveRaid
 } from "../domain/project.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { subPhaseOf } from "../domain/setup.ts";
@@ -23,11 +23,10 @@ import { isFinished } from "../domain/list.ts";
 import { phaseHue, segClass } from "./Timeline.tsx";
 import type { Ctx } from "./ctx.ts";
 import { RaidForm } from "./forms.tsx";
-import { InlineText } from "./InlineEdit.tsx";
 import { GatePanel } from "./GatePanel.tsx";
-import { ConfirmDialog } from "./setupForms.tsx";
+import { ConfirmDialog, EditPhaseForm, GalleryForm } from "./setupForms.tsx";
+import { UpdatesSection } from "./UpdatesSection.tsx";
 import type { InspectorOpen } from "./route.ts";
-import { EditPhaseForm, GalleryForm } from "./setupForms.tsx";
 
 export interface DetailsProps {
   ctx: Ctx;
@@ -194,7 +193,6 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
       </section>
       {canEdit && (
         <div className="gp-panel-foot">
-          <Button appearance="primary" icon={<Add16Regular />} onClick={() => ctx.newProject(g.id)}>New project</Button>
           <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit gallery</Button>
         </div>
       )}
@@ -204,28 +202,11 @@ function GalleryDetails({ ctx, data, programmes, selection, today, canEdit, onOp
 
 /* ------------------------------------------------------------------ raid */
 
-function fmtUpdateDate(createdOn: string | undefined, today: ISODay): string {
-  if (!createdOn) return fmtDay(today, true);
-  let day: ISODay | undefined;
-  const parsed = isISODay(createdOn) ? undefined : new Date(createdOn);
-  if (isISODay(createdOn)) {
-    day = createdOn;
-  } else if (parsed && !Number.isNaN(parsed.getTime())) {
-    day = todayISO(parsed);
-  } else {
-    const prefix = String(createdOn).slice(0, 10);
-    if (isISODay(prefix)) day = prefix;
-  }
-  if (!day) return fmtDay(today, true);
-  return fmtDay(day, day.slice(0, 4) === today.slice(0, 4));
-}
-
 function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [closureNote, setClosureNote] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [updateDraft, setUpdateDraft] = useState("");
-  const [confirmDeleteUpdateId, setConfirmDeleteUpdateId] = useState<string>();
   const r = data.raidItems.find((x) => x.id === selection.id);
   if (!r) return <p className="gp-muted">Log item not found.</p>;
 
@@ -259,21 +240,17 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
   const when = !r.due ? undefined : open ? relDays(daysBetween(today, r.due)) : fmtDay(r.due, true);
   const statusText = RAID_STATUS_LABEL[r.status ?? RaidStatus.Open] ?? "Open";
 
-  const closeWithResolution = (resolution: string) => {
-    const out = saveRaid(r, r.projectId, {
-      name: r.name,
-      type: r.type ?? RaidType.Risk,
-      priority: prio,
-      status: RaidStatus.Closed,
-      due: r.due,
-      details: resolution,
-      assignee: r.assignee ?? ctx.user ?? "",
-      waitingOnExternal: r.waitingOnExternal,
-      criterionId: r.criterionId
-    }, () => tempId("raid"));
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
-    ctx.apply("Log item closed", out, "member");
-    setClosing(false);
+  const confirmClose = () => {
+    const out = closeRaid(r, closureNote, { name: ctx.user ?? ctx.me.name, id: ctx.me.id }, () => tempId("upd"));
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply("Log item closed", out, "member", {
+      onDone: (ok) => {
+        if (ok) {
+          setClosing(false);
+          setClosureNote("");
+        }
+      }
+    });
   };
 
   const reopen = () => {
@@ -290,21 +267,6 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
     }, () => tempId("raid"));
     if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
     ctx.apply("Log item reopened", out, "member");
-  };
-
-  const updates = raidUpdates(data.comments, r.id);
-
-  const logUpdate = () => {
-    const out = addRaidUpdate(
-      r,
-      updateDraft,
-      { name: ctx.user ?? ctx.me.name, id: ctx.me.id },
-      () => tempId("upd")
-    );
-    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply("Update logged", out, "member", {
-      onDone: (ok) => { if (ok) setUpdateDraft(""); }
-    });
   };
 
   return (
@@ -336,99 +298,20 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
       </dl>
 
       <section className="gp-sec">
-        <h3>{open ? "Details" : "Resolution"}</h3>
-        {closing ? (
-          <InlineText initial={r.details ?? ""} label="Resolution" showLabel multiline saveLabel="Close"
-            onSave={closeWithResolution} onCancel={() => setClosing(false)} />
-        ) : r.details ? (
+        <h3>Details</h3>
+        {r.details ? (
           <p className="gp-request-why">{r.details}</p>
         ) : (
           <p className="gp-muted">No details yet.</p>
         )}
       </section>
 
-      <section className="gp-sec gp-sec-rule">
-        <h3>
-          Updates
-          {updates.length > 0 && <span className="gp-update-count">{updates.length}</span>}
-        </h3>
-        {canWork && (
-          <div className="gp-update-compose">
-            <Textarea
-              size="small"
-              resize="vertical"
-              rows={2}
-              placeholder="Add an update…"
-              aria-label="Add an update"
-              value={updateDraft}
-              onChange={(_, d) => setUpdateDraft(d.value)}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && updateDraft.trim()) {
-                  e.preventDefault();
-                  logUpdate();
-                }
-              }}
-            />
-            <div className="gp-update-compose-foot">
-              <span className="gp-muted">Ctrl+Enter to log</span>
-              <Button size="small" appearance="secondary" disabled={!updateDraft.trim()} onClick={logUpdate}>
-                Log update
-              </Button>
-            </div>
-          </div>
-        )}
-        {updates.length > 0 ? (
-          <ul className="gp-update-list">
-            {updates.map((u) => {
-              const confirming = confirmDeleteUpdateId === u.id;
-              return (
-                <li key={u.id} className="gp-update-row">
-                  <div className="gp-update-head">
-                    <span className="gp-update-meta">
-                      {fmtUpdateDate(u.createdOn, today)}
-                      {u.author ? ` · ${u.author}` : ""}
-                    </span>
-                    {isAdmin && (confirming ? (
-                      <span className="gp-update-confirm">
-                        <Button
-                          size="small"
-                          appearance="subtle"
-                          onClick={() => {
-                            setConfirmDeleteUpdateId(undefined);
-                            ctx.apply("Update deleted", removeRaidUpdate(u), "admin", { final: true });
-                          }}
-                        >
-                          Delete
-                        </Button>
-                        <Button size="small" appearance="subtle" onClick={() => setConfirmDeleteUpdateId(undefined)}>
-                          Cancel
-                        </Button>
-                      </span>
-                    ) : (
-                      <Button
-                        size="small"
-                        appearance="subtle"
-                        className="gp-update-del"
-                        icon={<Delete16Regular />}
-                        aria-label="Delete update"
-                        onClick={() => setConfirmDeleteUpdateId(u.id)}
-                      />
-                    ))}
-                  </div>
-                  <p className="gp-update-body">{u.body}</p>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="gp-muted">No updates yet.</p>
-        )}
-      </section>
+      <UpdatesSection ctx={ctx} target={{ targetType: CommentTarget.Raid, targetId: r.id, projectId: r.projectId, name: r.name }} />
 
       {(canWork || isAdmin) && (
         <div className="gp-panel-foot">
           {canWork && (open ? (
-            <Button appearance="primary" icon={<Checkmark16Regular />} disabled={closing} onClick={() => setClosing(true)}>Close item</Button>
+            <Button appearance="primary" icon={<Checkmark16Regular />} onClick={() => { setClosureNote(""); setClosing(true); }}>Close item</Button>
           ) : (
             <Button appearance="secondary" icon={<ArrowUndo16Regular />} onClick={reopen}>Reopen</Button>
           ))}
@@ -439,6 +322,33 @@ function RaidDetails({ ctx, data, selection, today }: DetailsProps) {
             </Button>
           )}
         </div>
+      )}
+      {closing && (
+        <Dialog open onOpenChange={(_, d) => { if (!d.open) setClosing(false); }}>
+          <DialogSurface className="gp-modal-narrow">
+            <form onSubmit={(e) => { e.preventDefault(); confirmClose(); }}>
+              <DialogBody>
+                <DialogTitle>Close {r.name}?</DialogTitle>
+                <DialogContent>
+                  <Field label="Closure note">
+                    <Textarea
+                      value={closureNote}
+                      onChange={(_, d) => setClosureNote(d.value)}
+                      rows={3}
+                      resize="vertical"
+                      placeholder="Add a closure note (optional)…"
+                      autoFocus
+                    />
+                  </Field>
+                </DialogContent>
+                <DialogActions>
+                  <Button type="button" onClick={() => setClosing(false)}>Cancel</Button>
+                  <Button type="submit" appearance="primary" icon={<Checkmark16Regular />}>Close item</Button>
+                </DialogActions>
+              </DialogBody>
+            </form>
+          </DialogSurface>
+        </Dialog>
       )}
       {confirmDelete && (
         <ConfirmDialog

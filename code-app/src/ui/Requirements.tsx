@@ -8,9 +8,9 @@ import {
   Edit16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
 } from "@fluentui/react-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
+import { CommentTarget, CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
-import { isOpenRaid, isRaidAlert } from "../domain/project.ts";
+import { isOpenRaid, isRaidAlert, itemUpdates } from "../domain/project.ts";
 import {
   formatLabel, formatSuccessCriteriaItems, isSettled, LABEL_TONES, markRequirement, markRequirementIncomplete,
   parseLabel, parseSuccessCriteriaItems, reopenRequirement, requirementActions, setRequirementExternal,
@@ -25,6 +25,7 @@ import type { Ctx } from "./ctx.ts";
 import { InlineText } from "./InlineEdit.tsx";
 import { AssignMenu, type Run } from "./PlanTab.tsx";
 import { ConfirmDialog } from "./setupForms.tsx";
+import { UpdatesSection } from "./UpdatesSection.tsx";
 
 const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Who is signed in, by display name: checklist items are assigned by name. */
@@ -306,6 +307,8 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
   const [waiving, setWaiving] = useState(false);
   const [markingIncomplete, setMarkingIncomplete] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [showUpdates, setShowUpdates] = useState(false);
+  const updatesCount = itemUpdates(ctx.data.comments, CommentTarget.Requirement, r.id).length;
   const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
 
   const done = (label: string, out: Outcome) => {
@@ -518,8 +521,25 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
               <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
                 onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
+              {(updatesCount > 0 || member) && (
+                <button
+                  type="button"
+                  className={"gp-link-btn gp-req-upd-btn" + (showUpdates ? " is-open" : "")}
+                  aria-expanded={showUpdates}
+                  onClick={() => setShowUpdates((v) => !v)}
+                >
+                  {updatesCount > 0 ? `${updatesCount} ${updatesCount === 1 ? "update" : "updates"}` : "Updates"}
+                </button>
+              )}
               {when && <span className="gp-req-when">{when}</span>}
             </div>
+          )}
+          {showUpdates && (
+            <UpdatesSection
+              ctx={ctx}
+              target={{ targetType: CommentTarget.Requirement, targetId: r.id, projectId: gate.projectId, name: r.name }}
+              compact
+            />
           )}
         </div>
       </div>

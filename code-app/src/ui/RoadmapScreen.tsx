@@ -3,7 +3,7 @@ import {
   Button, Dropdown, Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Switch, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, DocumentPdf16Regular, Options16Regular
+  ArrowUndo16Regular, ChevronDown16Regular, ClipboardTaskListLtrRegular, DocumentPdf16Regular, Options16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { myProjectIds } from "../domain/access.ts";
@@ -405,9 +405,8 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           <DecisionsStrip items={agenda} selection={selection} today={today} onSelect={select} />
           {model.shown === 0 && (
             <div className="gp-empty-state" role="status">
-              <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet."}</p>
+              <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet. Create one in Settings."}</p>
               {isFiltered(filter) && <Button size="small" onClick={() => setFilter({})}>Clear filters</Button>}
-              {canEdit && <Button size="small" appearance="primary" icon={<Add16Regular />} onClick={() => ctx.newProject(filter.gallery)}>New project</Button>}
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}

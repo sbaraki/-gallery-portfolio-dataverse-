@@ -4,7 +4,7 @@
 import { Button } from "@fluentui/react-components";
 import { Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
-import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
+import { CommentTarget, DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { gateTiming, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
 import { gateTitle, ShowAll, useShowAll } from "./bits.tsx";
@@ -14,6 +14,7 @@ import { findPlan } from "./Details.tsx";
 import { runner } from "./PlanTab.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { StageEditForm } from "./setupForms.tsx";
+import { UpdatesSection } from "./UpdatesSection.tsx";
 
 export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDecide }: DetailsProps) {
   const [editing, setEditing] = useState(false);
@@ -72,6 +73,8 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
           <ShowAll more={trail.length - 1} total={trail.length} onShow={showAllDecisionsFn} />
         </section>
       )}
+
+      <UpdatesSection ctx={ctx} target={{ targetType: CommentTarget.Gate, targetId: g.id, projectId: g.projectId, name: plan.phase.name }} />
 
       {canEdit && (
         <div className="gp-panel-foot">

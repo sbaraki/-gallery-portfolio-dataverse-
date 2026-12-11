@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { CommentTarget, ExpenseStatus, PaymentMethod, Priority, RaidStatus, RaidType } from "../src/domain/choices.ts";
 import { normalizePortfolio, type Comment, type Expense, type RaidItem } from "../src/domain/types.ts";
 import {
-  addRaidUpdate, budgetByCategory, fiscalPlanOf, fundsLabel, MAX_UPDATE_LENGTH, parseBudgetAllocations, projectFiscalYears, raidUpdates,
+  addItemUpdate, addRaidUpdate, budgetByCategory, closeRaid, fiscalPlanOf, fundsLabel, itemUpdates, MAX_UPDATE_LENGTH, parseBudgetAllocations, projectFiscalYears, raidUpdates,
   removeRaidUpdate, saveBudgetAllocations, serializeBudgetAllocations, setSourceOfFunds, nextReference, projectCode, suggestCode, checkCode,
   applyApproval, approvalActions, approvalStamp, budgetOf, canLogExpenses, cleanIo, isRaidAlert, projectChecklistOptions, projectView, removeExpense, removeExpenseLine, removeRaid, saveExpense, saveLine, saveRaid, spentOf, spentWithin, stageOf
 } from "../src/domain/project.ts";
@@ -372,6 +372,57 @@ test("RAID item updates: append-only log, newest first, validation, delete, and 
   ], "deleting a RAID item cascades its logged updates without touching other items");
 });
 
+test("itemUpdates & closeRaid: updates work across Gate, Requirement, and SpendingRequest; closeRaid preserves details", () => {
+  const gateUpdate = addItemUpdate(
+    { targetType: CommentTarget.Gate, targetId: "g-1", projectId: "p-1", name: "Gate 1" },
+    "Reviewed with curatorial lead.",
+    { name: "Spencer Baraki" },
+    () => "cg-1",
+    "2026-12-10T10:00:00.000Z"
+  );
+  assert.ok(gateUpdate.ok);
+  const reqUpdate = addItemUpdate(
+    { targetType: CommentTarget.Requirement, targetId: "req-1", projectId: "p-1", name: "Lighting plan" },
+    "Awaiting fixture quote.",
+    { name: "Ana Silva" },
+    () => "cr-1",
+    "2026-12-10T11:00:00.000Z"
+  );
+  assert.ok(reqUpdate.ok);
+  const expUpdate = addItemUpdate(
+    { targetType: CommentTarget.SpendingRequest, targetId: "e-1", projectId: "p-1", name: "Crate shipping" },
+    "EO asked for revised freight line.",
+    { name: "Spencer Baraki" },
+    () => "ce-1",
+    "2026-12-10T12:00:00.000Z"
+  );
+  assert.ok(expUpdate.ok);
+
+  const allComments = [
+    gateUpdate.creates[0].record as unknown as Comment,
+    reqUpdate.creates[0].record as unknown as Comment,
+    expUpdate.creates[0].record as unknown as Comment
+  ];
+  assert.deepEqual(itemUpdates(allComments, CommentTarget.Gate, "g-1").map((c) => c.id), ["cg-1"]);
+  assert.deepEqual(itemUpdates(allComments, CommentTarget.Requirement, "req-1").map((c) => c.id), ["cr-1"]);
+  assert.deepEqual(itemUpdates(allComments, CommentTarget.SpendingRequest, "e-1").map((c) => c.id), ["ce-1"]);
+
+  const raidItem: RaidItem = {
+    id: "r-1", projectId: "p-1", name: "Crate delay", type: RaidType.Risk, priority: Priority.High,
+    status: RaidStatus.Open, details: "Original risk description."
+  };
+  const closedWithNote = closeRaid(raidItem, "Arrived on site.", { name: "Spencer Baraki" }, () => "cc-1", "2026-12-11T09:00:00.000Z");
+  assert.ok(closedWithNote.ok);
+  assert.deepEqual(closedWithNote.patches, [{
+    collection: "raidItems", id: "r-1", set: { status: RaidStatus.Closed }, prev: { status: RaidStatus.Open }
+  }], "closeRaid only changes status and leaves details untouched");
+  assert.equal((closedWithNote.creates[0].record as unknown as Comment).body, "Closure note: Arrived on site.");
+
+  const closedQuiet = closeRaid(raidItem, "   ", { name: "Spencer Baraki" }, () => "cc-2");
+  assert.ok(closedQuiet.ok);
+  assert.equal(closedQuiet.creates.length, 0, "blank closure note closes without creating an empty update");
+});
+
 test("multi-FY fiscal planning: v2 allocations, projectFiscalYears, cross-FY spent attribution, and legacy v1 handling", () => {
   // v2 parse & serialize rolls up totals into .lines and .contingency for backward compatibility
   const rawV2 = serializeBudgetAllocations({
@@ -394,10 +445,10 @@ test("multi-FY fiscal planning: v2 allocations, projectFiscalYears, cross-FY spe
   const p = { id: "p-fy", name: "Multi-FY Show", galleryId: "g1", budget: 200000, opening: "2027-11-03", closing: "2028-04-17" };
   assert.equal(saveBudgetAllocations(p, { version: 2, lines: {}, byYear: { 2026: { lines: { 100000000: -5 } } } }).ok, false);
 
-  // projectFiscalYears derives contiguous schedule span (Apr 1 – Mar 31): Dec 2026 -> Apr 2028 = FY26, FY27, FY28
+  // projectFiscalYears starts with only the current FY by default (not derived from schedule dates)
   const phases = [{ id: "ph1", name: "Concept", projectId: "p-fy", start: "2026-12-01", end: "2027-04-03" }];
   const gates = [{ id: "g1", name: "Concept gate", projectId: "p-fy", due: "2027-04-03" }];
-  assert.deepEqual(projectFiscalYears(p, phases, gates, [], [], TODAY), [2026, 2027, 2028]);
+  assert.deepEqual(projectFiscalYears(p, phases, gates, [], [], TODAY), [2026]);
 
   // Undated project defaults to current FY
   assert.deepEqual(projectFiscalYears({ id: "p-empty", name: "Empty", galleryId: "g1" }, [], [], [], [], TODAY), [2026]);
@@ -415,7 +466,7 @@ test("multi-FY fiscal planning: v2 allocations, projectFiscalYears, cross-FY spe
   const plan = fiscalPlanOf(pWithV2, phases, gates, exps, lines, TODAY);
   assert.equal(plan.multiYear, true);
   assert.equal(plan.hasLegacyUnassigned, false);
-  assert.deepEqual(plan.years, [2026, 2027, 2028]);
+  assert.deepEqual(plan.years, [2026, 2027]);
 
   const fy26 = plan.byYear.find((y) => y.fy === 2026)!;
   assert.equal(fy26.forecast, 60000, "50k Fab + 10k contingency");
@@ -438,7 +489,7 @@ test("multi-FY fiscal planning: v2 allocations, projectFiscalYears, cross-FY spe
 
   // Legacy v1 flat allocations on a multi-FY project flag hasLegacyUnassigned while preserving totals
   const rawV1 = serializeBudgetAllocations({ version: 1, contingency: 10000, lines: { 100000000: 90000 } });
-  const legacyMulti = fiscalPlanOf({ ...p, budgetAllocations: rawV1 }, phases, gates, [], [], TODAY);
+  const legacyMulti = fiscalPlanOf({ ...p, budgetAllocations: rawV1 }, phases, gates, exps, [], TODAY);
   assert.equal(legacyMulti.hasLegacyUnassigned, true);
   assert.equal(legacyMulti.totals.totalAllocated, 100000);
   assert.equal(legacyMulti.byYear[0].hasForecast, false);

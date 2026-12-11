@@ -144,8 +144,12 @@ async function main() {
     await projModal.getByRole("button", { name: "Close", exact: true }).click();
     await projModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1b2. New project flow: lands on Schedule (1 top Add phase button, simplified duration input), reopening returns to Schedule cleanly.
-    await page.getByRole("button", { name: "New project" }).click();
+    // 1b2. New project flow: only created in Settings (not in toolbar), lands on Schedule (1 top Add phase button, simplified duration input), reopening returns to Schedule cleanly.
+    check((await page.getByRole("button", { name: "New project" }).count()) === 0, "toolbar hides New project button");
+    await page.getByRole("button", { name: "Settings" }).click();
+    const newProjSettings = page.getByRole("dialog", { name: "Settings" });
+    await newProjSettings.waitFor({ state: "visible", timeout: 10000 });
+    await newProjSettings.getByRole("button", { name: "+ Project" }).first().click();
     const newProjDlg = page.getByRole("dialog", { name: "New project" });
     await newProjDlg.waitFor({ state: "visible", timeout: 10000 });
     await newProjDlg.getByLabel("Name").fill("Smoke test exhibition");

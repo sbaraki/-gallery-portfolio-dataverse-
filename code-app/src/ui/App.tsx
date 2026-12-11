@@ -3,7 +3,7 @@ import {
   Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { Add20Regular, ArrowSync20Regular, Eye16Regular, LockClosed20Regular, LockOpen20Filled, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, Eye16Regular, LockClosed20Regular, LockOpen20Filled, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -253,6 +253,7 @@ export function App({ source }: { source: Source }) {
 
   const newProject = useCallback((galleryId?: string) => {
     if (!can("admin")) { toast("Only an admin can add a project.", "warning"); return; }
+    setSettingsOpen(false);
     setCreating({ galleryId });
   }, [can, toast]);
 
@@ -355,14 +356,6 @@ export function App({ source }: { source: Source }) {
         )}
         {role === "admin" && (
           <>
-            <Tooltip content="New project" relationship="label">
-              <Button
-                appearance="subtle"
-                aria-label="New project"
-                icon={<Add20Regular />}
-                onClick={() => newProject(filter.gallery)}
-              />
-            </Tooltip>
             <Tooltip content={editingDates ? "Timeline dates unlocked — click to lock" : "Unlock timeline dates"} relationship="label">
               <Button
                 appearance="subtle"

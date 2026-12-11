@@ -303,9 +303,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               ? `Phase ${stageIdx + 1}/${stageList.length}`
               : subInspect.type === "request"
                 ? "Spending request"
-                : subInspect.type === "raid"
-                  ? "Log"
-                  : info.kindLabel ?? "Item"}
+                : info.kindLabel ?? "Item"}
           </span>
         </>
       );
