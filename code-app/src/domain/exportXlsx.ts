@@ -218,21 +218,21 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
   + `<numFmt numFmtId="165" formatCode="$#,##0.00;($#,##0.00);&quot;-&quot;"/>`
   + `</numFmts>`
   + `<fonts count="4">`
-  + `<font><sz val="11"/><color rgb="FF111827"/><name val="Aptos"/></font>`
-  + `<font><b/><sz val="11"/><color rgb="FF111827"/><name val="Aptos"/></font>`
-  + `<font><b/><sz val="13"/><color rgb="FF111827"/><name val="Aptos"/></font>`
-  + `<font><sz val="10"/><color rgb="FF64748B"/><name val="Aptos"/></font>`
+  + `<font><sz val="11"/><color rgb="FF111111"/><name val="Aptos"/></font>`
+  + `<font><b/><sz val="11"/><color rgb="FF111111"/><name val="Aptos"/></font>`
+  + `<font><b/><sz val="13"/><color rgb="FF111111"/><name val="Aptos"/></font>`
+  + `<font><sz val="10"/><color rgb="FF686870"/><name val="Aptos"/></font>`
   + `</fonts>`
   + `<fills count="4">`
   + `<fill><patternFill patternType="none"/></fill>`
   + `<fill><patternFill patternType="gray125"/></fill>`
-  + `<fill><patternFill patternType="solid"><fgColor rgb="FFEEF1F5"/><bgColor indexed="64"/></patternFill></fill>`
-  + `<fill><patternFill patternType="solid"><fgColor rgb="FFF8F9FB"/><bgColor indexed="64"/></patternFill></fill>`
+  + `<fill><patternFill patternType="solid"><fgColor rgb="FFF4F4F5"/><bgColor indexed="64"/></patternFill></fill>`
+  + `<fill><patternFill patternType="solid"><fgColor rgb="FFFAFAFA"/><bgColor indexed="64"/></patternFill></fill>`
   + `</fills>`
   + `<borders count="3">`
   + `<border><left/><right/><top/><bottom/><diagonal/></border>`
-  + `<border><left/><right/><top/><bottom style="thin"><color rgb="FFD5DBE3"/></bottom><diagonal/></border>`
-  + `<border><left/><right/><top style="thin"><color rgb="FF111827"/></top><bottom style="double"><color rgb="FF111827"/></bottom><diagonal/></border>`
+  + `<border><left/><right/><top/><bottom style="thin"><color rgb="FFD4D4D8"/></bottom><diagonal/></border>`
+  + `<border><left/><right/><top style="thin"><color rgb="FF111111"/></top><bottom style="double"><color rgb="FF111111"/></bottom><diagonal/></border>`
   + `</borders>`
   + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
   + `<cellXfs count="11">`

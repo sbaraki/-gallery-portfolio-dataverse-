@@ -127,6 +127,7 @@ export function SpendingTab({
   );
   const [allocErr, setAllocErr] = useState<string>();
   const [draftDirty, setDraftDirty] = useState(false);
+  const revertingRef = useRef(false);
 
   useEffect(() => {
     setDraftByYear(buildDrafts(initialAllocs, singleFy));
@@ -198,7 +199,14 @@ export function SpendingTab({
     setYear(targetFy);
   };
 
+  const handleAllocBlur = () => {
+    if (revertingRef.current) { revertingRef.current = false; return; }
+    if (!draftDirty) return;
+    commitAllocs();
+  };
+
   const revertAllocs = () => {
+    revertingRef.current = true;
     setDraftByYear(buildDrafts(initialAllocs, singleFy));
     setAllocErr(undefined);
     setDraftDirty(false);
@@ -490,7 +498,7 @@ export function SpendingTab({
                               placeholder="—"
                               value={draftVal}
                               onChange={(e) => setDraftLine(editingFy!, r.category, e.target.value)}
-                              onBlur={() => commitAllocs()}
+                              onBlur={handleAllocBlur}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
                                 else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
@@ -525,7 +533,7 @@ export function SpendingTab({
                             placeholder="—"
                             value={draftByYear[editingFy!]?.contingency ?? ""}
                             onChange={(e) => setDraftContingency(editingFy!, e.target.value)}
-                            onBlur={() => commitAllocs()}
+                            onBlur={handleAllocBlur}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); }
                               else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }

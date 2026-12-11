@@ -6,8 +6,9 @@
 import { Tooltip } from "@fluentui/react-components";
 import { PhaseType, RecordStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
+import { subPhaseOf } from "../domain/setup.ts";
 import { gateTiming, type PhasePlan, type Programme } from "../domain/stageGate.ts";
-import type { ISODay } from "../domain/types.ts";
+import type { ISODay, Phase } from "../domain/types.ts";
 
 type StepState = "done" | "cond" | "active" | "late" | "locked" | "run-upcoming" | "run-live";
 
@@ -16,7 +17,8 @@ interface TrackStep {
   label: string;
   state: StepState;
   tip: string;
-  masterType?: number;
+  groupLabel?: string;
+  groupHue?: string;
   plan?: PhasePlan;
 }
 
@@ -27,12 +29,12 @@ interface TrackGroup {
   steps: { step: TrackStep; index: number }[];
 }
 
-const MASTER_PHASE: Record<number, { label: string; hue: string }> = {
-  [PhaseType.IdeaDevelopment]: { label: "Idea", hue: "gp-hue-other" },
-  [PhaseType.ContentDevelopment]: { label: "Content", hue: "gp-hue-content" },
-  [PhaseType.DesignDevelopment]: { label: "Design", hue: "gp-hue-design" },
-  [PhaseType.Implementation]: { label: "Implementation", hue: "gp-hue-build" }
-};
+function phaseHueClass(type: number | undefined): string {
+  if (type === PhaseType.ContentDevelopment) return "gp-hue-content";
+  if (type === PhaseType.DesignDevelopment) return "gp-hue-design";
+  if (type === PhaseType.Implementation) return "gp-hue-build";
+  return "gp-hue-other";
+}
 
 function phaseState(pl: PhasePlan, currentId?: string): StepState {
   const a = pl.assessment;
@@ -57,9 +59,9 @@ function lineTone(state: StepState): "done" | "warn" | "late" | "run" | "todo" {
   return "todo";
 }
 
-function phaseTip(pl: PhasePlan, today: ISODay, programme: Programme): string {
-  const master = pl.phase.type !== undefined ? MASTER_PHASE[pl.phase.type]?.label : undefined;
-  const prefix = master && !pl.phase.name.toLowerCase().startsWith(master.toLowerCase()) ? `${master} · ` : "";
+function phaseTip(pl: PhasePlan, today: ISODay, programme: Programme, projectPhases: Phase[]): string {
+  const parent = subPhaseOf(pl.phase, projectPhases);
+  const prefix = parent && !pl.phase.name.toLowerCase().startsWith(parent.toLowerCase()) ? `${parent} · ` : "";
   const t = gateTiming(pl, today, programme);
   if (t) return `${prefix}${pl.phase.name} · ${t.short}`;
   if (pl.forecastStart && pl.forecastEnd) return `${prefix}${pl.phase.name} · ${fmtDay(pl.forecastStart, true)} – ${fmtDay(pl.forecastEnd, true)}`;
@@ -79,15 +81,19 @@ export function PhaseTrack({
 
   const { project, phases, currentGate } = programme;
   const currentId = currentGate?.phase.id;
+  const projectPhases = phases.map((pl) => pl.phase);
 
-  const steps: TrackStep[] = phases.map((pl) => ({
-    key: pl.phase.id,
-    label: pl.phase.name,
-    state: phaseState(pl, currentId),
-    tip: phaseTip(pl, today, programme),
-    masterType: pl.phase.type !== undefined && pl.phase.type in MASTER_PHASE ? pl.phase.type : undefined,
-    plan: pl
-  }));
+  const steps: TrackStep[] = phases.map((pl) => {
+    const parent = subPhaseOf(pl.phase, projectPhases);
+    return {
+      key: pl.phase.id,
+      label: pl.phase.name,
+      state: phaseState(pl, currentId),
+      tip: phaseTip(pl, today, programme, projectPhases),
+      ...(parent ? { groupLabel: parent, groupHue: phaseHueClass(pl.phase.type) } : {}),
+      plan: pl
+    };
+  });
 
   if (project.opening) {
     const isPastClose = !!project.closing && today > project.closing;
@@ -108,15 +114,14 @@ export function PhaseTrack({
   const groups: TrackGroup[] = [];
   for (let i = 0; i < steps.length; i++) {
     const step = steps[i];
-    const meta = step.masterType !== undefined ? MASTER_PHASE[step.masterType] : undefined;
     const last = groups[groups.length - 1];
-    if (meta && last && last.label === meta.label) {
+    if (step.groupLabel && last && last.label === step.groupLabel) {
       last.steps.push({ step, index: i });
     } else {
       groups.push({
-        key: meta ? `m:${step.masterType}:${i}` : `s:${step.key}`,
-        label: meta?.label,
-        hue: meta?.hue,
+        key: step.groupLabel ? `m:${step.groupLabel}:${i}` : `s:${step.key}`,
+        label: step.groupLabel,
+        hue: step.groupHue,
         steps: [{ step, index: i }]
       });
     }
