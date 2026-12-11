@@ -26,9 +26,9 @@ colors:
   band: "#f4f4f5"
   hover: "#f4f4f6"
   subtle: "#ededef"
-  phase-content: "#15616d"
+  phase-content: "#2563eb"
   phase-design: "#1b7a43"
-  phase-build: "#d97706"
+  phase-build: "#e06d06"
   done-grey: "#71717a"
   hatch-grey: "#8e8e96"
   link-grey: "#8e8e96"
@@ -187,7 +187,7 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Exhibitions Roadmap
-Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #5b3a9e; tertiary: passed-green #157347; phase-content: #15616d; header: header-charcoal #18191c; neutral: ink #111111; page: #fafafa (+25 more in the sidecar)
+Colors: primary: communication-blue #0f6cbd; secondary: gallery-amethyst #5b3a9e; tertiary: passed-green #157347; phase-content: #2563eb; header: header-charcoal #18191c; neutral: ink #111111; page: #fafafa (+25 more in the sidecar)
 Fonts: Aptos (page-title, kpi-figure, screen-title, panel-title, row-name, control, body, meta, overline, chart-label) + monospace (code: reference IDs, fiscal years)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px, xl 24px
 Radius: hairline 2px, sm 4px, md 6px, lg 8px, pill 9px
@@ -196,7 +196,7 @@ Positioning: "Exhibition Catalog + Dark Studio Header" — Fluent UI 9 for inter
 Rules:
 - The Brand Palette Rule. The org palette carries identity, finished work, sites and records; Fluent carries meaning.
 - The One Warm Note Rule. Curatorial Violet (`#5b3a9e`) marks the public run and its opening/closing milestones only.
-- The Action vs. Data Rule. Communication Blue (#0f6cbd) is reserved strictly for interactive actions, focus, and selection; timeline phase bars use harmonized mineral/jewel hues (Content petrol teal #15616d, Design botanical pine #1b7a43, Implementation burnt amber #d97706) so bars never compete with CTAs or gate alerts.
+- The Action vs. Data Rule. Communication Blue (#0f6cbd) is reserved strictly for interactive actions, focus, and selection; timeline phase bars use distinct master phase hues (Idea development grey #71717a, Content development blue #2563eb, Design development green #1b7a43, Implementation orange #e06d06).
 - The Text-Safe Ink Rule. Amber and violet have separate text inks (Marigold Ink `#854d0e`, Curatorial Violet Ink `#45297c`).
 - The Say It Twice Rule. No state is colour alone: gate states carry a glyph (✓ ‖ ↺ !) and a label, criteria bars carry counts.
 - The Tabular Figures Rule. Every money, count and percentage figure uses `font-variant-numeric: tabular-nums`.
@@ -215,7 +215,7 @@ Don't:
 - Don't add heavy shadows or shadows on data tables or timeline rows; keep them separated with warm hairlines and tone steps.
 - Don't introduce a second proportional typeface; stay on Aptos (plus system monospace strictly for reference IDs/codes).
 - Don't use Communication Blue (#0f6cbd) for timeline phase bars or passive data—keep it exclusively for interactive actions, focus, and selection.
-- Phase bars take their type's hue (Content petrol teal #15616d, Design botanical pine #1b7a43, Implementation burnt amber #d97706 with a #9a5200 ring, other phases neutral done-grey #71717a); state is the treatment: current solid, done a pale tint, locked stripes, late solid with a crimson ring.
+- Phase bars take their type's hue (Idea development grey #71717a, Content development blue #2563eb, Design development green #1b7a43, Implementation orange #e06d06 with a #9a4700 ring, other phases grey #71717a); state is the treatment: current solid, done a pale tint, locked stripes, late solid with a crimson ring.
 - Don't turn dark mode on piecemeal; it is parked behind one flag in `code-app/src/main.tsx`.
 - Projects open in a docked, resizable right-side **Project Sidebar** (620–720 px default, resizable 480–960 px, with top horizontal Fluent 2 tabs for Overview, Plan, Project log, Spending, and Team) so the Roadmap stays live underneath; sub-records (Gates, Phases, Spending requests, and RAID items) drill in-place inside that sidebar (or open in a compact Inspector drawer when opened standalone from the Roadmap or other screens) so you never lose your place; centered Dialogs are reserved strictly for explicit action forms and confirmations (Cancel left, Primary right).
 - Don't save text on blur: typing in place has explicit Save/Add and Cancel (Enter saves, Escape cancels) via `InlineText` or `LiveGrid`.

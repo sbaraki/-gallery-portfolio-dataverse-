@@ -506,12 +506,11 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-phasebar:focus-visible { outline: 2px solid var(--colorStrokeFocus2); outline-offset: 1px; }
 /* A phase changing state (done, late) eases into its new colour while glide.ts moves it to its new dates. */
 .gp-phasebar, .gp-seg { transition: background-color .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s cubic-bezier(.16, 1, .3, 1); }
-/* Phase colour = phase type (Timeline.tsx phaseHue), on the chart's bars, the gallery lane, the phase modal and the
-   legend. --ph is the hue; --ph-ring lifts a light hue's solid edge past 3:1 on white (amber alone is ~2.8:1). */
-.gp-hue-content { --ph: #15616d; }
+/* Master phase hues: Idea development = grey, Content development = blue, Design development = green, Implementation = orange. */
+.gp-hue-content { --ph: #2563eb; }
 .gp-hue-design { --ph: #1b7a43; }
-.gp-hue-build { --ph: #d97706; --ph-ring: #9a5200; }
-.gp-hue-other { --ph: var(--gp-done); }
+.gp-hue-build { --ph: #e06d06; --ph-ring: #9a4700; }
+.gp-hue-other { --ph: #71717a; }
 /* State is the treatment of the hue: current solid · done a pale tint · locked faint stripes · late solid with a red ring. */
 :is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-active { background: var(--ph); box-shadow: inset 0 0 0 1px var(--ph-ring, transparent); }
 :is(.gp-phasebar, .gp-seg, .gp-phasemark, .gp-key-bar).is-done {
