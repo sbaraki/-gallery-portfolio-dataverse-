@@ -3082,11 +3082,54 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-track {
   flex: none;
-  padding: 9px var(--gp-modal-x) 10px;
+  padding: 7px var(--gp-modal-x) 10px;
   background: var(--gp-canvas);
   border-bottom: 1px solid var(--gp-line);
   overflow-x: auto;
   scrollbar-width: thin;
+}
+.gp-pm-track-groups {
+  display: flex;
+  align-items: stretch;
+  min-width: min-content;
+}
+.gp-pm-group {
+  display: flex;
+  flex-direction: column;
+  min-width: max-content;
+}
+.gp-pm-group-head {
+  height: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin: 0 10px 6px;
+}
+.gp-pm-group-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ph-ring, var(--ph, var(--gp-muted)));
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.gp-pm-group.is-active-group .gp-pm-group-label {
+  opacity: 1;
+  font-weight: 700;
+}
+.gp-pm-group-bar {
+  display: block;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ph, var(--gp-line)) 36%, transparent);
+}
+.gp-pm-group.is-active-group .gp-pm-group-bar {
+  background: color-mix(in srgb, var(--ph, var(--gp-brand)) 72%, transparent);
 }
 .gp-pm-track-list {
   display: flex;
@@ -3113,14 +3156,16 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-node::before { left: 0; right: calc(50% + 11px); }
 .gp-pm-node::after  { left: calc(50% + 11px); right: 0; }
-.gp-pm-node:first-child::before,
-.gp-pm-node:last-child::after { display: none; }
+.gp-pm-node.is-first::before,
+.gp-pm-node.is-last::after { display: none; }
 
 .gp-pm-node.is-l-done::before { background: var(--gp-ok); }
 .gp-pm-node.is-l-warn::before { background: var(--gp-warn); }
 .gp-pm-node.is-l-late::before { background: var(--gp-bad); }
 .gp-pm-node.is-l-run::before  { background: var(--gp-run); }
-.gp-pm-node.is-l-todo::before { background: var(--gp-line); }
+.gp-pm-node.is-l-todo::before {
+  background: repeating-linear-gradient(90deg, var(--gp-line) 0 4px, transparent 4px 8px);
+}
 
 .gp-pm-node.is-r-done::after { background: var(--gp-ok); }
 .gp-pm-node.is-r-warn::after { background: var(--gp-warn); }
