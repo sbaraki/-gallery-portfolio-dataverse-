@@ -22,6 +22,14 @@
       "authenticationType": "oauthDelegated",
       "dataSets": {},
       "xrmConnectionReferenceLogicalName": "muse_office365outlook"
+    },
+    "fc99d23c-55d4-4357-9aed-f0eda0cc8410": {
+      "id": "/providers/Microsoft.PowerApps/apis/shared_office365users",
+      "displayName": "Office 365 Users",
+      "dataSources": [
+        "office365users"
+      ],
+      "dataSets": {}
     }
   },
   "databaseReferences": {

@@ -11,58 +11,6 @@ export const dataSourcesInfo = {
     "primaryKey": "",
     "dataSourceType": "Connector",
     "apis": {
-      "CalendarGetTable": {
-        "path": "/{connectionId}/$metadata.json/datasets/calendars/tables/{table}",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "table",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "ContactGetTable": {
-        "path": "/{connectionId}/$metadata.json/datasets/contacts/tables/{table}",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "table",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
       "OnUpcomingEvents": {
         "path": "/{connectionId}/Events/OnUpcomingEvents",
         "method": "GET",
@@ -83,7 +31,8 @@ export const dataSourcesInfo = {
             "name": "lookAheadTimeInMinutes",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -130,7 +79,8 @@ export const dataSourcesInfo = {
             "name": "lookAheadTimeInMinutes",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -177,7 +127,8 @@ export const dataSourcesInfo = {
             "name": "lookAheadTimeInMinutes",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -242,309 +193,6 @@ export const dataSourcesInfo = {
           }
         }
       },
-      "CreateOnChangedEventPokeSubscription": {
-        "path": "/{connectionId}/{table}/EventSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "table",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "incomingDays",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "pastDays",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "CreateGraphOnChangedEventPokeSubscription": {
-        "path": "/{connectionId}/{table}/GraphEventSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "table",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "incomingDays",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "pastDays",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "DeleteEventSubscription": {
-        "path": "/{connectionId}/EventSubscription/$subscriptions/{id}",
-        "method": "DELETE",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "options",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "RenewEventSubscription": {
-        "path": "/{connectionId}/EventSubscription/$subscriptions/{id}",
-        "method": "PATCH",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "options",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
-          },
-          "201": {
-            "type": "void"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "OnFilePickerOpen": {
-        "path": "/{connectionId}/OnFilePickerOpen",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "operation",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "top",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "skip",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "mailboxAddress",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "OnFilePickerBrowse": {
-        "path": "/{connectionId}/OnFilePickerBrowse",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "operation",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "top",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "skip",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "mailboxAddress",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
       "GetEmails": {
         "path": "/{connectionId}/Mail",
         "method": "GET",
@@ -583,13 +231,15 @@ export const dataSourcesInfo = {
             "name": "top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -879,7 +529,7 @@ export const dataSourcesInfo = {
             "name": "messageIds",
             "in": "body",
             "required": true,
-            "type": "object"
+            "type": "array"
           },
           {
             "name": "categoryName",
@@ -929,25 +579,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -1001,7 +655,8 @@ export const dataSourcesInfo = {
             "name": "top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -1245,25 +900,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -1317,7 +976,8 @@ export const dataSourcesInfo = {
             "name": "top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -1729,25 +1389,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -1824,25 +1488,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -1919,25 +1587,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2014,25 +1686,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2109,25 +1785,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2198,25 +1878,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2287,25 +1971,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2382,25 +2070,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2477,25 +2169,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2572,25 +2268,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -2693,26 +2393,6 @@ export const dataSourcesInfo = {
           }
         }
       },
-      "GetSensitivityLabels": {
-        "path": "/{connectionId}/SensitivityLabels",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
       "CreateOnNewEmailSubscription": {
         "path": "/{connectionId}/MailSubscription/$subscriptions",
         "method": "POST",
@@ -2763,459 +2443,6 @@ export const dataSourcesInfo = {
           },
           "500": {
             "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "CreateOnNewEmailPokeSubscription": {
-        "path": "/{connectionId}/MailSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "folderPath",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "importance",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fetchOnlyWithAttachment",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "CreateGraphOnNewEmailPokeSubscription": {
-        "path": "/{connectionId}/GraphMailSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "folderPath",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "importance",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fetchOnlyWithAttachment",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "CreateOnNewMentionMeEmailPokeSubscription": {
-        "path": "/{connectionId}/MentionMeMailSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "folderPath",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "importance",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fetchOnlyWithAttachment",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "CreateGraphOnNewMentionMeEmailPokeSubscription": {
-        "path": "/{connectionId}/GraphMentionMeMailSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "folderPath",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "importance",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fetchOnlyWithAttachment",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "CreateOnFlaggedEmailPokeSubscription": {
-        "path": "/{connectionId}/FlaggedMailSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "folderPath",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "importance",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fetchOnlyWithAttachment",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "CreateGraphOnFlaggedEmailPokeSubscription": {
-        "path": "/{connectionId}/GraphFlaggedMailSubscriptionPoke/$subscriptions",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "folderPath",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "importance",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "fetchOnlyWithAttachment",
-            "in": "query",
-            "required": false,
-            "type": "boolean"
-          }
-        ],
-        "responseInfo": {
-          "201": {
-            "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "DeleteOnNewEmailSubscription": {
-        "path": "/{connectionId}/MailSubscription/$subscriptions/{id}",
-        "method": "DELETE",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "options",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "RenewOnNewEmailSubscription": {
-        "path": "/{connectionId}/MailSubscription/$subscriptions/{id}",
-        "method": "PATCH",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "options",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscription",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
-          },
-          "201": {
-            "type": "void"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "GetDataSetsMetadata": {
-        "path": "/{connectionId}/$metadata.json/datasets",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
           },
           "default": {
             "type": "void"
@@ -3280,82 +2507,6 @@ export const dataSourcesInfo = {
         "responseInfo": {
           "201": {
             "type": "object"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "DeleteApprovalMailSubscription": {
-        "path": "/{connectionId}/approvalmail/$subscriptions/{id}",
-        "method": "DELETE",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
-          },
-          "400": {
-            "type": "void"
-          },
-          "401": {
-            "type": "void"
-          },
-          "403": {
-            "type": "void"
-          },
-          "500": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "DeleteOptionsMailSubscription": {
-        "path": "/{connectionId}/mailwithoptions/$subscriptions/{id}",
-        "method": "DELETE",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
           },
           "400": {
             "type": "void"
@@ -3452,25 +2603,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -3538,25 +2693,29 @@ export const dataSourcesInfo = {
             "name": "to",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "cc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "toOrCc",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "from",
             "in": "query",
             "required": false,
-            "type": "string"
+            "type": "string",
+            "format": "email"
           },
           {
             "name": "importance",
@@ -3592,26 +2751,6 @@ export const dataSourcesInfo = {
         "responseInfo": {
           "200": {
             "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "TestConnection": {
-        "path": "/{connectionId}/testconnection",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
           },
           "default": {
             "type": "void"
@@ -3664,13 +2803,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -3848,13 +2989,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -3930,13 +3073,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4012,13 +3157,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4106,13 +3253,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "search",
@@ -4174,13 +3323,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "search",
@@ -4408,13 +3559,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "x-ms-operation-context",
@@ -4464,125 +3617,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "ODataStyleGetOnNewItems": {
-        "path": "/{connectionId}/datasets({dataset})/tables({table})/onnewitems",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "dataset",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "table",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "$filter",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "$orderby",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "$top",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "$skip",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "ODataStyleCalendarGetOnUpdatedItems": {
-        "path": "/{connectionId}/datasets({dataset})/tables({table})/onupdateditems",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "dataset",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "table",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "$filter",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "$orderby",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          },
-          {
-            "name": "$top",
-            "in": "query",
-            "required": false,
-            "type": "integer"
-          },
-          {
-            "name": "$skip",
-            "in": "query",
-            "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4626,13 +3669,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "x-ms-operation-context",
@@ -4682,13 +3727,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "x-ms-operation-context",
@@ -4738,13 +3785,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4788,13 +3837,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4826,13 +3877,15 @@ export const dataSourcesInfo = {
             "name": "incomingDays",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "pastDays",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4864,13 +3917,15 @@ export const dataSourcesInfo = {
             "name": "incomingDays",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "pastDays",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4902,13 +3957,15 @@ export const dataSourcesInfo = {
             "name": "incomingDays",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "pastDays",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -4992,13 +4049,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -5133,26 +4192,6 @@ export const dataSourcesInfo = {
             "in": "body",
             "required": true,
             "type": "object"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "object"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "GetDataSets": {
-        "path": "/{connectionId}/datasets",
-        "method": "GET",
-        "parameters": [
-          {
-            "name": "connectionId",
-            "in": "path",
-            "required": true,
-            "type": "string"
           }
         ],
         "responseInfo": {
@@ -5864,13 +4903,15 @@ export const dataSourcesInfo = {
             "name": "skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "orderBy",
@@ -6054,13 +5095,15 @@ export const dataSourcesInfo = {
             "name": "$top",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           },
           {
             "name": "$skip",
             "in": "query",
             "required": false,
-            "type": "integer"
+            "type": "integer",
+            "format": "int32"
           }
         ],
         "responseInfo": {
@@ -6130,7 +5173,8 @@ export const dataSourcesInfo = {
             "name": "body",
             "in": "body",
             "required": true,
-            "type": "object"
+            "type": "string",
+            "format": "binary"
           },
           {
             "name": "Content-Type",
@@ -6174,7 +5218,8 @@ export const dataSourcesInfo = {
             "name": "Body",
             "in": "body",
             "required": false,
-            "type": "object"
+            "type": "string",
+            "format": "binary"
           },
           {
             "name": "ContentType",
@@ -6317,25 +5362,115 @@ export const dataSourcesInfo = {
             "type": "void"
           }
         }
+      }
+    }
+  },
+  "office365users": {
+    "tableId": "",
+    "version": "",
+    "primaryKey": "",
+    "dataSourceType": "Connector",
+    "apis": {
+      "UpdateMyProfile": {
+        "path": "/{connectionId}/codeless/v1.0/me",
+        "method": "PATCH",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "type": "object"
+          }
+        ],
+        "responseInfo": {
+          "default": {
+            "type": "void"
+          }
+        }
       },
-      "ReceiveResponseGet": {
-        "path": "/RecordResponse",
+      "MyProfile_V2": {
+        "path": "/{connectionId}/codeless/v1.0/me",
         "method": "GET",
         "parameters": [
           {
-            "name": "state",
-            "in": "query",
+            "name": "connectionId",
+            "in": "path",
             "required": true,
             "type": "string"
           },
           {
-            "name": "sig",
+            "name": "$select",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      },
+      "UpdateMyPhoto": {
+        "path": "/{connectionId}/codeless/v1.0/me/photo/$value",
+        "method": "PUT",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "type": "string",
+            "format": "binary"
+          },
+          {
+            "name": "Content-Type",
+            "in": "header",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "MyTrendingDocuments": {
+        "path": "/{connectionId}/codeless/beta/me/insights/trending",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "$filter",
             "in": "query",
             "required": false,
             "type": "string"
           },
           {
-            "name": "showConfirm",
+            "name": "extractSensitivityLabel",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "fetchSensitivityLabelMetadata",
             "in": "query",
             "required": false,
             "type": "boolean"
@@ -6343,31 +5478,503 @@ export const dataSourcesInfo = {
         ],
         "responseInfo": {
           "200": {
+            "type": "object"
+          }
+        }
+      },
+      "RelevantPeople": {
+        "path": "/{connectionId}/users/{userId}/relevantpeople",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
             "type": "string"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
           },
           "default": {
             "type": "void"
           }
         }
       },
-      "ReceiveResponsePost": {
-        "path": "/RecordResponse",
-        "method": "POST",
+      "MyProfile": {
+        "path": "/{connectionId}/users/me",
+        "method": "GET",
         "parameters": [
           {
-            "name": "state",
-            "in": "query",
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          },
+          "202": {
+            "type": "void"
+          },
+          "400": {
+            "type": "void"
+          },
+          "401": {
+            "type": "void"
+          },
+          "403": {
+            "type": "void"
+          },
+          "500": {
+            "type": "void"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "UserProfile": {
+        "path": "/{connectionId}/users/{userId}",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
             "required": true,
             "type": "string"
           },
           {
-            "name": "sig",
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          },
+          "202": {
+            "type": "void"
+          },
+          "400": {
+            "type": "void"
+          },
+          "401": {
+            "type": "void"
+          },
+          "403": {
+            "type": "void"
+          },
+          "500": {
+            "type": "void"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "UserPhotoMetadata": {
+        "path": "/{connectionId}/users/photo",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "UserPhoto": {
+        "path": "/{connectionId}/users/photo/value",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "string",
+            "format": "binary"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "Manager": {
+        "path": "/{connectionId}/users/{userId}/manager",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          },
+          "202": {
+            "type": "void"
+          },
+          "400": {
+            "type": "void"
+          },
+          "401": {
+            "type": "void"
+          },
+          "403": {
+            "type": "void"
+          },
+          "500": {
+            "type": "void"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "DirectReports": {
+        "path": "/{connectionId}/users/{userId}/directReports",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "array"
+          },
+          "202": {
+            "type": "void"
+          },
+          "400": {
+            "type": "void"
+          },
+          "401": {
+            "type": "void"
+          },
+          "403": {
+            "type": "void"
+          },
+          "500": {
+            "type": "void"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "SearchUser": {
+        "path": "/{connectionId}/users",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "searchTerm",
             "in": "query",
             "required": false,
             "type": "string"
           },
           {
-            "name": "fromConfirm",
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "array"
+          },
+          "202": {
+            "type": "void"
+          },
+          "400": {
+            "type": "void"
+          },
+          "401": {
+            "type": "void"
+          },
+          "403": {
+            "type": "void"
+          },
+          "500": {
+            "type": "void"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "SearchUserV2": {
+        "path": "/{connectionId}/v2/users",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "searchTerm",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "isSearchTermRequired",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "skipToken",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          },
+          "202": {
+            "type": "void"
+          },
+          "400": {
+            "type": "void"
+          },
+          "401": {
+            "type": "void"
+          },
+          "403": {
+            "type": "void"
+          },
+          "500": {
+            "type": "void"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "UserProfile_V2": {
+        "path": "/{connectionId}/codeless/v1.0/users/{id}",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "$select",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      },
+      "Manager_V2": {
+        "path": "/{connectionId}/codeless/v1.0/users/{id}/manager",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "$select",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      },
+      "DirectReports_V2": {
+        "path": "/{connectionId}/codeless/v1.0/users/{id}/directReports",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "$select",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "$top",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          }
+        }
+      },
+      "UserPhoto_V2": {
+        "path": "/{connectionId}/codeless/v1.0/users/{id}/photo/$value",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "string",
+            "format": "binary"
+          }
+        }
+      },
+      "TrendingDocuments": {
+        "path": "/{connectionId}/codeless/beta/users/{id}/insights/trending",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "$filter",
+            "in": "query",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "extractSensitivityLabel",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "fetchSensitivityLabelMetadata",
             "in": "query",
             "required": false,
             "type": "boolean"
@@ -6375,147 +5982,183 @@ export const dataSourcesInfo = {
         ],
         "responseInfo": {
           "200": {
-            "type": "string"
-          },
-          "default": {
-            "type": "void"
+            "type": "object"
           }
         }
       },
-      "ReceiveMailFromSubscription": {
-        "path": "/MailSubscriptionReceive",
+      "HttpRequest": {
+        "path": "/{connectionId}/codeless/httprequest",
         "method": "POST",
         "parameters": [
           {
-            "name": "state",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscriptionPayload",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "validationtoken",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "ReceiveMailFromSubscriptionV2": {
-        "path": "/{subscribedConnectionId}/MailSubscriptionReceive",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscriptionPayload",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "subscribedConnectionId",
+            "name": "connectionId",
             "in": "path",
             "required": true,
             "type": "string"
           },
           {
-            "name": "validationtoken",
-            "in": "query",
+            "name": "Uri",
+            "in": "header",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "Method",
+            "in": "header",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "Body",
+            "in": "body",
+            "required": false,
+            "type": "string",
+            "format": "binary"
+          },
+          {
+            "name": "ContentType",
+            "in": "header",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "CustomHeader1",
+            "in": "header",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "CustomHeader2",
+            "in": "header",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "CustomHeader3",
+            "in": "header",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "CustomHeader4",
+            "in": "header",
+            "required": false,
+            "type": "string"
+          },
+          {
+            "name": "CustomHeader5",
+            "in": "header",
             "required": false,
             "type": "string"
           }
         ],
         "responseInfo": {
           "200": {
-            "type": "void"
+            "type": "object"
           },
           "default": {
             "type": "void"
           }
         }
       },
-      "ReceiveEventFromSubscription": {
-        "path": "/EventSubscriptionReceive",
-        "method": "POST",
+      "SearchUserIBEnforced": {
+        "path": "/{connectionId}/codeless/substrate/people/search",
+        "method": "GET",
         "parameters": [
           {
-            "name": "state",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscriptionPayload",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "validationtoken",
-            "in": "query",
-            "required": false,
-            "type": "string"
-          }
-        ],
-        "responseInfo": {
-          "200": {
-            "type": "void"
-          },
-          "default": {
-            "type": "void"
-          }
-        }
-      },
-      "ReceiveEventFromSubscriptionV2": {
-        "path": "/{subscribedConnectionId}/EventSubscriptionReceive",
-        "method": "POST",
-        "parameters": [
-          {
-            "name": "state",
-            "in": "query",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "subscriptionPayload",
-            "in": "body",
-            "required": true,
-            "type": "object"
-          },
-          {
-            "name": "subscribedConnectionId",
+            "name": "connectionId",
             "in": "path",
             "required": true,
             "type": "string"
           },
           {
-            "name": "validationtoken",
+            "name": "searchTerm",
             "in": "query",
             "required": false,
+            "type": "string"
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "isSearchTermRequired",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          },
+          {
+            "name": "serveNoEmailContacts",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "RelevantPeopleIBEnforced": {
+        "path": "/{connectionId}/codeless/substrate/people/relevant",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "format": "int32"
+          },
+          {
+            "name": "serveNoEmailContacts",
+            "in": "query",
+            "required": false,
+            "type": "boolean"
+          }
+        ],
+        "responseInfo": {
+          "200": {
+            "type": "object"
+          },
+          "default": {
+            "type": "void"
+          }
+        }
+      },
+      "UserProfileIBEnforced": {
+        "path": "/{connectionId}/codeless/substrate/people/{id}",
+        "method": "GET",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
             "type": "string"
           }
         ],
         "responseInfo": {
           "200": {
-            "type": "void"
+            "type": "object"
           },
           "default": {
             "type": "void"

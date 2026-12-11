@@ -11,6 +11,7 @@ import samplePortfolio from "./sample-portfolio.json";
 import { COLLECTIONS, normalizePortfolio, type Portfolio, type User } from "../domain/types.ts";
 import { SETTING } from "../domain/emailApproval.ts";
 import { sampleMailbox } from "./sampleMail.ts";
+import { setPhotoFetcher } from "./userPhotos.ts";
 
 export interface Source {
   kind: "dataverse" | "sample";
@@ -80,6 +81,11 @@ function dataverseSource(): Source {
     (client as unknown as Record<string, unknown>)[m] = async (...args: unknown[]) =>
       ((await ensureHost()).client[m] as (...a: unknown[]) => Promise<unknown>)(...args);
   }
+  setPhotoFetcher(async (idOrEmail) => {
+    await ensureHost();
+    const { fetchOffice365Photo } = await import("./office365Photos.ts");
+    return fetchOffice365Photo(idOrEmail);
+  });
   return {
     kind: "dataverse",
     adapter: createDataverseAdapter(client, { before: ensureHost }),
