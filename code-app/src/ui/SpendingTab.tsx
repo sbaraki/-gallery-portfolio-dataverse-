@@ -347,11 +347,11 @@ export function SpendingTab({
         </div>
       </section>
 
-      <section className="gp-cat-budget" aria-label="Fiscal plan">
+      <section className="gp-cat-budget" aria-label="Budget plan">
         <div className="gp-cat-budget-head">
           <button type="button" className="gp-cat-budget-toggle" aria-expanded={catOpen} onClick={() => setCatOpen((v) => !v)}>
             {catOpen ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
-            <span>Fiscal plan</span>
+            <span>Budget plan</span>
             <span className="gp-cat-budget-meta">
               {fySpanLabel}
               {plan.totals.hasAllocations && ` · Forecast ${money(plan.totals.totalAllocated)}`}

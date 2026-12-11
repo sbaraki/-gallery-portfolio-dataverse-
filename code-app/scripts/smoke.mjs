@@ -94,7 +94,8 @@ async function main() {
     check(await addPhaseBtn.isVisible(), "Project Modal lands on Schedule tab by default");
     const summaryRail = projModal.getByRole("complementary", { name: "Project summary" });
     check(await summaryRail.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Summary rail shows Current gate checklist");
-    check(await summaryRail.getByRole("region", { name: "Open items" }).isVisible(), "Summary rail shows Open items");
+    check(await summaryRail.getByRole("region", { name: "Budget summary" }).isVisible(), "Summary rail shows Budget summary");
+    check(await summaryRail.getByRole("region", { name: "Team" }).isVisible(), "Summary rail shows Team");
     await projModal.getByRole("tab", { name: /^Spending/ }).click();
     const newExpBtn = projModal.getByRole("button", { name: "New expense" });
     await newExpBtn.waitFor({ state: "visible", timeout: 5000 });
@@ -109,22 +110,22 @@ async function main() {
     await projModal.getByRole("tab", { name: /^Schedule/ }).click();
     await shot(page, "admin-project-modal-1440");
 
-    // A RAID open item in the Summary Rail opens inside the Slide-Over Details Sheet
-    const raidItemBtn = summaryRail.locator(".gp-ad-items .gp-ad-itemrow:not(.gp-ad-spendrow) .gp-ad-itembtn").first();
-    if (await raidItemBtn.count()) {
-      await raidItemBtn.click();
-      const raidSheet = projModal.locator(".gp-details-sheet");
-      await raidSheet.waitFor({ state: "visible", timeout: 10000 });
-      check(await raidSheet.isVisible(), "RAID record opens in the Slide-Over Details Sheet inside the Project Modal");
-      await raidSheet.getByRole("button", { name: "Close details" }).click();
-      await raidSheet.waitFor({ state: "hidden", timeout: 5000 });
-      check(await projModal.isVisible(), "Closing Details Sheet leaves the 2-column Project Modal open");
-    } else {
-      check(false, "Summary Rail Open items lists a RAID item to drill into");
-    }
+    // A RAID item on the Log tab opens inside the Slide-Over Details Sheet
+    await projModal.getByRole("tab", { name: /^Log/ }).click();
+    const raidItemBtn = projModal.locator(".gp-log-list .gp-sb-rowbtn").first();
+    await raidItemBtn.waitFor({ state: "visible", timeout: 5000 });
+    await raidItemBtn.click();
+    const raidSheet = projModal.locator(".gp-details-sheet");
+    await raidSheet.waitFor({ state: "visible", timeout: 10000 });
+    check(await raidSheet.isVisible(), "RAID record opens in the Slide-Over Details Sheet inside the Project Modal");
+    await raidSheet.getByRole("button", { name: "Close details" }).click();
+    await raidSheet.waitFor({ state: "hidden", timeout: 5000 });
+    check(await projModal.isVisible(), "Closing Details Sheet leaves the 2-column Project Modal open");
 
-    // Pending spending request from Summary Rail opens Details Sheet + Approve EO dialog
-    const pendingRow = summaryRail.locator(".gp-ad-spendrow .gp-ad-itembtn").first();
+    // Pending spending request on the Spending tab opens Details Sheet + Approve EO dialog
+    await projModal.getByRole("tab", { name: /^Spending/ }).click();
+    await projModal.getByRole("button", { name: /^Pending/ }).click();
+    const pendingRow = projModal.locator(".gp-sb-spend-list .gp-sb-rowbtn").first();
     await pendingRow.waitFor({ state: "visible", timeout: 5000 });
     await pendingRow.click();
     const reqSheet = projModal.locator(".gp-details-sheet");

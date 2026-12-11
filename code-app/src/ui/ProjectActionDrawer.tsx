@@ -1,40 +1,31 @@
 /** Right-column Project Summary Rail inside the centered 2-column Project Modal:
  *  - Card 1: Current gate checklist with 1-click check-offs (or empty-schedule prompt).
- *  - Card 2: Budget pulse (BudgetMeter + awaiting-approval summary).
- *  - Card 3: Open items (1-click resolve RAID items + pending spending requests).
- *  - Card 4: Project team roster with Manage trigger (opens Team in DetailsSheet). */
+ *  - Card 2: Budget pulse (BudgetMeter + remaining/over summary).
+ *  - Card 3: Project team roster with Manage trigger (opens Team in DetailsSheet).
+ *  Consistent and sticky across all tabs (Schedule, Spending, Log). */
 import { Button, Checkbox } from "@fluentui/react-components";
 import { Clock12Regular } from "@fluentui/react-icons";
 import { useMemo } from "react";
 import { teamOf } from "../domain/access.ts";
-import {
-  BUDGET_LINE_LABEL, CriterionStatus, Priority, RAID_TYPE_LABEL, RaidType
-} from "../domain/choices.ts";
+import { CriterionStatus } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
-import {
-  isAwaiting, isOpenRaid, isRaidAlert, stageOf, STAGE_LABEL, type ProjectView
-} from "../domain/project.ts";
+import type { ProjectView } from "../domain/project.ts";
 import { markRequirement, parseLabel, statusOf } from "../domain/requirements.ts";
 import { gateName, gateTiming, sortCriteria, type Programme } from "../domain/stageGate.ts";
 import { BudgetMeter, MeterKey, money } from "./bits.tsx";
 import type { Ctx } from "./ctx.ts";
 import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { myName } from "./Requirements.tsx";
-import type { ProjectTab } from "./route.ts";
 
 export function ProjectSummaryRail({
   ctx,
   view,
   programme,
-  activeTab,
-  onOpenTab,
   onManageTeam,
 }: {
   ctx: Ctx;
   view: ProjectView;
   programme: Programme;
-  activeTab?: ProjectTab;
-  onOpenTab(tab: ProjectTab): void;
   onManageTeam(): void;
 }) {
   const { data, today } = ctx;
@@ -43,8 +34,6 @@ export function ProjectSummaryRail({
   const canWork = ctx.can("member", project.id);
   const canAdmin = ctx.can("admin");
 
-  const pendingRequests = useMemo(() => view.expenses.filter(isAwaiting), [view.expenses]);
-  const openRaids = useMemo(() => view.raid.filter(isOpenRaid), [view.raid]);
   const team = useMemo(() => teamOf(data, project.id), [data, project.id]);
 
   const curPlan = programme.currentGate;
@@ -70,10 +59,6 @@ export function ProjectSummaryRail({
   };
 
   const b = view.budget;
-  const showBudgetCard = activeTab !== "spending";
-  const shownPending = activeTab === "spending" ? [] : pendingRequests;
-  const shownRaids = activeTab === "raid" ? [] : openRaids;
-  const showOpenItemsCard = activeTab !== "raid" || shownPending.length > 0;
 
   return (
     <div className="gp-pm-rail">
@@ -162,9 +147,8 @@ export function ProjectSummaryRail({
         )}
       </section>
 
-      {/* 2. Budget Pulse (hidden on Spending tab where the full Budget summary is at the top) */}
-      {showBudgetCard && (
-        <section className="gp-pm-card" aria-label="Budget summary">
+      {/* 2. Budget Pulse */}
+      <section className="gp-pm-card" aria-label="Budget summary">
         <div className="gp-ad-sechead">
           <h3 className="gp-ad-h3">Budget</h3>
           <span className="gp-pm-tnum gp-muted">
@@ -187,98 +171,10 @@ export function ProjectSummaryRail({
               ? (b.remaining < 0 ? `${money(-b.remaining)} over budget` : `${money(b.remaining)} remaining`)
               : "No budget set"}
           </span>
-          {pendingRequests.length > 0 && (
-            <button type="button" className="gp-link-btn" onClick={() => onOpenTab("spending")}>
-              {pendingRequests.length} awaiting ({money(b.inApproval)}) →
-            </button>
-          )}
         </div>
       </section>
-      )}
 
-      {/* 3. Open Items (cross-tab context: omits items already listed on the active tab) */}
-      {showOpenItemsCard && (
-      <section className="gp-pm-card" aria-label="Open items">
-        <div className="gp-ad-sechead">
-          <h3 className="gp-ad-h3">Open items</h3>
-          <span className="gp-muted gp-pm-tnum">{shownRaids.length + shownPending.length}</span>
-        </div>
-
-        {shownRaids.length === 0 && shownPending.length === 0 ? (
-          <p className="gp-ad-empty">No open items.</p>
-        ) : (() => {
-          const MAX_OPEN = 4;
-          const raidCap = shownRaids.slice(0, MAX_OPEN);
-          const spendCap = shownPending.slice(0, Math.max(0, MAX_OPEN - raidCap.length));
-          const hiddenRaids = shownRaids.length - raidCap.length;
-          const hiddenSpend = shownPending.length - spendCap.length;
-          return (
-            <>
-              <ul className="gp-ad-items">
-                {raidCap.map((item) => {
-                  const alert = isRaidAlert(item, today);
-                  const overdue = !!item.due && item.due < today;
-                  const typeLabel = RAID_TYPE_LABEL[item.type ?? RaidType.Action];
-                  return (
-                    <li key={item.id} className="gp-ad-itemrow">
-                      <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "raid", id: item.id })}>
-                        <span className="gp-ad-checktitle">{item.name}</span>
-                        <span className="gp-ad-checkmeta">
-                          <span>{typeLabel}</span>
-                          {item.priority === Priority.High && <span className="gp-cell-bad">· High</span>}
-                          {item.due && (
-                            <span className={overdue || alert ? "gp-req-due is-late" : undefined}>
-                              · {fmtDay(item.due, true)}{overdue && " late"}
-                            </span>
-                          )}
-                          {item.waitingOnExternal && <span>· External</span>}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-                {spendCap.map((exp) => {
-                  const st = stageOf(exp);
-                  const cat = BUDGET_LINE_LABEL[exp.budgetLine ?? -1];
-                  return (
-                    <li key={exp.id} className="gp-ad-itemrow gp-ad-spendrow">
-                      <button type="button" className="gp-ad-itembtn" onClick={() => ctx.open({ type: "request", id: exp.id })}>
-                        <span className="gp-ad-itemhead">
-                          <span className="gp-ad-checktitle">{exp.name}</span>
-                          <span className="gp-ad-itemamt">{money(exp.amount ?? 0)}</span>
-                        </span>
-                        <span className="gp-ad-checkmeta">
-                          <span className={st === "returned" ? "gp-cell-bad" : st === "witheo" ? "gp-cell-warn" : undefined}>
-                            {STAGE_LABEL[st]}
-                          </span>
-                          {cat && <span>· {cat}</span>}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              {(hiddenRaids > 0 || hiddenSpend > 0) && (
-                <div className="gp-pm-budget-meta" style={{ marginTop: 6 }}>
-                  {hiddenRaids > 0 && (
-                    <button type="button" className="gp-link-btn" onClick={() => onOpenTab("raid")}>
-                      +{hiddenRaids} more in Log →
-                    </button>
-                  )}
-                  {hiddenSpend > 0 && (
-                    <button type="button" className="gp-link-btn" onClick={() => onOpenTab("spending")}>
-                      +{hiddenSpend} more in Spending →
-                    </button>
-                  )}
-                </div>
-              )}
-            </>
-          );
-        })()}
-      </section>
-      )}
-
-      {/* 4. Team Roster */}
+      {/* 3. Team Roster */}
       <section className="gp-pm-card" aria-label="Team">
         <div className="gp-ad-sechead">
           <h3 className="gp-ad-h3">Team <span className="gp-muted gp-pm-tnum">({team.length})</span></h3>

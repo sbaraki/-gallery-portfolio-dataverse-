@@ -179,8 +179,6 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
             ctx={ctx}
             view={view}
             programme={programme}
-            activeTab={activeTab}
-            onOpenTab={onTabChange}
             onManageTeam={onManageTeam}
           />
         </aside>
