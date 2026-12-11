@@ -69,7 +69,8 @@ export function RaidForm({ item, projectId, projectName, projects, checklist, in
   const [details, setDetails] = useState(item?.details ?? "");
   const [assignee, setAssignee] = useState(item?.assignee ?? me ?? "");
   const [waitingOnExternal, setWaitingOnExternal] = useState(!!item?.waitingOnExternal);
-  const initCrit = item?.criterionId ?? initialCriterionId ?? "";
+  // Only a real checklist item id seeds the link: a click event passed in by mistake must never become one.
+  const initCrit = item?.criterionId ?? (typeof initialCriterionId === "string" ? initialCriterionId : "");
   const [criterionId, setCriterionId] = useState(initCrit);
   const [tried, setTried] = useState(false);
   // The write is the parent's; this form stays until it lands, so a refused save never eats what was typed.

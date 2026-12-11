@@ -234,6 +234,19 @@ test("toDataverse maps fields, binds lookups and clears with null", () => {
   assert.throws(() => toDataverse("nope", {}), /Unknown collection/);
 });
 
+test("a link that isn't a record id is refused before it reaches Dataverse (the 'New item' click-event bug)", async () => {
+  const click = { type: "click", target: {}, nativeEvent: {} };
+  assert.throws(() => toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: click }), /criterionId link isn't a record id/);
+  assert.throws(() => toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: "x) or (y" }), /isn't a record id/);
+  assert.throws(() => toDataverse("raidItems", { name: { bad: 1 } }), /name field isn't a plain value/);
+  assert.deepEqual(toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: null }),
+    { muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)", "muse_CriterionId@odata.bind": null });
+  const calls = [];
+  const a = createDataverseAdapter({ async createRecordAsync(t, body) { calls.push(body); return { success: true, data: { muse_raiditemid: "R-1" } }; } });
+  await assert.rejects(a.create("raidItems", { name: "R", projectId: "p1", criterionId: click }), /Creating the raid item failed: .*criterionId/);
+  assert.equal(calls.length, 0, "nothing is sent");
+});
+
 test("adapter writes through the SDK client and reports failures readably", async () => {
   const calls = [];
   const client = {

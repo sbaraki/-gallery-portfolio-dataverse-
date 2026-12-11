@@ -44,6 +44,9 @@ test("RAID edits: closing needs a resolution, every item carries an assignee", (
   assert.ok(linked.ok && linked.creates[0].record.criterionId === opts[0].id, "new log item stores criterionId");
   const unlinked = saveRaid({ id: "r-link", name: "Vendor delay", projectId: "prj-408", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb", criterionId: opts[0].id }, "prj-408", { name: "Vendor delay", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb", criterionId: undefined }, id);
   assert.ok(unlinked.ok && "criterionId" in unlinked.patches[0].set && unlinked.patches[0].set.criterionId === undefined, "clearing criterionId patches it to undefined");
+  // A click event handed in as the link (the "New item" button bug) is never stored as one.
+  const fromClick = saveRaid(undefined, "prj-408", { name: "From the button", type: RaidType.Risk, priority: Priority.High, status: RaidStatus.Open, assignee: "Marcus Webb", criterionId: { type: "click" } as unknown as string }, id);
+  assert.ok(fromClick.ok && fromClick.creates[0].record.criterionId === undefined, "a non-string criterionId is dropped");
 });
 
 test("budget: committed, in approval, remaining and health", () => {

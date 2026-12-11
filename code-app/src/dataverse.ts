@@ -228,11 +228,30 @@ export const DATA_SOURCES_INFO = Object.fromEntries([
   ["systemusers", { tableId: "", version: "", primaryKey: "systemuserid", dataSourceType: "Dataverse", apis: {} }]
 ]) as Record<string, unknown>;
 
+/** The write contract both adapters hold: a column takes a plain value (text, number, true/false, or null to clear)
+ *  and a link takes a record id (or null to clear). Anything else (an object, a function, a UI event that slipped
+ *  into a form's state) is refused here with a readable reason, before it can reach Dataverse as a broken request. */
+export function assertWritable(collection: string, patch: Record<string, unknown>): void {
+  const m = WRITE_MAP[collection];
+  if (!m) throw new Error("Unknown collection " + collection);
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined || v === null) continue;
+    if (m.lookups?.[k]) {
+      if (typeof v !== "string" || /[()/\s]/.test(v)) throw new Error(`the ${k} link isn't a record id (got ${typeof v})`);
+    } else if (k === "id" || m.fields[k]) {
+      if (typeof v !== "string" && typeof v !== "boolean" && !(typeof v === "number" && Number.isFinite(v))) {
+        throw new Error(`the ${k} field isn't a plain value (got ${typeof v})`);
+      }
+    }
+  }
+}
+
 /** App record/patch -> Dataverse body. Cleared fields (null or "") are sent as null; unknown keys are dropped, and so
  *  are fields in `skip` (columns this environment doesn't have yet). */
 export function toDataverse(collection: string, patch: Record<string, unknown>, skip?: Set<string>): Record<string, unknown> {
   const m = WRITE_MAP[collection];
   if (!m) throw new Error("Unknown collection " + collection);
+  assertWritable(collection, patch);
   const body: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined || skip?.has(k)) continue;

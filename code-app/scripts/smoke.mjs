@@ -343,6 +343,19 @@ async function main() {
     await assignedModal.waitFor({ state: "visible", timeout: 15000 });
     check(await assignedModal.getByRole("button", { name: "New item" }).isVisible(), "member can add log item on an assigned project");
 
+    // Adding one actually saves: the button's click must not leak into the record (it once became the checklist link).
+    const newTitle = `Smoke log item ${Date.now()}`;
+    await assignedModal.getByRole("button", { name: "New item" }).click();
+    const raidForm = assignedModal.locator(".gp-details-sheet");
+    await raidForm.waitFor({ state: "visible", timeout: 10000 });
+    await raidForm.getByRole("textbox", { name: /Title/ }).fill(newTitle);
+    await raidForm.getByRole("button", { name: "Add", exact: true }).click();
+    await raidForm.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
+    const added = assignedModal.locator(".gp-log-list").getByText(newTitle);
+    await added.first().waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+    check(await added.count() > 0, "New item → Add saves the log item and lists it");
+    check((await page.getByText("Not saved").count()) === 0 && (await page.getByText(/failed:/).count()) === 0, "adding a log item shows no save error");
+
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
     const unassignedModal = page.locator(".gp-project-modal");
     await unassignedModal.waitFor({ state: "visible", timeout: 15000 });

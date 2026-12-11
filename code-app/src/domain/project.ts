@@ -74,7 +74,7 @@ export function saveRaid(existing: RaidItem | undefined, projectId: string, inpu
   const fields: Record<string, unknown> = {
     name: input.name.trim(), type: input.type, priority: input.priority, status: input.status,
     due: input.due || undefined, details: input.details?.trim() || undefined, assignee: input.assignee.trim(),
-    criterionId: input.criterionId || undefined
+    criterionId: typeof input.criterionId === "string" && input.criterionId ? input.criterionId : undefined
   };
   if (!existing) {
     if (ext) fields.waitingOnExternal = true;

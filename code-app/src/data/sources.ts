@@ -4,7 +4,7 @@
  * - opened directly (vite dev / preview): the seeded sample (src/data/sample-portfolio.json) with edits kept in this browser.
  * Override with ?source=dataverse or ?source=sample.
  */
-import { DATA_SOURCES_INFO, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.ts";
+import { DATA_SOURCES_INFO, assertWritable, createDataverseAdapter, listSystemUsers, probeRole, withTimeout, type DataAdapter, type SdkClient } from "../dataverse.ts";
 import { dataSourcesInfo as connectorSourcesInfo } from "../../.power/schemas/appschemas/dataSourcesInfo";
 import type { Me, Role } from "../domain/access.ts";
 import samplePortfolio from "./sample-portfolio.json";
@@ -173,6 +173,8 @@ export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(s
     label: "Sample data",
     async load() { return structuredClone(data); },
     async create(c, record) {
+      // The same write contract as Dataverse, so a malformed record fails here too instead of only in PROD.
+      assertWritable(c, record);
       const row = structuredClone(record);
       // Dataverse stamps a request's created-on day (submittedOn); the sample does the same.
       if (c === "expenses" && !row.submittedOn) row.submittedOn = new Date().toISOString().slice(0, 10);
@@ -181,6 +183,7 @@ export function createSampleAdapter(seed: Portfolio = normalizePortfolio({ ...(s
     async update(c, id, patch) {
       const row = list(c).find((r) => r.id === id);
       if (!row) throw new Error(`No ${c} record ${id}`);
+      assertWritable(c, patch);
       for (const [k, v] of Object.entries(patch)) if (v === undefined || v === null) delete row[k]; else row[k] = v;
       save();
     },
