@@ -78,7 +78,8 @@ test("approve: the EO's approval is attached and kept, the decision is final, an
   assert.equal(sent.length, 1, "the requester is emailed");
   assert.equal(sent[0].to, "krystal.newcombe@gov.ab.ca");
   assert.match(sent[0].subject, /^Approved: Hockey · Smudging Honorarium$/);
-  assert.ok(sent[0].html.includes("Budget reference: VE27-03"));
+  assert.ok(sent[0].html.includes("Budget ref"));
+  assert.ok(sent[0].html.includes("VE27-03"));
 });
 
 test("approve without an EO attachment: still records approval cleanly and emails the requester", async () => {
@@ -93,7 +94,8 @@ test("approve without an EO attachment: still records approval cleanly and email
   assert.equal(set.recordedBy, "Sana Iqbal");
   assert.equal(set.approvalFileName, undefined);
   assert.equal(sent.length, 1, "the requester is emailed");
-  assert.ok(sent[0].html.includes("Budget reference: VE27-03"));
+  assert.ok(sent[0].html.includes("Budget ref"));
+  assert.ok(sent[0].html.includes("VE27-03"));
 });
 
 test("sendEoEmail: sends directly from PM's Outlook and marks With EO; blocks non-PMs", async () => {

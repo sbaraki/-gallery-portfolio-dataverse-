@@ -256,16 +256,74 @@ const cad = (n: number) => n.toLocaleString("en-CA", { style: "currency", curren
 
 /** The decision emailed to the requester as the signed-in PM, the moment it's made: what was decided, the request,
  *  any note, and where to look next. Pure: the caller resolves the address and sends it (live) or logs it (sample). */
+const BLUE = "#0f6cbd";
+const GREY = "#616161";
+
 export function decisionNotice(e: Expense, project: string, requester: { name: string; email?: string } | undefined, d: { approved: boolean; by: string; note?: string; budgetReference?: string; appUrl?: string }): DecisionNotice | undefined {
   if (!requester?.email || !isEmail(requester.email)) return undefined;
   const subject = `${d.approved ? "Approved" : "Returned"}: ${project} \u00b7 ${e.name}`;
-  const html = `<div style="${BODY}">`
-    + `<p>${d.approved ? "<b>Approved.</b>" : "<b>Returned.</b>"} ${esc(e.name)} (${esc(project)}) \u00b7 ${cad(e.amount ?? 0)}.</p>`
-    + (d.approved && d.budgetReference ? `<p>Budget reference: ${esc(d.budgetReference)}</p>` : "")
-    + (d.note?.trim() ? `<p>${para(d.note.trim())}</p>` : "")
-    + (d.approved ? "<p>This request is approved; log expenses against it as they're incurred.</p>"
-      : "<p>Open the request in the app to see what to change, then edit and resubmit it when it's ready.</p>")
-    + (d.appUrl ? `<p><a href="${esc(openLink(d.appUrl, `#/?work=1&project=${encodeURIComponent(e.projectId)}&tab=spending&item=${encodeURIComponent(e.id)}`))}">Open the request</a></p>` : "")
-    + `<p>${esc(d.by)}</p></div>`;
+  const amount = cad(e.amount ?? 0);
+  const first = esc((requester.name || "Hello").trim().split(/\s+/)[0]);
+  const by = d.by.trim();
+  const note = d.note?.trim();
+  const statusLabel = d.approved ? "Approved" : "Returned";
+  const pillStyle = d.approved
+    ? "color:#166534;background:#dcfce7"
+    : "color:#b91c1c;background:#fdecec";
+  const preheader = [
+    `${statusLabel}: ${e.name}`,
+    project,
+    amount,
+    d.approved && d.budgetReference ? `Budget ref ${d.budgetReference}` : undefined
+  ].filter(Boolean).join(" · ");
+
+  const rows: [string, string][] = [
+    ["Exhibition", `<strong>${esc(project)}</strong>`],
+    ["Amount", `<strong>${esc(amount)}</strong>`]
+  ];
+  if (d.approved && d.budgetReference) rows.push(["Budget ref", esc(d.budgetReference)]);
+  if (e.vendor) rows.push(["Vendor", esc(e.vendor)]);
+  if (e.reference) rows.push(["Reference", esc(e.reference)]);
+
+  const metaTable = `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:9.5pt">`
+    + rows.map(([k, v]) =>
+      `<tr><td style="width:92px;padding:3px 8px 3px 0;color:${GREY};vertical-align:top">${k}</td><td style="padding:3px 0;color:#111827">${v}</td></tr>`
+    ).join("")
+    + `</table>`;
+
+  const noteBlock = note
+    ? `<div style="margin:10px 0 0;padding-top:10px;border-top:1px solid #eef1f5;font-size:9.5pt;color:#374151">${para(note)}</div>`
+    : "";
+
+  const card = `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:18px 0 0;border:1px solid #d5dbe3;background:#ffffff">`
+    + `<tr><td style="padding:14px 16px 12px;background:#f8f9fb;border-bottom:1px solid #e6eaf0">`
+    + `<div style="margin:0 0 6px"><span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:8.5pt;font-weight:600;${pillStyle};white-space:nowrap">${statusLabel}</span></div>`
+    + `<div style="font-size:12pt;font-weight:600;color:#111827">${esc(e.name)}</div>`
+    + `</td></tr>`
+    + `<tr><td style="padding:12px 16px">${metaTable}${noteBlock}</td></tr>`
+    + `</table>`;
+
+  const nextStep = d.approved
+    ? "Log expenses against it as they're incurred."
+    : "Review the note above, then edit and resubmit when ready.";
+
+  const url = d.appUrl
+    ? openLink(d.appUrl, `#/?work=1&project=${encodeURIComponent(e.projectId)}&tab=spending&item=${encodeURIComponent(e.id)}`)
+    : undefined;
+  const action = url
+    ? `<p style="margin:18px 0 0"><a href="${esc(url)}" style="display:inline-block;background:${BLUE};color:#ffffff;text-decoration:none;font-weight:600;font-size:10pt;padding:9px 20px;border-radius:4px">Open request</a></p>`
+    : "";
+
+  const html = `<div style="${BODY};line-height:1.45;max-width:600px;margin:0 auto">`
+    + `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(preheader)}</div>`
+    + `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border-bottom:1px solid #d5dbe3">`
+    + `<tr><td style="padding:0 0 10px;font-size:13pt;font-weight:600;color:#111827">Exhibitions Roadmap</td></tr>`
+    + `</table>`
+    + `<p style="margin:20px 0 0">Hi ${first},</p>`
+    + `<p style="margin:10px 0 0">${esc(by)} ${d.approved ? "approved" : "returned"} your spending request.</p>`
+    + card
+    + `<p style="margin:16px 0 0;color:#374151">${nextStep}</p>`
+    + action
+    + `</div>`;
   return { to: requester.email, subject, html };
 }
