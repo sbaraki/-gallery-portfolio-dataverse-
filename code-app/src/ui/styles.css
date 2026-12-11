@@ -908,7 +908,13 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 /* The admin Settings dialog: fixed title + tab strip, only the section content scrolls.
  *  The body is block (not Fluent's grid) so tables and strips stretch to the full dialog width.
  *  The frame itself is a fixed height — switching tabs never resizes the modal, content just scrolls. */
-.gp-dialog.gp-settings-dialog { display: flex; flex-direction: column; height: min(760px, calc(100dvh - 48px)); }
+.gp-dialog.gp-settings-dialog.fui-DialogSurface {
+  display: flex; flex-direction: column; padding: 0; overflow: hidden;
+  max-width: none;
+  width: min(94vw, 1240px);
+  height: min(90dvh, 860px);
+  max-height: min(90dvh, 860px);
+}
 .gp-dialog.gp-settings-dialog > .gp-modal-head { flex: none; }
 .gp-dialog.gp-settings-dialog .gp-settings-tabs { flex: none; background: var(--gp-surface); border-bottom: 1px solid var(--gp-line); }
 .gp-dialog.gp-settings-dialog .gp-settings-tabrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px 0; }
