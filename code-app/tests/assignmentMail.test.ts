@@ -76,6 +76,7 @@ test("assignmentNotices: one email per person, with what they were assigned and 
   assert.match(m.html, /Design · Mammoths/, "a milestone's context is its phase");
   assert.match(m.html, /href="https:\/\/apps\.example\?work=1#\/\?work=1"/, "several items: the button opens My Work on the roadmap");
   assert.match(m.html, /Open My hub \(2 items\)/);
+  assert.ok(!m.html.includes("Assignment notice"), "header omits assignment notice copy");
   assert.ok(!m.html.includes("Classification:"), "footer is omitted");
 });
 

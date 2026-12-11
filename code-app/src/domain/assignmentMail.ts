@@ -330,7 +330,7 @@ export function noticeHtml(work: AssignedWork[], opts: { today: ISODay; dev?: bo
     + `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;border-bottom:1px solid ${BORDER}">`
     + `<tr>`
     + `<td style="padding:0 0 10px;font-size:13pt;font-weight:600;color:${INK}">${APP}</td>`
-    + `<td style="padding:0 0 10px;text-align:right;font-size:9pt;color:${GREY}">${opts.dev ? "[DEV] " : ""}Assignment notice</td>`
+    + (opts.dev ? `<td style="padding:0 0 10px;text-align:right;font-size:9pt;color:${GREY}">[DEV]</td>` : "")
     + `</tr></table>`
     + intro
     + (one ? singleCard(work[0]) : multiTable())
