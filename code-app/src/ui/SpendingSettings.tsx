@@ -10,7 +10,7 @@ import type { Ctx } from "./ctx.ts";
 export function SpendingSettings({ ctx }: { ctx: Ctx }) {
   const eo = settingOf(ctx.data.settings, SETTING.eoEmail);
   const pm = settingOf(ctx.data.settings, SETTING.pmEmail);
-  const admin = ctx.can("admin");
+  const admin = ctx.can("customizer");
   const [eoError, setEoError] = useState<string>();
   const [pmError, setPmError] = useState<string>();
 
@@ -18,7 +18,7 @@ export function SpendingSettings({ ctx }: { ctx: Ctx }) {
     const out = saveSetting(ctx.data.settings, key, email, () => tempId("setting"));
     if (!out.ok) { onErr(out.reason); return; }
     onErr(undefined);
-    if (out.patches.length || out.creates.length) ctx.apply(email ? label : `${label} cleared`, out, "admin");
+    if (out.patches.length || out.creates.length) ctx.apply(email ? label : `${label} cleared`, out, "customizer");
   };
 
   const hasDirectory = ctx.users.some((u) => u.email);

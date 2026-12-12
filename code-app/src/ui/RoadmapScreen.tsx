@@ -43,7 +43,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const roadmapRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
-  const canEdit = ctx.can("admin");
+  const canEdit = ctx.can("customizer");
   const toggleWork = onToggleWork;
   const myWork = useMyAssignments(ctx);
   // Key dates (holidays, events) on the chart: shown unless the viewer hides them, remembered per browser.
@@ -96,7 +96,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
     const run = (label: string, out: Outcome) => {
       const { ctx } = latest.current;
       if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-      if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, "admin");
+      if (out.patches.length || out.creates.length || out.removes?.length) ctx.apply(label, out, "customizer");
     };
     const phasesOf = (p: Programme) => latest.current.ix.phasesByProject.get(p.project.id) ?? [];
     const summarizePreview = (p: Programme, out: Outcome, movedPhaseId?: string): DragPreview =>

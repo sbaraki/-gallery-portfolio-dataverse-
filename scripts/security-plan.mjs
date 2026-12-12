@@ -63,8 +63,19 @@ function check(roles, security, known) {
   if (!admin.byTable[probe].includes('Read')) throw new Error(`admins must read ${probe}`);
   if (member.byTable[probe].length) throw new Error(`members must have no access to ${probe} (the admin probe)`);
   for (const [t, acts] of Object.entries(admin.byTable)) {
-    for (const a of ACTIONS) if (!acts.includes(a)) throw new Error(`admin lacks ${a} on ${t}`);
+    if (!acts.includes('Read')) throw new Error(`admin lacks Read on ${t}`);
+    if ((acts.includes('Create') || acts.includes('Write')) && !acts.includes('Read')) throw new Error(`admin can write ${t} without reading it`);
   }
+  // Master schedule & institutional setup tables are System Customizer-owned: Admins must never create/delete projects, phases, gates, or mutate setup tables.
+  for (const t of ['muse_location', 'muse_gallery', 'muse_keydate', 'muse_plantemplate', 'muse_setting']) {
+    const acts = admin.byTable[t] ?? [];
+    if (acts.some((a) => a === 'Create' || a === 'Write' || a === 'Delete')) throw new Error(`admin must be read-only on setup table ${t}`);
+  }
+  for (const t of ['muse_project', 'muse_phase', 'muse_gate']) {
+    const acts = admin.byTable[t] ?? [];
+    if (acts.includes('Create') || acts.includes('Delete')) throw new Error(`admin must not Create/Delete schedule table ${t}`);
+  }
+  if ((admin.byTable.muse_phase ?? []).includes('Write')) throw new Error('admin must not Write muse_phase');
   for (const [t, acts] of Object.entries(member.byTable)) {
     if (t !== probe && !acts.includes('Read')) throw new Error(`members must read ${t}`);
     if (acts.includes('Delete') && !((t === 'muse_presence' || t === 'muse_personaltask') && member.depthsByTable[t].Delete === 'Basic')) {

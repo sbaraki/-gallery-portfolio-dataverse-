@@ -3,22 +3,25 @@
 Who can use Exhibitions Roadmap, what each person can change, and how to run it for dozens of people with as
 little admin work as possible.
 
-## Two roles
+## Three tiers
 
-| | **Admin** | **Member** |
-|---|---|---|
-| Who | People who manage projects, people and budgets | Everyone else on the team |
-| Sees | Everything | Everything (except saved plan templates) |
-| Sites, galleries, key dates, templates | Create, change, delete | Read |
-| Projects, phases, gates, requirements, decisions, budgets | Create, change, delete | Read |
-| Spending approvals | Approve / return / delete the request (and its logged expenses) | Read |
-| Who is on each project (Team tab) | Assign, change role, remove | Read |
-| RAID items, spending requests, expenses, milestones | Everywhere; requests and logged expenses can be deleted | **Only on projects they're assigned to**; never delete |
-| Live presence (`muse_presence`, auditing off; parked — unused by app) | Read all; create/write/delete own row | Read all; create/write/delete own row |
+| | **System Customizer** (app owner) | **Admin** (`EXHIBITIONS ROADMAP ADMIN`) | **Member** (`EXHIBITIONS ROADMAP MEMBER`) |
+|---|---|---|---|
+| Who | App owner / master scheduler | People who run day-to-day portfolio governance | Everyone else across the institution |
+| Sees | Everything | Everything | Everything (except saved plan templates) |
+| Sites, galleries, key dates, templates, Settings | Create, change, delete | Read | Read |
+| Projects, phases, gates, baselines, timeline drag/lock | Create, change, delete | Read (except formal gate decisions & budget forecasts below) | Read |
+| Gate decisions, phase checklists & requirements | Full | Record/change decisions; add/edit/review checklist items | Read; add reference links on assigned projects |
+| Spending approvals & guarded budget forecasts | Full | Approve / return / delete requests & expenses; edit budget forecasts | Raise requests & log expenses on **assigned projects**; never delete |
+| Who is on each project (Team) | Assign, change role, remove | Assign, change role, remove | Read |
+| RAID items, comments | Full | Full | **Only on projects they're assigned to**; never delete |
+| Private tasks (`muse_personaltask`) | Own rows only (Basic) | Own rows only (Basic) | Own rows only (Basic) |
 
 Dataverse security roles enforce the table-level rules. They are defined in [`schema/security.json`](../schema/security.json)
-and shipped in the `dataverse-pmo` solution as **EXHIBITIONS ROADMAP ADMIN** and **EXHIBITIONS ROADMAP MEMBER**.
-Each is paired with Microsoft's **App Opener** role, the minimum needed to run an app.
+and shipped in the `dataverse-pmo` solution as **EXHIBITIONS ROADMAP ADMIN** (104 privileges — read-only on setup tables,
+no Create/Delete on master schedule tables) and **EXHIBITIONS ROADMAP MEMBER** (46 privileges).
+Each is paired with Microsoft's **App Opener** role, the minimum needed to run an app. The app owner holds **System Customizer**
+(or **System Administrator**) in Dataverse to own institutional setup and the shared master schedule.
 
 The app enforces the per-project boundary. Members can edit only projects they are assigned to; that check lives in
 [`code-app/src/domain/access.ts`](../code-app/src/domain/access.ts), and every change goes through it. The audit log records

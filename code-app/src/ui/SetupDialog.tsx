@@ -31,7 +31,7 @@ type Confirm = { title: string; body?: string; action: string; run(): void };
 
 export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
   const { data, today } = ctx;
-  const admin = ctx.can("admin");
+  const admin = ctx.can("customizer");
   const [tab, setTab] = useState<SettingsTab>("places");
   const [loc, setLoc] = useState<Location | "new">();
   const [confirm, setConfirm] = useState<Confirm>();
@@ -60,7 +60,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
 
   const askRemove = (title: string, out: ReturnType<typeof removeGallery>, label: string) => {
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    setConfirm({ title, action: "Delete", body: "Can't be undone.", run: () => ctx.apply(label, out, "admin") });
+    setConfirm({ title, action: "Delete", body: "Can't be undone.", run: () => ctx.apply(label, out, "customizer") });
   };
 
   return (
@@ -202,7 +202,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                               <div className="gp-tpl-acts">
                                 <Button size="small" appearance="subtle" onClick={() => {
                                   const out = restoreProject(p);
-                                  if (out.ok && out.patches.length) ctx.apply(`Restored ${p.name}`, out, "admin");
+                                  if (out.ok && out.patches.length) ctx.apply(`Restored ${p.name}`, out, "customizer");
                                 }}>Restore</Button>
                                 <Tooltip content={`Delete ${p.name}`} relationship="label">
                                   <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${p.name}`}
@@ -212,7 +212,7 @@ export function SetupDialog({ ctx, onClose }: { ctx: Ctx; onClose(): void }) {
                                       body: "Permanently deletes this project and all of its phases, gates, log items, and spending. Can't be undone.",
                                       run: () => {
                                         const out = removeProject(p, data, true);
-                                        if (out.ok) ctx.apply(`Deleted ${p.name}`, out, "admin", { final: true });
+                                        if (out.ok) ctx.apply(`Deleted ${p.name}`, out, "customizer", { final: true });
                                       }
                                     })} />
                                 </Tooltip>
@@ -288,7 +288,7 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
     setErr(undefined);
     const label = edit.gallery ? `${edit.name.trim()} saved` : `${edit.name.trim()} added`;
     const id = edit.gallery?.id;
-    ctx.apply(label, out, "admin", {
+    ctx.apply(label, out, "customizer", {
       onDone: (ok) => {
         if (ok) {
           setEdit(undefined);
@@ -505,7 +505,7 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
     if (!out.ok) { setErr(out.reason); return; }
     setErr(undefined);
     const id = edit.item?.id;
-    ctx.apply(edit.item ? `${edit.name.trim()} saved` : `Added ${edit.name.trim()}`, out, "admin", {
+    ctx.apply(edit.item ? `${edit.name.trim()} saved` : `Added ${edit.name.trim()}`, out, "customizer", {
       onDone: (ok) => {
         if (ok) {
           setEdit(undefined);

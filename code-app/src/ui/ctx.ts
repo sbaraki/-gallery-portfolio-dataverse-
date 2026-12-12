@@ -8,10 +8,10 @@ import type { Open, Route } from "./route.ts";
 import type { Me } from "../domain/access.ts";
 import type { RoadmapFilter } from "../domain/roadmap.ts";
 
-export type Role = "admin" | "member";
-/** Admin: schedules, gates, approvals, assignments. Member: project work (RAID, spending requests, expenses,
- *  milestones) on the projects they are assigned to (domain/access.ts). */
-export type Need = "admin" | "member";
+export type Role = "customizer" | "admin" | "member";
+/** Customizer: institutional setup & shared master schedule. Admin: day-to-day governance (gate decisions,
+ *  checklists, team staffing, spending approvals, forecasts, log). Member: project work on assigned projects. */
+export type Need = "customizer" | "admin" | "member";
 
 export type ChartSpotType = "project" | "gate" | "phase" | "gallery";
 

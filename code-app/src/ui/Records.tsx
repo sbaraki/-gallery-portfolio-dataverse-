@@ -55,7 +55,7 @@ export function RecordInspectorBody({
   guardNav(go: () => void): void;
 }) {
   const { data, today } = ctx;
-  const canEdit = ctx.can("admin");
+  const canEdit = sub.type === "phase" || sub.type === "gallery" ? ctx.can("customizer") : ctx.can("admin");
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const [expEdit, setExpEdit] = useState<Expense>();
@@ -144,7 +144,7 @@ export function RecordInspectorBody({
 
   return (
     <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={sub} today={today} canEdit={canEdit}
-      onSelect={(s) => guardNav(() => onSelect(s))} apply={(l, c) => ctx.apply(l, c, "admin")} refuse={(r) => ctx.toast(r, "warning")}
+      onSelect={(s) => guardNav(() => onSelect(s))} apply={(l, c) => ctx.apply(l, c, sub.type === "phase" || sub.type === "gallery" ? "customizer" : "admin")} refuse={(r) => ctx.toast(r, "warning")}
       onDecide={(plan, programme) => setDeciding({ plan, programme })}
       onOpenProject={(id) => guardNav(() => onOpenProject(id))} />
   );
@@ -193,7 +193,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
     setRaidCriterionId(undefined);
   }, [open.type, open.id, projTabKey, inspectKey]);
 
-  const canEdit = ctx.can("admin");
+  const canSchedule = ctx.can("customizer");
   const deciderSuggestions = useMemo(
     () => [...new Set([...ctx.users.map((u) => u.name), ...data.gates.flatMap((g) => (g.forum?.trim() ? [g.forum.trim()] : []))])],
     [ctx.users, data.gates]
@@ -456,7 +456,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
               icon={<Folder16Regular />} aria-label="Open SharePoint Online" />
           </Tooltip>
         )}
-        {canEdit && (
+        {canSchedule && (
           <Tooltip content="Edit project details" relationship="label">
             <Button appearance="subtle" size="small" icon={<Edit16Regular />} aria-label="Edit project"
               onClick={() => setSheetForm("project")} />

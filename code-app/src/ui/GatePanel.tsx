@@ -33,6 +33,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
     return <StageEditForm ctx={ctx} plan={plan} onCancel={() => setEditing(false)} />;
   }
 
+  const canSchedule = ctx.can("customizer");
   const criteria = sortCriteria(ix.criteriaByGate.get(g.id) ?? []);
   const trail = sortDecisions(ix.decisionsByGate.get(g.id) ?? []);
   const t = gateTiming(plan, today, programme)!;
@@ -83,7 +84,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onDe
               {a.open ? "Change decision" : "Close gate"}
             </Button>
           )}
-          <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>
+          {canSchedule && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>}
         </div>
       )}
     </div>

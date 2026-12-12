@@ -7,13 +7,13 @@ import type { Ctx } from "./ctx.ts";
 
 export function NotificationSettings({ ctx }: { ctx: Ctx }) {
   const saved = settingOf(ctx.data.settings, SETTING.appUrl) ?? "";
-  const admin = ctx.can("admin");
+  const admin = ctx.can("customizer");
   const [error, setError] = useState<string>();
   const store = (url: string) => {
     const out = saveSetting(ctx.data.settings, SETTING.appUrl, url, () => tempId("setting"));
     if (!out.ok) { setError(out.reason); return; }
     setError(undefined);
-    if (out.patches.length || out.creates.length) ctx.apply(url ? "App link saved" : "App link removed", out, "admin");
+    if (out.patches.length || out.creates.length) ctx.apply(url ? "App link saved" : "App link removed", out, "customizer");
   };
 
   return (

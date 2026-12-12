@@ -66,7 +66,17 @@ test("a member change is traced to its project, however deep the record sits", a
   assert.ok(mayApply("member", d, line, avery, "member"), "Avery is on p1");
   assert.ok(!mayApply("member", d, keyDate, avery, "member"), "museum-wide records aren't project work");
   assert.ok(!mayApply("member", d, line, avery, "admin"), "admin work stays admin work");
-  assert.ok(mayApply("admin", d, keyDate, {}, "admin"));
+  assert.ok(!mayApply("admin", d, keyDate, {}, "admin"), "institutional setup is customizer-only");
+  assert.ok(mayApply("customizer", d, keyDate, {}, "customizer"), "customizer can edit institutional setup");
+  const forecast = { patches: [{ collection: "projects" as const, id: "p1", set: { budgetAllocations: "{}" }, prev: {} }], creates: [] };
+  const renameProj = { patches: [{ collection: "projects" as const, id: "p1", set: { name: "Renamed" }, prev: {} }], creates: [] };
+  const gateDecision = { patches: [{ collection: "gates" as const, id: "g1", set: { status: 2, decision: 1, decisionDate: "2026-12-12", decisionBy: "PM" }, prev: {} }], creates: [] };
+  const gateMove = { patches: [{ collection: "gates" as const, id: "g1", set: { due: "2027-01-01" }, prev: {} }], creates: [] };
+  assert.ok(mayApply("admin", d, forecast, {}, "admin"), "admin can update budgetAllocations forecast");
+  assert.ok(!mayApply("admin", d, renameProj, {}, "admin"), "admin cannot mutate project schedule/metadata");
+  assert.ok(mayApply("admin", d, gateDecision, {}, "admin"), "admin can record formal gate decisions");
+  assert.ok(!mayApply("admin", d, gateMove, {}, "admin"), "admin cannot reschedule gates");
+  assert.ok(!mayApply("admin", d, tick, {}, "customizer"), "customizer-gated actions reject admin");
   const ghost = { patches: [{ collection: "raidItems" as const, id: "missing", set: {}, prev: {} }], creates: [] };
   assert.ok(!mayApply("member", d, ghost, avery, "member"), "an untraceable record is refused");
   const move = { patches: [{ collection: "expenses" as const, id: "e1", set: { projectId: "p3" }, prev: { projectId: "p1" } }], creates: [] };

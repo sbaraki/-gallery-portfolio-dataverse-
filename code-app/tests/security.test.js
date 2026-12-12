@@ -60,6 +60,18 @@ test("privilege names follow Dataverse's prv<Action><table> and both roles can r
   }
 });
 
+test("admin role is read-only on institutional setup tables and cannot Create/Delete master schedule tables", () => {
+  const a = role("admin").byTable;
+  for (const t of ["muse_location", "muse_gallery", "muse_keydate", "muse_plantemplate", "muse_setting"]) {
+    assert.deepEqual(a[t], ["Read"], `${t} is System Customizer-only to edit`);
+  }
+  assert.deepEqual(a.muse_phase.sort(), ["AppendTo", "Read"]);
+  for (const t of ["muse_project", "muse_gate"]) {
+    assert.ok(!a[t].includes("Create") && !a[t].includes("Delete"), `${t} cannot be created or deleted by Admin`);
+    assert.ok(a[t].includes("Write"), `${t} retains Write for forecasts/decisions`);
+  }
+});
+
 test("an unsound plan is refused before it reaches Dataverse", () => {
   const bad = structuredClone(security);
   bad.roles.member.grants.muse_raiditem = ["Read", "Delete"];
@@ -70,4 +82,7 @@ test("an unsound plan is refused before it reaches Dataverse", () => {
   const typo = structuredClone(security);
   typo.roles.member.grants.muse_raidtiem = ["Read"];
   assert.throws(() => planRoles(model, typo), /not in model.json/);
+  const badAdmin = structuredClone(security);
+  badAdmin.roles.admin.grants.muse_phase = ["Read", "Write"];
+  assert.throws(() => planRoles(model, badAdmin), /muse_phase/);
 });

@@ -1,21 +1,23 @@
 /**
  * Who can change what. Pure, unit-tested (tests/access.test.ts).
  *
- * Two roles, decided by Dataverse security roles (schema/security.json), not by the app:
- * - Admin: manages sites, galleries, projects, schedules, gates, budgets, spending approvals and assignments.
- * - Member: sees everything; does the work on projects they are assigned to: RAID items, spending requests,
- *   expenses against approved requests, ticking milestones, reference links on gate requirements and checklist items.
- *
- * Assignment is the `muse_projectmembers` table: one row per person per project. Everyone on a team is simply a
- * team member: there is no lead or other designation.
- * Dataverse enforces the role (a member can't touch schedules, gates, budgets or approvals, and deletes
- * nothing); these rules add the per-project boundary, and the audit log records every change.
+ * Three tiers, backed by Dataverse security roles (schema/security.json) plus the System Customizer identity:
+ * - Customizer (app owner): owns institutional setup (sites, galleries, key dates, templates, settings) and the
+ *   shared master schedule (creating/editing/archiving/deleting projects, adding/editing/moving/removing phases &
+ *   gates, timeline drag/lock, baselines).
+ * - Admin (EXHIBITIONS ROADMAP ADMIN): runs day-to-day governance across the portfolio — gate decisions,
+ *   checklists & requirements, team staffing, spending approvals & guarded budget forecasts, project log, exports —
+ *   without any risk of accidentally mutating the shared master schedule or institutional setup.
+ * - Member (EXHIBITIONS ROADMAP MEMBER): sees the whole institutional roadmap; does project work on projects
+ *   they are assigned to (RAID items, spending requests, expenses against approved requests, reference links on
+ *   gate requirements, comments, private tasks).
  */
 import type { Outcome, Changes } from "./stageGate.ts";
 import { PROJECT_ROLE_LABEL, PROJECT_ROLE_ORDER } from "./choices.ts";
 import type { Portfolio, ProjectMember, User } from "./types.ts";
 
-export type Role = "admin" | "member";
+export type Role = "customizer" | "admin" | "member";
+export type Need = "customizer" | "admin" | "member";
 
 /** The signed-in person: their Dataverse user id when the host knows it, and their display name. */
 export interface Me { id?: string; name?: string }
@@ -55,9 +57,9 @@ export function myProjectIds(data: Pick<Portfolio, "projectMembers">, me: Me): S
   return new Set(data.projectMembers.filter((m) => isMe(m, me)).map((m) => m.projectId));
 }
 
-/** Can I do a project's work (RAID, spending requests, expenses, milestones)? Admins everywhere; members on their projects. */
+/** Can I do a project's work (RAID, spending requests, expenses, milestones)? Customizers & admins everywhere; members on their projects. */
 export function canWorkOn(role: Role, data: Pick<Portfolio, "projectMembers">, projectId: string | undefined, me: Me): boolean {
-  if (role === "admin") return true;
+  if (role === "customizer" || role === "admin") return true;
   return !!projectId && data.projectMembers.some((m) => m.projectId === projectId && isMe(m, me));
 }
 
@@ -93,7 +95,6 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
   for (const p of change.patches) {
     const row = byId(p.collection, p.id);
     add(p.collection, row);
-    // A patch that re-parents a record (another project, phase, request…) touches where it lands too.
     if (row && Object.keys(p.set).some((k) => /Id$/.test(k))) add(p.collection, { ...row, ...p.set } as Row);
   }
   for (const c of change.creates) add(c.collection, c.record as Row);
@@ -101,15 +102,40 @@ export function projectsTouched(data: Portfolio, change: Pick<Changes, "patches"
   return { projects, other };
 }
 
-/** Collections a member may touch only on these fields: gate requirement rows. Members set reference
- *  links on them and nothing else — status, notes and shaping stay admin-only (the Dataverse role grants the tables
- *  Write, so this app-level check keeps member changes to the same shape). */
+/** Collections that belong exclusively to System Customizer (institutional setup & phase schedule). */
+const ADMIN_FORBIDDEN_COLLECTIONS = new Set(["locations", "galleries", "keyDates", "templates", "settings", "phases"]);
+
+/** Collections Admins may never create or delete (projects & gates belong to the master schedule). */
+const ADMIN_NO_CREATE_OR_DELETE = new Set(["projects", "gates"]);
+
+/** Fields Admins may patch on schedule tables: budget forecast allocations on projects, and formal decision fields on gates. */
+const ADMIN_PATCH_FIELDS: Record<string, string[]> = {
+  projects: ["budgetAllocations"],
+  gates: ["status", "decision", "decisionDate", "decisionBy"]
+};
+
+/** Collections a member may touch only on these fields: gate requirement rows (reference links only). */
 const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"] };
 
-/** May this person make this change? Admin changes need an admin; project work needs the project; deletes are
- *  admin-only (except each user's own private `personalTasks`, which Dataverse scopes via User-level privileges). */
-export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "patches" | "creates" | "removes">, me: Me, need: "admin" | "member"): boolean {
-  if (role === "admin") return true;
+/** May this person make this change? Customizer can do everything; Admin runs governance without touching
+ *  setup or master schedule; Member works on assigned projects and never deletes shared tables. */
+export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "patches" | "creates" | "removes">, me: Me, need: Need): boolean {
+  if (role === "customizer") return true;
+  if (need === "customizer") return false;
+  if (role === "admin") {
+    for (const p of change.patches) {
+      if (ADMIN_FORBIDDEN_COLLECTIONS.has(p.collection)) return false;
+      const allowed = ADMIN_PATCH_FIELDS[p.collection];
+      if (allowed && !Object.keys(p.set).every((k) => allowed.includes(k))) return false;
+    }
+    for (const c of change.creates) {
+      if (ADMIN_FORBIDDEN_COLLECTIONS.has(c.collection) || ADMIN_NO_CREATE_OR_DELETE.has(c.collection)) return false;
+    }
+    for (const r of change.removes ?? []) {
+      if (ADMIN_FORBIDDEN_COLLECTIONS.has(r.collection) || ADMIN_NO_CREATE_OR_DELETE.has(r.collection)) return false;
+    }
+    return true;
+  }
   if (need === "admin") return false;
   // Private personal tasks are owned per user (Dataverse Basic privileges): any signed-in user may create, edit, and delete their own.
   const allPersonal =
@@ -118,7 +144,7 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
     (change.removes ?? []).every((r) => r.collection === "personalTasks") &&
     (change.patches.length + change.creates.length + (change.removes ?? []).length > 0);
   if (allPersonal) return true;
-  // The member role has no Delete privilege on shared tables: removals are admin-only.
+  // The member role has no Delete privilege on shared tables: removals are admin/customizer-only.
   if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {
     const fields = MEMBER_LINK_ONLY[p.collection];

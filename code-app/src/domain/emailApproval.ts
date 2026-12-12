@@ -29,10 +29,10 @@ export const SETTING = {
 
 export const settingOf = (settings: Setting[], key: string) => settings.find((s) => s.name === key)?.value?.trim() || undefined;
 
-/** Only the designated PM (and always an Admin) sees the PM triage queue and can send EO emails or record EO
+/** Only the designated PM (and always a Customizer or Admin) sees the PM triage queue and can send EO emails or record EO
  *  decisions. Members never see it; if another Admin is ever added, spending.pmEmail keeps EO triage to the one PM. */
 export function isSpendingPm(role: Role, settings: Setting[], me: Me, users: User[]): boolean {
-  if (role !== "admin") return false;
+  if (role !== "customizer" && role !== "admin") return false;
   const pmEmail = settingOf(settings, SETTING.pmEmail);
   if (!pmEmail || !users.length) return true;
   const mine = (me.id ? users.find((u) => u.id === me.id) : undefined)

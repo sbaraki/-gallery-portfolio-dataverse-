@@ -695,7 +695,7 @@ export function DecisionDialogs({ ctx, view, d, budget, inline, onClose }: {
     const eoAddr = eoEmailOf(ctx);
     return (
       <DraftEoDialog expense={e} eo={eoAddr ? `${eoNameOf(ctx)} <${eoAddr}>` : ""} eoMissing={!eoAddr} inline={inline}
-        onOpenSettings={ctx.can("admin") ? () => { onClose(); ctx.openSettings(); } : undefined}
+        onOpenSettings={ctx.can("customizer") ? () => { onClose(); ctx.openSettings(); } : undefined}
         subject={preview?.subject ?? ""} impact={impact} over={over} ready={ready}
         onCancel={onClose}
         onSend={(note) => sendEoEmail(ctx, e, note).then((ok) => { if (ok) onClose(); return ok; })} />

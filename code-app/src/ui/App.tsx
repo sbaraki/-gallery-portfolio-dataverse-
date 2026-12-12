@@ -1,9 +1,9 @@
 /** Shell: header and navigation, data, role, toasts; the screens below it. */
 import {
-  Badge, Button, MessageBar, MessageBarActions, MessageBarBody, Spinner, Toast, ToastFooter, ToastTitle, Toaster, ToggleButton, Tooltip,
+  Badge, Button, Menu, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarActions, MessageBarBody, Spinner, Toast, ToastFooter, ToastTitle, Toaster, Tooltip,
   useId, useToastController
 } from "@fluentui/react-components";
-import { ArrowSync20Regular, Eye16Regular, LockClosed20Regular, LockOpen20Filled, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
+import { ArrowSync20Regular, ChevronDown16Regular, Eye16Regular, LockClosed20Regular, LockOpen20Filled, Settings20Filled, Settings20Regular } from "@fluentui/react-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
@@ -60,17 +60,20 @@ export function App({ source }: { source: Source }) {
   const [filter, setFilter] = useSharedFilter(store.data, route);
   // Dataverse decides the role (source.access); until it answers, the safer member view. The UI check mirrors the
   // security roles; it is never the boundary itself. The maker/customizer can toggle "View as member" to preview member UX.
+  type PreviewMode = "customizer" | "admin" | "member" | "viewer";
   const [actualRole, setActualRole] = useState<Role>("member");
-  const [previewMember, setPreviewMember] = useState(false);
-  const [sampleRole, setSampleRole] = useState<Role>();
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("customizer");
   const [, setAccessLoaded] = useState(false);
   const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
   const [users, setUsers] = useState<User[]>([]);
-  const customizer = actualRole === "admin" && isCustomizer({ user, me, users });
-  const role: Role = source.kind === "sample"
-    ? (sampleRole ?? actualRole)
-    : (actualRole === "admin" && !(customizer && previewMember) ? "admin" : "member");
+  const isLiveCustomizer = actualRole === "admin" && isCustomizer({ user, me, users });
+  const canPreview = source.kind === "sample" || isLiveCustomizer;
+  const baseRole: Role = source.kind === "sample" ? "customizer" : isLiveCustomizer ? "customizer" : actualRole;
+  const role: Role = canPreview
+    ? (previewMode === "customizer" ? "customizer" : previewMode === "admin" ? "admin" : "member")
+    : baseRole;
+  const effectiveMe: Me = useMemo(() => (canPreview && previewMode === "viewer" ? { name: "Institutional Viewer" } : me), [canPreview, previewMode, me]);
   /* The same build runs in DEV and PROD: DEV says so in the header, so test work is never mistaken for the real thing. */
   const [isDev, setIsDev] = useState(false);
   useEffect(() => {
@@ -161,9 +164,13 @@ export function App({ source }: { source: Source }) {
   const toast = useCallback((title: string, intent: "success" | "warning" | "error" | "info" = "success") =>
     dispatchToast(<Toast><ToastTitle>{title}</ToastTitle></Toast>, { intent, timeout: 6000 }), [dispatchToast]);
 
-  /** Admin work needs an admin; project work (need "member") needs the project: admins everywhere, members where assigned. */
-  const can = useCallback((need: Need, projectId?: string) =>
-    role === "admin" || (need === "member" && !!store.data && canWorkOn(role, store.data, projectId, me)), [role, me, store.data]);
+  /** Customizer can do everything; Admin runs governance without setup/schedule mutations; Member works on assigned projects. */
+  const can = useCallback((need: Need, projectId?: string) => {
+    if (role === "customizer") return true;
+    if (need === "customizer") return false;
+    if (role === "admin") return true;
+    return need === "member" && !!store.data && canWorkOn(role, store.data, projectId, effectiveMe);
+  }, [role, effectiveMe, store.data]);
 
   /** Undo says what it did — it is the safety net for every irreversible click. */
   const undo = useCallback(() => {
@@ -195,9 +202,14 @@ export function App({ source }: { source: Source }) {
   }, [dispatchToast, dismissToast]);
 
   const apply = useCallback((label: string, c: Changes, need: Need = "admin", opts?: ApplyOptions) => {
-    // One check for every change: a member's change must stay inside projects they're assigned to.
-    if (!store.data || !mayApply(role, store.data, c, me, need)) {
-      toast(need === "admin" ? "Only an admin can do that." : "Only people assigned to this project can change it.", "warning");
+    // One check for every change: customizer owns setup/schedule, admin owns governance, member stays inside assigned projects.
+    if (!store.data || !mayApply(role, store.data, c, effectiveMe, need)) {
+      toast(
+        need === "customizer" ? "Only the System Customizer can change institutional setup or the master schedule."
+          : need === "admin" ? "Only an admin can do that."
+          : "Only people assigned to this project can change it.",
+        "warning"
+      );
       opts?.onDone?.(false);
       return;
     }
@@ -252,10 +264,11 @@ export function App({ source }: { source: Source }) {
   }, []);
 
   const newProject = useCallback((galleryId?: string) => {
-    if (!can("admin")) { toast("Only an admin can add a project.", "warning"); return; }
+    if (!can("customizer")) { toast("Only the System Customizer can add a project.", "warning"); return; }
     setSettingsOpen(false);
     setCreating({ galleryId });
   }, [can, toast]);
+  useEffect(() => { if (role !== "customizer" && editingDates) setEditingDates(false); }, [role, editingDates]);
 
   const refresh = useCallback(async () => {
     const res = await store.refresh();
@@ -264,17 +277,17 @@ export function App({ source }: { source: Source }) {
 
   const shownProjectIds = useMemo(() => {
     if (!store.data) return undefined;
-    const list = isFiltered(filter) ? filterPortfolio(store.data, filter, { me, today }).projects : store.data.projects;
+    const list = isFiltered(filter) ? filterPortfolio(store.data, filter, { me: effectiveMe, today }).projects : store.data.projects;
     return new Set(list.map((p) => p.id));
-  }, [store.data, filter, me, today]);
+  }, [store.data, filter, effectiveMe, today]);
 
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const openSettings = useCallback(() => { if (role === "customizer") setSettingsOpen(true); }, [role]);
   const ctx: Ctx | undefined = useMemo(() => store.data && {
-    data: store.data, today, role, me, user, users, source, save: store.save, refreshing: store.refreshing,
+    data: store.data, today, role, me: effectiveMe, user, users, source, save: store.save, refreshing: store.refreshing,
     lastLoadedAt: store.lastLoadedAt, refresh, dismissError: store.dismissError, diagnostics: store.diagnostics,
     canUndo: store.canUndo, undoLabel: store.undoLabel,
     undo, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, resolveId: store.resolveId, filter, setFilter
-  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, me, user, users, source, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, store.resolveId]);
+  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, effectiveMe, user, users, source, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, store.resolveId]);
 
   // A record opened under its temporary id (a project or child record just created) moves to the id Dataverse issued once it lands.
   useEffect(() => {
@@ -324,22 +337,39 @@ export function App({ source }: { source: Source }) {
         )}
       </div>
       <div className="gp-header-end">
-        {source.kind === "sample" ? (
-          <>
-            <Badge appearance="tint" color="informative" title={source.badge.title}>{source.badge.label}</Badge>
-            <ToggleButton size="small" appearance="subtle" className="gp-preview-toggle" checked={role === "member"}
-              onClick={() => setSampleRole(role === "admin" ? "member" : "admin")}>
-              {role === "admin" ? "Admin" : "Member"}<span className="gp-hide-xs">&nbsp;view</span>
-            </ToggleButton>
-          </>
-        ) : customizer ? (
-          <Tooltip content={previewMember ? "Admin view" : "Member view"} relationship="description">
-            <ToggleButton size="small" appearance="subtle" className="gp-preview-toggle"
-              icon={<Eye16Regular />} checked={previewMember}
-              onClick={() => setPreviewMember((v) => !v)}>
-              {previewMember ? "Member view" : "View as member"}
-            </ToggleButton>
-          </Tooltip>
+        {source.kind === "sample" && (
+          <Badge appearance="tint" color="informative" title={source.badge.title}>{source.badge.label}</Badge>
+        )}
+        {canPreview ? (
+          <Menu
+            checkedValues={{ audience: [previewMode] }}
+            onCheckedValueChange={(_, d) => {
+              const v = d.checkedItems[0] as PreviewMode | undefined;
+              if (v) setPreviewMode(v);
+            }}
+          >
+            <MenuTrigger disableButtonEnhancement>
+              <Button
+                size="small"
+                appearance="subtle"
+                className={"gp-preview-toggle" + (previewMode !== "customizer" ? " is-previewing" : "")}
+                icon={<Eye16Regular />}
+                iconPosition="before"
+              >
+                {previewMode === "customizer" ? "Customizer" : previewMode === "admin" ? "Admin" : previewMode === "member" ? "Member" : "Viewer"}
+                <span className="gp-hide-xs">&nbsp;view</span>
+                <ChevronDown16Regular style={{ marginLeft: 4 }} aria-hidden="true" />
+              </Button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItemRadio name="audience" value="customizer">Customizer view (setup &amp; schedule)</MenuItemRadio>
+                <MenuItemRadio name="audience" value="admin">Admin view (governance only)</MenuItemRadio>
+                <MenuItemRadio name="audience" value="member">Assigned member</MenuItemRadio>
+                <MenuItemRadio name="audience" value="viewer">Institutional viewer (0 projects)</MenuItemRadio>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
         ) : actualRole === "admin" ? (
           <Badge appearance="tint" color="brand" title={user}>Admin</Badge>
         ) : null}
@@ -354,7 +384,7 @@ export function App({ source }: { source: Source }) {
               disabled={store.refreshing || store.save.kind === "saving"} onClick={() => void refresh()} />
           </Tooltip>
         )}
-        {role === "admin" && (
+        {role === "customizer" && (
           <>
             <Tooltip content={editingDates ? "Timeline dates unlocked — click to lock" : "Unlock timeline dates"} relationship="label">
               <Button
@@ -424,7 +454,7 @@ export function App({ source }: { source: Source }) {
         <NewProjectForm ctx={ctx} galleryId={creating.galleryId} onCancel={() => setCreating(undefined)}
           onCreated={(id) => { setCreating(undefined); if (id) open({ type: "project", id: store.resolveId(id), tab: "plan" }); }} />
       )}
-      {role === "admin" && settingsOpen && ctx && (
+      {role === "customizer" && settingsOpen && ctx && (
         <SetupDialog ctx={ctx} onClose={() => setSettingsOpen(false)} />
       )}
       {pendingRoute && (

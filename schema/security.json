@@ -1,13 +1,21 @@
 {
-  "$comment": "Who can do what, enforced by Dataverse. Source of truth for scripts/ensure-security.ps1 (via scripts/security-plan.mjs). Every privilege is Organization depth ('Global'): access is decided per table here, and per project inside the app (members edit only projects they are assigned to). See docs/security.md.",
+  "$comment": "Who can do what, enforced by Dataverse. Source of truth for scripts/ensure-security.ps1 (via scripts/security-plan.mjs). Three-tier model: System Customizer (app owner) owns institutional setup & master schedule; EXHIBITIONS ROADMAP ADMIN runs day-to-day governance (gate decisions, checklists, team staffing, spending approvals, budget forecasts, log); EXHIBITIONS ROADMAP MEMBER works on assigned projects. See docs/security.md.",
   "baseRole": "App Opener",
   "adminProbeTable": "muse_plantemplate",
   "roles": {
     "admin": {
       "name": "EXHIBITIONS ROADMAP ADMIN",
-      "description": "Exhibitions Roadmap: manages sites, galleries, projects, schedules, gates, budgets, spending approvals and who is assigned to each project. Pair with App Opener.",
+      "description": "Exhibitions Roadmap: runs day-to-day governance (gate decisions, checklists, team staffing, spending approvals, budget forecasts, and project log) without mutating institutional setup or the shared master schedule. Pair with App Opener.",
       "grants": {
         "*": ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"],
+        "muse_location": ["Read"],
+        "muse_gallery": ["Read"],
+        "muse_keydate": ["Read"],
+        "muse_plantemplate": ["Read"],
+        "muse_setting": ["Read"],
+        "muse_project": ["Read", "Write", "Append", "AppendTo"],
+        "muse_phase": ["Read", "AppendTo"],
+        "muse_gate": ["Read", "Write", "Append", "AppendTo"],
         "muse_presence": ["Read", "Create:Basic", "Write:Basic", "Delete:Basic", "Append:Basic", "AppendTo:Basic", "Assign:Basic", "Share:Basic"],
         "muse_personaltask": ["Read:Basic", "Create:Basic", "Write:Basic", "Delete:Basic", "Append:Basic", "AppendTo:Basic", "Assign:Basic", "Share:Basic"]
       },

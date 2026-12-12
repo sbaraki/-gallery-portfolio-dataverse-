@@ -119,7 +119,7 @@ export function NewProjectForm({ ctx, galleryId, onCancel, onCreated }: {
     setTried(true);
     if (!out.ok) return;
     createdId.current = String(out.creates[0].record.id);
-    save.run((onDone) => ctx.apply(`Created ${name.trim()}`, out, "admin", { onDone }));
+    save.run((onDone) => ctx.apply(`Created ${name.trim()}`, out, "customizer", { onDone }));
   };
 
   return (
@@ -176,7 +176,7 @@ export function SaveTemplateDialog({ ctx, project, onCancel }: { ctx: Ctx; proje
       <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return;
           if (!out.patches.length && !out.creates.length) { onCancel(); return; }
-          save.run((onDone) => ctx.apply(`Template ${name.trim()} saved`, out, "admin", { onDone })); }}>
+          save.run((onDone) => ctx.apply(`Template ${name.trim()} saved`, out, "customizer", { onDone })); }}>
           <DialogBody>
             <DialogTitle>Save as template</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -221,7 +221,7 @@ export function RenameTemplateDialog({ ctx, template, onCancel }: { ctx: Ctx; te
       <DialogSurface className="gp-dialog">
         <form onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return;
           if (!out.patches.length) { onCancel(); return; }
-          save.run((onDone) => ctx.apply(`Renamed to ${name.trim()}`, out, "admin", { onDone })); }}>
+          save.run((onDone) => ctx.apply(`Renamed to ${name.trim()}`, out, "customizer", { onDone })); }}>
           <DialogBody>
             <DialogTitle>Rename template</DialogTitle>
             <DialogContent className="gp-dialog-body">
@@ -274,7 +274,7 @@ export function ProjectDetailsForm({ ctx, project, inline, onCancel, onDeleted }
     const res = archived ? restoreProject(project) : archiveProject(project);
     if (!res.ok || !res.patches.length) { onCancel(); return; }
     save.run(
-      (onDone) => ctx.apply(archived ? `Restored ${project.name}` : `Archived ${project.name}`, res, "admin", { onDone }),
+      (onDone) => ctx.apply(archived ? `Restored ${project.name}` : `Archived ${project.name}`, res, "customizer", { onDone }),
       archived ? onCancel : onDeleted
     );
   };
@@ -293,7 +293,7 @@ export function ProjectDetailsForm({ ctx, project, inline, onCancel, onDeleted }
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
       if (!out.patches.length) { onCancel(); return; }
-      save.run((onDone) => ctx.apply(`${name.trim()} details saved`, out, "admin", { onDone }));
+      save.run((onDone) => ctx.apply(`${name.trim()} details saved`, out, "customizer", { onDone }));
     }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
@@ -381,7 +381,7 @@ export function AddPhaseForm({ ctx, project, initialKind, onCancel, inline }: { 
       kicker={project.name}
       onCancel={onCancel} dirty={dirty} busy={save.saving}
       actions={<Button appearance="primary" type="submit" disabled={save.saving}>{isSub ? "Add sub-phase" : "Add phase"}</Button>}
-      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; save.run((onDone) => ctx.apply(`Added ${effectiveName || PHASE_TYPE_LABEL[type!]}`, out, "admin", { onDone })); }}>
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (!out.ok) return; save.run((onDone) => ctx.apply(`Added ${effectiveName || PHASE_TYPE_LABEL[type!]}`, out, "customizer", { onDone })); }}>
       {isSub ? (
         <div className="gp-two">
           <Choice label="Parent phase" value={type} options={options} onChange={setType} required />
@@ -474,7 +474,7 @@ export function EditPhaseForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
       if (!out.patches.length) { onCancel(); return; }
-      save.run((onDone) => ctx.apply(`${name.trim()} saved`, out, "admin", { onDone }));
+      save.run((onDone) => ctx.apply(`${name.trim()} saved`, out, "customizer", { onDone }));
     }}>
       <Field label={parentPhase ? "Sub-phase name" : "Phase name"} required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
@@ -551,7 +551,7 @@ export function StageEditForm({ ctx, plan, onCancel, inline }: { ctx: Ctx; plan:
         e.preventDefault(); setTried(true);
         if (!out.ok) return;
         if (!out.patches.length) { onCancel(); return; }
-        save.run((onDone) => ctx.apply(`${phaseName.trim()} saved`, out, "admin", { onDone }));
+        save.run((onDone) => ctx.apply(`${phaseName.trim()} saved`, out, "customizer", { onDone }));
       }}>
       <Field label="Phase name" required><Input value={phaseName} onChange={(_, d) => setPhaseName(d.value)} autoFocus /></Field>
       <div className="gp-two">
@@ -616,7 +616,7 @@ export function GateForm({ ctx, gate, onCancel, inline }: { ctx: Ctx; gate: Gate
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
       if (!out.patches.length) { onCancel(); return; }
-      save.run((onDone) => ctx.apply(`${gateName({ ...gate, name })} saved`, out, "admin", { onDone }));
+      save.run((onDone) => ctx.apply(`${gateName({ ...gate, name })} saved`, out, "customizer", { onDone }));
     }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <div className="gp-two">
@@ -652,7 +652,7 @@ export function LocationForm({ ctx, location, onCancel }: { ctx: Ctx; location?:
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
       if (!out.patches.length && !out.creates.length) { onCancel(); return; }
-      save.run((onDone) => ctx.apply(location ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin", { onDone }));
+      save.run((onDone) => ctx.apply(location ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "customizer", { onDone }));
     }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <Field label="Site code"><Input value={code} onChange={(_, d) => setCode(d.value)} maxLength={6} /></Field>
@@ -679,7 +679,7 @@ export function GalleryForm({ ctx, gallery, locationId, onCancel, inline }: { ct
       e.preventDefault(); setTried(true);
       if (!out.ok) return;
       if (!out.patches.length && !out.creates.length) { onCancel(); return; }
-      save.run((onDone) => ctx.apply(gallery ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "admin", { onDone }));
+      save.run((onDone) => ctx.apply(gallery ? `${name.trim()} saved` : `Added ${name.trim()}`, out, "customizer", { onDone }));
     }}>
       <Field label="Name" required><Input value={name} onChange={(_, d) => setName(d.value)} autoFocus /></Field>
       <Field label="Site" required>
