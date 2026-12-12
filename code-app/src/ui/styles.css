@@ -167,10 +167,18 @@ body { background: var(--gp-page, #fafafa); }
   background: var(--colorBrandBackgroundHover, #115ea3);
   color: #ffffff;
 }
-.gp-header-end .gp-preview-toggle.fui-ToggleButton[aria-pressed="true"] {
+.gp-header-end .gp-preview-toggle.fui-Button,
+.gp-header-end .gp-preview-toggle.fui-ToggleButton {
+  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+}
+.gp-header-end .gp-preview-toggle.fui-ToggleButton[aria-pressed="true"],
+.gp-header-end .gp-preview-toggle.is-previewing {
   background: rgba(255, 255, 255, 0.18);
   color: #ffffff;
   font-weight: 600;
+  border-color: rgba(255, 255, 255, 0.34);
 }
 /* The smallest phones (under 400px): the header keeps every control on one line by dropping the toggle's "view". */
 @media (max-width: 400px) { .gp-hide-xs { display: none; } .gp-header-end { gap: 4px; } }
@@ -418,7 +426,8 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-twisty, .gp-namebtn {
   all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0; border-radius: 4px;
 }
-.gp-twisty:focus-visible, .gp-namebtn:focus-visible, .gp-link-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-twisty:focus-visible, .gp-link-btn:focus-visible { outline: 2px solid var(--colorStrokeFocus2); }
+.gp-namebtn:focus-visible { outline: 2px solid var(--gp-brand); outline-offset: -2px; }
 .gp-twisty { width: 100%; height: 100%; color: var(--gp-text); }
 .gp-twisty > svg { flex: none; }
 .gp-twisty-icon { width: 24px; flex: none; justify-content: center; color: var(--gp-muted); }
@@ -1739,7 +1748,7 @@ body > div:has(.gp-modal, .gp-dialog) ~ div .fui-DialogSurface__backdrop { backg
 .gp-stage-strip.is-passed { background: var(--gp-ok-bg); border-color: var(--colorStatusSuccessBorder1); }
 .gp-stage-strip.is-current { background: var(--gp-brand-soft); border-color: var(--colorBrandStroke2); }
 .gp-stage-strip.is-run { background: color-mix(in srgb, var(--gp-run) 9%, var(--gp-surface)); border-color: color-mix(in srgb, var(--gp-run) 34%, transparent); }
-.gp-stage-strip-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gp-stage-strip-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .gp-stage-strip-state { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--gp-text); }
 .gp-stage-strip.is-hold .gp-stage-strip-state, .gp-stage-strip.is-failed .gp-stage-strip-state, .gp-stage-strip.is-overdue .gp-stage-strip-state { color: var(--gp-bad); }
 .gp-stage-strip.is-conditional .gp-stage-strip-state, .gp-stage-strip.is-late .gp-stage-strip-state { color: var(--gp-warn-strong); }
@@ -2934,7 +2943,7 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 
 /* Container-query auto-collapse when Action Drawer opens on 1280px laptops */
 @container (max-width: 960px) {
-  .gp-tl, .gp-outline-grip { --gp-outline: 420px; }
+  .gp-tl, .gp-outline-grip { --gp-outline: 300px; }
 }
 @container (max-width: 680px) {
   .gp-tl, .gp-outline-grip { --gp-outline: 240px; }
@@ -3109,6 +3118,11 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--gp-line);
+}
+.gp-project-modal.is-compact.fui-DialogSurface {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(78vh, 640px);
+  height: fit-content;
 }
 
 .gp-pm-top {
@@ -4071,6 +4085,84 @@ button.gp-req-raidlink.is-closed {
   border-top: 1px dashed var(--gp-line);
 }
 
+/* Two-tier roadmap: calm institutional context rows for unassigned members */
+.gp-row-project.is-context .gp-name {
+  font-weight: 500;
+  color: var(--gp-muted);
+}
+.gp-row-project.is-context .gp-track .gp-run {
+  opacity: 0.72;
+}
+.gp-row-project.is-context:hover .gp-name {
+  color: var(--gp-text);
+}
 
+/* Compact read-only Exhibition Card (unassigned member preview) */
+.gp-pm-overview {
+  padding: 18px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+.gp-pm-overview-team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gp-pm-overview-member {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gp-surface-alt, #f4f4f5);
+  border: 1px solid var(--gp-line);
+  font-size: 12px;
+  color: var(--gp-text);
+}
+.gp-pm-overview-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--gp-muted);
+  padding-top: 8px;
+  border-top: 1px solid var(--gp-line);
+}
 
+/* Inline 1-line quick-add bar for private tasks */
+.gp-pt-quickadd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 10px;
+  border-bottom: 1px solid var(--gp-line);
+}
+.gp-pt-quickadd-name {
+  flex: 1;
+  min-width: 0;
+}
+.gp-pt-quickadd-due {
+  width: 132px;
+  flex: none;
+}
+
+/* Collapsible success criteria pill */
+.gp-sc-toggle {
+  cursor: pointer;
+  border: 1px solid var(--gp-line);
+  background: var(--gp-surface);
+  color: var(--gp-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+.gp-sc-toggle:hover,
+.gp-sc-toggle.is-open {
+  color: var(--gp-brand);
+  border-color: var(--colorBrandStroke2);
+  background: var(--gp-brand-soft);
+}
 

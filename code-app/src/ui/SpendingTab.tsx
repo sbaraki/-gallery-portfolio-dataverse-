@@ -176,6 +176,7 @@ export function SpendingTab({
     if (!out.ok) { setAllocErr(out.reason); return; }
     setAllocErr(undefined);
     setDraftDirty(false);
+    setEditingForecast(false);
     if (out.patches.length) ctx.apply(`Budget allocations updated for ${view.project.name}`, out, "admin");
   };
 
@@ -202,14 +203,17 @@ export function SpendingTab({
     setDraftByYear(buildDrafts(initialAllocs, singleFy));
     setAllocErr(undefined);
     setDraftDirty(false);
+    setEditingForecast(false);
   };
 
-  const [catOpen, setCatOpen] = useState(true);
+  const [catOpen, setCatOpen] = useState(false);
+  const [editingForecast, setEditingForecast] = useState(false);
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
     setCatFilter(undefined);
     setExtraYears([]);
-    setCatOpen(true);
+    setCatOpen(false);
+    setEditingForecast(false);
   }, [view.project.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!item || handledItem.current === item) return;
@@ -244,6 +248,7 @@ export function SpendingTab({
   const tableLeft = activeFyPlan ? activeFyPlan.left : plan.totals.left;
   const tableOver = activeFyPlan ? activeFyPlan.over : plan.totals.over;
   const canEditForecast = isAdmin && editingFy !== undefined;
+  const showForecastInputs = canEditForecast && editingForecast;
   const addableYears = useMemo(() => {
     const minY = plan.years[0];
     const maxY = plan.years[plan.years.length - 1];
@@ -337,12 +342,17 @@ export function SpendingTab({
             </span>
           </button>
           <div className="gp-cat-budget-acts">
-            {canEditForecast && draftDirty && (
+            {canEditForecast && catOpen && !editingForecast && (
+              <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditingForecast(true)}>Edit forecast</Button>
+            )}
+            {canEditForecast && editingForecast && (draftDirty ? (
               <>
                 <Button size="small" appearance="subtle" onClick={revertAllocs}>Discard</Button>
                 <Button size="small" appearance="primary" onClick={() => commitAllocs()}>Save forecast</Button>
               </>
-            )}
+            ) : (
+              <Button size="small" appearance="subtle" onClick={() => setEditingForecast(false)}>Done</Button>
+            ))}
             {isAdmin && catOpen && addableYears.length > 0 && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
@@ -472,8 +482,8 @@ export function SpendingTab({
                           {r.label}
                         </button>
                       </td>
-                      <td className="gp-cat-col-plan" onClick={canEditForecast ? (e) => e.stopPropagation() : undefined}>
-                        {canEditForecast ? (
+                      <td className="gp-cat-col-plan" onClick={showForecastInputs ? (e) => e.stopPropagation() : undefined}>
+                        {showForecastInputs ? (
                           <span className="gp-cat-plan-edit">
                             <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
                             <input
@@ -504,11 +514,11 @@ export function SpendingTab({
                     </tr>
                   );
                 })}
-                {(canEditForecast || tableCont !== undefined) && (
+                {(showForecastInputs || tableCont !== undefined) && (
                   <tr className="gp-cat-budget-sub">
                     <td>Contingency</td>
                     <td className="gp-cat-col-plan">
-                      {canEditForecast ? (
+                      {showForecastInputs ? (
                         <span className="gp-cat-plan-edit">
                           <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
                           <input

@@ -293,6 +293,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
   useEffect(() => {
     if (highlighted) rowRef.current?.scrollIntoView?.({ block: "center", inline: "nearest" });
   }, [highlighted]);
+  const [showCriteria, setShowCriteria] = useState(false);
   const status = statusOf(r);
   const settled = isSettled(r);
   const member = ctx.can("member", gate.projectId);
@@ -416,7 +417,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
             )}
           </div>
           {reviewNote && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{reviewNote}</span>}
-          {successCriteria.length > 0 && (
+          {successCriteria.length > 0 && showCriteria && (
             <div className={"gp-sc" + (settled ? " is-muted" : "")}>
               <span className="gp-sc-label">
                 Success criteria
@@ -484,6 +485,16 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
                 <span className="gp-req-cat is-ext" aria-label="Waiting on external">
                   <Clock12Regular aria-hidden="true" /> External
                 </span>
+              )}
+              {successCriteria.length > 0 && (
+                <button
+                  type="button"
+                  className={"gp-req-cat gp-sc-toggle" + (showCriteria ? " is-open" : "")}
+                  aria-expanded={showCriteria}
+                  onClick={() => setShowCriteria((v) => !v)}
+                >
+                  Criteria {criteriaDone}/{successCriteria.length}
+                </button>
               )}
               {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
               {linkedRaid.length === 1 && (

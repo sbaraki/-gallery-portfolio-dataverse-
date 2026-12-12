@@ -294,7 +294,19 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   /* Dedicated Roadmap command bar: Filters on the left; view controls, admin actions, and My Work on the right. */
   const tools = (
         <div className="gp-toolbar gp-roadmap-tools gp-commandbar" role="toolbar" aria-label="Roadmap tools">
-          <Filters data={data} filter={filter} onChange={setFilter} triage={{ mineCount: myCount }} ariaLabel="Filter roadmap" />
+          <Filters
+            data={data}
+            filter={filter}
+            onChange={setFilter}
+            triage={{ mineCount: myCount }}
+            onCopyLink={() => {
+              void navigator.clipboard?.writeText(window.location.href).then(
+                () => ctx.toast("Filtered view link copied.", "success"),
+                () => ctx.toast("Couldn't copy link.", "warning")
+              );
+            }}
+            ariaLabel="Filter roadmap"
+          />
           <span className="gp-spacer" />
           {/* Quiet save status and Undo appear only when relevant. */}
           {(showSaveChip || ctx.canUndo) && (

@@ -116,6 +116,18 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
   const [sheet, setSheet] = useState<WorkSheet>();
   const [leaving, setLeaving] = useState<() => void>();
+  const [quickTask, setQuickTask] = useState("");
+  const [quickDue, setQuickDue] = useState("");
+
+  const submitQuickTask = () => {
+    const trimmed = quickTask.trim();
+    if (!trimmed) return;
+    const out = addPersonalTask({ name: trimmed, due: (quickDue || undefined) as ISODay | undefined }, tempId("pt"));
+    if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
+    ctx.apply(out.summary[0] ?? `Added "${trimmed}"`, out, "member");
+    setQuickTask("");
+    setQuickDue("");
+  };
 
   const headRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -509,10 +521,12 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           <span>Private tasks</span>
           {openTasks.length > 0 && <span className="gp-tabcount">{openTasks.length}</span>}
         </span>
-        <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => setSheet({ kind: "new-task" })}>
-          New task
-        </Button>
       </div>
+      <form className="gp-pt-quickadd" aria-label="Add a private task" onSubmit={(e) => { e.preventDefault(); submitQuickTask(); }}>
+        <Input size="small" className="gp-pt-quickadd-name" placeholder="Add a private task…" aria-label="Private task" value={quickTask} onChange={(_, d) => setQuickTask(d.value)} />
+        <Input size="small" type="date" className="gp-pt-quickadd-due" aria-label="Due date" value={quickDue} onChange={(_, d) => setQuickDue(d.value)} />
+        <Button size="small" appearance="primary" type="submit" disabled={!quickTask.trim()}>Add</Button>
+      </form>
 
       {openTasks.length > 0 ? (
         <ul className="gp-mywork-list" aria-label="Open private tasks">
