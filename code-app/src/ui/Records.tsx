@@ -18,7 +18,7 @@ import { ExpenseForm, ExpenseLineForm, RaidForm } from "./forms.tsx";
 import { AddPhaseForm, GateForm, ProjectDetailsForm } from "./setupForms.tsx";
 import { DetailsSheet, DiscardDialog, hasAnyDrafts, ProjectModal } from "./Modal.tsx";
 import { PhaseTrack } from "./PhaseTrack.tsx";
-import { ProjectBody, ProjectMetaLine, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
+import { ProjectBody, ProjectMetaLine, ProjectOverviewCard, TeamTab, type ProjectTabCounts } from "./ProjectScreen.tsx";
 import { type InspectorOpen, type Open, type ProjectTab } from "./route.ts";
 import { DecisionDialogs, RequestDetails, type LineEdit } from "./SpendingTab.tsx";
 
@@ -252,6 +252,40 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         <ProjectModal title="Not found" onClose={onClose}>
           <div className="gp-pm-notfound"><p className="gp-muted">This project was removed.</p></div>
         </ProjectModal>
+      );
+    }
+
+    // Institutional viewer / non-team member: calm compact read-only Exhibition Card instead of the full 2-column working modal.
+    if (ctx.role === "member" && !ctx.can("member", project.id)) {
+      const gallery = data.galleries.find((g) => g.id === project.galleryId);
+      const site = data.locations.find((l) => l.id === gallery?.locationId);
+      const placeLabel = [site?.name, gallery?.name].filter(Boolean).join(" · ");
+      const roCrumb = fromMyWork && onReturnMyWork ? (
+        <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={() => guardNav(onReturnMyWork)}>
+          <ArrowLeft16Regular aria-hidden="true" /> My hub
+        </button>
+      ) : undefined;
+      const roSubtitle = (placeLabel || project.opening) ? (
+        <>
+          {placeLabel && <span>{placeLabel}</span>}
+          {project.opening && <ProjectMetaLine project={project} />}
+        </>
+      ) : undefined;
+      return (
+        <>
+          <ProjectModal
+            compact
+            title={project.name}
+            subtitle={roSubtitle}
+            crumb={roCrumb}
+            actions={<ItemLink ctx={ctx} target={{ type: "project", id: project.id }} label={project.name} />}
+            onClose={onClose}
+            ariaLabel={project.name}
+          >
+            <ProjectOverviewCard ctx={ctx} project={project} gallery={gallery} site={site} />
+          </ProjectModal>
+          {discardDialog}
+        </>
       );
     }
 

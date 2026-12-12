@@ -80,8 +80,16 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   }, [outline, active, showStatus]);
 
   const ix = useMemo(() => indexPortfolio(data), [data]);
-  const myCount = useMemo(() => myProjectIds(data, ctx.me).size, [data, ctx.me]);
-  const effectiveExpanded = hidePhases ? EMPTY_SET : expanded;
+  const myIds = useMemo(() => myProjectIds(data, ctx.me), [data, ctx.me]);
+  const myCount = myIds.size;
+  const assignedProjectIds = ctx.role === "member" ? myIds : undefined;
+  const effectiveExpanded = useMemo(() => {
+    if (hidePhases) return EMPTY_SET;
+    if (!assignedProjectIds) return expanded;
+    const filtered = new Set<string>();
+    for (const id of expanded) if (assignedProjectIds.has(id)) filtered.add(id);
+    return filtered;
+  }, [hidePhases, assignedProjectIds, expanded]);
   const model = useMemo(() => buildModel(data, { today, zoom, collapsed, expanded: effectiveExpanded, filter, sort: sortOrder, minWidth: chartWidth, me: ctx.me }),
     [data, today, zoom, collapsed, effectiveExpanded, filter, sortOrder, chartWidth, ctx.me]);
   const chartModel = useMemo(() => showKeyDates ? model : { ...model, keyDates: [] }, [model, showKeyDates]);
@@ -410,7 +418,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             </div>
           )}
           <Timeline model={chartModel} zoom={zoom} today={today} selection={selection} onSelect={select} scrollRef={scrollRef}
-            collapsed={collapsed} showStatus={showStatus} showPhases={!hidePhases} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
+            collapsed={collapsed} showStatus={showStatus} showPhases={!hidePhases} assignedProjectIds={assignedProjectIds} edit={edit} onLockedDragAttempt={canEdit && !editingDates ? onLockedDragAttempt : undefined} outline={outline} onOutline={changeOutline}
             onToggleLocation={toggleLocation} onToggleProject={toggleProject} />
         </div>
       </div>

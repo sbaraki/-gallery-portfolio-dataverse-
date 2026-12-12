@@ -327,9 +327,9 @@ export function InspectorDrawer({
   );
 }
 
-/** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet. */
+/** Wide centered 2-column Project Modal with an optional in-modal Slide-Over Details Sheet (or compact read-only card). */
 export function ProjectModal({
-  title, subtitle, crumb, actions, strip, foot, onClose, sheet, ariaLabel, children
+  title, subtitle, crumb, actions, strip, foot, onClose, sheet, compact, ariaLabel, children
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -339,6 +339,7 @@ export function ProjectModal({
   foot?: ReactNode;
   onClose(): void;
   sheet?: ReactNode;
+  compact?: boolean;
   ariaLabel?: string;
   children: ReactNode;
 }) {
@@ -388,7 +389,7 @@ export function ProjectModal({
     <>
       <Dialog open modalType="modal" onOpenChange={(_, d) => { if (!d.open && !(sheet && d.type === "escapeKeyDown")) close(); }}>
         <DialogSurface
-          className="gp-modal gp-project-modal"
+          className={"gp-modal gp-project-modal" + (compact ? " is-compact" : "")}
           aria-label={ariaLabel}
         >
           <div className="gp-pm-top" ref={headRef}>

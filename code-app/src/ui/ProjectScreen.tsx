@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { assignPerson, MUSEUM_ROLES, teamOf, unassign, updateMemberRole } from "../domain/access.ts";
 import {
-  Priority, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus
+  Priority, PROJECT_TYPE_LABEL, ProjectType, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RECORD_STATUS_LABEL, RecordStatus
 } from "../domain/choices.ts";
 import { fmtDay, fmtRange } from "../domain/dates.ts";
 import {
@@ -20,7 +20,7 @@ import {
   type Programme
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
-import type { Expense, Gate, Project } from "../domain/types.ts";
+import type { Expense, Gallery, Gate, Location, Project } from "../domain/types.ts";
 import { FindBox, ItemLink, money, Person, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
@@ -39,6 +39,51 @@ export function ProjectMetaLine({ project }: { project: Project }) {
         ? `Opens ${fmtDay(project.opening)}`
         : `Open to public ${fmtRange(project.opening, project.closing)}`}
     </span>
+  );
+}
+
+/** Compact read-only Exhibition Card shown to non-team members when clicking an institutional Roadmap project. */
+export function ProjectOverviewCard({ ctx, project, gallery, site }: {
+  ctx: Ctx;
+  project: Project;
+  gallery?: Gallery;
+  site?: Location;
+}) {
+  const members = useMemo(() => teamOf(ctx.data, project.id), [ctx.data, project.id]);
+  const typeLabel = (project.type !== undefined ? PROJECT_TYPE_LABEL[project.type] : undefined) ?? "Exhibition";
+  const statusLabel = RECORD_STATUS_LABEL[project.status ?? RecordStatus.NotStarted] ?? "Not started";
+  const locationLabel = [site?.name, gallery?.name].filter(Boolean).join(" · ") || "—";
+  const runLabel = !project.opening
+    ? "TBD"
+    : project.type === ProjectType.Permanent || !project.closing || project.closing < project.opening
+      ? `Opens ${fmtDay(project.opening)}`
+      : fmtRange(project.opening, project.closing);
+
+  return (
+    <div className="gp-pm-overview">
+      <dl className="gp-meta-grid">
+        <div><dt>Type</dt><dd>{typeLabel}</dd></div>
+        <div><dt>Status</dt><dd>{statusLabel}</dd></div>
+        <div><dt>{project.type === ProjectType.Permanent ? "Opening" : "Public run"}</dt><dd>{runLabel}</dd></div>
+        <div><dt>Location</dt><dd>{locationLabel}</dd></div>
+      </dl>
+      {members.length > 0 && (
+        <section className="gp-sec">
+          <h3>Team</h3>
+          <ul className="gp-pm-overview-team">
+            {members.map((m) => (
+              <li key={m.id} className="gp-pm-overview-member">
+                <Person name={m.name} users={ctx.users} size={20} />
+                {m.role && <span className="gp-muted">{m.role}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="gp-pm-overview-note">
+        You aren&apos;t on this project&apos;s team. Ask a PM to add you to view its phases, spending, or project log.
+      </p>
+    </div>
   );
 }
 

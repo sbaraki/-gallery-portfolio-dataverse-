@@ -228,6 +228,8 @@ interface Props {
   showStatus?: boolean;
   /** Show phase segments, gates, milestones, and phase rows (on by default). */
   showPhases?: boolean;
+  /** When set (Portfolio Member view), projects outside this set render as calm institutional public-run context rows. */
+  assignedProjectIds?: Set<string>;
   /** Present when the viewer may change dates by dragging on the chart. */
   edit?: TimelineEdit;
   /** Called if an admin tries to drag a bar/mark while timeline editing is locked. */
@@ -267,7 +269,7 @@ function saveCols(c: ColWidths) {
   } catch { /* storage off */ }
 }
 
-export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, showStatus = false, showPhases = true, edit, onLockedDragAttempt, outline, onOutline }: Props) {
+export const Timeline = memo(function Timeline({ model, zoom, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, scrollRef, showStatus = false, showPhases = true, assignedProjectIds, edit, onLockedDragAttempt, outline, onOutline }: Props) {
   const [cols, setCols] = useState<ColWidths>(readCols);
   const updateCol = useCallback((k: keyof ColWidths, px: number) => {
     setCols((prev) => {
@@ -528,7 +530,7 @@ export const Timeline = memo(function Timeline({ model, zoom, today, selection, 
             return (
               <RowView key={r.key} row={r} index={i} scale={scale} today={today} selection={rowSelection(r, selection)} onSelect={onSelect}
                 onToggleLocation={onToggleLocation} onToggleProject={onToggleProject} collapsed={collapsed} showStatus={showStatus} showPhases={showPhases}
-                hideMsLabels={zoom === "quarter" || zoom === "year"} prev={prevPhaseRow} afterGroup={prevRow?.kind === "phaseGroup"} />
+                assignedProjectIds={assignedProjectIds} hideMsLabels={zoom === "quarter" || zoom === "year"} prev={prevPhaseRow} afterGroup={prevRow?.kind === "phaseGroup"} />
             );
           })}
           {!rows.length && <div className="gp-empty">{model.total ? "No matching projects." : "No projects yet."}</div>}
@@ -646,9 +648,9 @@ function OutlineGrip({ frameRef, outline, onOutline, onResetAll }: {
   );
 }
 
-const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, showStatus, showPhases, hideMsLabels, prev, afterGroup }: {
+const RowView = memo(function RowView({ row, index, scale, today, selection, onSelect, onToggleLocation, onToggleProject, collapsed, showStatus, showPhases, assignedProjectIds, hideMsLabels, prev, afterGroup }: {
   row: Row; index: number; scale: Scale; today: ISODay; selection: Selection; onSelect(s: Selection, anchor?: HTMLElement | null): void;
-  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; showStatus: boolean; showPhases: boolean; hideMsLabels?: boolean; prev?: Row; afterGroup?: boolean;
+  onToggleLocation(id: string): void; onToggleProject(id: string): void; collapsed: Set<string>; showStatus: boolean; showPhases: boolean; assignedProjectIds?: Set<string>; hideMsLabels?: boolean; prev?: Row; afterGroup?: boolean;
 }) {
   const api = useDragApi();
   const runId = row.kind === "run" || row.kind === "milestone" ? "run:" + row.programme.project.id : "";
@@ -898,11 +900,13 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
       const st = projectStatusBadge(pr.status);
       const galName = splitGalleryName(row.gallery.name).gallery;
       const unconfirmed = pr.status === RecordStatus.Unconfirmed;
+      const isContext = !!assignedProjectIds && !assignedProjectIds.has(pr.id);
+      const rowPhases = showPhases && !isContext;
       return (
-        <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + (unconfirmed ? " is-unconfirmed" : "") + galCls} style={style} {...aria}>
+        <div className={"gp-row gp-row-project" + (sel ? " is-selected" : "") + (unconfirmed ? " is-unconfirmed" : "") + (isContext ? " is-context" : "") + galCls} style={style} {...aria}>
           <div className="gp-cell gp-tlt-grid" role="rowheader">
-            <div className={"gp-tlt-c gp-tlt-proj" + (showPhases ? "" : " is-flat")}>
-              {showPhases && (
+            <div className={"gp-tlt-c gp-tlt-proj" + (rowPhases ? "" : " is-flat")}>
+              {rowPhases && (
                 <button className="gp-twisty gp-twisty-icon" aria-expanded={row.expanded} aria-label={(row.expanded ? "Collapse " : "Expand ") + pr.name}
                   onClick={() => onToggleProject(pr.id)}>
                   {row.expanded ? <ChevronDown16Regular /> : <ChevronRight16Regular />}
@@ -945,7 +949,7 @@ const RowView = memo(function RowView({ row, index, scale, today, selection, onS
           </div>
           {/* Expanded, the phase rows below draw the project; the summary bar would only repeat them. */}
           <div className="gp-chart" role="gridcell">
-            {!row.expanded && <GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} showPhases={showPhases} hideMsLabels={hideMsLabels} />}
+            {!row.expanded && <GalleryLane p={p} scale={scale} today={today} onSelect={onSelect} selection={selection} showPhases={rowPhases} hideMsLabels={hideMsLabels} />}
           </div>
         </div>
       );

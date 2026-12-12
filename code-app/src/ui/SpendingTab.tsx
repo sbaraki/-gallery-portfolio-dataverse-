@@ -11,7 +11,6 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
-import { projectSpendingCsv } from "../domain/exportCsv.ts";
 import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
   applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, parseBudgetAllocations, projectCode,
@@ -279,31 +278,18 @@ export function SpendingTab({
           Requests{counts.all > 0 && <span className="gp-tab-head-count">{counts.all}</span>}
         </h3>
         <div className="gp-tab-head-acts">
-          <Menu positioning="below-end">
-            <MenuTrigger disableButtonEnhancement>
-              <Button appearance="subtle" size="small" icon={<ArrowDownload16Regular />} aria-label="Export spending data">
-                Export
-              </Button>
-            </MenuTrigger>
-            <MenuPopover>
-              <MenuList>
-                <MenuItem onClick={() => {
-                  const bytes = projectFiscalXlsx(view, plan, ctx.data.expenseLines, ctx.today);
-                  downloadBytes(bytes, `${projectCode(view.project).toLowerCase()}-fiscal-plan-${ctx.today}.xlsx`, XLSX_MIME);
-                }}>
-                  Export Excel (.xlsx)
-                </MenuItem>
-                {rows.length > 0 && (
-                  <MenuItem onClick={() => {
-                    const csv = projectSpendingCsv(view, rows, ctx.data.expenseLines, ctx.today);
-                    downloadBytes(new TextEncoder().encode(csv), `${projectCode(view.project).toLowerCase()}-spending-${ctx.today}.csv`, "text/csv;charset=utf-8");
-                  }}>
-                    Export requests (.csv)
-                  </MenuItem>
-                )}
-              </MenuList>
-            </MenuPopover>
-          </Menu>
+          <Button
+            appearance="subtle"
+            size="small"
+            icon={<ArrowDownload16Regular />}
+            aria-label="Export spending to Excel"
+            onClick={() => {
+              const bytes = projectFiscalXlsx(view, plan, ctx.data.expenseLines, ctx.today);
+              downloadBytes(bytes, `${projectCode(view.project).toLowerCase()}-fiscal-plan-${ctx.today}.xlsx`, XLSX_MIME);
+            }}
+          >
+            Export Excel
+          </Button>
           {isMember && canLogExpense && onLogNew && (
             <Button appearance="secondary" size="small" icon={<Add16Regular />} onClick={onLogNew}>New expense</Button>
           )}
