@@ -4,7 +4,7 @@
  *  - Card 3: Project team roster with Manage trigger (opens Team in DetailsSheet).
  *  Consistent and sticky across all tabs (Schedule, Spending, Log). */
 import { Button, Checkbox } from "@fluentui/react-components";
-import { Clock12Regular } from "@fluentui/react-icons";
+import { CheckmarkCircle16Filled, Circle16Regular, Clock12Regular } from "@fluentui/react-icons";
 import { useMemo } from "react";
 import { teamOf } from "../domain/access.ts";
 import { CriterionStatus } from "../domain/choices.ts";
@@ -96,30 +96,39 @@ export function ProjectSummaryRail({
                   const late = !done && !!r.due && r.due < today;
                   const label = parseLabel(r.category);
                   const hasMeta = !!(r.due || label.text || r.assignee || r.waitingOnExternal);
+                  const labelContent = (
+                    <span className="gp-ad-checklabel">
+                      <span className="gp-ad-checktitle">{r.name}</span>
+                      {hasMeta && (
+                        <span className="gp-ad-checkmeta">
+                          {r.due && (
+                            <span className={late ? "gp-req-due is-late" : undefined}>
+                              {fmtDay(r.due, true)}{late && " · late"}
+                            </span>
+                          )}
+                          {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
+                          {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
+                          {r.assignee && <Person name={r.assignee} users={ctx.users} size={16} />}
+                        </span>
+                      )}
+                    </span>
+                  );
                   return (
                     <li key={r.id} className={"gp-ad-checkrow" + (done ? " is-done" : "")}>
-                      <Checkbox
-                        checked={done}
-                        disabled={!canWork}
-                        label={
-                          <span className="gp-ad-checklabel">
-                            <span className="gp-ad-checktitle">{r.name}</span>
-                            {hasMeta && (
-                              <span className="gp-ad-checkmeta">
-                                {r.due && (
-                                  <span className={late ? "gp-req-due is-late" : undefined}>
-                                    {fmtDay(r.due, true)}{late && " · late"}
-                                  </span>
-                                )}
-                                {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
-                                {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
-                                {r.assignee && <Person name={r.assignee} users={ctx.users} size={16} />}
-                              </span>
-                            )}
+                      {canWork ? (
+                        <Checkbox
+                          checked={done}
+                          label={labelContent}
+                          onChange={() => toggleRequirement(r.id)}
+                        />
+                      ) : (
+                        <span className="gp-sc-static">
+                          <span className="gp-sc-box" aria-hidden="true">
+                            {done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
                           </span>
-                        }
-                        onChange={() => toggleRequirement(r.id)}
-                      />
+                          {labelContent}
+                        </span>
+                      )}
                     </li>
                   );
                 })}

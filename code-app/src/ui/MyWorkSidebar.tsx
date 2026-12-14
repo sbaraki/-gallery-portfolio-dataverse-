@@ -247,17 +247,16 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
     return (
       <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
-        {reqId && (
+        {reqId && canToggleReq && (
           <div className="gp-mywork-check">
             <Checkbox
               checked={reqDone}
-              disabled={!canToggleReq}
               aria-label={`Mark ${a.name} ${reqDone ? "incomplete" : "complete"}`}
               onChange={() => toggleRequirement(reqId, a.projectId)}
             />
           </div>
         )}
-        <button type="button" className={"gp-mywork-row" + (reqId ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: assignmentInspector(a.target) })}>
+        <button type="button" className={"gp-mywork-row" + (reqId && canToggleReq ? " has-check" : "")} onClick={() => setSheet({ kind: "inspect", item: assignmentInspector(a.target) })}>
           <div className="gp-mywork-row-top">
             <span className={"gp-mywork-name" + (reqDone ? " is-done" : "")}>{a.name}</span>
             {a.amount !== undefined && <span className="gp-ad-itemamt">{money(a.amount)}</span>}

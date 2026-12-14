@@ -299,7 +299,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             data={data}
             filter={filter}
             onChange={setFilter}
-            triage={{ mineCount: myCount }}
+            triage={myCount > 0 || filter.mine ? { mineCount: myCount } : undefined}
             onCopyLink={() => {
               const base = resolveAppBase(settingOf(data.settings ?? [], SETTING.appUrl));
               const href = viewLink(base, filter);
