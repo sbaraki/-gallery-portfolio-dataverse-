@@ -364,6 +364,11 @@ async function main() {
     check(await added.count() > 0, "New item → Add saves the log item and lists it");
     check((await page.getByText("Not saved").count()) === 0 && (await page.getByText(/failed:/).count()) === 0, "adding a log item shows no save error");
 
+    await page.goto(`${BASE}/?role=member&project=prj-408&tab=spending`, { waitUntil: "networkidle" });
+    const memberSpendModal = page.locator(".gp-project-modal");
+    await memberSpendModal.waitFor({ state: "visible", timeout: 15000 });
+    check((await memberSpendModal.getByRole("region", { name: "Budget plan" }).count()) === 0, "member view hides Budget plan chart");
+
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
     const unassignedModal = page.locator(".gp-project-modal");
     await unassignedModal.waitFor({ state: "visible", timeout: 15000 });

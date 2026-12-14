@@ -228,11 +228,12 @@ export function SpendingTab({
   }, [item, view.expenses, ctx]);
   const isMember = ctx.can("member", view.project.id);
   const isAdmin = ctx.can("admin");
+  const activeCatFilter = isAdmin ? catFilter : undefined;
   const rows = useMemo(() => {
     const base = spendRows(expenses, filter, search, category);
-    return catFilter === undefined ? base : base.filter((e) => (e.budgetLine ?? 100000006) === catFilter);
-  }, [expenses, filter, search, catFilter]);
-  const [showAll, onShowAll] = useShowAll(filter, search, year, catFilter);
+    return activeCatFilter === undefined ? base : base.filter((e) => (e.budgetLine ?? 100000006) === activeCatFilter);
+  }, [expenses, filter, search, activeCatFilter]);
+  const [showAll, onShowAll] = useShowAll(filter, search, year, activeCatFilter);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
@@ -331,6 +332,7 @@ export function SpendingTab({
         </div>
       </section>
 
+      {isAdmin && (
       <section className="gp-cat-budget" aria-label="Budget plan">
         <div className="gp-cat-budget-head">
           <button type="button" className="gp-cat-budget-toggle" aria-expanded={catOpen} onClick={() => setCatOpen((v) => !v)}>
@@ -581,6 +583,7 @@ export function SpendingTab({
           </div>
         )}
       </section>
+      )}
 
       <section className="gp-sb-section">
         <div className="gp-tab-filters">
@@ -589,9 +592,9 @@ export function SpendingTab({
               {fiscalLabel(year)} <Dismiss12Regular aria-hidden="true" />
             </button>
           )}
-          {catFilter !== undefined && (
+          {activeCatFilter !== undefined && (
             <button type="button" className="gp-filter-chip" onClick={() => setCatFilter(undefined)}>
-              {BUDGET_LINE_LABEL[catFilter] ?? "Category"} <Dismiss12Regular aria-hidden="true" />
+              {BUDGET_LINE_LABEL[activeCatFilter] ?? "Category"} <Dismiss12Regular aria-hidden="true" />
             </button>
           )}
           <div className="gp-seg" role="group" aria-label="Filter spending requests">
