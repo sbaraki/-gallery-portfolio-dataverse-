@@ -9,17 +9,18 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { myProjectIds } from "../domain/access.ts";
 import { RECORD_STATUS_LABEL } from "../domain/choices.ts";
 import { addDays, buildNonWorkingSet, fmtDay, fmtRange } from "../domain/dates.ts";
+import { SETTING, settingOf } from "../domain/emailApproval.ts";
 import { buildModel, filterPortfolio, isFiltered, type SortOrder, type Zoom } from "../domain/roadmap.ts";
 import { gateName, decisionsDue, indexPortfolio, previewScheduleChange, reschedulePhase, setGateDate, setPhaseStatus, type Outcome, type Programme } from "../domain/stageGate.ts";
 import { updateCriterionDetails } from "../domain/setup.ts";
 import type { ISODay } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
 import { saveText } from "./ctx.ts";
-import { SaveErrorBar } from "./bits.tsx";
+import { copyToClipboard, SaveErrorBar } from "./bits.tsx";
 import { DecisionsStrip } from "./DecisionsStrip.tsx";
 import { ExportPdfDialog } from "./ExportPdfDialog.tsx";
 import { scrollBehavior } from "./keys.ts";
-import { inspectorOfRoute, type Route } from "./route.ts";
+import { inspectorOfRoute, resolveAppBase, viewLink, type Route } from "./route.ts";
 import { Filters, useWide } from "./Filters.tsx";
 import { LegendContent } from "./Legend.tsx";
 import { useAdminQueue, useMyAssignments } from "./MyWorkSidebar.tsx";
@@ -300,9 +301,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             onChange={setFilter}
             triage={{ mineCount: myCount }}
             onCopyLink={() => {
-              void navigator.clipboard?.writeText(window.location.href).then(
-                () => ctx.toast("Filtered view link copied.", "success"),
-                () => ctx.toast("Couldn't copy link.", "warning")
+              const base = resolveAppBase(settingOf(data.settings ?? [], SETTING.appUrl));
+              const href = viewLink(base, filter);
+              void copyToClipboard(href).then((ok) =>
+                ctx.toast(ok ? "Filtered view link copied." : "Couldn't copy link.", ok ? "success" : "warning")
               );
             }}
             ariaLabel="Filter roadmap"

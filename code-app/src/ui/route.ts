@@ -180,9 +180,11 @@ export function routeFromQuery(query: string): Route | undefined {
   const clean = query.replace(/^\?/, "");
   const q = new URLSearchParams(clean);
   const select = parseOpen(clean);
+  const filter = parseFilter(clean);
   const work = q.get("work") === "1" || q.get("view") === "my-work";
-  if (select) return { view: "roadmap", ...(work ? { work: true } : {}), select };
-  if (work) return { view: "roadmap", work: true };
+  if (select || work || filter) {
+    return { view: "roadmap", ...(work ? { work: true } : {}), ...(select ? { select } : {}), ...(filter ? { filter } : {}) };
+  }
   return undefined;
 }
 
@@ -206,6 +208,15 @@ export function itemLink(baseUrl: string, target: Open): string {
   return `${base}${sep}${qs}#/?${qs}`;
 }
 
+/** Build a shareable deep link for a filtered Roadmap view using both query params (Power Apps player) and hash (direct web). */
+export function viewLink(baseUrl: string, filter?: RouteFilter): string {
+  const base = baseUrl.trim().split("#")[0].replace(/\/+$/, "");
+  const qs = formatRoute({ view: "roadmap", filter }).replace(/^#\/?\??/, "");
+  if (!qs) return base ? `${base}#/` : "#/";
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}${qs}#/?${qs}`;
+}
+
 export function resolveAppBase(configuredUrl?: string): string {
   const trimmed = configuredUrl?.trim();
   if (trimmed) return trimmed;
@@ -217,12 +228,12 @@ export function useRoute(): [Route, (r: Route) => void] {
   const [route, setRoute] = useState<Route>(() => {
     const fromHash = parseRoute(location.hash);
     // The hash is the app's own memory; a deep link from outside may arrive as query parameters instead.
-    return !fromHash.select && !fromHash.work ? routeFromQuery(location.search) ?? fromHash : fromHash;
+    return !fromHash.select && !fromHash.work && !fromHash.filter ? routeFromQuery(location.search) ?? fromHash : fromHash;
   });
   useEffect(() => {
     const sync = (allowQuery: boolean) => {
       const fromHash = parseRoute(location.hash);
-      const parsed = allowQuery && !fromHash.select && !fromHash.work
+      const parsed = allowQuery && !fromHash.select && !fromHash.work && !fromHash.filter
         ? routeFromQuery(location.search) ?? fromHash
         : fromHash;
       setRoute(parsed);

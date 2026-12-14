@@ -103,7 +103,6 @@ export function useAdminQueue(ctx: Ctx, projectIds?: Set<string>) {
 type WorkSheet =
   | { kind: "inspect"; item: InspectorOpen }
   | { kind: "task"; id: string }
-  | { kind: "new-task" }
   | { kind: "decide"; expense: Expense; action: "draft" | "approve" | "return" }
   | { kind: "new-spend" }
   | { kind: "new-expense" };
@@ -622,26 +621,6 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         ) : (
           <p className="gp-muted">This task was deleted.</p>
         )}
-      </DetailsSheet>
-    );
-  } else if (sheet?.kind === "new-task") {
-    sheetNode = (
-      <DetailsSheet
-        crumb={
-          <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-            <ArrowLeft16Regular aria-hidden="true" /> My hub
-          </button>
-        }
-        title="New private task"
-        onClose={closeSheet}
-        recordKey="myhub:new-task"
-        ariaLabel="New private task"
-      >
-        <PersonalTaskForm
-          ctx={ctx}
-          projects={activeProjects}
-          onCancel={closeSheet}
-        />
       </DetailsSheet>
     );
   } else if (sheet?.kind === "decide") {

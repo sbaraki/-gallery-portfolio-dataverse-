@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromParams, routeFromQuery, withoutInspector, withOpen } from "../src/ui/route.ts";
+import { assignmentInspector, formatRoute, inspectorOfRoute, itemLink, parseRoute, projectOfRoute, resolveAppBase, routeFromParams, routeFromQuery, viewLink, withoutInspector, withOpen } from "../src/ui/route.ts";
 
 test("route: roadmap filters round-trip through the link, alongside a selection", () => {
   const r = { view: "roadmap" as const, filter: { site: "loc 1", gallery: "g/2" }, select: { type: "gate" as const, id: "gt-9" } };
@@ -161,4 +161,18 @@ test("routeFromParams extracts Power Apps host queryParams into a deep-link rout
     routeFromParams({ work: "1", project: "p-1", tab: "raid", item: "r-1" }),
     { view: "roadmap", work: true, select: { type: "project", id: "p-1", tab: "raid", item: "r-1" } }
   );
+  assert.deepEqual(
+    routeFromParams({ "f.site": "loc-ram", "f.mine": "1", tenantId: "t1" }),
+    { view: "roadmap", filter: { site: "loc-ram", mine: true } }
+  );
+});
+
+test("route: viewLink builds Power-Apps- and hash-compatible filtered Roadmap links", () => {
+  const playUrl = "https://apps.powerapps.com/play/e/env-1/a/app-1/";
+  const url = viewLink(playUrl, { site: "loc-ram", mine: true });
+  assert.equal(url, "https://apps.powerapps.com/play/e/env-1/a/app-1?f.site=loc-ram&f.mine=1#/?f.site=loc-ram&f.mine=1");
+  const u = new URL(url);
+  assert.deepEqual(routeFromQuery(u.search), { view: "roadmap", filter: { site: "loc-ram", mine: true } });
+  assert.deepEqual(parseRoute(u.hash), { view: "roadmap", filter: { site: "loc-ram", mine: true } });
+  assert.equal(viewLink(playUrl, {}), "https://apps.powerapps.com/play/e/env-1/a/app-1#/");
 });

@@ -204,14 +204,12 @@ async function main() {
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My hub shows Flagged items section for PM");
     check(await myWorkPanel.getByRole("region", { name: "Private tasks" }).isVisible(), "My hub shows Private tasks column");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "My hub has no tab bar");
-    // Adding a private task uses the standard New task -> FormModal inline flow in DetailsSheet.
-    await myWorkPanel.getByRole("button", { name: "New task" }).click();
-    const newTaskSheet = myWorkPanel.locator(".gp-details-sheet");
-    await newTaskSheet.waitFor({ state: "visible", timeout: 5000 });
-    await newTaskSheet.getByLabel("Task").fill("Confirm crate dimensions");
-    await newTaskSheet.getByRole("button", { name: "Add task" }).click();
-    await newTaskSheet.waitFor({ state: "hidden", timeout: 5000 });
-    check(await myWorkPanel.getByText("Confirm crate dimensions").isVisible(), "My hub adds a private task via standard DetailsSheet form");
+    // Adding a private task uses the inline 1-line quick-add form.
+    const quickAdd = myWorkPanel.getByRole("form", { name: "Add a private task" });
+    await quickAdd.getByLabel("Private task").fill("Confirm crate dimensions");
+    await quickAdd.getByRole("button", { name: "Add", exact: true }).click();
+    await myWorkPanel.getByText("Confirm crate dimensions").waitFor({ state: "visible", timeout: 5000 });
+    check(await myWorkPanel.getByText("Confirm crate dimensions").isVisible(), "My hub adds a private task via inline quick-add");
     // Clicking an item opens it in an in-modal DetailsSheet without leaving My hub.
     await myWorkPanel.getByRole("region", { name: "Flagged items" }).locator(".gp-mywork-row").first().click();
     const workSheet = myWorkPanel.locator(".gp-details-sheet");
@@ -262,16 +260,22 @@ async function main() {
     await settingsDlg.waitFor({ state: "hidden", timeout: 5000 });
     check(!page.url().includes("#/settings"), "closing the Settings dialog does not navigate");
 
-    // 2c. Header role preview switcher switches Admin into Member view cleanly and back.
+    // 2c. Header role preview menu switches Customizer into Admin/Member views cleanly and back.
     const viewToggle = page.locator("header .gp-header-end .gp-preview-toggle");
     await viewToggle.click();
+    await page.getByRole("menuitemradio", { name: /Admin view/ }).click();
+    check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
+      "previewing admin view hides the Settings gear");
+    check((await page.locator("header .gp-header-end").getByRole("button", { name: "Edit timeline dates" }).count()) === 0,
+      "previewing admin view hides the timeline lock icon");
+    await viewToggle.click();
+    await page.getByRole("menuitemradio", { name: /Assigned member/ }).click();
     check((await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).count()) === 0,
       "previewing member view hides the Settings gear");
-    check((await page.locator("header .gp-header-end").getByRole("button", { name: "Edit timeline dates" }).count()) === 0,
-      "previewing member view hides the timeline lock icon");
     await viewToggle.click();
+    await page.getByRole("menuitemradio", { name: /Customizer view/ }).click();
     check(await page.locator("header .gp-header-end").getByRole("button", { name: "Settings" }).isVisible(),
-      "toggling back restores the admin Settings gear");
+      "switching back restores the Customizer Settings gear");
 
     // 4. Deep links (gate + request) open in Project Modal + Details Sheet.
     await page.goto(`${BASE}/?gate=gate-408-g3`, { waitUntil: "networkidle" });
@@ -363,6 +367,7 @@ async function main() {
     await page.goto(`${BASE}/?role=member&project=prj-sga&tab=raid`, { waitUntil: "networkidle" });
     const unassignedModal = page.locator(".gp-project-modal");
     await unassignedModal.waitFor({ state: "visible", timeout: 15000 });
+    check(await unassignedModal.evaluate((el) => el.classList.contains("is-compact")), "unassigned project opens as compact read-only Exhibition Card");
     check((await unassignedModal.getByRole("button", { name: "New item" }).count()) === 0, "member cannot add log item on an unassigned project");
 
     // 6. Nothing threw while the app ran.

@@ -62,7 +62,11 @@ export function App({ source }: { source: Source }) {
   // security roles; it is never the boundary itself. The maker/customizer can toggle "View as member" to preview member UX.
   type PreviewMode = "customizer" | "admin" | "member" | "viewer";
   const [actualRole, setActualRole] = useState<Role>("member");
-  const [previewMode, setPreviewMode] = useState<PreviewMode>("customizer");
+  const [previewMode, setPreviewMode] = useState<PreviewMode>(() => {
+    if (source.kind !== "sample") return "customizer";
+    const r = new URLSearchParams(location.search).get("role");
+    return r === "admin" || r === "member" || r === "viewer" ? r : "customizer";
+  });
   const [, setAccessLoaded] = useState(false);
   const [me, setMe] = useState<Me>({});
   const [user, setUser] = useState<string>();
@@ -231,7 +235,7 @@ export function App({ source }: { source: Source }) {
       const undoable = !opts?.final && !c.removes?.length;
       undoable ? appliedToast(title, opts?.undoHint) : toast(title, "success");
     }
-  }, [role, me, store, source, users, today, toast, appliedToast]);
+  }, [role, me, effectiveMe, store, source, users, today, toast, appliedToast]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -268,7 +272,13 @@ export function App({ source }: { source: Source }) {
     setSettingsOpen(false);
     setCreating({ galleryId });
   }, [can, toast]);
-  useEffect(() => { if (role !== "customizer" && editingDates) setEditingDates(false); }, [role, editingDates]);
+  useEffect(() => {
+    if (role !== "customizer") {
+      if (editingDates) setEditingDates(false);
+      if (settingsOpen) setSettingsOpen(false);
+      if (creating) setCreating(undefined);
+    }
+  }, [role, editingDates, settingsOpen, creating]);
 
   const refresh = useCallback(async () => {
     const res = await store.refresh();

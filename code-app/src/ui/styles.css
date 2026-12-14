@@ -4106,6 +4106,9 @@ button.gp-req-raidlink.is-closed {
   overflow-y: auto;
 }
 .gp-pm-overview-team {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -4164,5 +4167,9 @@ button.gp-req-raidlink.is-closed {
   color: var(--gp-brand);
   border-color: var(--colorBrandStroke2);
   background: var(--gp-brand-soft);
+}
+.gp-sc-toggle:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
 }
 

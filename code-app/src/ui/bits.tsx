@@ -256,7 +256,7 @@ export function FinishedSwitch({ count, on, onChange }: { count: number; on: boo
   return <Switch className="gp-finished-switch" checked={on} onChange={(_, d) => onChange(d.checked)} label={`Show finished (${count})`} />;
 }
 
-async function copyToClipboard(text: string): Promise<boolean> {
+export async function copyToClipboard(text: string): Promise<boolean> {
   if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
     try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
   }
