@@ -327,7 +327,7 @@ test("category budget allocations: parse, serialize, save (never blocks over-all
   assert.equal(fab.allocated, 100000);
   assert.equal(fab.committed, 110000);
   assert.equal(fab.spent, 40000);
-  assert.equal(fab.remaining, -10000);
+  assert.equal(fab.remaining, 70000, "110k committed - 40k spent");
   assert.equal(fab.over, true);
   assert.equal(fab.overspent, false, "40k spent <= 110k committed: not overspent");
 });
@@ -473,7 +473,7 @@ test("multi-FY fiscal planning: v2 allocations, projectFiscalYears, cross-FY spe
   assert.equal(fy26.forecast, 60000, "50k Fab + 10k contingency");
   assert.equal(fy26.committed, 60000);
   assert.equal(fy26.spent, 25000, "only the FY26 invoice lands in FY26 spent");
-  assert.equal(fy26.left, 0);
+  assert.equal(fy26.left, 35000, "60k committed - 25k spent");
   assert.equal(fy26.rows.find((r) => r.category === 100000000)!.over, true, "60k committed > 50k Fab forecast");
   assert.equal(fy26.rows.find((r) => r.category === 100000000)!.overspent, false, "25k spent <= 60k committed");
 
@@ -482,6 +482,7 @@ test("multi-FY fiscal planning: v2 allocations, projectFiscalYears, cross-FY spe
   assert.equal(fy27.committed, 0);
   assert.equal(fy27.pending, 12000);
   assert.equal(fy27.spent, 35000, "FY27 invoice against FY26 PO lands in FY27 spent");
+  assert.equal(fy27.left, -35000, "0 committed - 35k spent");
   assert.equal(fy27.overspent, true, "35k FY27 spent > 0 FY27 committed");
 
   // Totals across all FYs reconcile cleanly

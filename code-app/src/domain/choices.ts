@@ -89,11 +89,11 @@ export const BUDGET_LINE_LABEL: Record<number, string> = {
   100000000: "Fabrication", 100000001: "AVIT", 100000002: "Art handling & logistics",
   100000003: "Graphics", 100000004: "Insurance", 100000005: "Conservation", 100000006: "Other",
   100000007: "Base building", 100000008: "Media production", 100000009: "General supplies",
-  100000010: "Licensing and translation", 100000011: "Engagement"
+  100000010: "Licensing, Editing, and Translation", 100000011: "Engagement"
 };
 /** The categories a new request can pick, in the template's order. Art handling, Insurance and Conservation are
  *  retired: old rows keep them (and still show their label), new requests can't choose them. */
-export const BUDGET_LINE_ORDER: number[] = [100000007, 100000001, 100000008, 100000000, 100000003, 100000009, 100000010, 100000011, 100000006];
+export const BUDGET_LINE_ORDER: number[] = [100000007, 100000001, 100000008, 100000000, 100000003, 100000010, 100000011, 100000009, 100000006];
 /** How a request will be paid. */
 export const PaymentMethod = { PO: 100000000, PCard: 100000001 } as const;
 export const PAYMENT_METHOD_LABEL: Record<number, string> = { [PaymentMethod.PO]: "PO", [PaymentMethod.PCard]: "P-Card" };

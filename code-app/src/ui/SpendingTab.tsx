@@ -206,13 +206,13 @@ export function SpendingTab({
     setEditingForecast(false);
   };
 
-  const [catOpen, setCatOpen] = useState(false);
+  const [catOpen, setCatOpen] = useState(true);
   const [editingForecast, setEditingForecast] = useState(false);
   const handledItem = useRef<string | undefined>(undefined);
   useEffect(() => {
     setCatFilter(undefined);
     setExtraYears([]);
-    setCatOpen(false);
+    setCatOpen(true);
     setEditingForecast(false);
   }, [view.project.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -423,11 +423,9 @@ export function SpendingTab({
                       </td>
                       <td className="gp-cat-col-plan">{y.hasForecast ? money(y.forecast) : "—"}</td>
                       <td>{money(y.committed)}</td>
+                      <td>{money(y.spent)}</td>
                       <td className={y.overspent ? "gp-cell-bad" : undefined}>
                         {y.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                        {money(y.spent)}
-                      </td>
-                      <td>
                         {y.left !== undefined ? (y.left < 0 ? `-${money(-y.left)}` : money(y.left)) : "—"}
                       </td>
                     </tr>
@@ -438,11 +436,9 @@ export function SpendingTab({
                     <td>Total</td>
                     <td className="gp-cat-col-plan">{plan.totals.hasAllocations ? money(plan.totals.totalAllocated) : "—"}</td>
                     <td>{money(plan.totals.committed)}</td>
+                    <td>{money(plan.totals.spent)}</td>
                     <td className={plan.totals.overspent ? "gp-cell-bad" : undefined}>
                       {plan.totals.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                      {money(plan.totals.spent)}
-                    </td>
-                    <td>
                       {plan.totals.left !== undefined ? (plan.totals.left < 0 ? `-${money(-plan.totals.left)}` : money(plan.totals.left)) : "—"}
                     </td>
                   </tr>
@@ -513,11 +509,9 @@ export function SpendingTab({
                         )}
                       </td>
                       <td>{money(r.committed)}</td>
+                      <td>{money(r.spent)}</td>
                       <td className={r.overspent ? "gp-cell-bad" : undefined}>
                         {r.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                        {money(r.spent)}
-                      </td>
-                      <td>
                         {r.remaining !== undefined ? (r.remaining < 0 ? `-${money(-r.remaining)}` : money(r.remaining)) : "—"}
                       </td>
                     </tr>
@@ -551,7 +545,7 @@ export function SpendingTab({
                     </td>
                     <td>—</td>
                     <td>—</td>
-                    <td>{tableCont !== undefined ? money(tableCont) : "—"}</td>
+                    <td>—</td>
                   </tr>
                 )}
               </tbody>
@@ -560,11 +554,9 @@ export function SpendingTab({
                   <td>{activeFyPlan ? `Total (${activeFyPlan.shortLabel})` : "Total"}</td>
                   <td className="gp-cat-col-plan">{tableForecast !== undefined ? money(tableForecast) : "—"}</td>
                   <td>{money(tableCommitted)}</td>
+                  <td>{money(tableSpent)}</td>
                   <td className={tableOverspent ? "gp-cell-bad" : undefined}>
                     {tableOverspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                    {money(tableSpent)}
-                  </td>
-                  <td>
                     {tableLeft !== undefined ? (tableLeft < 0 ? `-${money(-tableLeft)}` : money(tableLeft)) : "—"}
                   </td>
                 </tr>

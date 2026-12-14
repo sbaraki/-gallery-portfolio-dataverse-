@@ -498,7 +498,7 @@ export function fiscalPlanOf(
       committed = roundCents(committed + c);
       pending = roundCents(pending + p);
       spent = roundCents(spent + s);
-      const remaining = allocated !== undefined ? roundCents(allocated - c) : undefined;
+      const remaining = roundCents(c - s);
       const over = allocated !== undefined && c > allocated;
       return {
         category: cat,
@@ -513,7 +513,7 @@ export function fiscalPlanOf(
       };
     });
 
-    const left = hasForecast ? roundCents(forecast - committed) : undefined;
+    const left = roundCents(committed - spent);
     return {
       fy,
       label: fiscalLabel(fy),
@@ -567,7 +567,7 @@ export function fiscalPlanOf(
     totalCommitted = roundCents(totalCommitted + c);
     totalPending = roundCents(totalPending + p);
     totalSpent = roundCents(totalSpent + s);
-    const remaining = allocated !== undefined ? roundCents(allocated - c) : undefined;
+    const remaining = roundCents(c - s);
     const over = allocated !== undefined && c > allocated;
     return {
       category: cat,
@@ -584,7 +584,7 @@ export function fiscalPlanOf(
 
   const hasAllocations = hasByYear || hasLegacyFlat;
   const unallocated = roundCents((project.budget ?? 0) - totalAllocated);
-  const left = hasAllocations ? roundCents(totalAllocated - totalCommitted) : undefined;
+  const left = roundCents(totalCommitted - totalSpent);
 
   return {
     years,
@@ -642,7 +642,7 @@ export function budgetByCategory(project: Project, expenses: Expense[], lines: E
     const committed = committedBy.get(cat) ?? 0;
     const pending = pendingBy.get(cat) ?? 0;
     const spent = spentBy.get(cat) ?? 0;
-    const remaining = allocated !== undefined ? roundCents(allocated - committed) : undefined;
+    const remaining = roundCents(committed - spent);
     const over = allocated !== undefined && committed > allocated;
     return {
       category: cat,
