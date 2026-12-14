@@ -1,7 +1,7 @@
 # Security, access and assignment
 
 Who can use Exhibitions Roadmap, what each person can change, and how to run it for dozens of people with as
-little admin work as possible.
+little admin work as possible. For a quick capability matrix by role, see [`docs/role-cheatsheet.md`](./role-cheatsheet.md).
 
 ## Three tiers
 
