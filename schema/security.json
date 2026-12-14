@@ -19,7 +19,7 @@
         "muse_presence": ["Read", "Create:Basic", "Write:Basic", "Delete:Basic", "Append:Basic", "AppendTo:Basic", "Assign:Basic", "Share:Basic"],
         "muse_personaltask": ["Read:Basic", "Create:Basic", "Write:Basic", "Delete:Basic", "Append:Basic", "AppendTo:Basic", "Assign:Basic", "Share:Basic"]
       },
-      "extra": ["prvReadUser"]
+      "extra": ["prvReadUser", "prvAppendToUser"]
     },
     "member": {
       "name": "EXHIBITIONS ROADMAP MEMBER",
@@ -32,13 +32,13 @@
         "muse_expense": ["Read", "Create", "Write", "Append", "AppendTo"],
         "muse_expenseline": ["Read", "Create", "Write", "Append"],
         "muse_milestone": ["Read", "Write"],
-        "muse_gatecriterion": ["Read", "Write"],
+        "muse_gatecriterion": ["Read", "Write", "AppendTo"],
         "muse_requirementcriterion": ["Read", "Write"],
         "muse_comment": ["Read", "Create", "Write", "Append"],
         "muse_presence": ["Read", "Create:Basic", "Write:Basic", "Delete:Basic"],
         "muse_personaltask": ["Read:Basic", "Create:Basic", "Write:Basic", "Delete:Basic", "Append:Basic", "AppendTo:Basic", "Assign:Basic", "Share:Basic"]
       },
-      "extra": ["prvReadUser"]
+      "extra": ["prvReadUser", "prvAppendToUser"]
     }
   }
 }

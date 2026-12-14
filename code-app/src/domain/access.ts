@@ -114,8 +114,12 @@ const ADMIN_PATCH_FIELDS: Record<string, string[]> = {
   gates: ["status", "decision", "decisionDate", "decisionBy"]
 };
 
-/** Collections a member may touch only on these fields: gate requirement rows (reference links only). */
-const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl"] };
+/** Collections a member may patch (and create, except gateCriteria/milestones): mirrors schema/security.json. */
+const MEMBER_WRITABLE_COLLECTIONS = new Set(["raidItems", "expenses", "expenseLines", "comments", "gateCriteria", "milestones", "personalTasks"]);
+const MEMBER_NO_CREATE_COLLECTIONS = new Set(["gateCriteria", "milestones"]);
+
+/** Collections a member may touch only on these fields: gate requirement rows (reference links and success criteria). */
+const MEMBER_LINK_ONLY: Record<string, string[]> = { gateCriteria: ["documentUrl", "description"] };
 
 /** May this person make this change? Customizer can do everything; Admin runs governance without touching
  *  setup or master schedule; Member works on assigned projects and never deletes shared tables. */
@@ -147,11 +151,11 @@ export function mayApply(role: Role, data: Portfolio, change: Pick<Changes, "pat
   // The member role has no Delete privilege on shared tables: removals are admin/customizer-only.
   if ((change.removes ?? []).length) return false;
   for (const p of change.patches) {
+    if (!MEMBER_WRITABLE_COLLECTIONS.has(p.collection)) return false;
     const fields = MEMBER_LINK_ONLY[p.collection];
     if (fields && !Object.keys(p.set).every((k) => fields.includes(k))) return false;
   }
-  if (change.creates.some((c) => MEMBER_LINK_ONLY[c.collection])) return false;
-  if ((change.removes ?? []).some((r) => MEMBER_LINK_ONLY[r.collection])) return false;
+  if (change.creates.some((c) => !MEMBER_WRITABLE_COLLECTIONS.has(c.collection) || MEMBER_NO_CREATE_COLLECTIONS.has(c.collection))) return false;
   const { projects, other } = projectsTouched(data, change);
   return !other && projects.size > 0 && [...projects].every((p) => canWorkOn(role, data, p, me));
 }

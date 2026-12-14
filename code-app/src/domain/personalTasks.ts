@@ -1,10 +1,8 @@
 /** Private per-user tasks in My hub (backed by User-owned `muse_personaltasks` in Dataverse).
  *  Pure domain rules: quick-capture parsing, sorting, and change builders. */
-import { addDays } from "./dates.ts";
+import { addDays, isISODay } from "./dates.ts";
 import type { Changes, Outcome } from "./stageGate.ts";
 import type { ISODay, PersonalTask } from "./types.ts";
-
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Parse power-user inline date tokens out of a quick-capture string.
  *  Recognises `due:today`, `due:tomorrow` / `due:tmr`, `due:nextweek`, and `due:YYYY-MM-DD`. */
@@ -16,7 +14,7 @@ export function parseQuickTask(raw: string, today: ISODay): { name: string; due?
     if (t === "today") { due = today; pinned = true; return ""; }
     if (t === "tomorrow" || t === "tmr") { due = addDays(today, 1); return ""; }
     if (t === "nextweek" || t === "next-week") { due = addDays(today, 7); return ""; }
-    if (ISO_DAY.test(t)) { due = t; return ""; }
+    if (isISODay(t)) { due = t; return ""; }
     return _m;
   }).replace(/\s+/g, " ").trim();
   return { name: cleaned, due, pinned };
@@ -53,6 +51,7 @@ export function addPersonalTask(
 ): Outcome {
   const name = input.name.trim();
   if (!name) return { ok: false, reason: "Enter a task title." };
+  if (input.due && !isISODay(input.due)) return { ok: false, reason: "Enter a valid due date." };
   const record: Record<string, unknown> & { id: string } = {
     id,
     name,
@@ -83,7 +82,10 @@ export function updatePersonalTask(
     if (!clean) return { ok: false, reason: "Enter a task title." };
     if (clean !== task.name) { set.name = clean; prev.name = task.name; }
   }
-  if ("due" in next && next.due !== task.due) { set.due = next.due; prev.due = task.due; }
+  if ("due" in next) {
+    if (next.due && !isISODay(next.due)) return { ok: false, reason: "Enter a valid due date." };
+    if (next.due !== task.due) { set.due = next.due; prev.due = task.due; }
+  }
   if ("pinned" in next && !!next.pinned !== !!task.pinned) { set.pinned = !!next.pinned; prev.pinned = !!task.pinned; }
   if ("projectId" in next && next.projectId !== task.projectId) { set.projectId = next.projectId; prev.projectId = task.projectId; }
   if ("notes" in next) {

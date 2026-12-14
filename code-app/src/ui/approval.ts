@@ -52,7 +52,7 @@ async function markSentToEo(ctx: Ctx, e: Expense, successToast: string): Promise
   const ok = await new Promise<boolean>((resolve) =>
     ctx.apply(`${e.name}: sent to EO`, out, "admin", { onDone: resolve }));
   if (ok) ctx.toast(successToast, "success");
-  else ctx.toast(`${e.name} wasn't marked Pending: it couldn't be saved. Try again once it saves.`, "error");
+  else ctx.toast(`${e.name}: the email was already sent, but the status couldn't be saved. Refresh before retrying so you don't send a duplicate email.`, "error");
   return ok;
 }
 
@@ -87,24 +87,28 @@ export interface EoApprovalExtras { approvedDate?: ISODay; budgetReference?: str
 export async function approveEo(ctx: Ctx, e: Expense, budget: Budget, extras: EoApprovalExtras): Promise<boolean> {
   if (!isPm(ctx)) { ctx.toast("Only the PM can record EO approvals.", "warning"); return false; }
   const name = extras.file?.name;
-  if (extras.file && name) {
-    const files = ctx.source.adapter.saveFile;
-    if (!files) { ctx.toast("This app can't keep files: the EO's approval can't be attached.", "error"); return false; }
-    const bytes = new Uint8Array(await extras.file.arrayBuffer());
-    try {
-      await files("expenses", e.id, APPROVAL_FILE_COLUMN, name, bytes);
-    } catch (err) {
-      ctx.toast(`${e.name}: the EO's approval wasn't attached. ${(err as Error).message}`, "error");
-      return false;
-    }
-  }
   const out = recordEoApproval(e, budget, {
     eo: eoUser(ctx.users, eoEmailOf(ctx)), recordedBy: ctx.user ?? "PM", now: new Date().toISOString(),
     approvedDate: extras.approvedDate, approvalFileName: name, budgetReference: extras.budgetReference, note: extras.note
   });
   if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
+  const id = ctx.resolveId?.(e.id) ?? e.id;
+  if (extras.file && name) {
+    const files = ctx.source.adapter.saveFile;
+    if (!files) { ctx.toast("This app can't keep files: the EO's approval can't be attached.", "error"); return false; }
+    const bytes = new Uint8Array(await extras.file.arrayBuffer());
+    try {
+      await files("expenses", id, APPROVAL_FILE_COLUMN, name, bytes);
+    } catch (err) {
+      ctx.toast(`${e.name}: the EO's approval wasn't attached. ${(err as Error).message}`, "error");
+      return false;
+    }
+  }
   const approved = { ...e, ...(out.patches[0].set as Partial<Expense>) };
-  ctx.apply(`${e.name}: approved by ${approved.decisionBy}`, out, "admin", { final: true, unchecked: !!name });
+  const ok = await new Promise<boolean>((resolve) =>
+    ctx.apply(`${e.name}: approved by ${approved.decisionBy}`, out, "admin", { final: true, unchecked: !!name, onDone: resolve })
+  );
+  if (!ok) return false;
   await notifyRequester(ctx, approved, { approved: true, budgetReference: extras.budgetReference, note: extras.note });
   return true;
 }
@@ -118,7 +122,7 @@ export async function attachEoApproval(ctx: Ctx, e: Expense, file: File): Promis
   if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    await files("expenses", e.id, APPROVAL_FILE_COLUMN, file.name, bytes);
+    await files("expenses", ctx.resolveId?.(e.id) ?? e.id, APPROVAL_FILE_COLUMN, file.name, bytes);
   } catch (err) {
     ctx.toast(`Couldn't attach ${file.name}: ${(err as Error).message}`, "error");
     return false;
@@ -133,7 +137,10 @@ export async function returnOf(ctx: Ctx, e: Expense, budget: Budget, note?: stri
   const out = returnRequest(e, budget, { by: ctx.user ?? "PM", at: new Date().toISOString(), note });
   if (!out.ok) { ctx.toast(out.reason, "warning"); return false; }
   const returned = { ...e, ...(out.patches[0].set as Partial<Expense>) };
-  ctx.apply(`${e.name}: returned`, out, "admin");
+  const ok = await new Promise<boolean>((resolve) =>
+    ctx.apply(`${e.name}: returned`, out, "admin", { onDone: resolve })
+  );
+  if (!ok) return false;
   await notifyRequester(ctx, returned, { approved: false, note });
   return true;
 }
@@ -149,7 +156,7 @@ export async function viewApproval(ctx: Ctx, e: Expense): Promise<void> {
   const name = e.approvalFileName ?? `EO approval - ${e.name}.pdf`;
   const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
   try {
-    const bytes = await ctx.source.adapter.readFile?.("expenses", e.id, APPROVAL_FILE_COLUMN);
+    const bytes = await ctx.source.adapter.readFile?.("expenses", ctx.resolveId?.(e.id) ?? e.id, APPROVAL_FILE_COLUMN);
     if (!bytes?.length) throw new Error("The EO's approval isn't saved on this request.");
     const lower = name.toLowerCase();
     const mime = lower.endsWith(".eml") ? "message/rfc822"

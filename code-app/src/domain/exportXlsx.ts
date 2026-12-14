@@ -331,7 +331,7 @@ export function projectFiscalXlsx(
       cell("Committed", S.HeaderNum),
       cell("Pending", S.HeaderNum),
       cell("Spent", S.HeaderNum),
-      cell("Left (Forecast - Committed)", S.HeaderNum)
+      cell("Left (Committed - Spent)", S.HeaderNum)
     ]
   ];
 
@@ -342,7 +342,7 @@ export function projectFiscalXlsx(
       moneyCell(y.committed),
       moneyCell(y.pending),
       moneyCell(y.spent, true),
-      moneyCell(y.left)
+      moneyCell(y.left, true)
     ]);
   }
   summaryRows.push([
@@ -351,7 +351,7 @@ export function projectFiscalXlsx(
     totalMoneyCell(plan.totals.committed),
     totalMoneyCell(plan.totals.pending),
     totalMoneyCell(plan.totals.spent, true),
-    totalMoneyCell(plan.totals.left)
+    totalMoneyCell(plan.totals.left, true)
   ]);
 
   if (approvedBudget > 0) {
@@ -381,7 +381,7 @@ export function projectFiscalXlsx(
       moneyCell(r.committed),
       moneyCell(r.pending),
       moneyCell(r.spent, true),
-      moneyCell(r.remaining)
+      moneyCell(r.remaining, true)
     ]);
   }
   if (plan.totals.contingency !== undefined) {
@@ -391,7 +391,7 @@ export function projectFiscalXlsx(
       cell(undefined, S.Money),
       cell(undefined, S.Money),
       cell(undefined, S.MoneyCents),
-      moneyCell(plan.totals.contingency)
+      cell(undefined, S.MoneyCents)
     ]);
   }
   summaryRows.push([
@@ -400,7 +400,7 @@ export function projectFiscalXlsx(
     totalMoneyCell(plan.totals.committed),
     totalMoneyCell(plan.totals.pending),
     totalMoneyCell(plan.totals.spent, true),
-    totalMoneyCell(plan.totals.left)
+    totalMoneyCell(plan.totals.left, true)
   ]);
 
   const summarySheet: XlsxSheet = {
@@ -429,7 +429,7 @@ export function projectFiscalXlsx(
         moneyCell(r.committed),
         moneyCell(r.pending),
         moneyCell(r.spent, true),
-        moneyCell(r.remaining)
+        moneyCell(r.remaining, true)
       ]);
     }
     if (y.contingency !== undefined) {
@@ -440,7 +440,7 @@ export function projectFiscalXlsx(
         moneyCell(0),
         moneyCell(0),
         moneyCell(0, true),
-        moneyCell(y.contingency)
+        moneyCell(0, true)
       ]);
     }
   }
@@ -468,6 +468,7 @@ export function projectFiscalXlsx(
     cell("Decision Date", S.Header)
   ]];
 
+  const roundCents = (n: number) => Math.round(n * 100) / 100;
   let reqAmtTotal = 0;
   let reqSpentTotal = 0;
   let reqRemTotal = 0;
@@ -476,11 +477,13 @@ export function projectFiscalXlsx(
   for (const e of view.expenses) {
     const st = stageOf(e);
     const amt = e.amount ?? 0;
-    const { spent } = spentOf(e, lines);
-    const rem = st === "approved" ? amt - spent : 0;
-    reqAmtTotal += amt;
-    reqSpentTotal += spent;
-    reqRemTotal += rem;
+    const { spent } = st === "approved" ? spentOf(e, lines) : { spent: 0 };
+    const rem = st === "approved" ? roundCents(amt - spent) : 0;
+    if (st !== "returned") {
+      reqAmtTotal = roundCents(reqAmtTotal + amt);
+      reqSpentTotal = roundCents(reqSpentTotal + spent);
+      reqRemTotal = roundCents(reqRemTotal + rem);
+    }
     reqRows.push([
       cell(requestRef(e) ?? "", S.Text),
       cell(e.name, S.Text),
@@ -514,7 +517,10 @@ export function projectFiscalXlsx(
   }
 
   const projLines = lines
-    .filter((l) => expById.has(l.expenseId))
+    .filter((l) => {
+      const parent = expById.get(l.expenseId);
+      return !!parent && stageOf(parent) === "approved";
+    })
     .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.name.localeCompare(b.name));
 
   if (projLines.length > 0) {
@@ -538,7 +544,7 @@ export function projectFiscalXlsx(
     for (const l of projLines) {
       const parent = expById.get(l.expenseId);
       const amt = l.amount ?? 0;
-      lineTotal += amt;
+      lineTotal = roundCents(lineTotal + amt);
       reqRows.push([
         cell(l.date ?? "", S.Text),
         cell(fiscalLabel(lineYear(l, today)), S.Text),

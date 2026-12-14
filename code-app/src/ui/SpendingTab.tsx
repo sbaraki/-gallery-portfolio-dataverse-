@@ -33,6 +33,7 @@ import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
 import { inspectorOfRoute } from "./route.ts";
 import { ConfirmDialog } from "./setupForms.tsx";
+import { useInPlaceDraft } from "./InlineEdit.tsx";
 
 /** A logged expense being recorded (line undefined) or corrected (line set). */
 export type LineEdit = { expense: Expense; line?: ExpenseLine };
@@ -127,8 +128,13 @@ export function SpendingTab({
   );
   const [allocErr, setAllocErr] = useState<string>();
   const [draftDirty, setDraftDirty] = useState(false);
+  useInPlaceDraft(draftDirty);
+  const parseMoneyInput = (raw: string) => raw.replace(/[$,\s]/g, "");
 
+  const dirtyRef = useRef(false);
+  dirtyRef.current = draftDirty;
   useEffect(() => {
+    if (dirtyRef.current) return;
     setDraftByYear(buildDrafts(initialAllocs, singleFy));
     setAllocErr(undefined);
     setDraftDirty(false);
@@ -142,10 +148,10 @@ export function SpendingTab({
       const fy = Number(yk);
       const lines: Record<number, number> = {};
       for (const [ck, raw] of Object.entries(yd.lines)) {
-        const t = raw.trim();
+        const t = parseMoneyInput(raw);
         if (t !== "" && Number.isFinite(Number(t))) lines[Number(ck)] = Number(t);
       }
-      const cRaw = yd.contingency.trim();
+      const cRaw = parseMoneyInput(yd.contingency);
       const contingency = cRaw !== "" && Number.isFinite(Number(cRaw)) ? Number(cRaw) : undefined;
       if (contingency !== undefined || Object.keys(lines).length > 0) {
         byYear[fy] = { ...(contingency !== undefined ? { contingency } : {}), lines };
@@ -161,11 +167,11 @@ export function SpendingTab({
       const fy = Number(yk);
       const lines: Record<number, number> = {};
       for (const [ck, raw] of Object.entries(yd.lines)) {
-        const t = raw.trim();
+        const t = parseMoneyInput(raw);
         if (!t) continue;
         lines[Number(ck)] = Number(t);
       }
-      const cRaw = yd.contingency.trim();
+      const cRaw = parseMoneyInput(yd.contingency);
       const contingency = cRaw ? Number(cRaw) : undefined;
       if (contingency !== undefined || Object.keys(lines).length > 0) {
         byYear[fy] = { ...(contingency !== undefined ? { contingency } : {}), lines };
@@ -344,10 +350,10 @@ export function SpendingTab({
             </span>
           </button>
           <div className="gp-cat-budget-acts">
-            {canEditForecast && catOpen && !editingForecast && (
+            {canEditForecast && catOpen && !editingForecast && !draftDirty && (
               <Button size="small" appearance="subtle" icon={<Edit16Regular />} onClick={() => setEditingForecast(true)}>Edit forecast</Button>
             )}
-            {canEditForecast && editingForecast && (draftDirty ? (
+            {isAdmin && (draftDirty || (canEditForecast && editingForecast)) && (draftDirty ? (
               <>
                 <Button size="small" appearance="subtle" onClick={revertAllocs}>Discard</Button>
                 <Button size="small" appearance="primary" onClick={() => commitAllocs()}>Save forecast</Button>
@@ -916,9 +922,9 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
           body="The request, its EO approval and its logged expenses go too. Can't be undone."
           onCancel={() => setConfirm(false)}
           onConfirm={() => {
-            setConfirm(false); ctx.closeInspector();
+            setConfirm(false);
             const out = removeExpense(e, ctx.data.expenseLines, ctx.data.comments);
-            if (out.ok) ctx.apply(`${e.name} deleted`, out, "admin");
+            if (out.ok) ctx.apply(`${e.name} deleted`, out, "admin", { onDone: (ok) => { if (ok) ctx.closeInspector(); } });
           }} />
       )}
       {reopening && (

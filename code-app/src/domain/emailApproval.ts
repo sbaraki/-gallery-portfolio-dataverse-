@@ -29,13 +29,16 @@ export const SETTING = {
 
 export const settingOf = (settings: Setting[], key: string) => settings.find((s) => s.name === key)?.value?.trim() || undefined;
 
+const normId = (id?: string) => id?.trim().replace(/^\{|\}$/g, "").toLowerCase();
+
 /** Only the designated PM (and always a Customizer or Admin) sees the PM triage queue and can send EO emails or record EO
  *  decisions. Members never see it; if another Admin is ever added, spending.pmEmail keeps EO triage to the one PM. */
 export function isSpendingPm(role: Role, settings: Setting[], me: Me, users: User[]): boolean {
   if (role !== "customizer" && role !== "admin") return false;
   const pmEmail = settingOf(settings, SETTING.pmEmail);
   if (!pmEmail || !users.length) return true;
-  const mine = (me.id ? users.find((u) => u.id === me.id) : undefined)
+  const myId = normId(me.id);
+  const mine = (myId ? users.find((u) => normId(u.id) === myId) : undefined)
     ?? (me.name ? users.find((u) => u.name.trim().toLowerCase() === me.name!.trim().toLowerCase()) : undefined);
   return !!mine?.email && mine.email.trim().toLowerCase() === pmEmail.toLowerCase();
 }
@@ -202,8 +205,10 @@ export interface EoDecision {
 
 /** The day a moment falls on in Edmonton, "YYYY-MM-DD". */
 export function edmontonDay(iso: string): ISODay {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  const trimmed = iso.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return trimmed.slice(0, 10);
   return d.toLocaleDateString("en-CA", { timeZone: "America/Edmonton", year: "numeric", month: "2-digit", day: "2-digit" });
 }
 

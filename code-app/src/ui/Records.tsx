@@ -55,7 +55,8 @@ export function RecordInspectorBody({
   guardNav(go: () => void): void;
 }) {
   const { data, today } = ctx;
-  const canEdit = sub.type === "phase" || sub.type === "gallery" ? ctx.can("customizer") : ctx.can("admin");
+  const gatedPhase = sub.type === "phase" && !!findPlan(programmes, (pl) => pl.phase.id === sub.id)?.plan.gate;
+  const canEdit = (sub.type === "phase" && !gatedPhase) || sub.type === "gallery" ? ctx.can("customizer") : ctx.can("admin");
   const [deciding, setDeciding] = useState<{ plan: PhasePlan; programme: Programme }>();
   const [reqDeciding, setReqDeciding] = useState<{ expense: Expense; kind: "draft" | "approve" | "return" }>();
   const [expEdit, setExpEdit] = useState<Expense>();
@@ -127,7 +128,7 @@ export function RecordInspectorBody({
     );
   }
 
-  if (deciding && sub.type === "gate") {
+  if (deciding && (sub.type === "gate" || sub.type === "phase")) {
     return (
       <DecisionDialog plan={deciding.plan} programme={deciding.programme} today={today} defaultBy={deciding.plan.gate?.forum ?? ctx.user ?? "Exhibitions committee"}
         suggestions={deciderSuggestions}
@@ -144,7 +145,7 @@ export function RecordInspectorBody({
 
   return (
     <Details ctx={ctx} data={data} ix={ix} programmes={programmes} selection={sub} today={today} canEdit={canEdit}
-      onSelect={(s) => guardNav(() => onSelect(s))} apply={(l, c) => ctx.apply(l, c, sub.type === "phase" || sub.type === "gallery" ? "customizer" : "admin")} refuse={(r) => ctx.toast(r, "warning")}
+      onSelect={(s) => guardNav(() => onSelect(s))} apply={(l, c) => ctx.apply(l, c, (sub.type === "phase" && !gatedPhase) || sub.type === "gallery" ? "customizer" : "admin")} refuse={(r) => ctx.toast(r, "warning")}
       onDecide={(plan, programme) => setDeciding({ plan, programme })}
       onOpenProject={(id) => guardNav(() => onOpenProject(id))} />
   );

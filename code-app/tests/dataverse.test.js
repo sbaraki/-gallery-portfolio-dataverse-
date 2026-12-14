@@ -240,7 +240,7 @@ test("a link that isn't a record id is refused before it reaches Dataverse (the 
   assert.throws(() => toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: "x) or (y" }), /isn't a record id/);
   assert.throws(() => toDataverse("raidItems", { name: { bad: 1 } }), /name field isn't a plain value/);
   assert.deepEqual(toDataverse("raidItems", { name: "R", projectId: "p1", criterionId: null }),
-    { muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)", "muse_CriterionId@odata.bind": null });
+    { muse_name: "R", "muse_ProjectId@odata.bind": "/muse_projects(p1)" });
   const calls = [];
   const a = createDataverseAdapter({ async createRecordAsync(t, body) { calls.push(body); return { success: true, data: { muse_raiditemid: "R-1" } }; } });
   await assert.rejects(a.create("raidItems", { name: "R", projectId: "p1", criterionId: click }), /Creating the raid item failed: .*criterionId/);

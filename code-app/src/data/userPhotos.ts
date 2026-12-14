@@ -8,16 +8,19 @@ import type { User } from "../domain/types.ts";
 export type PhotoFetcher = (idOrEmail: string) => Promise<string | undefined>;
 
 let fetcher: PhotoFetcher | undefined;
+let generation = 0;
 const resolved = new Map<string, string | null>();
 const inflight = new Map<string, Promise<string | undefined>>();
 
 export function setPhotoFetcher(fn: PhotoFetcher | undefined): void {
   fetcher = fn;
+  generation++;
   resolved.clear();
   inflight.clear();
 }
 
 export function clearPhotoCache(): void {
+  generation++;
   resolved.clear();
   inflight.clear();
 }
@@ -28,16 +31,22 @@ export function getUserPhoto(key: string): Promise<string | undefined> {
   if (resolved.has(norm)) return Promise.resolve(resolved.get(norm) ?? undefined);
   const active = inflight.get(norm);
   if (active) return active;
+  const gen = generation;
   const p = fetcher(key.trim())
     .then((url) => {
       const clean = url?.trim() || undefined;
-      resolved.set(norm, clean ?? null);
-      inflight.delete(norm);
+      if (gen === generation) {
+        resolved.set(norm, clean ?? null);
+        inflight.delete(norm);
+      }
       return clean;
     })
-    .catch(() => {
-      resolved.set(norm, null);
-      inflight.delete(norm);
+    .catch((err) => {
+      if (gen === generation) {
+        const msg = err instanceof Error ? err.message : String(err ?? "");
+        if (!/\b(429|5\d\d)\b|timeout|network/i.test(msg)) resolved.set(norm, null);
+        inflight.delete(norm);
+      }
       return undefined;
     });
   inflight.set(norm, p);
@@ -56,6 +65,7 @@ export function useUserPhoto(key?: string): string | undefined {
       setUrl(resolved.get(norm) ?? undefined);
       return;
     }
+    setUrl(undefined);
     let live = true;
     void getUserPhoto(key!).then((res) => {
       if (live) setUrl(res);

@@ -66,20 +66,27 @@ const REFRESH_EVERY_MS = 5 * 60_000;
 
 type Rows = Record<string, Array<Record<string, unknown>>>;
 
-function applyLocal(data: Portfolio, patches: Patch[], creates: { collection: Collection; record: Record<string, unknown> }[], removes: { collection: Collection; id: string }[] = []): Portfolio {
+function applyLocal(
+  data: Portfolio,
+  patches: Patch[],
+  creates: { collection: Collection; record: Record<string, unknown> }[],
+  removes: { collection: Collection; id: string }[] = [],
+  real: (id: string) => string = (id) => id
+): Portfolio {
   const next = { ...data } as unknown as Rows;
   const touched = new Set<string>();
   const copy = (c: string) => { if (!touched.has(c)) { next[c] = [...next[c]]; touched.add(c); } return next[c]; };
   for (const p of patches) {
     const rows = copy(p.collection);
-    const i = rows.findIndex((r) => r.id === p.id);
+    const pid = real(p.id);
+    const i = rows.findIndex((r) => r.id === pid);
     if (i < 0) continue;
     const row = { ...rows[i] };
     for (const [k, v] of Object.entries(p.set)) if (v === undefined) delete row[k]; else row[k] = v;
     rows[i] = row;
   }
-  for (const c of creates) copy(c.collection).push(c.record);
-  for (const r of removes) { const rows = copy(r.collection); const i = rows.findIndex((x) => x.id === r.id); if (i >= 0) rows.splice(i, 1); }
+  for (const c of creates) copy(c.collection).push({ ...c.record });
+  for (const r of removes) { const rows = copy(r.collection); const rid = real(r.id); const i = rows.findIndex((x) => x.id === rid); if (i >= 0) rows.splice(i, 1); }
   return next as unknown as Portfolio;
 }
 
@@ -96,11 +103,19 @@ export function staleRows(known: Versions, current: Versions, rows: Ref[]): (Ref
 }
 
 /** After a refresh, keep only undo steps whose rows nobody else has touched: undoing the rest would revert a colleague. */
-export function pruneUndo<T extends { patches: { collection: Collection; id: string }[] }>(stack: T[], before: Versions, after: Versions, real: (id: string) => string): T[] {
-  return stack.filter((a) => a.patches.every((p) => {
-    const id = real(p.id);
-    return before[p.collection]?.[id] === after[p.collection]?.[id];
-  }));
+export function pruneUndo<T extends { patches: { collection: Collection; id: string }[]; creates?: { collection: Collection; record: Record<string, unknown> }[] }>(
+  stack: T[], before: Versions, after: Versions, real: (id: string) => string
+): T[] {
+  return stack.filter((a) =>
+    a.patches.every((p) => {
+      const id = real(p.id);
+      return before[p.collection]?.[id] === after[p.collection]?.[id];
+    }) &&
+    (a.creates ?? []).every((c) => {
+      const id = real(String(c.record.id));
+      return before[c.collection]?.[id] === after[c.collection]?.[id];
+    })
+  );
 }
 
 export class ConflictError extends Error {
@@ -261,13 +276,15 @@ export function useStore(adapter: DataAdapter) {
         onDone(true);
       } catch (e) {
         // Compensate what got applied — newest first — before the local rollback, so the server matches.
+        let compFailed = false;
         try {
           for (const c of created.reverse()) await adapter.remove(c.collection, c.id);
           for (const u of updated.reverse()) await adapter.update(u.collection, u.id, forWrite(u.prev));
-        } catch { /* best effort: the error below still tells the user the save failed */ }
+          if (updated.length) await restamp(updated, []);
+        } catch { compFailed = true; }
         setSave({ kind: "error", message: (e as Error).message, conflict: e instanceof ConflictError });
         onDone(false);
-        if (e instanceof ConflictError) void load(true);
+        if (e instanceof ConflictError || compFailed) await load(true);
       } finally {
         pending.current--;
       }
@@ -279,11 +296,14 @@ export function useStore(adapter: DataAdapter) {
   const apply = useCallback((label: string, change: Changes, opts?: { final?: boolean; unchecked?: boolean; onDone?(ok: boolean): void }) => {
     const d = dataRef.current;
     if (!d) { opts?.onDone?.(false); return false; }
-    const creates = change.creates.map((c) => ({ collection: c.collection as Collection, record: c.record }));
+    const creates = change.creates.map((c) => ({
+      collection: c.collection as Collection,
+      record: remapForeignKeys(c.collection, { ...c.record }, aliases.current)
+    }));
     const removes: Removal[] = (change.removes ?? []).map((r) => ({ collection: r.collection, id: real(r.id) }));
     const removedRows = removes.map((r) => ({ r, row: rowOf(d, r) })).filter((x) => x.row);
     changes.current++;
-    put(applyLocal(d, change.patches, creates, removes));
+    put(applyLocal(d, change.patches, creates, removes, real));
     const entry: Applied = { label, patches: change.patches, creates };
     write(label, change.patches, creates, removes, (ok) => {
       opts?.onDone?.(ok);
@@ -296,9 +316,9 @@ export function useStore(adapter: DataAdapter) {
       } else {
         const cur = dataRef.current;
         if (cur) put((() => {
-          const back = applyLocal(cur, change.patches.map(invert), [], createdOf(entry));
+          const back = applyLocal(cur, change.patches.map(invert), [], createdOf(entry), real);
           // Put back what the failed change removed (removes run first, so none or some reached the server; reload to be sure).
-          return applyLocal(back, [], removedRows.map((x) => ({ collection: x.r.collection, record: x.row! })));
+          return applyLocal(back, [], removedRows.map((x) => ({ collection: x.r.collection, record: x.row! })), [], real);
         })());
         if (removes.length) void load(true);
       }
@@ -306,18 +326,26 @@ export function useStore(adapter: DataAdapter) {
     return true;
   }, [write, real, load, put]);
 
+  const undoRef = useRef<Applied[]>(undoStack);
+  undoRef.current = undoStack;
   const undo = useCallback(() => {
-    const last = undoStack[undoStack.length - 1];
+    const stack = undoRef.current;
+    const last = stack[stack.length - 1];
     const d = dataRef.current;
     if (!last || !d) return;
-    setUndoStack((s) => s.slice(0, -1));
+    undoRef.current = stack.slice(0, -1);
+    setUndoStack(undoRef.current);
     const inverse = [...last.patches].reverse().map(invert);
     changes.current++;
-    put(applyLocal(d, inverse, [], createdOf(last)));
+    put(applyLocal(d, inverse, [], createdOf(last), real));
     write(`Undid: ${last.label}`, inverse, [], createdOf(last), (ok) => {
-      if (!ok) { if (dataRef.current) put(applyLocal(dataRef.current, last.patches, last.creates)); setUndoStack((s) => [...s, last]); }
+      if (!ok) {
+        if (dataRef.current) put(applyLocal(dataRef.current, last.patches, last.creates, [], real));
+        setUndoStack((s) => [...s, last]);
+        if (last.creates.length) void load(true);
+      }
     });
-  }, [undoStack, write, put]);
+  }, [write, real, load, put]);
 
   return { data, loadError, load, refresh, refreshing, lastLoadedAt, diagnostics, save, dismissError, apply, undo, resolveId: real, canUndo: undoStack.length > 0, undoLabel: undoStack[undoStack.length - 1]?.label };
 }
@@ -336,8 +364,11 @@ const CHILD_KEYS = Object.fromEntries(Object.entries(WRITE_MAP).map(([parent, m]
     Object.entries(cm.lookups ?? {}).filter(([, t]) => t[1] === m.table).map(([f]) => [child, f] as const))
 ])) as unknown as Record<Collection, readonly (readonly [Collection, string])[]>;
 
-/** FK fields per collection (WRITE_MAP's lookups), rewritten from temporary to real ids before a create. */
-const FK_FIELDS = Object.fromEntries(Object.entries(WRITE_MAP).map(([c, m]) => [c, Object.keys(m.lookups ?? {})])) as Record<string, string[]>;
+/** FK fields per collection (WRITE_MAP's lookups plus polymorphic comments.targetId), rewritten from temporary to real ids before a create. */
+const FK_FIELDS: Record<string, string[]> = {
+  ...Object.fromEntries(Object.entries(WRITE_MAP).map(([c, m]) => [c, Object.keys(m.lookups ?? {})])),
+  comments: [...Object.keys(WRITE_MAP.comments.lookups ?? {}), "targetId"]
+};
 
 /** Point a record's FK fields at real ids where a temporary parent id has been swapped. Mutates and returns it. */
 export function remapForeignKeys(collection: string, record: Record<string, unknown>, aliases: Map<string, string>): Record<string, unknown> {
@@ -353,6 +384,9 @@ function swapId(d: Portfolio, c: Collection, from: string, to: string): Portfoli
   // A child created in the same change still points at the temporary id: follow the swap.
   for (const [child, field] of CHILD_KEYS[c] ?? []) {
     next[child] = next[child].map((r) => (r[field] === from ? { ...r, [field]: to } : r));
+  }
+  if (next.comments) {
+    next.comments = next.comments.map((r) => (r.targetId === from ? { ...r, targetId: to } : r));
   }
   return next as unknown as Portfolio;
 }

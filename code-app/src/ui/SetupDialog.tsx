@@ -377,7 +377,7 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
                             <tr className="gp-sheet-row is-row-editing"
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") { e.preventDefault(); commit(); }
-                                if (e.key === "Escape") { e.preventDefault(); setEdit(undefined); setErr(undefined); }
+                                if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setEdit(undefined); setErr(undefined); }
                               }}>
                               <td className="gp-col-setup-name">
                                 <Input autoFocus size="small" className="gp-sheet-cellinput" aria-label="Gallery name" placeholder="Gallery name"
@@ -433,7 +433,7 @@ function SitesGalleriesSheet({ ctx, admin, onNewSite, onEditSite, onDeleteSite, 
                         <tr className="gp-sheet-row is-row-editing"
                           onKeyDown={(e) => {
                             if (e.key === "Enter") { e.preventDefault(); commit(); }
-                            if (e.key === "Escape") { e.preventDefault(); setEdit(undefined); setErr(undefined); }
+                            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setEdit(undefined); setErr(undefined); }
                           }}>
                           <td className="gp-col-setup-name">
                             <Input autoFocus size="small" className="gp-sheet-cellinput" aria-label="Gallery name" placeholder="New gallery name"
@@ -520,7 +520,7 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
       <tr className="gp-sheet-row is-row-editing"
         onKeyDown={(e) => {
           if (e.key === "Enter") { e.preventDefault(); commit(); }
-          if (e.key === "Escape") { e.preventDefault(); setEdit(undefined); setErr(undefined); }
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setEdit(undefined); setErr(undefined); }
         }}>
         <td className="gp-col-kd-name">
           <Input autoFocus={focusCol === "name"} size="small" className="gp-sheet-cellinput" aria-label="Name" placeholder="Key date name"

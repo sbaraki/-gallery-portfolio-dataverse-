@@ -19,7 +19,7 @@
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, CommentTarget, ExpenseStatus, Priority, RaidStatus, RaidType, RecordStatus } from "./choices.ts";
 import { gateName, sortCriteria, type Changes, type Outcome, type Patch, type Removal } from "./stageGate.ts";
 import type { Comment, Expense, ExpenseLine, Gate, ISODay, Phase, Portfolio, Project, RaidItem } from "./types.ts";
-import { fiscalLabel, fiscalYearOf, isFiscalYear } from "./dates.ts";
+import { fiscalLabel, fiscalYearOf, isFiscalYear, isISODay } from "./dates.ts";
 
 /* ------------------------------------------------------------------ RAID */
 
@@ -64,6 +64,7 @@ export function checkRaid(input: RaidInput): string | undefined {
   if (input.name.length > 200) return "Keep the title under 200 characters.";
   if (input.status === RaidStatus.Closed && !input.details?.trim()) return "Add how it was resolved.";
   if (!input.assignee?.trim()) return "Add an owner.";
+  if (input.due && !isISODay(input.due)) return "Enter a valid due date.";
   return undefined;
 }
 
@@ -148,18 +149,18 @@ export type Health = "done" | "ok" | "risk" | "off" | "none";
 export const HEALTH_LABEL: Record<Health, string> = { done: "Done", ok: "On track", risk: "At risk", off: "Off track", none: "Not assessed" };
 
 export function budgetOf(budget: number | undefined, expenses: Expense[], complete = false, lines?: ExpenseLine[]): Budget {
-  const sum = (pred: (e: Expense) => boolean) => expenses.filter(pred).reduce((s, e) => s + (e.amount ?? 0), 0);
+  const sum = (pred: (e: Expense) => boolean) => roundCents(expenses.filter(pred).reduce((s, e) => s + (e.amount ?? 0), 0));
   const committed = sum((e) => e.status === ExpenseStatus.Approved);
   const inApproval = sum(isAwaiting);
   const b = budget ?? 0;
-  const potential = committed + inApproval;
+  const potential = roundCents(committed + inApproval);
   const pct = (v: number) => (b > 0 ? Math.min(100, (v / b) * 100) : 0);
   const pctCommitted = pct(committed);
   const health: Health = complete ? "done" : b <= 0 ? "none" : committed > b ? "off" : committed >= 0.9 * b || potential > b ? "risk" : "ok";
   const spent = spentWithin(expenses, lines);
   return {
-    budget: b, committed, inApproval, remaining: b - committed, potential,
-    spent, unspentCommitted: committed - spent, pctCommitted,
+    budget: b, committed, inApproval, remaining: roundCents(b - committed), potential,
+    spent, unspentCommitted: roundCents(committed - spent), pctCommitted,
     pctInApproval: Math.min(100 - pctCommitted, pct(inApproval)), pctSpent: pct(spent), health
   };
 }
@@ -744,11 +745,16 @@ export interface ExpenseInput {
 /* ------------------------------------------------- fiscal year on costs */
 
 /** The fiscal year a request counts in: as recorded, else from its date (older requests had a needed-by date), else the day it was raised. */
-export const requestYear = (e: Expense, today: ISODay): number =>
-  isFiscalYear(e.fiscalYear) ? e.fiscalYear : fiscalYearOf(e.date ?? e.submittedOn ?? today);
+export const requestYear = (e: Expense, today: ISODay): number => {
+  if (isFiscalYear(e.fiscalYear)) return e.fiscalYear;
+  const day = isISODay(e.date) ? e.date : isISODay(e.submittedOn) ? e.submittedOn : today;
+  return fiscalYearOf(day);
+};
 /** The fiscal year an expense counts in: as recorded, else from the date it was incurred. */
-export const lineYear = (l: ExpenseLine, today: ISODay): number =>
-  isFiscalYear(l.fiscalYear) ? l.fiscalYear : fiscalYearOf(l.date ?? today);
+export const lineYear = (l: ExpenseLine, today: ISODay): number => {
+  if (isFiscalYear(l.fiscalYear)) return l.fiscalYear;
+  return fiscalYearOf(isISODay(l.date) ? l.date : today);
+};
 /** The years a cost form offers: two back, this one, two ahead, and the one already chosen. Latest first. */
 export function fiscalYearChoices(today: ISODay, chosen?: number): number[] {
   const now = fiscalYearOf(today);
@@ -869,7 +875,7 @@ export function saveLine(e: Expense, input: ExpenseLineInput, newId: () => strin
   if (!canLogExpenses(e)) return { ok: false, reason: "Approve the request first." };
   if (!input.name.trim()) return { ok: false, reason: "Describe the expense." };
   if (!input.assignee?.trim()) return { ok: false, reason: "Add who recorded it." };
-  if (!input.date) return { ok: false, reason: "Enter the date the expense was incurred." };
+  if (!input.date || !isISODay(input.date)) return { ok: false, reason: "Enter a valid date the expense was incurred." };
   if (!Number.isFinite(input.amount) || !(input.amount > 0)) return { ok: false, reason: "Enter an amount above zero." };
   if (Math.abs(input.amount * 100 - Math.round(input.amount * 100)) > 1e-6) return { ok: false, reason: "Enter dollars and cents (up to 2 decimal places)." };
   const amount = roundCents(input.amount);

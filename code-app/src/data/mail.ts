@@ -3,6 +3,9 @@
  *  touches the app — it lands in the PM's mailbox (docs/app-strategy.md, "Spending approval"). Loaded only when mail
  *  is used, so the connector client stays out of the first load. */
 import { Office365OutlookService } from "../generated/services/Office365OutlookService";
+import { withTimeout } from "../dataverse.ts";
+
+const MAIL_TIMEOUT_MS = 30_000;
 
 export interface OutgoingMail {
   /** A shared mailbox to send from (Send As). Left out: the signed-in user's own mailbox. */
@@ -30,9 +33,10 @@ const why = (r: { error?: unknown }) => {
 };
 
 let labels: Promise<{ id: string; name: string }[]> | undefined;
-/** The tenant's sensitivity labels, flattened (sub-labels included). Asked once a session. */
+/** The tenant's sensitivity labels, flattened (sub-labels included). Cached once fetched; transient failures retry. */
 function sensitivityLabels(): Promise<{ id: string; name: string }[]> {
-  return (labels ??= Office365OutlookService.GetSensitivityLabels().then((r) => {
+  return (labels ??= withTimeout(Office365OutlookService.GetSensitivityLabels(), MAIL_TIMEOUT_MS, "Loading sensitivity labels").then((r) => {
+    if (!r.success) { labels = undefined; return []; }
     const out: { id: string; name: string }[] = [];
     const walk = (list?: { Id?: string; DisplayName?: string; SubLabels?: unknown[] }[]) => {
       for (const l of list ?? []) {
@@ -40,9 +44,9 @@ function sensitivityLabels(): Promise<{ id: string; name: string }[]> {
         walk(l.SubLabels as typeof list);
       }
     };
-    walk(r.success ? r.data?.value : []);
+    walk(r.data?.value);
     return out;
-  }).catch(() => []));
+  }).catch(() => { labels = undefined; return []; }));
 }
 
 /** The label whose name matches, ignoring case and punctuation ("Protected A", "PROTECTED A", "Protected - A"). */
@@ -62,8 +66,12 @@ export async function sendMail(m: OutgoingMail): Promise<void> {
     ...(m.attachment ? { Attachments: [{ Name: m.attachment.name, ContentBytes: toBase64(m.attachment.bytes) }] } : {}),
     ...(sensitivity ? { Sensitivity: sensitivity } : {})
   };
-  const r = m.from
-    ? await Office365OutlookService.SharedMailboxSendEmailV2({ MailboxAddress: m.from, ...message })
-    : await Office365OutlookService.SendEmailV2(message);
+  const r = await withTimeout(
+    m.from
+      ? Office365OutlookService.SharedMailboxSendEmailV2({ MailboxAddress: m.from, ...message })
+      : Office365OutlookService.SendEmailV2(message),
+    MAIL_TIMEOUT_MS,
+    "Sending email"
+  );
   if (!r.success) throw new Error(`The email wasn't sent${m.from ? ` from ${m.from}` : ""}: ` + why(r));
 }

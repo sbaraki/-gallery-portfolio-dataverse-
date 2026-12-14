@@ -26,7 +26,7 @@ import {
 import {
   canLogExpenses, isAwaiting, isOverdueRaid, isRaidAlert, nextReference, projectView, spentOf, stageOf
 } from "../domain/project.ts";
-import { markRequirement, statusOf } from "../domain/requirements.ts";
+import { markRequirement, requirementActions, statusOf } from "../domain/requirements.ts";
 import { indexPortfolio, planProject } from "../domain/stageGate.ts";
 import type { Expense, ISODay, PersonalTask, Project, RaidItem } from "../domain/types.ts";
 import { isPm } from "./approval.ts";
@@ -203,8 +203,8 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
   const activeTaskId = sheet?.kind === "task" ? sheet.id : undefined;
   const who = me || ctx.user?.trim() || "Team member";
 
-  const toggleRequirement = (reqId: string, projectId: string) => {
-    if (!ctx.can("member", projectId)) return;
+  const toggleRequirement = (reqId: string) => {
+    if (!isAdmin) return;
     const req = criterionById.get(reqId);
     const gate = req ? gateById.get(req.gateId) : undefined;
     if (!req || !gate) return;
@@ -212,7 +212,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     const done = st === CriterionStatus.Met || st === CriterionStatus.Waived;
     const out = markRequirement(gate, req, !done, { by: who, today });
     if (!out.ok) { ctx.toast(out.reason, "warning"); return; }
-    ctx.apply(`${req.name} ${done ? "reopened" : "completed"}`, out, "member");
+    ctx.apply(`${req.name} ${done ? "reopened" : "completed"}`, out, "admin");
   };
 
   const openProject = useCallback((projectId: string) => {
@@ -242,8 +242,9 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
     const dueLabel = a.overdue && a.due ? `${fmtDay(a.due, true)} · late` : due;
     const reqId = a.kind === "requirement" && a.key.startsWith("req:") ? a.key.slice(4) : undefined;
     const req = reqId ? criterionById.get(reqId) : undefined;
+    const reqGate = req ? gateById.get(req.gateId) : undefined;
     const reqDone = req ? (statusOf(req) === CriterionStatus.Met || statusOf(req) === CriterionStatus.Waived) : false;
-    const canToggleReq = !!(req && ctx.can("member", a.projectId));
+    const canToggleReq = !!(req && reqGate && isAdmin && requirementActions(reqGate, req, { admin: true, member: false }).mark);
 
     return (
       <li key={a.key} className={"gp-mywork-item" + (a.overdue ? " is-overdue" : "") + (isSelected ? " is-selected" : "")}>
@@ -252,7 +253,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             <Checkbox
               checked={reqDone}
               aria-label={`Mark ${a.name} ${reqDone ? "incomplete" : "complete"}`}
-              onChange={() => toggleRequirement(reqId, a.projectId)}
+              onChange={() => toggleRequirement(reqId)}
             />
           </div>
         )}

@@ -165,9 +165,12 @@ function DragChip({ store }: { store: DragStore }) {
 function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean>, glide: { snapshot(): void; run(): void }) {
   const [store] = useState(() => new DragStore());
   const setDrag = (d: DragState | undefined) => store.set(d);
+  const cleanupRef = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => { cleanupRef.current?.(); }, []);
   const begin = useCallback((e: React.PointerEvent, spec: DragSpec) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    cleanupRef.current?.();
     const x0 = e.clientX;
     let moved = false, days = 0;
     const move = (ev: PointerEvent) => {
@@ -181,8 +184,10 @@ function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean
       });
     };
     const end = (commit: boolean) => {
+      cleanupRef.current = undefined;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", key, true);
       document.body.classList.remove("gp-dragging");
       // Where the drag left things, so the cascade glides on from there (and Escape glides the bar home).
@@ -195,9 +200,20 @@ function useDrag(pxPerDay: number, suppressClick: React.MutableRefObject<boolean
       if (commit && days !== 0) spec.commit(days);
     };
     const up = () => end(true);
+    const cancel = () => end(false);
     const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); end(false); } };
+    cleanupRef.current = () => {
+      cleanupRef.current = undefined;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      document.body.classList.remove("gp-dragging");
+      setDrag(undefined);
+    };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", key, true);
     document.body.classList.add("gp-dragging");
   }, [pxPerDay, suppressClick, store, glide]);

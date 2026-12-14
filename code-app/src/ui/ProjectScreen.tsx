@@ -184,7 +184,13 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
               {curGateState ? `Gate: ${GATE_STATE_LABEL[curGateState]}` : "All gates passed"}
               {b.budget > 0 && ` · ${b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}`}
             </span>
-            <a href="#gp-pm-summary" className="gp-link-btn">Summary ↓</a>
+            <button
+              type="button"
+              className="gp-link-btn"
+              onClick={() => document.getElementById("gp-pm-summary")?.scrollIntoView({ behavior: scrollBehavior() })}
+            >
+              Summary ↓
+            </button>
           </div>
           <div className="gp-pm-tabs">
             <ProjectTabRail tab={activeTab} counts={counts} onSelect={onTabChange} />

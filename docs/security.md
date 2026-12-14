@@ -18,8 +18,8 @@ little admin work as possible. For a quick capability matrix by role, see [`docs
 | Private tasks (`muse_personaltask`) | Own rows only (Basic) | Own rows only (Basic) | Own rows only (Basic) |
 
 Dataverse security roles enforce the table-level rules. They are defined in [`schema/security.json`](../schema/security.json)
-and shipped in the `dataverse-pmo` solution as **EXHIBITIONS ROADMAP ADMIN** (104 privileges — read-only on setup tables,
-no Create/Delete on master schedule tables) and **EXHIBITIONS ROADMAP MEMBER** (46 privileges).
+and shipped in the `dataverse-pmo` solution as **EXHIBITIONS ROADMAP ADMIN** (105 privileges — read-only on setup tables,
+no Create/Delete on master schedule tables) and **EXHIBITIONS ROADMAP MEMBER** (48 privileges).
 Each is paired with Microsoft's **App Opener** role, the minimum needed to run an app. The app owner holds **System Customizer**
 (or **System Administrator**) in Dataverse to own institutional setup and the shared master schedule.
 

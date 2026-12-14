@@ -120,9 +120,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
       previewGate: (pl, p, date) => { const { ix, nonWorking: nw } = latest.current;
         return summarizePreview(p, setGateDate(phasesOf(p), ix.gateByPhase, pl.gate!.id, date, ix.milestones, nw), pl.phase.id); },
       milestone: (pl, m, date) => {
-        const crit = pl.gate ? (ix.criteriaByGate.get(pl.gate.id) ?? []).find((c) => c.id === m.id) : undefined;
+        const { ix: curIx } = latest.current;
+        const crit = pl.gate ? (curIx.criteriaByGate.get(pl.gate.id) ?? []).find((c) => c.id === m.id) : undefined;
         if (crit && pl.gate) {
-          const all = ix.criteriaByGate.get(pl.gate.id) ?? [];
+          const all = curIx.criteriaByGate.get(pl.gate.id) ?? [];
           run(`${crit.name} moved to ${fmtDay(date)}`, updateCriterionDetails(pl.gate, crit, all, { name: crit.name, due: date, category: crit.category, description: crit.description }));
         }
       },
@@ -295,7 +296,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const workPressed = workOpen && !railOpen;
   const openPersonalCount = useMemo(() => (data.personalTasks ?? []).filter((t) => !t.done).length, [data.personalTasks]);
   const overduePersonalCount = useMemo(() => (data.personalTasks ?? []).filter((t) => !t.done && !!t.due && t.due < today).length, [data.personalTasks, today]);
-  const workCount = (canEdit ? myWork.counts.todo + adminQueue.total : myWork.counts.todo) + openPersonalCount;
+  const workCount = myWork.counts.todo + adminQueue.total + openPersonalCount;
 
   /* Dedicated Roadmap command bar: Filters on the left; view controls, admin actions, and My Work on the right. */
   const tools = (

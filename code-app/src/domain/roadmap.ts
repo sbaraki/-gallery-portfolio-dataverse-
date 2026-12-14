@@ -1,7 +1,7 @@
 /** Roadmap rows and time scale. Pure: the UI renders what these return. */
 import { PHASE_ORDER, PHASE_TYPE_LABEL, PhaseType, ProjectType, RaidStatus, Priority, ExpenseStatus, RECORD_STATUS_LABEL, RecordStatus } from "./choices.ts";
 import { myProjectIds, type Me } from "./access.ts";
-import { addDays, buildNonWorkingSet, daysBetween, dow, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
+import { addDays, buildNonWorkingSet, daysBetween, dow, isISODay, todayISO, toMs, fromMs, DAY_MS, FISCAL_START_MONTH, fiscalYearOf, fiscalLabel } from "./dates.ts";
 import { budgetOf, isAwaiting, isRaidAlert, type Health } from "./project.ts";
 import { indexPortfolio, planProject, programmeHealth, type PhasePlan, type Programme } from "./stageGate.ts";
 import type { Gallery, ISODay, KeyDate, Location, Portfolio, Project } from "./types.ts";
@@ -17,7 +17,8 @@ const nextMonth = (d: ISODay) => { const y = +d.slice(0, 4), m = +d.slice(5, 7);
 /** The time scale over `dates`, padded to whole months. `minWidth` (px) stretches the end so the chart fills the frame
  *  it is drawn in even when the work spans less than the window — at wide zooms, or when a filter leaves a few rows. */
 export function makeScale(dates: ISODay[], zoom: Zoom, minWidth = 0): Scale {
-  const sorted = dates.filter(Boolean).sort();
+  const valid = dates.filter((d): d is ISODay => !!d && isISODay(d)).sort();
+  const sorted = valid.length ? valid : [todayISO()];
   const start = monthStart(addDays(sorted[0], -14));
   let end = nextMonth(addDays(sorted[sorted.length - 1], 21));
   if (daysBetween(start, end) < 120) end = addDays(start, 120);

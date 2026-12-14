@@ -74,8 +74,9 @@ export function useLiveGrid<Row extends { id: string }, Draft>(opts: UseLiveGrid
     if (after) requestAnimationFrame(after);
   };
 
+  const savingRef = useRef(false);
   const save = () => {
-    if (!edit) return;
+    if (!edit || savingRef.current) return;
     setTried(true);
     if (!out?.ok) return;
     const { fresh, row, draft } = edit;
@@ -83,8 +84,10 @@ export function useLiveGrid<Row extends { id: string }, Draft>(opts: UseLiveGrid
       close(() => (fresh ? addBtnRef.current?.focus() : focusRow(anchor)));
       return;
     }
+    savingRef.current = true;
     ctx.apply(label(draft, row), out, need, {
       onDone: (ok) => {
+        savingRef.current = false;
         if (!ok) {
           setFailed(true);
           return;

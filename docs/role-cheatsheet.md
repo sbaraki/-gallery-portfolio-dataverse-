@@ -64,8 +64,8 @@ For setup, Entra security groups, and environment administration, see [`docs/sec
 
 1. **Dataverse Security Roles (`schema/security.json`):**
    - **System Customizer** (or **System Administrator**): full Dataverse privileges.
-   - **EXHIBITIONS ROADMAP ADMIN** (104 privileges): read-only on setup tables (`muse_location`, `muse_gallery`, `muse_keydate`, `muse_plantemplate`, `muse_setting`); no Create/Delete on `muse_project`, `muse_phase`, `muse_gate`; no Write on `muse_phase`; Basic (own-row) on `muse_personaltask` and `muse_presence`.
-   - **EXHIBITIONS ROADMAP MEMBER** (46 privileges): no access to `muse_plantemplate`; no Delete on any shared table; Basic (own-row) on `muse_personaltask` and `muse_presence`.
+   - **EXHIBITIONS ROADMAP ADMIN** (105 privileges): read-only on setup tables (`muse_location`, `muse_gallery`, `muse_keydate`, `muse_plantemplate`, `muse_setting`); no Create/Delete on `muse_project`, `muse_phase`, `muse_gate`; no Write on `muse_phase`; Basic (own-row) on `muse_personaltask` and `muse_presence`.
+   - **EXHIBITIONS ROADMAP MEMBER** (48 privileges): no access to `muse_plantemplate`; no Delete on any shared table; Basic (own-row) on `muse_personaltask` and `muse_presence`.
 2. **Role Detection at Startup:**
    - The app probes `muse_plantemplate` (readable only by Admin / Customizer). If denied or offline, it defaults safely to **Member**.
    - Among Admins, **System Customizer** is gated to the app owner identity in `code-app/src/ui/ctx.ts`.

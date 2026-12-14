@@ -59,11 +59,14 @@ export function DiscardDialog({ onDiscard, onKeep }: { onDiscard(): void; onKeep
 export function useFormSave(onSaved: () => void) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const inFlight = useRef(false);
   const savedRef = useRef(onSaved);
   useEffect(() => { savedRef.current = onSaved; }, [onSaved]);
   const run = useCallback((apply: (onDone: (ok: boolean) => void) => void, andThen?: () => void) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true); setFailed(false);
-    apply((ok) => { setSaving(false); if (ok) (andThen ?? savedRef.current)(); else setFailed(true); });
+    apply((ok) => { inFlight.current = false; setSaving(false); if (ok) (andThen ?? savedRef.current)(); else setFailed(true); });
   }, []);
   return { saving, failed, run };
 }
@@ -375,7 +378,7 @@ export function ProjectModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || leaving) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog]")) return;
+      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog], .gp-inline-form, .gp-inline-edit, .gp-plan-card-edit, .gp-check-form, .gp-check-quickadd, .gp-cat-plan-input")) return;
       if (document.querySelectorAll("[role=dialog], [role=alertdialog]").length > 1) return;
       e.preventDefault();
       e.stopPropagation();
@@ -467,7 +470,10 @@ export function DetailsSheet({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
       if (e.key === "Tab" && !leaving && sheetRef.current) {
+        if (document.querySelectorAll(".fui-DialogSurface").length > 1 || document.querySelector("[role=alertdialog]")) return;
+        if (target?.closest("[role=listbox], [role=menu], .fui-PopoverSurface, .fui-Calendar")) return;
         const focusable = Array.from(sheetRef.current.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )).filter((el) => el.offsetParent !== null);
@@ -486,8 +492,7 @@ export function DetailsSheet({
         return;
       }
       if (e.key !== "Escape" || leaving) return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog], [aria-expanded=true], .fui-PopoverSurface, .fui-Calendar")) return;
+      if (target?.closest("[role=listbox], [role=menu], [role=alertdialog], [aria-expanded=true], .fui-PopoverSurface, .fui-Calendar, .gp-inline-form, .gp-inline-edit, .gp-plan-card-edit, .gp-check-form, .gp-check-quickadd, .gp-cat-plan-input")) return;
       if (document.querySelectorAll(".fui-DialogSurface").length > 1 || document.querySelector("[role=alertdialog]")) return;
       e.preventDefault();
       e.stopPropagation();

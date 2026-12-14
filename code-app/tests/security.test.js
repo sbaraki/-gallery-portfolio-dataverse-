@@ -26,8 +26,8 @@ test("members change only project work: RAID, spending requests, expenses, miles
     for (const a of ["Create", "Write", "Delete"]) assert.equal(r.depthsByTable.muse_presence[a], "Basic", `${r.name} ${a}`);
     for (const a of ["Read", "Create", "Write", "Delete"]) assert.equal(r.depthsByTable.muse_personaltask[a], "Basic", `${r.name} personaltask ${a}`);
   }
-  // Reference links update the requirement and checklist rows; adding, removing or confirming them stays with admins (in the app).
-  assert.deepEqual(role("member").byTable.muse_gatecriterion.sort(), ["Read", "Write"]);
+  // Reference links & success criteria update the requirement rows; AppendTo lets members link RAID items to requirements.
+  assert.deepEqual(role("member").byTable.muse_gatecriterion.sort(), ["AppendTo", "Read", "Write"]);
   assert.deepEqual(role("member").byTable.muse_requirementcriterion.sort(), ["Read", "Write"]);
   for (const t of ["muse_project", "muse_phase", "muse_gate", "muse_gatedecisionlog", "muse_projectmember", "muse_location", "muse_gallery", "muse_keydate"]) {
     assert.deepEqual(role("member").byTable[t].filter((a) => a !== "Read" && a !== "AppendTo"), [], t + " is admin-only to change");
@@ -36,7 +36,7 @@ test("members change only project work: RAID, spending requests, expenses, miles
 
 test("a member's creates can attach to their parents (Append on the child, AppendTo on the parent)", () => {
   const m = role("member").byTable;
-  for (const [child, parent] of [["muse_raiditem", "muse_project"], ["muse_expense", "muse_project"], ["muse_expenseline", "muse_expense"]]) {
+  for (const [child, parent] of [["muse_raiditem", "muse_project"], ["muse_raiditem", "muse_gatecriterion"], ["muse_expense", "muse_project"], ["muse_expenseline", "muse_expense"]]) {
     assert.ok(m[child].includes("Append"), child + " Append");
     assert.ok(m[parent].includes("AppendTo"), parent + " AppendTo");
   }
@@ -50,8 +50,9 @@ test("the app's admin probe is the table only admins can read", () => {
 
 test("privilege names follow Dataverse's prv<Action><table> and both roles can read people", () => {
   for (const r of roles) {
-    assert.ok(r.privileges.every((p) => /^prv(Create|Read|Write|Delete|Append|AppendTo|Assign|Share)muse_\w+$|^prvReadUser$/.test(p.name)), r.name);
+    assert.ok(r.privileges.every((p) => /^prv(Create|Read|Write|Delete|Append|AppendTo|Assign|Share)muse_\w+$|^prv(Read|AppendTo)User$/.test(p.name)), r.name);
     assert.ok(r.privileges.some((p) => p.name === "prvReadUser"));
+    assert.ok(r.privileges.some((p) => p.name === "prvAppendToUser"));
     assert.ok(r.privileges.every((p) => {
       if (p.name.endsWith("muse_personaltask")) return p.depth === "Basic";
       if (p.name.endsWith("muse_presence") && !p.name.startsWith("prvRead")) return p.depth === "Basic";

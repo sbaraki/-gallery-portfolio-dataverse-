@@ -340,7 +340,11 @@ export function DraftEoDialog({ expense, eo, eoMissing = false, onOpenSettings, 
   const submit = async () => {
     if (eoMissing || !ready || busy) return;
     setBusy(true);
-    if (!(await onSend(note))) setBusy(false);
+    try {
+      if (!(await onSend(note))) setBusy(false);
+    } catch {
+      setBusy(false);
+    }
   };
   return (
     <DecisionShell
@@ -418,8 +422,12 @@ export function ApproveEoDialog({ expense, project, eoName: _eoName, today, impa
         e.preventDefault();
         if (busy) return;
         setBusy(true);
-        const ok = await onApprove({ file, approvedDate: approvedDate || today, budgetReference: ref, note });
-        if (ok !== true) setBusy(false);
+        try {
+          const ok = await onApprove({ file, approvedDate: approvedDate || today, budgetReference: ref, note });
+          if (ok !== true) setBusy(false);
+        } catch {
+          setBusy(false);
+        }
       }}
       actions={
         <>
@@ -493,7 +501,16 @@ export function ReturnDialog({ expense, project, requester, inline, onCancel, on
       busy={busy}
       dirty={note !== ""}
       onCancel={onCancel}
-      onSubmit={async (e) => { e.preventDefault(); setBusy(true); if (!(await onReturn(note))) setBusy(false); }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy || !note.trim()) return;
+        setBusy(true);
+        try {
+          if (!(await onReturn(note))) setBusy(false);
+        } catch {
+          setBusy(false);
+        }
+      }}
       actions={
         <>
           <Button onClick={onCancel} disabled={busy}>Cancel</Button>

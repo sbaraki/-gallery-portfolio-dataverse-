@@ -7,7 +7,7 @@ import { ArrowSync20Regular, ChevronDown16Regular, Eye16Regular, LockClosed20Reg
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../data/store.ts";
 import type { Source } from "../data/sources.ts";
-import { todayISO } from "../domain/dates.ts";
+import { isISODay, todayISO } from "../domain/dates.ts";
 import type { Changes } from "../domain/stageGate.ts";
 import { canWorkOn, mayApply, type Me } from "../domain/access.ts";
 import { isCustomizer, saveText, type ApplyOptions, type ChartSpotType, type Ctx, type Need, type Role } from "./ctx.ts";
@@ -86,7 +86,10 @@ export function App({ source }: { source: Source }) {
     source.mail?.dev().then((d) => { if (live) setIsDev(d); }, () => {});
     return () => { live = false; };
   }, [source]);
-  const [today] = useState(() => new URLSearchParams(location.search).get("today") ?? todayISO());
+  const [today] = useState(() => {
+    const raw = new URLSearchParams(location.search).get("today");
+    return raw && isISODay(raw) ? raw : todayISO();
+  });
   const [creating, setCreating] = useState<{ galleryId?: string }>();
   const [spot, setSpot] = useState<Ctx["spot"]>();
   const [pendingRoute, setPendingRoute] = useState<Route>();
@@ -120,9 +123,12 @@ export function App({ source }: { source: Source }) {
     }
     go(withOpen(here(), o));
   }, [go, here, railRecord, route.select, route.work, store.data]);
-  const closeInspector = useCallback(() => {
+  const closeModal = useCallback(() => {
     setFromMyWork(false);
     go(withOpen(here(), undefined));
+  }, [go, here]);
+  const closeInspector = useCallback(() => {
+    go(withoutInspector(here()));
   }, [go, here]);
   const backToProject = useCallback(() => {
     go(withoutInspector(here()));
@@ -219,7 +225,10 @@ export function App({ source }: { source: Source }) {
     }
     if (!c.patches.length && !c.creates.length && !c.removes?.length) { opts?.onDone?.(true); return; }
     const done = opts?.onDone;
-    store.apply(label, c, { ...opts, onDone: (ok) => {
+    // Members have no Delete privilege on shared tables, so undoing a shared create would 403 in Dataverse.
+    const memberSharedCreate = role === "member" && c.creates.some((x) => x.collection !== "personalTasks");
+    const isFinal = !!opts?.final || memberSharedCreate;
+    store.apply(label, c, { ...opts, final: isFinal, onDone: (ok) => {
       done?.(ok);
       // Once the work landed, tell whoever it was assigned to (ui/notify.ts; store.data is the portfolio as it was).
       if (ok) void notifyAssignees({ mail: source.mail, users, data: store.data!, today, assignedBy: me.name }, c).then((r) => {
@@ -231,8 +240,8 @@ export function App({ source }: { source: Source }) {
     if (!opts?.quiet) {
       const title = c.summary.length ? c.summary.join(" ") : label;
       // Undo is offered only where it is honest: a removal never joins the journal, and the changes it drops
-      // with it belong to other rows. Final writes (an emailed approval) have nothing to take back either.
-      const undoable = !opts?.final && !c.removes?.length;
+      // with it belong to other rows. Final writes (an emailed approval, or a member's shared create) have nothing to take back either.
+      const undoable = !isFinal && !c.removes?.length;
       undoable ? appliedToast(title, opts?.undoHint) : toast(title, "success");
     }
   }, [role, me, effectiveMe, store, source, users, today, toast, appliedToast]);
@@ -292,12 +301,13 @@ export function App({ source }: { source: Source }) {
   }, [store.data, filter, effectiveMe, today]);
 
   const openSettings = useCallback(() => { if (role === "customizer") setSettingsOpen(true); }, [role]);
+  const effectiveUser = canPreview && previewMode === "viewer" ? effectiveMe.name : user;
   const ctx: Ctx | undefined = useMemo(() => store.data && {
-    data: store.data, today, role, me: effectiveMe, user, users, source, save: store.save, refreshing: store.refreshing,
+    data: store.data, today, role, me: effectiveMe, user: effectiveUser, users, source, save: store.save, refreshing: store.refreshing,
     lastLoadedAt: store.lastLoadedAt, refresh, dismissError: store.dismissError, diagnostics: store.diagnostics,
     canUndo: store.canUndo, undoLabel: store.undoLabel,
     undo, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, resolveId: store.resolveId, filter, setFilter
-  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, effectiveMe, user, users, source, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, store.resolveId]);
+  }, [filter, setFilter, store.data, store.save, store.refreshing, store.lastLoadedAt, store.diagnostics, refresh, store.dismissError, store.canUndo, store.undoLabel, undo, today, role, effectiveMe, effectiveUser, users, source, can, apply, toast, go, route, open, closeInspector, showOnRoadmap, spot, newProject, openSettings, store.resolveId]);
 
   // A record opened under its temporary id (a project or child record just created) moves to the id Dataverse issued once it lands.
   useEffect(() => {
@@ -454,9 +464,9 @@ export function App({ source }: { source: Source }) {
       )}
       {overlayRecord && (
         <ErrorBoundary scope="modal" resetKey={`${overlayRecord.type}:${overlayRecord.id}`} recoverLabel="Close modal"
-          onRecover={closeInspector}>
+          onRecover={closeModal}>
           <OpenRecord key={`${overlayRecord.type}:${overlayRecord.id}`} ctx={ctx} open={overlayRecord}
-            onClose={closeInspector}
+            onClose={closeModal}
             onBackToProject={backToProject} fromMyWork={fromMyWork || routeWork} onReturnMyWork={returnToMyWork} />
         </ErrorBoundary>
       )}

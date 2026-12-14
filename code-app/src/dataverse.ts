@@ -261,8 +261,9 @@ export function toDataverse(collection: string, patch: Record<string, unknown>, 
         : (v === "" ? null : v);
     }
     else if (m.lookups && m.lookups[k]) {
+      if (v === null || v === "") continue;
       const [nav, set] = m.lookups[k];
-      body[nav + "@odata.bind"] = v === null || v === "" ? null : "/" + set + "(" + v + ")";
+      body[nav + "@odata.bind"] = "/" + set + "(" + v + ")";
     }
   }
   return body;
@@ -409,9 +410,11 @@ export async function listSystemUsers(client: Pick<SdkClient, "retrieveMultipleR
 export async function loadPortfolio(client: Pick<SdkClient, "retrieveMultipleRecordsAsync">, { timeoutMs = 90000, sleep }: Opts = {}): Promise<Loaded & { missing: Missing }> {
   const keys = Object.keys(QUERIES) as Collection[];
   const missing: Missing = {};
+  const isSchemaError = (err: Error & { status?: number }) =>
+    err.status === 400 || /could not find a property|doesn't exist|not found/i.test(err.message);
   const read = (k: Collection) => readAll(client, QUERIES[k], { timeoutMs, sleep }).catch((err) => {
     const optional = TABLES[k].optional;
-    if (!optional?.length || err.accessDenied) throw err;
+    if (!optional?.length || err.accessDenied || !isSchemaError(err)) throw err;
     const skip = new Set<string>(optional);
     return readAll(client, { ...QUERIES[k], select: selectOf(TABLES[k], skip) }, { timeoutMs, sleep }).then((rows) => {
       missing[k] = skip;
@@ -421,7 +424,8 @@ export async function loadPortfolio(client: Pick<SdkClient, "retrieveMultipleRec
   });
   const results = await Promise.all(keys.map((k) => (PARKED_TABLES.has(k) ? Promise.resolve([]) : read(k)).catch((err) => {
     if (!OPTIONAL_TABLES.has(k)) throw err;
-    // Admin-only and not-yet-deployed tables both land here; neither stops the portfolio loading.
+    // Admin-only (403) and not-yet-deployed (400/404) tables don't stop the portfolio loading; transient 5xx/timeouts still fail loudly.
+    if (!err.accessDenied && err.status !== 404 && !isSchemaError(err)) throw err;
     if (!err.accessDenied) console.warn("[exhibitions-roadmap] " + err.message + " — carrying on without " + QUERIES[k].table + " (deploy the schema to add it)");
     return [];
   })));

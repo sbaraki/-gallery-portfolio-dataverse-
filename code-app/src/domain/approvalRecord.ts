@@ -52,7 +52,8 @@ export interface RecordInput {
 
 /** The request as the template lays it out: the intro, TITLE … CATEGORY, and who submitted it. */
 export function requestBlock({ expense: e, project, users, submittedOn }: RecordInput): RequestBlock {
-  const byId = (id?: string) => (id ? users.find((u) => u.id === id) : undefined);
+  const norm = (id?: string) => id?.trim().replace(/^\{|\}$/g, "").toLowerCase();
+  const byId = (id?: string) => { const n = norm(id); return n ? users.find((u) => norm(u.id) === n) : undefined; };
   const submitter = byId(e.requestedById);
   const amount = cad(e.amount ?? 0);
   const lines: RecordLine[] = [
