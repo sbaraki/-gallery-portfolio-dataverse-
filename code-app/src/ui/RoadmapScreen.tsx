@@ -267,7 +267,9 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   const toggleProject = useCallback((id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; }), []);
 
   const goToday = () => { if (scrollRef.current) scrollRef.current.scrollTo({ left: todayScrollLeft(scrollRef.current), behavior: scrollBehavior() }); };
-  const allExpanded = model.programmes.every((p) => expanded.has(p.project.id));
+  const expandableProgrammes = assignedProjectIds ? model.programmes.filter((p) => assignedProjectIds.has(p.project.id)) : model.programmes;
+  const canExpandPhases = expandableProgrammes.length > 0;
+  const allExpanded = canExpandPhases && expandableProgrammes.every((p) => expanded.has(p.project.id));
 
   // The save status, for sighted viewers only (the header's sr-only live region announces it to assistive tech,
   // so the chip is aria-hidden and never double-speaks). "Saved" shows for a beat after a save lands, then steps
@@ -342,7 +344,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
             {/* View popover: display preferences, legend, and PDF export in one calm menu. */}
             <Popover open={viewOpen} onOpenChange={(_, d) => setViewOpen(d.open)} positioning="below-end">
               <PopoverTrigger disableButtonEnhancement>
-                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || hidePhases || sortOrder !== "opening" || (!hidePhases && allExpanded) ? " has-custom" : "")} icon={<Options16Regular />}>
+                <Button appearance="subtle" size="small" className={"gp-view-trigger" + (!showKeyDates || showStatus || (canExpandPhases && (hidePhases || allExpanded)) || sortOrder !== "opening" ? " has-custom" : "")} icon={<Options16Regular />}>
                   View <ChevronDown16Regular className="gp-view-caret" aria-hidden="true" />
                 </Button>
               </PopoverTrigger>
@@ -358,14 +360,18 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
                   </Dropdown>
                 </div>
                 <div className="gp-viewpop-sec gp-viewpop-switches">
-                  <label className="gp-viewpop-row">
-                    <span>Hide phases</span>
-                    <Switch checked={hidePhases} onChange={toggleHidePhases} aria-label="Hide phases" />
-                  </label>
-                  <label className="gp-viewpop-row">
-                    <span>Expand all phases</span>
-                    <Switch checked={!hidePhases && allExpanded} disabled={hidePhases} onChange={() => setExpanded(allExpanded ? new Set() : new Set(model.programmes.map((p) => p.project.id)))} aria-label="Expand all phases" />
-                  </label>
+                  {canExpandPhases && (
+                    <>
+                      <label className="gp-viewpop-row">
+                        <span>Hide phases</span>
+                        <Switch checked={hidePhases} onChange={toggleHidePhases} aria-label="Hide phases" />
+                      </label>
+                      <label className="gp-viewpop-row">
+                        <span>Expand all phases</span>
+                        <Switch checked={!hidePhases && allExpanded} disabled={hidePhases} onChange={() => setExpanded(allExpanded ? new Set() : new Set(expandableProgrammes.map((p) => p.project.id)))} aria-label="Expand all phases" />
+                      </label>
+                    </>
+                  )}
                   <label className="gp-viewpop-row">
                     <span>Key dates</span>
                     <Switch checked={showKeyDates} onChange={toggleKeyDates} aria-label="Show key dates" />
