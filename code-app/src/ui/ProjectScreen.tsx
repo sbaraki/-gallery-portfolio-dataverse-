@@ -80,9 +80,6 @@ export function ProjectOverviewCard({ ctx, project, gallery, site }: {
           </ul>
         </section>
       )}
-      <p className="gp-pm-overview-note">
-        You aren&apos;t on this project&apos;s team. Ask a PM to add you to view its phases, spending, or project log.
-      </p>
     </div>
   );
 }

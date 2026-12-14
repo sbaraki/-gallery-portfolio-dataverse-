@@ -4124,14 +4124,6 @@ button.gp-req-raidlink.is-closed {
   font-size: 12px;
   color: var(--gp-text);
 }
-.gp-pm-overview-note {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--gp-muted);
-  padding-top: 8px;
-  border-top: 1px solid var(--gp-line);
-}
 
 /* Inline 1-line quick-add bar for private tasks */
 .gp-pt-quickadd {
