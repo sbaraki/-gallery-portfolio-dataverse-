@@ -332,6 +332,8 @@ export interface CategoryBudgetRow {
   spent: number;
   remaining?: number;
   over: boolean;
+  /** True only when actuals (spent) exceed approved commitments. */
+  overspent: boolean;
 }
 
 export interface CategoryBudgetSummary {
@@ -355,6 +357,7 @@ export interface FiscalYearPlan {
   spent: number;
   left?: number;
   over: boolean;
+  overspent: boolean;
 }
 
 export interface FiscalPlan {
@@ -369,6 +372,7 @@ export interface FiscalPlan {
     spent: number;
     left?: number;
     over: boolean;
+    overspent: boolean;
   };
 }
 
@@ -504,7 +508,8 @@ export function fiscalPlanOf(
         pending: p,
         spent: s,
         remaining,
-        over
+        over,
+        overspent: s > c
       };
     });
 
@@ -521,7 +526,8 @@ export function fiscalPlanOf(
       pending,
       spent,
       left,
-      over: hasForecast && committed > forecast
+      over: hasForecast && committed > forecast,
+      overspent: spent > committed
     };
   });
 
@@ -571,7 +577,8 @@ export function fiscalPlanOf(
       pending: p,
       spent: s,
       remaining,
-      over
+      over,
+      overspent: s > c
     };
   });
 
@@ -594,7 +601,8 @@ export function fiscalPlanOf(
       pending: totalPending,
       spent: totalSpent,
       left,
-      over: hasAllocations && totalCommitted > totalAllocated
+      over: hasAllocations && totalCommitted > totalAllocated,
+      overspent: totalSpent > totalCommitted
     }
   };
 }
@@ -644,7 +652,8 @@ export function budgetByCategory(project: Project, expenses: Expense[], lines: E
       pending,
       spent,
       remaining,
-      over
+      over,
+      overspent: spent > committed
     };
   });
 

@@ -246,7 +246,7 @@ export function SpendingTab({
   const tableCommitted = activeFyPlan ? activeFyPlan.committed : plan.totals.committed;
   const tableSpent = activeFyPlan ? activeFyPlan.spent : plan.totals.spent;
   const tableLeft = activeFyPlan ? activeFyPlan.left : plan.totals.left;
-  const tableOver = activeFyPlan ? activeFyPlan.over : plan.totals.over;
+  const tableOverspent = activeFyPlan ? activeFyPlan.overspent : plan.totals.overspent;
   const canEditForecast = isAdmin && editingFy !== undefined;
   const showForecastInputs = canEditForecast && editingForecast;
   const addableYears = useMemo(() => {
@@ -413,7 +413,7 @@ export function SpendingTab({
                 </thead>
                 <tbody>
                   {plan.byYear.map((y) => (
-                    <tr key={y.fy} className={y.over ? "is-over" : undefined} onClick={() => setYear(y.fy)}>
+                    <tr key={y.fy} className={y.overspent ? "is-over" : undefined} onClick={() => setYear(y.fy)}>
                       <td>
                         <button type="button" className="gp-cat-row-btn gp-fy-row-btn" onClick={(e) => { e.stopPropagation(); setYear(y.fy); }}>
                           {y.label}
@@ -421,9 +421,11 @@ export function SpendingTab({
                       </td>
                       <td className="gp-cat-col-plan">{y.hasForecast ? money(y.forecast) : "—"}</td>
                       <td>{money(y.committed)}</td>
-                      <td>{money(y.spent)}</td>
-                      <td className={y.over ? "gp-cell-bad" : undefined}>
-                        {y.over && <Warning16Regular aria-label="Over fiscal year forecast" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                      <td className={y.overspent ? "gp-cell-bad" : undefined}>
+                        {y.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                        {money(y.spent)}
+                      </td>
+                      <td>
                         {y.left !== undefined ? (y.left < 0 ? `-${money(-y.left)}` : money(y.left)) : "—"}
                       </td>
                     </tr>
@@ -434,8 +436,11 @@ export function SpendingTab({
                     <td>Total</td>
                     <td className="gp-cat-col-plan">{plan.totals.hasAllocations ? money(plan.totals.totalAllocated) : "—"}</td>
                     <td>{money(plan.totals.committed)}</td>
-                    <td>{money(plan.totals.spent)}</td>
-                    <td className={plan.totals.over ? "gp-cell-bad" : undefined}>
+                    <td className={plan.totals.overspent ? "gp-cell-bad" : undefined}>
+                      {plan.totals.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                      {money(plan.totals.spent)}
+                    </td>
+                    <td>
                       {plan.totals.left !== undefined ? (plan.totals.left < 0 ? `-${money(-plan.totals.left)}` : money(plan.totals.left)) : "—"}
                     </td>
                   </tr>
@@ -474,7 +479,7 @@ export function SpendingTab({
                   const active = catFilter === r.category;
                   const draftVal = editingFy !== undefined ? (draftByYear[editingFy]?.lines[r.category] ?? "") : "";
                   return (
-                    <tr key={r.category} className={(active ? "is-active" : "") + (r.over ? " is-over" : "")}
+                    <tr key={r.category} className={(active ? "is-active" : "") + (r.overspent ? " is-over" : "")}
                       onClick={() => setCatFilter(active ? undefined : r.category)}>
                       <td>
                         <button type="button" className="gp-cat-row-btn" aria-pressed={active}
@@ -506,9 +511,11 @@ export function SpendingTab({
                         )}
                       </td>
                       <td>{money(r.committed)}</td>
-                      <td>{money(r.spent)}</td>
-                      <td className={r.over ? "gp-cell-bad" : undefined}>
-                        {r.over && <Warning16Regular aria-label="Over category forecast" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                      <td className={r.overspent ? "gp-cell-bad" : undefined}>
+                        {r.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                        {money(r.spent)}
+                      </td>
+                      <td>
                         {r.remaining !== undefined ? (r.remaining < 0 ? `-${money(-r.remaining)}` : money(r.remaining)) : "—"}
                       </td>
                     </tr>
@@ -551,15 +558,18 @@ export function SpendingTab({
                   <td>{activeFyPlan ? `Total (${activeFyPlan.shortLabel})` : "Total"}</td>
                   <td className="gp-cat-col-plan">{tableForecast !== undefined ? money(tableForecast) : "—"}</td>
                   <td>{money(tableCommitted)}</td>
-                  <td>{money(tableSpent)}</td>
-                  <td className={tableOver ? "gp-cell-bad" : undefined}>
+                  <td className={tableOverspent ? "gp-cell-bad" : undefined}>
+                    {tableOverspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
+                    {money(tableSpent)}
+                  </td>
+                  <td>
                     {tableLeft !== undefined ? (tableLeft < 0 ? `-${money(-tableLeft)}` : money(tableLeft)) : "—"}
                   </td>
                 </tr>
                 {!activeFyPlan && (plan.totals.hasAllocations || isAdmin) && b.budget > 0 && plan.totals.totalAllocated !== b.budget && (
                   <tr className="gp-cat-budget-foot-sub">
                     <td>{plan.totals.unallocated < 0 ? "Over-allocated vs budget" : "Unallocated vs budget"}</td>
-                    <td className={"gp-cat-col-plan" + (plan.totals.unallocated < 0 ? " gp-cell-bad" : "")}>
+                    <td className="gp-cat-col-plan">
                       {plan.totals.unallocated < 0 ? `-${money(-plan.totals.unallocated)}` : money(plan.totals.unallocated)}
                     </td>
                     <td colSpan={3} />
