@@ -1,5 +1,5 @@
 /** My hub centered modal: two-column self-contained daily workspace with an in-modal DetailsSheet.
- *  - Left column: Portfolio work — PM triage (To triage, Pending, Flagged items) + personal Assigned to me (with 1-click requirement check-offs).
+ *  - Left column: Portfolio work — PM queue (Needs review, Pending, Flagged items) + personal Assigned to me (with 1-click requirement check-offs).
  *  - Right column: My tasks — private per-user scratchpad (User-owned `muse_personaltasks` in Dataverse) with quick capture, Today pinning, due chips, and Promote to project log.
  *  - Clicking any item or quick action opens it in a slide-over DetailsSheet inside this modal — never kicking you into a Project Modal. */
 import {
@@ -40,18 +40,6 @@ import { RecordInspectorBody, recordExists, recordPlace } from "./Records.tsx";
 import { myName } from "./Requirements.tsx";
 import { assignmentInspector, type InspectorOpen } from "./route.ts";
 import { DecisionDialogs, category } from "./SpendingTab.tsx";
-
-function firstNameOf(fullName?: string): string | undefined {
-  const clean = fullName?.trim();
-  if (!clean) return undefined;
-  return clean.split(/\s+/)[0];
-}
-
-function timeGreeting(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
 
 function matchesInspector(a: Assignment, insp?: InspectorOpen): boolean {
   if (!insp) return false;
@@ -115,6 +103,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
   const [sheet, setSheet] = useState<WorkSheet>();
   const [leaving, setLeaving] = useState<() => void>();
+  const [section, setSection] = useState<"all" | "approvals" | "flagged" | "assigned" | "private">("all");
   const [quickTask, setQuickTask] = useState("");
   const [quickDue, setQuickDue] = useState("");
 
@@ -335,17 +324,19 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
 
   const hasPmSections = queue.total > 0;
   const nothingOpen = !hasPmSections && todoRows.length === 0;
-  const firstName = firstNameOf(me);
-  const greeting = `${timeGreeting(new Date().getHours())}${firstName ? `, ${firstName}` : ""}`;
+  const showApprovals = section === "all" || section === "approvals";
+  const showFlagged = section === "all" || section === "flagged";
+  const showAssigned = section === "all" || section === "assigned";
+  const showPrivate = section === "all" || section === "private";
 
   const portfolioColumn = !me && !hasPmSections ? (
     <p className="gp-mywork-empty">Sign-in identity unavailable.</p>
   ) : (
     <>
-      {queue.triage.length > 0 && (
-        <section aria-label="To triage">
+      {showApprovals && queue.triage.length > 0 && (
+        <section aria-label="Needs review">
           <div className="gp-mywork-sechead">
-            <span>To triage</span>
+            <span>Needs review</span>
             <span className="gp-tabcount is-due">{queue.triage.length}</span>
           </div>
           <ul className="gp-mywork-list">
@@ -384,7 +375,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </section>
       )}
 
-      {queue.withEo.length > 0 && (
+      {showApprovals && queue.withEo.length > 0 && (
         <section aria-label="Pending">
           <div className="gp-mywork-sechead">
             <span>Pending</span>
@@ -427,7 +418,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </section>
       )}
 
-      {queue.raids.length > 0 && (
+      {showFlagged && queue.raids.length > 0 && (
         <section aria-label="Flagged items">
           <div className="gp-mywork-sechead">
             <span>Flagged items</span>
@@ -462,7 +453,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         </section>
       )}
 
-      {todoRows.length > 0 ? (
+      {showAssigned && (todoRows.length > 0 ? (
         <section aria-label="Assigned to me">
           <div className="gp-mywork-sechead">
             <span>Assigned to me</span>
@@ -489,9 +480,9 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
             </div>
           )}
         </div>
-      ) : null}
+      ) : null)}
 
-      {waitingRows.length > 0 && (
+      {showAssigned && waitingRows.length > 0 && (
         <details className="gp-mywork-fold">
           <summary>
             <span>Waiting on approval</span>
@@ -500,7 +491,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
           <ul className="gp-mywork-list">{waitingRows.map(renderAssignment)}</ul>
         </details>
       )}
-      {doneRows.length > 0 && (
+      {showAssigned && doneRows.length > 0 && (
         <details className="gp-mywork-fold">
           <summary>
             <span>Completed</span>
@@ -714,7 +705,7 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
         <DialogSurface className="gp-modal gp-mywork gp-mywork-dialog" aria-label="My hub">
           <header className="gp-modal-head" ref={headRef}>
             <div className="gp-modal-titles">
-              <DialogTitle as="h2" className="gp-modal-title" tabIndex={-1}>{greeting}</DialogTitle>
+              <DialogTitle as="h2" className="gp-modal-title" tabIndex={-1}>My work</DialogTitle>
               <div className="gp-modal-sub">{fmtDay(today)}</div>
             </div>
             <div className="gp-modal-tools">
@@ -724,10 +715,35 @@ export function MyWorkSidebar({ ctx, projectIds, onClose }: { ctx: Ctx; projectI
               </Tooltip>
             </div>
           </header>
+          <div className="gp-myhub-filters" role="group" aria-label="Filter My work sections">
+            <div className="gp-seg">
+              <button type="button" className="gp-seg-btn" aria-pressed={section === "all"} onClick={() => setSection("all")}>
+                All
+              </button>
+              {queue.approvals.length > 0 && (
+                <button type="button" className="gp-seg-btn" aria-pressed={section === "approvals"} onClick={() => setSection("approvals")}>
+                  Approvals <span className="gp-count">{queue.approvals.length}</span>
+                </button>
+              )}
+              {queue.raids.length > 0 && (
+                <button type="button" className="gp-seg-btn" aria-pressed={section === "flagged"} onClick={() => setSection("flagged")}>
+                  Flagged <span className="gp-count">{queue.raids.length}</span>
+                </button>
+              )}
+              {todoRows.length > 0 && (
+                <button type="button" className="gp-seg-btn" aria-pressed={section === "assigned"} onClick={() => setSection("assigned")}>
+                  Assigned <span className="gp-count">{todoRows.length}</span>
+                </button>
+              )}
+              <button type="button" className="gp-seg-btn" aria-pressed={section === "private"} onClick={() => setSection("private")}>
+                Private{openTasks.length > 0 && <span className="gp-count">{openTasks.length}</span>}
+              </button>
+            </div>
+          </div>
           <div className="gp-mywork-stage">
             <DialogBody className="gp-mywork-body" ref={listRef}>
               <div className="gp-myhub-stream" aria-label="Portfolio work">
-                {tasksColumn}
+                {showPrivate && tasksColumn}
                 {portfolioColumn}
               </div>
             </DialogBody>

@@ -3,9 +3,10 @@
  *  Rules: domain/requirements.ts (confirming, waiving, reference links) and domain/setup.ts (adding, editing, ordering, removing). */
 import { Button, Checkbox, Input, Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Popover, PopoverSurface, PopoverTrigger, Tooltip } from "@fluentui/react-components";
 import {
-  Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, CheckmarkCircle16Filled,
-  Circle16Regular, Clock12Regular, Delete16Regular, Dismiss12Regular, DismissCircle16Filled, Document16Regular,
-  Edit16Regular, MoreHorizontal16Regular, Open12Regular, SubtractCircle16Filled, SubtractCircle16Regular
+  Add16Regular, ArrowDown16Regular, ArrowUndo16Regular, ArrowUp16Regular, Attach16Regular, CalendarLtr16Regular,
+  CheckmarkCircle16Filled, Circle16Regular, Clock12Regular, Comment16Regular, Delete16Regular, Dismiss12Regular,
+  DismissCircle16Filled, Document16Regular, Edit16Regular, MoreHorizontal16Regular, Open12Regular,
+  SubtractCircle16Filled, SubtractCircle16Regular, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CommentTarget, CRITERION_LABEL, CriterionStatus, RAID_TYPE_LABEL, RaidType } from "../domain/choices.ts";
@@ -350,6 +351,7 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
     );
   }
 
+  const hasAside = !!(r.due || r.assignee || editable);
   return (
     <li ref={rowRef} className={"gp-req is-" + reqClass(status) + (highlighted ? " is-highlighted" : "")}>
       <div className="gp-req-row">
@@ -369,54 +371,150 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
           </span>
         )}
         <div className="gp-req-main">
-          <div className="gp-req-head">
-            <span className="gp-req-name">
-              {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
-              {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
-              {r.name}
-            </span>
-            <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "gate", id: gate.id, item: r.id }} label={r.name} />
-            {!editable && (act.mark || act.waive || act.reopen || (member && onLogItem)) && (
-              <MoreMenu what={r.name}>
-                {act.mark && status !== CriterionStatus.NotMet && (
-                  <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Mark incomplete</MenuItem>
+          <div className={"gp-req-head" + (hasAside ? " has-aside" : "")}>
+            <div className="gp-req-title">
+              <span className="gp-req-name">
+                {status === CriterionStatus.NotMet && <span className="gp-ov-req-flag">Incomplete · </span>}
+                {status === CriterionStatus.Waived && <span className="gp-muted">Waived · </span>}
+                {r.name}
+              </span>
+              {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
+              {r.waitingOnExternal && (
+                <span className="gp-req-cat is-ext" aria-label="Waiting on external">
+                  <Clock12Regular aria-hidden="true" /> External
+                </span>
+              )}
+            </div>
+            <div className="gp-req-aside">
+              {r.due && (
+                <span className={"gp-req-due" + (late ? " is-late" : "")} title={late ? "Overdue" : "Due date"}>
+                  <CalendarLtr16Regular aria-hidden="true" />
+                  <span>{fmtDay(r.due, true)}{late && " · late"}</span>
+                </span>
+              )}
+              <AssignMenu value={r.assignee} team={team} users={ctx.users} canAssign={editable} what={r.name}
+                onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
+              <div className="gp-req-tools">
+                <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "gate", id: gate.id, item: r.id }} label={r.name} />
+                {!editable && (act.mark || act.waive || act.reopen || (member && onLogItem)) && (
+                  <MoreMenu what={r.name}>
+                    {act.mark && status !== CriterionStatus.NotMet && (
+                      <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Flag incomplete</MenuItem>
+                    )}
+                    {act.mark && (
+                      <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
+                        {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
+                      </MenuItem>
+                    )}
+                    {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
+                    {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
+                    {member && onLogItem && (
+                      <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
+                    )}
+                  </MoreMenu>
                 )}
-                {act.mark && (
-                  <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
-                    {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
-                  </MenuItem>
+                {editable && (
+                  <MoreMenu what={r.name}>
+                    <MenuItem icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</MenuItem>
+                    {reorder && !first && <MenuItem icon={<ArrowUp16Regular />} onClick={() => run(`${r.name} moved up`, moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
+                    {reorder && !last && <MenuItem icon={<ArrowDown16Regular />} onClick={() => run(`${r.name} moved down`, moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
+                    {act.mark && status !== CriterionStatus.NotMet && (
+                      <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Flag incomplete</MenuItem>
+                    )}
+                    {act.mark && (
+                      <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
+                        {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
+                      </MenuItem>
+                    )}
+                    {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
+                    {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
+                    {member && onLogItem && (
+                      <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
+                    )}
+                    <MenuDivider />
+                    <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
+                  </MoreMenu>
                 )}
-                {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
-                {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
-                {member && onLogItem && (
-                  <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
-                )}
-              </MoreMenu>
-            )}
-            {editable && (
-              <MoreMenu what={r.name}>
-                <MenuItem icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</MenuItem>
-                {reorder && !first && <MenuItem icon={<ArrowUp16Regular />} onClick={() => run(`${r.name} moved up`, moveCriterion(gate, all, r.id, -1))}>Move up</MenuItem>}
-                {reorder && !last && <MenuItem icon={<ArrowDown16Regular />} onClick={() => run(`${r.name} moved down`, moveCriterion(gate, all, r.id, 1))}>Move down</MenuItem>}
-                {act.mark && status !== CriterionStatus.NotMet && (
-                  <MenuItem icon={<DismissCircle16Filled />} onClick={() => setMarkingIncomplete(true)}>Mark incomplete</MenuItem>
-                )}
-                {act.mark && (
-                  <MenuItem icon={<Clock12Regular />} onClick={() => run(r.waitingOnExternal ? `${r.name} external cleared` : `${r.name} waiting on external`, setRequirementExternal(gate, r, !r.waitingOnExternal))}>
-                    {r.waitingOnExternal ? "Clear waiting on external" : "Waiting on external"}
-                  </MenuItem>
-                )}
-                {act.waive && <MenuItem icon={<SubtractCircle16Regular />} onClick={() => setWaiving(true)}>Waive</MenuItem>}
-                {act.reopen && <MenuItem icon={<ArrowUndo16Regular />} onClick={() => run(`${r.name} reopened`, reopenRequirement(gate, r, who))}>Reopen</MenuItem>}
-                {member && onLogItem && (
-                  <MenuItem icon={<Add16Regular />} onClick={() => onLogItem(r.id)}>Log item…</MenuItem>
-                )}
-                <MenuDivider />
-                <MenuItem icon={<Delete16Regular />} onClick={() => setConfirmingRemove(true)}>Remove</MenuItem>
-              </MoreMenu>
-            )}
+              </div>
+            </div>
           </div>
           {reviewNote && <span className={"gp-req-note" + (status === CriterionStatus.NotMet ? " is-bad" : "")}>{reviewNote}</span>}
+          {waiving ? (
+            <InlineText initial="" label="Why it is waived" showLabel saveLabel="Waive"
+              onSave={(text) => {
+                const out = waiveRequirement(gate, r, text, who.by, ctx.today);
+                done(`${r.name} waived`, out);
+                return out.ok ? undefined : false;
+              }}
+              onCancel={() => setWaiving(false)} />
+          ) : markingIncomplete ? (
+            <InlineText initial={r.evidence ?? ""} label="Review note (optional)" showLabel saveLabel="Mark incomplete"
+              onSave={(text) => {
+                const out = markRequirementIncomplete(gate, r, text, who);
+                done(`${r.name} marked incomplete`, out);
+                return out.ok ? undefined : false;
+              }}
+              onCancel={() => setMarkingIncomplete(false)} />
+          ) : (
+            <div className="gp-req-meta">
+              <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
+                onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
+              {successCriteria.length > 0 && (
+                <button
+                  type="button"
+                  className={"gp-req-chip gp-sc-toggle" + (showCriteria ? " is-open" : "") + (criteriaDone === successCriteria.length ? " is-done" : "")}
+                  aria-expanded={showCriteria}
+                  onClick={() => setShowCriteria((v) => !v)}
+                >
+                  <TaskListLtrRegular fontSize={16} aria-hidden="true" />
+                  <span>Criteria {criteriaDone}/{successCriteria.length}</span>
+                </button>
+              )}
+              {linkedRaid.length === 1 && (
+                <button
+                  type="button"
+                  className={"gp-req-cat gp-req-raidlink" + (linkedAlert ? " is-bad" : linkedOpen ? "" : " is-closed")}
+                  title={linkedRaid[0].name}
+                  onClick={() => ctx.open({ type: "raid", id: linkedRaid[0].id })}
+                >
+                  {linkedLabel}
+                </button>
+              )}
+              {linkedRaid.length > 1 && (
+                <Menu>
+                  <MenuTrigger disableButtonEnhancement>
+                    <button
+                      type="button"
+                      className={"gp-req-cat gp-req-raidlink" + (linkedAlert ? " is-bad" : linkedOpen ? "" : " is-closed")}
+                    >
+                      {linkedLabel}
+                    </button>
+                  </MenuTrigger>
+                  <MenuPopover>
+                    <MenuList>
+                      {linkedRaid.map((x) => (
+                        <MenuItem key={x.id} onClick={() => ctx.open({ type: "raid", id: x.id })}>
+                          {RAID_TYPE_LABEL[x.type ?? RaidType.Risk] ?? "Log"}: {x.name}
+                        </MenuItem>
+                      ))}
+                    </MenuList>
+                  </MenuPopover>
+                </Menu>
+              )}
+              {(updatesCount > 0 || member) && (
+                <button
+                  type="button"
+                  className={"gp-req-chip gp-req-upd-btn" + (updatesCount > 0 ? " has-count" : " is-quiet") + (showUpdates ? " is-open" : "")}
+                  aria-expanded={showUpdates}
+                  onClick={() => setShowUpdates((v) => !v)}
+                >
+                  <Comment16Regular aria-hidden="true" />
+                  <span>{updatesCount > 0 ? `${updatesCount} ${updatesCount === 1 ? "update" : "updates"}` : "Updates"}</span>
+                </button>
+              )}
+              {when && <span className="gp-req-when">{when}</span>}
+            </div>
+          )}
           {successCriteria.length > 0 && showCriteria && (
             <div className={"gp-sc" + (settled ? " is-muted" : "")}>
               <span className="gp-sc-label">
@@ -458,93 +556,6 @@ function ChecklistRow({ ctx, gate, r, first, last, all, admin, editable, reorder
               </ul>
             </div>
           )}
-          {waiving ? (
-            <InlineText initial="" label="Why it is waived" showLabel saveLabel="Waive"
-              onSave={(text) => {
-                const out = waiveRequirement(gate, r, text, who.by, ctx.today);
-                done(`${r.name} waived`, out);
-                return out.ok ? undefined : false;
-              }}
-              onCancel={() => setWaiving(false)} />
-          ) : markingIncomplete ? (
-            <InlineText initial={r.evidence ?? ""} label="Review note (optional)" showLabel saveLabel="Mark incomplete"
-              onSave={(text) => {
-                const out = markRequirementIncomplete(gate, r, text, who);
-                done(`${r.name} marked incomplete`, out);
-                return out.ok ? undefined : false;
-              }}
-              onCancel={() => setMarkingIncomplete(false)} />
-          ) : (
-            <div className="gp-req-meta">
-              {r.due && (
-                <span className={"gp-req-due" + (late ? " is-late" : "")}>
-                  {fmtDay(r.due, true)}{late && " · late"}
-                </span>
-              )}
-              {r.waitingOnExternal && (
-                <span className="gp-req-cat is-ext" aria-label="Waiting on external">
-                  <Clock12Regular aria-hidden="true" /> External
-                </span>
-              )}
-              {successCriteria.length > 0 && (
-                <button
-                  type="button"
-                  className={"gp-req-cat gp-sc-toggle" + (showCriteria ? " is-open" : "")}
-                  aria-expanded={showCriteria}
-                  onClick={() => setShowCriteria((v) => !v)}
-                >
-                  Criteria {criteriaDone}/{successCriteria.length}
-                </button>
-              )}
-              {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
-              {linkedRaid.length === 1 && (
-                <button
-                  type="button"
-                  className={"gp-req-cat gp-req-raidlink" + (linkedAlert ? " is-bad" : linkedOpen ? "" : " is-closed")}
-                  title={linkedRaid[0].name}
-                  onClick={() => ctx.open({ type: "raid", id: linkedRaid[0].id })}
-                >
-                  {linkedLabel}
-                </button>
-              )}
-              {linkedRaid.length > 1 && (
-                <Menu>
-                  <MenuTrigger disableButtonEnhancement>
-                    <button
-                      type="button"
-                      className={"gp-req-cat gp-req-raidlink" + (linkedAlert ? " is-bad" : linkedOpen ? "" : " is-closed")}
-                    >
-                      {linkedLabel}
-                    </button>
-                  </MenuTrigger>
-                  <MenuPopover>
-                    <MenuList>
-                      {linkedRaid.map((x) => (
-                        <MenuItem key={x.id} onClick={() => ctx.open({ type: "raid", id: x.id })}>
-                          {RAID_TYPE_LABEL[x.type ?? RaidType.Risk] ?? "Log"}: {x.name}
-                        </MenuItem>
-                      ))}
-                    </MenuList>
-                  </MenuPopover>
-                </Menu>
-              )}
-              <AssignMenu value={r.assignee} team={team} users={ctx.users} canAssign={editable} what={r.name}
-                onAssign={(who) => run(who ? `${r.name} assigned to ${who}` : `${r.name} unassigned`, assignCriterion(gate, r, team, who))} />
-              <RefLink url={r.documentUrl} what={r.name} canEdit={act.link} label
-                onSave={(url) => run(url ? `Link saved on ${r.name}` : `Link removed from ${r.name}`, setRequirementLink(gate, r, url), "member")} />
-              {(updatesCount > 0 || member) && (
-                <button
-                  type="button"
-                  className={"gp-link-btn gp-req-upd-btn" + (showUpdates ? " is-open" : "")}
-                  aria-expanded={showUpdates}
-                  onClick={() => setShowUpdates((v) => !v)}
-                >
-                  {updatesCount > 0 ? `${updatesCount} ${updatesCount === 1 ? "update" : "updates"}` : "Updates"}
-                </button>
-              )}
-              {when && <span className="gp-req-when">{when}</span>}
-            </div>
-          )}
           {showUpdates && (
             <UpdatesSection
               ctx={ctx}
@@ -578,22 +589,25 @@ export function RefLink({ url, what, canEdit, onSave }: {
   }
   if (!url) {
     return canEdit ? (
-      <button type="button" className="gp-link-btn gp-ref-add" onClick={() => setEditing(true)} aria-label={`Add link to ${what}`}>
-        Add link
+      <button type="button" className="gp-req-chip gp-ref-add is-quiet" onClick={() => setEditing(true)} aria-label={`Add link to ${what}`}>
+        <Attach16Regular aria-hidden="true" />
+        <span>Add link</span>
       </button>
     ) : null;
   }
   const safe = safeHref(url);
   const text = linkName(url);
   return (
-    <span className="gp-ref-link">
-      {safe ? (
-        <a href={safe} target="_blank" rel="noopener noreferrer" title={url}>
-          <Document16Regular aria-hidden="true" /><span>{text}</span><Open12Regular aria-hidden="true" />
-        </a>
-      ) : (
-        <span className="gp-muted" title={url}><Document16Regular aria-hidden="true" /> {text}</span>
-      )}
+    <span className="gp-ref">
+      <span className="gp-ref-link">
+        {safe ? (
+          <a href={safe} target="_blank" rel="noopener noreferrer" title={url}>
+            <Document16Regular aria-hidden="true" /><span>{text}</span><Open12Regular aria-hidden="true" />
+          </a>
+        ) : (
+          <span className="gp-muted" title={url}><Document16Regular aria-hidden="true" /> {text}</span>
+        )}
+      </span>
       {canEdit && (
         <button type="button" className="gp-link-btn gp-ref-edit" onClick={() => setEditing(true)} aria-label={`Edit link on ${what}`}>
           Edit

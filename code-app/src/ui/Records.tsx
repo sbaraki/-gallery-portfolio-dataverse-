@@ -1,5 +1,5 @@
 /** Centered 2-column Project Modal + in-modal Slide-Over Details Sheet host:
- *  - Project Modal (Left: Schedule | Spending | Log; Right: persistent ProjectSummaryRail)
+ *  - Project Modal (Plan | Spending | Log, with Team in DetailsSheet)
  *  - Slide-Over Details Sheet for inspecting/editing Gate, Phase, Spending request, RAID item, or Team
  *  - Compact centered Dialog for standalone Gallery records */
 import { Button, Dialog, DialogSurface, DialogTitle, Tooltip } from "@fluentui/react-components";
@@ -26,7 +26,7 @@ export type RailRecord = Open;
 
 const TAB_LABEL: Record<ProjectTab, string> = {
   overview: "Overview",
-  plan: "Schedule",
+  plan: "Plan",
   raid: "Log",
   spending: "Spending",
   team: "Team"
@@ -452,7 +452,7 @@ export function OpenRecord({ ctx, open, onClose, onBackToProject, fromMyWork, on
         <DetailsSheet
           crumb={
             <button type="button" className="gp-crumb-btn gp-crumb-back" onClick={closeSheet}>
-              <ArrowLeft16Regular aria-hidden="true" /> Summary
+              <ArrowLeft16Regular aria-hidden="true" /> {TAB_LABEL[activeTab]}
             </button>
           }
           title="Project team"

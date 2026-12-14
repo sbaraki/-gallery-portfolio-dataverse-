@@ -133,7 +133,6 @@ export function PhaseTrack({
             <>
               {dot}
               <span className="gp-pm-node-labelwrap">
-                {st.hueClass && <span className="gp-pm-node-phase" aria-hidden="true" />}
                 <span className="gp-pm-node-label">{st.label}</span>
               </span>
             </>

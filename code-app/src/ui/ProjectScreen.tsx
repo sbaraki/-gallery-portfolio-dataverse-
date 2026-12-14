@@ -1,9 +1,8 @@
-/** Centered 2-column Project Modal body:
- *  - Left column (~60%): 3 focused workspace tabs (Schedule | Spending | Log)
- *  - Right column (~40%): Persistent ProjectSummaryRail (Current Gate checklist, Budget pulse, Open items, Team)
- *  - TeamTab exported for rendering inside the Slide-Over DetailsSheet. */
+/** Centered single-column Project Modal body:
+ *  - Top tab bar: Plan | Spending | Log, plus a compact Team trigger (opens TeamTab in DetailsSheet).
+ *  - Full-width workspace scroll area for each tab. */
 import { Button, Dropdown, Field, Option, Tab, TabList, Tooltip } from "@fluentui/react-components";
-import { Add16Regular, Clock12Regular, Delete16Regular } from "@fluentui/react-icons";
+import { Add16Regular, Clock12Regular, Delete16Regular, Person16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tempId } from "../data/store.ts";
 import { assignPerson, MUSEUM_ROLES, teamOf, unassign, updateMemberRole } from "../domain/access.ts";
@@ -21,14 +20,12 @@ import {
 } from "../domain/stageGate.ts";
 import { scrollBehavior } from "./keys.ts";
 import type { Expense, Gallery, Gate, Location, Project } from "../domain/types.ts";
-import { FindBox, ItemLink, money, Person, SaveErrorBar, ShowAll, useShowAll } from "./bits.tsx";
+import { FindBox, ItemLink, Person, SaveErrorBar, ShowAll, useShowAll, UserAvatar } from "./bits.tsx";
 import { SEARCH_FROM, TABLE_PAGE, matchesSearch, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
-import { GATE_STATE_LABEL } from "./GateMark.tsx";
 import { inspectorOfRoute, type ProjectTab } from "./route.ts";
 import { PlanTab } from "./PlanTab.tsx";
 import { SpendingTab, type LineEdit } from "./SpendingTab.tsx";
-import { ProjectSummaryRail } from "./ProjectActionDrawer.tsx";
 
 /** Concise subtitle for the Project Modal header: open-to-public dates pill. */
 export function ProjectMetaLine({ project }: { project: Project }) {
@@ -92,7 +89,7 @@ export interface ProjectTabCounts {
 }
 
 const TAB_ITEMS: { value: ProjectTab; label: string }[] = [
-  { value: "plan", label: "Schedule" },
+  { value: "plan", label: "Plan" },
   { value: "spending", label: "Spending" },
   { value: "raid", label: "Log" }
 ];
@@ -161,6 +158,7 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
   const [spendSearch, setSpendSearch] = useState("");
   const [spendYear, setSpendYear] = useState<number>();
   const [spendExpanded, setSpendExpanded] = useState<Set<string>>(() => new Set());
+  const team = useMemo(() => teamOf(data, project.id), [data, project.id]);
   const activeTab: ProjectTab = tab === "spending" || tab === "raid" ? tab : "plan";
 
   useEffect(() => {
@@ -172,67 +170,60 @@ export function ProjectBody({ ctx, project, programme, tab, item, counts, onTabC
     setSpendExpanded(new Set());
   }, [project.id]);
 
-  const curGateState = programme.currentGate?.assessment?.state;
-  const b = view.budget;
-
   return (
-    <>
-      <div className="gp-pm-split">
-        <div className="gp-pm-left">
-          <div className="gp-pm-mobile-pulse">
-            <span>
-              {curGateState ? `Gate: ${GATE_STATE_LABEL[curGateState]}` : "All gates passed"}
-              {b.budget > 0 && ` · ${b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}`}
-            </span>
-            <button
-              type="button"
-              className="gp-link-btn"
-              onClick={() => document.getElementById("gp-pm-summary")?.scrollIntoView({ behavior: scrollBehavior() })}
-            >
-              Summary ↓
-            </button>
-          </div>
-          <div className="gp-pm-tabs">
-            <ProjectTabRail tab={activeTab} counts={counts} onSelect={onTabChange} />
-          </div>
-          <div className="gp-pm-left-scroll">
-            <SaveErrorBar ctx={ctx} />
-            <div className="gp-project-tab">
-              {activeTab === "plan" && (
-                <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} onAddPhase={onAddPhase} onEditGate={onEditGate} onLogItem={onNewRaid} />
-              )}
-              {activeTab === "spending" && (
-                <>
-                  <h2 className="gp-sr-only">Spending</h2>
-                  <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
-                    search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
-                    expanded={spendExpanded} onExpanded={setSpendExpanded}
-                    onEdit={(e) => { if (e === "new") onNewExpense(); else onEditExpense(e); }}
-                    onLog={onEditLine}
-                    canLogExpense={approvedRequests.length > 0}
-                    onLogNew={onNewLine} />
-                </>
-              )}
-              {activeTab === "raid" && (
-                <>
-                  <h2 className="gp-sr-only">Project log</h2>
-                  <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
-                    search={raidSearch} onSearch={setRaidSearch} onNew={() => onNewRaid()} spot={item} />
-                </>
-              )}
-            </div>
+    <div className="gp-pm-split">
+      <div className="gp-pm-left">
+        <div className="gp-pm-tabs">
+          <ProjectTabRail tab={activeTab} counts={counts} onSelect={onTabChange} />
+          <Button
+            size="small"
+            appearance="subtle"
+            className="gp-pm-team-btn"
+            aria-label={`Project team (${team.length})`}
+            onClick={onManageTeam}
+          >
+            {team.length > 0 ? (
+              <span className="gp-pm-team-stack" aria-hidden="true">
+                {team.slice(0, 3).map((m) => (
+                  <UserAvatar key={m.id} name={m.name} users={ctx.users} size={16} />
+                ))}
+              </span>
+            ) : (
+              <Person16Regular aria-hidden="true" />
+            )}
+            <span>Team</span>
+            <span className="gp-tabcount">{team.length}</span>
+          </Button>
+        </div>
+        <div className="gp-pm-left-scroll">
+          <SaveErrorBar ctx={ctx} />
+          <div className="gp-project-tab">
+            {activeTab === "plan" && (
+              <ScheduleAndGatesTab ctx={ctx} project={project} programme={programme} view={view} onOpenSpending={() => onTabChange("spending")} onAddPhase={onAddPhase} onEditGate={onEditGate} onLogItem={onNewRaid} />
+            )}
+            {activeTab === "spending" && (
+              <>
+                <h2 className="gp-sr-only">Spending</h2>
+                <SpendingTab ctx={ctx} view={view} item={item} filter={spendFilter} onFilter={setSpendFilter}
+                  search={spendSearch} onSearch={setSpendSearch} year={spendYear} onYear={setSpendYear}
+                  expanded={spendExpanded} onExpanded={setSpendExpanded}
+                  onEdit={(e) => { if (e === "new") onNewExpense(); else onEditExpense(e); }}
+                  onLog={onEditLine}
+                  canLogExpense={approvedRequests.length > 0}
+                  onLogNew={onNewLine} />
+              </>
+            )}
+            {activeTab === "raid" && (
+              <>
+                <h2 className="gp-sr-only">Project log</h2>
+                <RaidTab ctx={ctx} view={view} filter={raidFilter} onFilter={setRaidFilter}
+                  search={raidSearch} onSearch={setRaidSearch} onNew={() => onNewRaid()} spot={item} />
+              </>
+            )}
           </div>
         </div>
-        <aside id="gp-pm-summary" className="gp-pm-right" aria-label="Project summary">
-          <ProjectSummaryRail
-            ctx={ctx}
-            view={view}
-            programme={programme}
-            onManageTeam={onManageTeam}
-          />
-        </aside>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -344,43 +335,67 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
       </div>
 
       {shown.length > 0 ? (
-        <ul className="gp-sb-list gp-log-list" aria-label="Project log">
-          {shown.map((r, i) => {
-            const open = isOpenRaid(r);
-            const alert = isRaidAlert(r, today);
-            const overdue = isOverdueRaid(r, today);
-            const openDetail = () => ctx.open({ type: "raid", id: r.id });
-            const typeName = RAID_TYPE_LABEL[r.type ?? 100000000];
-            const label = `${typeName}: ${r.name}${alert ? ", flagged" : ""}`;
-            return (
-              <li
-                key={r.id}
-                className={"gp-sb-row gp-log-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
-                  + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
-              >
-                <div className="gp-log-body">
-                  <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn" onClick={openDetail} aria-label={label}>
-                    <span className="gp-sb-title">{r.name}</span>
-                  </button>
-                  {r.details && <p className="gp-sb-desc">{r.details}</p>}
-                  <div className="gp-req-meta">
-                    {r.due && (
-                      <span className={"gp-req-due" + (overdue ? " is-late" : "")}>
-                        {fmtDay(r.due, true)}{overdue && " · late"}
-                      </span>
-                    )}
-                    {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
-                    {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
-                    <span className="gp-req-cat">{typeName}</span>
-                    {!open && <span className="gp-req-cat">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
-                    {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">Unassigned</span>}
-                  </div>
-                </div>
-                <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "raid", id: r.id }} label={r.name} />
-              </li>
-            );
-          })}
-        </ul>
+        <table className="gp-ledger-table gp-log-list" aria-label="Project log">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th className="gp-col-md">Type</th>
+              <th className="gp-col-md">Status</th>
+              <th className="gp-col-lg">Owner</th>
+              <th className="gp-col-date">Due</th>
+              <th className="gp-col-act" aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r, i) => {
+              const open = isOpenRaid(r);
+              const alert = isRaidAlert(r, today);
+              const overdue = isOverdueRaid(r, today);
+              const openDetail = () => ctx.open({ type: "raid", id: r.id });
+              const typeName = RAID_TYPE_LABEL[r.type ?? 100000000];
+              const label = `${typeName}: ${r.name}${alert ? ", flagged" : ""}`;
+              return (
+                <tr
+                  key={r.id}
+                  className={"gp-ledger-row gp-log-row" + (alert ? " is-alert" : "") + (open ? "" : " is-closed")
+                    + (spotted === r.id ? " is-spot" : "") + (openRaidId === r.id ? " is-selected" : "")}
+                >
+                  <td className="gp-td-main">
+                    <button type="button" ref={(el) => { itemRefs.current[i] = el; }} className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={label}>
+                      <span className="gp-sb-title">{r.name}</span>
+                    </button>
+                    {r.details && <p className="gp-sb-desc">{r.details}</p>}
+                    <div className="gp-td-sub gp-only-sm">
+                      <span className="gp-muted">{typeName}</span>
+                      {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
+                      {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
+                      {!open && <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
+                      {r.assignee && <span className="gp-muted">{r.assignee}</span>}
+                    </div>
+                  </td>
+                  <td className="gp-col-md gp-muted">{typeName}</td>
+                  <td className="gp-col-md">
+                    <span className="gp-ledger-flags">
+                      {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
+                      {r.waitingOnExternal && <span className="gp-req-cat is-ext" aria-label="Waiting on external"><Clock12Regular aria-hidden="true" /> External</span>}
+                      {!open && <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
+                      {open && r.priority !== Priority.High && !r.waitingOnExternal && <span className="gp-muted">Open</span>}
+                    </span>
+                  </td>
+                  <td className="gp-col-lg">
+                    {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
+                  </td>
+                  <td className={"gp-col-date gp-num" + (overdue ? " gp-cell-bad" : " gp-muted")}>
+                    {r.due ? `${fmtDay(r.due, true)}${overdue ? " · late" : ""}` : "—"}
+                  </td>
+                  <td className="gp-col-act">
+                    <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "raid", id: r.id }} label={r.name} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       ) : (
         <p className="gp-empty">{search ? "Nothing matches." : filter === "alerts" ? "No flagged items." : "Nothing here."}</p>
       )}

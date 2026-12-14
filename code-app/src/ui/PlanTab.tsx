@@ -4,7 +4,7 @@ import {
   Button, Checkbox, Field, Input, Menu, MenuDivider, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody, Tooltip
 } from "@fluentui/react-components";
 import {
-  Add16Regular, Checkmark16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular
+  Add16Regular, Checkmark16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular, Dismiss16Regular, Edit16Regular, LockClosed16Regular, MoreHorizontal16Regular, Person16Regular
 } from "@fluentui/react-icons";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { PhaseType, ProjectType, RecordStatus } from "../domain/choices.ts";
@@ -22,7 +22,6 @@ import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import { AddPhaseForm, combine, ConfirmDialog, GateForm, SaveTemplateDialog } from "./setupForms.tsx";
 import { Requirements } from "./Requirements.tsx";
 import { useLiveGrid } from "./LiveGrid.tsx";
-import { phaseHue } from "./Timeline.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
 export type Run = (label: string, o: Outcome, need?: "customizer" | "admin" | "member") => void;
@@ -45,7 +44,12 @@ export function AssignMenu({ value, team, users, canAssign, what, onAssign }: {
       <MenuTrigger disableButtonEnhancement>
         <Button size="small" appearance="subtle" className={"gp-assign" + (value ? "" : " is-empty")}
           aria-label={value ? `${what}: assigned to ${value}. Change` : `Assign ${what}`}>
-          {value ? <Person name={value} users={users} size={16} /> : "Assign"}
+          {value ? <Person name={value} users={users} size={16} /> : (
+            <span className="gp-assign-empty">
+              <Person16Regular aria-hidden="true" />
+              <span>Assign</span>
+            </span>
+          )}
         </Button>
       </MenuTrigger>
       <MenuPopover><MenuList>
@@ -231,7 +235,6 @@ function PhaseList({ ctx, programme, admin, canSchedule, run, isExpanded, onTogg
     const of = subPhaseOf(ph, projectPhases);
     const g = pl.gate;
     const a = pl.assessment;
-    const hue = phaseHue(pl);
     const editing = grid.edit?.row?.id === pl.id;
     const isExp = isExpanded(pl);
     const criteria = g ? sortCriteria(data.gateCriteria.filter((c) => c.gateId === g.id)) : [];
@@ -332,7 +335,6 @@ function PhaseList({ ctx, programme, admin, canSchedule, run, isExpanded, onTogg
               </span>
               <span className="gp-plan-row-main">
                 <span className="gp-plan-row-name">
-                  {!of && <span className={`gp-plan-dot ${hue}`} aria-hidden="true" />}
                   {ph.name}
                   {pl.locked && <LockClosed16Regular className="gp-plan-lock" aria-label="Locked" />}
                 </span>

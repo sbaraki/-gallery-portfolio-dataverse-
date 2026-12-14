@@ -88,26 +88,26 @@ async function main() {
     const projModal = page.getByRole("dialog", { name: /408 special exhibition/i });
     await projModal.waitFor({ state: "visible", timeout: 15000 });
     check(await page.getByRole("grid", { name: "Roadmap", includeHidden: true }).isVisible(), "Roadmap stays live behind the Project Modal");
-    check((await projModal.getByRole("tab").count()) === 3, "Project Modal shows 3 workspace tabs (Schedule, Spending, Log)");
+    check((await projModal.getByRole("tab").count()) === 3, "Project Modal shows 3 workspace tabs (Plan, Spending, Log)");
     const addPhaseBtn = projModal.getByRole("button", { name: "Add phase" });
     await addPhaseBtn.waitFor({ state: "visible", timeout: 5000 });
-    check(await addPhaseBtn.isVisible(), "Project Modal lands on Schedule tab by default");
-    const summaryRail = projModal.getByRole("complementary", { name: "Project summary" });
-    check(await summaryRail.getByRole("region", { name: "Current gate checklist" }).isVisible(), "Summary rail shows Current gate checklist");
-    check(await summaryRail.getByRole("region", { name: "Budget summary" }).isVisible(), "Summary rail shows Budget summary");
-    check(await summaryRail.getByRole("region", { name: "Team" }).isVisible(), "Summary rail shows Team");
+    check(await addPhaseBtn.isVisible(), "Project Modal lands on Plan tab by default");
+    check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
+      "Project Modal omits the right-hand summary rail");
     await projModal.getByRole("tab", { name: /^Spending/ }).click();
     const newExpBtn = projModal.getByRole("button", { name: "New expense" });
     await newExpBtn.waitFor({ state: "visible", timeout: 5000 });
+    check(await projModal.getByRole("region", { name: "Budget summary" }).isVisible(),
+      "Spending tab shows Budget summary");
     check(await newExpBtn.isVisible() && await projModal.getByRole("button", { name: "New request" }).isVisible(),
       "Spending tab shows New expense next to New request");
-    await summaryRail.getByRole("button", { name: "Manage" }).click();
+    await projModal.getByRole("button", { name: /^Project team/ }).click();
     const teamSheet = projModal.getByRole("region", { name: "Project team" });
     await teamSheet.waitFor({ state: "visible", timeout: 5000 });
-    check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Manage Team opens Team in the Slide-Over Details Sheet");
+    check(await teamSheet.getByRole("heading", { name: /^Team/ }).isVisible(), "Team button opens Team in the Slide-Over Details Sheet");
     await teamSheet.getByRole("button", { name: "Close details" }).click();
     await teamSheet.waitFor({ state: "hidden", timeout: 5000 });
-    await projModal.getByRole("tab", { name: /^Schedule/ }).click();
+    await projModal.getByRole("tab", { name: /^Plan/ }).click();
     await shot(page, "admin-project-modal-1440");
 
     // A RAID item on the Log tab opens inside the Slide-Over Details Sheet
@@ -144,7 +144,7 @@ async function main() {
     await projModal.getByRole("button", { name: "Close", exact: true }).click();
     await projModal.waitFor({ state: "hidden", timeout: 5000 });
 
-    // 1b2. New project flow: only created in Settings (not in toolbar), lands on Schedule (1 top Add phase button, simplified duration input), reopening returns to Schedule cleanly.
+    // 1b2. New project flow: only created in Settings (not in toolbar), lands on Plan (1 top Add phase button, simplified duration input), reopening returns to Plan cleanly.
     check((await page.getByRole("button", { name: "New project" }).count()) === 0, "toolbar hides New project button");
     await page.getByRole("button", { name: "Settings" }).click();
     const newProjSettings = page.getByRole("dialog", { name: "Settings" });
@@ -159,8 +159,8 @@ async function main() {
     await newProjDlg.waitFor({ state: "hidden", timeout: 10000 });
     const newProjModal = page.getByRole("dialog", { name: "Smoke test exhibition" });
     await newProjModal.waitFor({ state: "visible", timeout: 10000 });
-    check(await newProjModal.getByText("No phases yet.").isVisible(), "new project opens on Schedule tab showing empty state");
-    check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Schedule shows only the top Add phase button");
+    check(await newProjModal.getByText("No phases yet.").isVisible(), "new project opens on Plan tab showing empty state");
+    check((await newProjModal.getByRole("button", { name: "Add phase" }).count()) === 1, "empty Plan shows only the top Add phase button");
     await newProjModal.getByRole("button", { name: "Add phase" }).click();
     const addPhaseDlg = newProjModal.getByRole("region", { name: "Add phase" });
     await addPhaseDlg.waitFor({ state: "visible", timeout: 10000 });
@@ -175,7 +175,7 @@ async function main() {
     await newProjModal.waitFor({ state: "hidden", timeout: 5000 });
     await page.locator(".gp-row-project", { hasText: "Smoke test exhibition" }).locator(".gp-namebtn").click();
     await newProjModal.waitFor({ state: "visible", timeout: 10000 });
-    check(await newProjModal.getByText("Idea development").first().isVisible(), "reopening a project from Roadmap lands on Schedule with the new phase");
+    check(await newProjModal.getByText("Idea development").first().isVisible(), "reopening a project from Roadmap lands on Plan with the new phase");
     await newProjModal.getByRole("button", { name: "Close", exact: true }).click();
     await newProjModal.waitFor({ state: "hidden", timeout: 5000 });
 
@@ -198,9 +198,9 @@ async function main() {
     await myWorkBtn.click();
     const myWorkPanel = page.getByRole("dialog", { name: "My hub" });
     await myWorkPanel.waitFor({ state: "visible", timeout: 10000 });
-    const hasTriage = await myWorkPanel.getByRole("region", { name: "To triage" }).isVisible();
+    const hasReview = await myWorkPanel.getByRole("region", { name: "Needs review" }).isVisible();
     const hasWithEo = await myWorkPanel.getByRole("region", { name: "Pending" }).isVisible();
-    check(hasTriage || hasWithEo, "My hub shows To triage / Pending section for PM");
+    check(hasReview || hasWithEo, "My hub shows Needs review / Pending section for PM");
     check(await myWorkPanel.getByRole("region", { name: "Flagged items" }).isVisible(), "My hub shows Flagged items section for PM");
     check(await myWorkPanel.getByRole("region", { name: "Private tasks" }).isVisible(), "My hub shows Private tasks column");
     check((await myWorkPanel.getByRole("tab").count()) === 0, "My hub has no tab bar");

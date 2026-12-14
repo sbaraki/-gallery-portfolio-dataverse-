@@ -3,7 +3,6 @@ import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle,
   Field, Input, Radio, RadioGroup, Spinner, Switch
 } from "@fluentui/react-components";
-import { DocumentPdf16Regular } from "@fluentui/react-icons";
 import { useMemo, useState, type FormEvent } from "react";
 import type { Me } from "../domain/access.ts";
 import { isISODay } from "../domain/dates.ts";
@@ -143,7 +142,7 @@ export function ExportPdfDialog({
               <Button
                 type="submit"
                 appearance="primary"
-                icon={busy ? <Spinner size="tiny" /> : <DocumentPdf16Regular />}
+                icon={busy ? <Spinner size="tiny" /> : undefined}
                 disabled={busy || !rangeValid}
               >
                 {busy ? "Generating\u2026" : "Export PDF"}

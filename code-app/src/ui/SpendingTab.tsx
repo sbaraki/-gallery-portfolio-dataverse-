@@ -2,18 +2,18 @@
  *  for approved commitments, and RequestDetails rendered inside the shared right-side InspectorDrawer. */
 import {
   Button,
-  Menu, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip
+  Menu, MenuItem, MenuItemRadio, MenuList, MenuPopover, MenuTrigger, Tooltip
 } from "@fluentui/react-components";
 import {
   Add16Regular, ArrowDownload16Regular, ArrowUndo16Regular, Attach16Regular, ChevronDown16Regular, ChevronRight16Regular, Delete16Regular,
   Dismiss12Regular, DocumentPdf20Regular, Edit16Regular, MoreHorizontal16Regular, Warning16Filled, Warning16Regular
 } from "@fluentui/react-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BUDGET_LINE_LABEL, CommentTarget, PAYMENT_METHOD_LABEL } from "../domain/choices.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { projectFiscalXlsx, XLSX_MIME } from "../domain/exportXlsx.ts";
 import {
-  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, parseBudgetAllocations, projectCode,
+  applyApproval, approvalActions, canLogExpenses, fiscalLabel, fiscalPlanOf, fundsLabel, lineYear, parseBudgetAllocations, projectCode,
   removeExpense, removeExpenseLine, requestLines, requestYear, saveBudgetAllocations, spendCounts, spendRows, spentOf, stageOf, STAGE_LABEL,
   type BudgetAllocations, type ProjectView, type SpendFilter, type YearAllocations
 } from "../domain/project.ts";
@@ -25,9 +25,9 @@ import {
   forApprovalDraft, isPm, requesterOf, returnOf, sendEoEmail, viewApproval, type EoApprovalExtras
 } from "./approval.ts";
 import type { ForApprovalEmail } from "../domain/emailApproval.ts";
-import { BudgetMeter, FindBox, ItemLink, MeterKey, Person, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
+import { BudgetMeter, FindBox, ItemLink, ShowAll, approveImpact, money, useShowAll } from "./bits.tsx";
 import { UpdatesSection } from "./UpdatesSection.tsx";
-import { SEARCH_FROM, TABLE_PAGE, pageOf } from "../domain/list.ts";
+import { TABLE_PAGE, pageOf } from "../domain/list.ts";
 import type { Ctx } from "./ctx.ts";
 import { ApproveEoDialog, DraftEoDialog, ReturnDialog } from "./forms.tsx";
 import { downloadBytes } from "./files.ts";
@@ -63,8 +63,11 @@ export function StageCell({ e, today }: { e: Expense; today: ISODay }) {
   );
 }
 
+const roundCents = (n: number) => Math.round(n * 100) / 100;
+const fmtSigned = (n: number | undefined) => n === undefined ? "—" : n < 0 ? `-${money(-n)}` : money(n);
+
 export function SpendingTab({
-  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, expanded: propExpanded, onExpanded, onEdit, onLog: _onLog, canLogExpense, onLogNew
+  ctx, view, item, filter: propFilter, onFilter, search: propSearch, onSearch, year: propYear, onYear, expanded: propExpanded, onExpanded, onEdit, onLog, canLogExpense, onLogNew
 }: {
   ctx: Ctx; view: ProjectView; /** A request to open (from a link). */ item?: string;
   filter?: SpendFilter; onFilter?(f: SpendFilter): void;
@@ -235,12 +238,84 @@ export function SpendingTab({
   const isMember = ctx.can("member", view.project.id);
   const isAdmin = ctx.can("admin");
   const activeCatFilter = isAdmin ? catFilter : undefined;
+  const [viewMode, setViewMode] = useState<"requests" | "expenses">("requests");
+  const [reqSort, setReqSort] = useState<"recent" | "amount" | "spent" | "left">("recent");
+  const [expSort, setExpSort] = useState<"recent" | "amount" | "name">("recent");
+
   const rows = useMemo(() => {
     const base = spendRows(expenses, filter, search, category);
-    return activeCatFilter === undefined ? base : base.filter((e) => (e.budgetLine ?? 100000006) === activeCatFilter);
-  }, [expenses, filter, search, activeCatFilter]);
-  const [showAll, onShowAll] = useShowAll(filter, search, year, activeCatFilter);
+    const filtered = activeCatFilter === undefined ? base : base.filter((e) => (e.budgetLine ?? 100000006) === activeCatFilter);
+    if (reqSort === "recent") return filtered;
+    return [...filtered].sort((a, b) => {
+      if (reqSort === "amount") return (b.amount ?? 0) - (a.amount ?? 0);
+      const sa = spentOf(a, ctx.data.expenseLines).spent;
+      const sb = spentOf(b, ctx.data.expenseLines).spent;
+      if (reqSort === "spent") return sb - sa;
+      const la = stageOf(a) === "approved" ? (a.amount ?? 0) - sa : -Infinity;
+      const lb = stageOf(b) === "approved" ? (b.amount ?? 0) - sb : -Infinity;
+      return lb - la;
+    });
+  }, [expenses, filter, search, activeCatFilter, reqSort, ctx.data.expenseLines]);
+
+  const reqTotals = useMemo(() => {
+    let committed = 0;
+    let pending = 0;
+    let spent = 0;
+    for (const e of rows) {
+      const st = stageOf(e);
+      if (st === "approved") {
+        committed = roundCents(committed + (e.amount ?? 0));
+        spent = roundCents(spent + spentOf(e, ctx.data.expenseLines).spent);
+      } else if (st === "submitted" || st === "witheo") {
+        pending = roundCents(pending + (e.amount ?? 0));
+      }
+    }
+    return { committed, pending, spent, left: roundCents(committed - spent) };
+  }, [rows, ctx.data.expenseLines]);
+
+  const projectLines = useMemo(() => {
+    const byId = new Map(view.expenses.map((e) => [e.id, e]));
+    return ctx.data.expenseLines
+      .map((line) => ({ line, parent: byId.get(line.expenseId) }))
+      .filter((x): x is { line: ExpenseLine; parent: Expense } => !!x.parent);
+  }, [view.expenses, ctx.data.expenseLines]);
+
+  const yearLinesCount = useMemo(() => {
+    if (year === undefined) return projectLines.length;
+    return projectLines.filter(({ line }) => lineYear(line, ctx.today) === year).length;
+  }, [projectLines, year, ctx.today]);
+
+  const filteredLines = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = projectLines.filter(({ line, parent }) => {
+      if (year !== undefined && lineYear(line, ctx.today) !== year) return false;
+      if (activeCatFilter !== undefined && (parent.budgetLine ?? 100000006) !== activeCatFilter) return false;
+      if (!q) return true;
+      const hay = [
+        line.name,
+        line.vendor,
+        line.reference,
+        parent.name,
+        category(parent),
+        PAYMENT_METHOD_LABEL[parent.paymentMethod ?? -1]
+      ].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (expSort === "amount") return (b.line.amount ?? 0) - (a.line.amount ?? 0);
+      if (expSort === "name") return a.line.name.localeCompare(b.line.name);
+      return (b.line.date ?? "").localeCompare(a.line.date ?? "") || a.line.name.localeCompare(b.line.name);
+    });
+  }, [projectLines, year, ctx.today, activeCatFilter, search, expSort]);
+
+  const expTotal = useMemo(
+    () => roundCents(filteredLines.reduce((s, x) => s + (x.line.amount ?? 0), 0)),
+    [filteredLines]
+  );
+
+  const [showAll, onShowAll] = useShowAll(filter, search, year, activeCatFilter, viewMode, reqSort, expSort);
   const { shown, more } = pageOf(rows, showAll, TABLE_PAGE);
+  const { shown: shownLines, more: moreLines } = pageOf(filteredLines, showAll, TABLE_PAGE);
   const activeInspect = inspectorOfRoute(ctx.route);
   const openReqId = activeInspect?.type === "request" ? activeInspect.id : undefined;
 
@@ -251,11 +326,14 @@ export function SpendingTab({
   const tableCont = activeFyPlan ? activeFyPlan.contingency : plan.totals.contingency;
   const tableForecast = activeFyPlan ? (activeFyPlan.hasForecast ? activeFyPlan.forecast : undefined) : (plan.totals.hasAllocations ? plan.totals.totalAllocated : undefined);
   const tableCommitted = activeFyPlan ? activeFyPlan.committed : plan.totals.committed;
+  const tableAvailable = tableForecast !== undefined ? roundCents(tableForecast - tableCommitted) : undefined;
+  const tableOver = activeFyPlan ? activeFyPlan.over : plan.totals.over;
   const tableSpent = activeFyPlan ? activeFyPlan.spent : plan.totals.spent;
   const tableLeft = activeFyPlan ? activeFyPlan.left : plan.totals.left;
   const tableOverspent = activeFyPlan ? activeFyPlan.overspent : plan.totals.overspent;
-  const canEditForecast = isAdmin && editingFy !== undefined;
+  const canEditForecast = isAdmin && (editingFy !== undefined || (plan.multiYear && !plan.hasLegacyUnassigned));
   const showForecastInputs = canEditForecast && editingForecast;
+  const isMultiFyEdit = showForecastInputs && plan.multiYear && year === undefined;
   const addableYears = useMemo(() => {
     const minY = plan.years[0];
     const maxY = plan.years[plan.years.length - 1];
@@ -286,9 +364,14 @@ export function SpendingTab({
   return (
     <div className="gp-sb-spend">
       <div className="gp-tab-head">
-        <h3 className="gp-tab-head-title">
-          Requests{counts.all > 0 && <span className="gp-tab-head-count">{counts.all}</span>}
-        </h3>
+        <div className="gp-seg" role="group" aria-label="Spending view">
+          <button type="button" className="gp-seg-btn" aria-pressed={viewMode === "requests"} onClick={() => setViewMode("requests")}>
+            Requests <span className="gp-count">{counts.all}</span>
+          </button>
+          <button type="button" className="gp-seg-btn" aria-pressed={viewMode === "expenses"} onClick={() => setViewMode("expenses")}>
+            Expenses <span className="gp-count">{yearLinesCount}</span>
+          </button>
+        </div>
         <div className="gp-tab-head-acts">
           <Button
             appearance="subtle"
@@ -309,33 +392,36 @@ export function SpendingTab({
         </div>
       </div>
 
-      <section className="gp-sb-budget" aria-label="Budget summary">
-        <div className="gp-sb-budget-top">
-          {b.budget > 0 ? (
-            <>
-              <span className="gp-sb-budget-main">
-                <strong>{money(b.committed)}</strong>
-                <span className="gp-muted"> of {money(b.budget)}</span>
-              </span>
-              <span className={"gp-sb-budget-rem" + (b.remaining < 0 ? " is-bad" : "")}>
-                {b.remaining < 0 ? `${money(-b.remaining)} over` : `${money(b.remaining)} left`}
-              </span>
-            </>
-          ) : (
-            <span className="gp-muted gp-small">No budget recorded</span>
-          )}
-        </div>
+      <section className="gp-sb-budget gp-kpi-strip" aria-label="Budget summary">
+        <dl className="gp-kpi-grid">
+          <div className="gp-kpi">
+            <dt>Budget</dt>
+            <dd>{b.budget > 0 ? money(b.budget) : "—"}</dd>
+          </div>
+          <div className="gp-kpi">
+            <dt>Committed</dt>
+            <dd>
+              {money(b.committed)}
+              {b.inApproval > 0 && <span className="gp-kpi-sub">+{money(b.inApproval)} pending</span>}
+            </dd>
+          </div>
+          <div className="gp-kpi">
+            <dt>Spent</dt>
+            <dd>
+              {money(b.spent)}
+              {b.unspentCommitted < 0 && <span className="gp-kpi-sub is-bad">+{money(-b.unspentCommitted)} over</span>}
+            </dd>
+          </div>
+          <div className="gp-kpi">
+            <dt>{b.remaining < 0 ? "Over budget" : "Remaining"}</dt>
+            <dd className={b.remaining < 0 ? "is-bad" : undefined}>
+              {b.budget > 0 ? (b.remaining < 0 ? `-${money(-b.remaining)}` : money(b.remaining)) : "—"}
+            </dd>
+          </div>
+        </dl>
         {b.budget > 0 && (
           <BudgetMeter pctCommitted={b.pctCommitted} pctInApproval={b.pctInApproval} pctSpent={b.pctSpent} health={b.health} />
         )}
-        <div className="gp-sb-budget-key">
-          <span><MeterKey kind="committed" health={b.health} />Committed {money(b.committed)}</span>
-          <span>
-            <MeterKey kind="spent" health={b.health} />Spent {money(b.spent)}
-            {b.unspentCommitted < 0 && <em className="gp-figs-note is-bad"> (+{money(-b.unspentCommitted)})</em>}
-          </span>
-          {b.inApproval > 0 && <span><MeterKey kind="pending" />Pending {money(b.inApproval)}</span>}
-        </div>
       </section>
 
       {isAdmin && (
@@ -347,6 +433,9 @@ export function SpendingTab({
             <span className="gp-cat-budget-meta">
               {fySpanLabel}
               {plan.totals.hasAllocations && ` · Forecast ${money(plan.totals.totalAllocated)}`}
+              {b.budget > 0 && plan.totals.hasAllocations && plan.totals.totalAllocated > b.budget && (
+                <span className="gp-cell-bad"> · Over budget</span>
+              )}
             </span>
           </button>
           <div className="gp-cat-budget-acts">
@@ -364,7 +453,7 @@ export function SpendingTab({
             {isAdmin && catOpen && addableYears.length > 0 && (
               <Menu positioning="below-end">
                 <MenuTrigger disableButtonEnhancement>
-                  <Button appearance="subtle" size="small" icon={<Add16Regular />} className="gp-fy-add-btn">FY</Button>
+                  <Button appearance="subtle" size="small" icon={<Add16Regular />} className="gp-fy-add-btn" aria-label="Add fiscal year">FY</Button>
                 </MenuTrigger>
                 <MenuPopover>
                   <MenuList>
@@ -383,7 +472,7 @@ export function SpendingTab({
           </div>
         </div>
         {catOpen && (
-          <div className="gp-cat-budget-wrap">
+          <>
             {plan.multiYear && (
               <div className="gp-fy-bar" role="group" aria-label="Fiscal year scope">
                 <button
@@ -407,20 +496,24 @@ export function SpendingTab({
                 ))}
               </div>
             )}
+            <div className="gp-cat-budget-wrap">
 
-            {plan.multiYear && year === undefined && (
+            {plan.multiYear && year === undefined && !isMultiFyEdit && (
               <table className="gp-cat-budget-table gp-fy-summary-table" aria-label="Spending by fiscal year">
                 <thead>
                   <tr>
                     <th>Fiscal year</th>
                     <th className="gp-cat-col-plan">Forecast</th>
                     <th>Committed</th>
+                    <th>Available</th>
                     <th>Spent</th>
                     <th>Left</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {plan.byYear.map((y) => (
+                  {plan.byYear.map((y) => {
+                    const avail = y.hasForecast ? roundCents(y.forecast - y.committed) : undefined;
+                    return (
                     <tr key={y.fy} className={y.overspent ? "is-over" : undefined} onClick={() => setYear(y.fy)}>
                       <td>
                         <button type="button" className="gp-cat-row-btn gp-fy-row-btn" onClick={(e) => { e.stopPropagation(); setYear(y.fy); }}>
@@ -428,24 +521,29 @@ export function SpendingTab({
                         </button>
                       </td>
                       <td className="gp-cat-col-plan">{y.hasForecast ? money(y.forecast) : "—"}</td>
-                      <td>{money(y.committed)}</td>
+                      <td title={y.pending > 0 ? `+${money(y.pending)} pending` : undefined}>{money(y.committed)}</td>
+                      <td className={y.over ? "gp-cell-bad" : undefined}>{fmtSigned(avail)}</td>
                       <td>{money(y.spent)}</td>
                       <td className={y.overspent ? "gp-cell-bad" : undefined}>
                         {y.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                        {y.left !== undefined ? (y.left < 0 ? `-${money(-y.left)}` : money(y.left)) : "—"}
+                        {fmtSigned(y.left)}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr>
                     <td>Total</td>
                     <td className="gp-cat-col-plan">{plan.totals.hasAllocations ? money(plan.totals.totalAllocated) : "—"}</td>
                     <td>{money(plan.totals.committed)}</td>
+                    <td className={plan.totals.over ? "gp-cell-bad" : undefined}>
+                      {fmtSigned(plan.totals.hasAllocations ? roundCents(plan.totals.totalAllocated - plan.totals.committed) : undefined)}
+                    </td>
                     <td>{money(plan.totals.spent)}</td>
                     <td className={plan.totals.overspent ? "gp-cell-bad" : undefined}>
                       {plan.totals.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                      {plan.totals.left !== undefined ? (plan.totals.left < 0 ? `-${money(-plan.totals.left)}` : money(plan.totals.left)) : "—"}
+                      {fmtSigned(plan.totals.left)}
                     </td>
                   </tr>
                 </tfoot>
@@ -462,18 +560,94 @@ export function SpendingTab({
               </div>
             )}
 
-            {plan.multiYear && year === undefined && isAdmin && !plan.hasLegacyUnassigned && (
-              <div className="gp-fy-hint">Select a fiscal year above to edit category forecasts by year.</div>
-            )}
-
+            {isMultiFyEdit ? (
+              <table className="gp-cat-budget-table gp-fy-matrix-table" aria-label="Edit forecast by fiscal year">
+                <thead>
+                  <tr>
+                    <th>Category</th>
+                    {plan.byYear.map((y) => (
+                      <th key={y.fy} className="gp-cat-col-plan">{y.shortLabel}</th>
+                    ))}
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tableRows.map((r) => (
+                    <tr key={r.category}>
+                      <td>{r.label}</td>
+                      {plan.byYear.map((y) => {
+                        const draftVal = draftByYear[y.fy]?.lines[r.category] ?? "";
+                        return (
+                          <td key={y.fy} className="gp-cat-col-plan">
+                            <span className="gp-cat-plan-edit">
+                              <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                className="gp-cat-plan-input"
+                                aria-label={`Forecast ${r.label} (${y.label})`}
+                                placeholder="—"
+                                value={draftVal}
+                                onFocus={(e) => e.currentTarget.select()}
+                                onChange={(e) => setDraftLine(y.fy, r.category, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
+                                  else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
+                                }}
+                              />
+                            </span>
+                          </td>
+                        );
+                      })}
+                      <td>{r.allocated !== undefined ? money(r.allocated) : "—"}</td>
+                    </tr>
+                  ))}
+                  <tr className="gp-cat-budget-sub">
+                    <td>Contingency</td>
+                    {plan.byYear.map((y) => (
+                      <td key={y.fy} className="gp-cat-col-plan">
+                        <span className="gp-cat-plan-edit">
+                          <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            className="gp-cat-plan-input"
+                            aria-label={`Forecast Contingency (${y.label})`}
+                            placeholder="—"
+                            value={draftByYear[y.fy]?.contingency ?? ""}
+                            onFocus={(e) => e.currentTarget.select()}
+                            onChange={(e) => setDraftContingency(y.fy, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
+                              else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
+                            }}
+                          />
+                        </span>
+                      </td>
+                    ))}
+                    <td>{tableCont !== undefined ? money(tableCont) : "—"}</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>Total</td>
+                    {plan.byYear.map((y) => (
+                      <td key={y.fy} className="gp-cat-col-plan">{y.hasForecast ? money(y.forecast) : "—"}</td>
+                    ))}
+                    <td>{tableForecast !== undefined ? money(tableForecast) : "—"}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            ) : (
             <table className="gp-cat-budget-table" aria-label={activeFyPlan ? `By category (${activeFyPlan.label})` : "By category"}>
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th className="gp-cat-col-plan" title={canEditForecast ? `Editable forecast (${fiscalLabel(editingFy!)})` : "Sum of fiscal year forecasts"}>
+                  <th className="gp-cat-col-plan" title={editingFy !== undefined ? `Editable forecast (${fiscalLabel(editingFy)})` : "Sum of fiscal year forecasts"}>
                     Forecast <span className="gp-cat-col-tag">{activeFyPlan ? activeFyPlan.shortLabel : plan.multiYear ? "All FYs" : fiscalLabel(plan.years[0], true)}</span>
                   </th>
                   <th>Committed</th>
+                  <th>Available</th>
                   <th>Spent</th>
                   <th>Left</th>
                 </tr>
@@ -482,6 +656,7 @@ export function SpendingTab({
                 {tableRows.map((r) => {
                   const active = catFilter === r.category;
                   const draftVal = editingFy !== undefined ? (draftByYear[editingFy]?.lines[r.category] ?? "") : "";
+                  const avail = r.allocated !== undefined ? roundCents(r.allocated - r.committed) : undefined;
                   return (
                     <tr key={r.category} className={(active ? "is-active" : "") + (r.overspent ? " is-over" : "")}
                       onClick={() => setCatFilter(active ? undefined : r.category)}>
@@ -492,18 +667,18 @@ export function SpendingTab({
                         </button>
                       </td>
                       <td className="gp-cat-col-plan" onClick={showForecastInputs ? (e) => e.stopPropagation() : undefined}>
-                        {showForecastInputs ? (
+                        {showForecastInputs && editingFy !== undefined ? (
                           <span className="gp-cat-plan-edit">
                             <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
                             <input
                               type="text"
                               inputMode="decimal"
                               className="gp-cat-plan-input"
-                              aria-label={`Forecast ${r.label} (${fiscalLabel(editingFy!)})`}
+                              aria-label={`Forecast ${r.label} (${fiscalLabel(editingFy)})`}
                               placeholder="—"
                               value={draftVal}
                               onFocus={(e) => e.currentTarget.select()}
-                              onChange={(e) => setDraftLine(editingFy!, r.category, e.target.value)}
+                              onChange={(e) => setDraftLine(editingFy, r.category, e.target.value)}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
                                 else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
@@ -514,11 +689,12 @@ export function SpendingTab({
                           r.allocated !== undefined ? money(r.allocated) : "—"
                         )}
                       </td>
-                      <td>{money(r.committed)}</td>
+                      <td title={r.pending > 0 ? `+${money(r.pending)} pending` : undefined}>{money(r.committed)}</td>
+                      <td className={r.over ? "gp-cell-bad" : undefined}>{fmtSigned(avail)}</td>
                       <td>{money(r.spent)}</td>
                       <td className={r.overspent ? "gp-cell-bad" : undefined}>
                         {r.overspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                        {r.remaining !== undefined ? (r.remaining < 0 ? `-${money(-r.remaining)}` : money(r.remaining)) : "—"}
+                        {fmtSigned(r.remaining)}
                       </td>
                     </tr>
                   );
@@ -527,18 +703,18 @@ export function SpendingTab({
                   <tr className="gp-cat-budget-sub">
                     <td>Contingency</td>
                     <td className="gp-cat-col-plan">
-                      {showForecastInputs ? (
+                      {showForecastInputs && editingFy !== undefined ? (
                         <span className="gp-cat-plan-edit">
                           <span className="gp-cat-plan-cur" aria-hidden="true">$</span>
                           <input
                             type="text"
                             inputMode="decimal"
                             className="gp-cat-plan-input"
-                            aria-label={`Forecast Contingency (${fiscalLabel(editingFy!)})`}
+                            aria-label={`Forecast Contingency (${fiscalLabel(editingFy)})`}
                             placeholder="—"
-                            value={draftByYear[editingFy!]?.contingency ?? ""}
+                            value={draftByYear[editingFy]?.contingency ?? ""}
                             onFocus={(e) => e.currentTarget.select()}
-                            onChange={(e) => setDraftContingency(editingFy!, e.target.value)}
+                            onChange={(e) => setDraftContingency(editingFy, e.target.value)}
                             onKeyDown={(e) => {
                               if (e.key === "Enter") { e.preventDefault(); commitAllocs(); }
                               else if (e.key === "Escape") { e.preventDefault(); revertAllocs(); (e.currentTarget as HTMLInputElement).blur(); }
@@ -552,6 +728,7 @@ export function SpendingTab({
                     <td>—</td>
                     <td>—</td>
                     <td>—</td>
+                    <td>—</td>
                   </tr>
                 )}
               </tbody>
@@ -560,10 +737,11 @@ export function SpendingTab({
                   <td>{activeFyPlan ? `Total (${activeFyPlan.shortLabel})` : "Total"}</td>
                   <td className="gp-cat-col-plan">{tableForecast !== undefined ? money(tableForecast) : "—"}</td>
                   <td>{money(tableCommitted)}</td>
+                  <td className={tableOver ? "gp-cell-bad" : undefined}>{fmtSigned(tableAvailable)}</td>
                   <td>{money(tableSpent)}</td>
                   <td className={tableOverspent ? "gp-cell-bad" : undefined}>
                     {tableOverspent && <Warning16Regular aria-label="Spent exceeds committed" style={{ verticalAlign: "text-bottom", marginRight: 3 }} />}
-                    {tableLeft !== undefined ? (tableLeft < 0 ? `-${money(-tableLeft)}` : money(tableLeft)) : "—"}
+                    {fmtSigned(tableLeft)}
                   </td>
                 </tr>
                 {!activeFyPlan && (plan.totals.hasAllocations || isAdmin) && b.budget > 0 && plan.totals.totalAllocated !== b.budget && (
@@ -572,13 +750,15 @@ export function SpendingTab({
                     <td className="gp-cat-col-plan">
                       {plan.totals.unallocated < 0 ? `-${money(-plan.totals.unallocated)}` : money(plan.totals.unallocated)}
                     </td>
-                    <td colSpan={3} />
+                    <td colSpan={4} />
                   </tr>
                 )}
               </tfoot>
             </table>
+            )}
             {allocErr && <div className="gp-cat-alloc-err" role="alert">{allocErr}</div>}
           </div>
+          </>
         )}
       </section>
       )}
@@ -595,74 +775,284 @@ export function SpendingTab({
               {BUDGET_LINE_LABEL[activeCatFilter] ?? "Category"} <Dismiss12Regular aria-hidden="true" />
             </button>
           )}
-          <div className="gp-seg" role="group" aria-label="Filter spending requests">
-            <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
-              All <span className="gp-count">{counts.all}</span>
-            </button>
-            <button type="button" className="gp-seg-btn" aria-pressed={filter === "awaiting"} onClick={() => setFilter("awaiting")}>
-              Pending <span className="gp-count">{counts.awaiting}</span>
-            </button>
-            <button type="button" className="gp-seg-btn" aria-pressed={filter === "approved"} onClick={() => setFilter("approved")}>
-              Approved <span className="gp-count">{counts.approved}</span>
-            </button>
-            {counts.returned > 0 && (
-              <button type="button" className="gp-seg-btn" aria-pressed={filter === "returned"} onClick={() => setFilter("returned")}>
-                Returned <span className="gp-count">{counts.returned}</span>
+          {viewMode === "requests" && (
+            <div className="gp-seg" role="group" aria-label="Filter spending requests">
+              <button type="button" className="gp-seg-btn" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
+                All <span className="gp-count">{counts.all}</span>
               </button>
-            )}
-          </div>
-          {view.expenses.length > SEARCH_FROM && (
-            <FindBox label="Find a request" value={search} onChange={setSearch} />
+              <button type="button" className="gp-seg-btn" aria-pressed={filter === "awaiting"} onClick={() => setFilter("awaiting")}>
+                Pending <span className="gp-count">{counts.awaiting}</span>
+              </button>
+              <button type="button" className="gp-seg-btn" aria-pressed={filter === "approved"} onClick={() => setFilter("approved")}>
+                Approved <span className="gp-count">{counts.approved}</span>
+              </button>
+              {counts.returned > 0 && (
+                <button type="button" className="gp-seg-btn" aria-pressed={filter === "returned"} onClick={() => setFilter("returned")}>
+                  Returned <span className="gp-count">{counts.returned}</span>
+                </button>
+              )}
+            </div>
+          )}
+          {(view.expenses.length > 2 || (viewMode === "expenses" && projectLines.length > 0)) && (
+            <FindBox label={viewMode === "expenses" ? "Find vendor, ref, item" : "Find a request"} value={search} onChange={setSearch} />
+          )}
+          {viewMode === "requests" && rows.length > 1 && (
+            <Menu positioning="below-end">
+              <MenuTrigger disableButtonEnhancement>
+                <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
+                  Sort: {reqSort === "recent" ? "Newest" : reqSort === "amount" ? "Amount" : reqSort === "spent" ? "Spent" : "Left"}
+                </Button>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList checkedValues={{ sort: [reqSort] }} onCheckedValueChange={(_, d) => setReqSort(d.checkedItems[0] as typeof reqSort)}>
+                  <MenuItemRadio name="sort" value="recent">Newest</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="amount">Largest amount</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="spent">Most spent</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="left">Most left</MenuItemRadio>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          )}
+          {viewMode === "expenses" && filteredLines.length > 1 && (
+            <Menu positioning="below-end">
+              <MenuTrigger disableButtonEnhancement>
+                <Button size="small" appearance="subtle" icon={<ChevronDown16Regular />} iconPosition="after" className="gp-spend-sort-btn">
+                  Sort: {expSort === "recent" ? "Newest" : expSort === "amount" ? "Amount" : "Name (A–Z)"}
+                </Button>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList checkedValues={{ sort: [expSort] }} onCheckedValueChange={(_, d) => setExpSort(d.checkedItems[0] as typeof expSort)}>
+                  <MenuItemRadio name="sort" value="recent">Newest</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="amount">Largest amount</MenuItemRadio>
+                  <MenuItemRadio name="sort" value="name">Name (A–Z)</MenuItemRadio>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
           )}
         </div>
 
-        {shown.length > 0 ? (
-          <ul className="gp-sb-list gp-sb-spend-list" aria-label="Spending requests">
-            {shown.map((e) => {
-              const st = stageOf(e);
-              const { spent, over } = spentOf(e, ctx.data.expenseLines);
-              const stale = st === "witheo" && isStale(e, ctx.today);
-              const n = requestLines(e, ctx.data.expenseLines).lines.length;
-              const onRowClick = () => ctx.open({ type: "request", id: e.id });
-              const cat = category(e);
-              const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "is-ok";
-              const rowLabel = [`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
-                st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
-                stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ");
-              return (
-                <li key={e.id} className="gp-sb-spend-item">
-                  <div className={"gp-sb-row gp-sb-spend-row is-" + st + (e.id === openReqId ? " is-selected" : "")}>
-                    <div className="gp-sb-main">
-                      <div className="gp-sb-top">
-                        <button type="button" className="gp-sb-rowbtn" onClick={onRowClick} aria-label={rowLabel}>
-                          <span className="gp-sb-title">{e.name}</span>
-                        </button>
-                        <span className="gp-sb-amount gp-num">{money(e.amount ?? 0, true)}</span>
-                      </div>
-                      <div className="gp-req-meta">
-                        {st === "approved" ? (
-                          <span className={"gp-spend-stat" + (over ? " is-bad" : "")}>
-                            {money(spent, true)} spent{n > 0 ? ` (${n})` : ""}
-                          </span>
-                        ) : (
-                          <span className={"gp-req-cat " + stageTone}>{STAGE_LABEL[st]}</span>
+        {viewMode === "requests" ? (
+          <>
+            {shown.length > 0 ? (
+              <table className="gp-ledger-table gp-req-table gp-sb-spend-list" aria-label="Spending requests">
+                <thead>
+                  <tr>
+                    <th>Request</th>
+                    <th className="gp-col-md">Stage</th>
+                    <th className="gp-col-md">Category</th>
+                    <th className="gp-col-lg">Vendor</th>
+                    <th className="gp-col-num">Amount</th>
+                    <th className="gp-col-num">Spent</th>
+                    <th className="gp-col-num gp-col-md">Left</th>
+                    <th className="gp-col-act" aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((e) => {
+                    const st = stageOf(e);
+                    const { lines: expLines, spent, left, over } = requestLines(e, ctx.data.expenseLines);
+                    const stale = st === "witheo" && isStale(e, ctx.today);
+                    const n = expLines.length;
+                    const isExp = st === "approved" && expanded.has(e.id);
+                    const logging = canLogExpenses(e) && isMember;
+                    const toggleExp = () => setExpanded((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(e.id)) next.delete(e.id);
+                      else next.add(e.id);
+                      return next;
+                    });
+                    const onRowClick = () => ctx.open({ type: "request", id: e.id });
+                    const cat = category(e);
+                    const stageTone = st === "witheo" ? "is-warn" : st === "submitted" ? "is-info" : st === "returned" ? "is-bad" : "is-ok";
+                    const rowLabel = [`${e.name}`, money(e.amount ?? 0, true), STAGE_LABEL[st],
+                      st === "approved" ? `${money(spent, true)} of ${money(e.amount ?? 0, true)} spent` : undefined,
+                      stale ? `waiting ${waitingDays(e, ctx.today)} days` : undefined].filter(Boolean).join(", ");
+                    return (
+                      <Fragment key={e.id}>
+                        <tr className={"gp-ledger-row is-" + st + (e.id === openReqId ? " is-selected" : "")}>
+                          <td className="gp-td-main">
+                            <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={onRowClick} aria-label={rowLabel}>
+                              <span className="gp-sb-title">{e.name}</span>
+                            </button>
+                            <div className="gp-td-sub">
+                              {st !== "approved" && <span className={"gp-req-cat gp-only-sm " + stageTone}>{STAGE_LABEL[st]}</span>}
+                              {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
+                              {cat && <span className="gp-only-sm gp-muted">{cat}</span>}
+                              {e.vendor && <span className="gp-only-md gp-muted">{e.vendor}</span>}
+                            </div>
+                          </td>
+                          <td className="gp-col-md">
+                            {st === "approved" ? (
+                              <span className="gp-muted">Approved</span>
+                            ) : (
+                              <span className={"gp-req-cat " + stageTone}>{STAGE_LABEL[st]}</span>
+                            )}
+                          </td>
+                          <td className="gp-col-md gp-muted">{cat || "—"}</td>
+                          <td className="gp-col-lg gp-muted">{e.vendor || "—"}</td>
+                          <td className="gp-col-num gp-num">{money(e.amount ?? 0, true)}</td>
+                          <td className="gp-col-num gp-num">
+                            {st === "approved" ? (
+                              <button
+                                type="button"
+                                className={"gp-spend-stat gp-spend-stat-btn" + (over ? " is-bad" : "") + (isExp ? " is-open" : "")}
+                                aria-expanded={isExp}
+                                onClick={toggleExp}
+                              >
+                                {isExp ? <ChevronDown16Regular aria-hidden="true" /> : <ChevronRight16Regular aria-hidden="true" />}
+                                <span>{money(spent, true)}{n > 0 ? ` (${n})` : ""}</span>
+                              </button>
+                            ) : "—"}
+                          </td>
+                          <td className={"gp-col-num gp-col-md gp-num" + (over ? " gp-cell-bad" : "")}>
+                            {st === "approved" ? fmtSigned(left) : "—"}
+                          </td>
+                          <td className="gp-col-act">
+                            <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
+                          </td>
+                        </tr>
+                        {isExp && (
+                          <tr className="gp-ledger-subrow">
+                            <td colSpan={8}>
+                              <div className="gp-spend-inline">
+                                {expLines.length > 0 ? (
+                                  <ul className="gp-rail-explist">
+                                    {expLines.map((l) => (
+                                      <li key={l.id} className="gp-rail-exprow">
+                                        <button
+                                          type="button"
+                                          className="gp-rail-expbtn"
+                                          disabled={!logging}
+                                          onClick={() => logging && onLog({ expense: e, line: l })}
+                                        >
+                                          <span className="gp-rail-expmain">
+                                            <span className="gp-rail-expname">{l.name}</span>
+                                            <span className="gp-rail-expmeta">
+                                              {[l.date ? fmtDay(l.date, true) : undefined, l.vendor, l.reference].filter(Boolean).join(" · ") || "—"}
+                                            </span>
+                                          </span>
+                                          <span className="gp-rail-expamt gp-num">{money(l.amount ?? 0, true)}</span>
+                                        </button>
+                                        {isAdmin && (
+                                          <span className="gp-rail-expacts">
+                                            <Tooltip relationship="label" content={`Delete ${l.name}`}>
+                                              <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
+                                            </Tooltip>
+                                          </span>
+                                        )}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="gp-expzone-empty">No expenses logged yet.</p>
+                                )}
+                                {logging && (
+                                  <div className="gp-spend-inline-foot">
+                                    <Button size="small" appearance="subtle" icon={<Add16Regular />} onClick={() => onLog({ expense: e })}>Add expense</Button>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
                         )}
-                        {stale && <span className="gp-req-due is-late">Waiting {waitingDays(e, ctx.today)}d</span>}
-                        {cat && <span className="gp-req-cat">{cat}</span>}
-                        {e.vendor && <span className="gp-muted">{e.vendor}</span>}
-                        {e.assignee && <Person name={e.assignee} users={ctx.users} size={16} className="gp-muted" />}
-                      </div>
-                    </div>
-                    <ItemLink className="gp-item-link-row" ctx={ctx} target={{ type: "request", id: e.id }} label={e.name} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td>
+                      {rows.length} {rows.length === 1 ? "request" : "requests"}
+                      {reqTotals.pending > 0 && <span className="gp-muted"> · {money(reqTotals.pending, true)} pending</span>}
+                    </td>
+                    <td className="gp-col-md" />
+                    <td className="gp-col-md" />
+                    <td className="gp-col-lg" />
+                    <td className="gp-col-num gp-num">{money(reqTotals.committed, true)}</td>
+                    <td className="gp-col-num gp-num">{money(reqTotals.spent, true)}</td>
+                    <td className={"gp-col-num gp-col-md gp-num" + (reqTotals.left < 0 ? " gp-cell-bad" : "")}>{fmtSigned(reqTotals.left)}</td>
+                    <td className="gp-col-act" />
+                  </tr>
+                </tfoot>
+              </table>
+            ) : (
+              <p className="gp-empty">{!view.expenses.length ? "No requests yet." : search ? "No request matches." : "Nothing here."}</p>
+            )}
+            <ShowAll more={more} total={rows.length} onShow={onShowAll} />
+          </>
         ) : (
-          <p className="gp-empty">{!view.expenses.length ? "No requests yet." : search ? "No request matches." : "Nothing here."}</p>
+          <>
+            {shownLines.length > 0 ? (
+              <table className="gp-ledger-table gp-exp-table" aria-label="Logged expenses">
+                <thead>
+                  <tr>
+                    <th className="gp-col-date">Date</th>
+                    <th>Expense</th>
+                    <th className="gp-col-md">Vendor</th>
+                    <th className="gp-col-lg">Ref</th>
+                    <th className="gp-col-md">Request</th>
+                    <th className="gp-col-num">Amount</th>
+                    <th className="gp-col-act" aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownLines.map(({ line: l, parent }) => {
+                    const logging = canLogExpenses(parent) && isMember;
+                    const cat = category(parent);
+                    const pay = PAYMENT_METHOD_LABEL[parent.paymentMethod ?? -1];
+                    return (
+                      <tr key={l.id} className="gp-ledger-row">
+                        <td className="gp-col-date gp-num gp-muted">{l.date ? fmtDay(l.date, true) : "—"}</td>
+                        <td className="gp-td-main">
+                          <button
+                            type="button"
+                            className="gp-ledger-title-btn"
+                            onClick={() => logging ? onLog({ expense: parent, line: l }) : ctx.open({ type: "request", id: parent.id })}
+                          >
+                            <span className="gp-sb-title">{l.name}</span>
+                          </button>
+                          <div className="gp-td-sub gp-only-sm">
+                            {[l.vendor, l.reference, parent.name].filter(Boolean).join(" · ")}
+                          </div>
+                        </td>
+                        <td className="gp-col-md gp-muted">{l.vendor || "—"}</td>
+                        <td className="gp-col-lg gp-muted gp-num">{[l.reference, pay].filter(Boolean).join(" · ") || "—"}</td>
+                        <td className="gp-col-md">
+                          <button type="button" className="gp-link-btn gp-ledger-req-link" onClick={() => ctx.open({ type: "request", id: parent.id })}>
+                            {parent.name}
+                          </button>
+                          {cat && <span className="gp-ledger-cat-sub">{cat}</span>}
+                        </td>
+                        <td className="gp-col-num gp-num">{money(l.amount ?? 0, true)}</td>
+                        <td className="gp-col-act">
+                          {isAdmin && (
+                            <Tooltip relationship="label" content={`Delete ${l.name}`}>
+                              <Button size="small" appearance="subtle" icon={<Delete16Regular />} aria-label={`Delete ${l.name}`} onClick={() => setRemovingLine(l)} />
+                            </Tooltip>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td className="gp-col-date" />
+                    <td>{filteredLines.length} {filteredLines.length === 1 ? "expense" : "expenses"}</td>
+                    <td className="gp-col-md" />
+                    <td className="gp-col-lg" />
+                    <td className="gp-col-md" />
+                    <td className="gp-col-num gp-num">{money(expTotal, true)}</td>
+                    <td className="gp-col-act" />
+                  </tr>
+                </tfoot>
+              </table>
+            ) : (
+              <p className="gp-empty">{!projectLines.length ? "No expenses logged yet." : search ? "No expense matches." : "Nothing here."}</p>
+            )}
+            <ShowAll more={moreLines} total={filteredLines.length} onShow={onShowAll} />
+          </>
         )}
-        <ShowAll more={more} total={rows.length} onShow={onShowAll} />
       </section>
       {removingLine && (
         <ConfirmDialog title={`Delete ${removingLine.name}?`} action="Delete expense" body="Can't be undone."
@@ -904,8 +1294,8 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
                     {pm && st === "witheo" && (
                       <MenuItem icon={<ArrowUndo16Regular />} onClick={() => {
                         const out = recallDraft(e);
-                        if (out.ok) ctx.apply(`${e.name} pulled back to triage`, out, "admin");
-                      }}>Pull back to triage</MenuItem>
+                        if (out.ok) ctx.apply(`${e.name} pulled back for review`, out, "admin");
+                      }}>Pull back for review</MenuItem>
                     )}
                     {isAdmin && (
                       <MenuItem icon={<Delete16Regular />} onClick={() => setConfirm(true)}>Delete request</MenuItem>
@@ -929,7 +1319,7 @@ export function RequestDetails({ ctx, view, e, onDecide, onEdit, onLog }: {
       )}
       {reopening && (
         <ConfirmDialog title={`Reopen ${e.name}?`} action="Reopen request"
-          body="It goes back to Submitted for triage."
+          body="It goes back to Submitted for review."
           onCancel={() => setReopening(undefined)}
           onConfirm={() => {
             setReopening(undefined);

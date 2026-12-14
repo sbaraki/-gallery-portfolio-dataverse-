@@ -627,15 +627,6 @@ function KeyDatesSheet({ ctx, admin, upcoming, past, when, onWhen, onRemove }: {
                 <tr className="gp-sheet-row"><td colSpan={5} className="gp-empty-cell">{when === "past" ? "No past key dates." : "Nothing coming up."}</td></tr>
               )}
               {edit && !edit.item && renderEditRow(edit)}
-              {admin && !edit && (
-                <tr className="gp-sheet-row gp-spend-addrow">
-                  <td colSpan={5}>
-                    <button type="button" className="gp-addrow-btn" onClick={() => openEdit(undefined, "name")}>
-                      <Add16Regular /> Add key date
-                    </button>
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
