@@ -163,7 +163,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
   }, [model, filter, data, ctx.me, today]);
   const shownProjectIds = useMemo(() => new Set(shownProgrammes.map((p) => p.project.id)), [shownProgrammes]);
   const adminQueue = useAdminQueue(ctx, shownProjectIds);
-  const agenda = useMemo(() => decisionsDue(shownProgrammes), [shownProgrammes]);
+  const agenda = useMemo(
+    () => decisionsDue(assignedProjectIds ? shownProgrammes.filter((p) => assignedProjectIds.has(p.project.id)) : shownProgrammes),
+    [shownProgrammes, assignedProjectIds]
+  );
 
   const todayScrollLeft = useCallback((el: HTMLElement) => {
     const col = parseFloat(getComputedStyle(el).getPropertyValue("--gp-outline")) || 0;
@@ -433,7 +436,7 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           <DecisionsStrip items={agenda} selection={selection} today={today} onSelect={select} />
           {model.shown === 0 && (
             <div className="gp-empty-state" role="status">
-              <p>{isFiltered(filter) ? "No projects match these filters." : "No projects yet. Create one in Settings."}</p>
+              <p>{isFiltered(filter) ? "No projects match these filters." : ctx.role === "customizer" ? "No projects yet. Create one in Settings." : "No projects yet."}</p>
               {isFiltered(filter) && <Button size="small" onClick={() => setFilter({})}>Clear filters</Button>}
             </div>
           )}
@@ -450,9 +453,10 @@ export function RoadmapScreen({ ctx, route, active, railOpen, workOpen, onToggle
           sort={sortOrder}
           sortLabel={SORT_LABEL[sortOrder]}
           collapsed={collapsed}
-          expanded={expanded}
+          expanded={effectiveExpanded}
           me={ctx.me}
           defaultShowKeyDates={showKeyDates}
+          canExpand={canExpandPhases}
           onClose={() => setExportOpen(false)}
           onExported={(fileName, pages) => ctx.toast(`Exported ${fileName} (${pages} ${pages === 1 ? "page" : "pages"}).`, "success")}
           onError={(msg) => ctx.toast(msg, "error")}

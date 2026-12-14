@@ -17,7 +17,7 @@ import { useReturnFocus } from "./bits.tsx";
 import { downloadBytes } from "./files.ts";
 
 export function ExportPdfDialog({
-  data, today, filter, sort, sortLabel, collapsed, expanded, me, defaultShowKeyDates, onClose, onExported, onError
+  data, today, filter, sort, sortLabel, collapsed, expanded, me, defaultShowKeyDates, canExpand = true, onClose, onExported, onError
 }: {
   data: Portfolio;
   today: ISODay;
@@ -28,12 +28,14 @@ export function ExportPdfDialog({
   expanded: Set<string>;
   me: Me;
   defaultShowKeyDates: boolean;
+  canExpand?: boolean;
   onClose(): void;
   onExported(fileName: string, pages: number): void;
   onError(message: string): void;
 }) {
   useReturnFocus();
-  const [detail, setDetail] = useState<PdfDetail>("current");
+  const [detail, setDetail] = useState<PdfDetail>(() => (canExpand ? "current" : "summary"));
+  const effectiveDetail: PdfDetail = canExpand ? detail : "summary";
   const [rangeMode, setRangeMode] = useState<"full" | "18m" | "24m" | "custom">("full");
   const [showKeyDates, setShowKeyDates] = useState(defaultShowKeyDates);
   const [busy, setBusy] = useState(false);
@@ -42,8 +44,8 @@ export function ExportPdfDialog({
   const autoPlan = useMemo(() => planRoadmapPdf(
     data,
     { today, filter, sort, collapsed, expanded, me },
-    { detail, showKeyDates, sortLabel }
-  ), [data, today, filter, sort, collapsed, expanded, me, detail, showKeyDates, sortLabel]);
+    { detail: effectiveDetail, showKeyDates, sortLabel }
+  ), [data, today, filter, sort, collapsed, expanded, me, effectiveDetail, showKeyDates, sortLabel]);
 
   const [customStart, setCustomStart] = useState<string>(() => autoPlan.scale.start);
   const [customEnd, setCustomEnd] = useState<string>(() => autoPlan.scale.end);
@@ -66,13 +68,13 @@ export function ExportPdfDialog({
           return planRoadmapPdf(
             data,
             { today, filter, sort, collapsed, expanded, me },
-            { detail, start, end, showKeyDates, sortLabel }
+            { detail: effectiveDetail, start, end, showKeyDates, sortLabel }
           );
         })()
         : planRoadmapPdf(
           data,
           { today, filter, sort, collapsed, expanded, me },
-          { detail, start: customStart, end: customEnd, showKeyDates, sortLabel }
+          { detail: effectiveDetail, start: customStart, end: customEnd, showKeyDates, sortLabel }
         );
       const bytes = await renderRoadmapPdf(plan);
       const fileName = roadmapPdfFileName(data, filter, today);
@@ -93,13 +95,15 @@ export function ExportPdfDialog({
           <DialogBody>
             <DialogTitle>Export roadmap PDF</DialogTitle>
             <DialogContent className="gp-form">
-              <Field label="Detail">
-                <RadioGroup value={detail} onChange={(_, d) => setDetail(d.value as PdfDetail)}>
-                  <Radio value="current" label="Match current view" />
-                  <Radio value="summary" label="Collapsed" />
-                  <Radio value="expanded" label="Expanded" />
-                </RadioGroup>
-              </Field>
+              {canExpand && (
+                <Field label="Detail">
+                  <RadioGroup value={detail} onChange={(_, d) => setDetail(d.value as PdfDetail)}>
+                    <Radio value="current" label="Match current view" />
+                    <Radio value="summary" label="Collapsed" />
+                    <Radio value="expanded" label="Expanded" />
+                  </RadioGroup>
+                </Field>
+              )}
 
               <Field label="Date range" validationMessage={rangeError}>
                 <RadioGroup value={rangeMode} onChange={(_, d) => {
