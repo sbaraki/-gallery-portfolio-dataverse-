@@ -87,7 +87,8 @@ for (const r of seed) {
         status: n(d.muse_criterionstatus), due: s(d.muse_duedate), category: s(d.muse_category),
         evidence: s(d.muse_evidence), assignee: s(d.muse_assignee),
         description: s(d.muse_description), documentUrl: s(d.muse_documenturl), submittedOn: s(d.muse_submittedon), submittedBy: s(d.muse_submittedby),
-        code: s(d.muse_itemcode), buildRoute: n(d.muse_buildroute), estimate: n(d.muse_estimate), targetFy: n(d.muse_targetfy)
+        code: s(d.muse_itemcode), buildRoute: n(d.muse_buildroute), estimate: n(d.muse_estimate), targetFy: n(d.muse_targetfy),
+        budgetLine: n(d.muse_budgetline)
       });
       break;
     case "muse_requirementcriterions":

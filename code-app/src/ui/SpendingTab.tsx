@@ -98,9 +98,17 @@ export function SpendingTab({
   const [removingLine, setRemovingLine] = useState<ExpenseLine>();
   const [catFilter, setCatFilter] = useState<number>();
 
+  const estByYear = useMemo(
+    () => estimatesByYear(view.project.id, ctx.data.gates, ctx.data.gateCriteria),
+    [view.project.id, ctx.data.gates, ctx.data.gateCriteria]
+  );
+  const workplanYears = useMemo(
+    () => Object.keys(estByYear.byYear).map(Number).sort((a, b) => a - b),
+    [estByYear]
+  );
   const plan = useMemo(
-    () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today),
-    [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today]
+    () => fiscalPlanOf(view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, workplanYears),
+    [view.project, ctx.data.phases, ctx.data.gates, view.expenses, ctx.data.expenseLines, ctx.today, workplanYears]
   );
   const critById = useMemo(() => new Map(ctx.data.gateCriteria.map((c) => [c.id, c])), [ctx.data.gateCriteria]);
   const fyToggleYears = useMemo(
@@ -110,10 +118,6 @@ export function SpendingTab({
   const layers = useMemo(
     () => fourLayerSummary(view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, plan, ctx.today, year),
     [view.project, ctx.data.gates, ctx.data.gateCriteria, view.expenses, ctx.data.expenseLines, plan, ctx.today, year]
-  );
-  const estByYear = useMemo(
-    () => estimatesByYear(view.project.id, ctx.data.gates, ctx.data.gateCriteria),
-    [view.project.id, ctx.data.gates, ctx.data.gateCriteria]
   );
   const estByCat = useMemo(
     () => estimatesByCategory(view.project.id, ctx.data.gates, ctx.data.gateCriteria, year),
