@@ -7,8 +7,8 @@ import {
 } from "@fluentui/react-components";
 import {
   Add16Regular, CheckmarkCircle16Filled, ChevronDown16Regular, Circle16Regular, Clock12Regular,
-  Comment16Regular, DismissCircle16Filled, Document16Regular, MoreHorizontal16Regular, Person16Regular,
-  SubtractCircle16Filled, TaskListLtrRegular
+  Comment16Regular, DismissCircle16Filled, Document16Regular, MoreHorizontal16Regular, Open12Regular,
+  Person16Regular, SubtractCircle16Filled, TaskListLtrRegular
 } from "@fluentui/react-icons";
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -29,7 +29,7 @@ import type { Ctx } from "./ctx.ts";
 import { FindBox, ItemLink, money, Person, ShowAll, useShowAll } from "./bits.tsx";
 import { inspectorOfRoute } from "./route.ts";
 import { AddPhaseForm, ConfirmDialog, SaveTemplateDialog } from "./setupForms.tsx";
-import { myName } from "./Requirements.tsx";
+import { linkName, myName, safeHref } from "./Requirements.tsx";
 
 type Confirm = { title: string; body?: string; action: string; run(): void };
 export type WorkplanStatusFilter = "open" | "done" | "all";
@@ -270,11 +270,12 @@ export function PlanTab({
                   <tr>
                     <th className="gp-wp-col-chk" aria-label="Complete" />
                     <th>Item</th>
-                    {showPhaseCol && <th className="gp-col-md">Phase</th>}
-                    <th className="gp-col-lg">Owner</th>
-                    <th className="gp-col-md">Build plan</th>
-                    <th className="gp-col-md">FY</th>
-                    <th className="gp-col-num">Estimate</th>
+                    {showPhaseCol && <th className="gp-col-md gp-wp-col-phase">Phase</th>}
+                    <th className="gp-col-lg gp-wp-col-owner">Owner</th>
+                    <th className="gp-col-md gp-wp-col-link">Link</th>
+                    <th className="gp-col-md gp-wp-col-route">Build plan</th>
+                    <th className="gp-col-md gp-wp-col-fy">FY</th>
+                    <th className="gp-col-num gp-wp-col-est">Estimate</th>
                     <th className="gp-col-date">Due</th>
                     <th className="gp-col-act" aria-label="Actions" />
                   </tr>
@@ -301,6 +302,7 @@ export function PlanTab({
                     </td>
                     {showPhaseCol && <td className="gp-col-md" />}
                     <td className="gp-col-lg" />
+                    <td className="gp-col-md" />
                     <td className="gp-col-md" />
                     <td className="gp-col-md" />
                     <td className="gp-col-num gp-num">{visibleEstimateTotal > 0 ? money(visibleEstimateTotal) : ""}</td>
@@ -350,6 +352,8 @@ function WorkplanTableRow({ ctx, row, admin, run, showPhaseCol, selected }: {
   const criteriaDone = successCriteria.filter((c) => c.done).length;
   const updatesCount = itemUpdates(ctx.data.comments, CommentTarget.Requirement, r.id).length;
   const late = !settled && !!r.due && r.due < ctx.today;
+  const docHref = r.documentUrl ? safeHref(r.documentUrl) : undefined;
+  const docLabel = r.documentUrl ? linkName(r.documentUrl) : undefined;
   const openDetail = () => ctx.open({ type: "workplan", id: r.id });
   const rowAriaLabel = [
     r.code ? `${r.code} ${r.name}` : r.name,
@@ -395,13 +399,10 @@ function WorkplanTableRow({ ctx, row, admin, run, showPhaseCol, selected }: {
             </span>
           )}
         </div>
-        {(successCriteria.length > 0 || updatesCount > 0 || r.documentUrl) && (
+        {(successCriteria.length > 0 || updatesCount > 0) && (
           <div className="gp-td-sub gp-wp-indicators">
             {successCriteria.length > 0 && (
               <span className="gp-wp-ind"><TaskListLtrRegular fontSize={14} aria-hidden="true" /> {criteriaDone}/{successCriteria.length}</span>
-            )}
-            {r.documentUrl && (
-              <span className="gp-wp-ind"><Document16Regular fontSize={14} aria-hidden="true" /> Link</span>
             )}
             {updatesCount > 0 && (
               <span className="gp-wp-ind"><Comment16Regular fontSize={14} aria-hidden="true" /> {updatesCount}</span>
@@ -414,11 +415,31 @@ function WorkplanTableRow({ ctx, row, admin, run, showPhaseCol, selected }: {
       </td>
 
       {showPhaseCol && (
-        <td className="gp-col-md gp-muted gp-wp-col-phase">{phase.phase.name}</td>
+        <td className="gp-col-md gp-muted gp-wp-col-phase" title={phase.phase.name}>
+          <span className="gp-wp-phase-text">{phase.phase.name}</span>
+        </td>
       )}
 
       <td className="gp-col-lg gp-wp-col-owner">
         {r.assignee ? <Person name={r.assignee} users={ctx.users} size={16} className="gp-muted" /> : <span className="gp-muted">—</span>}
+      </td>
+
+      <td className="gp-col-md gp-wp-col-link">
+        {docHref ? (
+          <a
+            className="gp-wp-doc-link"
+            href={docHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`${docLabel} (${r.documentUrl})`}
+          >
+            <Document16Regular aria-hidden="true" />
+            <span>{docLabel}</span>
+            <Open12Regular aria-hidden="true" />
+          </a>
+        ) : (
+          <span className="gp-muted">—</span>
+        )}
       </td>
 
       <td className="gp-col-md gp-wp-col-route">
@@ -439,7 +460,7 @@ function WorkplanTableRow({ ctx, row, admin, run, showPhaseCol, selected }: {
         {r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}
       </td>
 
-      <td className={"gp-col-date gp-num" + (late ? " gp-cell-bad" : " gp-muted")}>
+      <td className={"gp-col-date" + (late ? " gp-cell-bad" : " gp-muted")}>
         {r.due ? `${fmtDay(r.due, true)}${late ? " · late" : ""}` : "—"}
       </td>
 

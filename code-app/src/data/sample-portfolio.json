@@ -1151,7 +1151,15 @@
       "name": "Storage layout approved",
       "gateId": "gate-vis-g1",
       "sequence": 1,
-      "status": 100000001
+      "status": 100000001,
+      "due": "2026-06-12",
+      "category": "[blue]Planning",
+      "assignee": "Tom Nakamura",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/01-Storage-Layout-Approved.pdf",
+      "code": "VIS-01",
+      "buildRoute": 100000000,
+      "estimate": 6500,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g2-1",
@@ -1159,14 +1167,30 @@
       "gateId": "gate-vis-g2",
       "sequence": 1,
       "status": 100000003,
-      "evidence": "Survey to complete during fit-out, per the conditional go."
+      "due": "2026-08-14",
+      "category": "[amber]Conservation",
+      "evidence": "Survey to complete during fit-out, per the conditional go.",
+      "assignee": "Sana Iqbal",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/02-Handling-Route-Survey.docx",
+      "code": "VIS-02",
+      "buildRoute": 100000000,
+      "estimate": 4200,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g2-2",
       "name": "Display layout approved",
       "gateId": "gate-vis-g2",
       "sequence": 2,
-      "status": 100000001
+      "status": 100000001,
+      "due": "2026-08-28",
+      "category": "[blue]Design",
+      "assignee": "Tom Nakamura",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/03-Display-Layout-v2.pdf",
+      "code": "VIS-03",
+      "buildRoute": 100000000,
+      "estimate": 8500,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g3a-1",
@@ -1174,7 +1198,15 @@
       "gateId": "gate-vis-g3a",
       "sequence": 1,
       "status": 100000001,
-      "assignee": "Tom Nakamura"
+      "due": "2026-10-09",
+      "category": "[blue]Design",
+      "assignee": "Tom Nakamura",
+      "description": "[x] Curatorial sign-off on zone layout\n[x] Clearances verified for trolley access",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Concept-Layout-Signoff.pdf",
+      "code": "VIS-04",
+      "buildRoute": 100000000,
+      "estimate": 12000,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g3a-2",
@@ -1182,7 +1214,15 @@
       "gateId": "gate-vis-g3a",
       "sequence": 2,
       "status": 100000000,
-      "assignee": "Sana Iqbal"
+      "due": "2026-11-20",
+      "category": "[blue]Casework",
+      "assignee": "Sana Iqbal",
+      "description": "[x] Drawer load ratings confirmed\n[x] Glazing spec reviewed with Conservation\nFabricator shop drawing check complete",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Casework-Elevations-Rev3.pdf",
+      "code": "VIS-05",
+      "buildRoute": 100000001,
+      "estimate": 64000,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g3b-1",
@@ -1190,7 +1230,15 @@
       "gateId": "gate-vis-g3b",
       "sequence": 1,
       "status": 100000000,
-      "assignee": "Tom Nakamura"
+      "due": "2026-12-04",
+      "category": "[green]Facilities",
+      "assignee": "Tom Nakamura",
+      "description": "[x] Track layout marked up\nSupply diffuser balancing confirmed by Facilities\nLux limit sign-off from Conservation",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Lighting-HVAC-Coordination-Pack.pdf",
+      "code": "VIS-06",
+      "buildRoute": 100000002,
+      "estimate": 38500,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g3b-2",
@@ -1198,28 +1246,58 @@
       "gateId": "gate-vis-g3b",
       "sequence": 2,
       "status": 100000000,
-      "assignee": "Sana Iqbal"
+      "due": "2026-12-18",
+      "category": "[purple]Fabrication",
+      "assignee": "Sana Iqbal",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Fitout-Stage1-Review-Minutes.docx",
+      "code": "VIS-07",
+      "buildRoute": 100000001,
+      "estimate": 42000,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g3-1",
       "name": "Fit-out phase 1 complete",
       "gateId": "gate-vis-g3",
       "sequence": 1,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2027-01-22",
+      "category": "[purple]Fabrication",
+      "description": "[x] Partition framing & backing complete\n[x] Electrical rough-in inspected\nMillwork installation signed off\nDeficiency walk-through closed",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Fitout-Phase1-Drawings-IFC.pdf",
+      "code": "VIS-08",
+      "buildRoute": 100000001,
+      "estimate": 54000,
+      "targetFy": 2026
     },
     {
       "id": "cr-vis-g3-2",
       "name": "Visible storage cases loaded",
       "gateId": "gate-vis-g3",
       "sequence": 2,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2027-02-12",
+      "category": "[amber]Conservation",
+      "description": "[x] Mount fabrication list locked\nOff-gassing clearance passed\nAll 420 objects placed and logged",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Case-Loading-Schedule.xlsx",
+      "code": "VIS-09",
+      "buildRoute": 100000000,
+      "estimate": 14500,
+      "targetFy": 2027
     },
     {
       "id": "cr-vis-g3-3",
       "name": "Visitor route signed off",
       "gateId": "gate-vis-g3",
       "sequence": 3,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2027-02-19",
+      "category": "[teal]Accessibility",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Visitor-Circulation-Plan.pdf",
+      "code": "VIS-10",
+      "buildRoute": 100000000,
+      "estimate": 6800,
+      "targetFy": 2027
     },
     {
       "id": "ac-sga-g3-4-1",
@@ -1273,8 +1351,14 @@
       "gateId": "gate-vis-g3",
       "sequence": 5,
       "status": 100000000,
-      "category": "Document",
-      "assignee": "Tom Nakamura"
+      "due": "2027-01-15",
+      "category": "[blue]Drawings",
+      "assignee": "Tom Nakamura",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/1-50-Floor-Plan-Elevations.pdf",
+      "code": "VIS-11",
+      "buildRoute": 100000000,
+      "estimate": 5200,
+      "targetFy": 2026
     },
     {
       "id": "ac-vis-g3-4-2",
@@ -1282,8 +1366,14 @@
       "gateId": "gate-vis-g3",
       "sequence": 6,
       "status": 100000000,
-      "category": "Document",
-      "assignee": "Tom Nakamura"
+      "due": "2027-01-29",
+      "category": "[amber]Conservation",
+      "assignee": "Tom Nakamura",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Case-Object-Index-v4.xlsx",
+      "code": "VIS-12",
+      "buildRoute": 100000000,
+      "estimate": 3900,
+      "targetFy": 2027
     },
     {
       "id": "ac-vis-g3-4-3",
@@ -1291,8 +1381,15 @@
       "gateId": "gate-vis-g3",
       "sequence": 7,
       "status": 100000000,
-      "category": "Document",
-      "assignee": "Tom Nakamura"
+      "due": "2027-02-05",
+      "category": "[teal]Graphics",
+      "assignee": "Tom Nakamura",
+      "description": "[x] Bilingual copy edited\nProofs approved by Curatorial\nPrint files sent to vendor",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Graphics-Label-Schedule.xlsx",
+      "code": "VIS-13",
+      "buildRoute": 100000002,
+      "estimate": 19500,
+      "targetFy": 2027
     },
     {
       "id": "ac-vis-g3-4-4",
@@ -1300,22 +1397,43 @@
       "gateId": "gate-vis-g3",
       "sequence": 8,
       "status": 100000000,
-      "category": "Document",
-      "assignee": "Tom Nakamura"
+      "due": "2027-02-10",
+      "category": "[teal]Accessibility",
+      "assignee": "Tom Nakamura",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Barrier-Free-Audit-Checklist.pdf",
+      "code": "VIS-14",
+      "buildRoute": 100000003,
+      "estimate": 4800,
+      "targetFy": 2027
     },
     {
       "id": "cr-vis-g4-1",
       "name": "Environmental plant commissioned",
       "gateId": "gate-vis-g4",
       "sequence": 1,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2027-04-16",
+      "category": "[green]Facilities",
+      "assignee": "Priya Patel",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/Visible-Storage/Environmental-Commissioning-Spec.pdf",
+      "code": "VIS-15",
+      "buildRoute": 100000001,
+      "estimate": 28000,
+      "targetFy": 2027
     },
     {
       "id": "cr-vis-g4-2",
       "name": "Object handling route signed off",
       "gateId": "gate-vis-g4",
       "sequence": 2,
-      "status": 100000000
+      "status": 100000000,
+      "due": "2027-05-07",
+      "category": "[amber]Conservation",
+      "assignee": "Sana Iqbal",
+      "code": "VIS-16",
+      "buildRoute": 100000000,
+      "estimate": 3200,
+      "targetFy": 2027
     },
     {
       "id": "ms-205-case",
@@ -1446,9 +1564,11 @@
       "gateId": "gate-408-g3",
       "sequence": 12,
       "status": 100000000,
+      "due": "2026-12-10",
       "category": "AV & Interactive",
       "assignee": "Devon Brooks",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\nCross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/408/AV-Projection-Audio-Spec.pdf",
       "code": "AV-01",
       "buildRoute": 100000002,
       "estimate": 52000,
@@ -1460,9 +1580,11 @@
       "gateId": "gate-408-g3",
       "sequence": 13,
       "status": 100000000,
+      "due": "2026-12-18",
       "category": "Graphics",
       "assignee": "Avery Chen",
       "description": "[x] Design intent & build scope clear (what is built & why)\n[x] Dimensioned drawings linked in SharePoint\n[x] Cross-discipline consultation complete (Fabrication / AV / Graphics / Facilities)\nBuild route confirmed (In-House vs. Vendor) & estimate updated",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/408/Bilingual-Graphics-Package.pdf",
       "code": "GR-01",
       "buildRoute": 100000000,
       "estimate": 29000,
@@ -1474,8 +1596,10 @@
       "gateId": "gate-408-g3",
       "sequence": 14,
       "status": 100000000,
+      "due": "2027-01-08",
       "category": "Facilities",
       "assignee": "Priya Patel",
+      "documentUrl": "https://sharepoint.example.org/sites/exhibitions/408/Lighting-Baffle-Layout.pdf",
       "code": "FA-01",
       "buildRoute": 100000003,
       "estimate": 44000,

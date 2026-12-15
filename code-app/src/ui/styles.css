@@ -4559,8 +4559,16 @@ button.gp-req-raidlink.is-closed {
 .gp-workplan-table-wrap {
   overflow-x: auto;
 }
+.gp-workplan-table thead th,
+.gp-workplan-table tbody td,
+.gp-workplan-table tfoot td {
+  padding-right: 12px;
+}
+.gp-workplan-table .gp-td-main {
+  min-width: 220px;
+}
 .gp-workplan-table .gp-wp-col-chk {
-  width: 34px;
+  width: 30px;
   padding-right: 4px;
   vertical-align: top;
 }
@@ -4575,7 +4583,7 @@ button.gp-req-raidlink.is-closed {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 5px 6px;
 }
 .gp-wp-indicators {
   display: flex;
@@ -4591,16 +4599,68 @@ button.gp-req-raidlink.is-closed {
   color: var(--gp-muted);
 }
 .gp-workplan-table .gp-wp-col-phase {
+  width: 1%;
+  max-width: 116px;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 12px;
+}
+.gp-wp-phase-text {
+  display: block;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .gp-workplan-table .gp-wp-col-owner {
+  width: 1%;
+  max-width: 148px;
+  white-space: nowrap;
+}
+.gp-workplan-table .gp-wp-col-owner .gp-person {
+  max-width: 140px;
+}
+.gp-workplan-table .gp-wp-col-link {
+  width: 1%;
+  max-width: 152px;
+  white-space: nowrap;
+}
+.gp-wp-doc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 144px;
+  color: var(--colorBrandForegroundLink);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.gp-wp-doc-link:hover {
+  text-decoration: underline;
+}
+.gp-wp-doc-link:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+.gp-wp-doc-link > svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+.gp-wp-doc-link > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .gp-workplan-table .gp-wp-col-route,
-.gp-workplan-table .gp-wp-col-fy {
+.gp-workplan-table .gp-wp-col-fy,
+.gp-workplan-table .gp-wp-col-est {
   white-space: nowrap;
   width: 1%;
+}
+.gp-workplan-table .gp-wp-col-est {
+  padding-right: 18px;
 }
 
 .gp-check-form {

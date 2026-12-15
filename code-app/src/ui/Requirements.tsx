@@ -708,7 +708,7 @@ const reqClass = (status: number) =>
     : status === CriterionStatus.Waived ? "waived" : "open";
 
 /** Only http(s) links become clickable anchors. */
-function safeHref(url: string): string | undefined {
+export function safeHref(url: string): string | undefined {
   try {
     const u = new URL(url.trim());
     return u.protocol === "https:" || u.protocol === "http:" ? u.href : undefined;
@@ -716,7 +716,7 @@ function safeHref(url: string): string | undefined {
 }
 
 /** A link's readable short name: the file name at the end of the path, or the host when it's a root URL. */
-function linkName(url: string): string {
+export function linkName(url: string): string {
   try {
     const u = new URL(url.trim());
     const seg = u.pathname.split("/").filter(Boolean).pop();
