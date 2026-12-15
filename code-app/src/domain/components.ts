@@ -61,12 +61,12 @@ export function applyDdHandoffCriteria(gate: Gate, r: GateCriterion): Outcome {
   );
 }
 
-/** Whether a Scope deliverable is still open (not Complete/Waived, or has open subtasks / unchecked legacy criteria). */
+/** Whether a Scope deliverable is still open. For deliverables, the Status pill is the source of truth
+ *  (Complete means Complete, regardless of unchecked subtasks). Legacy rows without deliverableStatus keep legacy rules. */
 export function isWorkplanItemOpen(c: GateCriterion, subtasks?: readonly AcceptanceCriterion[]): boolean {
   if (c.status === CriterionStatus.Waived && c.deliverableStatus === undefined) return false;
   if (c.deliverableStatus !== undefined) {
-    if (c.deliverableStatus !== DeliverableStatus.Complete) return true;
-    return !!subtasks && subtasks.length > 0 && subtasks.some((s) => !isSubtaskDone(s));
+    return c.deliverableStatus !== DeliverableStatus.Complete;
   }
   if (!isSettled(c)) return true;
   if (subtasks && subtasks.length > 0) return subtasks.some((s) => !isSubtaskDone(s));

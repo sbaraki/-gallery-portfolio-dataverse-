@@ -24,7 +24,7 @@ import {
 import { fiscalLabel, fmtDay } from "../domain/dates.ts";
 import { matchesSearch, pageOf, SEARCH_FROM, TABLE_PAGE } from "../domain/list.ts";
 import { itemUpdates } from "../domain/project.ts";
-import { parseLabel, parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
+import { parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
 import { sortCriteria, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { AcceptanceCriterion, Gate, GateRequirement, Project, User } from "../domain/types.ts";
 import type { Ctx } from "./ctx.ts";
@@ -212,7 +212,6 @@ export function PlanTab({
       if (statusFilter === "done" && row.open) return false;
       if (search && !matchesSearch(search, [
         row.item.code, row.item.name, row.item.assignee,
-        parseLabel(row.item.category).text,
         DELIVERABLE_STATUS_LABEL[row.status],
         row.item.budgetLine !== undefined ? BUDGET_LINE_LABEL[row.item.budgetLine] : undefined,
         row.item.buildRoute !== undefined ? BUILD_ROUTE_LABEL[row.item.buildRoute] : undefined,
@@ -482,7 +481,6 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
   const complete = status === DeliverableStatus.Complete;
   const who: Actor = { by: myName(ctx) ?? "", today: ctx.today };
 
-  const label = parseLabel(r.category);
   const legacyCriteria = subtasks.length === 0 ? parseSuccessCriteriaItems(r.description) : [];
   const taskTotal = subtasks.length > 0 ? subtasks.length : legacyCriteria.length;
   const taskDone = subtasks.length > 0
@@ -520,7 +518,6 @@ function ScopeTableRow({ ctx, row, run, showBuildRoute, selected }: {
           <button type="button" className="gp-sb-rowbtn gp-ledger-title-btn" onClick={openDetail} aria-label={rowAriaLabel}>
             <span className="gp-sb-title">{r.name}</span>
           </button>
-          {label.text && <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>}
         </div>
         {(taskTotal > 0 || updatesCount > 0) && (
           <div className="gp-td-sub gp-wp-indicators">

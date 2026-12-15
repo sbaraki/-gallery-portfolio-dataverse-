@@ -1,15 +1,14 @@
 /** Create/edit dialogs for RAID items and spending requests. The rules (domain/project.ts) explain refusals. */
 import {
   Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle, Dropdown, Field, Input, MessageBar, MessageBarBody,
-  Option, Popover, PopoverSurface, PopoverTrigger, Spinner, Textarea, Tooltip
+  Option, Spinner, Textarea, Tooltip
 } from "@fluentui/react-components";
-import { Add16Regular, Dismiss12Regular, Send16Regular } from "@fluentui/react-icons";
+import { Send16Regular } from "@fluentui/react-icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { teamUsers } from "../domain/access.ts";
 import { BUDGET_LINE_LABEL, BUDGET_LINE_ORDER, BUILD_ROUTE_LABEL, BUILD_ROUTE_ORDER, DELIVERABLE_STATUS_LABEL, DELIVERABLE_STATUS_ORDER, DeliverableStatus, deliverableStatusOf, PAYMENT_METHOD_LABEL, PRIORITY_LABEL, Priority, RAID_STATUS_LABEL, RAID_TYPE_LABEL, RaidStatus, RaidType } from "../domain/choices.ts";
 import { addDeliverable, nextWorkplanCode, updateDeliverable } from "../domain/components.ts";
 import { fiscalLabel, fiscalYearChoices, saveExpense, saveLine, saveRaid, stageOf } from "../domain/project.ts";
-import { formatLabel, formatSuccessCriteriaItems, LABEL_TONES, parseLabel, parseSuccessCriteriaItems, type LabelTone, type SuccessCriterionItem } from "../domain/requirements.ts";
 import { fiscalYearOf, isFiscalYear } from "../domain/dates.ts";
 import { type Changes, type PhasePlan } from "../domain/stageGate.ts";
 import type { Expense, ExpenseLine, Gate, GateCriterion, ISODay, Project, ProjectMember, RaidItem, User } from "../domain/types.ts";
@@ -631,7 +630,6 @@ export function WorkplanItemForm({
   onSave(label: string, c: Changes, done: (ok: boolean) => void): void;
   inline?: boolean;
 }) {
-  const initLabel = parseLabel(item?.category);
   const projectGates = useMemo(
     () => (gates ?? []).filter((g) => g.projectId === projectId),
     [gates, projectId]
@@ -657,16 +655,11 @@ export function WorkplanItemForm({
   );
   const [assignee, setAssignee] = useState(item?.assignee ?? "");
   const [due, setDue] = useState(item?.due ?? "");
-  const [catText, setCatText] = useState(initLabel.text);
-  const [labelTone, setLabelTone] = useState<LabelTone | undefined>(initLabel.tone);
-  const [swatchOpen, setSwatchOpen] = useState(false);
   const [budgetLine, setBudgetLine] = useState<number | undefined>(item?.budgetLine);
   const [buildRoute, setBuildRoute] = useState<number | undefined>(item?.buildRoute);
   const [targetFy, setTargetFy] = useState<number | undefined>(item?.targetFy);
   const [estimateRaw, setEstimateRaw] = useState(item?.estimate !== undefined ? String(item.estimate) : "");
-  const [criteria, setCriteria] = useState<SuccessCriterionItem[]>(() => parseSuccessCriteriaItems(item?.description));
-  const [pendingCriterion, setPendingCriterion] = useState("");
-  const criterionInputRef = useRef<HTMLInputElement | null>(null);
+  const [notes, setNotes] = useState(item?.description ?? "");
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -677,35 +670,16 @@ export function WorkplanItemForm({
     [projectMembers, users, projectId]
   );
   const fyChoices = fiscalYearChoices(today, targetFy ?? 2026);
-  const activeSwatch = LABEL_TONES.find((t) => t.tone === labelTone);
-
-  const appendCriteria = (raw: string) => {
-    const parsed = parseSuccessCriteriaItems(raw);
-    if (!parsed.length) return;
-    setCriteria((prev) => [...prev, ...parsed]);
-    setPendingCriterion("");
-    criterionInputRef.current?.focus();
-  };
-  const updateCriterion = (index: number, value: string) => {
-    setCriteria((prev) => prev.map((it, i) => (i === index ? { ...it, text: value } : it)));
-  };
-  const removeCriterionAt = (index: number) => {
-    setCriteria((prev) => prev.filter((_, i) => i !== index));
-  };
 
   const trimmedEst = estimateRaw.trim();
   const parsedEst = trimmedEst ? Number(trimmedEst.replace(/[$,\s]/g, "")) : undefined;
   const badEstimate = trimmedEst !== "" && (!Number.isFinite(parsedEst) || (parsedEst as number) < 0);
-
-  const extra = pendingCriterion.trim() ? parseSuccessCriteriaItems(pendingCriterion) : [];
-  const description = formatSuccessCriteriaItems([...criteria, ...extra]);
-  const category = formatLabel(catText, labelTone);
+  const description = notes.trim() || undefined;
 
   const dirty = name !== (item?.name ?? "")
     || deliverableStatus !== (item ? deliverableStatusOf(item) : DeliverableStatus.Scoping)
     || assignee !== (item?.assignee ?? "")
     || due !== (item?.due ?? "")
-    || (category ?? "") !== (item?.category ?? "")
     || budgetLine !== item?.budgetLine
     || buildRoute !== item?.buildRoute
     || targetFy !== item?.targetFy
@@ -719,8 +693,7 @@ export function WorkplanItemForm({
       name,
       deliverableStatus,
       due: (due || undefined) as ISODay | undefined,
-      category: category || undefined,
-      description: description || undefined,
+      description,
       assignee: assignee.trim() || undefined,
       code: autoCode,
       budgetLine,
@@ -730,7 +703,7 @@ export function WorkplanItemForm({
     };
     if (!item) return addDeliverable(targetGate, existingInProject, fields, tempId);
     return updateDeliverable(item, existingInProject, fields);
-  }, [targetGate, badEstimate, deliverableStatus, due, category, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInProject, name]);
+  }, [targetGate, badEstimate, deliverableStatus, due, description, assignee, autoCode, budgetLine, buildRoute, parsedEst, targetFy, item, existingInProject, name]);
 
   return (
     <FormModal
@@ -783,45 +756,6 @@ export function WorkplanItemForm({
           <Input type="date" value={due} onChange={(_, d) => setDue(d.value)} />
         </Field>
       </div>
-      <Field label="Label">
-        <div className="gp-check-form-catwrap">
-          <Input className="gp-check-form-cat" value={catText} onChange={(_, d) => setCatText(d.value)} />
-          <Popover open={swatchOpen} onOpenChange={(_, d) => setSwatchOpen(d.open)} positioning="below-end">
-            <PopoverTrigger disableButtonEnhancement>
-              <Tooltip content={activeSwatch ? `Label colour: ${activeSwatch.label}` : "Label colour"} relationship="label">
-                <button
-                  type="button"
-                  className={"gp-swatch-btn" + (activeSwatch ? " has-tone" : "")}
-                  aria-label="Choose label colour"
-                  style={activeSwatch ? { "--gp-swatch": activeSwatch.swatch } as React.CSSProperties : undefined}
-                >
-                  <span className="gp-swatch-dot" aria-hidden="true" />
-                </button>
-              </Tooltip>
-            </PopoverTrigger>
-            <PopoverSurface className="gp-swatch-pop" aria-label="Label colour swatches">
-              <button
-                type="button"
-                className={"gp-swatch-opt is-none" + (!labelTone ? " is-selected" : "")}
-                aria-label="Default (neutral)"
-                title="Default"
-                onClick={() => { setLabelTone(undefined); setSwatchOpen(false); }}
-              />
-              {LABEL_TONES.map((t) => (
-                <button
-                  key={t.tone}
-                  type="button"
-                  className={"gp-swatch-opt" + (labelTone === t.tone ? " is-selected" : "")}
-                  aria-label={t.label}
-                  title={t.label}
-                  style={{ "--gp-swatch": t.swatch } as React.CSSProperties}
-                  onClick={() => { setLabelTone(t.tone); setSwatchOpen(false); }}
-                />
-              ))}
-            </PopoverSurface>
-          </Popover>
-        </div>
-      </Field>
       <div className="gp-form-sec">
         <div className="gp-form-sec-title" role="heading" aria-level={inline ? 4 : 3}>Budget & planning</div>
         <div className="gp-two">
@@ -856,74 +790,9 @@ export function WorkplanItemForm({
           <Input inputMode="decimal" contentBefore="$" value={estimateRaw} onChange={(_, d) => setEstimateRaw(d.value)} />
         </Field>
       </div>
-      <div className="gp-sc-builder">
-        <div className="gp-sc-form-head">
-          <span className="gp-sc-form-label">Success criteria</span>
-        </div>
-        {criteria.length > 0 && (
-          <ul className="gp-sc-edit-list">
-            {criteria.map((sc, idx) => (
-              <li key={idx} className="gp-sc-edit-row">
-                <span className="gp-sc-dot" aria-hidden="true" />
-                <input
-                  type="text"
-                  className="gp-sc-edit-input"
-                  aria-label={`Success criterion ${idx + 1}`}
-                  value={sc.text}
-                  onChange={(e) => updateCriterion(idx, e.target.value)}
-                  onBlur={(e) => { if (!e.target.value.trim()) removeCriterionAt(idx); }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") { e.preventDefault(); criterionInputRef.current?.focus(); }
-                    if (e.key === "Backspace" && !sc.text) { e.preventDefault(); removeCriterionAt(idx); }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="gp-sc-remove"
-                  aria-label={`Remove success criterion ${idx + 1}`}
-                  onClick={() => removeCriterionAt(idx)}
-                >
-                  <Dismiss12Regular aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="gp-sc-add-row">
-          <Input
-            ref={criterionInputRef}
-            size="small"
-            className="gp-sc-add-input"
-            placeholder="Add criteria"
-            aria-label="Add criteria"
-            value={pendingCriterion}
-            onChange={(_, d) => setPendingCriterion(d.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && pendingCriterion.trim()) {
-                e.preventDefault();
-                appendCriteria(pendingCriterion);
-              }
-            }}
-            onPaste={(e) => {
-              const text = e.clipboardData.getData("text");
-              if (/\r?\n/.test(text)) {
-                e.preventDefault();
-                appendCriteria(text);
-              }
-            }}
-          />
-          <Button
-            size="small"
-            appearance="subtle"
-            type="button"
-            className="gp-sc-add-btn"
-            icon={<Add16Regular />}
-            aria-label="Add criterion"
-            disabled={!pendingCriterion.trim()}
-            onClick={() => appendCriteria(pendingCriterion)}
-          />
-        </div>
-      </div>
+      <Field label="Notes">
+        <Textarea value={notes} onChange={(_, d) => setNotes(d.value)} rows={3} placeholder="Scope notes, constraints, or vendor context…" />
+      </Field>
       {!out.ok && tried && !saving && <MessageBar intent="warning"><MessageBarBody>{out.reason}</MessageBarBody></MessageBar>}
       {failed && <MessageBar intent="error"><MessageBarBody>Not saved — your entries are still here. Try again.</MessageBarBody></MessageBar>}
     </FormModal>

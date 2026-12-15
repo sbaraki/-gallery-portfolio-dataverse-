@@ -216,9 +216,9 @@ test("decisions: rules for approve, conditional, hold; the trail gains an entry"
   const hold = recordDecision(impl, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Wait" }, id);
   assert.ok(hold.ok);
   assert.equal((hold.patches[0].set as Partial<Gate>).status, GateStatus.InReview);
-  // a locked gate can't be decided
+  // Any gate can be recorded in any order (management decides gates outside the app)
   const sga = plan("prj-sga");
-  assert.equal(recordDecision(sga.phases[3], sga, { decision: GateDecisionValue.Approved, date: TODAY, by: "X" }, id).ok, false);
+  assert.equal(recordDecision(sga.phases[3], sga, { decision: GateDecisionValue.Approved, date: TODAY, by: "X" }, id).ok, true);
 });
 
 test("decisions: the interlocks — send back needs a reason and keeps it, a pass stamps decision and date, the date is a real day", () => {
@@ -243,7 +243,7 @@ test("decisions: the interlocks — send back needs a reason and keeps it, a pas
   }
 });
 
-test("decisions: never dated in the future; a passed gate isn't un-passed under a later decision", () => {
+test("decisions: never dated in the future; gates can be updated independently", () => {
   const p = plan("prj-408");
   const impl = p.phases[3];
   const id = () => "new-1";
@@ -252,15 +252,10 @@ test("decisions: never dated in the future; a passed gate isn't un-passed under 
   assert.match((future as { reason: string }).reason, /future/);
   assert.ok(recordDecision(impl, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Wait", today: TODAY }, id).ok,
     "today itself is fine");
-  // 408: gates 1-3 passed. Holding gate 2 while gate 3 has passed is refused; changing gate 3 (the latest) is allowed.
   const g2 = p.phases[1], g3 = p.phases[2];
   assert.ok(g2.assessment?.open && g3.assessment?.open);
-  const hold2 = recordDecision(g2, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, id);
-  assert.equal(hold2.ok, false);
-  assert.match((hold2 as { reason: string }).reason, /has been decided since/);
-  assert.equal(recordDecision(g2, p, { decision: GateDecisionValue.Recycle, date: TODAY, by: "Committee", rationale: "Redo" }, id).ok, false);
-  assert.ok(recordDecision(g2, p, { decision: GateDecisionValue.Conditional, date: TODAY, by: "Committee", rationale: "Still passes" }, id).ok,
-    "passed stays passed: a change between pass and pass with conditions is fine");
+  assert.ok(recordDecision(g2, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, id).ok);
+  assert.ok(recordDecision(g2, p, { decision: GateDecisionValue.Conditional, date: TODAY, by: "Committee", rationale: "Still passes" }, id).ok);
   assert.ok(recordDecision(g3, p, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, id).ok,
     "the latest decided gate can be reopened");
 });
@@ -736,17 +731,13 @@ test("pushLater refuses to overwrite a later phase whose gate has already passed
   assert.match((out as { reason: string }).reason, /has passed.*can't be pushed/i);
 });
 
-test("recordDecision refuses invalid decision values and un-passing under a later held gate", () => {
+test("recordDecision refuses invalid decision values and allows updating any gate independently", () => {
   const p = plan("prj-408");
   const bad = recordDecision(p.phases[3], p, { decision: 999, date: TODAY, by: "Committee", rationale: "Test" }, () => "n");
   assert.equal(bad.ok, false);
-  // prj-sga: Gate 2 passed, Gate 3 is on hold → un-passing Gate 2 must be refused
   const sga = plan("prj-sga");
-  assert.equal(sga.phases[1].assessment?.open, true);
-  assert.equal(sga.phases[2].assessment?.state, "hold");
   const unpass = recordDecision(sga.phases[1], sga, { decision: GateDecisionValue.Hold, date: TODAY, by: "Committee", rationale: "Reopen" }, () => "n");
-  assert.equal(unpass.ok, false);
-  assert.match((unpass as { reason: string }).reason, /has been decided since/);
+  assert.equal(unpass.ok, true);
 });
 
 test("recordDecision summary reflects opening unlock and re-locking a passed gate", () => {

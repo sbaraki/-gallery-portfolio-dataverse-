@@ -108,15 +108,18 @@ export function assignments(data: Portfolio, programmes: Programme[], today: ISO
     const isDel = r.deliverableStatus !== undefined;
     const subs = subtasksOf(r.id, data.acceptanceCriteria);
     if (isDel) {
-      const st = deliverableStatusOf(r);
-      const state: AssignmentState = isDeliverableComplete(r) ? "done" : "todo";
-      const due = effectiveDueOf(r, subs).date;
-      out.push({
-        key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
-        partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Scoping", overdue: late(due, state),
-        gateId: g.id, progress: subs.length ? `${subs.filter(isSubtaskDone).length}/${subs.length} subtasks` : (parseLabel(r.category).text || undefined),
-        waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
-      });
+      // When a deliverable has subtasks, My Work lists those subtasks directly (where the actions live)
+      // instead of duplicating the parent deliverable. Only deliverables with no subtasks yet appear on their own.
+      if (subs.length === 0) {
+        const st = deliverableStatusOf(r);
+        const state: AssignmentState = isDeliverableComplete(r) ? "done" : "todo";
+        const due = effectiveDueOf(r, subs).date;
+        out.push({
+          key: "req:" + r.id, kind: "requirement", name: r.name, owner: r.assignee, projectId: pr.id, project: pr.name,
+          partOf: "Scope", due, state, status: DELIVERABLE_STATUS_LABEL[st] ?? "Scoping", overdue: late(due, state),
+          gateId: g.id, waitingOnExternal: r.waitingOnExternal, target: { type: "gate", id: g.id }
+        });
+      }
     } else {
       const s = r.status ?? CriterionStatus.Pending;
       const state: AssignmentState = isSettled(r) || decided(g.id) ? "done" : s === CriterionStatus.NotMet ? "returned" : "todo";

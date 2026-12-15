@@ -626,17 +626,10 @@ export interface DecisionInput { decision: number; date: ISODay; by: string; rat
 export function recordDecision(plan: PhasePlan, programme: Programme, input: DecisionInput, newId: () => string): Outcome {
   const gate = plan.gate;
   if (!gate) return { ok: false, reason: "This phase has no gate." };
-  if (plan.locked) return { ok: false, reason: `Waits on ${plan.waitsOn ? gateName(plan.waitsOn) : "the previous gate"}.` };
   if (!isISODay(input.date)) return { ok: false, reason: "Pick a valid date." };
   if (input.today && input.date > input.today) return { ok: false, reason: "A decision can't be dated in the future." };
   const validDecisions: number[] = [GateDecisionValue.Approved, GateDecisionValue.Conditional, GateDecisionValue.Hold, GateDecisionValue.Recycle];
   if (!validDecisions.includes(input.decision)) return { ok: false, reason: "Choose a valid decision." };
-  const passesNow = input.decision === GateDecisionValue.Approved || input.decision === GateDecisionValue.Conditional;
-  if (!passesNow && isGateOpen(gate)) {
-    const later = programme.phases.slice(plan.index + 1).find((x) =>
-      x.gate && (isGateOpen(x.gate) || x.gate.status === GateStatus.Failed || x.assessment?.state === "hold"));
-    if (later) return { ok: false, reason: `${gateName(later.gate!)} has been decided since. Change that decision first.` };
-  }
   const needsWhy = input.decision !== GateDecisionValue.Approved;
   if (needsWhy && !input.rationale?.trim()) return { ok: false, reason: "Add a reason." };
   if (!input.by.trim()) return { ok: false, reason: "Add who decided." };

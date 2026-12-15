@@ -226,3 +226,11 @@ test("subtasks stay editable independent of gate decisions while providing phase
   assert.equal(prog.phases[1].assessment?.total, 1);
   assert.equal(prog.phases[1].assessment?.pending, 1);
 });
+
+test("isWorkplanItemOpen trusts DeliverableStatus Complete even with unchecked subtasks", () => {
+  const del: GateCriterion = { id: "d1", name: "Deck", gateId: "gt3", deliverableStatus: DeliverableStatus.Complete };
+  const openSub = [{ id: "s1", name: "Leftover note", requirementId: "d1", status: CheckStatus.Open }];
+  assert.equal(isWorkplanItemOpen(del, openSub), false);
+  const inDesign: GateCriterion = { ...del, deliverableStatus: DeliverableStatus.InDesign };
+  assert.equal(isWorkplanItemOpen(inDesign, []), true);
+});

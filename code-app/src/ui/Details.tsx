@@ -20,7 +20,7 @@ import {
   closeRaid, isOpenRaid, isOverdueRaid, isRaidAlert, projectChecklistOptions,
   removeRaid, saveRaid
 } from "../domain/project.ts";
-import { parseLabel, parseSuccessCriteriaItems, type Actor } from "../domain/requirements.ts";
+import { type Actor } from "../domain/requirements.ts";
 import { summarizeProjects } from "../domain/roadmap.ts";
 import { assignableNames, subPhaseOf } from "../domain/setup.ts";
 import { byPhaseOrder, gateName, type Changes, type Index, type PhasePlan, type Programme } from "../domain/stageGate.ts";
@@ -440,10 +440,8 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
     );
   }
 
-  const label = parseLabel(r.category);
   const subtasks = subtasksOf(r.id, data.acceptanceCriteria);
   const subtasksDone = subtasks.filter(isSubtaskDone).length;
-  const legacyCriteria = subtasks.length === 0 ? parseSuccessCriteriaItems(r.description) : [];
   const effDue = effectiveDueOf(r, subtasks);
   const late = !complete && !!effDue.date && effDue.date < today;
   const band = complete ? "is-passed" : late ? "is-hold" : "is-quiet";
@@ -553,14 +551,6 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
         <div><dt>Category</dt><dd>{r.budgetLine !== undefined ? (BUDGET_LINE_LABEL[r.budgetLine] ?? <span className="gp-muted">—</span>) : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>Estimate</dt><dd>{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
-        <div>
-          <dt>Label</dt>
-          <dd>
-            {label.text
-              ? <span className={"gp-req-cat" + (label.tone ? ` is-tone-${label.tone}` : "")}>{label.text}</span>
-              : <span className="gp-muted">—</span>}
-          </dd>
-        </div>
       </dl>
 
       <section className="gp-sec">
@@ -750,21 +740,10 @@ function WorkplanItemDetails({ ctx, data, ix, selection, today }: DetailsProps) 
         )}
       </section>
 
-      {legacyCriteria.length > 0 && (
+      {r.description && (
         <section className="gp-sec">
           <h3>Notes</h3>
-          <ul className="gp-sc-list">
-            {legacyCriteria.map((sc, idx) => (
-              <li key={idx} className={"gp-sc-item" + (sc.done ? " is-done" : "")}>
-                <span className="gp-sc-static">
-                  <span className="gp-sc-box" aria-hidden="true">
-                    {sc.done ? <CheckmarkCircle16Filled /> : <Circle16Regular />}
-                  </span>
-                  <span className="gp-sc-text">{sc.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <p className="gp-notes">{r.description}</p>
         </section>
       )}
 

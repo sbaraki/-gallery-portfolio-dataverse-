@@ -2,14 +2,14 @@
  *  Compact status strip, crisp 2–3 cell metadata bar, requirements, phase milestones, and decisions trail.
  *  Routine edits swap in-place inside the docked rail; Record decision stays a single-layer centered decision dialog. */
 import { Button, Checkbox } from "@fluentui/react-components";
-import { CheckmarkCircle16Filled, Circle16Regular, Edit16Regular, LockClosed16Regular } from "@fluentui/react-icons";
+import { CheckmarkCircle16Filled, Circle16Regular, Edit16Regular } from "@fluentui/react-icons";
 import { useState } from "react";
 import { DECIDED_LABEL, GateDecisionValue } from "../domain/choices.ts";
 import { isSubtaskDone, toggleSubtask } from "../domain/components.ts";
 import { fmtDay } from "../domain/dates.ts";
 import { gateTiming, sortCriteria, sortDecisions, type GateAssessment } from "../domain/stageGate.ts";
-import { gateTitle, ShowAll, useShowAll } from "./bits.tsx";
-import { CriteriaBar, GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
+import { ShowAll, useShowAll } from "./bits.tsx";
+import { GateMark, GATE_STATE_LABEL } from "./GateMark.tsx";
 import type { DetailsProps } from "./Details.tsx";
 import { findPlan } from "./Details.tsx";
 import { runner } from "./PlanTab.tsx";
@@ -52,7 +52,7 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
   return (
     <div className={"gp-details gp-gate" + (canEdit ? " has-foot" : "")}>
-      <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} locked={plan.locked ? gateTitle(plan.waitsOn) : undefined} reason={reason} conditionsMet={conditionsMet} />
+      <StageStrip a={a} when={a.state === "hold" ? t.short : t.phrase} reason={reason} conditionsMet={conditionsMet} />
 
       <section className="gp-sec" aria-labelledby="gp-sec-dec">
         <h3 id="gp-sec-dec">Decisions</h3>
@@ -147,11 +147,9 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 
       {canEdit && (
         <div className="gp-panel-foot">
-          {!plan.locked && (
-            <Button appearance="primary" onClick={() => onDecide(plan, programme)}>
-              {a.open ? "Change decision" : "Record decision"}
-            </Button>
-          )}
+          <Button appearance="primary" onClick={() => onDecide(plan, programme)}>
+            {a.open ? "Change decision" : "Record decision"}
+          </Button>
           {canSchedule && <Button icon={<Edit16Regular />} onClick={() => setEditing(true)}>Edit</Button>}
         </div>
       )}
@@ -163,27 +161,18 @@ export function GatePanel({ ctx, ix, programmes, selection, today, canEdit, onSe
 const decisionPill = (d?: number) => d === GateDecisionValue.Approved ? "is-ok" : d === GateDecisionValue.Conditional ? "is-warn"
   : d === GateDecisionValue.Hold || d === GateDecisionValue.Recycle ? "is-bad" : "is-neutral";
 
-/** Compact status strip for the docked 440px inspector: 20px mark, concise state + timing, inline count, sleek progress bar. */
-function StageStrip({ a, when, locked, reason, conditionsMet }: { a: GateAssessment; when: string; locked?: string; reason?: string; conditionsMet?: boolean }) {
-  const done = a.met + a.waived;
-  const joy = a.total > 0 && done === a.total && !a.open;
+/** Compact status strip for the docked inspector: 20px mark, concise state + timing, rationale when relevant. */
+function StageStrip({ a, when, reason, conditionsMet }: { a: GateAssessment; when: string; reason?: string; conditionsMet?: boolean }) {
   const visualState = conditionsMet ? "passed" : a.state;
   const passedJoy = visualState === "passed";
   return (
-    <div className={"gp-stage-strip is-" + visualState + (joy ? " is-joy" : "") + (passedJoy ? " is-passed-joy" : "")}>
+    <div className={"gp-stage-strip is-" + visualState + (passedJoy ? " is-passed-joy" : "")}>
       <div className="gp-stage-strip-row">
         <GateMark state={visualState} readiness={a.readiness} size={20} />
         <span className="gp-stage-strip-state">{conditionsMet ? "Conditions met" : GATE_STATE_LABEL[a.state]}</span>
         {when && <span className="gp-stage-strip-when">{when}</span>}
-        {a.total > 0 && (
-          <span className="gp-stage-strip-count" aria-label={`${done} of ${a.total} complete`}>
-            {done}/{a.total}
-          </span>
-        )}
       </div>
-      {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} className="gp-stage-strip-bar" />}
       {reason && <p className="gp-stage-strip-note">{reason}</p>}
-      {locked && <p className="gp-summary-lock"><LockClosed16Regular aria-hidden="true" /> Waits on {locked}</p>}
     </div>
   );
 }

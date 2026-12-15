@@ -9,7 +9,7 @@ import { isISODay } from "../domain/dates.ts";
 import { recordDecision, type GateState, type Outcome, type PhasePlan, type Programme } from "../domain/stageGate.ts";
 import type { ISODay } from "../domain/types.ts";
 import { gateTitle, useReturnFocus } from "./bits.tsx";
-import { CriteriaBar, GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
+import { GATE_STATE_LABEL, GateMark } from "./GateMark.tsx";
 
 /** The four decisions, each with the state its gate takes once recorded. */
 const DECISIONS: [number, GateState][] = [
@@ -80,13 +80,15 @@ export function DecisionDialog({ plan, programme, today, defaultBy, suggestions,
 
   const body = (
     <>
-      <div className="gp-dialog-sub gp-dialog-crit">
-        {a.total > 0 && <CriteriaBar met={a.met} waived={a.waived} notMet={a.notMet} pending={a.pending} />}
-        <span>
-          {a.total ? `Scope context: ${a.met + a.waived} of ${a.total} phase subtasks complete` : "No subtasks tagged to this phase"}
-          {changing && <> · Currently {GATE_STATE_LABEL[a.state].toLowerCase()}</>}
-        </span>
-      </div>
+      {(a.total > 0 || changing) && (
+        <div className="gp-dialog-sub gp-dialog-crit">
+          <span>
+            {a.total > 0 ? `Scope context: ${a.met + a.waived} of ${a.total} phase subtasks complete` : ""}
+            {a.total > 0 && changing ? " · " : ""}
+            {changing ? `Currently ${GATE_STATE_LABEL[a.state].toLowerCase()}` : ""}
+          </span>
+        </div>
+      )}
       <Field label="Decision" required validationMessage={tried && missingDecision ? "Required" : undefined}>
         <RadioGroup className="gp-dtiles" value={decision === undefined ? "" : String(decision)} onChange={(_, d) => setDecision(Number(d.value))}>
           {DECISIONS.map(([v, state]) => (
