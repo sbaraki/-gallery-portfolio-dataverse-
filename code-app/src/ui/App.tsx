@@ -34,6 +34,10 @@ function recordProjectId(data: Portfolio, o: Open): string | undefined {
   if (o.type === "phase") return data.phases.find((p) => p.id === o.id)?.projectId;
   if (o.type === "request") return data.expenses.find((e) => e.id === o.id)?.projectId;
   if (o.type === "raid") return data.raidItems.find((r) => r.id === o.id)?.projectId;
+  if (o.type === "workplan") {
+    const c = data.gateCriteria.find((x) => x.id === o.id);
+    return c ? data.gates.find((g) => g.id === c.gateId)?.projectId : undefined;
+  }
   return undefined;
 }
 

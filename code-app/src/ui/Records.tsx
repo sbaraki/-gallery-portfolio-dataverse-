@@ -39,6 +39,7 @@ export function recordExists(data: Ctx["data"], rec: Open | InspectorOpen): bool
     : rec.type === "phase" ? data.phases.some((x) => x.id === rec.id)
     : rec.type === "gallery" ? data.galleries.some((x) => x.id === rec.id)
     : rec.type === "request" ? data.expenses.some((x) => x.id === rec.id)
+    : rec.type === "workplan" ? data.gateCriteria.some((x) => x.id === rec.id)
     : data.raidItems.some((x) => x.id === rec.id);
 }
 
@@ -615,6 +616,10 @@ export function recordPlace(ctx: Ctx, open: InspectorOpen, programmes: Programme
     : open.type === "phase" ? data.phases.find((p) => p.id === open.id)?.projectId
     : open.type === "request" ? data.expenses.find((e) => e.id === open.id)?.projectId
     : open.type === "raid" ? data.raidItems.find((r) => r.id === open.id)?.projectId
+    : open.type === "workplan" ? (() => {
+        const c = data.gateCriteria.find((x) => x.id === open.id);
+        return c ? data.gates.find((g) => g.id === c.gateId)?.projectId : undefined;
+      })()
     : undefined;
   const project = projectId ? (programmes.find((p) => p.project.id === projectId)?.project ?? data.projects.find((p) => p.id === projectId)) : undefined;
   const galleryId = open.type === "gallery" ? open.id : project?.galleryId;

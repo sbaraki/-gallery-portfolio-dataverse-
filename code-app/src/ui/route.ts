@@ -20,8 +20,8 @@ const FILTER_KEYS = ["site", "gallery", "project"] as const;
 export type ProjectTab = "overview" | "plan" | "components" | "raid" | "spending" | "team";
 const TABS: ProjectTab[] = ["plan", "components", "raid", "spending", "team"];
 
-export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid";
-const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid"];
+export type InspectorType = "gate" | "phase" | "gallery" | "request" | "raid" | "workplan";
+const INSPECTOR_TYPES: InspectorType[] = ["gate", "phase", "gallery", "request", "raid", "workplan"];
 export type InspectorOpen = { type: InspectorType; id: string; /** Optional child item to highlight (e.g. a checklist item inside a gate). */ item?: string };
 
 /** A record open over the active screen. A project opens in the docked Project Sidebar and may carry a

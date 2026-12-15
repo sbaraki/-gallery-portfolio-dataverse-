@@ -143,7 +143,7 @@ export function QuickAddChecklistItem({ onSave, onCancel }: {
   );
 }
 
-function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, today, onSave, onCancel }: {
+export function ChecklistItemForm({ initial, title, saveLabel, clearOnSave, today, onSave, onCancel }: {
   initial?: ItemDraft; title: string; saveLabel: string; clearOnSave?: boolean; today: ISODay;
   onSave(d: ItemDraft): boolean; onCancel(): void;
 }) {
@@ -720,7 +720,7 @@ export function RefLink({ url, what, canEdit, onSave }: {
   );
 }
 
-function MoreMenu({ what, children }: { what: string; children: ReactNode }) {
+export function MoreMenu({ what, children }: { what: string; children: ReactNode }) {
   return (
     <Menu positioning="below-end">
       <MenuTrigger disableButtonEnhancement>

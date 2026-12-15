@@ -93,6 +93,12 @@ async function main() {
     await addItemBtn.waitFor({ state: "visible", timeout: 5000 });
     check(await addItemBtn.isVisible(), "Project Page lands on Workplan tab by default");
     check(await projModal.getByText("Central feature vitrines & plinths").isVisible(), "Workplan shows unified deliverable items");
+    await projModal.getByRole("button", { name: /Central feature vitrines/i }).click();
+    const wpSheet = projModal.locator(".gp-details-sheet");
+    await wpSheet.waitFor({ state: "visible", timeout: 5000 });
+    check(await wpSheet.getByRole("heading", { name: /Success criteria/i }).isVisible(), "Workplan item opens in the shared Slide-Over Details Sheet");
+    await wpSheet.getByRole("button", { name: "Close details" }).click();
+    await wpSheet.waitFor({ state: "hidden", timeout: 5000 });
     check((await projModal.getByRole("complementary", { name: "Project summary" }).count()) === 0,
       "Project Page omits the right-hand summary rail");
     await projModal.getByRole("tab", { name: /^Spending/ }).click();
