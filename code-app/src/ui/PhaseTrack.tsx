@@ -137,12 +137,6 @@ export function PhaseTrack({
                 </svg>
               )}
               {(st.state === "cond" || st.state === "late") && "!"}
-              {st.state === "locked" && (
-                <svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="2.5" y="5.5" width="7" height="5" rx="1" />
-                  <path d="M4 5.5V4a2 2 0 1 1 4 0v1.5" />
-                </svg>
-              )}
             </span>
           );
           const inner = (

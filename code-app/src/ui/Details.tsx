@@ -504,7 +504,7 @@ function WorkplanItemDetails({ ctx, data, selection, today }: DetailsProps) {
         <div><dt>Category</dt><dd>{r.budgetLine !== undefined ? (BUDGET_LINE_LABEL[r.budgetLine] ?? <span className="gp-muted">—</span>) : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>Build plan</dt><dd>{r.buildRoute !== undefined ? BUILD_ROUTE_LABEL[r.buildRoute] : <span className="gp-muted">—</span>}</dd></div>
         <div><dt>FY</dt><dd>{r.targetFy !== undefined ? fiscalLabel(r.targetFy) : <span className="gp-muted">—</span>}</dd></div>
-        <div><dt>Estimate</dt><dd className="gp-num">{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
+        <div><dt>Estimate</dt><dd>{r.estimate !== undefined ? money(r.estimate) : <span className="gp-muted">—</span>}</dd></div>
       </dl>
 
       <section className="gp-sec">

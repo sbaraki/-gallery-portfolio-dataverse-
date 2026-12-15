@@ -153,9 +153,9 @@ export function RefLink({ url, what, canEdit, onSave }: {
   }
   if (!url) {
     return canEdit ? (
-      <button type="button" className="gp-req-chip gp-ref-add is-quiet" onClick={() => setEditing(true)} aria-label={`Add link to ${what}`}>
+      <button type="button" className="gp-req-chip gp-ref-add is-quiet" onClick={() => setEditing(true)} aria-label={`Add SPO link to ${what}`}>
         <Attach16Regular aria-hidden="true" />
-        <span>Add link</span>
+        <span>Add SPO link</span>
       </button>
     ) : null;
   }
