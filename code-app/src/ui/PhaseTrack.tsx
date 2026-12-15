@@ -30,7 +30,7 @@ function phaseHueClass(type: number | undefined): string {
 function phaseState(pl: PhasePlan, currentId?: string): StepState {
   const a = pl.assessment;
   if (a) {
-    if (a.open) return a.state === "conditional" && a.tone === "warning" ? "cond" : "done";
+    if (a.open) return a.state === "conditional" ? "cond" : "done";
     if (pl.locked) return "locked";
     if (a.tone === "danger" || pl.slip > 0) return "late";
     return "active";
@@ -41,6 +41,16 @@ function phaseState(pl: PhasePlan, currentId?: string): StepState {
   if (pl.phase.status === RecordStatus.InProgress || pl.phase.id === currentId) return "active";
   return "locked";
 }
+
+const STATE_LABEL: Record<StepState, string> = {
+  done: "passed",
+  cond: "passed with conditions",
+  active: "active",
+  late: "overdue",
+  locked: "locked",
+  "run-upcoming": "upcoming",
+  "run-live": "open to public"
+};
 
 function lineTone(state: StepState): "done" | "warn" | "late" | "run" | "todo" {
   if (state === "done") return "done";
@@ -126,7 +136,13 @@ export function PhaseTrack({
                   <path d="M2.5 6.3 5 8.8 9.5 3.5" />
                 </svg>
               )}
-              {st.state === "cond" && "!"}
+              {(st.state === "cond" || st.state === "late") && "!"}
+              {st.state === "locked" && (
+                <svg viewBox="0 0 12 12" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="2.5" y="5.5" width="7" height="5" rx="1" />
+                  <path d="M4 5.5V4a2 2 0 1 1 4 0v1.5" />
+                </svg>
+              )}
             </span>
           );
           const inner = (
@@ -144,13 +160,14 @@ export function PhaseTrack({
                   <button
                     type="button"
                     className="gp-pm-node-btn"
+                    aria-label={`${st.label} (${STATE_LABEL[st.state]})`}
                     aria-current={isCurrent ? "step" : undefined}
                     onClick={() => onSelectPhase(st.plan!)}
                   >
                     {inner}
                   </button>
                 ) : (
-                  <span className="gp-pm-node-static" aria-current={isCurrent ? "step" : undefined}>
+                  <span className="gp-pm-node-static" tabIndex={0} role="note" aria-label={st.tip} aria-current={isCurrent ? "step" : undefined}>
                     {inner}
                   </span>
                 )}

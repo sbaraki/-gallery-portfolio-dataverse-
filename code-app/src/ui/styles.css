@@ -3237,6 +3237,17 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
   border-bottom: 1px solid var(--gp-line);
   overflow-x: auto;
   scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+@media (max-width: 640px) {
+  .gp-pm-track {
+    padding-right: 28px;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  }
+  .gp-pm-node {
+    scroll-snap-align: start;
+  }
 }
 .gp-pm-track-list {
   display: flex;
@@ -3299,7 +3310,8 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-node-btn { cursor: pointer; transition: background 120ms; }
 .gp-pm-node-btn:hover { background: color-mix(in srgb, var(--gp-text) 5%, transparent); }
-.gp-pm-node-btn:focus-visible { outline: 2px solid var(--gp-brand); outline-offset: 1px; }
+.gp-pm-node-btn:focus-visible,
+.gp-pm-node-static:focus-visible { outline: 2px solid var(--gp-brand); outline-offset: 1px; }
 
 .gp-pm-node-dot {
   width: 18px;
@@ -3356,14 +3368,13 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 .gp-pm-node.is-late .gp-pm-node-dot {
   background: var(--gp-surface);
   border: 2px solid var(--gp-bad);
+  color: var(--gp-bad);
+  font-size: 11px;
+  font-weight: 800;
   box-shadow: 0 0 0 3px var(--gp-bad-bg);
 }
-.gp-pm-node.is-late .gp-pm-node-dot::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--gp-bad);
+.gp-pm-node.is-locked .gp-pm-node-dot {
+  color: var(--gp-muted);
 }
 .gp-pm-node.is-run-upcoming .gp-pm-node-dot,
 .gp-pm-node.is-run-live .gp-pm-node-dot {
@@ -3483,6 +3494,9 @@ button.gp-plan-exc:focus-visible { outline: 2px solid var(--colorStrokeFocus2); 
 }
 .gp-pm-tabs .fui-TabList {
   margin-left: -10px;
+}
+.gp-pm-tabs .fui-Tab::after {
+  transition: none;
 }
 .gp-pm-left-scroll {
   flex: 1;
@@ -3903,9 +3917,16 @@ button.gp-req-raidlink.is-closed {
 .gp-cat-budget-table tbody tr.is-active {
   background: var(--gp-brand-soft);
 }
+.gp-cat-budget-table thead th,
+.gp-cat-budget-table thead th:first-child {
+  background: var(--gp-canvas);
+}
 .gp-cat-budget-table tfoot td {
   font-weight: 600;
   border-top: 1px solid var(--gp-line);
+}
+.gp-cat-budget-table tfoot td:first-child {
+  background: var(--gp-canvas);
 }
 .gp-cat-col-plan {
   background: color-mix(in srgb, var(--gp-canvas) 85%, transparent);
@@ -4712,11 +4733,11 @@ button.gp-req-raidlink.is-closed {
 .gp-wp-gate-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0 6px;
+  padding: 4px 7px;
   border-radius: 4px;
   font-size: 11px;
   font-weight: 500;
-  line-height: 17px;
+  line-height: 12px;
   background: var(--gp-surface);
   color: var(--gp-muted);
   border: 1px solid var(--gp-line-soft);

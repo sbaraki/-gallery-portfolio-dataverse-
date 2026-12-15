@@ -294,12 +294,24 @@ export function SpendingTab({
           {layers.budget !== undefined && layers.budget > 0 && (
             <div className="gp-kpi">
               <dt>Budget</dt>
-              <dd>{money(layers.budget)}</dd>
+              <dd>
+                {money(layers.budget)}
+                {layers.budget > layers.committed ? (
+                  <span className="gp-kpi-sub">{money(roundCents(layers.budget - layers.committed))} uncommitted</span>
+                ) : layers.budget < layers.committed ? (
+                  <span className="gp-kpi-sub is-bad">+{money(roundCents(layers.committed - layers.budget))} over</span>
+                ) : null}
+              </dd>
             </div>
           )}
           <div className="gp-kpi">
             <dt>Estimates</dt>
-            <dd>{layers.estimate > 0 ? money(layers.estimate) : "—"}</dd>
+            <dd>
+              {layers.estimate > 0 ? money(layers.estimate) : "—"}
+              {layers.budget !== undefined && layers.budget > 0 && layers.estimate > layers.budget && (
+                <span className="gp-kpi-sub is-bad">+{money(roundCents(layers.estimate - layers.budget))} over budget</span>
+              )}
+            </dd>
           </div>
           <div className="gp-kpi">
             <dt>Committed</dt>
@@ -316,7 +328,9 @@ export function SpendingTab({
             <dt>Remaining</dt>
             <dd className={layers.committedVsSpent < 0 ? "gp-cell-bad" : undefined}>
               {fmtSigned(layers.committedVsSpent)}
-              {layers.committedVsSpent < 0 && <span className="gp-kpi-sub is-bad">over committed</span>}
+              <span className={"gp-kpi-sub" + (layers.committedVsSpent < 0 ? " is-bad" : "")}>
+                {layers.committedVsSpent < 0 ? "over committed" : "of committed"}
+              </span>
             </dd>
           </div>
         </dl>

@@ -283,7 +283,7 @@ function ScheduleAndGatesTab({ ctx, project, programme, view, filter, onFilter, 
 
 /* -------------------------------------------------------------------- RAID */
 
-type RaidFilter = "open" | "alerts" | "external" | "closed" | "all";
+type RaidFilter = "open" | "alerts" | "closed" | "all";
 
 function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }: {
   ctx: Ctx; view: ProjectView; filter: RaidFilter; onFilter(f: RaidFilter): void;
@@ -381,17 +381,16 @@ function RaidTab({ ctx, view, filter, onFilter, search, onSearch, onNew, spot }:
                     {r.details && <p className="gp-sb-desc">{r.details}</p>}
                     <div className="gp-td-sub gp-only-sm">
                       <span className="gp-muted">{typeName}</span>
+                      <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? (open ? RaidStatus.Open : RaidStatus.Closed)]}</span>
                       {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
-                      {!open && <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
                       {r.assignee && <span className="gp-muted">{r.assignee}</span>}
                     </div>
                   </td>
                   <td className="gp-col-md gp-muted">{typeName}</td>
                   <td className="gp-col-md">
                     <span className="gp-ledger-flags">
+                      <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? (open ? RaidStatus.Open : RaidStatus.Closed)]}</span>
                       {open && r.priority === Priority.High && <span className="gp-req-cat is-bad">High</span>}
-                      {!open && <span className="gp-muted">{RAID_STATUS_LABEL[r.status ?? RaidStatus.Closed]}</span>}
-                      {open && r.priority !== Priority.High && <span className="gp-muted">Open</span>}
                     </span>
                   </td>
                   <td className="gp-col-lg">
